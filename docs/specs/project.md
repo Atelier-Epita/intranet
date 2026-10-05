@@ -16,3 +16,4 @@ Api accessible under
 - The features to build [HERE](./features.md)
 - Deployment indications [HERE](./deployment.md)
 - Frontend guidelines [HERE](./frontend.md)
+- Git guidelines [HERE](./git.md)
