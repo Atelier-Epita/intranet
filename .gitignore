@@ -1,0 +1,5 @@
+coverage.out
+*.coverprofile
+/bin/
+.env
+.env.local

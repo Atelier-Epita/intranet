@@ -1,0 +1,8 @@
+.git
+web/node_modules
+web/.output
+web/dist
+docs
+dev
+**/*_test.go
+**/coverage.out
