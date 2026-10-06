@@ -65,3 +65,10 @@ func TestReadHeaderAndLimits(t *testing.T) {
 		t.Fatal("empty input must fail")
 	}
 }
+
+func TestReadRows(t *testing.T) {
+	rows, errs, err := ReadRows(strings.NewReader("name\n\nscie\n"), cols, 10)
+	if err != nil || len(errs) != 0 || len(rows) != 1 || rows[0].Line != 3 {
+		t.Fatalf("rows %+v errs %+v err %v", rows, errs, err)
+	}
+}

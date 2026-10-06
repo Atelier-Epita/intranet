@@ -73,6 +73,33 @@ func Unavailable(detail string) *Problem {
 	return newProblem(http.StatusServiceUnavailable, "unavailable", detail)
 }
 
+// PayloadTooLarge is returned when a body or file exceeds a limit.
+func PayloadTooLarge(detail string) *Problem {
+	return newProblem(http.StatusRequestEntityTooLarge, "payload_too_large", detail)
+}
+
+// UnsupportedMediaType is returned for unsupported content types.
+func UnsupportedMediaType(detail string) *Problem {
+	return newProblem(http.StatusUnsupportedMediaType, "unsupported_media_type", detail)
+}
+
+// BadGateway is returned when an upstream answered incorrectly.
+func BadGateway(detail string) *Problem {
+	return newProblem(http.StatusBadGateway, "bad_gateway", detail)
+}
+
+// GatewayTimeout is returned when an upstream did not answer in time.
+func GatewayTimeout(detail string) *Problem {
+	return newProblem(http.StatusGatewayTimeout, "gateway_timeout", detail)
+}
+
+// WithCode returns a copy of p with a specific machine-readable code.
+func (p *Problem) WithCode(code string) *Problem {
+	c := *p
+	c.Code = code
+	return &c
+}
+
 // Internal is returned for unexpected errors; the cause is kept for logs only.
 func Internal(err error) *Problem {
 	return newProblem(http.StatusInternalServerError, "internal", "").Wrap(err)

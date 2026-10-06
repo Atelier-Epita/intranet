@@ -25,6 +25,7 @@ func TestConstructors(t *testing.T) {
 		400: BadRequest("bad", "x"), 401: Unauthorized("x"), 403: Forbidden("x"),
 		404: NotFound("nf", "x"), 409: Conflict("c", "x"), 429: TooManyRequests(),
 		422: Validation(map[string]string{"a": "required"}),
+		413: PayloadTooLarge("x"), 415: UnsupportedMediaType("x"), 502: BadGateway("x"), 504: GatewayTimeout("x"),
 	}
 	for status, p := range cases {
 		if p.Status != status || p.Error() == "" {
@@ -33,5 +34,12 @@ func TestConstructors(t *testing.T) {
 	}
 	if TooManyRequests().Error() != "rate_limited: too many requests" {
 		t.Error("unexpected message")
+	}
+}
+
+func TestWithCode(t *testing.T) {
+	p := Forbidden("x")
+	if q := p.WithCode("step_up_required"); q.Code != "step_up_required" || p.Code != "forbidden" {
+		t.Fatal("WithCode must copy")
 	}
 }

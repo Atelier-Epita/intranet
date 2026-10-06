@@ -75,8 +75,31 @@ func sanitize(s string) string {
 	return s
 }
 
+// Row is a parsed value with its 1-based line number in the file.
+type Row[T any] struct {
+	Line  int
+	Value T
+}
+
+// ReadRows is Read keeping the line number of every valid row.
+func ReadRows[T any](r io.Reader, cols []Column[T], maxRows int) ([]Row[T], []LineError, error) {
+	return read(r, cols, maxRows)
+}
+
 // Read parses r into values of T. Line errors do not stop parsing; rows with errors are skipped.
 func Read[T any](r io.Reader, cols []Column[T], maxRows int) ([]T, []LineError, error) {
+	rows, errs, err := read(r, cols, maxRows)
+	if rows == nil {
+		return nil, errs, err
+	}
+	out := make([]T, len(rows))
+	for i, row := range rows {
+		out[i] = row.Value
+	}
+	return out, errs, err
+}
+
+func read[T any](r io.Reader, cols []Column[T], maxRows int) ([]Row[T], []LineError, error) {
 	br := bufio.NewReader(r)
 	head, _ := br.Peek(4096)
 	head = bytes.TrimPrefix(head, []byte(bom))
@@ -100,16 +123,22 @@ func Read[T any](r io.Reader, cols []Column[T], maxRows int) ([]T, []LineError, 
 	if len(errs) > 0 {
 		return nil, errs, nil
 	}
-	var out []T
-	for line := 2; ; line++ {
+	var out []Row[T]
+	for {
 		rec, err := cr.Read()
 		if errors.Is(err, io.EOF) {
 			return out, errs, nil
 		}
 		if err != nil {
+			var pe *csv.ParseError
+			line := 0
+			if errors.As(err, &pe) {
+				line = pe.StartLine
+			}
 			errs = append(errs, LineError{Line: line, Message: err.Error()})
 			continue
 		}
+		line, _ := cr.FieldPos(0)
 		if len(out) >= maxRows {
 			return nil, nil, ErrTooManyRows
 		}
@@ -118,7 +147,7 @@ func Read[T any](r io.Reader, cols []Column[T], maxRows int) ([]T, []LineError, 
 			errs = append(errs, lineErrs...)
 			continue
 		}
-		out = append(out, v)
+		out = append(out, Row[T]{Line: line, Value: v})
 	}
 }
 
