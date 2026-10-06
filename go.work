@@ -4,5 +4,6 @@ use (
 	./pkg
 	./services/audit
 	./services/gateway
+	./services/members
 	./tools
 )

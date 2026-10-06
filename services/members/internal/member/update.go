@@ -1,0 +1,154 @@
+package member
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/Atelier-Epita/intranet/pkg/eventstore"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/members/internal/provision"
+)
+
+// Update applies a profile patch.
+func (s *Service) Update(ctx context.Context, id string, p Patch) (View, error) {
+	if err := p.Validate(); err != nil {
+		return View{}, err
+	}
+	m, err := s.Load(ctx, id)
+	if err != nil {
+		return View{}, err
+	}
+	if m.DeletedAt != nil {
+		return View{}, errDeleted
+	}
+	d := UpdatedData{}
+	var clear PII
+	str := func(field string, in *string, cur *string, pii *string) {
+		if in == nil || *in == *cur {
+			return
+		}
+		d.Fields = append(d.Fields, field)
+		*cur = *in
+		if pii != nil {
+			*pii = *in
+		}
+	}
+	str("first_name", p.FirstName, &m.FirstName, &clear.FirstName)
+	str("last_name", p.LastName, &m.LastName, &clear.LastName)
+	str("display_name", p.DisplayName, &m.DisplayName, &clear.DisplayName)
+	str("pronouns", p.Pronouns, &m.Pronouns, &clear.Pronouns)
+	str("locale", p.Locale, &m.Locale, &d.Locale)
+	str("avatar_key", p.AvatarKey, &m.AvatarKey, &d.AvatarKey)
+	private, err := s.open(ctx, m.ID, PII{PersonalEmail: m.PersonalEmail, Phone: m.Phone, BirthDate: m.BirthDate})
+	if err != nil {
+		return View{}, problem.Internal(err)
+	}
+	str("personal_email", p.PersonalEmail, &private.PersonalEmail, &clear.PersonalEmail)
+	str("phone", p.Phone, &private.Phone, &clear.Phone)
+	str("birth_date", p.BirthDate, &private.BirthDate, &clear.BirthDate)
+	if p.Poles != nil && !slices.Equal(*p.Poles, m.Poles) {
+		d.Fields, m.Poles, d.Poles = append(d.Fields, "poles"), nonNil(*p.Poles), nonNil(*p.Poles)
+	}
+	if p.SiteIDs != nil && !slices.Equal(*p.SiteIDs, m.SiteIDs) {
+		d.Fields, m.SiteIDs, d.SiteIDs = append(d.Fields, "site_ids"), nonNil(*p.SiteIDs), nonNil(*p.SiteIDs)
+	}
+	if len(d.Fields) == 0 {
+		return s.View(ctx, m, true)
+	}
+	if d.PII, err = s.seal(ctx, m.ID, clear); err != nil {
+		return View{}, problem.Internal(err)
+	}
+	sealed, err := s.seal(ctx, m.ID, private)
+	if err != nil {
+		return View{}, problem.Internal(err)
+	}
+	m.PersonalEmail, m.Phone, m.BirthDate = sealed.PersonalEmail, sealed.Phone, sealed.BirthDate
+	if err := s.save(ctx, &m, m.Version, "update", eventstore.Change{Type: EventUpdated, Data: d}); err != nil {
+		return View{}, err
+	}
+	return s.View(ctx, m, true)
+}
+
+// ChangeStatus sets the membership status of a member.
+func (s *Service) ChangeStatus(ctx context.Context, id, status string) (View, error) {
+	if err := s.checkStatus(ctx, status); err != nil {
+		return View{}, err
+	}
+	m, err := s.Load(ctx, id)
+	if err != nil {
+		return View{}, err
+	}
+	if m.ErasedAt != nil {
+		return View{}, errErased
+	}
+	if m.Status != status {
+		from := m.Status
+		m.Status = status
+		if err := s.save(ctx, &m, m.Version, "status_change",
+			eventstore.Change{Type: EventStatusChanged, Data: StatusChangedData{From: from, To: status}}); err != nil {
+			return View{}, err
+		}
+	}
+	return s.View(ctx, m, false)
+}
+
+// EnsureSelf returns the member of the given user, creating a minimal profile at first login.
+func (s *Service) EnsureSelf(ctx context.Context, id string) (Member, error) {
+	m, err := s.Load(ctx, id)
+	if !errors.Is(err, errNotFound) {
+		return m, err
+	}
+	u, err := s.Directory.GetUser(ctx, id)
+	if err != nil && !errors.Is(err, provision.ErrNotFound) {
+		return m, providerDown(err)
+	}
+	m, err = s.createFromDirectory(ctx, id, u, "first_login")
+	var p *problem.Problem
+	if errors.As(err, &p) && p.Code == "concurrent_modification" {
+		return s.Load(ctx, id)
+	}
+	return m, err
+}
+
+// Sync creates or refreshes a member from its Keycloak account.
+func (s *Service) Sync(ctx context.Context, id string) (View, error) {
+	u, err := s.Directory.GetUser(ctx, id)
+	if errors.Is(err, provision.ErrNotFound) {
+		return View{}, problem.NotFound("account_not_found", "no Keycloak account with this ID")
+	}
+	if err != nil {
+		return View{}, providerDown(err)
+	}
+	_, err = s.Load(ctx, id)
+	if errors.Is(err, errNotFound) {
+		m, err := s.createFromDirectory(ctx, id, u, "sync")
+		if err != nil {
+			return View{}, err
+		}
+		return s.View(ctx, m, false)
+	}
+	if err != nil {
+		return View{}, err
+	}
+	return s.Update(ctx, id, Patch{FirstName: nonEmpty(u.FirstName), LastName: nonEmpty(u.LastName)})
+}
+
+func nonEmpty(s string) *string {
+	if strings.TrimSpace(s) == "" {
+		return nil
+	}
+	return &s
+}
+
+func (s *Service) createFromDirectory(ctx context.Context, id string, u provision.User, source string) (Member, error) {
+	pii := PII{FirstName: u.FirstName, LastName: u.LastName, DisplayName: strings.TrimSpace(u.FirstName + " " + u.LastName)}
+	if strings.HasSuffix(u.Email, "@"+s.Domain) {
+		pii.WorkspaceEmail = u.Email
+	}
+	if pii.DisplayName == "" {
+		pii.DisplayName = "Membre #" + shortID(id)
+	}
+	return s.createMember(ctx, id, pii, CreatedData{Locale: "fr", Status: s.DefaultStatus, Source: source})
+}
