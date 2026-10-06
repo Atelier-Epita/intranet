@@ -4,6 +4,7 @@ package mongotest
 import (
 	"context"
 	"os"
+	"sync"
 	"testing"
 
 	"github.com/testcontainers/testcontainers-go/modules/mongodb"
@@ -16,6 +17,30 @@ import (
 // TestImage is the MongoDB image used by integration tests.
 const TestImage = "mongo:9.0.2"
 
+var (
+	once   sync.Once
+	uri    string
+	uriErr error
+)
+
+// sharedURI starts one container per test binary (reaped by testcontainers when the binary exits).
+func sharedURI(ctx context.Context) (string, error) {
+	once.Do(func() {
+		if uri = os.Getenv("MONGO_TEST_URI"); uri != "" {
+			return
+		}
+		c, err := mongodb.Run(ctx, TestImage, mongodb.WithReplicaSet("rs0"))
+		if err != nil {
+			uriErr = err
+			return
+		}
+		if uri, uriErr = c.ConnectionString(ctx); uriErr == nil {
+			uri += "&directConnection=true"
+		}
+	})
+	return uri, uriErr
+}
+
 // Start starts a single-node replica set (or uses MONGO_TEST_URI) and
 // returns a client and a fresh database. It skips the test in -short mode.
 func Start(t testing.TB) (*mongo.Client, *mongo.Database) {
@@ -24,19 +49,13 @@ func Start(t testing.TB) (*mongo.Client, *mongo.Database) {
 		t.Skip("integration test")
 	}
 	ctx := context.Background()
-	uri := os.Getenv("MONGO_TEST_URI")
-	if uri == "" {
-		c, err := mongodb.Run(ctx, TestImage, mongodb.WithReplicaSet("rs0"))
-		if err != nil {
-			t.Fatalf("start mongo: %v", err)
-		}
-		t.Cleanup(func() { _ = c.Terminate(context.Background()) })
-		if uri, err = c.ConnectionString(ctx); err != nil {
-			t.Fatal(err)
-		}
-		uri += "&directConnection=true"
+	uri, err := sharedURI(ctx)
+	if err != nil {
+		t.Fatalf("start mongo: %v", err)
 	}
-	client, db, err := mongox.Connect(ctx, mongox.Config{URI: uri, Database: "test_" + ids.New()})
+	var client *mongo.Client
+	var db *mongo.Database
+	client, db, err = mongox.Connect(ctx, mongox.Config{URI: uri, Database: "test_" + ids.New()})
 	if err != nil {
 		t.Fatal(err)
 	}

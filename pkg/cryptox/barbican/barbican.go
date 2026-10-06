@@ -41,3 +41,12 @@ func LoadKEK(ctx context.Context, cfg Config) (*cryptox.AESKEK, error) {
 	}
 	return cryptox.NewAESKEK(payload)
 }
+
+// Load returns the KEK selected by settings ("env" or "barbican").
+func Load(ctx context.Context, s cryptox.KEKSettings) (*cryptox.AESKEK, error) {
+	if s.Source == "barbican" {
+		return LoadKEK(ctx, Config{AuthURL: s.BarbicanAuthURL, CredentialID: s.BarbicanCredID,
+			Secret: s.BarbicanSecret, Region: s.BarbicanRegion, SecretID: s.BarbicanSecretID})
+	}
+	return cryptox.NewAESKEKFromBase64(s.EnvKey)
+}
