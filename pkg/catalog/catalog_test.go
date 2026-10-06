@@ -1,0 +1,37 @@
+package catalog
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestCatalog(t *testing.T) {
+	all := All()
+	if len(all) == 0 || !slices.IsSortedFunc(all, func(a, b Permission) int {
+		if a.Name < b.Name {
+			return -1
+		}
+		return 1
+	}) {
+		t.Fatal("catalog empty or unsorted")
+	}
+	p, ok := Get("inventory.item.update")
+	if !ok || p.Service() != "inventory" || p.ResourceType() != "inventory_item" || p.Action() != "update" ||
+		p.Relation() != "inventory_item_update" || p.Scope != Project {
+		t.Fatalf("unexpected %+v", p)
+	}
+	if _, ok := Get("nope.nope.nope"); ok {
+		t.Fatal("unknown permission found")
+	}
+	if !slices.Contains(ResourceTypes(), "finance_invoice") || slices.Contains(ProjectResourceTypes(), "members_member") {
+		t.Fatal("resource types")
+	}
+	for _, p := range all {
+		if p.Scope == Project && p.Service() == "members" {
+			t.Errorf("members permissions must be global: %s", p.Name)
+		}
+		if p.Scope == Project && p.Elevated {
+			t.Errorf("elevated permissions must be global: %s", p.Name)
+		}
+	}
+}
