@@ -1,22 +1,21 @@
 # Git usage
 
-This project uses git as it's version manager
+This project uses git as its version manager.
 
 ## Commit guideline
 
-You must not add your self as a co autor on the commits
+- No co-author trailer (no `Co-Authored-By`) on commits.
+- Commit messages follow conventional commits.
+- Every commit must be signed.
 
-The commit message must follow conventional commits
-Every commit must be signed
+## Pre-commit
 
-## Precommit
-
-A precommit must run a lint test before a commit and check the conventional commit
+lefthook runs before each commit:
+- linters (golangci-lint, eslint/biome, ruff) on staged files
+- commitlint on the commit message
 
 ## Branch
 
-branch should be prefixed with the scope for exemple
+Branch prefixes are the conventional commit types:
 
-feat/xxx
-bug/xxx
-...
+`feat/xxx`, `fix/xxx`, `docs/xxx`, `refactor/xxx`, `chore/xxx`, `ci/xxx`, `test/xxx`, `perf/xxx`

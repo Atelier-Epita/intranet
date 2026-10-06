@@ -1,41 +1,45 @@
 # Coding Style
 
-This project will follow's Google Coding Style guidelines
+This project follows Google coding style guidelines (Go, TypeScript, Python).
 
-Documentation is located in the "docs/" folder
+Documentation is located in the "docs/" folder (will be moved to its own repository later).
 
-Code and it's documentation must be in english
+Code and its documentation must be in english.
 
 ## User documentation
 
-You must generate a documentation that explain how to use each module with multiple
-levels of depth, all the functionalites and their link with each other must be documented
+You must generate a documentation that explains how to use each module with multiple
+levels of depth, all the functionalities and their links with each other must be documented.
 
-But you should also include a quick start guide, examples and a lower depth documentation that can be
-more easly understood by the final user and help him understand the structure and how to's of the app
+Also include a quick start guide, examples and a lower depth documentation that can be
+more easily understood by the final user and help them understand the structure and how-tos of the app.
 
-The README should be kept short, mostly use as a quickstart guide to run the app
+The README should be kept short, mostly used as a quickstart guide to run the app.
 
 ## Development documentation
 
-The docusaurus must contain a developper how to guide for development,
-it should contains but not limited to, the following
+The Docusaurus site must contain a developer guide, including but not limited to:
 - Quick start development guide
 - Technologies list
-- API (Making disctinction between unsecured/authenticated/admin apis)
-- Project Structure (including Services individual services and dependancies between each services)
+- API (distinction between unsecured / authenticated / admin APIs), generated from OpenAPI
+- Project structure (services and dependencies between services)
 - Per service
   - Service role and limits within the project
-  - Dependancies with libs and other services
+  - Dependencies with libs and other services
   - Service IO (Kafka messages or API)
   - Database structure
+- Import formats (CSV)
 
 ## Code documentation
 
-For the documentation directly inside the code, it should be kept to the strict necessary,
-Doxygen format should be used, avoid bloating the documentation, keep it consice
+Keep in-code documentation to the strict necessary, concise.
+
+- Go: godoc comments
+- TypeScript: TSDoc
+- Python: Google style docstrings
 
 ## Bloating
 
-Like the documentation, the code should not be bloated and kept short,
-Files must be under 600 lines and should be kept under 300 lines
+Code must not be bloated and kept short.
+Files must be under 600 lines and should be kept under 300 lines.
+Generated files (protobuf, mocks, OpenAPI clients) and configuration files are excluded.
