@@ -47,7 +47,7 @@ func run() error {
 
 	st, err := store.Open(ctx, store.Options{
 		Address: cfg.ImmudbAddress, Port: cfg.ImmudbPort, User: cfg.ImmudbUser,
-		Password: cfg.ImmudbPassword, Database: cfg.ImmudbDatabase,
+		Password: cfg.ImmudbPassword, Database: cfg.ImmudbDatabase, StateDir: cfg.ImmudbStateDir,
 	})
 	if err != nil {
 		return err

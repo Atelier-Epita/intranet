@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -39,11 +40,16 @@ type Store struct {
 type Options struct {
 	Address, User, Password, Database string
 	Port                              int
+	// StateDir holds the client verification state; defaults to the OS temp dir.
+	StateDir string
 }
 
 // Open connects to immudb and ensures the schema.
 func Open(ctx context.Context, o Options) (*Store, error) {
-	c := immu.NewClient().WithOptions(immu.DefaultOptions().WithAddress(o.Address).WithPort(o.Port).WithDir(""))
+	if o.StateDir == "" {
+		o.StateDir = os.TempDir()
+	}
+	c := immu.NewClient().WithOptions(immu.DefaultOptions().WithAddress(o.Address).WithPort(o.Port).WithDir(o.StateDir))
 	if err := c.OpenSession(ctx, []byte(o.User), []byte(o.Password), o.Database); err != nil {
 		return nil, fmt.Errorf("store: open session: %w", err)
 	}
