@@ -1,5 +1,5 @@
 # Local development stack. Single node for every component; never use in production.
-# Profiles: (default) infrastructure, "keycloak", "search", "apps", "monitoring".
+# Profiles: (default) infrastructure, "keycloak", "search", "apps".
 
 x-dev-secrets: &dev-secrets
   APP_ENV: development
@@ -118,6 +118,73 @@ services:
       DISABLE_SECURITY_PLUGIN: "true"
       OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
     volumes: [opensearch-data:/usr/share/opensearch/data]
+
+  # Application services (profile "apps"). Infrastructure must be healthy first.
+  authz:
+    profiles: [apps]
+    build: {context: ., dockerfile: services/Dockerfile, args: {SERVICE: authz}}
+    ports: ["127.0.0.1:8081:8081"]
+    environment:
+      <<: *dev-secrets
+      HTTP_ADDR: ":8081"
+      MONGO_URI: mongodb://mongo:27017/?directConnection=true
+      MONGO_DATABASE: authz
+      PERMIFY_ADDR: permify:3478
+      DEFAULT_ROLE_FOR_USERS: Membre
+    depends_on: {mongo: {condition: service_healthy}, kafka: {condition: service_healthy}, permify: {condition: service_healthy}}
+
+  members:
+    profiles: [apps]
+    build: {context: ., dockerfile: services/Dockerfile, args: {SERVICE: members}}
+    ports: ["127.0.0.1:8082:8082"]
+    environment:
+      <<: *dev-secrets
+      HTTP_ADDR: ":8082"
+      MONGO_URI: mongodb://mongo:27017/?directConnection=true
+      MONGO_DATABASE: members
+      AUTHZ_URL: http://authz:8081
+    depends_on: {mongo: {condition: service_healthy}, kafka: {condition: service_healthy}}
+
+  audit:
+    profiles: [apps]
+    build: {context: ., dockerfile: services/Dockerfile, args: {SERVICE: audit}}
+    ports: ["127.0.0.1:8083:8083"]
+    environment:
+      <<: *dev-secrets
+      HTTP_ADDR: ":8083"
+      IMMUDB_ADDRESS: immudb
+      IMMUDB_PASSWORD: ${IMMUDB_ADMIN_PASSWORD:-immudb-dev}
+      AUTHZ_URL: http://authz:8081
+    depends_on: {kafka: {condition: service_healthy}, immudb: {condition: service_started}}
+
+  vision:
+    profiles: [apps]
+    build: {context: services/vision}
+    ports: ["127.0.0.1:8090:8090"]
+    environment:
+      PRINCIPAL_PUBLIC_KEY: ${PRINCIPAL_PUBLIC_KEY:-Y4UZIWZQa9/4q4wnuiWStDqLvrpaKIr8hZPgNyzq2uE=}
+
+  gateway:
+    profiles: [apps]
+    build: {context: ., dockerfile: services/Dockerfile, args: {SERVICE: gateway}}
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      <<: *dev-secrets
+      HTTP_ADDR: ":8080"
+      AUTHZ_URL: http://authz:8081
+      AUTH_DEV_LOGIN: "true"
+      WEB_ORIGINS: http://localhost:3000
+      WEB_URL: http://localhost:3000
+      GATEWAY_ROUTES: /v1/authz=http://authz:8081,/v1/members=http://members:8082,/v1/audit=http://audit:8083,/v1/public/settings=http://authz:8081
+    depends_on: [authz, members, audit]
+
+  web:
+    profiles: [apps]
+    build: {context: web, args: {VITE_API_URL: "http://localhost:8080"}}
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      API_INTERNAL_URL: http://gateway:8080
+    depends_on: [gateway]
 
 volumes:
   mongo-data:
