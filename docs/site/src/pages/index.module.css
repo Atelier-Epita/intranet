@@ -1,0 +1,41 @@
+.hero {
+  background-color: #222838;
+  border-bottom: 3px solid #fab60a;
+  color: #ffffff;
+  padding: 4rem 0;
+}
+
+.logo {
+  height: 5rem;
+  margin-bottom: 1rem;
+}
+
+.title {
+  color: #fab60a;
+  font-size: 2.5rem;
+}
+
+.lead {
+  font-size: 1.25rem;
+  max-width: 40rem;
+}
+
+.hero :global(.button--primary) {
+  background-color: #fab60a;
+  border-color: #fab60a;
+  color: #000000;
+}
+
+.card {
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-left: 4px solid #fab60a;
+  color: inherit;
+  display: block;
+  height: 100%;
+  padding: 1.25rem;
+}
+
+.card:hover {
+  border-color: var(--ifm-color-primary);
+  text-decoration: none;
+}

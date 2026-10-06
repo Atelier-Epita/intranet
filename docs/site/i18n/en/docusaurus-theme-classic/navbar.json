@@ -1,0 +1,22 @@
+{
+  "title": {
+    "message": "Atelier Intranet",
+    "description": "The title in the navbar"
+  },
+  "logo.alt": {
+    "message": "L'Atelier logo",
+    "description": "The alt text of navbar logo"
+  },
+  "item.label.Guide utilisateur": {
+    "message": "User guide",
+    "description": "Navbar item with label Guide utilisateur"
+  },
+  "item.label.Développeurs": {
+    "message": "Developers",
+    "description": "Navbar item with label Développeurs"
+  },
+  "item.label.API": {
+    "message": "API",
+    "description": "Navbar item with label API"
+  }
+}

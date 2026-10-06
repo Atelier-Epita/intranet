@@ -1,0 +1,86 @@
+/* Visual identity of L'Atelier (docs/specs/style/visual_identity.md). */
+@import '@fontsource/atkinson-hyperlegible/400.css';
+@import '@fontsource/atkinson-hyperlegible/400-italic.css';
+@import '@fontsource/atkinson-hyperlegible/700.css';
+
+:root {
+  --atl-yellow: #fab60a;
+  --atl-blue: #222838;
+  --atl-black: #000000;
+
+  /* Primary shades for text on a light background: darkened yellow keeps AA contrast. */
+  --ifm-color-primary: #9a6c00;
+  --ifm-color-primary-dark: #8b6100;
+  --ifm-color-primary-darker: #835c00;
+  --ifm-color-primary-darkest: #6c4c00;
+  --ifm-color-primary-light: #a97700;
+  --ifm-color-primary-lighter: #b17c00;
+  --ifm-color-primary-lightest: #c88c00;
+
+  --ifm-font-family-base: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ifm-heading-font-family: var(--ifm-font-family-base);
+  --ifm-code-font-size: 92%;
+  --ifm-global-radius: 2px;
+  --ifm-navbar-background-color: #ffffff;
+  --ifm-footer-background-color: var(--atl-blue);
+  --docusaurus-highlighted-code-line-bg: rgb(0 0 0 / 8%);
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #fab60a;
+  --ifm-color-primary-dark: #e2a305;
+  --ifm-color-primary-darker: #d59a05;
+  --ifm-color-primary-darkest: #af7e04;
+  --ifm-color-primary-light: #fbc030;
+  --ifm-color-primary-lighter: #fbc53f;
+  --ifm-color-primary-lightest: #fcd468;
+  --ifm-background-color: #1a1f2c;
+  --ifm-background-surface-color: var(--atl-blue);
+  --ifm-navbar-background-color: var(--atl-blue);
+  --ifm-footer-background-color: #12151e;
+  --docusaurus-highlighted-code-line-bg: rgb(255 255 255 / 10%);
+}
+
+.navbar {
+  border-bottom: 3px solid var(--atl-yellow);
+  box-shadow: none;
+}
+
+.footer--dark {
+  border-top: 3px solid var(--atl-yellow);
+}
+
+.footer--dark .footer__link-item:hover {
+  color: var(--atl-yellow);
+}
+
+/* Access level badges used in the API pages. */
+.badge--public {
+  background-color: #2e7d32;
+  border-color: #2e7d32;
+  color: #ffffff;
+}
+
+.badge--auth {
+  background-color: #1565c0;
+  border-color: #1565c0;
+  color: #ffffff;
+}
+
+.badge--admin {
+  background-color: var(--atl-yellow);
+  border-color: var(--atl-yellow);
+  color: var(--atl-black);
+}
+
+.badge--elevated {
+  background-color: #6a1b9a;
+  border-color: #6a1b9a;
+  color: #ffffff;
+}
+
+.badge--sensitive {
+  background-color: #b71c1c;
+  border-color: #b71c1c;
+  color: #ffffff;
+}
