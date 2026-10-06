@@ -90,7 +90,36 @@ encrypted, in the `atelier-identity` bucket).
 - ARNs: `atl:events:<site>:event/<id>`.
 - Events: `events.event.v1` (`created`, `updated`, `deleted`).
 
-## Borrowing service (after inventory and files)
+## Borrowing service
 
-Defined when inventory and files are merged; it consumes the inventory REST API with the forwarded principal
-and the vision service with a service principal.
+Borrowing sheets replace the paper process (features.md "Borrowing sheet").
+
+- Borrowers: members (`borrower.kind = member`, Keycloak ID, no identity document) or external persons
+  (`ExternalPerson` aggregate, own ULID, optional later link to a member). External person PII (names, birth
+  date, contact) is encrypted with `cryptox.Keyring` (subject = person ID); the identity document photo is
+  stored encrypted (sealed bytes) in the `atelier-identity` bucket, never through the files service.
+- Identity extraction: `POST /v1/borrowing/identity/extract` forwards the photo to the vision service
+  (`POST /v1/extract/identity`, service principal signed with `PRINCIPAL_SIGNING_KEY`) and returns the
+  editable fields; nothing is stored until the sheet is saved.
+- Sheet lifecycle: `brouillon → en_attente_validation → en_cours → partiellement_rendu → rendu` (+ `annule`).
+  1. Create (`borrowing.sheet.create`): borrower, site, item IDs (validated against inventory
+     `GET /v1/inventory/items/:id` with the forwarded principal; items must be `disponible`), due date,
+     purpose, project_id optional.
+  2. Checkout photos: file IDs uploaded through the files service with owner `atl:borrowing:<site>:sheet/<id>`;
+     `POST /v1/borrowing/sheets/:id/detect-items` sends photos to vision `/v1/detect/qr`, resolves codes via
+     inventory `GET /v1/inventory/resolve/:code` and returns suggested items (always editable).
+  3. Signature: SVG/PNG drawn on screen, stored as a file of the sheet; signed_at + signer name.
+  4. Approval (`borrowing.sheet.approve`): a member approves; a member borrower may approve their own sheet.
+     Approval moves to `en_cours` and publishes `borrowing.sheet.checked_out` {sheet_id, site_id, item_ids}.
+  5. Return: per-item return (partial allowed) with return photos and condition notes; publishes
+     `borrowing.sheet.items_returned` {sheet_id, item_ids}; when all returned → `rendu`.
+- Reminders: lease job sends `borrowing.reminder.due_soon` / `borrowing.reminder.overdue` events (consumed by
+  notifications later) when the borrower has a usable contact; configurable offsets.
+- Retention (security.md): ID photo deleted 1 day after complete return (lease job, `BORROWING_ID_PHOTO_RETENTION`);
+  name + birth date archived; external person identity kept while any sheet is unresolved (legitimate interest);
+  archive retention configurable (default 5 years) then crypto-shred.
+- Access: `borrowing.identity.read` (sensitive, step-up) to view ID data/photo, every access audited.
+  Lists filtered with Lookup scope; own sheets always visible to the member borrower.
+- ARNs: `atl:borrowing:<site>:sheet/<id>`, `atl:borrowing:*:person/<id>`.
+- Events: `borrowing.sheet.v1` (created, approved, checked_out, items_returned, returned, cancelled),
+  `borrowing.person.v1`, `borrowing.reminder.v1`.
