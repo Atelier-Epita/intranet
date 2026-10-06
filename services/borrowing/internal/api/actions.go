@@ -1,0 +1,166 @@
+package api
+
+import (
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/Atelier-Epita/intranet/pkg/csvx"
+	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
+)
+
+// MaxExportRows bounds a CSV export.
+const MaxExportRows = 50000
+
+func (h *Handler) submit(c *gin.Context) {
+	var in sheet.SubmitInput
+	if !httpx.BindJSON(c, &in) {
+		return
+	}
+	sh, ok := h.loadSheet(c, PermUpdate)
+	if !ok {
+		return
+	}
+	sh, err := h.Sheets.Submit(c.Request.Context(), sh.ID, in)
+	h.reply(c, sh, err)
+}
+
+// approve checks the items out. Approvers are members holding borrowing.sheet.approve;
+// a member borrower may approve their own sheet.
+func (h *Handler) approve(c *gin.Context) {
+	ctx := c.Request.Context()
+	sh, err := h.Sheets.Load(ctx, c.Param("id"))
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	uid := userID(c)
+	if uid == "" {
+		httpx.Fail(c, problem.Forbidden("sheets are approved by a member"))
+		return
+	}
+	self := sh.Borrower.Kind == sheet.KindMember && sh.Borrower.MemberID == uid
+	if !self && !h.check(c, PermApprove, sh.ARN(), sh.Parents()...) {
+		return
+	}
+	sh, err = h.Sheets.Approve(ctx, sh.ID)
+	h.reply(c, sh, err)
+}
+
+func (h *Handler) cancel(c *gin.Context) {
+	sh, ok := h.loadSheet(c, PermUpdate)
+	if !ok {
+		return
+	}
+	sh, err := h.Sheets.Cancel(c.Request.Context(), sh.ID)
+	h.reply(c, sh, err)
+}
+
+func (h *Handler) returnItems(c *gin.Context) {
+	var in sheet.ReturnInput
+	if !httpx.BindJSON(c, &in) {
+		return
+	}
+	sh, ok := h.loadSheet(c, PermUpdate)
+	if !ok {
+		return
+	}
+	sh, err := h.Sheets.Return(c.Request.Context(), sh.ID, in)
+	h.reply(c, sh, err)
+}
+
+type detectInput struct {
+	FileIDs []string `json:"file_ids"`
+}
+
+// detect finds QR codes in sheet photos and suggests the matching items.
+func (h *Handler) detect(c *gin.Context) {
+	var in detectInput
+	if !httpx.BindJSON(c, &in) {
+		return
+	}
+	sh, ok := h.loadSheet(c, PermUpdate)
+	if !ok {
+		return
+	}
+	if err := sheet.CheckDetectable(sh); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	ctx := c.Request.Context()
+	imgs, err := h.Sheets.Images(ctx, sh, in.FileIDs)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	d, err := h.Sheets.Detect(ctx, sh, imgs)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, d)
+}
+
+func stamp(t time.Time) string { return t.Format(time.RFC3339) }
+
+var exportColumns = []csvx.Column[sheet.View]{
+	{Name: "id", Get: func(v sheet.View) string { return v.ID }},
+	{Name: "site", Get: func(v sheet.View) string { return v.SiteID }},
+	{Name: "project_id", Get: func(v sheet.View) string { return v.ProjectID }},
+	{Name: "status", Get: func(v sheet.View) string { return v.Status }},
+	{Name: "borrower_kind", Get: func(v sheet.View) string { return v.Borrower.Kind }},
+	{Name: "borrower_id", Get: func(v sheet.View) string { return v.Borrower.MemberID + v.Borrower.PersonID }},
+	{Name: "borrower_name", Get: func(v sheet.View) string { return v.Borrower.DisplayName }},
+	{Name: "item_ids", Get: func(v sheet.View) string {
+		out := make([]string, len(v.Lines))
+		for i, l := range v.Lines {
+			out[i] = l.ItemID
+		}
+		return strings.Join(out, "|")
+	}},
+	{Name: "due_at", Get: func(v sheet.View) string { return stamp(v.DueAt) }},
+	{Name: "created_at", Get: func(v sheet.View) string { return stamp(v.CreatedAt) }},
+	{Name: "returned_at", Get: func(v sheet.View) string {
+		if v.ReturnedAt == nil {
+			return ""
+		}
+		return stamp(*v.ReturnedAt)
+	}},
+}
+
+// exportSheets writes the matching sheets as CSV (read_all, elevated); the export is audited.
+func (h *Handler) exportSheets(c *gin.Context) {
+	if !h.check(c, PermReadAll, SheetCollection) {
+		return
+	}
+	f, ok := h.sheetFilter(c)
+	if !ok {
+		return
+	}
+	f.Scope.All = true
+	ctx := c.Request.Context()
+	var rows []sheet.View
+	err := h.Sheets.Each(ctx, f, func(v sheet.View) error {
+		if len(rows) >= MaxExportRows {
+			return problem.BadRequest("export_too_large", "narrow the export with filters")
+		}
+		rows = append(rows, v)
+		return nil
+	})
+	if err == nil {
+		err = h.Sheets.AuditExport(ctx, SheetCollection.String())
+	}
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	noStore(c)
+	c.Header("Content-Disposition", `attachment; filename="borrowing-sheets.csv"`)
+	c.Header("Content-Type", "text/csv; charset=utf-8")
+	c.Status(http.StatusOK)
+	_ = csvx.Write(c.Writer, exportColumns, rows)
+}
