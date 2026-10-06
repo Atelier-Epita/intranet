@@ -1,0 +1,193 @@
+{
+  "common": {
+    "appName": "L'Atelier",
+    "logoAlt": "L'Atelier, makerspace de l'EPITA",
+    "skipToContent": "Aller au contenu principal",
+    "loading": "Chargement…",
+    "unavailable": "Information indisponible pour le moment.",
+    "retry": "Réessayer",
+    "close": "Fermer",
+    "openMenu": "Ouvrir le menu",
+    "notFoundTitle": "Page introuvable",
+    "notFoundBody": "La page demandée n'existe pas ou a été déplacée.",
+    "backHome": "Retour à l'accueil",
+    "errorTitle": "Une erreur est survenue",
+    "errorBody": "Le service est momentanément indisponible. Merci de réessayer plus tard."
+  },
+  "nav": {
+    "label": "Navigation principale",
+    "home": "Accueil",
+    "events": "Événements",
+    "contact": "Contact",
+    "login": "Se connecter",
+    "intranet": "Intranet"
+  },
+  "prefs": {
+    "language": "Langue",
+    "fr": "Français",
+    "en": "English",
+    "theme": "Thème",
+    "light": "Clair",
+    "dark": "Sombre",
+    "darkTheme": "Thème sombre"
+  },
+  "home": {
+    "metaTitle": "L'Atelier — Makerspace de l'EPITA",
+    "metaDescription": "L'Atelier est l'association étudiante qui anime le makerspace de l'EPITA : fabrication, prototypage et culture maker.",
+    "heroTitle": "Le makerspace de l'EPITA",
+    "heroLead": "L'Atelier est l'association étudiante qui gère et anime le Maker Space de l'école, inauguré en 2022 en collaboration avec la direction. Un lieu de fabrication, d'innovation collaborative et de prototypage.",
+    "heroCta": "Découvrir nos pôles",
+    "heroEvents": "Voir les événements",
+    "aboutTitle": "Qui sommes-nous ?",
+    "aboutBody": "Association loi 1901 dédiée à la culture maker et à l'expérimentation technologique, L'Atelier est présente sur plusieurs campus de l'EPITA. Nos bénévoles entretiennent les machines, accompagnent les projets et transmettent leur savoir-faire.",
+    "polesTitle": "Nos pôles",
+    "poles": {
+      "tech": {
+        "name": "Tech",
+        "description": "Gère l'infrastructure informatique de l'association : comptes, hébergement et services."
+      },
+      "velo": {
+        "name": "Vélo",
+        "description": "Entretien et réparation de vélos et trottinettes, y compris électriques."
+      },
+      "textile": {
+        "name": "Textile",
+        "description": "Broderie et flocage de vêtements, de la conception du motif à la réalisation."
+      },
+      "mecanique": {
+        "name": "Mécanique",
+        "description": "Travail du bois, usinage CNC et découpe laser avec un large parc d'outils."
+      },
+      "impression3d": {
+        "name": "Impression 3D",
+        "description": "Une ferme d'imprimantes 3D pour prototyper rapidement vos idées."
+      },
+      "communication": {
+        "name": "Communication",
+        "description": "Promotion de l'association, réseaux sociaux et recrutement de nouveaux membres."
+      }
+    },
+    "eventsTitle": "Prochains événements",
+    "eventsLead": "Les événements publics des 5 prochains jours.",
+    "seeMoreEvents": "Voir plus d'événements",
+    "contactTitle": "Nous contacter",
+    "contactBody": "Une question, un projet, envie de nous rejoindre ? Écrivez-nous ou passez nous voir sur l'un de nos sites.",
+    "contactEmail": "Courriel :",
+    "sitesTitle": "Nos sites"
+  },
+  "events": {
+    "metaTitle": "Événements — L'Atelier",
+    "title": "Événements publics",
+    "lead": "Ateliers, permanences et rencontres ouverts au public.",
+    "noEventDay": "Aucun événement",
+    "none": "Aucun événement public sur cette période.",
+    "loadError": "Impossible de charger les événements pour le moment.",
+    "allDay": "Toute la journée",
+    "timeRange": "{{start}} – {{end}}",
+    "externalGuests": "Ouvert aux personnes extérieures",
+    "period": "Du {{from}} au {{to}}",
+    "previousPeriod": "Semaine précédente",
+    "nextPeriod": "Semaine suivante",
+    "today": "Aujourd'hui"
+  },
+  "legal": {
+    "metaTitle": "Mentions légales — L'Atelier",
+    "title": "Mentions légales",
+    "publisherTitle": "Éditeur du site",
+    "rna": "RNA",
+    "siret": "SIRET",
+    "address": "Adresse",
+    "email": "Courriel",
+    "director": "Directeur ou directrice de la publication",
+    "hostTitle": "Hébergement",
+    "phone": "Téléphone",
+    "ipTitle": "Propriété intellectuelle",
+    "ipBody": "Les contenus de ce site (textes, logos, visuels) sont la propriété de l'association, sauf mention contraire. Toute reproduction sans autorisation est interdite."
+  },
+  "privacy": {
+    "metaTitle": "Politique de confidentialité — L'Atelier",
+    "title": "Politique de confidentialité",
+    "controllerTitle": "Responsable du traitement",
+    "controllerBody": "Les données personnelles sont traitées par l'association {{name}}.",
+    "dataTitle": "Données collectées",
+    "dataBody": "Les pages publiques ne collectent aucune donnée personnelle et n'utilisent aucun traceur publicitaire. Seuls deux cookies de préférence (langue et thème) sont déposés lorsque vous les modifiez.",
+    "intranetTitle": "Intranet",
+    "intranetBody": "L'intranet traite les données nécessaires à la gestion de l'association (membres, emprunts, trésorerie) sur la base de l'intérêt légitime et des obligations légales. Les durées de conservation sont limitées au strict nécessaire.",
+    "rightsTitle": "Vos droits",
+    "rightsBody": "Vous disposez d'un droit d'accès, de rectification, d'effacement et d'opposition. Pour l'exercer, écrivez-nous à l'adresse ci-dessous. Vous pouvez également saisir la CNIL."
+  },
+  "footer": {
+    "label": "Informations légales",
+    "legal": "Mentions légales",
+    "privacy": "Confidentialité",
+    "contact": "Contact",
+    "rights": "© {{year}} {{name}}"
+  },
+  "login": {
+    "metaTitle": "Connexion — L'Atelier",
+    "title": "Connexion à l'intranet",
+    "lead": "Connectez-vous avec votre compte de l'association.",
+    "sso": "Se connecter avec Google",
+    "devTitle": "Connexion de développement",
+    "devHint": "Disponible uniquement en environnement de développement.",
+    "username": "Identifiant",
+    "password": "Mot de passe",
+    "submit": "Se connecter",
+    "submitting": "Connexion…",
+    "error": "Identifiants incorrects ou service indisponible."
+  },
+  "app": {
+    "navLabel": "Modules",
+    "modules": {
+      "dashboard": "Tableau de bord",
+      "events": "Événements",
+      "projects": "Projets",
+      "inventory": "Inventaire",
+      "borrowing": "Emprunts",
+      "members": "Membres",
+      "finance": "Finances",
+      "devices": "Machines",
+      "admin": "Administration"
+    },
+    "comingSoonTitle": "Bientôt disponible",
+    "comingSoonBody": "Ce module est en cours de développement.",
+    "welcome": "Bonjour {{name}} !",
+    "dashboardLead": "Retrouvez ici l'activité de l'association.",
+    "loadError": "Impossible de charger votre session. Merci de réessayer."
+  },
+  "search": {
+    "label": "Rechercher dans l'intranet",
+    "placeholder": "Rechercher (projets, objets, membres…)",
+    "results": "Résultats de recherche",
+    "noResults": "Aucun résultat",
+    "error": "La recherche est indisponible pour le moment.",
+    "loading": "Recherche…"
+  },
+  "user": {
+    "menu": "Menu utilisateur",
+    "adminMode": "Mode administrateur",
+    "adminModeOn": "Mode administrateur activé",
+    "logout": "Se déconnecter"
+  },
+  "notifications": {
+    "label": "Notifications",
+    "empty": "Aucune notification"
+  },
+  "pagination": {
+    "label": "Pagination",
+    "previous": "Page précédente",
+    "next": "Page suivante"
+  },
+  "narrowSearch": {
+    "label": "Filtrer la liste",
+    "placeholder": "Filtrer…",
+    "count_one": "{{count}} résultat",
+    "count_many": "{{count}} résultats",
+    "count_other": "{{count}} résultats"
+  },
+  "spoiler": {
+    "show": "Afficher",
+    "hide": "Masquer",
+    "hidden": "Contenu masqué"
+  }
+}

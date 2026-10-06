@@ -1,0 +1,54 @@
+import { createRootRouteWithContext, HeadContent, Scripts } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { I18nextProvider, useTranslation } from 'react-i18next';
+import { PrefsProvider, usePrefs } from '../components/PrefsProvider';
+import type { RouterContext } from '../router';
+import globalCss from '../styles/global.css?url';
+
+export const Route = createRootRouteWithContext<RouterContext>()({
+  head: () => ({
+    meta: [
+      { charSet: 'utf-8' },
+      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      { title: "L'Atelier" },
+    ],
+    links: [
+      { rel: 'stylesheet', href: globalCss },
+      { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+    ],
+  }),
+  shellComponent: RootShell,
+});
+
+function RootShell({ children }: { children: ReactNode }) {
+  const { i18n, theme } = Route.useRouteContext();
+  return (
+    <I18nextProvider i18n={i18n}>
+      <PrefsProvider initialTheme={theme}>
+        <Document>{children}</Document>
+      </PrefsProvider>
+    </I18nextProvider>
+  );
+}
+
+function Document({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const { lang, theme } = usePrefs();
+  return (
+    <html lang={lang} data-theme={theme}>
+      <head>
+        <meta name="color-scheme" content={theme} />
+        {/* Our dark theme is already dark: tell Dark Reader not to invert it again. */}
+        {theme === 'dark' && <meta name="darkreader-lock" />}
+        <HeadContent />
+      </head>
+      <body>
+        <a className="skip-link" href="#main">
+          {t('common.skipToContent')}
+        </a>
+        {children}
+        <Scripts />
+      </body>
+    </html>
+  );
+}
