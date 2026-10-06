@@ -1,0 +1,225 @@
+// Package apikeys implements API key commands and authentication.
+package apikeys
+
+import (
+	"context"
+	"errors"
+	"net/netip"
+	"strings"
+	"time"
+
+	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/eventstore"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/roles"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/schema"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/store"
+)
+
+// ErrInvalid is returned for unknown, revoked or expired keys.
+var ErrInvalid = errors.New("apikeys: invalid key")
+
+// Unassigner removes the role assignments of a subject.
+type Unassigner interface {
+	RemoveSubject(ctx context.Context, kind model.SubjectKind, id string) error
+}
+
+// Service runs API key commands.
+type Service struct {
+	st     *store.Store
+	sync   roles.Syncer
+	roles  Unassigner
+	pepper []byte
+	now    func() time.Time
+}
+
+// New returns an API key service; pepper is mixed into every key hash.
+func New(st *store.Store, sync roles.Syncer, r Unassigner, pepper string) *Service {
+	return &Service{st: st, sync: sync, roles: r, pepper: []byte(pepper), now: func() time.Time { return time.Now().UTC() }}
+}
+
+// Input holds the fields of a new key.
+type Input struct {
+	Name         string        `json:"name" binding:"required,min=1,max=100"`
+	Grants       []model.Grant `json:"grants" binding:"max=500,dive"`
+	AllowedCIDRs []string      `json:"allowed_cidrs" binding:"max=50"`
+	ExpiresAt    *time.Time    `json:"expires_at"`
+}
+
+// keyData is the payload of API key events (never the hash). KeyID duplicates ID for the
+// gateway cache invalidation contract; the event subject is the key ID too.
+type keyData struct {
+	ID           string              `bson:"id" json:"id"`
+	KeyID        string              `bson:"key_id" json:"key_id"`
+	Prefix       string              `bson:"prefix" json:"prefix"`
+	OwnerKind    principal.OwnerKind `bson:"owner_kind" json:"owner_kind"`
+	OwnerID      string              `bson:"owner_id" json:"owner_id"`
+	Grants       []model.Grant       `bson:"grants" json:"grants"`
+	AllowedCIDRs []string            `bson:"allowed_cidrs" json:"allowed_cidrs"`
+	ExpiresAt    *time.Time          `bson:"expires_at,omitempty" json:"expires_at,omitempty"`
+}
+
+func (s *Service) save(ctx context.Context, k *model.APIKey, event, action string) error {
+	v, err := s.st.Events.Save(ctx, eventstore.Commit{
+		AggregateType: "apikey", AggregateID: k.ID, ExpectedVersion: k.Version,
+		Changes: []eventstore.Change{{Type: "authz.apikey." + event, Data: keyData{
+			ID: k.ID, KeyID: k.ID, Prefix: k.Prefix, OwnerKind: k.OwnerKind, OwnerID: k.OwnerID, Grants: k.Grants,
+			AllowedCIDRs: k.AllowedCIDRs, ExpiresAt: k.ExpiresAt,
+		}}},
+		State: *k, StateColl: s.st.Keys,
+		Audit: []audit.Record{audit.New(ctx, model.Service, "authz.apikey."+action, model.APIKeyARN(k.ID).String(), audit.Success).
+			WithRef("owner_kind", string(k.OwnerKind)).WithRef("owner_id", k.OwnerID)},
+	})
+	if err != nil {
+		if errors.Is(err, eventstore.ErrConcurrency) {
+			return problem.Conflict("concurrent_modification", "the key changed, retry")
+		}
+		return problem.Internal(err)
+	}
+	k.Version = v
+	return nil
+}
+
+func (s *Service) validate(owner principal.OwnerKind, ownerID string, in *Input) error {
+	in.Name = strings.TrimSpace(in.Name)
+	fields := map[string]string{}
+	if in.Name == "" {
+		fields["name"] = "required"
+	}
+	if !roles.ValidID(ownerID) || (owner != principal.OwnerUser && owner != principal.OwnerProject) {
+		fields["owner"] = "invalid"
+	}
+	for i, c := range in.AllowedCIDRs {
+		p, err := netip.ParsePrefix(strings.TrimSpace(c))
+		if err != nil {
+			fields["allowed_cidrs"] = "invalid_cidr"
+			break
+		}
+		in.AllowedCIDRs[i] = p.Masked().String()
+	}
+	if in.ExpiresAt != nil && !in.ExpiresAt.After(s.now()) {
+		fields["expires_at"] = "past"
+	}
+	if len(fields) > 0 {
+		return problem.Validation(fields)
+	}
+	project := ""
+	if owner == principal.OwnerProject {
+		project = ownerID
+	}
+	return roles.ValidateGrants(in.Grants, project)
+}
+
+// Create creates a key and returns it with the raw secret, shown only once.
+func (s *Service) Create(ctx context.Context, owner principal.OwnerKind, ownerID string, in Input) (model.APIKey, string, error) {
+	if err := s.validate(owner, ownerID, &in); err != nil {
+		return model.APIKey{}, "", err
+	}
+	prefix, raw := generate()
+	k := model.APIKey{
+		ID: eventstore.NewID(), Prefix: prefix, Hash: hash(s.pepper, raw), OwnerKind: owner, OwnerID: ownerID,
+		Name: in.Name, Grants: in.Grants, AllowedCIDRs: in.AllowedCIDRs, ExpiresAt: in.ExpiresAt, CreatedAt: s.now(),
+	}
+	if k.Grants == nil {
+		k.Grants = []model.Grant{}
+	}
+	if k.AllowedCIDRs == nil {
+		k.AllowedCIDRs = []string{}
+	}
+	if err := s.save(ctx, &k, "created", "create"); err != nil {
+		return model.APIKey{}, "", err
+	}
+	s.sync.Apply(ctx, schema.KeyTuples(k), nil)
+	return k, raw, nil
+}
+
+// Get returns a key.
+func (s *Service) Get(ctx context.Context, id string) (model.APIKey, error) {
+	k, found, err := s.st.Key(ctx, id)
+	switch {
+	case err != nil:
+		return k, problem.Internal(err)
+	case !found:
+		return k, problem.NotFound("api_key_not_found", "API key not found")
+	}
+	return k, nil
+}
+
+// Rotate replaces the secret of an active key and returns the new raw key.
+func (s *Service) Rotate(ctx context.Context, id string) (model.APIKey, string, error) {
+	k, err := s.Get(ctx, id)
+	if err != nil {
+		return k, "", err
+	}
+	if !k.Usable(s.now()) {
+		return k, "", problem.Conflict("api_key_inactive", "revoked or expired keys cannot be rotated")
+	}
+	prefix, raw := generate()
+	k.Prefix, k.Hash = prefix, hash(s.pepper, raw)
+	if err := s.save(ctx, &k, "rotated", "rotate"); err != nil {
+		return k, "", err
+	}
+	return k, raw, nil
+}
+
+// Revoke revokes a key, its grants and its role assignments. Revoking twice is a no-op.
+func (s *Service) Revoke(ctx context.Context, id string) (model.APIKey, error) {
+	k, err := s.Get(ctx, id)
+	if err != nil || k.RevokedAt != nil {
+		return k, err
+	}
+	if err := s.roles.RemoveSubject(ctx, model.SubjectAPIKey, k.ID); err != nil {
+		return k, problem.Internal(err)
+	}
+	now := s.now()
+	k.RevokedAt = &now
+	if err := s.save(ctx, &k, "revoked", "revoke"); err != nil {
+		return k, err
+	}
+	s.sync.Apply(ctx, nil, schema.KeyTuples(k))
+	return k, nil
+}
+
+// RevokeOwner revokes every active key of an owner.
+func (s *Service) RevokeOwner(ctx context.Context, owner principal.OwnerKind, ownerID string) error {
+	keys, err := s.st.FindKeys(ctx, store.KeyFilter{OwnerKind: owner, OwnerID: ownerID, Active: true})
+	if err != nil {
+		return err
+	}
+	for _, k := range keys {
+		if _, err := s.Revoke(ctx, k.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// List returns a page of keys.
+func (s *Service) List(ctx context.Context, f store.KeyFilter, after string, limit int) ([]model.APIKey, error) {
+	ks, err := s.st.ListKeys(ctx, f, after, limit)
+	if err != nil {
+		return nil, problem.Unavailable("key store unavailable").Wrap(err)
+	}
+	return ks, nil
+}
+
+// Authenticate validates a raw key and records its use.
+func (s *Service) Authenticate(ctx context.Context, raw string) (model.APIKey, error) {
+	prefix, ok := parse(raw)
+	if !ok {
+		return model.APIKey{}, ErrInvalid
+	}
+	k, found, err := s.st.KeyByPrefix(ctx, prefix)
+	if err != nil {
+		return model.APIKey{}, err
+	}
+	if !found || !equal(k.Hash, hash(s.pepper, raw)) || !k.Usable(s.now()) {
+		return model.APIKey{}, ErrInvalid
+	}
+	if err := s.st.TouchKey(ctx, k.ID, s.now()); err != nil {
+		return model.APIKey{}, err
+	}
+	return k, nil
+}
