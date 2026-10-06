@@ -41,7 +41,6 @@ func New(cfg config.Common, log *slog.Logger) *Server {
 	e.Use(gin.CustomRecovery(s.recover), RequestID(), otelgin.Middleware(cfg.Service), s.accessLog, Problems(log))
 	e.GET("/healthz", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
 	e.GET("/readyz", s.ready)
-	e.GET("/metrics", gin.WrapH(promhttp.Handler()))
 	return s
 }
 
@@ -80,7 +79,7 @@ func (s *Server) recover(c *gin.Context, err any) {
 func (s *Server) accessLog(c *gin.Context) {
 	start := time.Now()
 	c.Next()
-	if p := c.Request.URL.Path; p == "/healthz" || p == "/readyz" || p == "/metrics" {
+	if p := c.Request.URL.Path; p == "/healthz" || p == "/readyz" {
 		return
 	}
 	s.log.InfoContext(c.Request.Context(), "request",
@@ -88,8 +87,26 @@ func (s *Server) accessLog(c *gin.Context) {
 		"duration_ms", time.Since(start).Milliseconds(), "request_id", c.GetString(RequestIDKey))
 }
 
+// metricsHandler serves Prometheus metrics on the private metrics address only,
+// so they are never reachable through the public listener.
+func metricsHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("GET /metrics", promhttp.Handler())
+	return mux
+}
+
 // Run serves until ctx is cancelled, then shuts down gracefully.
+// Metrics are served on cfg.MetricsAddr when set.
 func (s *Server) Run(ctx context.Context) error {
+	if s.cfg.MetricsAddr != "" {
+		metrics := &http.Server{Addr: s.cfg.MetricsAddr, Handler: metricsHandler(), ReadHeaderTimeout: 5 * time.Second}
+		go func() {
+			if err := metrics.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				s.log.Error("metrics server failed", "err", err)
+			}
+		}()
+		defer func() { _ = metrics.Close() }()
+	}
 	srv := &http.Server{
 		Addr:              s.cfg.HTTPAddr,
 		Handler:           s.Engine,

@@ -114,6 +114,7 @@ type Common struct {
 	Service      string
 	Env          string
 	HTTPAddr     string
+	MetricsAddr  string
 	LogLevel     string
 	OTLPEndpoint string
 }
@@ -124,6 +125,7 @@ func LoadCommon(l *Loader, service string) Common {
 		Service:      service,
 		Env:          l.String("APP_ENV", EnvProduction),
 		HTTPAddr:     l.String("HTTP_ADDR", ":8080"),
+		MetricsAddr:  l.String("METRICS_ADDR", ":9090"),
 		LogLevel:     l.String("LOG_LEVEL", "info"),
 		OTLPEndpoint: l.String("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
 	}

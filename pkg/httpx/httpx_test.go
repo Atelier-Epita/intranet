@@ -19,7 +19,7 @@ import (
 )
 
 func newTestServer() *Server {
-	return New(config.Common{Service: "t", Env: config.EnvTest, HTTPAddr: "127.0.0.1:0"},
+	return New(config.Common{Service: "t", Env: config.EnvTest, HTTPAddr: "127.0.0.1:0", MetricsAddr: "127.0.0.1:0"},
 		slog.New(slog.NewTextHandler(io.Discard, nil)))
 }
 
@@ -115,7 +115,12 @@ func TestReadiness(t *testing.T) {
 	if w := do(s, http.MethodGet, "/readyz", ""); w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("not ready: %d", w.Code)
 	}
-	if w := do(s, http.MethodGet, "/metrics", ""); w.Code != http.StatusOK {
+	if w := do(s, http.MethodGet, "/metrics", ""); w.Code != http.StatusNotFound {
+		t.Fatalf("metrics must not be on the public listener: %d", w.Code)
+	}
+	w := httptest.NewRecorder()
+	metricsHandler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if w.Code != http.StatusOK {
 		t.Fatalf("metrics: %d", w.Code)
 	}
 }
