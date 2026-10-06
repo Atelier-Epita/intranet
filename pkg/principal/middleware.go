@@ -19,7 +19,8 @@ func Middleware(v *Verifier) gin.HandlerFunc {
 				return
 			}
 		}
-		c.Request = c.Request.WithContext(WithContext(c.Request.Context(), p))
+		ctx := WithToken(WithContext(c.Request.Context(), p), c.GetHeader(Header))
+		c.Request = c.Request.WithContext(ctx)
 		c.Next()
 	}
 }

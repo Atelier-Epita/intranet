@@ -72,6 +72,19 @@ func (p Principal) SteppedUp(acr string, maxAge time.Duration, now time.Time) bo
 
 type ctxKey struct{}
 
+type tokenKey struct{}
+
+// WithToken stores the raw signed token in ctx, to forward it to internal services.
+func WithToken(ctx context.Context, token string) context.Context {
+	return context.WithValue(ctx, tokenKey{}, token)
+}
+
+// TokenFromContext returns the raw signed token stored in ctx.
+func TokenFromContext(ctx context.Context) string {
+	t, _ := ctx.Value(tokenKey{}).(string)
+	return t
+}
+
 // WithContext stores p in ctx.
 func WithContext(ctx context.Context, p Principal) context.Context {
 	return context.WithValue(ctx, ctxKey{}, p)
