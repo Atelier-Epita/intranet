@@ -12,10 +12,10 @@ import (
 	"strings"
 )
 
-const (
-	prefix   = "atl"
-	Wildcard = "*"
-)
+const prefix = "atl"
+
+// Wildcard matches any site or any resource ID.
+const Wildcard = "*"
 
 var segmentRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	immu "github.com/codenotary/immudb/pkg/client"
 	"github.com/codenotary/immudb/pkg/api/schema"
+	immu "github.com/codenotary/immudb/pkg/client"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 )
@@ -30,6 +30,7 @@ var ddl = []string{
 const columns = "id, time, service, action, resource, outcome, actor_kind, actor_id, owner_kind, owner_id, admin_mode, ip, request_id, trace_id, refs"
 
 // Store reads and writes audit records.
+// It uses the deprecated SQLQuery on purpose: VerifyRow needs the *schema.Row it returns.
 type Store struct {
 	c immu.ImmuClient
 }
@@ -60,7 +61,7 @@ func (s *Store) Close(ctx context.Context) error { return s.c.CloseSession(ctx) 
 
 // Ping checks the session is alive.
 func (s *Store) Ping(ctx context.Context) error {
-	_, err := s.c.SQLQuery(ctx, "SELECT id FROM audit_records LIMIT 1", nil, false)
+	_, err := s.c.SQLQuery(ctx, "SELECT id FROM audit_records LIMIT 1", nil, false) //nolint:staticcheck // see Store
 	return err
 }
 
@@ -134,7 +135,7 @@ func (s *Store) Query(ctx context.Context, f Filter, limit int) ([]audit.Record,
 		q += " WHERE " + strings.Join(where, " AND ")
 	}
 	q += " ORDER BY id DESC LIMIT @limit"
-	res, err := s.c.SQLQuery(ctx, q, params, false)
+	res, err := s.c.SQLQuery(ctx, q, params, false) //nolint:staticcheck // see Store
 	if err != nil {
 		return nil, fmt.Errorf("store: query: %w", err)
 	}
@@ -147,7 +148,7 @@ func (s *Store) Query(ctx context.Context, f Filter, limit int) ([]audit.Record,
 
 // Get returns a record and verifies it cryptographically against the server state.
 func (s *Store) Get(ctx context.Context, id string) (audit.Record, bool, error) {
-	res, err := s.c.SQLQuery(ctx, "SELECT "+columns+" FROM "+table+" WHERE id = @id", map[string]any{"id": id}, false)
+	res, err := s.c.SQLQuery(ctx, "SELECT "+columns+" FROM "+table+" WHERE id = @id", map[string]any{"id": id}, false) //nolint:staticcheck // see Store
 	if err != nil {
 		return audit.Record{}, false, fmt.Errorf("store: get: %w", err)
 	}
