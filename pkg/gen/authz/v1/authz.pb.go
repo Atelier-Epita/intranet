@@ -740,6 +740,105 @@ func (x *AuthenticateAPIKeyResponse) GetExpiresAt() int64 {
 	return 0
 }
 
+type SubjectRolesRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	PrincipalToken string                 `protobuf:"bytes,1,opt,name=principal_token,json=principalToken,proto3" json:"principal_token,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SubjectRolesRequest) Reset() {
+	*x = SubjectRolesRequest{}
+	mi := &file_authz_v1_authz_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubjectRolesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubjectRolesRequest) ProtoMessage() {}
+
+func (x *SubjectRolesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_authz_v1_authz_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubjectRolesRequest.ProtoReflect.Descriptor instead.
+func (*SubjectRolesRequest) Descriptor() ([]byte, []int) {
+	return file_authz_v1_authz_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *SubjectRolesRequest) GetPrincipalToken() string {
+	if x != nil {
+		return x.PrincipalToken
+	}
+	return ""
+}
+
+type SubjectRolesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Global roles: assignments (manual and Keycloak-synced) plus the default user role.
+	// API keys only report the roles assigned to the key itself.
+	RoleIds []string `protobuf:"bytes,1,rep,name=role_ids,json=roleIds,proto3" json:"role_ids,omitempty"`
+	// Project-scoped roles.
+	ProjectRoleIds []string `protobuf:"bytes,2,rep,name=project_role_ids,json=projectRoleIds,proto3" json:"project_role_ids,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SubjectRolesResponse) Reset() {
+	*x = SubjectRolesResponse{}
+	mi := &file_authz_v1_authz_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubjectRolesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubjectRolesResponse) ProtoMessage() {}
+
+func (x *SubjectRolesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_authz_v1_authz_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubjectRolesResponse.ProtoReflect.Descriptor instead.
+func (*SubjectRolesResponse) Descriptor() ([]byte, []int) {
+	return file_authz_v1_authz_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *SubjectRolesResponse) GetRoleIds() []string {
+	if x != nil {
+		return x.RoleIds
+	}
+	return nil
+}
+
+func (x *SubjectRolesResponse) GetProjectRoleIds() []string {
+	if x != nil {
+		return x.ProjectRoleIds
+	}
+	return nil
+}
+
 var File_authz_v1_authz_proto protoreflect.FileDescriptor
 
 const file_authz_v1_authz_proto_rawDesc = "" +
@@ -791,20 +890,26 @@ const file_authz_v1_authz_proto_rawDesc = "" +
 	"\bowner_id\x18\x03 \x01(\tR\aownerId\x12#\n" +
 	"\rallowed_cidrs\x18\x04 \x03(\tR\fallowedCidrs\x12\x1d\n" +
 	"\n" +
-	"expires_at\x18\x05 \x01(\x03R\texpiresAt*\xa3\x01\n" +
+	"expires_at\x18\x05 \x01(\x03R\texpiresAt\">\n" +
+	"\x13SubjectRolesRequest\x12'\n" +
+	"\x0fprincipal_token\x18\x01 \x01(\tR\x0eprincipalToken\"[\n" +
+	"\x14SubjectRolesResponse\x12\x19\n" +
+	"\brole_ids\x18\x01 \x03(\tR\aroleIds\x12(\n" +
+	"\x10project_role_ids\x18\x02 \x03(\tR\x0eprojectRoleIds*\xa3\x01\n" +
 	"\x06Reason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eREASON_ALLOWED\x10\x01\x12\x11\n" +
 	"\rREASON_DENIED\x10\x02\x12\x1b\n" +
 	"\x17REASON_STEP_UP_REQUIRED\x10\x03\x12\x1e\n" +
 	"\x1aREASON_ADMIN_MODE_REQUIRED\x10\x04\x12\x1d\n" +
-	"\x19REASON_UNKNOWN_PERMISSION\x10\x052\xae\x03\n" +
+	"\x19REASON_UNKNOWN_PERMISSION\x10\x052\xfd\x03\n" +
 	"\fAuthzService\x128\n" +
 	"\x05Check\x12\x16.authz.v1.CheckRequest\x1a\x17.authz.v1.CheckResponse\x12D\n" +
 	"\tCheckMany\x12\x1a.authz.v1.CheckManyRequest\x1a\x1b.authz.v1.CheckManyResponse\x12V\n" +
 	"\x0fLookupResources\x12 .authz.v1.LookupResourcesRequest\x1a!.authz.v1.LookupResourcesResponse\x12e\n" +
 	"\x14EffectivePermissions\x12%.authz.v1.EffectivePermissionsRequest\x1a&.authz.v1.EffectivePermissionsResponse\x12_\n" +
-	"\x12AuthenticateAPIKey\x12#.authz.v1.AuthenticateAPIKeyRequest\x1a$.authz.v1.AuthenticateAPIKeyResponseB\x97\x01\n" +
+	"\x12AuthenticateAPIKey\x12#.authz.v1.AuthenticateAPIKeyRequest\x1a$.authz.v1.AuthenticateAPIKeyResponse\x12M\n" +
+	"\fSubjectRoles\x12\x1d.authz.v1.SubjectRolesRequest\x1a\x1e.authz.v1.SubjectRolesResponseB\x97\x01\n" +
 	"\fcom.authz.v1B\n" +
 	"AuthzProtoP\x01Z:github.com/Atelier-Epita/intranet/pkg/gen/authz/v1;authzv1\xa2\x02\x03AXX\xaa\x02\bAuthz.V1\xca\x02\bAuthz\\V1\xe2\x02\x14Authz\\V1\\GPBMetadata\xea\x02\tAuthz::V1b\x06proto3"
 
@@ -821,7 +926,7 @@ func file_authz_v1_authz_proto_rawDescGZIP() []byte {
 }
 
 var file_authz_v1_authz_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_authz_v1_authz_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_authz_v1_authz_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_authz_v1_authz_proto_goTypes = []any{
 	(Reason)(0),                          // 0: authz.v1.Reason
 	(*Resource)(nil),                     // 1: authz.v1.Resource
@@ -836,6 +941,8 @@ var file_authz_v1_authz_proto_goTypes = []any{
 	(*EffectivePermissionsResponse)(nil), // 10: authz.v1.EffectivePermissionsResponse
 	(*AuthenticateAPIKeyRequest)(nil),    // 11: authz.v1.AuthenticateAPIKeyRequest
 	(*AuthenticateAPIKeyResponse)(nil),   // 12: authz.v1.AuthenticateAPIKeyResponse
+	(*SubjectRolesRequest)(nil),          // 13: authz.v1.SubjectRolesRequest
+	(*SubjectRolesResponse)(nil),         // 14: authz.v1.SubjectRolesResponse
 }
 var file_authz_v1_authz_proto_depIdxs = []int32{
 	1,  // 0: authz.v1.CheckRequest.resource:type_name -> authz.v1.Resource
@@ -848,13 +955,15 @@ var file_authz_v1_authz_proto_depIdxs = []int32{
 	7,  // 7: authz.v1.AuthzService.LookupResources:input_type -> authz.v1.LookupResourcesRequest
 	9,  // 8: authz.v1.AuthzService.EffectivePermissions:input_type -> authz.v1.EffectivePermissionsRequest
 	11, // 9: authz.v1.AuthzService.AuthenticateAPIKey:input_type -> authz.v1.AuthenticateAPIKeyRequest
-	3,  // 10: authz.v1.AuthzService.Check:output_type -> authz.v1.CheckResponse
-	6,  // 11: authz.v1.AuthzService.CheckMany:output_type -> authz.v1.CheckManyResponse
-	8,  // 12: authz.v1.AuthzService.LookupResources:output_type -> authz.v1.LookupResourcesResponse
-	10, // 13: authz.v1.AuthzService.EffectivePermissions:output_type -> authz.v1.EffectivePermissionsResponse
-	12, // 14: authz.v1.AuthzService.AuthenticateAPIKey:output_type -> authz.v1.AuthenticateAPIKeyResponse
-	10, // [10:15] is the sub-list for method output_type
-	5,  // [5:10] is the sub-list for method input_type
+	13, // 10: authz.v1.AuthzService.SubjectRoles:input_type -> authz.v1.SubjectRolesRequest
+	3,  // 11: authz.v1.AuthzService.Check:output_type -> authz.v1.CheckResponse
+	6,  // 12: authz.v1.AuthzService.CheckMany:output_type -> authz.v1.CheckManyResponse
+	8,  // 13: authz.v1.AuthzService.LookupResources:output_type -> authz.v1.LookupResourcesResponse
+	10, // 14: authz.v1.AuthzService.EffectivePermissions:output_type -> authz.v1.EffectivePermissionsResponse
+	12, // 15: authz.v1.AuthzService.AuthenticateAPIKey:output_type -> authz.v1.AuthenticateAPIKeyResponse
+	14, // 16: authz.v1.AuthzService.SubjectRoles:output_type -> authz.v1.SubjectRolesResponse
+	11, // [11:17] is the sub-list for method output_type
+	5,  // [5:11] is the sub-list for method input_type
 	5,  // [5:5] is the sub-list for extension type_name
 	5,  // [5:5] is the sub-list for extension extendee
 	0,  // [0:5] is the sub-list for field type_name
@@ -871,7 +980,7 @@ func file_authz_v1_authz_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_authz_v1_authz_proto_rawDesc), len(file_authz_v1_authz_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   12,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

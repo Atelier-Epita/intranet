@@ -7,7 +7,6 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/events/internal/event"
 )
@@ -58,9 +57,6 @@ func (h *Handler) list(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	for i := range items {
-		items[i] = items[i].View()
-	}
 	c.JSON(http.StatusOK, pagination.NewPage(items, p.Limit, func(e event.Event) pagination.Cursor {
 		return pagination.Cursor{ID: e.ID}
 	}))
@@ -88,43 +84,32 @@ func (h *Handler) create(c *gin.Context) {
 	c.JSON(http.StatusCreated, e.View())
 }
 
-// load returns :id when the caller may read it; unreadable private events are not found.
-func (h *Handler) load(c *gin.Context) (event.Event, bool) {
+// load returns :id and the caller's view of it (redacted when only busy-visible); events the
+// caller cannot see at all are not found.
+func (h *Handler) load(c *gin.Context) (event.Event, event.Event, bool) {
 	ctx := c.Request.Context()
 	e, err := h.Events.Load(ctx, c.Param("id"))
 	if err != nil {
 		httpx.Fail(c, err)
-		return e, false
+		return e, e, false
 	}
-	uid := principal.FromContext(ctx).UserID()
-	if e.Visibility == event.Public || (uid != "" && uid == e.CreatedBy) {
-		return e, true
-	}
-	for _, perm := range []string{PermReadPrivate, PermManageAll} {
-		ok, err := allowed(h, c, perm, e)
-		if err != nil {
+	a := event.Access{}
+	if e.Visibility != event.Public {
+		if a, err = h.access(ctx); err != nil {
 			httpx.Fail(c, err)
-			return e, false
-		}
-		if ok {
-			return e, true
+			return e, e, false
 		}
 	}
-	httpx.Fail(c, problem.NotFound("event_not_found", "event not found"))
-	return e, false
-}
-
-func allowed(h *Handler, c *gin.Context, perm string, e event.Event) (bool, error) {
-	err := h.Authz.Check(c.Request.Context(), perm, e.ARN(), e.Parents()...)
-	if p := problem.From(err); err != nil && (p.Status == http.StatusForbidden || p.Status == http.StatusUnauthorized) {
-		return false, nil
+	v, ok := a.View(e)
+	if !ok {
+		httpx.Fail(c, problem.NotFound("event_not_found", "event not found"))
 	}
-	return err == nil, err
+	return e, v, ok
 }
 
 func (h *Handler) get(c *gin.Context) {
-	if e, ok := h.load(c); ok {
-		c.JSON(http.StatusOK, e.View())
+	if _, v, ok := h.load(c); ok {
+		c.JSON(http.StatusOK, v)
 	}
 }
 
@@ -133,7 +118,7 @@ func (h *Handler) update(c *gin.Context) {
 	if !httpx.BindJSON(c, &p) {
 		return
 	}
-	e, ok := h.load(c)
+	e, _, ok := h.load(c)
 	if !ok || !h.authorize(c, PermUpdate, e, true) {
 		return
 	}
@@ -154,7 +139,7 @@ func (h *Handler) update(c *gin.Context) {
 }
 
 func (h *Handler) remove(c *gin.Context) {
-	e, ok := h.load(c)
+	e, _, ok := h.load(c)
 	if !ok || !h.authorize(c, PermDelete, e, true) {
 		return
 	}

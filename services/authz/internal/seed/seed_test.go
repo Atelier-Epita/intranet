@@ -50,4 +50,12 @@ func TestRun(t *testing.T) {
 	if r, _ := e.Authz.Decide(bg, member, "authz.role.update", "atl:authz:*:role/x", nil); r != authzv1.Reason_REASON_DENIED {
 		t.Fatalf("member escalation: %v", r)
 	}
+	// Role membership: the dev admin holds its assigned role plus the default one.
+	def, _, _ := e.Store.RoleByName(ctx, "Membre", "")
+	if g, p, err := e.Authz.Roles(bg, member); err != nil || len(g) != 1 || g[0] != def.ID || len(p) != 0 {
+		t.Fatalf("member roles: %v %v %v", g, p, err)
+	}
+	if g, _, err := e.Authz.Roles(bg, admin); err != nil || len(g) != 2 {
+		t.Fatalf("admin roles: %v %v", g, err)
+	}
 }

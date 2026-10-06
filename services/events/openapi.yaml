@@ -10,9 +10,16 @@ info:
     Public endpoints (`/v1/public/…`) are anonymous and cacheable (`Cache-Control: public, max-age=60`),
     except the tokenised feed (`private, no-store`). Every other endpoint requires an authenticated principal.
 
-    Reading: public events are readable by everyone; private events by their creator, by holders of
-    `events.event.read_private` (site, project or event scope), and by `events.event.manage_all` in admin mode.
-    Unreadable private events are reported as not found. Updating and deleting: the creator, or
+    Reading: public events are readable by everyone. Private events show their details to their creator,
+    to managers (`events.event.update` on the event scope, or `events.event.manage_all` in admin mode), to
+    invited members (`invitees.user_ids`), to members of invited roles (`invitees.role_ids`,
+    `invitees.project_role_ids`) and, when `invite_read_private_holders` is true, to holders of
+    `events.event.read_private` on the event scope. Events created before invitations have no flag and are
+    read as `invite_read_private_holders: true`. Other readers do not see the event at all (not found), unless
+    `show_as_busy` is set: they then get a redacted view with `busy: true`, title "Réservé", no description,
+    creator, project nor invitees, but the slot, site, location and items (also in the public occurrences and
+    in ICS feeds, as `SUMMARY:Réservé` and `CLASS:CONFIDENTIAL`). Busy events are not pushed to Google.
+    Updating and deleting: the creator, or
     `events.event.update` / `events.event.delete`, or `events.event.manage_all` (elevated, admin mode).
     Moving an event to another site or project also requires `events.event.create` there.
 
@@ -34,7 +41,7 @@ paths:
     get:
       tags: [public]
       operationId: listPublicEvents
-      summary: Public occurrences overlapping a window (max 62 days), sorted by start
+      summary: Public occurrences, and private ones shown as busy, overlapping a window (max 62 days), sorted by start
       security: []
       parameters:
         - {name: from, in: query, schema: {type: string, format: date-time}, description: Defaults to now}
@@ -301,6 +308,12 @@ components:
       properties:
         rrule: {type: string, description: 'RFC 5545 RRULE value without DTSTART, e.g. FREQ=WEEKLY;BYDAY=TU'}
         exdates: {type: array, maxItems: 500, items: {type: string, format: date-time}, description: Excluded occurrence starts}
+    Invitees:
+      type: object
+      properties:
+        user_ids: {type: array, maxItems: 500, items: {type: string, format: uuid}, description: Keycloak user IDs}
+        role_ids: {type: array, maxItems: 50, items: {type: string, description: Global role ULID}}
+        project_role_ids: {type: array, maxItems: 50, items: {type: string, description: Project role ULID}}
     EventInput:
       type: object
       required: [title, starts_at, ends_at, site_id]
@@ -318,6 +331,9 @@ components:
         visibility: {type: string, enum: [public, private], default: private}
         external_guests_allowed: {type: boolean, default: false}
         recurrence: {$ref: '#/components/schemas/Recurrence'}
+        invitees: {$ref: '#/components/schemas/Invitees'}
+        invite_read_private_holders: {type: boolean, default: false, description: Also invite holders of events.event.read_private on the event scope}
+        show_as_busy: {type: boolean, default: false, description: Show the slot as reserved to people who cannot see a private event}
     EventPatch:
       type: object
       properties:
@@ -334,13 +350,18 @@ components:
         visibility: {type: string, enum: [public, private]}
         external_guests_allowed: {type: boolean}
         recurrence: {$ref: '#/components/schemas/Recurrence'}
+        invitees: {$ref: '#/components/schemas/Invitees'}
+        invite_read_private_holders: {type: boolean}
+        show_as_busy: {type: boolean}
     Event:
       allOf:
         - $ref: '#/components/schemas/EventInput'
         - type: object
-          required: [id, version, timezone, visibility, item_ids, created_by, created_at, updated_at]
+          required: [id, version, timezone, visibility, item_ids, created_by, created_at, updated_at, invitees,
+            invite_read_private_holders, show_as_busy, busy]
           properties:
             id: {type: string, description: ULID}
+            busy: {type: boolean, description: 'Redacted view of a private event shown as reserved'}
             version: {type: integer}
             created_by: {type: string, description: Keycloak ID of the creator}
             created_at: {type: string, format: date-time}
@@ -348,7 +369,7 @@ components:
     Occurrence:
       type: object
       required: [id, event_id, title, description, starts_at, ends_at, all_day, timezone, site_id, location,
-        external_guests_allowed, visibility, item_ids, recurring, created_by]
+        external_guests_allowed, visibility, item_ids, recurring, created_by, busy]
       properties:
         id: {type: string, description: 'Event ID, suffixed with ":<start unix seconds>" for recurring events'}
         event_id: {type: string}
@@ -365,11 +386,12 @@ components:
         project_id: {type: string}
         item_ids: {type: array, items: {type: string}}
         recurring: {type: boolean}
-        created_by: {type: string}
+        created_by: {type: string, description: Empty when busy}
+        busy: {type: boolean, description: 'Private occurrence shown as reserved (title "Réservé", redacted)'}
     PublicEvent:
       type: object
       additionalProperties: false
-      required: [id, title, description, starts_at, ends_at, all_day, site_id, location, external_guests_allowed]
+      required: [id, title, description, starts_at, ends_at, all_day, site_id, location, external_guests_allowed, busy]
       properties:
         id: {type: string, description: 'Event ID, suffixed with ":<start unix seconds>" for recurring events'}
         title: {type: string}
@@ -380,3 +402,4 @@ components:
         site_id: {type: string}
         location: {type: string}
         external_guests_allowed: {type: boolean}
+        busy: {type: boolean, description: 'Private event shown as reserved: title "Réservé", empty description'}

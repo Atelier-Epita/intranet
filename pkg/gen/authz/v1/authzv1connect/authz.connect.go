@@ -46,6 +46,9 @@ const (
 	// AuthzServiceAuthenticateAPIKeyProcedure is the fully-qualified name of the AuthzService's
 	// AuthenticateAPIKey RPC.
 	AuthzServiceAuthenticateAPIKeyProcedure = "/authz.v1.AuthzService/AuthenticateAPIKey"
+	// AuthzServiceSubjectRolesProcedure is the fully-qualified name of the AuthzService's SubjectRoles
+	// RPC.
+	AuthzServiceSubjectRolesProcedure = "/authz.v1.AuthzService/SubjectRoles"
 )
 
 // AuthzServiceClient is a client for the authz.v1.AuthzService service.
@@ -61,6 +64,9 @@ type AuthzServiceClient interface {
 	EffectivePermissions(context.Context, *connect.Request[v1.EffectivePermissionsRequest]) (*connect.Response[v1.EffectivePermissionsResponse], error)
 	// AuthenticateAPIKey validates a raw API key.
 	AuthenticateAPIKey(context.Context, *connect.Request[v1.AuthenticateAPIKeyRequest]) (*connect.Response[v1.AuthenticateAPIKeyResponse], error)
+	// SubjectRoles returns the global and project roles the principal belongs to
+	// (used to evaluate role-based invitations).
+	SubjectRoles(context.Context, *connect.Request[v1.SubjectRolesRequest]) (*connect.Response[v1.SubjectRolesResponse], error)
 }
 
 // NewAuthzServiceClient constructs a client for the authz.v1.AuthzService service. By default, it
@@ -104,6 +110,12 @@ func NewAuthzServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(authzServiceMethods.ByName("AuthenticateAPIKey")),
 			connect.WithClientOptions(opts...),
 		),
+		subjectRoles: connect.NewClient[v1.SubjectRolesRequest, v1.SubjectRolesResponse](
+			httpClient,
+			baseURL+AuthzServiceSubjectRolesProcedure,
+			connect.WithSchema(authzServiceMethods.ByName("SubjectRoles")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -114,6 +126,7 @@ type authzServiceClient struct {
 	lookupResources      *connect.Client[v1.LookupResourcesRequest, v1.LookupResourcesResponse]
 	effectivePermissions *connect.Client[v1.EffectivePermissionsRequest, v1.EffectivePermissionsResponse]
 	authenticateAPIKey   *connect.Client[v1.AuthenticateAPIKeyRequest, v1.AuthenticateAPIKeyResponse]
+	subjectRoles         *connect.Client[v1.SubjectRolesRequest, v1.SubjectRolesResponse]
 }
 
 // Check calls authz.v1.AuthzService.Check.
@@ -141,6 +154,11 @@ func (c *authzServiceClient) AuthenticateAPIKey(ctx context.Context, req *connec
 	return c.authenticateAPIKey.CallUnary(ctx, req)
 }
 
+// SubjectRoles calls authz.v1.AuthzService.SubjectRoles.
+func (c *authzServiceClient) SubjectRoles(ctx context.Context, req *connect.Request[v1.SubjectRolesRequest]) (*connect.Response[v1.SubjectRolesResponse], error) {
+	return c.subjectRoles.CallUnary(ctx, req)
+}
+
 // AuthzServiceHandler is an implementation of the authz.v1.AuthzService service.
 type AuthzServiceHandler interface {
 	// Check reports whether the principal may use a permission on a resource.
@@ -154,6 +172,9 @@ type AuthzServiceHandler interface {
 	EffectivePermissions(context.Context, *connect.Request[v1.EffectivePermissionsRequest]) (*connect.Response[v1.EffectivePermissionsResponse], error)
 	// AuthenticateAPIKey validates a raw API key.
 	AuthenticateAPIKey(context.Context, *connect.Request[v1.AuthenticateAPIKeyRequest]) (*connect.Response[v1.AuthenticateAPIKeyResponse], error)
+	// SubjectRoles returns the global and project roles the principal belongs to
+	// (used to evaluate role-based invitations).
+	SubjectRoles(context.Context, *connect.Request[v1.SubjectRolesRequest]) (*connect.Response[v1.SubjectRolesResponse], error)
 }
 
 // NewAuthzServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -193,6 +214,12 @@ func NewAuthzServiceHandler(svc AuthzServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(authzServiceMethods.ByName("AuthenticateAPIKey")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authzServiceSubjectRolesHandler := connect.NewUnaryHandler(
+		AuthzServiceSubjectRolesProcedure,
+		svc.SubjectRoles,
+		connect.WithSchema(authzServiceMethods.ByName("SubjectRoles")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/authz.v1.AuthzService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AuthzServiceCheckProcedure:
@@ -205,6 +232,8 @@ func NewAuthzServiceHandler(svc AuthzServiceHandler, opts ...connect.HandlerOpti
 			authzServiceEffectivePermissionsHandler.ServeHTTP(w, r)
 		case AuthzServiceAuthenticateAPIKeyProcedure:
 			authzServiceAuthenticateAPIKeyHandler.ServeHTTP(w, r)
+		case AuthzServiceSubjectRolesProcedure:
+			authzServiceSubjectRolesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -232,4 +261,8 @@ func (UnimplementedAuthzServiceHandler) EffectivePermissions(context.Context, *c
 
 func (UnimplementedAuthzServiceHandler) AuthenticateAPIKey(context.Context, *connect.Request[v1.AuthenticateAPIKeyRequest]) (*connect.Response[v1.AuthenticateAPIKeyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("authz.v1.AuthzService.AuthenticateAPIKey is not implemented"))
+}
+
+func (UnimplementedAuthzServiceHandler) SubjectRoles(context.Context, *connect.Request[v1.SubjectRolesRequest]) (*connect.Response[v1.SubjectRolesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("authz.v1.AuthzService.SubjectRoles is not implemented"))
 }

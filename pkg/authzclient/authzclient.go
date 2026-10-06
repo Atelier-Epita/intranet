@@ -110,3 +110,25 @@ func (c *Client) Lookup(ctx context.Context, permission string) (Scope, error) {
 	m := res.Msg
 	return Scope{All: m.GetAll(), Sites: m.GetSites(), Projects: m.GetProjects(), IDs: m.GetIds()}, nil
 }
+
+// Roles lists the roles a principal belongs to.
+type Roles struct {
+	// Global role IDs (including the default user role and Keycloak-synced roles).
+	Global []string
+	// Project role IDs.
+	Project []string
+}
+
+// Roles returns the roles of the principal in ctx; anonymous principals have none.
+func (c *Client) Roles(ctx context.Context) (Roles, error) {
+	if !principal.FromContext(ctx).Authenticated() {
+		return Roles{}, nil
+	}
+	res, err := c.rpc.SubjectRoles(ctx, connect.NewRequest(&authzv1.SubjectRolesRequest{
+		PrincipalToken: principal.TokenFromContext(ctx),
+	}))
+	if err != nil {
+		return Roles{}, problem.Unavailable("authorization service unavailable").Wrap(err)
+	}
+	return Roles{Global: res.Msg.GetRoleIds(), Project: res.Msg.GetProjectRoleIds()}, nil
+}

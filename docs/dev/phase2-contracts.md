@@ -76,15 +76,24 @@ encrypted, in the `atelier-identity` bucket).
 
 - Event: title, description, starts_at, ends_at, all_day, timezone (default Europe/Paris), site_id,
   location (free text) and optional item IDs (machine booking), project_id optional, visibility
-  `public` | `private`, external_guests_allowed, recurrence (RFC 5545 RRULE + exceptions), created_by.
-  No approval, overlaps allowed.
+  `public` | `private`, external_guests_allowed, recurrence (RFC 5545 RRULE + exceptions), created_by,
+  `invitees` (`user_ids` Keycloak UUIDs max 500, `role_ids` / `project_role_ids` ULIDs max 50 each),
+  `invite_read_private_holders` (default false), `show_as_busy` (default false). No approval, overlaps allowed.
+- Private visibility (single rule, `event.Access.Level`): full details for the creator, managers
+  (`events.event.update` on the event scope, `events.event.manage_all` in admin mode), invited users, members of
+  an invited global or project role (authz `SubjectRoles` RPC, fetched once per request) and, when
+  `invite_read_private_holders`, holders of `events.event.read_private` on the event scope. Otherwise the event
+  is hidden (404), or, with `show_as_busy`, shown redacted: `busy: true`, title "Réservé", no description,
+  creator, project nor invitees; slot, site, location and items kept. Events stored before invitations have no
+  flag and are read as `invite_read_private_holders: true` (read-time default, kept on the next update).
 - Public API (anonymous, cached by the gateway): `GET /v1/public/events?from&to` (occurrences expanded,
-  max 62 days window, only public events), `GET /v1/public/calendar.ics` (public events, next 12 months).
+  max 62 days window, public events plus busy private ones with `busy: true`), `GET /v1/public/calendar.ics`
+  (same, next 12 months; busy entries as `SUMMARY:Réservé`, `CLASS:CONFIDENTIAL`, no `DESCRIPTION`).
 - Authenticated: CRUD `/v1/events`, occurrences `GET /v1/events/occurrences?from&to&site&project`
-  (private events filtered by `events.event.read_private` scope), per-user ICS token management
-  (`POST /v1/events/me/calendar-token` returns a revocable URL `/v1/public/calendar/<token>.ics` including the
-  private events the user may read; token stored hashed).
-- Google Calendar: push public events (create/update/delete, recurrence) to a configured calendar through
+  (visibility rule above, busy occurrences redacted), per-user ICS token management
+  (`POST /v1/events/me/calendar-token` returns a revocable URL `/v1/public/calendar/<token>.ics` evaluated as
+  the owner, roles included; token stored hashed).
+- Google Calendar: push public events only (busy private events are never pushed) (create/update/delete, recurrence) to a configured calendar through
   the Calendar API (service account, env `GOOGLE_SA_JSON_FILE`, `GOOGLE_CALENDAR_ID`), behind an interface
   with a fake when not configured; retries through a Kafka-driven worker; mapping event ↔ Google ID stored.
 - ARNs: `atl:events:<site>:event/<id>`.

@@ -23,6 +23,7 @@ type Decider interface {
 	Decide(ctx context.Context, p principal.Principal, permission, target string, parents []string) (authzv1.Reason, error)
 	Lookup(ctx context.Context, p principal.Principal, permission string) (authorizer.Scope, error)
 	Effective(ctx context.Context, p principal.Principal) ([]string, bool, error)
+	Roles(ctx context.Context, p principal.Principal) (global, project []string, err error)
 }
 
 // Authenticator validates raw API keys.
@@ -123,6 +124,19 @@ func (h *Handler) EffectivePermissions(ctx context.Context, req *connect.Request
 		return nil, unavailable(err)
 	}
 	return connect.NewResponse(&authzv1.EffectivePermissionsResponse{Permissions: names, CanAdminMode: admin}), nil
+}
+
+// SubjectRoles implements AuthzService.SubjectRoles.
+func (h *Handler) SubjectRoles(ctx context.Context, req *connect.Request[authzv1.SubjectRolesRequest]) (*connect.Response[authzv1.SubjectRolesResponse], error) {
+	p, ctx, err := h.principal(ctx, req.Msg.GetPrincipalToken())
+	if err != nil {
+		return nil, err
+	}
+	global, project, err := h.Decider.Roles(ctx, p)
+	if err != nil {
+		return nil, unavailable(err)
+	}
+	return connect.NewResponse(&authzv1.SubjectRolesResponse{RoleIds: global, ProjectRoleIds: project}), nil
 }
 
 // AuthenticateAPIKey implements AuthzService.AuthenticateAPIKey.

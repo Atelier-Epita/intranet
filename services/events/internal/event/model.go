@@ -36,6 +36,28 @@ type Details struct {
 	Visibility            string      `bson:"visibility" json:"visibility"`
 	ExternalGuestsAllowed bool        `bson:"external_guests_allowed" json:"external_guests_allowed"`
 	Recurrence            *Recurrence `bson:"recurrence,omitempty" json:"recurrence,omitempty"`
+	// Invitees may see the details of a private event.
+	Invitees Invitees `bson:"invitees" json:"invitees"`
+	// InviteReadPrivateHolders also invites everyone holding events.event.read_private on the
+	// event scope. Nil (events created before invitations) means true.
+	InviteReadPrivateHolders *bool `bson:"invite_read_private_holders,omitempty" json:"invite_read_private_holders"`
+	// ShowAsBusy shows the slot of a private event as reserved to people who cannot see it.
+	ShowAsBusy bool `bson:"show_as_busy" json:"show_as_busy"`
+}
+
+// Invitees lists who is invited to a private event.
+type Invitees struct {
+	// UserIDs are Keycloak user IDs.
+	UserIDs []string `bson:"user_ids" json:"user_ids"`
+	// RoleIDs are global authz role IDs.
+	RoleIDs []string `bson:"role_ids" json:"role_ids"`
+	// ProjectRoleIDs are project authz role IDs.
+	ProjectRoleIDs []string `bson:"project_role_ids" json:"project_role_ids"`
+}
+
+// InvitesReadPrivate reports whether read_private holders are invited (true when unset).
+func (d Details) InvitesReadPrivate() bool {
+	return d.InviteReadPrivateHolders == nil || *d.InviteReadPrivateHolders
 }
 
 // Event is the current state of an event aggregate.
@@ -52,6 +74,8 @@ type Event struct {
 	// FirstStart and LastEnd bound every occurrence; LastEnd is nil for infinite series.
 	FirstStart time.Time  `bson:"first_start" json:"-"`
 	LastEnd    *time.Time `bson:"last_end" json:"-"`
+	// Busy marks a redacted view of a private event the reader may only see as reserved.
+	Busy bool `bson:"-" json:"busy"`
 }
 
 // TZ returns the event time zone (UTC when unknown).
@@ -87,10 +111,19 @@ func (e Event) View() Event {
 		}
 		e.Recurrence = &r
 	}
-	if e.ItemIDs == nil {
-		e.ItemIDs = []string{}
-	}
+	e.ItemIDs = orEmpty(e.ItemIDs)
+	e.Invitees = Invitees{UserIDs: orEmpty(e.Invitees.UserIDs), RoleIDs: orEmpty(e.Invitees.RoleIDs),
+		ProjectRoleIDs: orEmpty(e.Invitees.ProjectRoleIDs)}
+	invite := e.InvitesReadPrivate()
+	e.InviteReadPrivateHolders = &invite
 	return e
+}
+
+func orEmpty(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }
 
 // ARN returns the resource identifier of an event.

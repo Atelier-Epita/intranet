@@ -47,6 +47,10 @@ func (f *fakeDecider) Effective(context.Context, principal.Principal) ([]string,
 	return []string{"a.b.c"}, true, f.err
 }
 
+func (f *fakeDecider) Roles(context.Context, principal.Principal) ([]string, []string, error) {
+	return []string{"R1"}, []string{"PR1"}, f.err
+}
+
 type fakeKeys struct{ err error }
 
 func (f fakeKeys) Authenticate(_ context.Context, raw string) (model.APIKey, error) {
@@ -122,7 +126,15 @@ func TestLookupAndEffective(t *testing.T) {
 	if err != nil || !eff.Msg.GetCanAdminMode() || eff.Msg.GetPermissions()[0] != "a.b.c" {
 		t.Fatalf("effective: %v %v", eff, err)
 	}
+	roles, err := c.SubjectRoles(ctx, connect.NewRequest(&authzv1.SubjectRolesRequest{PrincipalToken: tok}))
+	if err != nil || roles.Msg.GetRoleIds()[0] != "R1" || roles.Msg.GetProjectRoleIds()[0] != "PR1" {
+		t.Fatalf("roles: %v %v", roles, err)
+	}
 	for _, call := range []func() error{
+		func() error {
+			_, err := c.SubjectRoles(ctx, connect.NewRequest(&authzv1.SubjectRolesRequest{}))
+			return err
+		},
 		func() error {
 			_, err := c.LookupResources(ctx, connect.NewRequest(&authzv1.LookupResourcesRequest{}))
 			return err
@@ -142,6 +154,9 @@ func TestLookupAndEffective(t *testing.T) {
 	}
 	if _, err := c.EffectivePermissions(ctx, connect.NewRequest(&authzv1.EffectivePermissionsRequest{PrincipalToken: tok})); connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("effective down: %v", err)
+	}
+	if _, err := c.SubjectRoles(ctx, connect.NewRequest(&authzv1.SubjectRolesRequest{PrincipalToken: tok})); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("roles down: %v", err)
 	}
 }
 

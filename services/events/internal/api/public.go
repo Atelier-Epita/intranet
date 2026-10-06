@@ -37,6 +37,8 @@ type PublicEvent struct {
 	SiteID                string    `json:"site_id"`
 	Location              string    `json:"location"`
 	ExternalGuestsAllowed bool      `json:"external_guests_allowed"`
+	// Busy marks a private event shown as reserved (title "Réservé", no description).
+	Busy bool `json:"busy"`
 }
 
 func (h *Handler) publicEvents(c *gin.Context) {
@@ -48,7 +50,7 @@ func (h *Handler) publicEvents(c *gin.Context) {
 	if !ok {
 		return
 	}
-	page, err := h.Events.Occurrences(c.Request.Context(), from, to, event.Access{}, event.Filter{PublicOnly: true}, p)
+	page, err := h.Events.Occurrences(c.Request.Context(), from, to, event.Access{}, event.Filter{}, p)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
@@ -57,14 +59,14 @@ func (h *Handler) publicEvents(c *gin.Context) {
 	for i, o := range page.Items {
 		out.Items[i] = PublicEvent{ID: o.ID, Title: o.Title, Description: o.Description, StartsAt: o.StartsAt,
 			EndsAt: o.EndsAt, AllDay: o.AllDay, SiteID: o.SiteID, Location: o.Location,
-			ExternalGuestsAllowed: o.ExternalGuestsAllowed}
+			ExternalGuestsAllowed: o.ExternalGuestsAllowed, Busy: o.Busy}
 	}
 	c.Header("Cache-Control", publicCache)
 	c.JSON(http.StatusOK, out)
 }
 
 func (h *Handler) publicICS(c *gin.Context) {
-	h.writeFeed(c, event.Access{}, event.Filter{PublicOnly: true}, h.Feed.Name, publicCache)
+	h.writeFeed(c, event.Access{}, event.Filter{}, h.Feed.Name, publicCache)
 }
 
 // tokenICS serves /v1/public/calendar/<token>.ics with the events the token owner may read.
@@ -117,9 +119,15 @@ func (h *Handler) writeFeed(c *gin.Context, a event.Access, f event.Filter, name
 		httpx.Fail(c, err)
 		return
 	}
-	cal := ics.Calendar{Name: name, TZ: h.Feed.TZ, Now: now, Events: make([]ics.Event, len(events))}
-	for i, e := range events {
-		cal.Events[i] = h.icsEvent(e)
+	cal := ics.Calendar{Name: name, TZ: h.Feed.TZ, Now: now, Events: make([]ics.Event, 0, len(events))}
+	for _, e := range events {
+		switch a.Level(e) {
+		case event.Hidden:
+			continue
+		case event.Busy:
+			e = e.Redacted()
+		}
+		cal.Events = append(cal.Events, h.icsEvent(e))
 	}
 	var buf bytes.Buffer
 	if err := ics.Write(&buf, cal); err != nil {
@@ -134,7 +142,13 @@ func (h *Handler) icsEvent(e event.Event) ics.Event {
 	out := ics.Event{
 		UID: e.ID + "@" + h.Feed.Host, Summary: e.Title, Description: e.Description, Location: e.Location,
 		Start: e.StartsAt, End: e.EndsAt, AllDay: e.AllDay, TZ: e.TZ(), Created: e.CreatedAt,
-		Modified: e.UpdatedAt, Sequence: e.Version, Private: e.Visibility != event.Public,
+		Modified: e.UpdatedAt, Sequence: e.Version, Class: ics.ClassPublic,
+	}
+	switch {
+	case e.Busy:
+		out.Class = ics.ClassConfidential
+	case e.Visibility != event.Public:
+		out.Class = ics.ClassPrivate
 	}
 	if e.Recurring() {
 		out.RRule, out.ExDates = e.Recurrence.RRule, e.Recurrence.ExDates

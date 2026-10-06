@@ -42,6 +42,9 @@ type Patch struct {
 	Visibility            *string     `json:"visibility"`
 	ExternalGuestsAllowed *bool       `json:"external_guests_allowed"`
 	Recurrence            *Recurrence `json:"recurrence"`
+	Invitees              *Invitees   `json:"invitees"`
+	InviteReadPrivate     *bool       `json:"invite_read_private_holders"`
+	ShowAsBusy            *bool       `json:"show_as_busy"`
 }
 
 // Apply returns d patched with p and the names of the fields set by the patch.
@@ -66,6 +69,12 @@ func (p Patch) Apply(d Details) (Details, []string) {
 	set("visibility", p.Visibility != nil, func() { d.Visibility = *p.Visibility })
 	set("external_guests_allowed", p.ExternalGuestsAllowed != nil, func() { d.ExternalGuestsAllowed = *p.ExternalGuestsAllowed })
 	set("recurrence", p.Recurrence != nil, func() { d.Recurrence = p.Recurrence })
+	set("invitees", p.Invitees != nil, func() { d.Invitees = *p.Invitees })
+	set("invite_read_private_holders", p.InviteReadPrivate != nil, func() {
+		v := *p.InviteReadPrivate
+		d.InviteReadPrivateHolders = &v
+	})
+	set("show_as_busy", p.ShowAsBusy != nil, func() { d.ShowAsBusy = *p.ShowAsBusy })
 	return d, fields
 }
 
@@ -98,6 +107,7 @@ func normalize(d *Details, defaultTZ string) (recurrence.Series, error) {
 	if len(d.ItemIDs) > MaxItems || slices.ContainsFunc(d.ItemIDs, func(s string) bool { return !ids.Valid(s) }) {
 		f["item_ids"] = "invalid"
 	}
+	normalizeInvitees(&d.Invitees, f)
 	if d.Timezone == "" {
 		d.Timezone = defaultTZ
 	}

@@ -29,8 +29,16 @@ type Event struct {
 	Created     time.Time
 	Modified    time.Time
 	Sequence    int64
-	Private     bool
+	// Class is the access classification (ClassPublic when empty).
+	Class string
 }
+
+// Access classifications.
+const (
+	ClassPublic       = "PUBLIC"
+	ClassPrivate      = "PRIVATE"
+	ClassConfidential = "CONFIDENTIAL"
+)
 
 // Calendar is a published calendar.
 type Calendar struct {
@@ -152,9 +160,9 @@ func writeEvent(w *writer, e Event) {
 	if e.URL != "" {
 		w.prop("URL", e.URL, "VALUE=URI")
 	}
-	class := "PUBLIC"
-	if e.Private {
-		class = "PRIVATE"
+	class := e.Class
+	if class == "" {
+		class = ClassPublic
 	}
 	w.prop("CLASS", class)
 	w.prop("TRANSP", "OPAQUE")

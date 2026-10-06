@@ -66,6 +66,9 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 			idx(false, "project_id", "first_start"), idx(false, "created_by", "first_start"),
 			idx(false, "last_end"), idx(false, "deleted_at", "_id"),
 			idx(false, "site_id", "_id"), idx(false, "project_id", "_id"), idx(false, "created_by", "_id"),
+			// Visibility clauses (show as busy, invitations).
+			idx(false, "show_as_busy", "first_start"), idx(false, "invitees.user_ids", "first_start"),
+			idx(false, "invitees.role_ids", "first_start"), idx(false, "invitees.project_role_ids", "first_start"),
 		}},
 		{s.Tokens, []mongo.IndexModel{idx(true, "hash")}},
 	}

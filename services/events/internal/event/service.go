@@ -73,6 +73,9 @@ func (s *Service) Load(ctx context.Context, id string) (Event, error) {
 // Prepare validates d and returns a new, unsaved event owned by the principal in ctx.
 func (s *Service) Prepare(ctx context.Context, d Details) (Event, error) {
 	e := Event{ID: eventstore.NewID(), Details: d}
+	if e.InviteReadPrivateHolders == nil {
+		e.InviteReadPrivateHolders = new(bool)
+	}
 	if err := s.derive(&e); err != nil {
 		return e, err
 	}
@@ -110,7 +113,13 @@ func (s *Service) Create(ctx context.Context, e Event) (Event, error) {
 }
 
 // Apply returns the event patched with p (unsaved) and the patched fields.
+//
+// Events created before invitations keep inviting read_private holders.
 func (s *Service) Apply(e Event, p Patch) (Event, []string, error) {
+	if e.InviteReadPrivateHolders == nil {
+		legacy := true
+		e.InviteReadPrivateHolders = &legacy
+	}
 	d, fields := p.Apply(e.Details)
 	next := e
 	next.Details = d

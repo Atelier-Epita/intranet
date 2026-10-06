@@ -6,7 +6,7 @@ description: Authorization decisions, roles, grants, API keys, login history and
 # authz
 
 **Role**: the single authorization decision point. It answers `Check`, `CheckMany`, `LookupResources`,
-`EffectivePermissions` and `AuthenticateAPIKey` over [internal RPC](../api/rpc-authz.md), and exposes a REST API
+`EffectivePermissions`, `SubjectRoles` and `AuthenticateAPIKey` over [internal RPC](../api/rpc-authz.md), and exposes a REST API
 for roles, grants, assignments, API keys, login history and organization / site settings. MongoDB is the source
 of truth; **Permify** evaluates relationship checks from tuples that authz derives from MongoDB. See the
 [authorization model](../architecture/authorization.md).
@@ -28,7 +28,9 @@ gateway does, see [identity](../architecture/identity.md)); it only validates ra
 
 `LookupResources` and `EffectivePermissions` are computed from the **MongoDB grants** (role grants, default
 role, key grants), not from Permify. For API keys the key scope is intersected with the owner scope.
-`LookupResources` returns an empty scope when the gate would refuse the permission.
+`LookupResources` returns an empty scope when the gate would refuse the permission. `SubjectRoles` lists the
+global and project roles of a user (assignments, Keycloak-synced roles, default role) or of an API key (its own
+assignments only); events uses it for role invitations.
 
 The REST handlers use the same authorizer in process (no RPC round trip).
 
