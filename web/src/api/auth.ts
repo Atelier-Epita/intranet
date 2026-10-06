@@ -21,3 +21,8 @@ export function logout(): Promise<void> {
 export function getMe(signal?: AbortSignal): Promise<Me> {
   return request('/v1/auth/me', { signal });
 }
+
+/** URL of the passkey step-up flow; the gateway redirects back to `redirect` afterwards. */
+export function stepUpUrl(redirect: string): string {
+  return buildUrl('/v1/auth/step-up', { redirect });
+}

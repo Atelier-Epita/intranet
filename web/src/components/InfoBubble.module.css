@@ -1,0 +1,30 @@
+.bubble {
+  margin-block: var(--space-3);
+}
+
+.bubble summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.icon {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: var(--border-width) solid currentColor;
+  border-radius: 50%;
+  font-size: var(--font-size-sm);
+  font-style: italic;
+}
+
+.body {
+  margin-top: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--color-accent);
+  background: var(--color-surface);
+  overflow-x: auto;
+}

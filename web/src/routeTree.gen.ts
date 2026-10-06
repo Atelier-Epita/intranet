@@ -23,8 +23,20 @@ import { Route as AppEvenementsRouteImport } from './routes/app/evenements'
 import { Route as AppFinancesRouteImport } from './routes/app/finances'
 import { Route as AppInventaireRouteImport } from './routes/app/inventaire'
 import { Route as AppMachinesRouteImport } from './routes/app/machines'
-import { Route as AppMembresRouteImport } from './routes/app/membres'
+import { Route as AppProfilRouteImport } from './routes/app/profil'
 import { Route as AppProjetsRouteImport } from './routes/app/projets'
+import { Route as AppAdministrationIndexRouteImport } from './routes/app/administration/index'
+import { Route as AppAdministrationAffectationsRouteImport } from './routes/app/administration/affectations'
+import { Route as AppAdministrationClesApiRouteImport } from './routes/app/administration/cles-api'
+import { Route as AppAdministrationFormationsRouteImport } from './routes/app/administration/formations'
+import { Route as AppAdministrationJournalRouteImport } from './routes/app/administration/journal'
+import { Route as AppAdministrationOrganisationRouteImport } from './routes/app/administration/organisation'
+import { Route as AppAdministrationStatutsRouteImport } from './routes/app/administration/statuts'
+import { Route as AppMembresIndexRouteImport } from './routes/app/membres/index'
+import { Route as AppMembresMemberIdRouteImport } from './routes/app/membres/$memberId'
+import { Route as AppMembresNouveauRouteImport } from './routes/app/membres/nouveau'
+import { Route as AppAdministrationRolesIndexRouteImport } from './routes/app/administration/roles/index'
+import { Route as AppAdministrationRolesRoleIdRouteImport } from './routes/app/administration/roles/$roleId'
 
 const PublicRoute = PublicRouteImport.update({
   id: '/_public',
@@ -95,9 +107,9 @@ const AppMachinesRoute = AppMachinesRouteImport.update({
   path: '/machines',
   getParentRoute: () => AppRoute,
 } as any)
-const AppMembresRoute = AppMembresRouteImport.update({
-  id: '/membres',
-  path: '/membres',
+const AppProfilRoute = AppProfilRouteImport.update({
+  id: '/profil',
+  path: '/profil',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProjetsRoute = AppProjetsRouteImport.update({
@@ -105,6 +117,74 @@ const AppProjetsRoute = AppProjetsRouteImport.update({
   path: '/projets',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAdministrationIndexRoute = AppAdministrationIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppAdministrationRoute,
+} as any)
+const AppAdministrationAffectationsRoute =
+  AppAdministrationAffectationsRouteImport.update({
+    id: '/affectations',
+    path: '/affectations',
+    getParentRoute: () => AppAdministrationRoute,
+  } as any)
+const AppAdministrationClesApiRoute =
+  AppAdministrationClesApiRouteImport.update({
+    id: '/cles-api',
+    path: '/cles-api',
+    getParentRoute: () => AppAdministrationRoute,
+  } as any)
+const AppAdministrationFormationsRoute =
+  AppAdministrationFormationsRouteImport.update({
+    id: '/formations',
+    path: '/formations',
+    getParentRoute: () => AppAdministrationRoute,
+  } as any)
+const AppAdministrationJournalRoute =
+  AppAdministrationJournalRouteImport.update({
+    id: '/journal',
+    path: '/journal',
+    getParentRoute: () => AppAdministrationRoute,
+  } as any)
+const AppAdministrationOrganisationRoute =
+  AppAdministrationOrganisationRouteImport.update({
+    id: '/organisation',
+    path: '/organisation',
+    getParentRoute: () => AppAdministrationRoute,
+  } as any)
+const AppAdministrationStatutsRoute =
+  AppAdministrationStatutsRouteImport.update({
+    id: '/statuts',
+    path: '/statuts',
+    getParentRoute: () => AppAdministrationRoute,
+  } as any)
+const AppMembresIndexRoute = AppMembresIndexRouteImport.update({
+  id: '/membres/',
+  path: '/membres/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMembresMemberIdRoute = AppMembresMemberIdRouteImport.update({
+  id: '/membres/$memberId',
+  path: '/membres/$memberId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMembresNouveauRoute = AppMembresNouveauRouteImport.update({
+  id: '/membres/nouveau',
+  path: '/membres/nouveau',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdministrationRolesIndexRoute =
+  AppAdministrationRolesIndexRouteImport.update({
+    id: '/roles/',
+    path: '/roles/',
+    getParentRoute: () => AppAdministrationRoute,
+  } as any)
+const AppAdministrationRolesRoleIdRoute =
+  AppAdministrationRolesRoleIdRouteImport.update({
+    id: '/roles/$roleId',
+    path: '/roles/$roleId',
+    getParentRoute: () => AppAdministrationRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof PublicIndexRoute
@@ -113,31 +193,54 @@ export interface FileRoutesByFullPath {
   '/connexion': typeof PublicConnexionRoute
   '/evenements': typeof PublicEvenementsRoute
   '/mentions-legales': typeof PublicMentionsLegalesRoute
-  '/app/administration': typeof AppAdministrationRoute
+  '/app/administration': typeof AppAdministrationRouteWithChildren
   '/app/emprunts': typeof AppEmpruntsRoute
   '/app/evenements': typeof AppEvenementsRoute
   '/app/finances': typeof AppFinancesRoute
   '/app/inventaire': typeof AppInventaireRoute
   '/app/machines': typeof AppMachinesRoute
-  '/app/membres': typeof AppMembresRoute
+  '/app/profil': typeof AppProfilRoute
   '/app/projets': typeof AppProjetsRoute
   '/app/': typeof AppIndexRoute
+  '/app/administration/affectations': typeof AppAdministrationAffectationsRoute
+  '/app/administration/cles-api': typeof AppAdministrationClesApiRoute
+  '/app/administration/formations': typeof AppAdministrationFormationsRoute
+  '/app/administration/journal': typeof AppAdministrationJournalRoute
+  '/app/administration/organisation': typeof AppAdministrationOrganisationRoute
+  '/app/administration/statuts': typeof AppAdministrationStatutsRoute
+  '/app/membres/$memberId': typeof AppMembresMemberIdRoute
+  '/app/membres/nouveau': typeof AppMembresNouveauRoute
+  '/app/administration/': typeof AppAdministrationIndexRoute
+  '/app/membres/': typeof AppMembresIndexRoute
+  '/app/administration/roles/$roleId': typeof AppAdministrationRolesRoleIdRoute
+  '/app/administration/roles/': typeof AppAdministrationRolesIndexRoute
 }
 export interface FileRoutesByTo {
   '/confidentialite': typeof PublicConfidentialiteRoute
   '/connexion': typeof PublicConnexionRoute
   '/evenements': typeof PublicEvenementsRoute
   '/mentions-legales': typeof PublicMentionsLegalesRoute
-  '/app/administration': typeof AppAdministrationRoute
   '/app/emprunts': typeof AppEmpruntsRoute
   '/app/evenements': typeof AppEvenementsRoute
   '/app/finances': typeof AppFinancesRoute
   '/app/inventaire': typeof AppInventaireRoute
   '/app/machines': typeof AppMachinesRoute
-  '/app/membres': typeof AppMembresRoute
+  '/app/profil': typeof AppProfilRoute
   '/app/projets': typeof AppProjetsRoute
   '/': typeof PublicIndexRoute
   '/app': typeof AppIndexRoute
+  '/app/administration/affectations': typeof AppAdministrationAffectationsRoute
+  '/app/administration/cles-api': typeof AppAdministrationClesApiRoute
+  '/app/administration/formations': typeof AppAdministrationFormationsRoute
+  '/app/administration/journal': typeof AppAdministrationJournalRoute
+  '/app/administration/organisation': typeof AppAdministrationOrganisationRoute
+  '/app/administration/statuts': typeof AppAdministrationStatutsRoute
+  '/app/membres/$memberId': typeof AppMembresMemberIdRoute
+  '/app/membres/nouveau': typeof AppMembresNouveauRoute
+  '/app/administration': typeof AppAdministrationIndexRoute
+  '/app/membres': typeof AppMembresIndexRoute
+  '/app/administration/roles/$roleId': typeof AppAdministrationRolesRoleIdRoute
+  '/app/administration/roles': typeof AppAdministrationRolesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -147,16 +250,28 @@ export interface FileRoutesById {
   '/_public/connexion': typeof PublicConnexionRoute
   '/_public/evenements': typeof PublicEvenementsRoute
   '/_public/mentions-legales': typeof PublicMentionsLegalesRoute
-  '/app/administration': typeof AppAdministrationRoute
+  '/app/administration': typeof AppAdministrationRouteWithChildren
   '/app/emprunts': typeof AppEmpruntsRoute
   '/app/evenements': typeof AppEvenementsRoute
   '/app/finances': typeof AppFinancesRoute
   '/app/inventaire': typeof AppInventaireRoute
   '/app/machines': typeof AppMachinesRoute
-  '/app/membres': typeof AppMembresRoute
+  '/app/profil': typeof AppProfilRoute
   '/app/projets': typeof AppProjetsRoute
   '/_public/': typeof PublicIndexRoute
   '/app/': typeof AppIndexRoute
+  '/app/administration/affectations': typeof AppAdministrationAffectationsRoute
+  '/app/administration/cles-api': typeof AppAdministrationClesApiRoute
+  '/app/administration/formations': typeof AppAdministrationFormationsRoute
+  '/app/administration/journal': typeof AppAdministrationJournalRoute
+  '/app/administration/organisation': typeof AppAdministrationOrganisationRoute
+  '/app/administration/statuts': typeof AppAdministrationStatutsRoute
+  '/app/membres/$memberId': typeof AppMembresMemberIdRoute
+  '/app/membres/nouveau': typeof AppMembresNouveauRoute
+  '/app/administration/': typeof AppAdministrationIndexRoute
+  '/app/membres/': typeof AppMembresIndexRoute
+  '/app/administration/roles/$roleId': typeof AppAdministrationRolesRoleIdRoute
+  '/app/administration/roles/': typeof AppAdministrationRolesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -173,25 +288,48 @@ export interface FileRouteTypes {
     | '/app/finances'
     | '/app/inventaire'
     | '/app/machines'
-    | '/app/membres'
+    | '/app/profil'
     | '/app/projets'
     | '/app/'
+    | '/app/administration/affectations'
+    | '/app/administration/cles-api'
+    | '/app/administration/formations'
+    | '/app/administration/journal'
+    | '/app/administration/organisation'
+    | '/app/administration/statuts'
+    | '/app/membres/$memberId'
+    | '/app/membres/nouveau'
+    | '/app/administration/'
+    | '/app/membres/'
+    | '/app/administration/roles/$roleId'
+    | '/app/administration/roles/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/confidentialite'
     | '/connexion'
     | '/evenements'
     | '/mentions-legales'
-    | '/app/administration'
     | '/app/emprunts'
     | '/app/evenements'
     | '/app/finances'
     | '/app/inventaire'
     | '/app/machines'
-    | '/app/membres'
+    | '/app/profil'
     | '/app/projets'
     | '/'
     | '/app'
+    | '/app/administration/affectations'
+    | '/app/administration/cles-api'
+    | '/app/administration/formations'
+    | '/app/administration/journal'
+    | '/app/administration/organisation'
+    | '/app/administration/statuts'
+    | '/app/membres/$memberId'
+    | '/app/membres/nouveau'
+    | '/app/administration'
+    | '/app/membres'
+    | '/app/administration/roles/$roleId'
+    | '/app/administration/roles'
   id:
     | '__root__'
     | '/_public'
@@ -206,10 +344,22 @@ export interface FileRouteTypes {
     | '/app/finances'
     | '/app/inventaire'
     | '/app/machines'
-    | '/app/membres'
+    | '/app/profil'
     | '/app/projets'
     | '/_public/'
     | '/app/'
+    | '/app/administration/affectations'
+    | '/app/administration/cles-api'
+    | '/app/administration/formations'
+    | '/app/administration/journal'
+    | '/app/administration/organisation'
+    | '/app/administration/statuts'
+    | '/app/membres/$memberId'
+    | '/app/membres/nouveau'
+    | '/app/administration/'
+    | '/app/membres/'
+    | '/app/administration/roles/$roleId'
+    | '/app/administration/roles/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -317,11 +467,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMachinesRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/membres': {
-      id: '/app/membres'
-      path: '/membres'
-      fullPath: '/app/membres'
-      preLoaderRoute: typeof AppMembresRouteImport
+    '/app/profil': {
+      id: '/app/profil'
+      path: '/profil'
+      fullPath: '/app/profil'
+      preLoaderRoute: typeof AppProfilRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/projets': {
@@ -330,6 +480,90 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/projets'
       preLoaderRoute: typeof AppProjetsRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/app/administration/': {
+      id: '/app/administration/'
+      path: '/'
+      fullPath: '/app/administration/'
+      preLoaderRoute: typeof AppAdministrationIndexRouteImport
+      parentRoute: typeof AppAdministrationRoute
+    }
+    '/app/administration/affectations': {
+      id: '/app/administration/affectations'
+      path: '/affectations'
+      fullPath: '/app/administration/affectations'
+      preLoaderRoute: typeof AppAdministrationAffectationsRouteImport
+      parentRoute: typeof AppAdministrationRoute
+    }
+    '/app/administration/cles-api': {
+      id: '/app/administration/cles-api'
+      path: '/cles-api'
+      fullPath: '/app/administration/cles-api'
+      preLoaderRoute: typeof AppAdministrationClesApiRouteImport
+      parentRoute: typeof AppAdministrationRoute
+    }
+    '/app/administration/formations': {
+      id: '/app/administration/formations'
+      path: '/formations'
+      fullPath: '/app/administration/formations'
+      preLoaderRoute: typeof AppAdministrationFormationsRouteImport
+      parentRoute: typeof AppAdministrationRoute
+    }
+    '/app/administration/journal': {
+      id: '/app/administration/journal'
+      path: '/journal'
+      fullPath: '/app/administration/journal'
+      preLoaderRoute: typeof AppAdministrationJournalRouteImport
+      parentRoute: typeof AppAdministrationRoute
+    }
+    '/app/administration/organisation': {
+      id: '/app/administration/organisation'
+      path: '/organisation'
+      fullPath: '/app/administration/organisation'
+      preLoaderRoute: typeof AppAdministrationOrganisationRouteImport
+      parentRoute: typeof AppAdministrationRoute
+    }
+    '/app/administration/statuts': {
+      id: '/app/administration/statuts'
+      path: '/statuts'
+      fullPath: '/app/administration/statuts'
+      preLoaderRoute: typeof AppAdministrationStatutsRouteImport
+      parentRoute: typeof AppAdministrationRoute
+    }
+    '/app/membres/': {
+      id: '/app/membres/'
+      path: '/membres'
+      fullPath: '/app/membres/'
+      preLoaderRoute: typeof AppMembresIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/membres/$memberId': {
+      id: '/app/membres/$memberId'
+      path: '/membres/$memberId'
+      fullPath: '/app/membres/$memberId'
+      preLoaderRoute: typeof AppMembresMemberIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/membres/nouveau': {
+      id: '/app/membres/nouveau'
+      path: '/membres/nouveau'
+      fullPath: '/app/membres/nouveau'
+      preLoaderRoute: typeof AppMembresNouveauRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/administration/roles/': {
+      id: '/app/administration/roles/'
+      path: '/roles'
+      fullPath: '/app/administration/roles/'
+      preLoaderRoute: typeof AppAdministrationRolesIndexRouteImport
+      parentRoute: typeof AppAdministrationRoute
+    }
+    '/app/administration/roles/$roleId': {
+      id: '/app/administration/roles/$roleId'
+      path: '/roles/$roleId'
+      fullPath: '/app/administration/roles/$roleId'
+      preLoaderRoute: typeof AppAdministrationRolesRoleIdRouteImport
+      parentRoute: typeof AppAdministrationRoute
     }
   }
 }
@@ -353,28 +587,61 @@ const PublicRouteChildren: PublicRouteChildren = {
 const PublicRouteWithChildren =
   PublicRoute._addFileChildren(PublicRouteChildren)
 
+interface AppAdministrationRouteChildren {
+  AppAdministrationAffectationsRoute: typeof AppAdministrationAffectationsRoute
+  AppAdministrationClesApiRoute: typeof AppAdministrationClesApiRoute
+  AppAdministrationFormationsRoute: typeof AppAdministrationFormationsRoute
+  AppAdministrationJournalRoute: typeof AppAdministrationJournalRoute
+  AppAdministrationOrganisationRoute: typeof AppAdministrationOrganisationRoute
+  AppAdministrationStatutsRoute: typeof AppAdministrationStatutsRoute
+  AppAdministrationIndexRoute: typeof AppAdministrationIndexRoute
+  AppAdministrationRolesRoleIdRoute: typeof AppAdministrationRolesRoleIdRoute
+  AppAdministrationRolesIndexRoute: typeof AppAdministrationRolesIndexRoute
+}
+
+const AppAdministrationRouteChildren: AppAdministrationRouteChildren = {
+  AppAdministrationAffectationsRoute: AppAdministrationAffectationsRoute,
+  AppAdministrationClesApiRoute: AppAdministrationClesApiRoute,
+  AppAdministrationFormationsRoute: AppAdministrationFormationsRoute,
+  AppAdministrationJournalRoute: AppAdministrationJournalRoute,
+  AppAdministrationOrganisationRoute: AppAdministrationOrganisationRoute,
+  AppAdministrationStatutsRoute: AppAdministrationStatutsRoute,
+  AppAdministrationIndexRoute: AppAdministrationIndexRoute,
+  AppAdministrationRolesRoleIdRoute: AppAdministrationRolesRoleIdRoute,
+  AppAdministrationRolesIndexRoute: AppAdministrationRolesIndexRoute,
+}
+
+const AppAdministrationRouteWithChildren =
+  AppAdministrationRoute._addFileChildren(AppAdministrationRouteChildren)
+
 interface AppRouteChildren {
-  AppAdministrationRoute: typeof AppAdministrationRoute
+  AppAdministrationRoute: typeof AppAdministrationRouteWithChildren
   AppEmpruntsRoute: typeof AppEmpruntsRoute
   AppEvenementsRoute: typeof AppEvenementsRoute
   AppFinancesRoute: typeof AppFinancesRoute
   AppInventaireRoute: typeof AppInventaireRoute
   AppMachinesRoute: typeof AppMachinesRoute
-  AppMembresRoute: typeof AppMembresRoute
+  AppProfilRoute: typeof AppProfilRoute
   AppProjetsRoute: typeof AppProjetsRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppMembresMemberIdRoute: typeof AppMembresMemberIdRoute
+  AppMembresNouveauRoute: typeof AppMembresNouveauRoute
+  AppMembresIndexRoute: typeof AppMembresIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
-  AppAdministrationRoute: AppAdministrationRoute,
+  AppAdministrationRoute: AppAdministrationRouteWithChildren,
   AppEmpruntsRoute: AppEmpruntsRoute,
   AppEvenementsRoute: AppEvenementsRoute,
   AppFinancesRoute: AppFinancesRoute,
   AppInventaireRoute: AppInventaireRoute,
   AppMachinesRoute: AppMachinesRoute,
-  AppMembresRoute: AppMembresRoute,
+  AppProfilRoute: AppProfilRoute,
   AppProjetsRoute: AppProjetsRoute,
   AppIndexRoute: AppIndexRoute,
+  AppMembresMemberIdRoute: AppMembresMemberIdRoute,
+  AppMembresNouveauRoute: AppMembresNouveauRoute,
+  AppMembresIndexRoute: AppMembresIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

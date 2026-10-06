@@ -12,7 +12,13 @@
     "notFoundBody": "La page demandée n'existe pas ou a été déplacée.",
     "backHome": "Retour à l'accueil",
     "errorTitle": "Une erreur est survenue",
-    "errorBody": "Le service est momentanément indisponible. Merci de réessayer plus tard."
+    "errorBody": "Le service est momentanément indisponible. Merci de réessayer plus tard.",
+    "actions": "Actions",
+    "save": "Enregistrer",
+    "saved": "Modifications enregistrées.",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "remove": "Retirer"
   },
   "nav": {
     "label": "Navigation principale",
@@ -167,7 +173,8 @@
     "menu": "Menu utilisateur",
     "adminMode": "Mode administrateur",
     "adminModeOn": "Mode administrateur activé",
-    "logout": "Se déconnecter"
+    "logout": "Se déconnecter",
+    "profile": "Mon profil"
   },
   "notifications": {
     "label": "Notifications",
@@ -189,5 +196,495 @@
     "show": "Afficher",
     "hide": "Masquer",
     "hidden": "Contenu masqué"
+  },
+  "confirm": {
+    "confirm": "Confirmer : {{action}}",
+    "cancel": "Annuler",
+    "typeToConfirm": "Pour confirmer, saisissez « {{text}} »"
+  },
+  "copy": {
+    "copy": "Copier",
+    "copied": "Copié dans le presse-papiers.",
+    "failed": "Copie impossible, sélectionnez le texte manuellement."
+  },
+  "secret": {
+    "once": "Cette valeur ne sera plus jamais affichée. Copiez-la maintenant et conservez-la en lieu sûr."
+  },
+  "validation": {
+    "invalid": "Valeur invalide.",
+    "required": "Ce champ est obligatoire.",
+    "max": "Valeur trop longue.",
+    "min": "Valeur trop courte.",
+    "email": "Adresse e-mail invalide.",
+    "phone": "Numéro de téléphone invalide (chiffres, espaces et + . - ( ), 6 à 24 caractères).",
+    "date": "Date invalide (elle doit être passée).",
+    "datetime": "Date invalide.",
+    "past": "La date ne peut pas être dans le futur.",
+    "future": "La date doit être dans le futur.",
+    "gtefield": "La date de fin doit suivre la date de début.",
+    "format": "Format invalide : lettres minuscules, chiffres et _, 2 à 32 caractères, commençant par une lettre.",
+    "range": "Valeur hors limites (0 à 3650).",
+    "oneof": "Valeur non autorisée.",
+    "unique": "Valeurs en double.",
+    "site": "Identifiant de site invalide (lettres minuscules, chiffres, - et _).",
+    "slug": "Identifiant invalide (lettres minuscules, chiffres, - et _).",
+    "invalid_pattern": "Ressource invalide pour cette permission.",
+    "invalid_cidr": "Plage d'adresses invalide (ex. 192.0.2.0/24 ou 2001:db8::/32), 50 au maximum.",
+    "unknown_permission": "Permission inconnue.",
+    "project_permission_required": "Seules les permissions de ce projet sont autorisées.",
+    "global_role": "Un rôle global ne peut pas appartenir à un projet.",
+    "global_role_only": "Seuls les rôles globaux peuvent être associés à un rôle Keycloak.",
+    "nothing_to_update": "Choisissez une modification à appliquer."
+  },
+  "problem": {
+    "generic": "L'opération a échoué. Merci de réessayer plus tard.",
+    "step_up_required": "Cette action porte sur des données sensibles : validez votre identité avec une clé d'accès.",
+    "stepUpAction": "Valider avec une clé d'accès",
+    "admin_mode_required": "Cette action nécessite le mode administrateur.",
+    "adminModeAction": "Activer le mode administrateur",
+    "forbidden": "Vous n'avez pas la permission d'effectuer cette action.",
+    "not_found": "Élément introuvable : il a peut-être été supprimé.",
+    "network_error": "Le serveur est injoignable. Vérifiez votre connexion.",
+    "conflict": "Cette action est en conflit avec l'état actuel des données.",
+    "concurrent_modification": "Les données ont été modifiées entre-temps. Rechargez puis réessayez.",
+    "status_in_use": "Ce statut est encore utilisé par des membres.",
+    "status_exists": "Un statut avec cette clé existe déjà.",
+    "system_role": "Les rôles système ne peuvent pas être supprimés.",
+    "role_name_taken": "Un rôle porte déjà ce nom.",
+    "member_deleted": "Ce membre est en cours de départ.",
+    "member_erased": "Ce membre a été effacé.",
+    "member_not_deleted": "Ce membre n'est pas en cours de départ.",
+    "workspace_email_unavailable": "Aucune adresse Workspace n'est disponible pour ce nom.",
+    "payload_too_large": "Le fichier est trop volumineux.",
+    "unsupported_media_type": "Format de fichier non pris en charge.",
+    "rate_limited": "Trop de requêtes. Patientez quelques instants.",
+    "validation_failed": "Certains champs sont invalides.",
+    "audit_verification_failed": "L'intégrité de cet enregistrement n'a pas pu être vérifiée.",
+    "member_not_found": "Membre introuvable."
+  },
+  "members": {
+    "title": "Membres",
+    "searchLabel": "Rechercher un membre",
+    "searchPlaceholder": "Nom ou adresse e-mail…",
+    "empty": "Aucun membre ne correspond à ces critères.",
+    "create": "Nouveau membre",
+    "creating": "Création…",
+    "createTitle": "Nouveau membre",
+    "createLead": "Un compte Google Workspace et un compte de connexion sont créés pour chaque membre.",
+    "created": "Membre créé. Adresse Workspace : {{email}}",
+    "createAnother": "Créer un autre membre",
+    "openProfile": "Ouvrir la fiche",
+    "backToList": "Retour à la liste des membres",
+    "initialPassword": "Mot de passe Workspace initial",
+    "export": "Exporter (CSV)",
+    "exporting": "Export…",
+    "departed": "Départ en cours",
+    "select": "Sélectionner {{name}}",
+    "selectPage": "Sélectionner tous les membres de la page",
+    "changeStatus": "Changer le statut",
+    "fields": {
+      "name": "Nom",
+      "first_name": "Prénom",
+      "last_name": "Nom",
+      "display_name": "Nom d'usage",
+      "pronouns": "Pronoms",
+      "locale": "Langue",
+      "personal_email": "E-mail personnel",
+      "phone": "Téléphone",
+      "birth_date": "Date de naissance",
+      "workspaceEmail": "Adresse Workspace",
+      "status": "Statut",
+      "pole": "Pôle",
+      "poles": "Pôles",
+      "site": "Site",
+      "sites": "Sites"
+    },
+    "poles": {
+      "tech": "Tech",
+      "velo": "Vélo",
+      "textile": "Textile",
+      "mecanique": "Mécanique",
+      "impression_3d": "Impression 3D",
+      "communication": "Communication"
+    },
+    "filters": {
+      "all": "Tous",
+      "default": "Par défaut"
+    },
+    "bulk": {
+      "label": "Actions groupées",
+      "selected_one": "{{count}} membre sélectionné",
+      "selected_many": "{{count}} membres sélectionnés",
+      "selected_other": "{{count}} membres sélectionnés",
+      "action": "Action",
+      "choose": "Choisir…",
+      "apply": "Appliquer",
+      "deleteWarning": "Les comptes seront suspendus et les données effacées au bout de 15 jours, sauf restauration.",
+      "done": "Terminé : {{ok}} membre(s) mis à jour.",
+      "actions": {
+        "status": "Changer le statut",
+        "poles": "Définir les pôles",
+        "sites": "Définir les sites",
+        "delete": "Lancer le départ",
+        "restore": "Restaurer"
+      }
+    },
+    "import": {
+      "open": "Importer (CSV)",
+      "title": "Import CSV",
+      "formatLabel": "Format attendu du fichier",
+      "formatIntro": "Fichier CSV UTF-8 (1 Mio et 500 lignes au maximum), séparateur « , » ou « ; », avec une ligne d'en-tête. L'ordre des colonnes est libre.",
+      "formatOutro": "Le fichier entier est d'abord vérifié : en cas d'erreur, rien n'est créé.",
+      "column": "Colonne",
+      "required": "Obligatoire",
+      "format": "Format",
+      "yes": "Oui",
+      "no": "Non",
+      "columns": {
+        "first_name": "Texte, 64 caractères au maximum",
+        "last_name": "Texte, 64 caractères au maximum",
+        "personal_email": "Adresse e-mail",
+        "phone": "Chiffres, espaces et + . - ( ), 6 à 24 caractères",
+        "poles": "Liste séparée par | parmi tech, velo, textile, mecanique, impression_3d, communication",
+        "site": "Identifiant de site (minuscules, chiffres, - et _)",
+        "status": "Clé d'un statut existant (actif par défaut)"
+      },
+      "file": "Fichier CSV",
+      "tooLarge": "Le fichier dépasse 1 Mio.",
+      "validate": "Vérifier le fichier",
+      "run_one": "Importer {{count}} membre",
+      "run_many": "Importer {{count}} membres",
+      "run_other": "Importer {{count}} membres",
+      "invalid_one": "{{count}} erreur : aucun membre n'a été créé.",
+      "invalid_many": "{{count}} erreurs : aucun membre n'a été créé.",
+      "invalid_other": "{{count}} erreurs : aucun membre n'a été créé.",
+      "lineError": "Ligne {{line}}, colonne {{column}} :",
+      "dryRunOk_one": "Fichier valide : {{count}} membre prêt à être importé.",
+      "dryRunOk_many": "Fichier valide : {{count}} membres prêts à être importés.",
+      "dryRunOk_other": "Fichier valide : {{count}} membres prêts à être importés.",
+      "done_one": "{{count}} membre importé.",
+      "done_many": "{{count}} membres importés.",
+      "done_other": "{{count}} membres importés.",
+      "lineFailed": "Ligne {{line}} : échec ({{error}})."
+    },
+    "provisioning": {
+      "pending": "La création des comptes est en cours. Réessayez dans quelques instants si elle ne se termine pas.",
+      "failed": "La création des comptes a échoué ({{step}}). Les étapes déjà réalisées ne seront pas refaites.",
+      "retry": "Relancer la création",
+      "errors": {
+        "workspace_failed": "compte Google Workspace",
+        "keycloak_failed": "compte de connexion",
+        "keycloak_link_failed": "liaison du compte de connexion",
+        "store_failed": "enregistrement du membre"
+      }
+    },
+    "tabs": {
+      "label": "Sections de la fiche",
+      "profil": "Profil",
+      "historique": "Historique",
+      "mandats": "Mandats",
+      "formations": "Formations",
+      "adhesions": "Adhésions"
+    },
+    "private": {
+      "title": "Informations privées"
+    },
+    "edit": {
+      "title": "Modifier le profil",
+      "open": "Modifier",
+      "privateHint": "Affichez d'abord les informations privées pour pouvoir les modifier."
+    },
+    "history": {
+      "empty": "Aucun événement.",
+      "kinds": {
+        "member_created": "Membre créé",
+        "profile_updated": "Profil modifié",
+        "status_changed": "Statut modifié",
+        "member_deleted": "Départ lancé",
+        "member_restored": "Membre restauré",
+        "member_erased": "Membre effacé",
+        "membership_term": "Adhésion",
+        "mandate": "Mandat",
+        "training_validated": "Formation validée",
+        "training_revoked": "Formation révoquée",
+        "role_assigned": "Rôle attribué",
+        "role_unassigned": "Rôle retiré"
+      }
+    },
+    "mandates": {
+      "empty": "Aucun mandat.",
+      "add": "Ajouter un mandat",
+      "position": "Poste",
+      "starts_on": "Début",
+      "ends_on": "Fin",
+      "since": "depuis le {{from}}",
+      "deleteConfirm": "Supprimer le mandat « {{position}} » ?"
+    },
+    "terms": {
+      "empty": "Aucune adhésion.",
+      "year": "Année",
+      "period": "Période",
+      "source": "Origine",
+      "range": "du {{from}} au {{to}}",
+      "sources": {
+        "join": "Adhésion",
+        "renewal": "Renouvellement"
+      }
+    },
+    "trainings": {
+      "indicative": "Les formations sont indicatives : aucune machine n'est bloquée, chacun reste responsable de sa sécurité.",
+      "empty": "Aucune formation validée.",
+      "active": "Valide",
+      "inactive": "Expirée ou révoquée",
+      "validatedOn": "validée le {{date}}",
+      "expiresOn": "expire le {{date}}",
+      "revoke": "Révoquer",
+      "revokeConfirm": "Révoquer la formation « {{name}} » ?",
+      "validate": "Valider une formation",
+      "type": "Formation",
+      "date": "Date de validation",
+      "dateHint": "Aujourd'hui si vide ; ne peut pas être dans le futur."
+    },
+    "departure": {
+      "title": "Départ",
+      "start": "Lancer le départ",
+      "startMessage": "Le compte Workspace sera suspendu et la connexion désactivée. Les données seront effacées dans 15 jours, sauf restauration.",
+      "restore": "Annuler le départ",
+      "force": "Effacer immédiatement",
+      "forceMessage": "Effacement définitif et immédiat : les données personnelles et le compte de connexion sont supprimés. Cette action est irréversible.",
+      "scheduled": "Départ en cours : effacement prévu le {{date}}."
+    }
+  },
+  "profile": {
+    "title": "Mon profil",
+    "export": {
+      "title": "Mes données",
+      "lead": "Téléchargez toutes les données vous concernant (RGPD) au format JSON.",
+      "button": "Télécharger mes données"
+    },
+    "logins": {
+      "title": "Historique de connexion",
+      "empty": "Aucune connexion enregistrée.",
+      "time": "Date",
+      "outcome": "Résultat",
+      "ip": "Adresse IP",
+      "device": "Navigateur",
+      "outcomes": {
+        "success": "Réussie",
+        "failure": "Échouée"
+      }
+    }
+  },
+  "apiKeys": {
+    "title": "Mes clés d'API",
+    "lead": "Les clés d'API donnent accès à l'API en votre nom, limitées aux permissions choisies et aux vôtres.",
+    "empty": "Aucune clé d'API.",
+    "create": "Nouvelle clé",
+    "createSubmit": "Créer la clé",
+    "name": "Nom",
+    "owner": "Propriétaire",
+    "ownerKind": "Type de propriétaire",
+    "ownerId": "Identifiant du propriétaire",
+    "owners": {
+      "user": "Utilisateur",
+      "project": "Projet"
+    },
+    "prefix": "Préfixe",
+    "scopes": "Permissions",
+    "scopesHint": "Seules vos propres permissions peuvent être accordées. Sans permission, la clé ne donne accès à rien.",
+    "noScope": "Aucune",
+    "cidrs": "Adresses IP autorisées",
+    "cidrsHint": "Une plage CIDR par ligne (ex. 192.0.2.0/24). Vide : toutes les adresses.",
+    "anyIp": "Toutes",
+    "expiresAt": "Expiration",
+    "expiresHint": "Vide : pas d'expiration.",
+    "never": "Jamais",
+    "lastUsed": "Dernière utilisation",
+    "state": "État",
+    "states": {
+      "active": "Active",
+      "revoked": "Révoquée",
+      "expired": "Expirée"
+    },
+    "rotate": "Renouveler",
+    "rotateConfirm": "Renouveler la clé « {{name}} » ? L'ancienne valeur cessera de fonctionner.",
+    "revoke": "Révoquer",
+    "revokeConfirm": "Révoquer la clé « {{name}} » ? Cette action est irréversible.",
+    "secret": "Clé d'API",
+    "secretFor": "Clé « {{name}} » :",
+    "secretDone": "J'ai copié la clé"
+  },
+  "grants": {
+    "empty": "Aucune permission.",
+    "add": "Ajouter une permission",
+    "addButton": "Ajouter",
+    "permission": "Permission",
+    "scope": "Portée",
+    "site": "Site",
+    "anySite": "Tous les sites",
+    "resourceId": "Identifiant de la ressource",
+    "onSite": "site {{site}}",
+    "onResource": "ressource {{id}}",
+    "elevated": "Mode admin",
+    "sensitive": "Sensible",
+    "levels": {
+      "organization": "Toute l'organisation",
+      "site": "Un site",
+      "resource": "Une ressource"
+    },
+    "services": {
+      "audit": "Journal d'audit",
+      "authz": "Autorisations",
+      "borrowing": "Emprunts",
+      "devices": "Machines",
+      "events": "Événements",
+      "finance": "Finances",
+      "inventory": "Inventaire",
+      "members": "Membres",
+      "notifications": "Notifications",
+      "projects": "Projets",
+      "settings": "Paramètres"
+    }
+  },
+  "admin": {
+    "navLabel": "Sections de l'administration",
+    "sections": {
+      "roles": "Rôles",
+      "assignments": "Attributions",
+      "apiKeys": "Clés d'API",
+      "organization": "Organisation",
+      "statuses": "Statuts",
+      "trainingTypes": "Formations",
+      "audit": "Journal d'audit"
+    },
+    "descriptions": {
+      "roles": "Rôles, permissions et correspondance avec Keycloak.",
+      "assignments": "Attribuer ou retirer des rôles en masse.",
+      "apiKeys": "Toutes les clés d'API (mode administrateur).",
+      "organization": "Mentions légales et sites.",
+      "statuses": "Statuts d'adhésion personnalisables.",
+      "trainingTypes": "Types de formation et durée de validité.",
+      "audit": "Historique vérifiable des actions."
+    }
+  },
+  "roles": {
+    "back": "Retour aux rôles",
+    "create": "Nouveau rôle",
+    "createSubmit": "Créer le rôle",
+    "name": "Nom",
+    "description": "Description",
+    "keycloakRole": "Rôle Keycloak associé",
+    "keycloakHint": "Les utilisateurs ayant ce rôle Keycloak reçoivent ce rôle automatiquement.",
+    "system": "Système",
+    "grants": "Permissions",
+    "grantsHint": "Chaque permission s'applique à toute l'organisation, à un site ou à une ressource précise.",
+    "grantsCount": "Permissions",
+    "saveGrants": "Enregistrer les permissions",
+    "resetGrants": "Annuler les changements",
+    "delete": "Supprimer le rôle",
+    "deleteConfirm": "Supprimer le rôle « {{name}} » et toutes ses attributions ?"
+  },
+  "assignments": {
+    "role": "Rôle",
+    "empty": "Personne n'a ce rôle.",
+    "current": "Titulaires du rôle",
+    "kinds": {
+      "user": "Utilisateur",
+      "api_key": "Clé d'API"
+    },
+    "fromKeycloak": "Via Keycloak",
+    "add": "Attribuer le rôle",
+    "searchMembers": "Rechercher des membres",
+    "assign_one": "Attribuer à {{count}} membre",
+    "assign_many": "Attribuer à {{count}} membres",
+    "assign_other": "Attribuer à {{count}} membres",
+    "unassign_one": "Retirer à {{count}} titulaire",
+    "unassign_many": "Retirer à {{count}} titulaires",
+    "unassign_other": "Retirer à {{count}} titulaires"
+  },
+  "organization": {
+    "association_name": "Nom de l'association",
+    "legal_name": "Raison sociale",
+    "rna": "RNA",
+    "siret": "SIRET",
+    "address": "Adresse",
+    "contact_email": "E-mail de contact",
+    "publication_director": "Directeur ou directrice de la publication",
+    "host_name": "Hébergeur",
+    "host_address": "Adresse de l'hébergeur",
+    "host_phone": "Téléphone de l'hébergeur",
+    "sites": "Sites",
+    "addSite": "Ajouter un site",
+    "siteForm": "Site",
+    "siteId": "Identifiant",
+    "siteIdHint": "Minuscules, chiffres, - et _ ; non modifiable ensuite.",
+    "siteName": "Nom",
+    "deleteSiteConfirm": "Supprimer le site « {{name}} » ?"
+  },
+  "statuses": {
+    "add": "Nouveau statut",
+    "form": "Statut",
+    "key": "Clé",
+    "keyHint": "Minuscules, chiffres et _ ; non modifiable ensuite.",
+    "label": "Libellé",
+    "labelFr": "Libellé (français)",
+    "labelEn": "Libellé (anglais)",
+    "autoRenew": "Renouvellement automatique",
+    "autoRenewHint": "Renouveler automatiquement l'adhésion chaque année",
+    "position": "Ordre",
+    "deleteConfirm": "Supprimer le statut « {{key}} » ?"
+  },
+  "trainingTypes": {
+    "add": "Nouvelle formation",
+    "form": "Formation",
+    "empty": "Aucun type de formation.",
+    "name": "Nom",
+    "description": "Description",
+    "validityDays": "Validité (jours)",
+    "validityHint": "0 : pas d'expiration.",
+    "validity_one": "valable {{count}} jour",
+    "validity_many": "valable {{count}} jours",
+    "validity_other": "valable {{count}} jours",
+    "noExpiry": "sans expiration",
+    "allSites": "Tous les sites",
+    "deleteConfirm": "Supprimer la formation « {{name}} » ? Les validations existantes sont conservées."
+  },
+  "audit": {
+    "filters": "Filtres du journal",
+    "apply": "Filtrer",
+    "empty": "Aucun enregistrement.",
+    "details": "Détails",
+    "verified": "Vérifié",
+    "notVerified": "Non vérifié",
+    "tampered": "L'enregistrement ne correspond pas à l'état scellé du journal.",
+    "adminMode": "Mode admin",
+    "fields": {
+      "id": "Identifiant",
+      "time": "Date",
+      "service": "Service",
+      "action": "Action",
+      "outcome": "Résultat",
+      "actor_kind": "Type d'acteur",
+      "actor_id": "Acteur",
+      "owner_kind": "Type de propriétaire",
+      "owner_id": "Propriétaire",
+      "resource": "Ressource",
+      "ip": "Adresse IP",
+      "request_id": "Requête",
+      "trace_id": "Trace",
+      "from": "Du",
+      "to": "Au"
+    },
+    "outcomes": {
+      "success": "Succès",
+      "denied": "Refusé",
+      "failure": "Échec"
+    },
+    "actors": {
+      "anonymous": "Anonyme",
+      "user": "Utilisateur",
+      "api_key": "Clé d'API",
+      "service": "Service"
+    }
   }
 }

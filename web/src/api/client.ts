@@ -60,13 +60,17 @@ async function toProblem(res: Response): Promise<Problem> {
   }
 }
 
-/**
- * Sends a request to the API. The session cookie is always included and the admin
- * mode header is added when admin mode is enabled.
- */
-export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json, application/problem+json' };
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+function encodeBody(body: unknown, headers: Record<string, string>): BodyInit | undefined {
+  if (body === undefined) return undefined;
+  // Multipart: the browser sets the boundary itself.
+  if (body instanceof FormData) return body;
+  headers['Content-Type'] = 'application/json';
+  return JSON.stringify(body);
+}
+
+async function send(path: string, options: RequestOptions, accept: string): Promise<Response> {
+  const headers: Record<string, string> = { Accept: accept };
+  const body = encodeBody(options.body, headers);
   if (isAdminMode()) headers['X-Atl-Admin-Mode'] = '1';
 
   let res: Response;
@@ -75,7 +79,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       method: options.method ?? 'GET',
       headers,
       credentials: 'include',
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body,
       signal: options.signal,
     });
   } catch (err) {
@@ -90,9 +94,40 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   if (!res.ok) throw new ApiError(await toProblem(res));
+  return res;
+}
+
+/**
+ * Sends a request to the API. The session cookie is always included and the admin
+ * mode header is added when admin mode is enabled. A `FormData` body is sent as multipart.
+ */
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const res = await send(path, options, 'application/json, application/problem+json');
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/** A downloaded file. */
+export interface Download {
+  blob: Blob;
+  filename: string;
+}
+
+function filenameOf(res: Response, fallback: string): string {
+  const header = res.headers.get('Content-Disposition') ?? '';
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(header);
+  return match?.[1] ? decodeURIComponent(match[1]) : fallback;
+}
+
+/** Fetches a file (CSV, JSON export, …) with the same session and error handling as `request`. */
+export async function download(
+  path: string,
+  fallbackName: string,
+  options: RequestOptions = {},
+): Promise<Download> {
+  const res = await send(path, options, '*/*');
+  return { blob: await res.blob(), filename: filenameOf(res, fallbackName) };
 }
 
 /** True when the error is an aborted request (superseded or cancelled). */

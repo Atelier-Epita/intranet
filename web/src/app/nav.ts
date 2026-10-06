@@ -1,3 +1,4 @@
+import { ADMIN_PERMISSIONS } from '../features/admin/sections';
 import { type Permission, Permissions } from '../lib/permissions';
 
 export type ModuleKey =
@@ -15,6 +16,8 @@ export interface NavItem {
   key: ModuleKey;
   to: string;
   permission?: Permission;
+  /** Visible when the user holds any of these permissions. */
+  anyOf?: readonly Permission[];
 }
 
 /** Side navigation entries; entries with a permission are hidden from users lacking it. */
@@ -27,10 +30,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'members', to: '/app/membres', permission: Permissions.membersRead },
   { key: 'finance', to: '/app/finances', permission: Permissions.financeRead },
   { key: 'devices', to: '/app/machines', permission: Permissions.devicesRead },
-  { key: 'admin', to: '/app/administration', permission: Permissions.rolesRead },
+  { key: 'admin', to: '/app/administration', anyOf: ADMIN_PERMISSIONS },
 ];
 
 /** Returns the navigation entries visible with the given `can` helper. */
 export function visibleNavItems(can: (permission?: string) => boolean): NavItem[] {
-  return NAV_ITEMS.filter((item) => can(item.permission));
+  return NAV_ITEMS.filter(
+    (item) => can(item.permission) && (!item.anyOf || item.anyOf.some((p) => can(p))),
+  );
 }
