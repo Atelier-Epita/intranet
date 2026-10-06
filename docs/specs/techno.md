@@ -38,6 +38,7 @@ Only lightweight self-hosted models (old hardware, no GPU).
 
 ## Storage
 
+- PostgreSQL (18.6) — Permify datastore only (production deployed with CloudNativePG)
 - Valkey (9.1.2)
 - Kafka (4.3.1, KRaft)
 - MongoDB (9.0.2 — 9.0.3 is not published)
