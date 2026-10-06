@@ -220,7 +220,7 @@ services:
       GATEWAY_ROUTES: >-
         /v1/authz=http://authz:8081,/v1/members=http://members:8082,/v1/audit=http://audit:8083,
         /v1/public/settings=http://authz:8081,/v1/files=http://files:8084,/v1/events=http://events:8086,
-        /v1/public/events=http://events:8086,/v1/public/calendar=http://events:8086,
+        /v1/public/events=http://events:8086,/v1/public/calendar=http://events:8086,/v1/public/calendar.ics=http://events:8086,
         /v1/inventory=http://inventory:8085
     depends_on: [authz, members, audit, files, events, inventory]
 
