@@ -1,0 +1,163 @@
+openapi: 3.1.0
+info:
+  title: Gateway authentication API
+  version: 1.0.0
+  description: |
+    Browser sessions (BFF pattern) handled by the gateway. Tokens never reach the browser: the session
+    cookie `atl_session` (HttpOnly, Secure outside development, SameSite=Lax) references a server-side
+    session in Valkey. Every other `/v1/*` path is proxied to the services (see `GATEWAY_ROUTES`) with a
+    gateway-signed `X-Atl-Principal` header. Unsafe methods require an allowed `Origin` (or `Referer`)
+    unless authenticated with an API key (`Authorization: Bearer atl_<prefix>_<secret>`).
+    Configuration (env vars) is documented in the service README.
+servers:
+  - url: https://api.atelier-maker.fr
+paths:
+  /v1/auth/config:
+    get:
+      operationId: getAuthConfig
+      summary: Available login methods
+      security: []
+      responses:
+        '200':
+          description: Login methods
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuthConfig'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/auth/login:
+    get:
+      operationId: login
+      summary: Start the OIDC Authorization Code + PKCE flow (browser navigation)
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/redirect'
+      responses:
+        '302': {description: Redirect to the identity provider}
+        '404': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/auth/callback:
+    get:
+      operationId: loginCallback
+      summary: OIDC redirection endpoint
+      description: |
+        Verifies state (single use), PKCE and nonce, rotates the session and redirects to the web app.
+        On failure redirects to `/connexion?error=login_failed`.
+      security: []
+      parameters:
+        - {name: code, in: query, schema: {type: string}}
+        - {name: state, in: query, required: true, schema: {type: string}}
+        - {name: error, in: query, schema: {type: string}}
+      responses:
+        '302': {description: Redirect to the web app, with a new session cookie on success}
+        '404': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/auth/step-up:
+    get:
+      operationId: stepUp
+      summary: Re-authenticate with a passkey (acr_values=passkey, max_age=0)
+      description: |
+        Updates the session ACR and auth_time; services require ACR `passkey` within 15 minutes for
+        sensitive data. With dev login and no OIDC, refreshes the dev session directly.
+      parameters:
+        - $ref: '#/components/parameters/redirect'
+      responses:
+        '302': {description: Redirect to the identity provider or back to the web app}
+        '404': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/auth/me:
+    get:
+      operationId: getMe
+      summary: Current user and effective permissions
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Me'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/auth/logout:
+    post:
+      operationId: logout
+      summary: End the session
+      description: Deletes the session, clears the cookie and revokes the refresh token (best effort).
+      responses:
+        '200':
+          description: OIDC session; the browser may visit the identity provider logout URL
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [end_session_url]
+                properties:
+                  end_session_url: {type: string, format: uri}
+        '204': {description: Logged out}
+        '403': {$ref: '#/components/responses/Problem'}
+  /v1/auth/dev-login:
+    post:
+      operationId: devLogin
+      summary: Development login (APP_ENV=development and AUTH_DEV_LOGIN=true only)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string, maxLength: 128}
+                password: {type: string, maxLength: 128}
+      responses:
+        '204': {description: Logged in, session cookie set}
+        '401': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '429': {$ref: '#/components/responses/Problem'}
+security:
+  - session: []
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+    apiKey: {type: http, scheme: bearer}
+  parameters:
+    redirect:
+      name: redirect
+      in: query
+      description: Relative web app path starting with `/app`; anything else falls back to `/app`.
+      schema: {type: string, default: /app}
+  responses:
+    Problem:
+      description: Error (RFC 9457); 429 responses carry `Retry-After`
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    AuthConfig:
+      type: object
+      required: [dev_login, oidc]
+      properties:
+        dev_login: {type: boolean}
+        oidc: {type: boolean}
+    Me:
+      type: object
+      required: [id, display_name, email, locale, permissions, can_admin_mode]
+      properties:
+        id: {type: string, description: Keycloak user ID}
+        display_name: {type: string}
+        email: {type: string}
+        avatar_url: {type: string}
+        locale: {type: string}
+        permissions: {type: array, items: {type: string}}
+        can_admin_mode: {type: boolean}
