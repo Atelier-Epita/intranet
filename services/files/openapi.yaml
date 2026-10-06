@@ -1,0 +1,166 @@
+openapi: 3.1.0
+info:
+  title: Files API
+  version: 1.0.0
+  description: |
+    Attachment storage. A file belongs to an owner resource ARN (e.g. `atl:inventory:paris:item/01J…`).
+    Reading requires `<service>.<type>.read` on the owner, uploading and deleting `<service>.<type>.update`
+    (project resources: `projects.file.read` / `projects.file.write`). Permissions missing from the catalogue
+    are denied. The owner site (`atl:settings:<site>:site/<site>`) is always passed to authz as a parent.
+
+    Uploads are sniffed (the client content type is ignored). Raster images (jpeg, png, gif, webp, heic) are
+    converted to webp (metadata/EXIF removed, orientation applied, longest side capped) with a thumbnail;
+    SVG is sanitised with an allow-list; pdf, csv, txt, dst, exp, pes and jef are stored as is.
+servers:
+  - url: https://api.atelier-maker.fr
+security:
+  - session: []
+  - apiKey: []
+paths:
+  /v1/files:
+    post:
+      operationId: uploadFile
+      summary: Upload a file attached to an owner resource
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, owner]
+              properties:
+                file: {type: string, format: binary, description: Up to FILES_MAX_BYTES (default 20 MB)}
+                owner: {type: string, description: Owner resource ARN, maxLength: 1024}
+                parents:
+                  type: array
+                  maxItems: 4
+                  description: Extra authz parents (project of the owner site); repeated field or comma-separated
+                  items: {type: string}
+                purpose: {type: string, pattern: '^[a-z][a-z0-9_]{0,31}$', examples: [photo, document, design]}
+      responses:
+        '201':
+          description: Stored file
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/File'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '413': {$ref: '#/components/responses/Problem'}
+        '415': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+    get:
+      operationId: listFiles
+      summary: List the files of an owner, ascending by ID
+      parameters:
+        - {name: owner, in: query, required: true, schema: {type: string, maxLength: 512}}
+        - {name: parents, in: query, schema: {type: array, maxItems: 4, items: {type: string}}, explode: true}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of files
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/File'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/files/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: getFile
+      summary: Get file metadata
+      responses:
+        '200':
+          description: File metadata
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/File'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      operationId: deleteFile
+      summary: Soft-delete a file (objects are purged after FILES_PURGE_DELAY)
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/files/{id}/url:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: getFileURL
+      summary: Get a short-lived presigned download URL
+      description: |
+        Images are served inline, other files as attachments, with a sanitised file name.
+        SVG files serve their original as thumbnail; non-image files have no thumbnail (404).
+      parameters:
+        - {name: variant, in: query, schema: {type: string, enum: [original, thumb], default: original}}
+      responses:
+        '200':
+          description: Presigned URL
+          headers:
+            Cache-Control: {schema: {type: string, const: no-store}}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, variant, expires_at]
+                properties:
+                  url: {type: string, format: uri}
+                  variant: {type: string, enum: [original, thumb]}
+                  expires_at: {type: string, format: date-time}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+    apiKey: {type: http, scheme: bearer}
+  parameters:
+    id: {name: id, in: path, required: true, schema: {type: string, description: ULID}}
+    limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
+    cursor: {name: cursor, in: query, schema: {type: string}}
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    Variant:
+      type: object
+      required: [name, content_type, size]
+      properties:
+        name: {type: string, enum: [original, thumb]}
+        content_type: {type: string}
+        size: {type: integer}
+        width: {type: integer}
+        height: {type: integer}
+    File:
+      type: object
+      required: [id, owner, site_id, name, content_type, size, sha256, variants, uploaded_by, created_at]
+      properties:
+        id: {type: string, description: ULID}
+        owner: {type: string, description: Owner resource ARN}
+        parents: {type: array, items: {type: string}}
+        site_id: {type: string, description: 'Owner site, "*" for global owners'}
+        name: {type: string, description: Sanitised name with the extension of the stored format}
+        content_type: {type: string, description: Stored original content type}
+        size: {type: integer, description: Stored original size in bytes}
+        sha256: {type: string, description: SHA-256 of the stored original}
+        variants: {type: array, items: {$ref: '#/components/schemas/Variant'}}
+        purpose: {type: string}
+        uploaded_by: {type: string}
+        created_at: {type: string, format: date-time}
