@@ -259,7 +259,36 @@
     "rate_limited": "Too many requests. Please wait a moment.",
     "validation_failed": "Some fields are invalid.",
     "audit_verification_failed": "The integrity of this record could not be verified.",
-    "member_not_found": "Member not found."
+    "member_not_found": "Member not found.",
+    "item_deleted": "This item is deleted.",
+    "item_not_deleted": "This item is not deleted.",
+    "item_not_found": "Item not found.",
+    "items_unavailable": "Some items are not available on this site or are already borrowed.",
+    "insufficient_stock": "Not enough stock for this withdrawal.",
+    "not_consumable": "This operation only applies to consumables.",
+    "location_exists": "A location with this name already exists at this level.",
+    "location_not_empty": "This location still holds sub-locations or items.",
+    "location_not_found": "Location not found.",
+    "location_type_exists": "This type already exists.",
+    "location_type_in_use": "This type is still in use.",
+    "parent_not_found": "Parent location not found.",
+    "too_deep": "The tree cannot be deeper than 12 levels.",
+    "version_mismatch": "The data changed in the meantime. Reload and try again.",
+    "export_too_large": "The export is too large: narrow the filters.",
+    "invalid_csv": "Unreadable CSV file.",
+    "sheet_not_draft": "This sheet is no longer a draft.",
+    "sheet_not_pending": "This sheet is not awaiting approval.",
+    "sheet_not_active": "This sheet is not checked out.",
+    "sheet_not_cancellable": "This sheet can no longer be cancelled.",
+    "sheet_not_editable": "This sheet can no longer be edited.",
+    "sheet_not_detectable": "Detection only works on drafts and checked out sheets.",
+    "sheet_not_found": "Sheet not found.",
+    "identity_photo_required": "An ID document photo is required for an external borrower.",
+    "person_not_found": "Person not found.",
+    "person_shredded": "This identity has been erased.",
+    "photo_not_found": "No ID document photo.",
+    "not_allowed": "Action not allowed on this sheet.",
+    "service_unavailable": "Service temporarily unavailable. Fill in the fields by hand."
   },
   "members": {
     "title": "Members",
@@ -676,6 +705,567 @@
       "user": "User",
       "api_key": "API key",
       "service": "Service"
+    }
+  },
+  "camera": {
+    "open": "Open the camera",
+    "shoot": "Take the photo",
+    "close": "Close the camera",
+    "done": "Stop scanning",
+    "preview": "Camera preview",
+    "starting": "Opening the camera…",
+    "denied": "Camera access denied: use the photo picker button instead.",
+    "unavailable": "Camera unavailable: use the photo picker button instead.",
+    "scan": "Scan labels",
+    "scanHint": "Point the camera at a label QR code.",
+    "scanned": "Label {{code}} read.",
+    "noLiveScan": "This browser cannot read QR codes live: take a photo of the label, or scan it with the phone camera app.",
+    "scanPhoto": "Photograph a label"
+  },
+  "signature": {
+    "label": "Signature",
+    "hint": "Sign inside the box with a finger, a stylus or the mouse.",
+    "clear": "Clear the signature",
+    "typed": "I cannot sign by hand: use the typed name as signature"
+  },
+  "photos": {
+    "none": "No photo.",
+    "alt": "{{label}} #{{index}}",
+    "open": "Open the original",
+    "removeOne": "Remove {{label}}",
+    "uploading": "Uploading the photo…",
+    "unavailable": "Photo unavailable."
+  },
+  "inventory": {
+    "title": "Inventory",
+    "create": "New item",
+    "createTitle": "New item",
+    "editTitle": "Edit item",
+    "backToList": "← Back to the inventory",
+    "backToItem": "← Back to the item",
+    "export": "Export (CSV)",
+    "exporting": "Exporting…",
+    "empty": "No item matches these criteria.",
+    "searchLabel": "Search the inventory",
+    "searchPlaceholder": "Name, code, brand, model, serial, tag…",
+    "select": "Select {{name}}",
+    "selectPage": "Select every item of the page",
+    "deleted": "Deleted",
+    "deletedUntil": "Deleted item: permanently removed on {{date}}.",
+    "lowStock": "Low stock",
+    "restore": "Restore the item",
+    "deleteConfirm": "The item will be hidden, then permanently deleted after the purge delay.",
+    "forceDelete": "Delete permanently",
+    "forceDeleteConfirm": "Immediate and irreversible deletion. Type the item code to confirm.",
+    "custody": "Item borrowed since {{date}}.",
+    "custodyLink": "View the borrowing sheet",
+    "kinds": {
+      "tool": "Tool",
+      "consumable": "Consumable",
+      "machine": "Machine"
+    },
+    "statuses": {
+      "disponible": "Available",
+      "emprunte": "Borrowed",
+      "en_maintenance": "Under maintenance",
+      "hors_service": "Out of service",
+      "perdu": "Lost"
+    },
+    "units": {
+      "piece": "piece(s)",
+      "m": "m",
+      "g": "g",
+      "kg": "kg",
+      "ml": "ml",
+      "l": "l",
+      "feuille": "sheet(s)"
+    },
+    "fields": {
+      "name": "Name",
+      "code": "Code",
+      "kind": "Kind",
+      "status": "Status",
+      "site": "Site",
+      "location": "Location",
+      "quantity": "Quantity",
+      "category": "Category",
+      "brand": "Brand",
+      "model": "Model",
+      "serial": "Serial number",
+      "project": "Project",
+      "tags": "Tags",
+      "useCount": "Use count",
+      "threshold": "Low-stock threshold",
+      "unitCost": "Unit cost",
+      "purchase": "Purchase",
+      "description": "Description"
+    },
+    "filters": {
+      "all": "All",
+      "more": "More filters",
+      "category": "Category",
+      "tag": "Tag",
+      "project": "Project (ID)",
+      "lowStock": "Low stock only",
+      "includeDeleted": "Include deleted items",
+      "location": "Location (with its sub-locations)"
+    },
+    "bulk": {
+      "label": "Bulk actions",
+      "selected_one": "{{count}} item selected",
+      "selected_other": "{{count}} items selected",
+      "action": "Action",
+      "actions": {
+        "update": "Edit",
+        "move": "Move",
+        "status": "Change status",
+        "delete": "Delete",
+        "restore": "Restore"
+      },
+      "fields": {
+        "category": "New category",
+        "project_id": "New project (ID)",
+        "tags": "New tags (comma separated)"
+      },
+      "choose": "Choose…",
+      "deleteWarning": "The items will be deleted after the purge delay.",
+      "force": "Delete permanently (immediately)",
+      "apply": "Apply",
+      "done": "{{ok}} item(s) processed."
+    },
+    "import": {
+      "open": "Import (CSV)",
+      "title": "CSV import",
+      "dataset": "Data to import",
+      "datasets": {
+        "items": "Tools and machines",
+        "consumables": "Consumables",
+        "locations": "Locations"
+      },
+      "formatLabel": "Expected format",
+      "formatIntro": "UTF-8 CSV file (BOM accepted), \",\" or \";\" separator, a header line with the column names below, in any order. Unknown columns are rejected.",
+      "columnsLabel": "Columns (* required):",
+      "notes": {
+        "items": "Lists separated by \"|\" (tags, required_training_type_ids), custom_fields as key=value|key=value, decimals may use a comma (12,5), dates YYYY-MM-DD, kind = tool or machine, location = ID or name path from the site root (Salle A/Armoire 1).",
+        "consumables": "unit among piece, m, g, kg, ml, l, feuille. Same rules as tools for lists, decimals, dates and locations.",
+        "locations": "path = name path from the root (Salle A/Armoire 1), type = node type key of the site; lines in order, parents first. Existing paths are kept."
+      },
+      "formatOutro": "All-or-nothing import: nothing is written when a line is invalid. 5,000 lines and 5 MB at most. Validate the file first.",
+      "file": "CSV file",
+      "tooLarge": "File too large (5 MB maximum).",
+      "validate": "Validate the file",
+      "run_one": "Import {{count}} line",
+      "run_other": "Import {{count}} lines",
+      "invalid_one": "{{count}} error: nothing was imported.",
+      "invalid_other": "{{count}} errors: nothing was imported.",
+      "lineError": "Line {{line}}, column {{column}}:",
+      "dryRunOk_one": "{{count}} valid line, ready to import.",
+      "dryRunOk_other": "{{count}} valid lines, ready to import.",
+      "done_one": "{{count}} created, {{existing}} already existing.",
+      "done_other": "{{count}} created, {{existing}} already existing."
+    },
+    "tabs": {
+      "label": "Item sections",
+      "apercu": "Overview",
+      "stock": "Stock",
+      "maintenance": "Maintenance",
+      "incidents": "Issues",
+      "historique": "History"
+    },
+    "trainings": {
+      "title": "Required trainings",
+      "ok": "Validated",
+      "missing": "Not validated",
+      "warning": "Indicative: you do not have every recommended training for this item. Ask a trained member."
+    },
+    "photos": {
+      "title": "Photos",
+      "alt": "Photo of {{name}}",
+      "add": "Add a photo"
+    },
+    "status": {
+      "title": "Change status",
+      "reason": "Reason (optional)",
+      "apply": "Change status"
+    },
+    "move": {
+      "title": "Move the item",
+      "site": "Destination site",
+      "location": "New location",
+      "apply": "Move"
+    },
+    "label": {
+      "title": "Label",
+      "alt": "Label {{code}} of {{name}} with QR code",
+      "copies": "Number of copies",
+      "print": "Print the label",
+      "queued_one": "Printing of {{count}} label requested.",
+      "queued_other": "Printing of {{count}} labels requested."
+    },
+    "stock": {
+      "movements": "Stock movements",
+      "empty": "No movement.",
+      "at": "Date",
+      "type": "Type",
+      "delta": "Change",
+      "balance": "Balance",
+      "project": "Charged project",
+      "reason": "Reason",
+      "reference": "Reference (receipt…)",
+      "add": "New movement",
+      "quantity": "Quantity",
+      "quantityHint": "Positive quantity.",
+      "adjustHint": "Signed correction (e.g. -2 or 3.5).",
+      "save": "Record the movement",
+      "types": {
+        "in": "In",
+        "out": "Out",
+        "adjust": "Adjustment"
+      }
+    },
+    "maintenance": {
+      "empty": "No maintenance plan.",
+      "everyDays_one": "every {{count}} day",
+      "everyDays_other": "every {{count}} days",
+      "everyUses_one": "every {{count}} use",
+      "everyUses_other": "every {{count}} uses",
+      "inactive": "Paused",
+      "nextDue": "Next due: {{date}}",
+      "due": "Maintenance due ({{date}}).",
+      "notes": "Maintenance notes",
+      "complete": "Mark as done",
+      "pause": "Pause",
+      "resume": "Resume",
+      "deleteConfirm": "Delete the plan \"{{title}}\"?",
+      "add": "New maintenance plan",
+      "planTitle": "Title",
+      "every_days": "Every N days",
+      "every_uses": "Every N uses",
+      "periodHint": "Give at least one period.",
+      "create": "Create the plan"
+    },
+    "issues": {
+      "title": "Issues",
+      "empty": "No issue reported.",
+      "report": "Report an issue",
+      "issueTitle": "Problem summary",
+      "addPhoto": "Add a photo",
+      "submit": "Report the issue",
+      "photoAlt": "Issue photo",
+      "resolution": "Resolution",
+      "statuses": {
+        "ouvert": "Open",
+        "en_cours": "In progress",
+        "resolu": "Resolved"
+      },
+      "to": {
+        "ouvert": "Reopen",
+        "en_cours": "Take charge",
+        "resolu": "Mark as resolved"
+      }
+    },
+    "history": {
+      "empty": "No event.",
+      "kinds": {
+        "borrow": "Borrowing",
+        "maintenance": "Maintenance",
+        "issue": "Issue",
+        "move": "Move",
+        "edit": "Edit",
+        "status": "Status",
+        "stock": "Stock",
+        "lifecycle": "Lifecycle"
+      }
+    },
+    "form": {
+      "name": "Name",
+      "category": "Category",
+      "brand": "Brand",
+      "model": "Model",
+      "serial": "Serial number",
+      "project_id": "Project (ID)",
+      "tags": "Tags",
+      "tagsHint": "Comma separated.",
+      "supplier": "Supplier",
+      "price": "Purchase price (€)",
+      "purchase_date": "Purchase date",
+      "purchase": "Purchase",
+      "stock": "Stock",
+      "unit": "Unit",
+      "quantity": "Initial quantity",
+      "low_stock_threshold": "Low-stock threshold",
+      "unit_cost": "Unit cost (€)",
+      "trainings": "Recommended trainings (indicative)",
+      "custom_fields": "Custom fields",
+      "customHint": "One line per field, as key=value."
+    },
+    "locations": {
+      "title": "Locations",
+      "tree": "Tree",
+      "chooseSite": "Choose a site first.",
+      "level": "Level {{level}}",
+      "none": "No location",
+      "here": "(here)",
+      "breadcrumb": "Location path",
+      "empty": "No location on this site.",
+      "noChildren": "No sub-location.",
+      "expand": "Expand {{name}}",
+      "collapse": "Collapse {{name}}",
+      "items": "View items",
+      "addRoot": "Add a root location",
+      "addChild": "Add inside",
+      "add": "Add the location",
+      "move": "Move",
+      "moveApply": "Move with its content",
+      "newParent": "New parent (empty = root)",
+      "name": "Name",
+      "type": "Node type",
+      "noSlash": "The name cannot contain \"/\".",
+      "deleteConfirm": "Delete \"{{name}}\"? Only empty locations can be deleted."
+    },
+    "locationTypes": {
+      "title": "Node types",
+      "key": "Key",
+      "keyHint": "Lowercase letters, digits and _, starting with a letter (immutable).",
+      "name": "Name",
+      "order": "Order",
+      "add": "Add the type",
+      "deleteConfirm": "Delete the type \"{{name}}\"?"
+    },
+    "settings": {
+      "lowStock": "Low-stock alerts on this site",
+      "lowStockHint": "Disabled by default. A notification is sent when a consumable reaches its threshold."
+    },
+    "qr": {
+      "title": "Label {{code}}",
+      "redirecting": "Redirecting…"
+    }
+  },
+  "borrowing": {
+    "title": "Borrowings",
+    "backToList": "← Back to borrowings",
+    "empty": "No sheet matches these criteria.",
+    "export": "Export (CSV)",
+    "overdue": "Overdue",
+    "cancel": "Cancel the sheet",
+    "cancelConfirm": "The sheet will be cancelled and the items stay available.",
+    "searchLabel": "Search by borrower name",
+    "searchPlaceholder": "Borrower name…",
+    "scope": {
+      "label": "Displayed sheets",
+      "mine": "My borrowings",
+      "all": "All",
+      "approval": "To approve"
+    },
+    "filters": {
+      "overdue": "Overdue only"
+    },
+    "statuses": {
+      "brouillon": "Draft",
+      "en_attente_validation": "Awaiting approval",
+      "en_cours": "Checked out",
+      "partiellement_rendu": "Partially returned",
+      "rendu": "Returned",
+      "annule": "Cancelled"
+    },
+    "kinds": {
+      "member": "member",
+      "external": "external person"
+    },
+    "fields": {
+      "borrower": "Borrower",
+      "due": "Due date",
+      "purpose": "Purpose (optional)",
+      "project": "Project (ID, optional)",
+      "status": "Status"
+    },
+    "list": {
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items",
+      "due": "due {{date}}"
+    },
+    "create": {
+      "open": "New borrowing",
+      "title": "New borrowing",
+      "steps": "Steps",
+      "step": {
+        "borrower": "Borrower",
+        "items": "Items",
+        "due": "Return date"
+      },
+      "borrowerIs": "Borrower: {{name}}.",
+      "photoLater": "Checkout photos and the signature come next, on the sheet.",
+      "multiSite": "Every item must be on the same site.",
+      "next": "Continue",
+      "back": "Back",
+      "summary_one": "{{count}} item, site {{site}}.",
+      "summary_other": "{{count}} items, site {{site}}.",
+      "dueHint": "In the future, within one year.",
+      "submit": "Create the sheet",
+      "abandon": "Abandon this borrowing"
+    },
+    "borrower": {
+      "who": "Who borrows?",
+      "choices": {
+        "me": "Myself",
+        "member": "Another member",
+        "external": "An external person (student, staff, other)"
+      },
+      "chooseMe": "Borrow in my name ({{name}})",
+      "searchMember": "Search a member",
+      "choose": "Choose",
+      "searchPerson": "Search an external person",
+      "searchPersonPlaceholder": "Name (3 letters minimum)…"
+    },
+    "person": {
+      "new": "Register a new person",
+      "consentNotice": "Information for the borrower: the ID document photo is encrypted, only viewed by authorised staff (every access is logged) and deleted one day after the complete return. Names and birth date are archived for 5 years.",
+      "consent": "The person has been informed and accepts this processing.",
+      "documentType": "Document shown",
+      "documents": {
+        "cni": "French ID card (2021+ model)",
+        "epita_card": "EPITA student card",
+        "autre": "Other document"
+      },
+      "documentHints": {
+        "cni": "Automatic reading of the MRZ on the back of the card.",
+        "epita_card": "Automatic reading of the name and birth date.",
+        "autre": "Photo only: fill in the fields by hand."
+      },
+      "pickPhoto": "Pick a photo of the document",
+      "photoRequired": "The document photo is required.",
+      "photoAlt": "ID document photo",
+      "reading": "Reading the document…",
+      "extracted": "Fields read automatically: check and fix them if needed.",
+      "warnings": {
+        "names_not_checksummed": "Names cannot be verified: check them.",
+        "mrz_check_digit_mismatch": "Uncertain reading (MRZ check failed).",
+        "document_expired": "The document seems expired.",
+        "mrz_not_found": "MRZ not found: photograph the back of the card.",
+        "mrz_not_french_cni": "This is not a French ID card.",
+        "cni_pre_2021_not_supported": "Old ID card model: manual entry.",
+        "document_not_recognized": "Document not recognised: manual entry.",
+        "epita_keywords_not_found": "EPITA card not recognised.",
+        "name_not_found": "Name not found.",
+        "birth_date_not_found": "Birth date not found."
+      },
+      "fields": {
+        "first_name": "First name",
+        "last_name": "Last name",
+        "birth_date": "Birth date",
+        "email": "E-mail",
+        "phone": "Phone"
+      },
+      "contactHint": "Optional, for return reminders.",
+      "register": "Register the person"
+    },
+    "items": {
+      "search": "Search an available item",
+      "searchPlaceholder": "Name or code…",
+      "results": "Items found",
+      "add": "Add",
+      "selected_one": "{{count}} item on the sheet",
+      "selected_other": "{{count}} items on the sheet",
+      "none": "No item yet.",
+      "removeOne": "Remove {{name}}",
+      "added": "{{name}} added.",
+      "already": "{{name}} is already on the sheet.",
+      "unavailable": "{{name}} is not available ({{status}})."
+    },
+    "detect": {
+      "title": "Items detected in the photo",
+      "none": "No readable QR code in this photo.",
+      "unavailable": "Unavailable",
+      "onSheet": "On the sheet",
+      "unresolved": "Unknown codes: {{codes}}"
+    },
+    "draft": {
+      "items": "Items",
+      "due": "Due date",
+      "lastItem": "A sheet holds at least one item: cancel it to remove everything."
+    },
+    "photos": {
+      "checkout": "Checkout photos",
+      "checkoutHint": "Photograph the items with their labels: detected QR codes suggest items to add.",
+      "checkoutAlt": "Checkout photo",
+      "return": "Return photos",
+      "returnAlt": "Return photo",
+      "add": "Add a photo",
+      "processing": "Uploading and analysing the photo…"
+    },
+    "sign": {
+      "title": "Signature and submission",
+      "lead_one": "The borrower signs for {{count}} item; the sheet then goes to approval.",
+      "lead_other": "The borrower signs for {{count}} items; the sheet then goes to approval.",
+      "signer": "Signer name",
+      "submit": "Sign and send for approval"
+    },
+    "approval": {
+      "title": "Approval",
+      "lead": "Check the items and photos before approving the checkout.",
+      "approve": "Approve the checkout",
+      "approveSelf": "Approve my own sheet",
+      "waiting": "Waiting for a member allowed to approve."
+    },
+    "return": {
+      "title": "Return of items",
+      "which": "Returned items",
+      "all": "Tick all",
+      "tick": "Tick",
+      "ticked": "{{name}} ticked.",
+      "notOnSheet": "{{name}} is not on this sheet (or already returned).",
+      "unknownCode": "Unknown code {{code}}.",
+      "note": "Condition of the items (optional)",
+      "submit_one": "Record the return of {{count}} item",
+      "submit_other": "Record the return of {{count}} items"
+    },
+    "sheet": {
+      "title": "Borrowing of {{name}}",
+      "lines_one": "{{count}} item",
+      "lines_other": "{{count}} items",
+      "returnedAt": "Returned on {{date}}"
+    },
+    "timeline": {
+      "title": "History",
+      "created": "Sheet created",
+      "submitted": "Signed by {{name}} and sent for approval",
+      "signatureAlt": "Signature of {{name}}",
+      "approved": "Checkout approved",
+      "returned": "Returned: {{items}}",
+      "closed": "Every item is returned",
+      "cancelled": "Sheet cancelled",
+      "due_soon_at": "Due-soon reminder sent",
+      "overdue_at": "Overdue reminder sent"
+    },
+    "persons": {
+      "title": "External persons",
+      "back": "← Back to persons",
+      "empty": "No person.",
+      "statuses": {
+        "actif": "Active",
+        "archive": "Archived",
+        "efface": "Erased"
+      },
+      "channels": "Reminder contacts",
+      "channel": {
+        "email": "e-mail",
+        "phone": "phone"
+      },
+      "noChannel": "None",
+      "photo": "ID document",
+      "hasPhoto": "Photo stored",
+      "noPhoto": "No photo",
+      "archiveAt": "Photo and contact deletion",
+      "shredAt": "Identity erasure",
+      "sheets": "Sheets"
+    },
+    "identity": {
+      "title": "Identity",
+      "notice": "Sensitive data: displaying it requires a passkey validation and every access is logged.",
+      "showPhoto": "Show the document photo",
+      "edit": "Fix the contact or the photo",
+      "replacePhoto": "Replace the document photo",
+      "photoReplaced": "Photo replaced."
     }
   }
 }

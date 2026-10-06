@@ -26,6 +26,35 @@ const KNOWN = new Set([
   'workspace_email_unavailable',
   'payload_too_large',
   'unsupported_media_type',
+  'item_deleted',
+  'item_not_deleted',
+  'item_not_found',
+  'items_unavailable',
+  'insufficient_stock',
+  'not_consumable',
+  'location_exists',
+  'location_not_empty',
+  'location_not_found',
+  'location_type_exists',
+  'location_type_in_use',
+  'parent_not_found',
+  'too_deep',
+  'version_mismatch',
+  'export_too_large',
+  'invalid_csv',
+  'sheet_not_draft',
+  'sheet_not_pending',
+  'sheet_not_active',
+  'sheet_not_cancellable',
+  'sheet_not_editable',
+  'sheet_not_detectable',
+  'sheet_not_found',
+  'identity_photo_required',
+  'person_not_found',
+  'person_shredded',
+  'photo_not_found',
+  'not_allowed',
+  'service_unavailable',
 ]);
 
 function messageKey(err: unknown): string {
@@ -37,6 +66,7 @@ function messageKey(err: unknown): string {
   if (err.status === 409) return 'conflict';
   if (err.status === 422) return 'validation_failed';
   if (err.status === 429) return 'rate_limited';
+  if (err.status === 503) return 'service_unavailable';
   return 'generic';
 }
 
