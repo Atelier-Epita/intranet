@@ -7,6 +7,7 @@ use (
 	./services/events
 	./services/files
 	./services/gateway
+	./services/inventory
 	./services/members
 	./tools
 )

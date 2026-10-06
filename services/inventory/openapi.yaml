@@ -1,0 +1,1034 @@
+openapi: 3.1.0
+info:
+  title: Inventory API
+  version: 1.0.0
+  description: |
+    Items (tools, machines, consumables), customisable location tree per site, stock movements and
+    project costs, maintenance plans and tasks, issues, item timeline, labels (SVG + QR) and CSV
+    import/export. Every endpoint requires an authenticated principal.
+
+    ARNs: `atl:inventory:<site>:item/<id>`, `…:location/<id>`, `…:maintenance/<id>`, `…:issue/<id>`,
+    `…:stock/<item id>` (stock adjustments), `…:label/<item id>` (print jobs). Checks pass the site
+    (`atl:settings:<site>:site/<site>`) and, for project-owned resources, the project
+    (`atl:projects:<site>:project/<id>`) as parents. The permission of each operation is given as
+    `x-permission`; "scope" means the list is filtered by the authz Lookup of that permission
+    (403 when nothing is granted).
+
+    Lists use cursor pagination (`limit`, `cursor` → `next_cursor`). Search (`q`) matches the
+    prefixes of normalised tokens (lowercase, accents folded) of names, codes, brands, models, serials
+    and tags. Soft-deleted items are hidden unless `include_deleted=true`
+    (`inventory.item.read_all`) and are purged after the purge delay (INVENTORY_PURGE_DELAY, default 24 h).
+
+    CSV formats (UTF-8, optional BOM, `,` or `;` separator detected on the header line, header names
+    as below, any column order, unknown columns rejected): lists use `|` as separator
+    (`tags`, `required_training_type_ids`), custom fields are `key=value|key=value`, decimals accept a
+    comma (`12,5`), dates are `YYYY-MM-DD`, `location` is a location ID or a name path from the site root
+    (`Salle A/Armoire 1`). Imports are all-or-nothing: every row is validated (fields, location,
+    permission) and nothing is written when an error is reported (422 with every line error);
+    `dry_run=true` (query or form field) only validates. Max 5000 rows, 5 MiB. Exports stream the rows
+    matching the list filters (same scope rules), with a BOM and spreadsheet formulas neutralised by a
+    leading `'`; they are audited.
+
+    Events: `inventory.item.v1`, `inventory.stock.v1` (`moved`, `low`), `inventory.maintenance.v1`,
+    `inventory.issue.v1`, `inventory.label.v1` (`print_requested`).
+servers:
+  - url: https://api.atelier-maker.fr
+security:
+  - session: []
+  - apiKey: []
+tags:
+  - {name: items}
+  - {name: stock}
+  - {name: locations}
+  - {name: maintenance}
+  - {name: issues}
+  - {name: csv}
+paths:
+  /v1/inventory/items:
+    get:
+      tags: [items]
+      operationId: listItems
+      summary: List items (scope of inventory.item.read)
+      x-permission: inventory.item.read (scope); inventory.item.read_all with include_deleted
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/q'
+        - $ref: '#/components/parameters/site'
+        - {name: location, in: query, schema: {type: string}, description: Items in this location subtree}
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/Kind'}}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/Status'}}
+        - {name: category, in: query, schema: {type: string}}
+        - {name: tag, in: query, schema: {type: string}}
+        - $ref: '#/components/parameters/project'
+        - {name: low_stock, in: query, schema: {type: boolean}, description: Consumables at or below their threshold}
+        - {name: include_deleted, in: query, schema: {type: boolean}}
+      responses:
+        '200': {$ref: '#/components/responses/ItemPage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [items]
+      operationId: createItem
+      summary: Create an item (a short code is assigned)
+      x-permission: inventory.item.create on the new item ARN
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ItemInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Item'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/items/bulk:
+    post:
+      tags: [items]
+      operationId: bulkItems
+      summary: Apply one action to up to 500 items; each item is authorized and reported separately
+      x-permission: >-
+        per item: inventory.item.update (update, move, status; plus inventory.item.create on the target site
+        for a cross-site move), inventory.item.delete (delete, restore); force requires admin mode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids, action]
+              properties:
+                ids: {type: array, minItems: 1, maxItems: 500, uniqueItems: true, items: {type: string}}
+                action: {type: string, enum: [update, move, status, delete, restore]}
+                patch: {$ref: '#/components/schemas/ItemPatch', description: 'update (version not allowed)'}
+                site_id: {type: string, description: move}
+                location_id: {type: string, description: move}
+                status: {$ref: '#/components/schemas/Status', description: status}
+                reason: {type: string, maxLength: 500}
+                force: {type: boolean, description: Purge immediately on delete}
+      responses:
+        '200':
+          description: Per-item results (error is the problem code)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties: {id: {type: string}, ok: {type: boolean}, error: {type: string}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/items/{id}:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [items]
+      operationId: getItem
+      x-permission: inventory.item.read
+      responses:
+        '200': {$ref: '#/components/responses/Item'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [items]
+      operationId: updateItem
+      summary: Partial update (409 on a deleted item or a version mismatch)
+      x-permission: inventory.item.update (again with the new project as parent when project_id changes)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ItemPatch'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Item'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [items]
+      operationId: deleteItem
+      summary: Soft delete (200 with purge_at), or immediate purge with force=true (204, admin mode)
+      x-permission: inventory.item.delete
+      parameters:
+        - {name: force, in: query, schema: {type: boolean}}
+      responses:
+        '200': {$ref: '#/components/responses/Item'}
+        '204': {description: Purged}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/items/{id}/restore:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [items]
+      operationId: restoreItem
+      summary: Cancel a soft delete before the purge
+      x-permission: inventory.item.delete
+      responses:
+        '200': {$ref: '#/components/responses/Item'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/items/{id}/status:
+    parameters: [$ref: '#/components/parameters/id']
+    put:
+      tags: [items]
+      operationId: setItemStatus
+      x-permission: inventory.item.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties: {status: {$ref: '#/components/schemas/Status'}, reason: {type: string, maxLength: 500}}
+      responses:
+        '200': {$ref: '#/components/responses/Item'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/items/{id}/move:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [items]
+      operationId: moveItem
+      summary: Move to another location and/or site (empty location_id detaches)
+      x-permission: inventory.item.update; inventory.item.create on the target site when it changes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {site_id: {type: string}, location_id: {type: string}}
+      responses:
+        '200': {$ref: '#/components/responses/Item'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/items/{id}/history:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [items]
+      operationId: itemHistory
+      summary: Item timeline, newest first (edits, moves, status, borrowing custody, stock, maintenance, issues)
+      x-permission: inventory.item.read
+      parameters: [$ref: '#/components/parameters/limit', $ref: '#/components/parameters/cursor']
+      responses:
+        '200':
+          description: A page of entries
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HistoryPage'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/items/{id}/movements:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [stock]
+      operationId: listMovements
+      summary: Stock movements of a consumable, newest first
+      x-permission: inventory.item.read
+      parameters: [$ref: '#/components/parameters/limit', $ref: '#/components/parameters/cursor']
+      responses:
+        '200':
+          description: A page of movements
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Movement'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [stock]
+      operationId: addMovement
+      summary: Record a stock movement (409 when out would bring the stock below zero)
+      x-permission: inventory.stock.adjust on atl:inventory:<site>:stock/<item id>
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MovementInput'}}}}
+      responses:
+        '201':
+          description: Updated item and recorded movement
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {item: {$ref: '#/components/schemas/Item'}, movement: {$ref: '#/components/schemas/Movement'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/items/{id}/label.svg:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [items]
+      operationId: itemLabel
+      summary: Printable label (QR of https://<public host>/q/<short code>, code, name, site)
+      x-permission: inventory.item.read
+      responses:
+        '200': {description: SVG label, content: {image/svg+xml: {schema: {type: string}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/items/{id}/print-label:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [items]
+      operationId: printLabel
+      summary: Queue a print job (event inventory.label.print_requested, consumed by the devices service)
+      x-permission: inventory.label.print on atl:inventory:<site>:label/<item id>
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                copies: {type: integer, minimum: 1, maximum: 50, default: 1}
+                printer_id: {type: string, maxLength: 64}
+      responses:
+        '202':
+          description: Job queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item_id: {type: string}
+                  site_id: {type: string}
+                  short_code: {type: string}
+                  qr_url: {type: string}
+                  copies: {type: integer}
+                  printer_id: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/resolve/{code}:
+    get:
+      tags: [items]
+      operationId: resolveCode
+      summary: Item of a short code (QR scans; case-insensitive, O/I/L read as 0/1/1, dash optional)
+      x-permission: inventory.item.read
+      parameters:
+        - {name: code, in: path, required: true, schema: {type: string, examples: [A-7K3QZ0MD]}}
+      responses:
+        '200': {$ref: '#/components/responses/Item'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/projects/{id}/costs:
+    get:
+      tags: [stock]
+      operationId: projectCosts
+      summary: Consumable cost of a project (Σ out × unit cost at the time of the movement)
+      x-permission: inventory.item.read (scope)
+      parameters: [$ref: '#/components/parameters/id']
+      responses:
+        '200':
+          description: Costs per consumable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  project_id: {type: string}
+                  currency: {type: string, const: EUR}
+                  total: {type: number}
+                  lines:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        item_id: {type: string}
+                        name: {type: string}
+                        unit: {type: string}
+                        quantity: {type: number}
+                        cost: {type: number}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/sites/{site}/settings:
+    parameters: [$ref: '#/components/parameters/sitePath']
+    get:
+      tags: [stock]
+      operationId: getSiteSettings
+      x-permission: inventory.item.read on the site
+      responses:
+        '200': {$ref: '#/components/responses/Settings'}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [stock]
+      operationId: putSiteSettings
+      summary: Enable or disable low-stock alerts of a site (disabled by default)
+      x-permission: inventory.item.update on the site
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [low_stock_alerts], properties: {low_stock_alerts: {type: boolean}}}
+      responses:
+        '200': {$ref: '#/components/responses/Settings'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/items/import:
+    post:
+      tags: [csv]
+      operationId: importItems
+      summary: Import tools and machines
+      description: |
+        Columns: `name`*, `site`*, `kind` (tool|machine, default tool), `description`, `category`, `brand`,
+        `model`, `serial`, `location`, `status`, `project_id`, `tags`, `supplier`, `purchase_price`,
+        `purchase_date`, `custom_fields`, `required_training_type_ids` (* required).
+      x-permission: inventory.item.create on every row
+      parameters: [$ref: '#/components/parameters/dryRun']
+      requestBody: {$ref: '#/components/requestBodies/CSV'}
+      responses:
+        '200': {$ref: '#/components/responses/Import'}
+        '422': {$ref: '#/components/responses/ImportErrors'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/items/export.csv:
+    get:
+      tags: [csv]
+      operationId: exportItems
+      summary: Export tools and machines (list filters apply)
+      description: |
+        Columns: `id`, `short_code`, `kind`, `name`, `description`, `category`, `brand`, `model`, `serial`,
+        `site`, `location` (name path), `location_id`, `status`, `project_id`, `tags`, `supplier`,
+        `purchase_price`, `purchase_date`, `custom_fields`, `required_training_type_ids`.
+      x-permission: inventory.item.read (scope)
+      responses:
+        '200': {$ref: '#/components/responses/CSV'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/consumables/import:
+    post:
+      tags: [csv]
+      operationId: importConsumables
+      summary: Import consumables
+      description: |
+        Columns: the item columns without `kind`, `status` and `required_training_type_ids`, plus `unit`*
+        (piece|m|g|kg|ml|l|feuille), `quantity`, `low_stock_threshold`, `unit_cost`.
+      x-permission: inventory.item.create on every row
+      parameters: [$ref: '#/components/parameters/dryRun']
+      requestBody: {$ref: '#/components/requestBodies/CSV'}
+      responses:
+        '200': {$ref: '#/components/responses/Import'}
+        '422': {$ref: '#/components/responses/ImportErrors'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/consumables/export.csv:
+    get:
+      tags: [csv]
+      operationId: exportConsumables
+      summary: Export consumables (list filters apply)
+      description: Item export columns (without `required_training_type_ids`) plus `unit`, `quantity`, `low_stock_threshold`, `unit_cost`.
+      x-permission: inventory.item.read (scope)
+      responses:
+        '200': {$ref: '#/components/responses/CSV'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/locations/import:
+    post:
+      tags: [csv]
+      operationId: importLocations
+      summary: Create the missing nodes of a tree (lines in order, parents first; existing paths are kept)
+      description: 'Columns: `site`*, `path`* (name path, e.g. `Salle A/Armoire 1`), `type`* (node type key), `description`.'
+      x-permission: inventory.location.create on every site of the file
+      parameters: [$ref: '#/components/parameters/dryRun']
+      requestBody: {$ref: '#/components/requestBodies/CSV'}
+      responses:
+        '200': {$ref: '#/components/responses/Import'}
+        '422': {$ref: '#/components/responses/ImportErrors'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/locations/export.csv:
+    get:
+      tags: [csv]
+      operationId: exportLocations
+      summary: Export locations parents first (re-importable); list filters apply
+      description: 'Columns: `id`, `site`, `path`, `type`, `description`, `parent_id`.'
+      x-permission: inventory.location.read (scope)
+      responses:
+        '200': {$ref: '#/components/responses/CSV'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/locations:
+    get:
+      tags: [locations]
+      operationId: listLocations
+      x-permission: inventory.location.read (scope)
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/site'
+        - {name: parent, in: query, schema: {type: string}, description: 'Children of this node; "root" for root nodes'}
+        - {name: under, in: query, schema: {type: string}, description: Whole subtree of this node (excluded)}
+        - $ref: '#/components/parameters/q'
+      responses:
+        '200':
+          description: A page of locations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Location'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [locations]
+      operationId: createLocation
+      summary: Create a node (409 when a sibling has the same name, max depth 12)
+      x-permission: inventory.location.create on atl:inventory:<site>:location/*
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [site_id, type, name]
+              properties:
+                site_id: {type: string}
+                parent_id: {type: string}
+                type: {type: string, description: Node type key of the site}
+                name: {type: string, maxLength: 100, description: 'Must not contain /'}
+                description: {type: string}
+      responses:
+        '201': {$ref: '#/components/responses/Location'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/locations/{id}:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [locations]
+      operationId: getLocation
+      summary: Location with its ancestors (root first)
+      x-permission: inventory.location.read
+      responses:
+        '200':
+          description: The location
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Location'
+                  - type: object
+                    properties:
+                      ancestors:
+                        type: array
+                        items: {type: object, properties: {id: {type: string}, name: {type: string}, type: {type: string}}}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [locations]
+      operationId: updateLocation
+      x-permission: inventory.location.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {name: {type: string}, type: {type: string}, description: {type: string}}}
+      responses:
+        '200': {$ref: '#/components/responses/Location'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [locations]
+      operationId: deleteLocation
+      summary: Delete an empty node (409 while it holds sub-locations or live items)
+      x-permission: inventory.location.delete
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/locations/{id}/move:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [locations]
+      operationId: moveLocation
+      summary: Re-parent a node with its subtree and items (same site; empty parent_id = root)
+      x-permission: inventory.location.update
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, properties: {parent_id: {type: string}}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Location'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/sites/{site}/location-types:
+    parameters: [$ref: '#/components/parameters/sitePath']
+    get:
+      tags: [locations]
+      operationId: listLocationTypes
+      summary: Node types of a site (defaults salle, meuble, etagere, bac), by order
+      x-permission: inventory.location.read on the site
+      responses:
+        '200':
+          description: Node types (not paginated, bounded per site)
+          content:
+            application/json:
+              schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/LocationType'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [locations]
+      operationId: createLocationType
+      x-permission: inventory.location.update on the site
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/LocationTypeInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/LocationType'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/location-types/{id}:
+    parameters: [$ref: '#/components/parameters/id']
+    patch:
+      tags: [locations]
+      operationId: updateLocationType
+      summary: Rename or reorder (the key is immutable)
+      x-permission: inventory.location.update on the site
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/LocationTypeInput'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/LocationType'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [locations]
+      operationId: deleteLocationType
+      summary: Delete an unused type (409 when used)
+      x-permission: inventory.location.update on the site
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/maintenance/plans:
+    get:
+      tags: [maintenance]
+      operationId: listPlans
+      x-permission: inventory.item.read (scope)
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/site'
+        - {name: item, in: query, schema: {type: string}}
+        - {name: assignee, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: A page of plans
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {items: {type: array, items: {$ref: '#/components/schemas/Plan'}}, next_cursor: {type: string}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [maintenance]
+      operationId: createPlan
+      summary: Periodic plan (every N days and/or every N uses); due tasks are opened by a job
+      x-permission: inventory.maintenance.manage on atl:inventory:<site>:maintenance/*
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_id, title]
+              properties:
+                item_id: {type: string}
+                title: {type: string, maxLength: 200}
+                description: {type: string}
+                every_days: {type: integer, minimum: 0}
+                every_uses: {type: integer, minimum: 0, description: At least one of every_days and every_uses}
+                assignee_id: {type: string, description: Keycloak ID of anyone}
+                start_at: {type: string, format: date-time}
+      responses:
+        '201': {$ref: '#/components/responses/Plan'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/maintenance/plans/{id}:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [maintenance]
+      operationId: getPlan
+      x-permission: inventory.item.read on the item
+      responses:
+        '200': {$ref: '#/components/responses/Plan'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [maintenance]
+      operationId: updatePlan
+      x-permission: inventory.maintenance.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: {type: string}
+                description: {type: string}
+                every_days: {type: integer}
+                every_uses: {type: integer}
+                assignee_id: {type: string}
+                active: {type: boolean}
+      responses:
+        '200': {$ref: '#/components/responses/Plan'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [maintenance]
+      operationId: deletePlan
+      x-permission: inventory.maintenance.manage
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/maintenance/tasks:
+    get:
+      tags: [maintenance]
+      operationId: listTasks
+      summary: Open tasks
+      x-permission: inventory.item.read (scope)
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/site'
+        - {name: item, in: query, schema: {type: string}}
+        - {name: assignee, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: A page of tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {items: {type: array, items: {$ref: '#/components/schemas/Task'}}, next_cursor: {type: string}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/maintenance/tasks/{id}/complete:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [maintenance]
+      operationId: completeTask
+      summary: Close a task; the next due date is recomputed
+      x-permission: inventory.maintenance.manage
+      requestBody:
+        content: {application/json: {schema: {type: object, properties: {notes: {type: string, maxLength: 4000}}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Plan'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/issues:
+    get:
+      tags: [issues]
+      operationId: listIssues
+      x-permission: inventory.item.read (scope)
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/site'
+        - {name: item, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/IssueStatus'}}
+        - $ref: '#/components/parameters/project'
+      responses:
+        '200':
+          description: A page of issues
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {items: {type: array, items: {$ref: '#/components/schemas/Issue'}}, next_cursor: {type: string}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [issues]
+      operationId: reportIssue
+      x-permission: inventory.issue.report on the new issue ARN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_id, title]
+              properties:
+                item_id: {type: string}
+                title: {type: string, maxLength: 200}
+                description: {type: string, maxLength: 4000}
+                photos: {type: array, maxItems: 20, items: {type: string, description: File ULID}}
+      responses:
+        '201': {$ref: '#/components/responses/Issue'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/issues/{id}:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [issues]
+      operationId: getIssue
+      x-permission: inventory.item.read on the item
+      responses:
+        '200': {$ref: '#/components/responses/Issue'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [issues]
+      operationId: updateIssue
+      summary: Edit an issue (the reporter may edit without assigning)
+      x-permission: reporter, or inventory.issue.handle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: {type: string}
+                description: {type: string}
+                photos: {type: array, items: {type: string}}
+                assignee_id: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Issue'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/issues/{id}/status:
+    parameters: [$ref: '#/components/parameters/id']
+    put:
+      tags: [issues]
+      operationId: setIssueStatus
+      summary: Move through ouvert → en_cours (self-assigned when unassigned) → resolu
+      x-permission: inventory.issue.handle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties: {status: {$ref: '#/components/schemas/IssueStatus'}, resolution: {type: string, maxLength: 4000}}
+      responses:
+        '200': {$ref: '#/components/responses/Issue'}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+    apiKey: {type: http, scheme: bearer}
+  parameters:
+    id: {name: id, in: path, required: true, schema: {type: string}}
+    sitePath: {name: site, in: path, required: true, schema: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'}}
+    limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
+    cursor: {name: cursor, in: query, schema: {type: string}}
+    q: {name: q, in: query, schema: {type: string, maxLength: 128}, description: Token prefix search}
+    site: {name: site, in: query, schema: {type: string}, description: Site slug}
+    project: {name: project, in: query, schema: {type: string}, description: Project ID}
+    dryRun: {name: dry_run, in: query, schema: {type: boolean}, description: Validate only}
+  requestBodies:
+    CSV:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [file]
+            properties: {file: {type: string, format: binary}, dry_run: {type: boolean}}
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    Item: {description: The item, content: {application/json: {schema: {$ref: '#/components/schemas/Item'}}}}
+    ItemPage:
+      description: A page of items
+      content:
+        application/json:
+          schema:
+            type: object
+            properties: {items: {type: array, items: {$ref: '#/components/schemas/Item'}}, next_cursor: {type: string}}
+    Location: {description: The location, content: {application/json: {schema: {$ref: '#/components/schemas/Location'}}}}
+    LocationType: {description: The node type, content: {application/json: {schema: {$ref: '#/components/schemas/LocationType'}}}}
+    Plan: {description: The plan, content: {application/json: {schema: {$ref: '#/components/schemas/Plan'}}}}
+    Issue: {description: The issue, content: {application/json: {schema: {$ref: '#/components/schemas/Issue'}}}}
+    Settings:
+      description: Site settings
+      content:
+        application/json:
+          schema:
+            type: object
+            properties: {site_id: {type: string}, low_stock_alerts: {type: boolean}, updated_at: {type: string, format: date-time}}
+    CSV:
+      description: CSV stream (attachment)
+      content: {text/csv: {schema: {type: string}}}
+    Import:
+      description: Dry-run summary or created lines
+      content: {application/json: {schema: {$ref: '#/components/schemas/ImportReport'}}}
+    ImportErrors:
+      description: Every line error; nothing was written
+      content: {application/json: {schema: {$ref: '#/components/schemas/ImportReport'}}}
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    Kind: {type: string, enum: [tool, consumable, machine]}
+    Status: {type: string, enum: [disponible, emprunte, en_maintenance, hors_service, perdu]}
+    Unit: {type: string, enum: [piece, m, g, kg, ml, l, feuille]}
+    IssueStatus: {type: string, enum: [ouvert, en_cours, resolu]}
+    Purchase:
+      type: object
+      properties:
+        price: {type: number, minimum: 0}
+        date: {type: string, format: date}
+        supplier: {type: string, maxLength: 200}
+    ItemFields:
+      type: object
+      properties:
+        kind: {$ref: '#/components/schemas/Kind'}
+        name: {type: string, maxLength: 200}
+        description: {type: string, maxLength: 4000}
+        category: {type: string, maxLength: 64}
+        brand: {type: string, maxLength: 100}
+        model: {type: string, maxLength: 100}
+        serial: {type: string, maxLength: 100}
+        site_id: {type: string}
+        location_id: {type: string}
+        project_id: {type: string}
+        required_training_type_ids: {type: array, maxItems: 20, items: {type: string}, description: Indicative}
+        photos: {type: array, maxItems: 20, items: {type: string, description: File ULID}}
+        tags: {type: array, maxItems: 30, items: {type: string, maxLength: 40}}
+        purchase: {$ref: '#/components/schemas/Purchase'}
+        custom_fields: {type: object, maxProperties: 30, additionalProperties: {type: string, maxLength: 500}}
+        unit: {$ref: '#/components/schemas/Unit', description: Consumables only}
+        low_stock_threshold: {type: number, minimum: 0, description: Consumables only}
+        unit_cost: {type: number, minimum: 0, description: EUR per unit}
+    ItemInput:
+      allOf:
+        - $ref: '#/components/schemas/ItemFields'
+        - type: object
+          required: [kind, name, site_id]
+          properties:
+            status: {$ref: '#/components/schemas/Status'}
+            quantity: {type: number, minimum: 0, description: Initial stock (consumables)}
+    ItemPatch:
+      type: object
+      description: Null or absent fields are unchanged; site, location and status have dedicated endpoints.
+      properties:
+        name: {type: string}
+        description: {type: string}
+        category: {type: string}
+        brand: {type: string}
+        model: {type: string}
+        serial: {type: string}
+        project_id: {type: string, description: Empty detaches}
+        required_training_type_ids: {type: array, items: {type: string}}
+        photos: {type: array, items: {type: string}}
+        tags: {type: array, items: {type: string}}
+        purchase: {$ref: '#/components/schemas/Purchase'}
+        custom_fields: {type: object, additionalProperties: {type: string}}
+        low_stock_threshold: {type: number}
+        clear_low_stock_threshold: {type: boolean}
+        unit_cost: {type: number}
+        version: {type: integer, description: Optimistic concurrency (409 on mismatch)}
+    Item:
+      allOf:
+        - $ref: '#/components/schemas/ItemFields'
+        - type: object
+          properties:
+            id: {type: string}
+            version: {type: integer}
+            status: {$ref: '#/components/schemas/Status'}
+            short_code: {type: string, examples: [A-7K3QZ0MD]}
+            quantity: {type: number}
+            low_stock: {type: boolean}
+            custody: {type: object, properties: {sheet_id: {type: string}, since: {type: string, format: date-time}}}
+            use_count: {type: integer}
+            created_at: {type: string, format: date-time}
+            updated_at: {type: string, format: date-time}
+            deleted_at: {type: string, format: date-time}
+            purge_at: {type: string, format: date-time}
+    MovementInput:
+      type: object
+      required: [type, quantity]
+      properties:
+        type: {type: string, enum: [in, out, adjust]}
+        quantity: {type: number, description: Positive for in/out; signed correction for adjust}
+        reason: {type: string, maxLength: 500}
+        project_id: {type: string, description: Charged project (out)}
+        reference: {type: string, maxLength: 200, description: e.g. purchase receipt ID}
+        version: {type: integer}
+    Movement:
+      type: object
+      properties:
+        id: {type: string, description: Event ID (in the list)}
+        at: {type: string, format: date-time}
+        actor_id: {type: string}
+        item_id: {type: string}
+        site_id: {type: string}
+        type: {type: string, enum: [in, out, adjust]}
+        quantity: {type: number}
+        delta: {type: number}
+        balance: {type: number}
+        unit: {$ref: '#/components/schemas/Unit'}
+        unit_cost: {type: number}
+        project_id: {type: string}
+        reference: {type: string}
+        reason: {type: string}
+    HistoryPage:
+      type: object
+      properties:
+        next_cursor: {type: string}
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string}
+              kind: {type: string, enum: [borrow, maintenance, issue, move, edit, status, stock, lifecycle]}
+              type: {type: string, description: 'Event type, e.g. inventory.item.moved'}
+              at: {type: string, format: date-time}
+              actor_id: {type: string}
+              aggregate_id: {type: string}
+              data: {type: object}
+    Location:
+      type: object
+      properties:
+        id: {type: string}
+        site_id: {type: string}
+        parent_id: {type: string}
+        type: {type: string}
+        name: {type: string}
+        description: {type: string}
+        path: {type: string, description: 'Materialised ID path, e.g. /01J…/01J…/'}
+        depth: {type: integer}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    LocationTypeInput:
+      type: object
+      required: [key, name]
+      properties:
+        key: {type: string, description: Lowercase slug (ignored on update)}
+        name: {type: string, maxLength: 64}
+        order: {type: integer, minimum: 0, maximum: 10000}
+    LocationType:
+      type: object
+      properties: {id: {type: string}, site_id: {type: string}, key: {type: string}, name: {type: string}, order: {type: integer}}
+    Task:
+      type: object
+      properties:
+        id: {type: string}
+        plan_id: {type: string}
+        item_id: {type: string}
+        site_id: {type: string}
+        title: {type: string}
+        assignee_id: {type: string}
+        due_at: {type: string, format: date-time}
+        reason: {type: string, enum: [jours, utilisations]}
+        created_at: {type: string, format: date-time}
+    Plan:
+      type: object
+      properties:
+        id: {type: string}
+        version: {type: integer}
+        item_id: {type: string}
+        site_id: {type: string}
+        project_id: {type: string}
+        title: {type: string}
+        description: {type: string}
+        every_days: {type: integer}
+        every_uses: {type: integer}
+        assignee_id: {type: string}
+        active: {type: boolean}
+        start_at: {type: string, format: date-time}
+        last_done_at: {type: string, format: date-time}
+        last_done_uses: {type: integer}
+        next_due_at: {type: string, format: date-time}
+        open_task:
+          type: object
+          properties: {id: {type: string}, due_at: {type: string, format: date-time}, reason: {type: string}, created_at: {type: string, format: date-time}}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    Issue:
+      type: object
+      properties:
+        id: {type: string}
+        version: {type: integer}
+        item_id: {type: string}
+        site_id: {type: string}
+        project_id: {type: string}
+        title: {type: string}
+        description: {type: string}
+        photos: {type: array, items: {type: string}}
+        status: {$ref: '#/components/schemas/IssueStatus'}
+        reported_by: {type: string}
+        assignee_id: {type: string}
+        resolution: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        resolved_at: {type: string, format: date-time}
+    ImportReport:
+      type: object
+      properties:
+        dry_run: {type: boolean}
+        valid: {type: integer, description: Valid rows (0 when errors is not empty)}
+        errors:
+          type: array
+          items:
+            type: object
+            properties: {line: {type: integer}, column: {type: string}, message: {type: string}}
+        lines:
+          type: array
+          description: Outcome per row (absent on dry run)
+          items:
+            type: object
+            properties:
+              line: {type: integer}
+              id: {type: string}
+              short_code: {type: string}
+              status: {type: string, enum: [created, exists]}
+              error: {type: string}
