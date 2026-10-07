@@ -1,0 +1,72 @@
+package invoice
+
+import (
+	"context"
+	"strings"
+
+	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
+)
+
+// CreditInput describes a credit note to draft; without lines the whole invoice is credited.
+type CreditInput struct {
+	Lines  []money.Line `json:"lines"`
+	Reason string       `json:"reason"`
+}
+
+// CreditNote drafts a credit note correcting the issued invoice orig.
+func (s *Service) CreditNote(ctx context.Context, orig Invoice, in CreditInput) (Invoice, error) {
+	if !orig.Issued() || orig.Kind != KindInvoice {
+		return orig, problem.Conflict("not_creditable", "only issued invoices can be credited")
+	}
+	lines := in.Lines
+	if len(lines) == 0 {
+		lines = append([]money.Line{}, orig.Lines...)
+	}
+	reason := strings.TrimSpace(in.Reason)
+	if len([]rune(reason)) > 1000 {
+		return orig, problem.Validation(map[string]string{"reason": "max"})
+	}
+	now := s.now()
+	cn := Invoice{ID: ids.New(), Version: 1, Kind: KindCreditNote, Status: StatusDraft, CreditedInvoiceID: orig.ID,
+		CreditedNumber: orig.Number, CreditedIssueDate: orig.IssueDate, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: now}
+	err := cn.apply(Input{SiteID: orig.SiteID, ProjectID: orig.ProjectID, CustomerID: orig.CustomerID,
+		Subject: "Avoir sur la facture " + orig.Number, Lines: lines, Notes: reason, OperationCategory: orig.OperationCategory,
+		VATExemptionReason: orig.VATExemptionReason})
+	if err != nil {
+		return cn, err
+	}
+	if cn.Totals.GrossCents > orig.Totals.GrossCents-orig.CreditedCents {
+		return cn, problem.Conflict("credit_exceeds_invoice", "the credit note exceeds the amount left to credit")
+	}
+	return cn, s.save(ctx, &cn, "create", EventCreated)
+}
+
+// ApplyPayment adds a settled amount to an issued invoice or credit note (refund) within the
+// payment transaction and returns its events.
+func (s *Service) ApplyPayment(ctx context.Context, id string, amountCents int64) (Invoice, store.Effects, error) {
+	inv, found, err := store.Get[Invoice](ctx, s.Store.Invoices, store.ByID(id))
+	switch {
+	case err != nil:
+		return inv, store.Effects{}, err
+	case !found || inv.DeletedAt != nil:
+		return inv, store.Effects{}, errNotFound
+	case !inv.Issued():
+		return inv, store.Effects{}, problem.Conflict("invoice_not_issued", "only issued invoices can be paid")
+	case amountCents <= 0 || amountCents > inv.DueCents():
+		return inv, store.Effects{}, problem.Conflict("overpayment", "the amount exceeds what is left to pay on "+inv.Number)
+	}
+	inv.PaidCents += amountCents
+	inv.settle()
+	inv.Version++
+	inv.UpdatedAt = s.now()
+	if err := store.Put(ctx, s.Store.Invoices, inv.ID, inv.Version, inv); err != nil {
+		return inv, store.Effects{}, err
+	}
+	d := dataOf(inv)
+	d.AmountCents = amountCents
+	return inv, store.Effects{Events: []store.Event{{Type: EventPaymentApplied, Subject: inv.ID, Site: inv.SiteID, Data: d}}}, nil
+}
