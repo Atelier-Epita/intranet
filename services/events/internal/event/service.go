@@ -58,6 +58,17 @@ func (s *Service) now() time.Time {
 
 var errNotFound = problem.NotFound("event_not_found", "event not found")
 
+// ErrVersionConflict is returned when the expected version of a write is stale.
+var ErrVersionConflict = problem.Conflict("version_conflict", "event was modified since it was loaded, reload it")
+
+// CheckVersion fails with ErrVersionConflict when expected is set and differs from the event version.
+func CheckVersion(e Event, expected *int64) error {
+	if expected != nil && *expected != e.Version {
+		return ErrVersionConflict
+	}
+	return nil
+}
+
 // Load returns a live event or a not found problem.
 func (s *Service) Load(ctx context.Context, id string) (Event, error) {
 	e, found, err := store.Get[Event](ctx, s.Store.Calendar, store.ByID(id))
@@ -114,8 +125,12 @@ func (s *Service) Create(ctx context.Context, e Event) (Event, error) {
 
 // Apply returns the event patched with p (unsaved) and the patched fields.
 //
-// Events created before invitations keep inviting read_private holders.
+// Events created before invitations keep inviting read_private holders. A stale p.Version
+// fails with ErrVersionConflict.
 func (s *Service) Apply(e Event, p Patch) (Event, []string, error) {
+	if err := CheckVersion(e, p.Version); err != nil {
+		return e, nil, err
+	}
 	if e.InviteReadPrivateHolders == nil {
 		legacy := true
 		e.InviteReadPrivateHolders = &legacy

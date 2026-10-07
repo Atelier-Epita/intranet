@@ -246,6 +246,13 @@ paths:
       tags: [events]
       operationId: updateEvent
       summary: Update an event (absent fields are unchanged; an empty rrule makes it a single event)
+      description: >-
+        Optimistic concurrency: send the version that was loaded (body `version`, or the If-Match
+        header when the body has none). A stale version fails with 409 `version_conflict`; reload
+        the event and retry. Without a version the last write wins (kept for backward
+        compatibility; the web client always sends it).
+      parameters:
+        - {$ref: '#/components/parameters/ifMatch'}
       requestBody:
         required: true
         content:
@@ -259,6 +266,7 @@ paths:
               schema: {$ref: '#/components/schemas/Event'}
         '403': {$ref: '#/components/responses/Problem'}
         '404': {$ref: '#/components/responses/Problem'}
+        '400': {$ref: '#/components/responses/Problem'}
         '409': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}
         default: {$ref: '#/components/responses/Problem'}
@@ -266,10 +274,18 @@ paths:
       tags: [events]
       operationId: deleteEvent
       summary: Delete an event (purged after EVENT_PURGE_DELAY)
+      description: >-
+        Optional optimistic concurrency through If-Match or `?version=`; a stale version fails with
+        409 `version_conflict`, a malformed one with 400 `invalid_version`.
+      parameters:
+        - {$ref: '#/components/parameters/ifMatch'}
+        - {name: version, in: query, schema: {type: integer, format: int64, minimum: 1}, description: Expected event version (If-Match wins)}
       responses:
         '204': {description: Deleted}
+        '400': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
         '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
         default: {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:
@@ -281,6 +297,11 @@ components:
     site: {name: site, in: query, schema: {type: string}, description: Site slug}
     project: {name: project, in: query, schema: {type: string}, description: Project ULID}
     mine: {name: mine, in: query, schema: {type: boolean}, description: Only the events created by the caller}
+    ifMatch:
+      name: If-Match
+      in: header
+      schema: {type: string, examples: ['"3"']}
+      description: Expected event version (`3`, `"3"` or `W/"3"`)
   headers:
     PublicCache:
       schema: {type: string, const: 'public, max-age=60'}
@@ -337,6 +358,11 @@ components:
     EventPatch:
       type: object
       properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Expected current version; stale → 409 version_conflict. Optional (last write wins when absent).
         title: {type: string, minLength: 1, maxLength: 200}
         description: {type: string, maxLength: 10000}
         starts_at: {type: string, format: date-time}
