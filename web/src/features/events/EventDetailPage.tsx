@@ -11,7 +11,7 @@ import { useAdminMode } from '../../app/useAdminMode';
 import { ConfirmAction } from '../../components/ConfirmAction';
 import { formatDate, formatDateTime } from '../../lib/dates';
 import { EventDetails } from './EventDetails';
-import { eventKeys, eventRights, useEvent } from './queries';
+import { eventKeys, eventRights, refetchOnConflict, useEvent } from './queries';
 
 export interface EventDetailPageProps {
   eventId: string;
@@ -89,12 +89,13 @@ function EventActions({ event, at }: { event: CalEvent; at?: string }) {
       }
     } catch (err) {
       setError(err);
+      refetchOnConflict(client, event.id, err);
       throw err;
     }
   }
 
   const skipOccurrence = () =>
-    updateEvent(event.id, {
+    updateEvent(event.id, event.version, {
       recurrence: {
         rrule: event.recurrence?.rrule ?? '',
         exdates: [...(event.recurrence?.exdates ?? []), at ?? ''],
@@ -124,7 +125,7 @@ function EventActions({ event, at }: { event: CalEvent; at?: string }) {
           danger
           label={event.recurrence?.rrule ? t('eventsApp.deleteSeries') : t('common.delete')}
           message={t('eventsApp.deleteConfirm', { title: event.title })}
-          onConfirm={() => run(() => deleteEvent(event.id), true)}
+          onConfirm={() => run(() => deleteEvent(event.id, event.version), true)}
         />
       )}
       {error ? <ProblemAlert error={error} /> : null}

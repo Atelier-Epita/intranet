@@ -42,12 +42,17 @@ export function createEvent(input: EventInput): Promise<CalEvent> {
   return request(BASE, { method: 'POST', body: input });
 }
 
-export function updateEvent(id: string, patch: EventPatch): Promise<CalEvent> {
-  return request(`${BASE}/${enc(id)}`, { method: 'PATCH', body: patch });
+/**
+ * Patches an event loaded at `version`; rejects with a 409 `version_conflict` when it was
+ * modified since.
+ */
+export function updateEvent(id: string, version: number, patch: EventPatch): Promise<CalEvent> {
+  return request(`${BASE}/${enc(id)}`, { method: 'PATCH', body: { ...patch, version } });
 }
 
-export function deleteEvent(id: string): Promise<void> {
-  return request(`${BASE}/${enc(id)}`, { method: 'DELETE' });
+/** Deletes an event loaded at `version` (409 `version_conflict` when modified since). */
+export function deleteEvent(id: string, version: number): Promise<void> {
+  return request(`${BASE}/${enc(id)}`, { method: 'DELETE', query: { version } });
 }
 
 /** Metadata of the caller's calendar token; rejects with a 404 when there is none. */

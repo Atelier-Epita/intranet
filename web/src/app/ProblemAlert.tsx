@@ -40,6 +40,7 @@ const KNOWN = new Set([
   'parent_not_found',
   'too_deep',
   'version_mismatch',
+  'version_conflict',
   'export_too_large',
   'invalid_csv',
   'sheet_not_draft',

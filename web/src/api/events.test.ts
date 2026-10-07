@@ -43,8 +43,8 @@ describe('events api', () => {
     await api.getEvent('e1');
     const input = { title: 'A', starts_at: 's', ends_at: 'e', site_id: 'paris' };
     await api.createEvent(input);
-    await api.updateEvent('e1', { title: 'B' });
-    await api.deleteEvent('e1');
+    await api.updateEvent('e1', 3, { title: 'B' });
+    await api.deleteEvent('e1', 4);
     expect(await api.getCalendarToken()).toEqual({ created_at: 'x' });
     expect((await api.issueCalendarToken()).url).toBe('u');
     await api.revokeCalendarToken();
@@ -60,7 +60,8 @@ describe('events api', () => {
       `POST ${B}/calendar/resync`,
     ]);
     expect(m.calls[1]?.body).toEqual(input);
-    expect(m.calls[2]?.body).toEqual({ title: 'B' });
+    expect(m.calls[2]?.body).toEqual({ title: 'B', version: 3 });
+    expect(m.calls[3]?.query.get('version')).toBe('4');
   });
 
   it('builds the public ICS URL from the browser-facing API URL', () => {

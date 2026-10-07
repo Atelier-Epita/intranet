@@ -1,5 +1,5 @@
 // Command events serves the calendar: events, recurrences, public and per-user ICS feeds,
-// and pushes public events to Google Calendar.
+// pushes public events to Google Calendar and applies member erasures.
 package main
 
 import (
@@ -23,6 +23,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/telemetry"
 	"github.com/Atelier-Epita/intranet/services/events/internal/api"
 	"github.com/Atelier-Epita/intranet/services/events/internal/config"
+	"github.com/Atelier-Epita/intranet/services/events/internal/erasure"
 	"github.com/Atelier-Epita/intranet/services/events/internal/event"
 	"github.com/Atelier-Epita/intranet/services/events/internal/gcal"
 	"github.com/Atelier-Epita/intranet/services/events/internal/store"
@@ -83,6 +84,7 @@ func run() error {
 	tz, _ := time.LoadLocation(cfg.DefaultTimezone) // validated by config.Load
 	events := &event.Service{Store: st, DefaultTZ: cfg.DefaultTimezone, PurgeDelay: cfg.PurgeDelay}
 	syncer := &gcal.Syncer{Store: st, Calendar: cal, Log: log}
+	tokens := &token.Service{Store: st, PublicURL: cfg.PublicURL}
 
 	kcfg := kafkax.Config{Brokers: cfg.KafkaBrokers, ClientID: cfg.Service}
 	producer, err := kafkax.NewProducer(kcfg)
@@ -94,13 +96,18 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	eraser := erasure.Eraser{Tokens: tokens, Events: events}
+	erasures, err := kafkax.NewConsumer(kcfg, erasure.Group, []string{erasure.Topic}, erasure.Handler(eraser, log), log)
+	if err != nil {
+		return err
+	}
 
 	srv := httpx.New(cfg.Common, log)
 	srv.AddCheck("mongo", mongox.Ping(client))
 	srv.AddCheck("kafka", producer.Ping)
 	srv.Engine.Use(principal.Middleware(verifier))
 	(&api.Handler{
-		Events: events, Tokens: &token.Service{Store: st, PublicURL: cfg.PublicURL}, Sync: syncer,
+		Events: events, Tokens: tokens, Sync: syncer,
 		Authz: authzclient.New(cfg.AuthzURL), Signer: signer,
 		Feed: api.Feed{Name: cfg.CalendarName, Host: cfg.Host(), TZ: tz},
 	}).Register(srv.Engine)
@@ -110,6 +117,7 @@ func run() error {
 	g.Go(func() error { return srv.Run(ctx) })
 	g.Go(func() error { return outbox.NewRelay(db, producer, log).Run(ctx) })
 	g.Go(func() error { return cons.Run(ctx) })
+	g.Go(func() error { return erasures.Run(ctx) })
 	g.Go(func() error {
 		lease.RunEvery(svcCtx, lease.New(db, "events-purge", 2*cfg.PurgeInterval), cfg.PurgeInterval, log,
 			func(ctx context.Context) error {

@@ -118,6 +118,12 @@ func (h *Handler) update(c *gin.Context) {
 	if !httpx.BindJSON(c, &p) {
 		return
 	}
+	if p.Version == nil {
+		var ok bool
+		if p.Version, ok = expectedVersion(c); !ok {
+			return
+		}
+	}
 	e, _, ok := h.load(c)
 	if !ok || !h.authorize(c, PermUpdate, e, true) {
 		return
@@ -139,8 +145,16 @@ func (h *Handler) update(c *gin.Context) {
 }
 
 func (h *Handler) remove(c *gin.Context) {
+	expected, ok := expectedVersion(c)
+	if !ok {
+		return
+	}
 	e, _, ok := h.load(c)
 	if !ok || !h.authorize(c, PermDelete, e, true) {
+		return
+	}
+	if err := event.CheckVersion(e, expected); err != nil {
+		httpx.Fail(c, err)
 		return
 	}
 	if err := h.Events.Delete(c.Request.Context(), e); err != nil {

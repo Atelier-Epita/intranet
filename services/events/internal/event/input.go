@@ -29,6 +29,8 @@ var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 // Patch is a partial update; nil fields are left unchanged. An empty recurrence rule
 // turns a recurring event into a single one.
 type Patch struct {
+	// Version, when set, must equal the current event version (optimistic concurrency).
+	Version               *int64      `json:"version"`
 	Title                 *string     `json:"title"`
 	Description           *string     `json:"description"`
 	StartsAt              *time.Time  `json:"starts_at"`

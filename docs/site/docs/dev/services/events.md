@@ -48,12 +48,22 @@ invitations only control visibility (no notification, no RSVP). Items are refere
 - **Writes**: creation needs `events.event.create` on the event ARN. Update and delete are allowed to the creator,
   else need `events.event.update` / `delete`, with `events.event.manage_all` (elevated) as fallback. Moving an event
   to another site or project also needs `events.event.create` there.
+- **Optimistic concurrency**: `PATCH` takes an optional `version` (body, or the `If-Match` header when the body
+  has none), `DELETE` an optional `If-Match` (`3`, `"3"`, `W/"3"`) or `?version=`. When given and different
+  from the current version the write fails with 409 `version_conflict` (checked after the permission checks);
+  a malformed value is 400 `invalid_version`. Without a version the last write wins (backward compatible). A
+  race between the check and the save still fails with 409 `concurrent_modification`. The web client always
+  sends the version it loaded, and on 409 reloads the event and shows a message.
 - **Windows**: `from` / `to` are RFC 3339; `from` defaults to now and `to` to `from` + 5 days. Max span 62 days for
   the public API, 366 days when authenticated. Occurrence pages are cursor paginated.
 - **ICS feeds**: from 31 days ago to 12 months ahead. The token feed is evaluated as its owner: the service signs a
   short-lived user principal (no admin mode, no step-up) so authz applies the owner's scopes and roles.
 - **Calendar tokens**: 256 random bits (base64url, shown once), only the SHA-256 hash is stored; one token per user,
   issuing a new one revokes the previous one.
+- **Member erasure**: on `members.member.erased` the member's calendar token is revoked and the member is
+  removed from `invitees.user_ids` of every live event (an `events.event.update` with `fields: [invitees]`,
+  details not re-validated so legacy data never blocks it). `created_by` keeps the Keycloak ID: events store no
+  name or email, only opaque IDs. Idempotent; failures are retried by the consumer.
 - **Deletion**: soft delete; the state is purged after `EVENT_PURGE_DELAY` by a lease job (`events-purge`, every
   `EVENT_PURGE_INTERVAL`, one replica), the event log is kept.
 
@@ -101,6 +111,7 @@ OpenAPI: [API reference](/dev/api/events) (`services/events/openapi.yaml`).
 | Kafka out | `events.event.v1` | `created` (details, creator), `updated` (patched field names + details), `deleted` (visibility, purge date) |
 | Kafka out | `audit.records.v1` | `events.event.create/update/delete/purge`, `events.calendar_token.issue/revoke`, `events.google.push/remove` |
 | Kafka in | `events.event.v1` | own events → Google Calendar sync (group `events-gcal`) |
+| Kafka in | `members.member.v1` | `members.member.erased` (subject = member ID, else `data.id`; other fields ignored) → token revocation and invitee removal (group `events-erasure`) |
 | Kafka out | `events.event.v1.dlq` | Google sync failures after 5 attempts |
 
 The public web pages (main page planning, `/evenements`) read `GET /v1/public/events`; no web screen uses the
@@ -122,8 +133,8 @@ See [CQRS](../architecture/cqrs.md) and [Kafka](../architecture/kafka.md) for th
 
 - `item_ids`, `project_id` and `site_id` are not checked against inventory, projects or settings; booking a
   machine does not change its inventory status.
-- No consumer of member erasure: `created_by`, `invitees.user_ids` and the calendar token of an erased member
-  are kept.
+- Soft-deleted events (awaiting purge) and the event log keep an erased member's ID in `invitees.user_ids`
+  and `created_by` (opaque IDs, no PII).
 - `events.event.read` is declared in the catalogue (and gates the `/app/evenements` menu in the web app) but the
   service never checks it: public events are readable anonymously, private ones through the visibility rule.
 - No compose gateway route for the public ICS feed `/v1/public/calendar.ics` (see the status above).
@@ -138,7 +149,7 @@ See [CQRS](../architecture/cqrs.md) and [Kafka](../architecture/kafka.md) for th
 | `PRINCIPAL_PUBLIC_KEY` | required | Verifies `X-Atl-Principal` |
 | `PRINCIPAL_SIGNING_KEY` | required | Signs the owner principal of tokenised feeds |
 | `AUTHZ_URL` | `http://localhost:8081` | authz ConnectRPC endpoint |
-| `KAFKA_BROKERS` | `localhost:19092` | Outbox relay and Google sync consumer |
+| `KAFKA_BROKERS` | `localhost:19092` | Outbox relay, Google sync and member erasure consumers |
 | `MONGO_URI`, `MONGO_DATABASE` | `mongodb://localhost:27017/?directConnection=true`, `events` | MongoDB |
 | `EVENTS_PUBLIC_URL` | `http://localhost:8080` | Absolute API base URL of feed links; its host is the ICS UID domain |
 | `DEFAULT_TIMEZONE` | `Europe/Paris` | Default event time zone (validated) |

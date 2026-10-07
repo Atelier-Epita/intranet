@@ -279,6 +279,7 @@
     "parent_not_found": "Emplacement parent introuvable.",
     "too_deep": "L'arborescence ne peut pas dépasser 12 niveaux.",
     "version_mismatch": "Les données ont été modifiées entre-temps. Rechargez puis réessayez.",
+    "version_conflict": "Quelqu'un a modifié ces données entre-temps : la dernière version vient d'être rechargée. Vérifiez-la puis recommencez.",
     "export_too_large": "L'export est trop volumineux : affinez les filtres.",
     "invalid_csv": "Fichier CSV illisible.",
     "sheet_not_draft": "Cette fiche n'est plus un brouillon.",
