@@ -116,6 +116,7 @@ type Invoice struct {
 	Buyer              *Buyer       `bson:"buyer,omitempty" json:"buyer,omitempty"`
 	Mentions           []Mention    `bson:"mentions,omitempty" json:"mentions,omitempty"`
 	PDF                *PDF         `bson:"pdf,omitempty" json:"pdf,omitempty"`
+	SearchTerms        []string     `bson:"search_terms" json:"-"`
 	CreatedBy          string       `bson:"created_by" json:"created_by"`
 	IssuedBy           string       `bson:"issued_by,omitempty" json:"issued_by,omitempty"`
 	CreatedAt          time.Time    `bson:"created_at" json:"created_at"`
@@ -129,6 +130,9 @@ func (inv Invoice) ARN() arn.ARN { return access.ARN(access.TypeInvoice, inv.Sit
 
 // Parents returns the authz parents of inv (site, project).
 func (inv Invoice) Parents() []arn.ARN { return access.Parents(inv.SiteID, inv.ProjectID) }
+
+// Texts returns the searchable texts of inv (number, subject, credited invoice number).
+func (inv Invoice) Texts() []string { return []string{inv.Number, inv.Subject, inv.CreditedNumber} }
 
 // Issued reports whether inv has been issued (immutable).
 func (inv Invoice) Issued() bool { return inv.Status != StatusDraft }

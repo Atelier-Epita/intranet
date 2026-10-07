@@ -83,6 +83,11 @@ Une facture émise **ne peut plus être modifiée ni supprimée** (conservation 
 **avoir** (*createCreditNote*) : sans lignes il annule toute la facture, sinon il porte sur les lignes indiquées.
 Le total des avoirs ne peut pas dépasser la facture. Une fois émis, l'avoir réduit le reste à payer de la facture.
 
+**Retrouver une facture** : la liste se filtre par statut (plusieurs à la fois), par échéance et sur les seules
+factures **en retard** (émises ou partiellement payées dont l'échéance est passée, heure de Paris). La recherche
+porte sur le numéro, l'objet et le nom du client ; elle fonctionne aussi pour les devis et, pour les achats, sur
+le titre, la référence de facture fournisseur et le nom du fournisseur.
+
 Le PDF d'une facture émise (*getInvoicePDF*) est identique au fichier archivé ; celui d'un brouillon est un
 aperçu marqué « BROUILLON ». Les données Factur-X seules sont disponibles en XML (*getInvoiceFacturX*). Les
 factures générées sont validées hors ligne (PDF/A-3B et Factur-X EN 16931, avec les règles françaises) sur des

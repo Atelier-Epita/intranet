@@ -4,6 +4,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -113,6 +114,17 @@ func either(first, second func() error) error {
 		return err
 	}
 	return second()
+}
+
+// statuses splits a comma-separated status filter (empty items ignored).
+func statuses(s string) []string {
+	var out []string
+	for _, v := range strings.Split(s, ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // siteParam reads a required site query parameter.

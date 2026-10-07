@@ -8,6 +8,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/quote"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
@@ -73,6 +74,19 @@ func TestQuoteLifecycle(t *testing.T) {
 	list, err := e.Quotes.List(ctx, quote.Filter{Scope: authzclient.Scope{All: true}, Customer: c.ID}, "", 5)
 	if err != nil || len(list) != 1 {
 		t.Fatalf("list %v %d", err, len(list))
+	}
+	for query, want := range map[string]int{"acme": 1, "mobil": 1, "D-PARIS-2026-0001": 1, "zzz": 0} {
+		f := quote.Filter{Scope: authzclient.Scope{All: true}, Query: query, Statuses: []string{quote.StatusAccepted, quote.StatusSent}}
+		if list, err := e.Quotes.List(ctx, f, "", 5); err != nil || len(list) != want {
+			t.Fatalf("search %q: %v %d", query, err, len(list))
+		}
+	}
+	if list, _ := e.Quotes.List(ctx, quote.Filter{Scope: authzclient.Scope{All: true}, Statuses: []string{quote.StatusDraft}}, "", 5); len(list) != 0 {
+		t.Fatal("status filter")
+	}
+	// The converted invoice is searchable by subject.
+	if invs, err := e.Invoices.List(ctx, invoice.Filter{Scope: authzclient.Scope{All: true}, Query: "mobilier"}, "", 5); err != nil || len(invs) != 1 {
+		t.Fatalf("converted invoice search %v %d", err, len(invs))
 	}
 	if len(e.Published(t, "finance.quote.v1", quote.EventConverted)) != 1 {
 		t.Fatal("conversion not published")

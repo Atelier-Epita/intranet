@@ -6,15 +6,10 @@ import (
 	"log/slog"
 	"time"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
 	"github.com/Atelier-Epita/intranet/pkg/audit"
-	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
-	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
@@ -182,6 +177,7 @@ func event(ctx context.Context, inv Invoice, typ, action string) store.Effects {
 
 func (s *Service) save(ctx context.Context, inv *Invoice, action, typ string) error {
 	inv.UpdatedAt = s.now()
+	inv.SearchTerms = s.Store.Terms(inv.Texts()...)
 	err := s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
 		return event(ctx, *inv, typ, action), store.Put(ctx, s.Store.Invoices, inv.ID, inv.Version, inv)
 	})
@@ -189,35 +185,6 @@ func (s *Service) save(ctx context.Context, inv *Invoice, action, typ string) er
 		return unavailable(err)
 	}
 	return nil
-}
-
-// Filter narrows a list.
-type Filter struct {
-	Scope    authzclient.Scope
-	Site     string
-	Project  string
-	Customer string
-	Status   string
-	Kind     string
-}
-
-// List returns a page of live invoices within the scope.
-func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]Invoice, error) {
-	d := mongox.NotDeleted(bson.D{})
-	for _, kv := range [][2]string{{"site_id", f.Site}, {"project_id", f.Project}, {"customer_id", f.Customer},
-		{"status", f.Status}, {"kind", f.Kind}} {
-		if kv[1] != "" {
-			d = append(d, bson.E{Key: kv[0], Value: kv[1]})
-		}
-	}
-	if sc := access.ScopeFilter(f.Scope); sc != nil {
-		d = append(d, sc...)
-	}
-	out, err := store.Page[Invoice](ctx, s.Store.Invoices, d, after, limit)
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	return out, nil
 }
 
 // CreatedEffects returns the effects of creating the draft inv in another transaction (quote

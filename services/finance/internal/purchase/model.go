@@ -75,6 +75,7 @@ type Purchase struct {
 	SupplierInvoiceDate string       `bson:"supplier_invoice_date,omitempty" json:"supplier_invoice_date,omitempty"`
 	PaidCents           int64        `bson:"paid_cents" json:"paid_cents"`
 	Receipts            []Receipt    `bson:"receipts,omitempty" json:"receipts,omitempty"`
+	SearchTerms         []string     `bson:"search_terms" json:"-"`
 	CreatedAt           time.Time    `bson:"created_at" json:"created_at"`
 	UpdatedAt           time.Time    `bson:"updated_at" json:"updated_at"`
 	ApprovedAt          *time.Time   `bson:"approved_at,omitempty" json:"approved_at,omitempty"`

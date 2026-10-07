@@ -183,11 +183,11 @@ OpenAPI: [API reference](/dev/api/finance) (`services/finance/openapi.yaml`). Li
 | GET, PUT | `/v1/finance/settings` | VAT number, penalties, terms, IBAN, fiscal year, account mapping |
 | GET, POST | `/v1/finance/customers`, `/v1/finance/suppliers` | `q`, `kind`, `user_id` |
 | GET, PUT, DELETE | `/v1/finance/customers/{id}`, `/v1/finance/suppliers/{id}` | |
-| GET, POST | `/v1/finance/quotes` | `site`, `project`, `customer`, `status` |
+| GET, POST | `/v1/finance/quotes` | `site`, `project`, `customer`, `status` (comma list), `q` |
 | GET, PATCH, DELETE | `/v1/finance/quotes/{id}` | drafts only for PATCH / DELETE |
 | POST | `/v1/finance/quotes/{id}/status`, `/convert` | |
 | GET | `/v1/finance/quotes/{id}/pdf` | |
-| GET, POST | `/v1/finance/invoices` | `site`, `project`, `customer`, `status`, `kind` |
+| GET, POST | `/v1/finance/invoices` | `site`, `project`, `customer`, `status` (comma list), `kind`, `overdue`, `due_before`, `due_after`, `q` |
 | GET, PATCH, DELETE | `/v1/finance/invoices/{id}` | drafts only for PATCH / DELETE |
 | POST | `/v1/finance/invoices/{id}/issue`, `/archive`, `/credit-notes` | |
 | GET | `/v1/finance/invoices/{id}/pdf`, `/facturx.xml` | |
@@ -195,7 +195,7 @@ OpenAPI: [API reference](/dev/api/finance) (`services/finance/openapi.yaml`). Li
 | GET | `/v1/finance/payments/{id}` | |
 | GET | `/v1/finance/bank-transactions`, `/{id}` | `site` required, `status` |
 | POST | `/v1/finance/bank-transactions/{id}/confirm`, `/ignore` | |
-| GET, POST | `/v1/finance/purchases` | `site`, `project`, `status`, `budget`, `mine` |
+| GET, POST | `/v1/finance/purchases` | `site`, `project`, `status` (comma list), `budget`, `mine`, `q` |
 | GET, PATCH | `/v1/finance/purchases/{id}` | |
 | POST | `/v1/finance/purchases/{id}/approve`, `/refuse`, `/order`, `/receive`, `/cancel`, `/invoice` | |
 | GET, POST | `/v1/finance/expenses` | |
@@ -205,6 +205,13 @@ OpenAPI: [API reference](/dev/api/finance) (`services/finance/openapi.yaml`). Li
 | GET | `/v1/finance/journal?site&year&journal` | |
 | GET | `/v1/finance/exports/fec?site&year` | FEC file |
 | POST | `/internal/v1/attachments/authorize` | files delegate, not routed by the gateway |
+
+**List filters.** `status` accepts several comma-separated values (OR). `overdue=true` keeps unpaid invoices
+(`emise`, `partiellement_payee`) whose `due_date` is before today in Europe/Paris; `due_before` / `due_after` bound
+the due date (inclusive). `q` searches quotes and invoices by number, subject (and credited number) or customer name,
+and purchases by title, supplier invoice reference or supplier name: documents store blind index `search_terms`
+(same keyed HMAC as parties, see `internal/search`), the party name is matched through the customers / suppliers
+index (at most 500 parties). Terms are computed on every write; documents stored before are backfilled at startup.
 
 ## Kafka
 
@@ -230,7 +237,7 @@ and only lines with an inventory item; `quantity` in item units, `unit_cost_cent
 | Collection | Content |
 |---|---|
 | `customers`, `suppliers` | parties (`search_terms`, `user_id`) |
-| `quotes`, `invoices`, `purchases`, `expenses`, `budgets` | versioned documents (`site_id`, `project_id`, `status` with `_id`; unique `invoices.number`) |
+| `quotes`, `invoices`, `purchases`, `expenses`, `budgets` | versioned documents (`site_id`, `project_id`, `status` with `_id`; unique `invoices.number`; `search_terms`; invoices `status`+`due_date`, `site_id`+`status`+`due_date`, `due_date`) |
 | `payments`, `bank_transactions` | payments (unique `bank_transaction_id`), imported transactions |
 | `journal_entries` | journal (`site_id`, `fiscal_year`, `number`) |
 | `counters` | gap-free sequences (invoices, credit notes, quotes, journal) |

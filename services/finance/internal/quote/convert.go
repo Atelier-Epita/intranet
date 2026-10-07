@@ -29,6 +29,7 @@ func (s *Service) Convert(ctx context.Context, q Quote) (Quote, invoice.Invoice,
 		return q, inv, err
 	}
 	inv.QuoteID, inv.UpdatedAt = q.ID, s.now()
+	inv.SearchTerms = s.Store.Terms(inv.Texts()...)
 	q.InvoiceID = inv.ID
 	q.Version++
 	q.UpdatedAt = s.now()

@@ -11,11 +11,15 @@ import (
 )
 
 type docQuery struct {
-	Site     string `form:"site" binding:"max=64"`
-	Project  string `form:"project" binding:"max=32"`
-	Customer string `form:"customer" binding:"max=32"`
-	Status   string `form:"status" binding:"max=32"`
-	Kind     string `form:"kind" binding:"omitempty,oneof=facture avoir"`
+	Site      string `form:"site" binding:"max=64"`
+	Project   string `form:"project" binding:"max=32"`
+	Customer  string `form:"customer" binding:"max=32"`
+	Status    string `form:"status" binding:"max=200"`
+	Kind      string `form:"kind" binding:"omitempty,oneof=facture avoir"`
+	Q         string `form:"q" binding:"max=100"`
+	Overdue   bool   `form:"overdue"`
+	DueBefore string `form:"due_before" binding:"omitempty,len=10"`
+	DueAfter  string `form:"due_after" binding:"omitempty,len=10"`
 }
 
 func (h *Handler) registerQuotes(g *gin.RouterGroup) {
@@ -101,7 +105,8 @@ func (h *Handler) listQuotes(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	items, err := h.Quotes.List(ctx, quote.Filter{Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Status: q.Status}, after, p.Limit+1)
+	f := quote.Filter{Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Statuses: statuses(q.Status), Query: q.Q}
+	items, err := h.Quotes.List(ctx, f, after, p.Limit+1)
 	if err != nil {
 		httpx.Fail(c, err)
 		return

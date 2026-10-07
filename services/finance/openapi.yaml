@@ -183,7 +183,8 @@ paths:
       summary: Quotes visible to the caller
       x-permission: finance.quote.read (scope)
       parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/customer'},
-        {name: status, in: query, schema: {$ref: '#/components/schemas/QuoteStatus'}}, {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+        {name: status, in: query, description: 'One or several statuses, comma separated (OR)', schema: {type: string, maxLength: 200}},
+        {$ref: '#/components/parameters/q'}, {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
       responses:
         '200': {description: Page of quotes, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Quote'}}, next_cursor: {type: string}}}}}}
         default: {$ref: '#/components/responses/Problem'}
@@ -261,8 +262,12 @@ paths:
       summary: Invoices and credit notes visible to the caller
       x-permission: finance.invoice.read (scope)
       parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/customer'},
-        {name: status, in: query, schema: {$ref: '#/components/schemas/InvoiceStatus'}}, {name: kind, in: query, schema: {type: string, enum: [facture, avoir]}},
-        {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+        {name: status, in: query, description: 'One or several statuses, comma separated (OR), e.g. `emise,partiellement_payee`', schema: {type: string, maxLength: 200}},
+        {name: kind, in: query, schema: {type: string, enum: [facture, avoir]}},
+        {name: overdue, in: query, description: 'Only unpaid invoices (emise, partiellement_payee) whose due date is before today (Europe/Paris)', schema: {type: boolean}},
+        {name: due_before, in: query, description: Due date on or before (inclusive), schema: {type: string, format: date}},
+        {name: due_after, in: query, description: Due date on or after (inclusive), schema: {type: string, format: date}},
+        {$ref: '#/components/parameters/q'}, {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
       responses:
         '200': {description: Page of invoices, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Invoice'}}, next_cursor: {type: string}}}}}}
         default: {$ref: '#/components/responses/Problem'}
@@ -433,8 +438,11 @@ paths:
       operationId: listPurchases
       summary: Purchases visible to the caller (own requests always included)
       x-permission: finance.purchase.read (scope)
-      parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {name: status, in: query, schema: {$ref: '#/components/schemas/PurchaseStatus'}},
-        {name: budget, in: query, schema: {type: string}}, {name: mine, in: query, schema: {type: boolean}}, {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'},
+        {name: status, in: query, description: 'One or several statuses, comma separated (OR)', schema: {type: string, maxLength: 200}},
+        {name: budget, in: query, schema: {type: string}}, {name: mine, in: query, schema: {type: boolean}},
+        {name: q, in: query, description: 'Search: every token must match the title or supplier invoice reference, or the supplier name matches', schema: {type: string, maxLength: 100}},
+        {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
       responses:
         '200': {description: Page of purchases, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Purchase'}}, next_cursor: {type: string}}}}}}
         default: {$ref: '#/components/responses/Problem'}
@@ -704,6 +712,13 @@ components:
     siteRequired: {name: site, in: query, required: true, schema: {type: string}, description: Site slug}
     project: {name: project, in: query, schema: {type: string}, description: Project ID}
     customer: {name: customer, in: query, schema: {type: string}, description: Customer ID}
+    q:
+      name: q
+      in: query
+      schema: {type: string, maxLength: 100}
+      description: |
+        Search (folded words, prefixes of 3+ characters): every token must match the number, the subject or the
+        credited invoice number, or the customer name matches (blind index, encrypted individuals included).
     year: {name: year, in: query, required: true, schema: {type: integer}, description: Fiscal year (starting calendar year)}
   requestBodies:
     PartyInput: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PartyInput'}}}}

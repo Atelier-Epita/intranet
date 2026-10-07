@@ -158,6 +158,7 @@ func (s *Service) Issue(ctx context.Context, inv Invoice) (Invoice, error) {
 		cur.IssuedBy, cur.IssuedAt, cur.UpdatedAt = principal.FromContext(ctx).ID, &now, now
 		cur.PDF = &PDF{State: PDFPending, NextAttemptAt: &now}
 		cur.Version++
+		cur.SearchTerms = s.Store.Terms(cur.Texts()...)
 		if err := store.Put(ctx, s.Store.Invoices, cur.ID, cur.Version, cur); err != nil {
 			return eff, err
 		}

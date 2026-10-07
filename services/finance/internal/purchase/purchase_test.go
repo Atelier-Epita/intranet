@@ -111,6 +111,12 @@ func TestWorkflow(t *testing.T) {
 	if !p.Committed() || p.Status != purchase.StatusInvoiced || p.SupplierCode != sup.AccountCode {
 		t.Fatalf("invoiced %+v", p)
 	}
+	for _, query := range []string{"sa", "fac 1"} { // supplier name, supplier invoice reference
+		got, err := e.Purchases.List(ctx, purchase.Filter{Scope: authzclient.Scope{All: true}, Query: query}, "", 10)
+		if err != nil || len(got) != 1 {
+			t.Fatalf("search %q: %v %d", query, err, len(got))
+		}
+	}
 }
 
 func TestReceiveValidation(t *testing.T) {
@@ -160,10 +166,19 @@ func TestRefuseCancelAndList(t *testing.T) {
 		t.Fatalf("mine %v %d", err, len(mine))
 	}
 	own, _ := e.Purchases.List(testenv.As(testenv.Member), purchase.Filter{UserID: testenv.Member}, "", 10)
-	none, _ := e.Purchases.List(ctx, purchase.Filter{UserID: testenv.Stranger, Status: purchase.StatusRefused}, "", 10)
-	all, _ := e.Purchases.List(ctx, purchase.Filter{Scope: authzclient.Scope{Sites: []string{"paris"}}, Status: purchase.StatusRefused}, "", 10)
+	none, _ := e.Purchases.List(ctx, purchase.Filter{UserID: testenv.Stranger, Statuses: []string{purchase.StatusRefused}}, "", 10)
+	all, _ := e.Purchases.List(ctx, purchase.Filter{Scope: authzclient.Scope{Sites: []string{"paris"}}, Statuses: []string{purchase.StatusRefused}}, "", 10)
 	if len(own) != 2 || len(none) != 0 || len(all) != 1 {
 		t.Fatalf("lists %d %d %d", len(own), len(none), len(all))
+	}
+	scope := authzclient.Scope{Sites: []string{"paris"}}
+	for query, want := range map[string]int{"filament": 2, "pla": 2, "zzz": 0} {
+		if got, err := e.Purchases.List(ctx, purchase.Filter{Scope: scope, Query: query}, "", 10); err != nil || len(got) != want {
+			t.Fatalf("search %q: %v %d", query, err, len(got))
+		}
+	}
+	if got, _ := e.Purchases.List(ctx, purchase.Filter{Scope: scope, Statuses: []string{purchase.StatusRefused, purchase.StatusCancelled}}, "", 10); len(got) != 2 {
+		t.Fatalf("statuses %d", len(got))
 	}
 	if _, err := e.Purchases.Load(ctx, "x"); code(err) != "purchase_not_found" {
 		t.Fatal("bad id")

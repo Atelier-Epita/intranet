@@ -21,9 +21,10 @@ var (
 type workflowQuery struct {
 	Site    string `form:"site" binding:"max=64"`
 	Project string `form:"project" binding:"max=32"`
-	Status  string `form:"status" binding:"max=32"`
+	Status  string `form:"status" binding:"max=200"`
 	Budget  string `form:"budget" binding:"max=32"`
 	Mine    bool   `form:"mine"`
+	Q       string `form:"q" binding:"max=100"`
 }
 
 func (h *Handler) registerPurchases(g *gin.RouterGroup) {
@@ -129,7 +130,7 @@ func (h *Handler) listPurchases(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	f := purchase.Filter{UserID: uid(ctx), Mine: q.Mine, Site: q.Site, Project: q.Project, Status: q.Status, Budget: q.Budget}
+	f := purchase.Filter{UserID: uid(ctx), Mine: q.Mine, Site: q.Site, Project: q.Project, Statuses: statuses(q.Status), Budget: q.Budget, Query: q.Q}
 	if !q.Mine {
 		scope, err := h.Authz.Lookup(ctx, access.PurchaseRead)
 		if err != nil {

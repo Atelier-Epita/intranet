@@ -110,13 +110,20 @@ func (h *Handler) listInvoices(c *gin.Context) {
 	if !ok || !httpx.BindQuery(c, &q) {
 		return
 	}
+	for k, v := range map[string]string{"due_before": q.DueBefore, "due_after": q.DueAfter} {
+		if v != "" && !invoice.ValidDate(v) {
+			httpx.Fail(c, problem.Validation(map[string]string{k: "date"}))
+			return
+		}
+	}
 	ctx := c.Request.Context()
 	scope, err := h.Authz.Lookup(ctx, access.InvoiceRead)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	f := invoice.Filter{Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Status: q.Status, Kind: q.Kind}
+	f := invoice.Filter{Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Statuses: statuses(q.Status), Kind: q.Kind,
+		Overdue: q.Overdue, DueBefore: q.DueBefore, DueAfter: q.DueAfter, Query: q.Q}
 	items, err := h.Invoices.List(ctx, f, after, p.Limit+1)
 	if err != nil {
 		httpx.Fail(c, err)
