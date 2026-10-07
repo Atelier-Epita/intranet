@@ -1,13 +1,13 @@
 ---
 title: Planned services
 sidebar_label: Planned services
-description: Services described in the specs but not started yet - projects, finance, bank-sync, notifications, search, devices.
+description: Services described in the specs but not started yet - finance, bank-sync, notifications, search, devices.
 ---
 
 # Planned services
 
 :::info Not started
-None of these services has code yet. This page summarises what the specs (`docs/specs/architecture.md`,
+None of these services has code yet ([projects](./projects.md) is implemented). This page summarises what the specs (`docs/specs/architecture.md`,
 `features.md`, `security.md`, `project.md`) and the permission catalogue (`pkg/catalog`) already say about them.
 Phases follow the delivery order of `project.md`. Topics follow the `<service>.<aggregate>.v1` convention
 ([Kafka](../architecture/kafka.md)); exact topic names are not defined yet unless quoted below.
@@ -15,26 +15,11 @@ Phases follow the delivery order of `project.md`. Topics follow the `<service>.<
 
 | Service | Phase | Summary |
 |---|---|---|
-| [projects](#projects) | 4 | Projects, project roles and API keys, needs, products, costs, files |
 | [finance](#finance) | 5 | Customers, suppliers, quotes, invoices, credit notes, purchases, expenses, budgets, FEC |
 | [bank-sync](#bank-sync) | 5 | Read-only bank synchronisation and payment matching |
 | [devices](#devices) | 6 | Device registry, label printing, Moonraker, Cricut / embroidery libraries |
 | [search](#search) | 7 | OpenSearch indexing from Kafka, permission-filtered fuzzy search |
 | [notifications](#notifications) | 7 (enrichment) | In-app center, e-mail, Discord and signed webhooks, preferences |
-
-## projects
-
-- **Role**: most activity is organised around projects (an order becomes a project). Anyone can create a project.
-  Lifecycle `brouillon → devis → en cours → livré → facturé → clos`; needs (materials, tools, consumables), list of
-  products to make, cost tracking (consumables used, purchases, linked invoices), file storage, optional customer
-  link, project roles and project API keys. No deadlines, no time tracking.
-- **Authorization**: projects are nodes of the resource hierarchy (`atl:projects:<site>:project/<id>`), already
-  used as parents by inventory and events. Project roles only receive `project`-scoped permissions on their own
-  project (see [authorization](../architecture/authorization.md)). Catalogue: `projects.project.*`,
-  `projects.project.read_all` (elevated), `projects.project.manage_roles`, `projects.apikey.manage`,
-  `projects.file.read` / `projects.file.write` (used by [files](./files.md) for project-owned files).
-- **Planned dependencies**: authz, inventory (needs, consumables cost: inventory already exposes
-  `GET /v1/inventory/projects/:id/costs`), events, files, finance.
 
 ## finance
 

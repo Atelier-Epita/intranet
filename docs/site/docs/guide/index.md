@@ -23,11 +23,12 @@ les projets et la trésorerie de l'association, pour tous ses sites (Paris – K
 | Tableau de bord, recherche, notifications | Page d'accueil de l'intranet, barre du haut | Bientôt |
 | [Inventaire](./bientot/inventaire.md), [événements](./bientot/evenements.md) | Menus correspondants | Service disponible (API), écrans à venir ; la page publique « Événements » affiche les événements publics |
 | [Emprunts](./bientot/emprunts.md) | Menu **Emprunts** | En cours de développement |
-| [Projets](./bientot/projets.md), [finances](./bientot/finances.md), [machines](./bientot/machines.md) | Menus correspondants | Bientôt |
+| [Projets](./projets.md) | Menu **Projets** (`/app/projets`) | Disponible |
+| [Finances](./bientot/finances.md), [machines](./bientot/machines.md) | Menus correspondants | Bientôt |
 
 :::info Interface en construction
-Les modules Membres, Mon profil et Administration ont leurs écrans. Le **Tableau de bord** et les modules
-Événements, Projets, Inventaire, Emprunts, Finances et Machines affichent encore « Bientôt disponible » dans
+Les modules Membres, Mon profil, Projets et Administration ont leurs écrans. Le **Tableau de bord** et les modules
+Événements, Inventaire, Emprunts, Finances et Machines affichent encore « Bientôt disponible » dans
 l'intranet : leurs pages dans ce guide décrivent ce qui est prévu. Les services Inventaire et Événements
 fonctionnent déjà côté serveur (API) ; seuls leurs écrans manquent. Quelques opérations n'existent encore que dans l'API
 (elles sont signalées « bientôt » dans les pages concernées).
