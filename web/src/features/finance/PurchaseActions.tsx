@@ -8,7 +8,7 @@ import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { ConfirmAction } from '../../components/ConfirmAction';
 import { Permissions } from '../../lib/permissions';
-import { paymentAccess } from './access';
+import { capable, paymentAccess } from './access';
 import { SensitiveHint } from './common';
 import { FileLink } from './FileLink';
 import { PaymentForm } from './PaymentForm';
@@ -42,10 +42,11 @@ export function PurchaseActions({
   const approver = can(Permissions.purchaseApprove);
   const actor = requester || approver;
   const s = purchase.status;
+  const may = (action: string, fallback: boolean) => capable(purchase, action, fallback);
   const due = (purchase.totals?.gross_cents ?? 0) - (purchase.paid_cents ?? 0);
   return (
     <div className="section">
-      {s === 'demande' && approver && (
+      {may('approve', s === 'demande' && approver) && (
         <fieldset>
           <legend>{t('finance.purchases.decision')}</legend>
           <SensitiveHint />
@@ -79,7 +80,7 @@ export function PurchaseActions({
         </fieldset>
       )}
       <div className="actions">
-        {s === 'approuvee' && actor && (
+        {may('order', s === 'approuvee' && actor) && (
           <button
             type="button"
             className="button"
@@ -89,14 +90,16 @@ export function PurchaseActions({
             {t('finance.purchases.order')}
           </button>
         )}
-        {(s === 'approuvee' || s === 'commandee' || s === 'partiellement_recue') &&
-          actor &&
+        {may(
+          'receive',
+          (s === 'approuvee' || s === 'commandee' || s === 'partiellement_recue') && actor,
+        ) &&
           !receiving && (
             <button type="button" className="button" onClick={() => setReceiving(true)}>
               {t('finance.purchases.receive')}
             </button>
           )}
-        {(s === 'demande' || s === 'approuvee' || s === 'commandee') && actor && (
+        {may('cancel', (s === 'demande' || s === 'approuvee' || s === 'commandee') && actor) && (
           <ConfirmAction
             danger
             label={t('finance.purchases.cancel')}
@@ -118,13 +121,13 @@ export function PurchaseActions({
           )}
         </p>
       )}
-      {s === 'recue' && approver && (
+      {may('attach_invoice', s === 'recue' && approver) && (
         <SupplierInvoiceForm
           purchaseId={purchase.id}
           owner={financeArn(purchase.site_id, 'purchase', purchase.id)}
         />
       )}
-      {s === 'facturee' && paymentAccess(can).record && due > 0 && (
+      {may('record_payment', s === 'facturee' && paymentAccess(can).record && due > 0) && (
         <>
           {!paying && (
             <button type="button" className="button" onClick={() => setPaying(true)}>

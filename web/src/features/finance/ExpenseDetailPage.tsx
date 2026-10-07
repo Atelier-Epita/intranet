@@ -12,7 +12,7 @@ import { formatDate } from '../../lib/dates';
 import { serverFieldErrors } from '../../lib/forms';
 import { Permissions } from '../../lib/permissions';
 import { MemberName } from '../projects/MemberName';
-import { paymentAccess } from './access';
+import { capable, paymentAccess } from './access';
 import { Money, SensitiveHint, StatusBadge } from './common';
 import { ExpenseForm, expenseValues } from './ExpenseForm';
 import { saveExpense } from './ExpenseFormPage';
@@ -126,9 +126,9 @@ function ExpenseView({ expense }: { expense: Expense }) {
           ))}
         </ul>
       )}
-      {mine && (s === 'brouillon' || s === 'soumise') && !editing && (
+      {capable(expense, 'edit', mine && (s === 'brouillon' || s === 'soumise')) && !editing && (
         <div className="actions">
-          {s === 'brouillon' && (
+          {capable(expense, 'submit', s === 'brouillon') && (
             <button
               type="button"
               className="button button-primary"
@@ -159,7 +159,7 @@ function ExpenseView({ expense }: { expense: Expense }) {
           />
         </>
       )}
-      {mine && (s === 'brouillon' || s === 'refusee') && (
+      {capable(expense, 'delete', mine && (s === 'brouillon' || s === 'refusee')) && (
         <ConfirmAction
           danger
           label={t('common.delete')}
@@ -167,7 +167,7 @@ function ExpenseView({ expense }: { expense: Expense }) {
           onConfirm={() => remove.mutateAsync()}
         />
       )}
-      {s === 'soumise' && can(Permissions.expenseApprove) && !mine && (
+      {capable(expense, 'approve', s === 'soumise' && can(Permissions.expenseApprove) && !mine) && (
         <fieldset className="section">
           <legend>{t('finance.purchases.decision')}</legend>
           <SensitiveHint />
@@ -203,7 +203,11 @@ function ExpenseView({ expense }: { expense: Expense }) {
       {s === 'soumise' && can(Permissions.expenseApprove) && mine && (
         <p className="muted">{t('finance.expenses.noSelfApproval')}</p>
       )}
-      {s === 'approuvee' && paymentAccess(can).record && due > 0 && (
+      {capable(
+        expense,
+        'record_payment',
+        s === 'approuvee' && paymentAccess(can).record && due > 0,
+      ) && (
         <>
           {!paying && (
             <button type="button" className="button" onClick={() => setPaying(true)}>

@@ -66,6 +66,7 @@ export interface QuoteInput {
 }
 
 export interface Quote extends QuoteInput {
+  capabilities?: Capabilities;
   id: string;
   version: number;
   number?: string;
@@ -104,6 +105,7 @@ export interface InvoicePdf {
 }
 
 export interface Invoice extends InvoiceInput {
+  capabilities?: Capabilities;
   id: string;
   version: number;
   kind: 'facture' | 'avoir';
@@ -122,6 +124,9 @@ export interface Invoice extends InvoiceInput {
   issued_at?: string;
   created_at?: string;
 }
+
+/** Actions the caller may perform on a document (computed by the server per request). */
+export type Capabilities = Partial<Record<string, boolean>>;
 
 export interface DocumentFilters {
   site?: string;

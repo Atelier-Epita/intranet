@@ -1,5 +1,5 @@
 /** Finance API types: payments, purchases, expenses, budgets, accounting and settings. */
-import type { Line, Totals } from './financeTypes';
+import type { Capabilities, Line, Totals } from './financeTypes';
 
 export const PAYMENT_METHODS = [
   'virement',
@@ -109,6 +109,7 @@ export interface PurchaseInput {
 }
 
 export interface Purchase extends PurchaseInput {
+  capabilities?: Capabilities;
   id: string;
   version: number;
   status: PurchaseStatus;
@@ -159,6 +160,7 @@ export interface ExpenseInput {
 }
 
 export interface Expense extends ExpenseInput {
+  capabilities?: Capabilities;
   id: string;
   version: number;
   requester_id: string;
@@ -191,6 +193,7 @@ export interface BudgetInput {
 }
 
 export interface Budget extends BudgetInput {
+  capabilities?: Capabilities;
   id: string;
   version: number;
   consumption?: {

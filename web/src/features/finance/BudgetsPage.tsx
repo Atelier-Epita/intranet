@@ -12,6 +12,7 @@ import { Permissions } from '../../lib/permissions';
 import { useCursorPagination } from '../../lib/useCursorPagination';
 import { useSites } from '../members/queries';
 import { ProjectPicker } from '../projects/ProjectPicker';
+import { capable } from './access';
 import { BudgetBar } from './BudgetBar';
 import { BudgetForm } from './BudgetForm';
 import { SiteSelect } from './common';
@@ -124,17 +125,21 @@ function BudgetItem({
             {budget.project_id ? ` · ${t('finance.budgets.projectBudget')}` : ''}
           </span>
         </h3>
-        {manage && (
+        {(capable(budget, 'edit', manage) || capable(budget, 'delete', manage)) && (
           <span className="actions">
-            <button type="button" className="button button-small" onClick={onEdit}>
-              {t('common.edit')}
-            </button>
-            <ConfirmAction
-              danger
-              label={t('common.delete')}
-              message={t('finance.budgets.deleteConfirm', { name: budget.name })}
-              onConfirm={() => remove.mutateAsync()}
-            />
+            {capable(budget, 'edit', manage) && (
+              <button type="button" className="button button-small" onClick={onEdit}>
+                {t('common.edit')}
+              </button>
+            )}
+            {capable(budget, 'delete', manage) && (
+              <ConfirmAction
+                danger
+                label={t('common.delete')}
+                message={t('finance.budgets.deleteConfirm', { name: budget.name })}
+                onConfirm={() => remove.mutateAsync()}
+              />
+            )}
           </span>
         )}
       </div>

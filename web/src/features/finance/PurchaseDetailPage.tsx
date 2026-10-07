@@ -10,6 +10,7 @@ import { formatDate, formatDateTime } from '../../lib/dates';
 import { serverFieldErrors } from '../../lib/forms';
 import { Permissions } from '../../lib/permissions';
 import { MemberName } from '../projects/MemberName';
+import { capable } from './access';
 import { StatusBadge } from './common';
 import { DocHeader } from './DocHeader';
 import styles from './Finance.module.css';
@@ -86,7 +87,11 @@ function PurchaseView({ purchase }: { purchase: Purchase }) {
     },
   });
   const requester = purchase.requested_by === me.id;
-  const editable = purchase.status === 'demande' && (requester || can(Permissions.purchaseApprove));
+  const editable = capable(
+    purchase,
+    'edit',
+    purchase.status === 'demande' && (requester || can(Permissions.purchaseApprove)),
+  );
   const lang = i18n.language;
   const steps = purchaseTimeline(purchase);
   return (
