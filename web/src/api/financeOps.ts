@@ -123,6 +123,22 @@ export function moveExpense(id: string, action: ExpenseAction, comment?: string)
   return request<Expense>(`${BASE}/expenses/${enc(id)}/${action}`, { method: 'POST', body });
 }
 
+// Dashboard.
+
+/** Dashboard figures; sections the caller may not see are absent. */
+export interface FinanceSummary {
+  unpaid?: { total_cents: number; count: number; overdue_count: number };
+  approvals?: { purchases?: number; expenses?: number };
+  budgets?: { fiscal_year: number; items: Budget[] };
+}
+
+export function getFinanceSummary(
+  filters: { site?: string; top?: number },
+  signal?: Signal,
+): Promise<FinanceSummary> {
+  return request(`${BASE}/summary`, { query: filters, signal });
+}
+
 // Budgets.
 
 export function listBudgets(
