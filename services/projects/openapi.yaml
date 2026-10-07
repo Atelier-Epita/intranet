@@ -174,7 +174,7 @@ paths:
     patch:
       tags: [needs]
       operationId: updateNeed
-      summary: Partial update (only the given fields change)
+      summary: Update a need (only the given fields change)
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/NeedInput'}}}}
       responses:
         '200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/Need'}}}}
@@ -214,7 +214,7 @@ paths:
     patch:
       tags: [products]
       operationId: updateProduct
-      summary: Partial update (only the given fields change)
+      summary: Update a product (only the given fields change)
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProductInput'}}}}
       responses:
         '200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/Product'}}}}
@@ -266,7 +266,7 @@ paths:
     patch:
       tags: [costs]
       operationId: updateCostEntry
-      summary: Partial update (only the given fields change)
+      summary: Update a cost entry (only the given fields change)
       x-permission: projects.project.update
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CostEntryInput'}}}}
       responses:
