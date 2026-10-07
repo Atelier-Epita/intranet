@@ -60,7 +60,8 @@ are not shown.
 | [inventory](../services/inventory.md) | Go | Items, consumables, locations, stock, maintenance, issues, labels | Implemented |
 | [events](../services/events.md) | Go | Events, recurrence, ICS feeds, Google Calendar push | Implemented |
 | [borrowing](../services/borrowing.md) | Go | Borrowing sheets, external persons, encrypted ID documents | In progress |
-| projects, finance, bank-sync, notifications, search, devices | Go | See `docs/specs/architecture.md` | Not started |
+| [bank-sync](../services/bank-sync.md) | Go | Read-only bank synchronisation (Wise, Enable Banking), consent tracking | Implemented |
+| projects, finance, notifications, search, devices | Go | See `docs/specs/architecture.md` | Not started |
 | web | TS | TanStack Start frontend (SSR public pages) | Public pages, members, profile, administration |
 
 ## Principles

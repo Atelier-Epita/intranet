@@ -3,6 +3,7 @@ go 1.27.1
 use (
 	./pkg
 	./services/audit
+	./services/bank-sync
 	./services/authz
 	./services/borrowing
 	./services/events

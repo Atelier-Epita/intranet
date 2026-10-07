@@ -109,6 +109,7 @@ const sidebars: SidebarsConfig = {
         'dev/services/borrowing',
         'dev/services/projects',
         'dev/services/finance',
+        'dev/services/bank-sync',
         'dev/services/planned',
       ],
     },

@@ -1,13 +1,13 @@
 ---
 title: Planned services
 sidebar_label: Planned services
-description: Services described in the specs but not started yet - bank-sync, notifications, search, devices.
+description: Services described in the specs but not started yet - notifications, search, devices.
 ---
 
 # Planned services
 
 :::info Not started
-None of these services has code yet ([projects](./projects.md) and [finance](./finance.md) are implemented). This page summarises what the specs (`docs/specs/architecture.md`,
+None of these services has code yet ([projects](./projects.md), [finance](./finance.md) and [bank-sync](./bank-sync.md) are implemented). This page summarises what the specs (`docs/specs/architecture.md`,
 `features.md`, `security.md`, `project.md`) and the permission catalogue (`pkg/catalog`) already say about them.
 Phases follow the delivery order of `project.md`. Topics follow the `<service>.<aggregate>.v1` convention
 ([Kafka](../architecture/kafka.md)); exact topic names are not defined yet unless quoted below.
@@ -15,19 +15,10 @@ Phases follow the delivery order of `project.md`. Topics follow the `<service>.<
 
 | Service | Phase | Summary |
 |---|---|---|
-| [bank-sync](#bank-sync) | 5 | Read-only bank synchronisation and payment matching |
 | [devices](#devices) | 6 | Device registry, label printing, Moonraker, Cricut / embroidery libraries |
 | [search](#search) | 7 | OpenSearch indexing from Kafka, permission-filtered fuzzy search |
 | [notifications](#notifications) | 7 (enrichment) | In-app center, e-mail, Discord and signed webhooks, preferences |
 
-## bank-sync
-
-- **Role**: split out of [finance](./finance.md), which already consumes `bank.transaction.v1`. Read-only synchronisation of the association bank accounts per site (Wise API,
-  PSD2 aggregator for LCL behind a `BankProvider` abstraction), consent renewal, automatic payment matching
-  (transfers, SumUp payouts).
-- **Planned outputs**: consent expiry notifications to treasurers; matched payments for finance.
-- **Planned dependencies**: bank providers (external), finance, notifications. Access governed by
-  `finance.account.read` / `finance.account.manage`.
 
 ## notifications
 

@@ -1,0 +1,298 @@
+openapi: 3.1.0
+info:
+  title: Bank sync API
+  version: 1.0.0
+  description: |
+    Read-only bank synchronisation: connections to bank data providers per site, accounts with their
+    balance snapshot and booked transactions. No payment is ever initiated.
+
+    Providers: `wise` (Wise Platform API with a read-only API token), `enablebanking` (PSD2 aggregator
+    covering LCL, consent redirect flow) and `mock` (deterministic fake data). Enabled providers come from
+    `BANK_PROVIDERS`.
+
+    Connection flow: token providers (`wise`, `mock` without institution) are `active` at once. Redirect
+    providers (`enablebanking`, `mock` with an institution) answer `pending` with an `auth_url`; the bank
+    sends the browser back to `BANK_REDIRECT_URL?code=…&state=…`. The state is `<connection id>.<random>`:
+    the web callback page reads the connection ID from it and calls
+    `GET /v1/bank/connections/{id}/callback` with the code and state (checked against a hash, valid
+    `BANK_CONSENT_STATE_TTL`). Credentials (API tokens, provider sessions) are encrypted with the keyring
+    (subject = connection ID) and crypto-shredded when the connection is deleted.
+
+    Synchronisation: every `BANK_SYNC_INTERVAL` (and on demand) the service refreshes accounts and
+    balances and imports booked transactions from the last synced date minus `BANK_SYNC_OVERLAP`
+    (`BANK_SYNC_LOOKBACK` on the first run), deduplicated on the provider transaction ID per account.
+    A rejected consent moves the connection to `expired`, rejected credentials to `error`.
+
+    Authorization (`finance.account.read` / `finance.account.manage`, both sensitive: step-up required):
+    accounts are checked on `atl:finance:<site>:account/<id>` (site parent); connections at site level on
+    `atl:settings:<site>:site/<site>`. Lists are filtered with the Lookup scope of `finance.account.read`;
+    unreadable resources answer 404. Every read is audited.
+
+    Events: `bank.transaction.v1` (`bank.transaction.imported` with `transaction_id`, `account_id`,
+    `site_id`, `amount_cents`, `currency`, `booking_date`, `counterparty`, `remittance`) and
+    `bank.connection.v1` (`created`, `authorized`, `consent_expiring` once `BANK_CONSENT_NOTICE` before the
+    consent end, `consent_expired`, `deleted`; IDs, provider, status and expiry only).
+servers:
+  - url: https://api.atelier-maker.fr
+security:
+  - session: []
+  - apiKey: []
+tags:
+  - name: connections
+  - name: accounts
+  - name: transactions
+paths:
+  /v1/bank/connections:
+    get:
+      tags: [connections]
+      operationId: listBankConnections
+      summary: Connections of the readable sites (ascending ID cursor)
+      x-permission: finance.account.read (scope, site level)
+      parameters:
+        - $ref: '#/components/parameters/site'
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/ConnectionStatus'}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: Page of connections
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Connection'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [connections]
+      operationId: createBankConnection
+      summary: Connect a site to a provider (active, or pending with an authorisation URL)
+      x-permission: finance.account.manage on the site
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConnectionInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Connection'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/bank/connections/{id}:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [connections]
+      operationId: getBankConnection
+      x-permission: finance.account.read on the site
+      responses:
+        '200': {$ref: '#/components/responses/Connection'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [connections]
+      operationId: deleteBankConnection
+      summary: Revoke the provider session, shred the credentials; accounts and transactions are kept
+      x-permission: finance.account.manage on the site
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/bank/connections/{id}/callback:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [connections]
+      operationId: completeBankConnection
+      summary: Complete the consent flow with the code and state returned by the bank
+      x-permission: finance.account.manage on the site
+      parameters:
+        - {name: code, in: query, schema: {type: string}}
+        - {name: state, in: query, required: true, schema: {type: string}}
+        - {name: error, in: query, schema: {type: string}, description: Set by the bank when access was refused}
+      responses:
+        '200': {$ref: '#/components/responses/Connection'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/bank/connections/{id}/sync:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [connections]
+      operationId: syncBankConnection
+      summary: Synchronise an active connection now (409 sync_in_progress when already running)
+      x-permission: finance.account.manage on the site
+      responses:
+        '200':
+          description: Outcome
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accounts, imported]
+                properties:
+                  accounts: {type: integer}
+                  imported: {type: integer, description: New transactions}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/bank/accounts:
+    get:
+      tags: [accounts]
+      operationId: listBankAccounts
+      summary: Readable accounts (ascending ID cursor)
+      x-permission: finance.account.read (scope)
+      parameters:
+        - $ref: '#/components/parameters/site'
+        - {name: connection, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string, enum: [active, disconnected]}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: Page of accounts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Account'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/bank/accounts/{id}:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [accounts]
+      operationId: getBankAccount
+      x-permission: finance.account.read on the account
+      responses:
+        '200':
+          description: The account
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/bank/transactions:
+    get:
+      tags: [transactions]
+      operationId: listBankTransactions
+      summary: Readable transactions, newest booking date first
+      x-permission: finance.account.read (scope)
+      parameters:
+        - $ref: '#/components/parameters/site'
+        - {name: account, in: query, schema: {type: string}}
+        - {name: from, in: query, schema: {type: string, format: date}, description: Booking date lower bound (inclusive)}
+        - {name: to, in: query, schema: {type: string, format: date}, description: Booking date upper bound (inclusive)}
+        - {name: direction, in: query, schema: {type: string, enum: [credit, debit]}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: Page of transactions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Transaction'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+    apiKey: {type: http, scheme: bearer}
+  parameters:
+    id: {name: id, in: path, required: true, schema: {type: string}, description: ULID}
+    limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
+    cursor: {name: cursor, in: query, schema: {type: string}}
+    site: {name: site, in: query, schema: {type: string}, description: Site slug}
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Connection:
+      description: The connection
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Connection'}
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    ConnectionStatus:
+      type: string
+      enum: [pending, active, expired, error]
+    Institution:
+      type: object
+      required: [name, country]
+      properties:
+        name: {type: string, description: Bank (ASPSP) name, e.g. LCL}
+        country: {type: string, minLength: 2, maxLength: 2}
+    ConnectionInput:
+      type: object
+      required: [site_id, provider, name]
+      properties:
+        site_id: {type: string}
+        provider: {type: string, enum: [wise, enablebanking, mock]}
+        name: {type: string, minLength: 1, maxLength: 100}
+        token: {type: string, writeOnly: true, description: Wise read-only API token (encrypted at rest)}
+        institution: {$ref: '#/components/schemas/Institution'}
+    Connection:
+      type: object
+      required: [id, site_id, provider, name, status, created_by, created_at, updated_at]
+      properties:
+        id: {type: string}
+        site_id: {type: string}
+        provider: {type: string}
+        name: {type: string}
+        institution: {$ref: '#/components/schemas/Institution'}
+        status: {$ref: '#/components/schemas/ConnectionStatus'}
+        auth_url: {type: string, description: Bank consent page while pending}
+        expires_at: {type: string, format: date-time, description: Consent end (none for API tokens)}
+        last_sync_at: {type: string, format: date-time}
+        last_sync_error: {type: string, enum: [consent, credentials, unavailable]}
+        created_by: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    Balance:
+      type: object
+      required: [amount_cents, currency, type, at]
+      properties:
+        amount_cents: {type: integer}
+        currency: {type: string}
+        type: {type: string, description: Provider balance type (CLBD, ITAV, available…)}
+        at: {type: string, format: date-time}
+    Account:
+      type: object
+      required: [id, site_id, connection_id, provider, name, currency, status, created_at, updated_at]
+      properties:
+        id: {type: string}
+        site_id: {type: string}
+        connection_id: {type: string}
+        provider: {type: string}
+        name: {type: string}
+        iban_masked: {type: string, description: Only the last 4 characters are kept, e.g. "•••• 5Z02"}
+        currency: {type: string}
+        balance: {$ref: '#/components/schemas/Balance'}
+        status: {type: string, enum: [active, disconnected]}
+        synced_until: {type: string, format: date-time}
+        last_sync_at: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    Transaction:
+      type: object
+      required: [id, site_id, account_id, connection_id, provider_id, booking_date, amount_cents, currency, imported_at]
+      properties:
+        id: {type: string}
+        site_id: {type: string}
+        account_id: {type: string}
+        connection_id: {type: string}
+        provider_id: {type: string, description: Provider transaction ID (deduplication key per account)}
+        booking_date: {type: string, format: date}
+        value_date: {type: string, format: date}
+        amount_cents: {type: integer, description: Signed (negative for debits)}
+        currency: {type: string}
+        counterparty: {type: string}
+        remittance: {type: string}
+        category: {type: string}
+        imported_at: {type: string, format: date-time}
