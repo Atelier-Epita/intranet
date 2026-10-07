@@ -8,6 +8,7 @@ import type {
   Login,
   Organization,
   Role,
+  RoleEntry,
   RoleInput,
   RolePatch,
   Subject,
@@ -42,10 +43,19 @@ export function listRoles(page: PageParams = {}, signal?: Signal) {
   });
 }
 
-/** Roles of a project, through the global roles list (authz.role.read). */
-export function listProjectScopeRoles(projectId: string, page: PageParams = {}, signal?: Signal) {
-  return request<Page<Role>>(`${BASE}/roles`, {
-    query: { scope: 'project', project_id: projectId, ...pageQuery(page) },
+/**
+ * Role names for pickers, readable by any member: global roles, or the roles of a
+ * project the caller can read.
+ */
+export function listDirectoryRoles(
+  filter: { projectId?: string } & PageParams = {},
+  signal?: Signal,
+): Promise<Page<RoleEntry>> {
+  const { projectId, ...page } = filter;
+  return request(`${BASE}/directory/roles`, {
+    query: projectId
+      ? { scope: 'project', project_id: projectId, ...pageQuery(page) }
+      : { scope: 'global', ...pageQuery(page) },
     signal,
   });
 }

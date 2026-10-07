@@ -53,6 +53,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	g := r.Group("/v1/members", principal.RequireAuth())
 	g.GET("", h.list)
 	g.POST("", h.create)
+	g.GET("/directory", h.directory)
 	g.GET("/me", h.me)
 	g.GET("/me/export", h.gdprExport)
 	g.GET("/export.csv", h.exportCSV)

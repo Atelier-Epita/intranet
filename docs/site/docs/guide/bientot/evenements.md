@@ -39,6 +39,9 @@ Ces fonctions existent déjà côté serveur mais n'ont pas encore d'écran :
   le créateur, pouvoir le gérer (`events.event.update`, ou `events.event.manage_all` en mode admin) ou être
   **invité**. On peut inviter des membres précis, des rôles (y compris des rôles de projet) ou, en cochant
   l'option correspondante, toutes les personnes ayant `events.event.read_private` sur le site ou le projet.
+  Tout créateur d'événement peut chercher les membres à inviter et choisir parmi les rôles, sans droit de
+  consultation de l'annuaire ou des rôles : seuls le nom affiché des membres et le nom des rôles sont
+  visibles. Les rôles d'un projet ne sont proposés que si vous pouvez consulter ce projet.
 - **Afficher comme réservé** : pour un événement privé, les personnes qui ne le voient pas voient tout de même
   le créneau, le lieu et les machines comme « Réservé », sans titre ni description (aussi sur le planning
   public et dans les flux ICS). Sans cette option, l'événement leur est invisible.

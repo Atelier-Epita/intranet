@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem, renderApp } from '../../test/app';
-import { calEvent } from '../../test/eventFixtures';
-import { member, sites } from '../../test/fixtures';
+import { calEvent, directoryRoutes } from '../../test/eventFixtures';
+import { sites } from '../../test/fixtures';
 import { routerMock } from '../../test/routerMock';
 import { item } from '../../test/stockFixtures';
 import { EventDetailPage } from './EventDetailPage';
@@ -32,9 +32,10 @@ const recurring = calEvent({
 });
 const base = {
   'GET /v1/authz/settings/sites': page(sites),
-  'GET /v1/members/kc-2': member({ id: 'kc-2', display_name: 'Grace Hopper' }),
-  'GET /v1/members/kc-3': problem(404, 'not_found'),
-  'GET /v1/authz/roles/r1': { id: 'r1', name: 'Bureau', scope: 'global', system: true, grants: [] },
+  ...directoryRoutes(
+    [{ id: 'kc-2', display_name: 'Grace Hopper' }],
+    [{ id: 'r1', name: 'Bureau', scope: 'global' }],
+  ),
   'GET /v1/inventory/items/i1': item({ name: 'Fer à souder' }),
 };
 
@@ -42,12 +43,7 @@ describe('EventDetailPage', () => {
   it('shows details and removes a single occurrence', async () => {
     const api = mockApi({ ...base, [`GET ${E}`]: recurring, [`PATCH ${E}`]: recurring });
     renderApp(<EventDetailPage eventId={ID} at="2026-10-15T18:00:00+02:00" />, {
-      permissions: [
-        Permissions.eventsUpdate,
-        Permissions.membersRead,
-        Permissions.rolesRead,
-        Permissions.inventoryRead,
-      ],
+      permissions: [Permissions.eventsUpdate, Permissions.inventoryRead],
     });
     expect(await screen.findByRole('heading', { name: 'Atelier soudure' })).toBeInTheDocument();
     expect(screen.getByText(/occurrence du/)).toBeInTheDocument();

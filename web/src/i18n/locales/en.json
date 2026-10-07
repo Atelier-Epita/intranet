@@ -1373,10 +1373,8 @@
       "title": "Invitees",
       "members": "Invited members",
       "searchMembers": "Search a member",
-      "membersUnavailable": "You cannot search members.",
       "roles": "Invited roles",
       "projectRoles": "Invited project roles",
-      "rolesUnavailable": "You cannot view the role list.",
       "none": "No invitees."
     },
     "items": {

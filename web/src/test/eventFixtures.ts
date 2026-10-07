@@ -1,4 +1,7 @@
+import type { RoleEntry } from '../api/authzTypes';
 import type { CalEvent, Occurrence } from '../api/eventTypes';
+import type { DirectoryEntry } from '../api/memberTypes';
+import { type ApiCall, page, problem } from './app';
 
 const ULID = '01J0000000000000000000000A';
 
@@ -48,5 +51,32 @@ export function occurrence(overrides: Partial<Occurrence> = {}): Occurrence {
     created_by: 'kc-1',
     busy: false,
     ...overrides,
+  };
+}
+
+/**
+ * Mock routes of the member and role directories: `q` matches display names, `ids` resolves
+ * members, project roles are keyed by project (403 for other projects).
+ */
+export function directoryRoutes(
+  members: DirectoryEntry[],
+  globalRoles: RoleEntry[],
+  projectRoles: Record<string, RoleEntry[]> = {},
+) {
+  return {
+    'GET /v1/members/directory': ({ query }: ApiCall) => {
+      const ids = query.get('ids')?.split(',');
+      const q = query.get('q')?.toLowerCase() ?? '';
+      return page(
+        members.filter((m) =>
+          ids ? ids.includes(m.id) : m.display_name.toLowerCase().includes(q),
+        ),
+      );
+    },
+    'GET /v1/authz/directory/roles': ({ query }: ApiCall) => {
+      if (query.get('scope') !== 'project') return page(globalRoles);
+      const roles = projectRoles[query.get('project_id') ?? ''];
+      return roles ? page(roles) : problem(403, 'forbidden');
+    },
   };
 }

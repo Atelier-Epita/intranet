@@ -3,6 +3,7 @@ import type {
   BulkInput,
   BulkResult,
   CreatedMember,
+  DirectoryEntry,
   HistoryEntry,
   ImportReport,
   Mandate,
@@ -31,6 +32,18 @@ export function listMembers(
 ): Promise<Page<Member>> {
   const { limit, cursor, ...rest } = filters;
   return request(BASE, { query: { ...rest, ...pageQuery({ limit, cursor }) }, signal });
+}
+
+/** Public cards of active members, readable by any member (search or IDs, max 100). */
+export function listDirectory(
+  filter: { q?: string; ids?: string[] } & PageParams,
+  signal?: Signal,
+): Promise<Page<DirectoryEntry>> {
+  const { q, ids, ...page } = filter;
+  return request(`${BASE}/directory`, {
+    query: { q: q || undefined, ids: ids?.join(',') || undefined, ...pageQuery(page) },
+    signal,
+  });
 }
 
 export function getMember(id: string, withPrivate = false, signal?: Signal): Promise<Member> {

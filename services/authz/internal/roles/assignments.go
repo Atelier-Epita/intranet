@@ -173,3 +173,21 @@ func (s *Service) Assignments(ctx context.Context, f store.AssignmentFilter, aft
 	}
 	return as, nil
 }
+
+// HoldsProjectRole reports whether a subject is actively assigned a role of the project.
+func (s *Service) HoldsProjectRole(ctx context.Context, kind model.SubjectKind, id, projectID string) (bool, error) {
+	ids, err := s.st.SubjectRoleIDs(ctx, kind, id)
+	if err != nil {
+		return false, problem.Unavailable("assignment store unavailable").Wrap(err)
+	}
+	rs, err := s.st.RolesByIDs(ctx, ids)
+	if err != nil {
+		return false, problem.Unavailable("role store unavailable").Wrap(err)
+	}
+	for _, r := range rs {
+		if r.Scope == model.ScopeProject && r.ProjectID == projectID {
+			return true, nil
+		}
+	}
+	return false, nil
+}

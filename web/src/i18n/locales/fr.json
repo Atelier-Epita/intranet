@@ -1382,10 +1382,8 @@
       "title": "Invités",
       "members": "Membres invités",
       "searchMembers": "Rechercher un membre",
-      "membersUnavailable": "Vous ne pouvez pas rechercher les membres.",
       "roles": "Rôles invités",
       "projectRoles": "Rôles du projet invités",
-      "rolesUnavailable": "Vous ne pouvez pas consulter la liste des rôles.",
       "none": "Aucun invité."
     },
     "items": {

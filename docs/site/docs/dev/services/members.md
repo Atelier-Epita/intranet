@@ -51,6 +51,10 @@ belongs to `GOOGLE_DOMAIN`.
 - A member may patch their own profile except `first_name`, `last_name`, `poles`, `site_ids` (needs
   `members.member.update`).
 - Search (`q`): up to 5 accent-folded word prefixes, all required, matched against `search_terms`.
+- Directory: `GET /v1/members/directory?q=&ids=` returns only `id`, `display_name` and `avatar_key` of
+  non-deleted, non-erased members, for pickers and invitee names (event invitations). Any authenticated user
+  may call it without a grant; API keys and services need `members.member.read` and only see their read
+  scope. `ids` is a comma list (max 100); pages are capped at 50. Not audited (no sensitive field).
 - `GET /v1/members/me/export`: GDPR export of the caller (profile, terms, mandates, trainings without
   validator IDs, history), `mes-donnees.json`, audited.
 

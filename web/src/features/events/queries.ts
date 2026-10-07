@@ -1,4 +1,5 @@
 import { type QueryClient, useQuery } from '@tanstack/react-query';
+import { listDirectoryRoles } from '../../api/authz';
 import { ApiError } from '../../api/client';
 import { getEvent } from '../../api/events';
 import type { CalEvent } from '../../api/eventTypes';
@@ -12,6 +13,20 @@ export const eventKeys = {
   detail: (id: string) => ['events', 'detail', id] as const,
   token: () => ['events', 'calendar-token'] as const,
 };
+
+const DIRECTORY_STALE = 5 * 60_000;
+
+/** Role names readable by any member: global roles, or the roles of `projectId` when set. */
+export function useDirectoryRoles(projectId?: string, enabled = true) {
+  return useQuery({
+    queryKey: ['authz', 'directory', 'roles', projectId ?? 'global'],
+    queryFn: ({ signal }) => listDirectoryRoles({ projectId, limit: 200 }, signal),
+    select: (page) => page.items,
+    enabled,
+    staleTime: DIRECTORY_STALE,
+    retry: false,
+  });
+}
 
 export function useEvent(id: string) {
   return useQuery({

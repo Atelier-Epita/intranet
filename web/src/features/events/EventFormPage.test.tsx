@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, page, problem, renderApp } from '../../test/app';
-import { calEvent } from '../../test/eventFixtures';
-import { member, sites } from '../../test/fixtures';
+import { calEvent, directoryRoutes } from '../../test/eventFixtures';
+import { sites } from '../../test/fixtures';
 import { routerMock } from '../../test/routerMock';
 import { item } from '../../test/stockFixtures';
 import { EventCreatePage, EventEditPage } from './EventFormPage';
@@ -19,30 +19,18 @@ afterEach(() => {
 });
 
 const PROJECT = '01J0000000000000000000000P';
-const role = (id: string, name: string, scope = 'global') => ({
-  id,
-  name,
-  scope,
-  system: false,
-  grants: [],
-});
 const base = {
   'GET /v1/authz/settings/sites': page(sites),
   'GET /v1/inventory/items': page([item({ id: 'i1', name: 'Laser', short_code: 'L-1' })]),
   'GET /v1/inventory/items/i1': item({ id: 'i1', name: 'Laser', short_code: 'L-1' }),
-  'GET /v1/members': page([member({ id: 'kc-9', display_name: 'Grace Hopper' })]),
-  'GET /v1/members/kc-9': member({ id: 'kc-9', display_name: 'Grace Hopper' }),
-  'GET /v1/authz/roles': (c: { query: URLSearchParams }) =>
-    c.query.get('scope') === 'project'
-      ? page([role('pr1', 'Équipe projet', 'project')])
-      : page([role('r1', 'Bureau')]),
+  ...directoryRoutes(
+    [{ id: 'kc-9', display_name: 'Grace Hopper' }],
+    [{ id: 'r1', name: 'Bureau', scope: 'global' }],
+    { [PROJECT]: [{ id: 'pr1', name: 'Équipe projet', scope: 'project', project_id: PROJECT }] },
+  ),
 };
-const all = [
-  Permissions.eventsCreate,
-  Permissions.inventoryRead,
-  Permissions.membersRead,
-  Permissions.rolesRead,
-];
+// No members.member.read nor authz.role.read: the pickers use the public directories.
+const all = [Permissions.eventsCreate, Permissions.inventoryRead];
 
 describe('EventCreatePage', () => {
   it('validates then creates a private event with invitees, items and recurrence', async () => {
@@ -104,17 +92,17 @@ describe('EventCreatePage', () => {
     });
   }, 20_000);
 
-  it('hides pickers without permissions and shows server field errors', async () => {
+  it('shows invitee pickers to any creator and server field errors', async () => {
     mockApi({
       ...base,
       'POST /v1/events': problem(422, 'validation_failed', { fields: { starts_at: 'datetime' } }),
     });
     renderApp(<EventCreatePage />, { permissions: [Permissions.eventsCreate], lang: 'en' });
     expect(screen.queryByLabelText('Search an item')).not.toBeInTheDocument();
-    expect(screen.getByText('You cannot search members.')).toBeInTheDocument();
-    expect(screen.getByText('You cannot view the role list.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Search a member')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Bureau')).toBeInTheDocument();
     await userEvent.click(screen.getByLabelText(/^Public/));
-    expect(screen.queryByText('You cannot search members.')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Search a member')).not.toBeInTheDocument();
     await userEvent.click(screen.getByLabelText('All day'));
     await userEvent.type(screen.getByLabelText(/^Title/), 'Portes ouvertes');
     fireEvent.change(screen.getByLabelText(/^Start/), { target: { value: '2026-10-10' } });

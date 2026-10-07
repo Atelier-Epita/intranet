@@ -25,6 +25,9 @@ export interface Role {
   updated_at?: string;
 }
 
+/** Public card of a role (directory): no grants. */
+export type RoleEntry = Pick<Role, 'id' | 'name' | 'scope' | 'project_id'>;
+
 export interface RoleInput {
   name: string;
   description?: string;

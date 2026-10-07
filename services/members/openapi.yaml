@@ -50,6 +50,31 @@ paths:
         '201': {$ref: '#/components/responses/Created'}
         '202': {$ref: '#/components/responses/Created'}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/members/directory:
+    get:
+      operationId: listDirectory
+      summary: Public cards of active members (pickers, invitee names), ascending ID
+      description: |
+        Readable by any authenticated user without any grant; API keys and services need `members.member.read`
+        and only see members in their read scope. Returns only `id`, `display_name` and `avatar_key` of
+        non-deleted, non-erased members (no e-mail, no private field). Not audited (non-sensitive read).
+      parameters:
+        - {name: q, in: query, description: Same prefix search as listMembers, schema: {type: string, maxLength: 128}}
+        - {name: ids, in: query, description: Comma-separated member IDs to resolve (max 100), schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50, default: 25}, description: Values above 50 are capped}
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of directory entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/DirectoryEntry'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/members/me:
     get:
       operationId: getMe
@@ -649,6 +674,13 @@ components:
             personal_email: {type: string}
             phone: {type: string}
             birth_date: {type: string, format: date}
+    DirectoryEntry:
+      type: object
+      required: [id, display_name]
+      properties:
+        id: {type: string}
+        display_name: {type: string, description: Display name, or first and last name when unset}
+        avatar_key: {type: string}
     Provisioning:
       type: object
       properties:
