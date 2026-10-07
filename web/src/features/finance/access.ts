@@ -99,3 +99,8 @@ export const FINANCE_SECTIONS: readonly FinanceSection[] = [
 export function visibleFinanceSections(can: Can): FinanceSection[] {
   return FINANCE_SECTIONS.filter((s) => s.visible(can));
 }
+
+/** Project treasury tab: quotes, invoices or purchases readable by the caller. */
+export function canSeeTreasury(can: Can): boolean {
+  return [P.quoteRead, P.invoiceRead, P.purchaseRead, P.purchaseRequest].some((p) => can(p));
+}

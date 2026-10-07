@@ -1544,6 +1544,7 @@
       "needs": "Needs",
       "products": "Products",
       "costs": "Costs",
+      "treasury": "Treasury",
       "files": "Files",
       "events": "Events",
       "inventory": "Inventory",

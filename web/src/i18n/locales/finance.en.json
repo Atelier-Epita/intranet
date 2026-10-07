@@ -365,5 +365,109 @@
     "editWarning": "Editing a submitted claim moves it back to draft: you will have to submit it again.",
     "deleteConfirm": "Delete this expense claim?",
     "noSelfApproval": "You cannot approve your own expense claim."
+  },
+  "accounting": {
+    "fiscalYear": "Fiscal year (starting year)",
+    "journal": "Journal",
+    "journals": {
+      "VE": "Sales",
+      "AC": "Purchases",
+      "BQ": "Bank",
+      "OD": "Miscellaneous"
+    },
+    "empty": "No entries.",
+    "account": "Account",
+    "label": "Label",
+    "debit": "Debit",
+    "credit": "Credit",
+    "fec": "Accounting entries file (FEC)",
+    "fecNotice": "The export holds every entry of the site for the fiscal year. Each download is recorded in the audit log.",
+    "fecDownload": "Download the {{year}} FEC"
+  },
+  "settings": {
+    "vat_number": "EU VAT number",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "payment_terms_days": "Default payment terms (days)",
+    "fiscal_year_start_month": "Fiscal year start month (1 to 12)",
+    "vat_on_debits": "VAT on debits",
+    "late_penalty": "Late payment penalties text",
+    "accounts": "Chart of accounts (accounts used)",
+    "accountKeys": {
+      "customers": "Customers",
+      "suppliers": "Suppliers",
+      "members": "Members (expense claims)",
+      "bank": "Bank",
+      "sales": "Sales",
+      "purchases": "Purchases",
+      "bank_fees": "Bank fees",
+      "vat_collected": "Output VAT",
+      "vat_deductible": "Input VAT"
+    },
+    "journals": "Journal codes",
+    "journalKeys": {
+      "sales": "Sales",
+      "purchases": "Purchases",
+      "bank": "Bank",
+      "misc": "Miscellaneous"
+    }
+  },
+  "bank": {
+    "newConnection": "Connect a bank",
+    "connect": "Connect",
+    "connections": "Bank connections",
+    "accounts": "Accounts",
+    "transactions": "Transactions",
+    "noConnection": "No bank connection.",
+    "noAccount": "No accounts.",
+    "fields": {
+      "provider": "Data provider",
+      "name": "Connection name",
+      "token": "Wise API token (read-only)",
+      "institution": "Bank (e.g. LCL)",
+      "country": "Bank country (ISO code)"
+    },
+    "providers": {
+      "mock": "Mock (development)",
+      "wise": "Wise",
+      "enablebanking": "Enable Banking (LCL…)"
+    },
+    "providerHelp": {
+      "mock": "Without a bank the connection is active at once; with a bank the consent flow is simulated.",
+      "enablebanking": "You will be redirected to your bank to give your consent (read-only access)."
+    },
+    "tokenHint": "The token is encrypted and will never be shown again.",
+    "consentExpiring": "The bank consent expires on {{date}}: remember to reconnect the bank.",
+    "consentExpired": "The bank consent expired: delete and create the connection again.",
+    "connectionError": "The bank rejected the credentials of this connection.",
+    "lastSync": "Last synchronisation: {{date}}",
+    "neverSynced": "Never synchronised",
+    "syncErrors": {
+      "consent": "consent refused",
+      "credentials": "credentials refused",
+      "unavailable": "bank unavailable"
+    },
+    "sync": "Synchronise",
+    "syncing": "Synchronising…",
+    "synced_one": "{{accounts}} account(s) up to date, {{count}} new transaction.",
+    "synced_other": "{{accounts}} account(s) up to date, {{count}} new transactions.",
+    "resumeConsent": "Resume consent",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Disconnect “{{name}}”? Credentials are destroyed; accounts and transactions are kept.",
+    "consentOk": "The bank is connected.",
+    "consentFailed": "The bank connection failed.",
+    "completing": "Completing the bank connection…",
+    "account": "Account",
+    "iban": "IBAN",
+    "ibanMasked": "Masked IBAN ending with {{iban}}",
+    "balance": "Balance",
+    "lastSyncCol": "Synchronised",
+    "disconnected": "Disconnected",
+    "from": "From",
+    "to": "To",
+    "credit": "Credits",
+    "debit": "Debits",
+    "counterparty": "Counterparty",
+    "remittance": "Remittance"
   }
 }

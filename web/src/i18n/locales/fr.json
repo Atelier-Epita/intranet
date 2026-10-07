@@ -1553,6 +1553,7 @@
       "needs": "Besoins",
       "products": "Produits",
       "costs": "Coûts",
+      "treasury": "Trésorerie",
       "files": "Fichiers",
       "events": "Événements",
       "inventory": "Inventaire",

@@ -365,5 +365,109 @@
     "editWarning": "Modifier une note soumise la repasse en brouillon : il faudra la soumettre à nouveau.",
     "deleteConfirm": "Supprimer cette note de frais ?",
     "noSelfApproval": "Vous ne pouvez pas approuver votre propre note de frais."
+  },
+  "accounting": {
+    "fiscalYear": "Exercice (année de début)",
+    "journal": "Journal",
+    "journals": {
+      "VE": "Ventes",
+      "AC": "Achats",
+      "BQ": "Banque",
+      "OD": "Opérations diverses"
+    },
+    "empty": "Aucune écriture.",
+    "account": "Compte",
+    "label": "Libellé",
+    "debit": "Débit",
+    "credit": "Crédit",
+    "fec": "Fichier des écritures comptables (FEC)",
+    "fecNotice": "L'export contient toutes les écritures du site pour l'exercice. Chaque téléchargement est tracé dans le journal d'audit.",
+    "fecDownload": "Télécharger le FEC {{year}}"
+  },
+  "settings": {
+    "vat_number": "N° de TVA intracommunautaire",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "payment_terms_days": "Délai de paiement par défaut (jours)",
+    "fiscal_year_start_month": "Mois de début d'exercice (1 à 12)",
+    "vat_on_debits": "TVA sur les débits",
+    "late_penalty": "Mention des pénalités de retard",
+    "accounts": "Plan comptable (comptes utilisés)",
+    "accountKeys": {
+      "customers": "Clients",
+      "suppliers": "Fournisseurs",
+      "members": "Membres (notes de frais)",
+      "bank": "Banque",
+      "sales": "Ventes",
+      "purchases": "Achats",
+      "bank_fees": "Frais bancaires",
+      "vat_collected": "TVA collectée",
+      "vat_deductible": "TVA déductible"
+    },
+    "journals": "Codes des journaux",
+    "journalKeys": {
+      "sales": "Ventes",
+      "purchases": "Achats",
+      "bank": "Banque",
+      "misc": "Opérations diverses"
+    }
+  },
+  "bank": {
+    "newConnection": "Connecter une banque",
+    "connect": "Connecter",
+    "connections": "Connexions bancaires",
+    "accounts": "Comptes",
+    "transactions": "Transactions",
+    "noConnection": "Aucune connexion bancaire.",
+    "noAccount": "Aucun compte.",
+    "fields": {
+      "provider": "Fournisseur de données",
+      "name": "Nom de la connexion",
+      "token": "Jeton d'API Wise (lecture seule)",
+      "institution": "Banque (ex. LCL)",
+      "country": "Pays de la banque (code ISO)"
+    },
+    "providers": {
+      "mock": "Simulation (développement)",
+      "wise": "Wise",
+      "enablebanking": "Enable Banking (LCL…)"
+    },
+    "providerHelp": {
+      "mock": "Sans banque, la connexion est active immédiatement ; avec une banque, le parcours de consentement est simulé.",
+      "enablebanking": "Vous allez être redirigé vers votre banque pour donner votre consentement (accès en lecture seule)."
+    },
+    "tokenHint": "Le jeton est chiffré et ne sera plus jamais affiché.",
+    "consentExpiring": "Le consentement bancaire expire le {{date}} : pensez à reconnecter la banque.",
+    "consentExpired": "Le consentement bancaire a expiré : supprimez puis recréez la connexion.",
+    "connectionError": "La banque a refusé les identifiants de cette connexion.",
+    "lastSync": "Dernière synchronisation : {{date}}",
+    "neverSynced": "Jamais synchronisée",
+    "syncErrors": {
+      "consent": "consentement refusé",
+      "credentials": "identifiants refusés",
+      "unavailable": "banque indisponible"
+    },
+    "sync": "Synchroniser",
+    "syncing": "Synchronisation…",
+    "synced_one": "{{accounts}} compte(s) à jour, {{count}} nouvelle transaction.",
+    "synced_other": "{{accounts}} compte(s) à jour, {{count}} nouvelles transactions.",
+    "resumeConsent": "Reprendre le consentement",
+    "disconnect": "Déconnecter",
+    "disconnectConfirm": "Déconnecter « {{name}} » ? Les identifiants sont détruits ; comptes et transactions sont conservés.",
+    "consentOk": "La banque est connectée.",
+    "consentFailed": "La connexion bancaire a échoué.",
+    "completing": "Finalisation de la connexion bancaire…",
+    "account": "Compte",
+    "iban": "IBAN",
+    "ibanMasked": "IBAN masqué, se terminant par {{iban}}",
+    "balance": "Solde",
+    "lastSyncCol": "Synchronisé",
+    "disconnected": "Déconnecté",
+    "from": "Du",
+    "to": "Au",
+    "credit": "Crédits",
+    "debit": "Débits",
+    "counterparty": "Contrepartie",
+    "remittance": "Libellé"
   }
 }

@@ -37,7 +37,9 @@ import { Route as AppEvenementsEventIdRouteImport } from './routes/app/evenement
 import { Route as AppEvenementsNouveauRouteImport } from './routes/app/evenements/nouveau'
 import { Route as AppFinancesIndexRouteImport } from './routes/app/finances/index'
 import { Route as AppFinancesBudgetsRouteImport } from './routes/app/finances/budgets'
+import { Route as AppFinancesComptabiliteRouteImport } from './routes/app/finances/comptabilite'
 import { Route as AppFinancesPaiementsRouteImport } from './routes/app/finances/paiements'
+import { Route as AppFinancesParametresRouteImport } from './routes/app/finances/parametres'
 import { Route as AppInventaireIndexRouteImport } from './routes/app/inventaire/index'
 import { Route as AppInventaireItemIdRouteImport } from './routes/app/inventaire/$itemId'
 import { Route as AppInventaireLieuxRouteImport } from './routes/app/inventaire/lieux'
@@ -49,6 +51,7 @@ import { Route as AppProjetsIndexRouteImport } from './routes/app/projets/index'
 import { Route as AppProjetsProjectIdRouteImport } from './routes/app/projets/$projectId'
 import { Route as AppProjetsNouveauRouteImport } from './routes/app/projets/nouveau'
 import { Route as AppQCodeRouteImport } from './routes/app/q.$code'
+import { Route as FinanceBankCallbackRouteImport } from './routes/finance/bank/callback'
 import { Route as AppAdministrationRolesIndexRouteImport } from './routes/app/administration/roles/index'
 import { Route as AppAdministrationRolesRoleIdRouteImport } from './routes/app/administration/roles/$roleId'
 import { Route as AppEmpruntsPersonnesIndexRouteImport } from './routes/app/emprunts/personnes/index'
@@ -57,6 +60,8 @@ import { Route as AppEvenementsEventIdModifierRouteImport } from './routes/app/e
 import { Route as AppFinancesAchatsIndexRouteImport } from './routes/app/finances/achats/index'
 import { Route as AppFinancesAchatsPurchaseIdRouteImport } from './routes/app/finances/achats/$purchaseId'
 import { Route as AppFinancesAchatsNouveauRouteImport } from './routes/app/finances/achats/nouveau'
+import { Route as AppFinancesBanqueIndexRouteImport } from './routes/app/finances/banque/index'
+import { Route as AppFinancesBanqueRetourRouteImport } from './routes/app/finances/banque/retour'
 import { Route as AppFinancesClientsIndexRouteImport } from './routes/app/finances/clients/index'
 import { Route as AppFinancesClientsPartyIdRouteImport } from './routes/app/finances/clients/$partyId'
 import { Route as AppFinancesClientsNouveauRouteImport } from './routes/app/finances/clients/nouveau'
@@ -220,9 +225,19 @@ const AppFinancesBudgetsRoute = AppFinancesBudgetsRouteImport.update({
   path: '/budgets',
   getParentRoute: () => AppFinancesRoute,
 } as any)
+const AppFinancesComptabiliteRoute = AppFinancesComptabiliteRouteImport.update({
+  id: '/comptabilite',
+  path: '/comptabilite',
+  getParentRoute: () => AppFinancesRoute,
+} as any)
 const AppFinancesPaiementsRoute = AppFinancesPaiementsRouteImport.update({
   id: '/paiements',
   path: '/paiements',
+  getParentRoute: () => AppFinancesRoute,
+} as any)
+const AppFinancesParametresRoute = AppFinancesParametresRouteImport.update({
+  id: '/parametres',
+  path: '/parametres',
   getParentRoute: () => AppFinancesRoute,
 } as any)
 const AppInventaireIndexRoute = AppInventaireIndexRouteImport.update({
@@ -280,6 +295,11 @@ const AppQCodeRoute = AppQCodeRouteImport.update({
   path: '/q/$code',
   getParentRoute: () => AppRoute,
 } as any)
+const FinanceBankCallbackRoute = FinanceBankCallbackRouteImport.update({
+  id: '/finance/bank/callback',
+  path: '/finance/bank/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAdministrationRolesIndexRoute =
   AppAdministrationRolesIndexRouteImport.update({
     id: '/roles/',
@@ -327,6 +347,16 @@ const AppFinancesAchatsNouveauRoute =
     path: '/achats/nouveau',
     getParentRoute: () => AppFinancesRoute,
   } as any)
+const AppFinancesBanqueIndexRoute = AppFinancesBanqueIndexRouteImport.update({
+  id: '/banque/',
+  path: '/banque/',
+  getParentRoute: () => AppFinancesRoute,
+} as any)
+const AppFinancesBanqueRetourRoute = AppFinancesBanqueRetourRouteImport.update({
+  id: '/banque/retour',
+  path: '/banque/retour',
+  getParentRoute: () => AppFinancesRoute,
+} as any)
 const AppFinancesClientsIndexRoute = AppFinancesClientsIndexRouteImport.update({
   id: '/clients/',
   path: '/clients/',
@@ -450,7 +480,9 @@ export interface FileRoutesByFullPath {
   '/app/evenements/$eventId': typeof AppEvenementsEventIdRoute
   '/app/evenements/nouveau': typeof AppEvenementsNouveauRoute
   '/app/finances/budgets': typeof AppFinancesBudgetsRoute
+  '/app/finances/comptabilite': typeof AppFinancesComptabiliteRoute
   '/app/finances/paiements': typeof AppFinancesPaiementsRoute
+  '/app/finances/parametres': typeof AppFinancesParametresRoute
   '/app/inventaire/$itemId': typeof AppInventaireItemIdRoute
   '/app/inventaire/lieux': typeof AppInventaireLieuxRoute
   '/app/inventaire/nouveau': typeof AppInventaireNouveauRoute
@@ -459,6 +491,7 @@ export interface FileRoutesByFullPath {
   '/app/projets/$projectId': typeof AppProjetsProjectIdRoute
   '/app/projets/nouveau': typeof AppProjetsNouveauRoute
   '/app/q/$code': typeof AppQCodeRoute
+  '/finance/bank/callback': typeof FinanceBankCallbackRoute
   '/app/administration/': typeof AppAdministrationIndexRoute
   '/app/emprunts/': typeof AppEmpruntsIndexRoute
   '/app/evenements/': typeof AppEvenementsIndexRoute
@@ -471,6 +504,7 @@ export interface FileRoutesByFullPath {
   '/app/evenements/$eventId/modifier': typeof AppEvenementsEventIdModifierRoute
   '/app/finances/achats/$purchaseId': typeof AppFinancesAchatsPurchaseIdRoute
   '/app/finances/achats/nouveau': typeof AppFinancesAchatsNouveauRoute
+  '/app/finances/banque/retour': typeof AppFinancesBanqueRetourRoute
   '/app/finances/clients/$partyId': typeof AppFinancesClientsPartyIdRoute
   '/app/finances/clients/nouveau': typeof AppFinancesClientsNouveauRoute
   '/app/finances/devis/$quoteId': typeof AppFinancesDevisQuoteIdRoute
@@ -486,6 +520,7 @@ export interface FileRoutesByFullPath {
   '/app/administration/roles/': typeof AppAdministrationRolesIndexRoute
   '/app/emprunts/personnes/': typeof AppEmpruntsPersonnesIndexRoute
   '/app/finances/achats/': typeof AppFinancesAchatsIndexRoute
+  '/app/finances/banque/': typeof AppFinancesBanqueIndexRoute
   '/app/finances/clients/': typeof AppFinancesClientsIndexRoute
   '/app/finances/devis/': typeof AppFinancesDevisIndexRoute
   '/app/finances/factures/': typeof AppFinancesFacturesIndexRoute
@@ -513,7 +548,9 @@ export interface FileRoutesByTo {
   '/app/evenements/$eventId': typeof AppEvenementsEventIdRoute
   '/app/evenements/nouveau': typeof AppEvenementsNouveauRoute
   '/app/finances/budgets': typeof AppFinancesBudgetsRoute
+  '/app/finances/comptabilite': typeof AppFinancesComptabiliteRoute
   '/app/finances/paiements': typeof AppFinancesPaiementsRoute
+  '/app/finances/parametres': typeof AppFinancesParametresRoute
   '/app/inventaire/$itemId': typeof AppInventaireItemIdRoute
   '/app/inventaire/lieux': typeof AppInventaireLieuxRoute
   '/app/inventaire/nouveau': typeof AppInventaireNouveauRoute
@@ -522,6 +559,7 @@ export interface FileRoutesByTo {
   '/app/projets/$projectId': typeof AppProjetsProjectIdRoute
   '/app/projets/nouveau': typeof AppProjetsNouveauRoute
   '/app/q/$code': typeof AppQCodeRoute
+  '/finance/bank/callback': typeof FinanceBankCallbackRoute
   '/app/administration': typeof AppAdministrationIndexRoute
   '/app/emprunts': typeof AppEmpruntsIndexRoute
   '/app/evenements': typeof AppEvenementsIndexRoute
@@ -534,6 +572,7 @@ export interface FileRoutesByTo {
   '/app/evenements/$eventId/modifier': typeof AppEvenementsEventIdModifierRoute
   '/app/finances/achats/$purchaseId': typeof AppFinancesAchatsPurchaseIdRoute
   '/app/finances/achats/nouveau': typeof AppFinancesAchatsNouveauRoute
+  '/app/finances/banque/retour': typeof AppFinancesBanqueRetourRoute
   '/app/finances/clients/$partyId': typeof AppFinancesClientsPartyIdRoute
   '/app/finances/clients/nouveau': typeof AppFinancesClientsNouveauRoute
   '/app/finances/devis/$quoteId': typeof AppFinancesDevisQuoteIdRoute
@@ -549,6 +588,7 @@ export interface FileRoutesByTo {
   '/app/administration/roles': typeof AppAdministrationRolesIndexRoute
   '/app/emprunts/personnes': typeof AppEmpruntsPersonnesIndexRoute
   '/app/finances/achats': typeof AppFinancesAchatsIndexRoute
+  '/app/finances/banque': typeof AppFinancesBanqueIndexRoute
   '/app/finances/clients': typeof AppFinancesClientsIndexRoute
   '/app/finances/devis': typeof AppFinancesDevisIndexRoute
   '/app/finances/factures': typeof AppFinancesFacturesIndexRoute
@@ -581,7 +621,9 @@ export interface FileRoutesById {
   '/app/evenements/$eventId': typeof AppEvenementsEventIdRoute
   '/app/evenements/nouveau': typeof AppEvenementsNouveauRoute
   '/app/finances/budgets': typeof AppFinancesBudgetsRoute
+  '/app/finances/comptabilite': typeof AppFinancesComptabiliteRoute
   '/app/finances/paiements': typeof AppFinancesPaiementsRoute
+  '/app/finances/parametres': typeof AppFinancesParametresRoute
   '/app/inventaire/$itemId': typeof AppInventaireItemIdRoute
   '/app/inventaire/lieux': typeof AppInventaireLieuxRoute
   '/app/inventaire/nouveau': typeof AppInventaireNouveauRoute
@@ -590,6 +632,7 @@ export interface FileRoutesById {
   '/app/projets/$projectId': typeof AppProjetsProjectIdRoute
   '/app/projets/nouveau': typeof AppProjetsNouveauRoute
   '/app/q/$code': typeof AppQCodeRoute
+  '/finance/bank/callback': typeof FinanceBankCallbackRoute
   '/app/administration/': typeof AppAdministrationIndexRoute
   '/app/emprunts/': typeof AppEmpruntsIndexRoute
   '/app/evenements/': typeof AppEvenementsIndexRoute
@@ -602,6 +645,7 @@ export interface FileRoutesById {
   '/app/evenements/$eventId_/modifier': typeof AppEvenementsEventIdModifierRoute
   '/app/finances/achats/$purchaseId': typeof AppFinancesAchatsPurchaseIdRoute
   '/app/finances/achats/nouveau': typeof AppFinancesAchatsNouveauRoute
+  '/app/finances/banque/retour': typeof AppFinancesBanqueRetourRoute
   '/app/finances/clients/$partyId': typeof AppFinancesClientsPartyIdRoute
   '/app/finances/clients/nouveau': typeof AppFinancesClientsNouveauRoute
   '/app/finances/devis/$quoteId': typeof AppFinancesDevisQuoteIdRoute
@@ -617,6 +661,7 @@ export interface FileRoutesById {
   '/app/administration/roles/': typeof AppAdministrationRolesIndexRoute
   '/app/emprunts/personnes/': typeof AppEmpruntsPersonnesIndexRoute
   '/app/finances/achats/': typeof AppFinancesAchatsIndexRoute
+  '/app/finances/banque/': typeof AppFinancesBanqueIndexRoute
   '/app/finances/clients/': typeof AppFinancesClientsIndexRoute
   '/app/finances/devis/': typeof AppFinancesDevisIndexRoute
   '/app/finances/factures/': typeof AppFinancesFacturesIndexRoute
@@ -649,7 +694,9 @@ export interface FileRouteTypes {
     | '/app/evenements/$eventId'
     | '/app/evenements/nouveau'
     | '/app/finances/budgets'
+    | '/app/finances/comptabilite'
     | '/app/finances/paiements'
+    | '/app/finances/parametres'
     | '/app/inventaire/$itemId'
     | '/app/inventaire/lieux'
     | '/app/inventaire/nouveau'
@@ -658,6 +705,7 @@ export interface FileRouteTypes {
     | '/app/projets/$projectId'
     | '/app/projets/nouveau'
     | '/app/q/$code'
+    | '/finance/bank/callback'
     | '/app/administration/'
     | '/app/emprunts/'
     | '/app/evenements/'
@@ -670,6 +718,7 @@ export interface FileRouteTypes {
     | '/app/evenements/$eventId/modifier'
     | '/app/finances/achats/$purchaseId'
     | '/app/finances/achats/nouveau'
+    | '/app/finances/banque/retour'
     | '/app/finances/clients/$partyId'
     | '/app/finances/clients/nouveau'
     | '/app/finances/devis/$quoteId'
@@ -685,6 +734,7 @@ export interface FileRouteTypes {
     | '/app/administration/roles/'
     | '/app/emprunts/personnes/'
     | '/app/finances/achats/'
+    | '/app/finances/banque/'
     | '/app/finances/clients/'
     | '/app/finances/devis/'
     | '/app/finances/factures/'
@@ -712,7 +762,9 @@ export interface FileRouteTypes {
     | '/app/evenements/$eventId'
     | '/app/evenements/nouveau'
     | '/app/finances/budgets'
+    | '/app/finances/comptabilite'
     | '/app/finances/paiements'
+    | '/app/finances/parametres'
     | '/app/inventaire/$itemId'
     | '/app/inventaire/lieux'
     | '/app/inventaire/nouveau'
@@ -721,6 +773,7 @@ export interface FileRouteTypes {
     | '/app/projets/$projectId'
     | '/app/projets/nouveau'
     | '/app/q/$code'
+    | '/finance/bank/callback'
     | '/app/administration'
     | '/app/emprunts'
     | '/app/evenements'
@@ -733,6 +786,7 @@ export interface FileRouteTypes {
     | '/app/evenements/$eventId/modifier'
     | '/app/finances/achats/$purchaseId'
     | '/app/finances/achats/nouveau'
+    | '/app/finances/banque/retour'
     | '/app/finances/clients/$partyId'
     | '/app/finances/clients/nouveau'
     | '/app/finances/devis/$quoteId'
@@ -748,6 +802,7 @@ export interface FileRouteTypes {
     | '/app/administration/roles'
     | '/app/emprunts/personnes'
     | '/app/finances/achats'
+    | '/app/finances/banque'
     | '/app/finances/clients'
     | '/app/finances/devis'
     | '/app/finances/factures'
@@ -779,7 +834,9 @@ export interface FileRouteTypes {
     | '/app/evenements/$eventId'
     | '/app/evenements/nouveau'
     | '/app/finances/budgets'
+    | '/app/finances/comptabilite'
     | '/app/finances/paiements'
+    | '/app/finances/parametres'
     | '/app/inventaire/$itemId'
     | '/app/inventaire/lieux'
     | '/app/inventaire/nouveau'
@@ -788,6 +845,7 @@ export interface FileRouteTypes {
     | '/app/projets/$projectId'
     | '/app/projets/nouveau'
     | '/app/q/$code'
+    | '/finance/bank/callback'
     | '/app/administration/'
     | '/app/emprunts/'
     | '/app/evenements/'
@@ -800,6 +858,7 @@ export interface FileRouteTypes {
     | '/app/evenements/$eventId_/modifier'
     | '/app/finances/achats/$purchaseId'
     | '/app/finances/achats/nouveau'
+    | '/app/finances/banque/retour'
     | '/app/finances/clients/$partyId'
     | '/app/finances/clients/nouveau'
     | '/app/finances/devis/$quoteId'
@@ -815,6 +874,7 @@ export interface FileRouteTypes {
     | '/app/administration/roles/'
     | '/app/emprunts/personnes/'
     | '/app/finances/achats/'
+    | '/app/finances/banque/'
     | '/app/finances/clients/'
     | '/app/finances/devis/'
     | '/app/finances/factures/'
@@ -826,6 +886,7 @@ export interface RootRouteChildren {
   PublicRoute: typeof PublicRouteWithChildren
   AppRoute: typeof AppRouteWithChildren
   QCodeRoute: typeof QCodeRoute
+  FinanceBankCallbackRoute: typeof FinanceBankCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1026,11 +1087,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFinancesBudgetsRouteImport
       parentRoute: typeof AppFinancesRoute
     }
+    '/app/finances/comptabilite': {
+      id: '/app/finances/comptabilite'
+      path: '/comptabilite'
+      fullPath: '/app/finances/comptabilite'
+      preLoaderRoute: typeof AppFinancesComptabiliteRouteImport
+      parentRoute: typeof AppFinancesRoute
+    }
     '/app/finances/paiements': {
       id: '/app/finances/paiements'
       path: '/paiements'
       fullPath: '/app/finances/paiements'
       preLoaderRoute: typeof AppFinancesPaiementsRouteImport
+      parentRoute: typeof AppFinancesRoute
+    }
+    '/app/finances/parametres': {
+      id: '/app/finances/parametres'
+      path: '/parametres'
+      fullPath: '/app/finances/parametres'
+      preLoaderRoute: typeof AppFinancesParametresRouteImport
       parentRoute: typeof AppFinancesRoute
     }
     '/app/inventaire/': {
@@ -1110,6 +1185,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppQCodeRouteImport
       parentRoute: typeof AppRoute
     }
+    '/finance/bank/callback': {
+      id: '/finance/bank/callback'
+      path: '/finance/bank/callback'
+      fullPath: '/finance/bank/callback'
+      preLoaderRoute: typeof FinanceBankCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/administration/roles/': {
       id: '/app/administration/roles/'
       path: '/roles'
@@ -1164,6 +1246,20 @@ declare module '@tanstack/react-router' {
       path: '/achats/nouveau'
       fullPath: '/app/finances/achats/nouveau'
       preLoaderRoute: typeof AppFinancesAchatsNouveauRouteImport
+      parentRoute: typeof AppFinancesRoute
+    }
+    '/app/finances/banque/': {
+      id: '/app/finances/banque/'
+      path: '/banque'
+      fullPath: '/app/finances/banque/'
+      preLoaderRoute: typeof AppFinancesBanqueIndexRouteImport
+      parentRoute: typeof AppFinancesRoute
+    }
+    '/app/finances/banque/retour': {
+      id: '/app/finances/banque/retour'
+      path: '/banque/retour'
+      fullPath: '/app/finances/banque/retour'
+      preLoaderRoute: typeof AppFinancesBanqueRetourRouteImport
       parentRoute: typeof AppFinancesRoute
     }
     '/app/finances/clients/': {
@@ -1336,10 +1432,13 @@ const AppAdministrationRouteWithChildren =
 
 interface AppFinancesRouteChildren {
   AppFinancesBudgetsRoute: typeof AppFinancesBudgetsRoute
+  AppFinancesComptabiliteRoute: typeof AppFinancesComptabiliteRoute
   AppFinancesPaiementsRoute: typeof AppFinancesPaiementsRoute
+  AppFinancesParametresRoute: typeof AppFinancesParametresRoute
   AppFinancesIndexRoute: typeof AppFinancesIndexRoute
   AppFinancesAchatsPurchaseIdRoute: typeof AppFinancesAchatsPurchaseIdRoute
   AppFinancesAchatsNouveauRoute: typeof AppFinancesAchatsNouveauRoute
+  AppFinancesBanqueRetourRoute: typeof AppFinancesBanqueRetourRoute
   AppFinancesClientsPartyIdRoute: typeof AppFinancesClientsPartyIdRoute
   AppFinancesClientsNouveauRoute: typeof AppFinancesClientsNouveauRoute
   AppFinancesDevisQuoteIdRoute: typeof AppFinancesDevisQuoteIdRoute
@@ -1351,6 +1450,7 @@ interface AppFinancesRouteChildren {
   AppFinancesNotesDeFraisExpenseIdRoute: typeof AppFinancesNotesDeFraisExpenseIdRoute
   AppFinancesNotesDeFraisNouvelleRoute: typeof AppFinancesNotesDeFraisNouvelleRoute
   AppFinancesAchatsIndexRoute: typeof AppFinancesAchatsIndexRoute
+  AppFinancesBanqueIndexRoute: typeof AppFinancesBanqueIndexRoute
   AppFinancesClientsIndexRoute: typeof AppFinancesClientsIndexRoute
   AppFinancesDevisIndexRoute: typeof AppFinancesDevisIndexRoute
   AppFinancesFacturesIndexRoute: typeof AppFinancesFacturesIndexRoute
@@ -1360,10 +1460,13 @@ interface AppFinancesRouteChildren {
 
 const AppFinancesRouteChildren: AppFinancesRouteChildren = {
   AppFinancesBudgetsRoute: AppFinancesBudgetsRoute,
+  AppFinancesComptabiliteRoute: AppFinancesComptabiliteRoute,
   AppFinancesPaiementsRoute: AppFinancesPaiementsRoute,
+  AppFinancesParametresRoute: AppFinancesParametresRoute,
   AppFinancesIndexRoute: AppFinancesIndexRoute,
   AppFinancesAchatsPurchaseIdRoute: AppFinancesAchatsPurchaseIdRoute,
   AppFinancesAchatsNouveauRoute: AppFinancesAchatsNouveauRoute,
+  AppFinancesBanqueRetourRoute: AppFinancesBanqueRetourRoute,
   AppFinancesClientsPartyIdRoute: AppFinancesClientsPartyIdRoute,
   AppFinancesClientsNouveauRoute: AppFinancesClientsNouveauRoute,
   AppFinancesDevisQuoteIdRoute: AppFinancesDevisQuoteIdRoute,
@@ -1375,6 +1478,7 @@ const AppFinancesRouteChildren: AppFinancesRouteChildren = {
   AppFinancesNotesDeFraisExpenseIdRoute: AppFinancesNotesDeFraisExpenseIdRoute,
   AppFinancesNotesDeFraisNouvelleRoute: AppFinancesNotesDeFraisNouvelleRoute,
   AppFinancesAchatsIndexRoute: AppFinancesAchatsIndexRoute,
+  AppFinancesBanqueIndexRoute: AppFinancesBanqueIndexRoute,
   AppFinancesClientsIndexRoute: AppFinancesClientsIndexRoute,
   AppFinancesDevisIndexRoute: AppFinancesDevisIndexRoute,
   AppFinancesFacturesIndexRoute: AppFinancesFacturesIndexRoute,
@@ -1452,6 +1556,7 @@ const rootRouteChildren: RootRouteChildren = {
   PublicRoute: PublicRouteWithChildren,
   AppRoute: AppRouteWithChildren,
   QCodeRoute: QCodeRoute,
+  FinanceBankCallbackRoute: FinanceBankCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
