@@ -47,8 +47,10 @@ and the PDF is untagged (PDF/A-3B, not 3A/3U).
 - **Payments**: `{site, date, method, incoming, amount_cents, fees_cents, allocations[]}`; allocations settle
   invoices (incoming), credit notes (refunds), purchases and expense claims (outgoing). Incoming allocations sum to
   amount + fees (SumUp grouped payouts: gross sales settled, net received, commission in `fees_cents`).
-- **Purchases**: `demande → approuvee | refusee → commandee → recue → facturee → payee` (`annulee` before
-  reception); lines may reference an inventory `item_id`.
+- **Purchases**: `demande → approuvee | refusee → commandee → [partiellement_recue →] recue → facturee → payee`
+  (`annulee` before reception); lines may reference an inventory `item_id`. `POST …/receive` takes an optional
+  `{lines: [{line_id, quantity_milli}]}` (no body: everything remaining); each receipt is numbered
+  (`receipts[].seq`), lines track `received_milli`, and the supplier invoice needs a fully received purchase.
 - **Expense claims**: `brouillon → soumise → approuvee | refusee → remboursee`; editing a submitted claim sends it
   back to draft; receipts are files owned by the claim.
 - **Budgets**: per site (and optionally project) and fiscal year; consumption is computed on read (amounts
@@ -218,10 +220,10 @@ OpenAPI: [API reference](/dev/api/finance) (`services/finance/openapi.yaml`). Li
 | out | `audit.records.v1` | every write, issuance, archiving and FEC export (IDs only) |
 | in | `bank.transaction.v1` | `bank.transaction.imported` (group `finance-bank`) |
 
-`finance.purchase.received` data: `{purchase_id, site_id, project_id?, lines: [{line_id, item_id, quantity,
-quantity_milli, unit_cost_cents}]}` — only lines with an inventory item; `quantity` in item units,
-`unit_cost_cents` = line net / quantity (discount included). [inventory](./inventory.md) adds the stock once per
-line and updates the unit cost.
+`finance.purchase.received` data: `{purchase_id, site_id, project_id?, receipt_seq, lines: [{line_id, item_id,
+quantity, quantity_milli, unit_cost_cents}]}` — one event per receipt, carrying only the quantities of that receipt
+and only lines with an inventory item; `quantity` in item units, `unit_cost_cents` = line net / ordered quantity
+(discount included). [inventory](./inventory.md) adds the stock once per line and receipt and updates the unit cost.
 
 ## Data (MongoDB `finance`)
 

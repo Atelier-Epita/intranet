@@ -7,12 +7,12 @@ import type { Purchase } from '../../api/financeOpsTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { ConfirmAction } from '../../components/ConfirmAction';
-import { formatQuantity } from '../../lib/money';
 import { Permissions } from '../../lib/permissions';
 import { paymentAccess } from './access';
 import { SensitiveHint } from './common';
 import { FileLink } from './FileLink';
 import { PaymentForm } from './PaymentForm';
+import { PurchaseReceiveForm } from './PurchaseReceiveForm';
 import { financeKeys } from './queries';
 import { SupplierInvoiceForm } from './SupplierInvoiceForm';
 
@@ -24,12 +24,13 @@ export function PurchaseActions({
   purchase: Purchase;
   requester: boolean;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { can } = useSession();
   const client = useQueryClient();
   const id = useId();
   const [comment, setComment] = useState('');
   const [paying, setPaying] = useState(false);
+  const [receiving, setReceiving] = useState(false);
   const move = useMutation({
     mutationFn: (action: PurchaseAction) =>
       movePurchase(purchase.id, action, comment.trim() || undefined),
@@ -88,25 +89,13 @@ export function PurchaseActions({
             {t('finance.purchases.order')}
           </button>
         )}
-        {(s === 'approuvee' || s === 'commandee') && actor && (
-          <ConfirmAction
-            label={t('finance.purchases.receive')}
-            message={
-              <>
-                <p>{t('finance.purchases.receiveConfirm')}</p>
-                <ul>
-                  {purchase.lines.map((l, i) => (
-                    <li key={l.id ?? i}>
-                      {formatQuantity(l.quantity, i18n.language)} {l.unit} — {l.description}
-                      {l.item_id && ` (${t('finance.purchases.stocked')})`}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            }
-            onConfirm={() => move.mutateAsync('receive')}
-          />
-        )}
+        {(s === 'approuvee' || s === 'commandee' || s === 'partiellement_recue') &&
+          actor &&
+          !receiving && (
+            <button type="button" className="button" onClick={() => setReceiving(true)}>
+              {t('finance.purchases.receive')}
+            </button>
+          )}
         {(s === 'demande' || s === 'approuvee' || s === 'commandee') && actor && (
           <ConfirmAction
             danger
@@ -117,6 +106,7 @@ export function PurchaseActions({
         )}
       </div>
       {move.isError && <ProblemAlert error={move.error} />}
+      {receiving && <PurchaseReceiveForm purchase={purchase} onDone={() => setReceiving(false)} />}
       {purchase.supplier_invoice_ref && (
         <p>
           {t('finance.purchases.supplierInvoice')} : {purchase.supplier_invoice_ref}{' '}

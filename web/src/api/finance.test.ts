@@ -117,8 +117,12 @@ describe('finance API', () => {
     await ops.updatePurchase('PU1', { site_id: 'paris', title: 't', lines: [] });
     await ops.movePurchase('PU1', 'approve', 'ok');
     expect(api.find('POST /v1/finance/purchases/PU1/approve')[0]?.body).toEqual({ comment: 'ok' });
-    await ops.movePurchase('PU1', 'receive');
+    await ops.receivePurchase('PU1');
     expect(api.find('POST /v1/finance/purchases/PU1/receive')[0]?.body).toBeUndefined();
+    await ops.receivePurchase('PU1', [{ line_id: '1', quantity_milli: 500 }]);
+    expect(api.find('POST /v1/finance/purchases/PU1/receive')[1]?.body).toEqual({
+      lines: [{ line_id: '1', quantity_milli: 500 }],
+    });
     await ops.attachPurchaseInvoice('PU1', { reference: 'R', date: '2026-10-01' });
     await ops.listExpenses({ mine: true });
     expect(api.find('GET /v1/finance/expenses')[0]?.query.get('mine')).toBe('true');

@@ -95,27 +95,26 @@ func (s *Service) Update(ctx context.Context, p Purchase, in Input) (Purchase, e
 // transitions lists the statuses reachable through user actions.
 var transitions = map[string][]string{
 	StatusRequested: {StatusApproved, StatusRefused, StatusCancelled},
-	StatusApproved:  {StatusOrdered, StatusReceived, StatusCancelled},
-	StatusOrdered:   {StatusReceived, StatusCancelled},
-	StatusReceived:  {StatusInvoiced},
+	StatusApproved:  {StatusOrdered, StatusCancelled},
+	StatusOrdered:   {StatusCancelled},
 }
 
 var eventOf = map[string]string{
-	StatusApproved: EventApproved, StatusRefused: EventRefused, StatusOrdered: EventOrdered, StatusReceived: EventReceived,
+	StatusApproved: EventApproved, StatusRefused: EventRefused, StatusOrdered: EventOrdered,
 	StatusInvoiced: EventInvoiced, StatusCancelled: EventCancelled, StatusPaid: EventPaid,
 }
 
 var actionOf = map[string]string{StatusApproved: "approve", StatusRefused: "refuse", StatusOrdered: "order",
-	StatusReceived: "receive", StatusCancelled: "cancel"}
+	StatusCancelled: "cancel"}
 
 // Decision is the body of approve and refuse.
 type Decision struct {
 	Comment string `json:"comment"`
 }
 
-// Move applies a workflow action (approve, refuse, order, receive, cancel).
+// Move applies a workflow action (approve, refuse, order, cancel); see Receive for receipts.
 func (s *Service) Move(ctx context.Context, p Purchase, to string, d Decision) (Purchase, error) {
-	if !slices.Contains(transitions[p.Status], to) || to == StatusInvoiced {
+	if !slices.Contains(transitions[p.Status], to) {
 		return p, problem.Conflict("invalid_transition", "the purchase cannot move from "+p.Status+" to "+to)
 	}
 	now := s.now()
@@ -128,8 +127,6 @@ func (s *Service) Move(ctx context.Context, p Purchase, to string, d Decision) (
 		}
 	case StatusOrdered:
 		p.OrderedAt = &now
-	case StatusReceived:
-		p.ReceivedAt = &now
 	}
 	p.Status = to
 	p.Version++

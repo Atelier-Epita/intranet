@@ -49,7 +49,7 @@ func TestWorkflow(t *testing.T) {
 	if p.Status != purchase.StatusRequested || p.Totals.NetCents != 5397+590 || p.RequestedBy != testenv.Member {
 		t.Fatalf("request %+v", p)
 	}
-	if _, err := e.Purchases.Move(ctx, p, purchase.StatusReceived, purchase.Decision{}); code(err) != "invalid_transition" {
+	if _, err := e.Purchases.Receive(ctx, p, purchase.ReceiveInput{}); code(err) != "invalid_transition" {
 		t.Fatalf("receive before approval: %v", err)
 	}
 	p, err = e.Purchases.Update(testenv.As(testenv.Member), p, purchase.Input{SupplierID: sup.ID, Title: "Filament PLA",
@@ -69,17 +69,34 @@ func TestWorkflow(t *testing.T) {
 	if _, err := e.Purchases.AttachInvoice(ctx, p, purchase.InvoiceInput{Reference: "FAC-1", Date: "2026-10-07"}); code(err) != "invalid_transition" {
 		t.Fatalf("invoice before reception: %v", err)
 	}
-	if p, err = e.Purchases.Move(ctx, p, purchase.StatusReceived, purchase.Decision{}); err != nil {
+	if p, err = e.Purchases.Receive(ctx, p, purchase.ReceiveInput{Lines: []purchase.ReceiveLine{{LineID: "1", QuantityMilli: 1000}}}); err != nil {
 		t.Fatal(err)
 	}
-	evs := e.Published(t, "finance.purchase.v1", purchase.EventReceived)
-	var data purchase.ReceivedData
-	if len(evs) != 1 || json.Unmarshal(evs[0].Data, &data) != nil || len(data.Lines) != 1 {
-		t.Fatalf("received event %+v", evs)
+	if p.Status != purchase.StatusPartiallyReceived || p.Lines[0].ReceivedMilli != 1000 || !p.Committed() || p.ReceivedAt != nil {
+		t.Fatalf("partial %+v", p)
 	}
-	// 3 kg at 19.99 − 10 % = 53.97 net → 17.99 per kg.
-	if l := data.Lines[0]; l.ItemID != item || l.Quantity != 3 || l.QuantityMilli != 3000 || l.UnitCostCents != 1799 || l.LineID != "1" {
-		t.Fatalf("received line %+v", l)
+	if _, err := e.Purchases.AttachInvoice(ctx, p, purchase.InvoiceInput{Reference: "FAC-1", Date: "2026-10-07"}); code(err) != "invalid_transition" {
+		t.Fatalf("invoice before full reception: %v", err)
+	}
+	if p, err = e.Purchases.Receive(ctx, p, purchase.ReceiveInput{}); err != nil || p.Status != purchase.StatusReceived || len(p.Receipts) != 2 {
+		t.Fatalf("rest %v %+v", err, p)
+	}
+	if _, err := e.Purchases.Receive(ctx, p, purchase.ReceiveInput{}); code(err) != "invalid_transition" {
+		t.Fatal("received twice")
+	}
+	evs := e.Published(t, "finance.purchase.v1", purchase.EventReceived)
+	if len(evs) != 2 {
+		t.Fatalf("received events %+v", evs)
+	}
+	// 3 kg at 19.99 − 10 % = 53.97 net → 17.99 per kg; 1 kg then the 2 remaining.
+	for i, want := range []int64{1000, 2000} {
+		var data purchase.ReceivedData
+		if json.Unmarshal(evs[i].Data, &data) != nil || len(data.Lines) != 1 || data.ReceiptSeq != i+1 {
+			t.Fatalf("received event %+v", data)
+		}
+		if l := data.Lines[0]; l.ItemID != item || l.Quantity != float64(want)/1000 || l.QuantityMilli != want || l.UnitCostCents != 1799 || l.LineID != "1" {
+			t.Fatalf("received line %+v", l)
+		}
 	}
 	if _, err := e.Purchases.AttachInvoice(ctx, p, purchase.InvoiceInput{}); problem.From(err).Fields["reference"] == "" {
 		t.Fatal("invoice validation")
@@ -93,6 +110,38 @@ func TestWorkflow(t *testing.T) {
 	}
 	if !p.Committed() || p.Status != purchase.StatusInvoiced || p.SupplierCode != sup.AccountCode {
 		t.Fatalf("invoiced %+v", p)
+	}
+}
+
+func TestReceiveValidation(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testenv.As(testenv.Treasurer)
+	p := request(t, e, "")
+	p, err := e.Purchases.Move(ctx, p, purchase.StatusApproved, purchase.Decision{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := purchase.ReceiveInput{Lines: []purchase.ReceiveLine{{LineID: "9", QuantityMilli: 1}, {LineID: "1", QuantityMilli: 3001},
+		{LineID: "2", QuantityMilli: 1}, {LineID: "2", QuantityMilli: 1}}}
+	f := problem.From(func() error { _, err := e.Purchases.Receive(ctx, p, bad); return err }()).Fields
+	if f["lines[0].line_id"] == "" || f["lines[1].quantity_milli"] == "" || f["lines[3].line_id"] == "" || f["lines[2].line_id"] != "" {
+		t.Fatalf("fields %v", f)
+	}
+	zero := purchase.ReceiveInput{Lines: []purchase.ReceiveLine{{LineID: "1", QuantityMilli: 0}}}
+	if _, err := e.Purchases.Receive(ctx, p, zero); problem.From(err).Fields["lines"] == "" {
+		t.Fatal("empty receipt")
+	}
+	p, err = e.Purchases.Receive(ctx, p, purchase.ReceiveInput{Lines: []purchase.ReceiveLine{{LineID: "2", QuantityMilli: 1000}}})
+	if err != nil || p.Status != purchase.StatusPartiallyReceived {
+		t.Fatal(err)
+	}
+	evs := e.Published(t, "finance.purchase.v1", purchase.EventReceived)
+	var data purchase.ReceivedData
+	if len(evs) != 1 || json.Unmarshal(evs[0].Data, &data) != nil || len(data.Lines) != 0 {
+		t.Fatalf("line without item published %+v", data)
+	}
+	if (purchase.Purchase{}).Received().ReceiptSeq != 0 {
+		t.Fatal("no receipt")
 	}
 }
 

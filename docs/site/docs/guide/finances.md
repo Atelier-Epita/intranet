@@ -113,8 +113,10 @@ pas modifiable une fois enregistré.
    l'inventaire**.
 2. **Approbation** ou **refus** par une personne autorisée (*approvePurchase*, *refusePurchase*, permission
    sensible `finance.purchase.approve`), avec un commentaire.
-3. **Commandée** puis **reçue** (*orderPurchase*, *receivePurchase*) : à la réception, le stock des consommables
-   liés augmente automatiquement dans l'inventaire et leur coût unitaire est mis à jour (moyenne pondérée).
+3. **Commandée** puis **reçue** (*orderPurchase*, *receivePurchase*) : la réception peut être partielle (quantité
+   reçue par ligne) ; l'achat est alors **partiellement reçu** jusqu'à la livraison du reste. À chaque réception, le
+   stock des consommables liés augmente des seules quantités livrées dans l'inventaire et leur coût unitaire est mis
+   à jour (moyenne pondérée). La facture fournisseur s'enregistre une fois tout reçu.
 4. **Facture fournisseur** (*attachPurchaseInvoice*) : référence, date et fichier ; l'écriture d'achat est passée.
 5. **Payée** une fois le paiement enregistré.
 

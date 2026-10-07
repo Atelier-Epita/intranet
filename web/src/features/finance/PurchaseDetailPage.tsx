@@ -19,7 +19,15 @@ import { PurchaseForm, purchaseValues } from './PurchaseForm';
 import { financeKeys } from './queries';
 import { TotalsView } from './TotalsView';
 
-const STEPS: PurchaseStatus[] = ['demande', 'approuvee', 'commandee', 'recue', 'facturee', 'payee'];
+const STEPS: PurchaseStatus[] = [
+  'demande',
+  'approuvee',
+  'commandee',
+  'partiellement_recue',
+  'recue',
+  'facturee',
+  'payee',
+];
 
 /** Steps of the purchase workflow with their dates (refused / cancelled end the flow). */
 export function purchaseTimeline(p: Purchase): { status: PurchaseStatus; at?: string }[] {
@@ -30,7 +38,11 @@ export function purchaseTimeline(p: Purchase): { status: PurchaseStatus; at?: st
     recue: p.received_at,
     facturee: p.supplier_invoice_date,
   };
-  const steps = STEPS.map((status) => ({ status, at: dates[status] }));
+  const partial = p.status === 'partiellement_recue' || (p.receipts?.length ?? 0) > 1;
+  const steps = STEPS.filter((s) => s !== 'partiellement_recue' || partial).map((status) => ({
+    status,
+    at: status === 'partiellement_recue' ? p.receipts?.[0]?.received_at : dates[status],
+  }));
   if (p.status === 'refusee') {
     return [
       { status: 'demande', at: p.created_at },

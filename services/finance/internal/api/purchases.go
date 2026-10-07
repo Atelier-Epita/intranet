@@ -59,7 +59,16 @@ func (h *Handler) registerPurchases(g *gin.RouterGroup) {
 	g.POST("/:id/approve", move(purchase.StatusApproved, h.approver))
 	g.POST("/:id/refuse", move(purchase.StatusRefused, h.approver))
 	g.POST("/:id/order", move(purchase.StatusOrdered, h.requesterOrApprover))
-	g.POST("/:id/receive", move(purchase.StatusReceived, h.requesterOrApprover))
+	g.POST("/:id/receive", func(c *gin.Context) {
+		var in purchase.ReceiveInput
+		if c.Request.ContentLength > 0 && !httpx.BindJSON(c, &in) {
+			return
+		}
+		if p, ok := h.purchase(c, h.requesterOrApprover); ok {
+			p, err := h.Purchases.Receive(c.Request.Context(), p, in)
+			respond(c, http.StatusOK, p, err)
+		}
+	})
 	g.POST("/:id/cancel", move(purchase.StatusCancelled, h.requesterOrApprover))
 	g.POST("/:id/invoice", func(c *gin.Context) {
 		var in purchase.InvoiceInput

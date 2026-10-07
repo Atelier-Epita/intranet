@@ -21,10 +21,12 @@ const (
 	StatusApproved  = "approuvee"
 	StatusRefused   = "refusee"
 	StatusOrdered   = "commandee"
-	StatusReceived  = "recue"
-	StatusInvoiced  = "facturee"
-	StatusPaid      = "payee"
-	StatusCancelled = "annulee"
+	// StatusPartiallyReceived: some lines (or quantities) are still awaited.
+	StatusPartiallyReceived = "partiellement_recue"
+	StatusReceived          = "recue"
+	StatusInvoiced          = "facturee"
+	StatusPaid              = "payee"
+	StatusCancelled         = "annulee"
 )
 
 // Event types published on finance.purchase.v1.
@@ -45,6 +47,8 @@ type Line struct {
 	money.Line `bson:",inline"`
 	ID         string `bson:"id" json:"id"`
 	ItemID     string `bson:"item_id,omitempty" json:"item_id,omitempty"`
+	// ReceivedMilli is the quantity received so far (milli-units).
+	ReceivedMilli int64 `bson:"received_milli" json:"received_milli"`
 }
 
 // Purchase is a purchase request and its follow-up.
@@ -70,6 +74,7 @@ type Purchase struct {
 	SupplierInvoiceRef  string       `bson:"supplier_invoice_ref,omitempty" json:"supplier_invoice_ref,omitempty"`
 	SupplierInvoiceDate string       `bson:"supplier_invoice_date,omitempty" json:"supplier_invoice_date,omitempty"`
 	PaidCents           int64        `bson:"paid_cents" json:"paid_cents"`
+	Receipts            []Receipt    `bson:"receipts,omitempty" json:"receipts,omitempty"`
 	CreatedAt           time.Time    `bson:"created_at" json:"created_at"`
 	UpdatedAt           time.Time    `bson:"updated_at" json:"updated_at"`
 	ApprovedAt          *time.Time   `bson:"approved_at,omitempty" json:"approved_at,omitempty"`
@@ -87,7 +92,7 @@ func (p Purchase) Parents() []arn.ARN { return access.Parents(p.SiteID, p.Projec
 // Committed reports whether p counts in budget consumption (approved and beyond).
 func (p Purchase) Committed() bool {
 	switch p.Status {
-	case StatusApproved, StatusOrdered, StatusReceived, StatusInvoiced, StatusPaid:
+	case StatusApproved, StatusOrdered, StatusPartiallyReceived, StatusReceived, StatusInvoiced, StatusPaid:
 		return true
 	}
 	return false
@@ -154,22 +159,8 @@ type ReceivedData struct {
 	PurchaseID string         `json:"purchase_id"`
 	SiteID     string         `json:"site_id"`
 	ProjectID  string         `json:"project_id,omitempty"`
+	ReceiptSeq int            `json:"receipt_seq"`
 	Lines      []ReceivedLine `json:"lines"`
-}
-
-// Received returns the received event payload: lines with an item, net unit cost (discount
-// included) rounded to the cent.
-func (p Purchase) Received() ReceivedData {
-	d := ReceivedData{PurchaseID: p.ID, SiteID: p.SiteID, ProjectID: p.ProjectID, Lines: []ReceivedLine{}}
-	for _, l := range p.Lines {
-		if l.ItemID == "" {
-			continue
-		}
-		unit := (l.NetCents*1000 + l.Quantity/2) / l.Quantity
-		d.Lines = append(d.Lines, ReceivedLine{LineID: l.ID, ItemID: l.ItemID, Quantity: float64(l.Quantity) / 1000,
-			QuantityMilli: l.Quantity, UnitCostCents: unit})
-	}
-	return d
 }
 
 // Data is the payload of the other finance.purchase events.

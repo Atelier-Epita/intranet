@@ -68,6 +68,7 @@ export const PURCHASE_STATUSES = [
   'approuvee',
   'refusee',
   'commandee',
+  'partiellement_recue',
   'recue',
   'facturee',
   'payee',
@@ -78,6 +79,22 @@ export type PurchaseStatus = (typeof PURCHASE_STATUSES)[number];
 export interface PurchaseLine extends Line {
   id?: string;
   item_id?: string;
+  /** Quantity received so far (milli-units). */
+  received_milli?: number;
+}
+
+/** Quantity received on a purchase line (milli-units). */
+export interface ReceiveLine {
+  line_id: string;
+  quantity_milli: number;
+}
+
+/** One delivery of a purchase. */
+export interface PurchaseReceipt {
+  seq: number;
+  received_by: string;
+  received_at: string;
+  lines: ReceiveLine[];
 }
 
 export interface PurchaseInput {
@@ -103,6 +120,7 @@ export interface Purchase extends PurchaseInput {
   supplier_invoice_ref?: string;
   supplier_invoice_date?: string;
   paid_cents?: number;
+  receipts?: PurchaseReceipt[];
   created_at: string;
   updated_at?: string;
   approved_at?: string;

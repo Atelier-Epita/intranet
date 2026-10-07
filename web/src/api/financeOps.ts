@@ -14,6 +14,7 @@ import type {
   PaymentInput,
   Purchase,
   PurchaseInput,
+  ReceiveLine,
 } from './financeOpsTypes';
 import type { PageParams } from './types';
 
@@ -71,12 +72,18 @@ export function updatePurchase(id: string, input: PurchaseInput): Promise<Purcha
   return request(`${BASE}/purchases/${enc(id)}`, { method: 'PATCH', body: input });
 }
 
-export type PurchaseAction = 'approve' | 'refuse' | 'order' | 'receive' | 'cancel';
+export type PurchaseAction = 'approve' | 'refuse' | 'order' | 'cancel';
 
 /** Workflow action on a purchase; approve / refuse take an optional comment. */
 export function movePurchase(id: string, action: PurchaseAction, comment?: string) {
   const body = action === 'approve' || action === 'refuse' ? { comment } : undefined;
   return request<Purchase>(`${BASE}/purchases/${enc(id)}/${action}`, { method: 'POST', body });
+}
+
+/** Records a delivery; without lines everything still awaited is received. */
+export function receivePurchase(id: string, lines?: ReceiveLine[]): Promise<Purchase> {
+  const body = lines && lines.length > 0 ? { lines } : undefined;
+  return request(`${BASE}/purchases/${enc(id)}/receive`, { method: 'POST', body });
 }
 
 export function attachPurchaseInvoice(

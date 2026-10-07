@@ -69,10 +69,12 @@ Amounts are integer cents (EUR); VAT rates in basis points (2000, 1000, 550, 210
   settling only documents of one project carries that `project_id`), `finance.payment.record` and
   `finance.payment.confirm` (bank transaction matching), both global and sensitive.
 - **Purchases**: request (`finance.purchase.request`, project or site budget, lines with optional inventory
-  item_id) → approval (`finance.purchase.approve`, sensitive) → ordered → received (publishes
-  `finance.purchase.received` `{purchase_id, site_id, project_id?, lines: [{item_id, quantity, unit_cost_cents}]}`
-  consumed by inventory to add consumable stock and update unit cost; lines also carry `line_id`, the idempotency key
-  with the purchase ID, and `quantity_milli`; `quantity` is in item units) → supplier invoice attached (file) → paid.
+  item_id) → approval (`finance.purchase.approve`, sensitive) → ordered → received, possibly in several partial receipts
+  (`partiellement_recue`, optional body `{lines: [{line_id, quantity_milli}]}`); each receipt publishes
+  `finance.purchase.received` `{purchase_id, site_id, project_id?, receipt_seq, lines: [{item_id, quantity, unit_cost_cents}]}`
+  with only the newly received quantities, consumed by inventory to add consumable stock and update unit cost; lines
+  also carry `line_id` and `quantity_milli`; the idempotency key is purchase ID + line ID + receipt sequence
+  (`purchase:<id>:<line>:<seq>`, legacy events without `receipt_seq`: `purchase:<id>:<line>`); `quantity` is in item units) → supplier invoice attached (file) → paid.
 - **Expense claims (notes de frais)**: requester (`finance.expense.submit`) → treasurer approval
   (`finance.expense.approve`) → reimbursed (payment). Receipt photo optional (files service).
 - **Budgets**: per site and per project (`finance.budget.manage`); consumption computed from approved
