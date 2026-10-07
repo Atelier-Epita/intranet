@@ -140,7 +140,8 @@ site and project parents (project roles act on their project documents) or the c
 | Read quotes / invoices | `finance.quote.read` / `finance.invoice.read` on the document (project scoped); otherwise 404; lists use the Lookup scope |
 | Create, edit, delete drafts, convert | `finance.quote.create/update/delete`, `finance.invoice.create/update/delete` (+ `finance.invoice.create` to convert) |
 | Issue, archive | `finance.invoice.issue` (sensitive) |
-| Payments, bank transactions | read `finance.invoice.read`, write `finance.invoice.issue` on `atl:finance:<site>:invoice/*` |
+| Payments | read `finance.payment.read` on the payment (project scoped: a payment whose settled documents all belong to one project carries its `project_id`; lists use the Lookup scope); record `finance.payment.record` (sensitive) on `atl:finance:<site>:payment/*` |
+| Bank transactions | list, read, confirm, ignore `finance.payment.confirm` (sensitive) on `atl:finance:<site>:payment/*` |
 | Purchases | request `finance.purchase.request`; read requester or `finance.purchase.read`; approve, refuse, supplier invoice `finance.purchase.approve` (sensitive); edit, order, receive, cancel requester or approver |
 | Expense claims | create and submit `finance.expense.submit` (requester only edits); read requester or `finance.expense.approve`; approve / refuse `finance.expense.approve` (sensitive), never the requester |
 | Budgets | `finance.budget.manage` (sensitive); project budgets readable with `finance.purchase.read` on the project |

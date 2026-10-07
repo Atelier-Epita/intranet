@@ -64,7 +64,9 @@ Amounts are integer cents (EUR); VAT rates in basis points (2000, 1000, 550, 210
   profile) best effort, archived 10 years (no deletion). E-invoicing platform (PA) adapter: interface + no-op.
 - **Payments**: manual entry or matched from bank transactions (`bank.transaction.v1` from bank-sync):
   automatic suggestion by amount + invoice number in the remittance text, confirmation by a treasurer;
-  SumUp payouts recorded as grouped payments.
+  SumUp payouts recorded as grouped payments. Permissions: `finance.payment.read` (project scoped: a payment
+  settling only documents of one project carries that `project_id`), `finance.payment.record` and
+  `finance.payment.confirm` (bank transaction matching), both global and sensitive.
 - **Purchases**: request (`finance.purchase.request`, project or site budget, lines with optional inventory
   item_id) → approval (`finance.purchase.approve`, sensitive) → ordered → received (publishes
   `finance.purchase.received` `{purchase_id, site_id, project_id?, lines: [{item_id, quantity, unit_cost_cents}]}`

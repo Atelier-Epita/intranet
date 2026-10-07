@@ -10,9 +10,10 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
 )
 
-// registerPayments mounts payments and bank transactions. Payments and bank data are treasury
-// operations: reading needs finance.invoice.read and writing finance.invoice.issue (sensitive)
-// at site level.
+// registerPayments mounts payments and bank transactions. Payments are read with
+// finance.payment.read (project roles see the payments settling only their project documents)
+// and recorded with finance.payment.record; bank transactions are read and matched with
+// finance.payment.confirm. Both write permissions are sensitive and checked at site level.
 func (h *Handler) registerPayments(g *gin.RouterGroup) {
 	g.GET("/payments", h.listPayments)
 	g.POST("/payments", h.recordPayment)
@@ -20,7 +21,7 @@ func (h *Handler) registerPayments(g *gin.RouterGroup) {
 		ctx := c.Request.Context()
 		p, err := h.Payments.Load(ctx, c.Param("id"))
 		if err == nil {
-			err = hidden(h.Authz.Check(ctx, access.InvoiceRead, access.Collection(access.TypeInvoice, p.SiteID)), errPaymentNotFound)
+			err = hidden(h.Authz.Check(ctx, access.PaymentRead, p.ARN(), p.Parents()...), errPaymentNotFound)
 		}
 		respond(c, http.StatusOK, p, err)
 	})
@@ -56,7 +57,7 @@ func (h *Handler) registerPayments(g *gin.RouterGroup) {
 }
 
 func (h *Handler) allowSite(c *gin.Context, perm, site string) bool {
-	if err := h.Authz.Check(c.Request.Context(), perm, access.Collection(access.TypeInvoice, site)); err != nil {
+	if err := h.Authz.Check(c.Request.Context(), perm, access.Collection(access.TypePayment, site)); err != nil {
 		httpx.Fail(c, err)
 		return false
 	}
@@ -69,10 +70,16 @@ func (h *Handler) listPayments(c *gin.Context) {
 		return
 	}
 	site, ok := siteParam(c)
-	if !ok || !h.allowSite(c, access.InvoiceRead, site) {
+	if !ok {
 		return
 	}
-	items, err := h.Payments.List(c.Request.Context(), []string{site}, c.Query("document"), after, p.Limit+1)
+	ctx := c.Request.Context()
+	scope, err := h.Authz.Lookup(ctx, access.PaymentRead)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	items, err := h.Payments.List(ctx, payment.Filter{Scope: scope, Site: site, Document: c.Query("document")}, after, p.Limit+1)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
@@ -82,7 +89,7 @@ func (h *Handler) listPayments(c *gin.Context) {
 
 func (h *Handler) recordPayment(c *gin.Context) {
 	var in payment.Input
-	if !httpx.BindJSON(c, &in) || !h.allowSite(c, access.InvoiceIssue, in.SiteID) {
+	if !httpx.BindJSON(c, &in) || !h.allowSite(c, access.PaymentRecord, in.SiteID) {
 		return
 	}
 	p, err := h.Payments.Record(c.Request.Context(), in)
@@ -95,7 +102,7 @@ func (h *Handler) listTransactions(c *gin.Context) {
 		return
 	}
 	site, ok := siteParam(c)
-	if !ok || !h.allowSite(c, access.InvoiceIssue, site) {
+	if !ok || !h.allowSite(c, access.PaymentConfirm, site) {
 		return
 	}
 	items, err := h.Payments.ListTransactions(c.Request.Context(), []string{site}, c.Query("status"), after, p.Limit+1)
@@ -113,5 +120,5 @@ func (h *Handler) transaction(c *gin.Context) (payment.Transaction, bool) {
 		httpx.Fail(c, err)
 		return tx, false
 	}
-	return tx, h.allowSite(c, access.InvoiceIssue, tx.SiteID)
+	return tx, h.allowSite(c, access.PaymentConfirm, tx.SiteID)
 }

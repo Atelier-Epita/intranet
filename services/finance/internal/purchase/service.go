@@ -246,7 +246,7 @@ func (s *Service) Settle(ctx context.Context, cfg settings.Settings, id, site st
 		return ledger.Settlement{}, store.Effects{}, err
 	}
 	return ledger.Settlement{Account: cfg.Accounts.Suppliers, Aux: ledger.Aux{Code: p.SupplierCode}, Label: p.SupplierInvoiceRef,
-			AmountCents: amountCents},
+			AmountCents: amountCents, Project: p.ProjectID},
 		store.Effects{Events: []store.Event{{Type: EventPaid, Subject: p.ID, Site: p.SiteID, Data: dataOf(p)}}}, nil
 }
 

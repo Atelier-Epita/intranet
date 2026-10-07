@@ -40,5 +40,5 @@ exigent une **validation récente par passkey** (WebAuthn : empreinte, code de l
 
 Permissions sensibles actuelles : `authz.login.read`, `audit.record.read`, `members.member.read_private`,
 `members.member.export`, `members.member.force_delete`, `borrowing.identity.read`, `finance.invoice.issue`,
-`finance.purchase.approve`, `finance.expense.approve`, `finance.budget.manage`, `finance.account.read`,
+`finance.payment.record`, `finance.payment.confirm`, `finance.purchase.approve`, `finance.expense.approve`, `finance.budget.manage`, `finance.account.read`,
 `finance.account.manage`, `finance.export.run`.

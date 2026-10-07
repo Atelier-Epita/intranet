@@ -13,6 +13,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
@@ -45,8 +46,10 @@ type Allocation struct {
 
 // Payment is a recorded payment (immutable).
 type Payment struct {
-	ID                string       `bson:"_id" json:"id"`
-	SiteID            string       `bson:"site_id" json:"site_id"`
+	ID     string `bson:"_id" json:"id"`
+	SiteID string `bson:"site_id" json:"site_id"`
+	// ProjectID is the project shared by every settled document, if any (project read scope).
+	ProjectID         string       `bson:"project_id,omitempty" json:"project_id,omitempty"`
 	Date              string       `bson:"date" json:"date"`
 	Method            string       `bson:"method" json:"method"`
 	Incoming          bool         `bson:"incoming" json:"incoming"`
@@ -61,6 +64,9 @@ type Payment struct {
 
 // ARN returns the identifier of p.
 func (p Payment) ARN() arn.ARN { return access.ARN(access.TypePayment, p.SiteID, p.ID) }
+
+// Parents returns the authz parents of p (its site and, when shared, its project).
+func (p Payment) Parents() []arn.ARN { return access.Parents(p.SiteID, p.ProjectID) }
 
 // Input describes a payment. For an incoming payment the allocations sum to amount + fees
 // (SumUp payouts: gross sales settled, net amount received); outgoing payments have no fees.
@@ -181,6 +187,7 @@ func (s *Service) Record(ctx context.Context, in Input) (Payment, error) {
 			parts = append(parts, part)
 			eff.Add(e)
 		}
+		p.ProjectID = sharedProject(parts)
 		if _, err := s.Store.Payments.InsertOne(ctx, p); err != nil {
 			return eff, err
 		}
@@ -223,18 +230,42 @@ func (s *Service) Load(ctx context.Context, id string) (Payment, error) {
 	return p, nil
 }
 
-// List returns a page of payments of the given sites (nil: all), optionally settling a document.
-func (s *Service) List(ctx context.Context, sites []string, document string, after string, limit int) ([]Payment, error) {
+// Filter narrows a payment list.
+type Filter struct {
+	Scope    authzclient.Scope
+	Site     string
+	Document string
+}
+
+// List returns a page of payments within the read scope, optionally settling a document.
+func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]Payment, error) {
 	d := bson.D{}
-	if sites != nil {
-		d = append(d, bson.E{Key: "site_id", Value: bson.D{{Key: "$in", Value: sites}}})
+	if f.Site != "" {
+		d = append(d, bson.E{Key: "site_id", Value: f.Site})
 	}
-	if document != "" {
-		d = append(d, bson.E{Key: "allocations.id", Value: document})
+	if f.Document != "" {
+		d = append(d, bson.E{Key: "allocations.id", Value: f.Document})
+	}
+	if sc := access.ScopeFilter(f.Scope); sc != nil {
+		d = append(d, sc...)
 	}
 	out, err := store.Page[Payment](ctx, s.Store.Payments, d, after, limit)
 	if err != nil {
 		return nil, unavailable(err)
 	}
 	return out, nil
+}
+
+// sharedProject returns the project common to every settlement, or "" when they differ or one
+// has none.
+func sharedProject(parts []ledger.Settlement) string {
+	if len(parts) == 0 {
+		return ""
+	}
+	for _, p := range parts[1:] {
+		if p.Project != parts[0].Project {
+			return ""
+		}
+	}
+	return parts[0].Project
 }
