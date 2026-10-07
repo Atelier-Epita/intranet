@@ -40,7 +40,9 @@ only published as events until the devices service exists). Training requirement
 - **Maintenance plans**: on one item, every N days and/or every N uses (use count is incremented on each
   checkout), optional assignee. A job opens one task per due plan; completing it resets the counters.
 - **Issues**: reported on an item (title, description, photos), status `ouvert` → `en_cours` → `resolu`. The
-  reporter may edit their own issue (not the assignee).
+  reporter may edit their own issue (not the assignee). Photos are [files](./files.md) owned by the issue ARN
+  `atl:inventory:<site>:issue/<id>` (purpose `issue`): report the issue, upload the photos, then `PATCH` its
+  `photos`.
 - **History**: per-item timeline merged from the event store (edits, moves, status/custody, stock,
   maintenance, issues).
 - **Deletion**: soft delete, purge after `INVENTORY_PURGE_DELAY`; `?force=true` purges immediately and requires
@@ -52,6 +54,12 @@ ARNs: `atl:inventory:<site>:item/<id>`, `…:location/<id>`, `…:maintenance/<i
 `…:stock/<id>` and `…:label/<id>` for stock and label permissions. Parents: `atl:settings:<site>:site/<site>`
 and, for project-owned items, `atl:projects:<site>:project/<id>`. Lists use authz Lookup scopes (sites, projects,
 IDs) as MongoDB filters; an empty scope returns 403.
+
+**Issue photos (files delegate)**: `inventory.issue.read/update` do not exist, so the files service delegates
+issue photo checks to `POST /internal/v1/attachments/authorize` (`{owner, parents, action}`, caller
+`X-Atl-Principal` required; 204 allowed, 403 denied, 404 unknown owner). Read: the reporter or
+`inventory.item.read` on the issue item. Write: the reporter or `inventory.issue.handle`, or
+`inventory.issue.report` while the issue is `ouvert`. `/internal/...` routes are not routed by the gateway.
 
 ## Dependencies
 
@@ -106,6 +114,7 @@ each item separately and answer `200` with one `{id, ok, error}` result per item
 | GET | `/issues/:id` | `inventory.item.read` on the item |
 | PATCH | `/issues/:id` | reporter, or `inventory.issue.handle` |
 | PUT | `/issues/:id/status` | `inventory.issue.handle` |
+| POST | `/internal/v1/attachments/authorize` (internal, not under `/v1/inventory`) | see issue photos above |
 
 | Kind | Name | Notes |
 |---|---|---|

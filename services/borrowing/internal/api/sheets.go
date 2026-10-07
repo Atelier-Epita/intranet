@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"slices"
 
@@ -24,23 +25,29 @@ func own(uid string, sh sheet.Sheet) bool {
 	return uid != "" && (sh.Borrower.MemberID == uid || sh.CreatedBy == uid)
 }
 
-// loadSheet loads :id and authorizes perm on it; its member borrower and its creator always pass.
-// Reads fall back to read_all (elevated).
+// authorizeSheet returns nil when the caller may act on sh with perm; its member borrower and
+// its creator always pass. Reads fall back to read_all (elevated) and approve (approvers).
+func (h *Handler) authorizeSheet(ctx context.Context, sh sheet.Sheet, perm string) error {
+	if own(principal.FromContext(ctx).UserID(), sh) {
+		return nil
+	}
+	err := h.Authz.Check(ctx, perm, sh.ARN(), sh.Parents()...)
+	if err != nil && perm == PermRead {
+		for _, fallback := range []string{PermReadAll, PermApprove} {
+			if h.Authz.Check(ctx, fallback, sh.ARN(), sh.Parents()...) == nil {
+				return nil
+			}
+		}
+	}
+	return err
+}
+
+// loadSheet loads :id and authorizes perm on it (see authorizeSheet).
 func (h *Handler) loadSheet(c *gin.Context, perm string) (sheet.Sheet, bool) {
 	ctx := c.Request.Context()
 	sh, err := h.Sheets.Load(ctx, c.Param("id"))
-	if err != nil {
-		httpx.Fail(c, err)
-		return sh, false
-	}
-	if own(userID(c), sh) {
-		return sh, true
-	}
-	err = h.Authz.Check(ctx, perm, sh.ARN(), sh.Parents()...)
-	if err != nil && perm == PermRead {
-		if h.Authz.Check(ctx, PermReadAll, sh.ARN(), sh.Parents()...) == nil {
-			err = nil
-		}
+	if err == nil {
+		err = h.authorizeSheet(ctx, sh, perm)
 	}
 	if err != nil {
 		httpx.Fail(c, err)

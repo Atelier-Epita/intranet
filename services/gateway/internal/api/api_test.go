@@ -125,7 +125,8 @@ func TestProxyIdentity(t *testing.T) {
 	if w := e.do(http.MethodPost, "/v1/members/x", "{}", map[string]string{"Origin": ""}); w.Code != http.StatusForbidden {
 		t.Fatalf("csrf: %d", w.Code)
 	}
-	for path, want := range map[string]int{"/v1/audit/records": 503, "/healthz": 200, "/other": 404, "/v1/auth/nope": 404, "/v1/members/../audit": 400} {
+	for path, want := range map[string]int{"/v1/audit/records": 503, "/healthz": 200, "/other": 404, "/v1/auth/nope": 404, "/v1/members/../audit": 400,
+		"/internal/v1/attachments/authorize": 404, "/v1/members/../../internal/v1/attachments/authorize": 400} {
 		if w := e.do(http.MethodGet, path, "", nil); w.Code != want {
 			t.Fatalf("%s: %d", path, w.Code)
 		}

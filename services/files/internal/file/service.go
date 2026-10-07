@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"log/slog"
+	"net/http"
 	"regexp"
 	"sync"
 	"time"
@@ -33,11 +34,19 @@ type Checker interface {
 	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
 }
 
+// Delegate asks the service owning a resource whether the caller may read or write its files.
+type Delegate interface {
+	Handles(service string) bool
+	Authorize(ctx context.Context, service, owner string, parents []string, write bool) error
+}
+
 // Service implements the files use cases.
 type Service struct {
-	Store      *store.Store
-	Blobs      Blobs
-	Authz      Checker
+	Store *store.Store
+	Blobs Blobs
+	Authz Checker
+	// Delegate (optional) is asked when the derived permission is denied.
+	Delegate   Delegate
 	Limits     media.Limits
 	MaxBytes   int64
 	URLTTL     time.Duration
@@ -69,13 +78,23 @@ func (s *Service) now() time.Time {
 	return time.Now().UTC()
 }
 
-// authorize checks the permission derived from the owner.
+// authorize checks the permission derived from the owner. When it is denied (403, not on
+// authz errors) and the owner service has a delegate, the delegate decides; its denial keeps
+// the original problem.
 func (s *Service) authorize(ctx context.Context, a Access, write bool) error {
 	perm, err := Permission(a.Owner, write)
-	if err != nil {
+	if err == nil {
+		err = s.Authz.Check(ctx, perm, a.Owner, a.Parents...)
+	}
+	if err == nil || s.Delegate == nil || !s.Delegate.Handles(a.Owner.Service) ||
+		problem.From(err).Status != http.StatusForbidden || !principal.FromContext(ctx).Authenticated() {
 		return err
 	}
-	return s.Authz.Check(ctx, perm, a.Owner, a.Parents...)
+	derr := s.Delegate.Authorize(ctx, a.Owner.Service, a.Owner.String(), a.Strings(), write)
+	if derr != nil && problem.From(derr).Status == http.StatusForbidden {
+		return err
+	}
+	return derr
 }
 
 // Upload validates, converts and stores a file attached to its owner.

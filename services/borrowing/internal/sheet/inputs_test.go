@@ -21,6 +21,11 @@ func TestInputValidate(t *testing.T) {
 	if err := ok.Validate(now); err != nil {
 		t.Fatal(err)
 	}
+	draft := ok
+	draft.ItemIDs = nil
+	if err := draft.Validate(now); err != nil {
+		t.Fatalf("draft without items: %v", err)
+	}
 	ext := ok
 	ext.Borrower = BorrowerInput{Kind: KindExternal, PersonID: idA}
 	if err := ext.Validate(now); err != nil {
@@ -44,13 +49,14 @@ func TestInputValidate(t *testing.T) {
 
 func TestPatchAndOthers(t *testing.T) {
 	now := time.Date(2026, 10, 6, 10, 0, 0, 0, time.UTC)
-	empty, past, long := []string{}, now.Add(-time.Hour), string(make([]rune, 501))
+	dup, past, long := []string{idA, idA}, now.Add(-time.Hour), string(make([]rune, 501))
 	photos := []string{"bad"}
-	f := fields((Patch{ItemIDs: &empty, DueAt: &past, Purpose: &long, CheckoutPhotoIDs: &photos}).Validate(now))
+	f := fields((Patch{ItemIDs: &dup, DueAt: &past, Purpose: &long, CheckoutPhotoIDs: &photos}).Validate(now))
 	if len(f) != 4 {
 		t.Fatalf("patch %v", f)
 	}
-	if (Patch{}).Validate(now) != nil {
+	empty := []string{}
+	if (Patch{}).Validate(now) != nil || (Patch{ItemIDs: &empty}).Validate(now) != nil {
 		t.Fatal("empty patch rejected")
 	}
 	if len(fields((SubmitInput{}).Validate())) != 2 {

@@ -193,6 +193,9 @@ func (s *Service) busy(ctx context.Context, sheetID string, itemIDs []string) (m
 
 // checkItems validates items, returning lines or a problem built by mk.
 func (s *Service) checkItems(ctx context.Context, sheetID, site string, itemIDs []string, mk func(map[string]string) error) ([]Line, error) {
+	if len(itemIDs) == 0 {
+		return []Line{}, nil
+	}
 	lines, fields, err := s.items(ctx, site, itemIDs)
 	if err != nil {
 		return nil, err

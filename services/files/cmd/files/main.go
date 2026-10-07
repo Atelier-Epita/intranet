@@ -22,6 +22,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/files/internal/api"
 	"github.com/Atelier-Epita/intranet/services/files/internal/config"
 	"github.com/Atelier-Epita/intranet/services/files/internal/consumer"
+	"github.com/Atelier-Epita/intranet/services/files/internal/delegate"
 	"github.com/Atelier-Epita/intranet/services/files/internal/file"
 	"github.com/Atelier-Epita/intranet/services/files/internal/media"
 	"github.com/Atelier-Epita/intranet/services/files/internal/storage"
@@ -62,8 +63,9 @@ func run() error {
 	blobs := storage.New(cfg.S3, cfg.Bucket)
 	svc := &file.Service{
 		Store: st, Blobs: blobs, Authz: authzclient.New(cfg.AuthzURL), MaxBytes: cfg.MaxBytes,
-		Limits: media.Limits{MaxDimension: cfg.MaxImageDimension, ThumbDimension: cfg.ThumbDimension, MaxPixels: cfg.MaxPixels},
-		URLTTL: cfg.URLTTL, PurgeDelay: cfg.PurgeDelay, Workers: cfg.ConvertWorkers, Log: log,
+		Delegate: delegate.New(cfg.Delegates, cfg.DelegateTimeout),
+		Limits:   media.Limits{MaxDimension: cfg.MaxImageDimension, ThumbDimension: cfg.ThumbDimension, MaxPixels: cfg.MaxPixels},
+		URLTTL:   cfg.URLTTL, PurgeDelay: cfg.PurgeDelay, Workers: cfg.ConvertWorkers, Log: log,
 	}
 
 	verifier, err := principal.NewVerifier(cfg.PrincipalKey)

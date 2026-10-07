@@ -184,6 +184,7 @@ services:
       MONGO_URI: mongodb://mongo:27017/?directConnection=true
       MONGO_DATABASE: files
       AUTHZ_URL: http://authz:8081
+      FILES_DELEGATES: borrowing=http://borrowing:8087,inventory=http://inventory:8085
       S3_ENDPOINT: http://garage:3900
       S3_PUBLIC_ENDPOINT: http://localhost:3900
       S3_ACCESS_KEY: GK0123456789abcdef01234567

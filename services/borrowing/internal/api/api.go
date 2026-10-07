@@ -68,8 +68,9 @@ func (h *Handler) now() time.Time {
 	return time.Now()
 }
 
-// Register mounts the routes under /v1/borrowing.
+// Register mounts the routes under /v1/borrowing and the internal routes under /internal/v1.
 func (h *Handler) Register(r gin.IRouter) {
+	h.registerInternal(r)
 	g := r.Group("/v1/borrowing", principal.RequireAuth())
 	g.POST("/identity/extract", h.extract)
 

@@ -33,6 +33,27 @@ ARN, ID segments `[A-Za-z0-9._-]{1,128}`. The owner site `atl:settings:<site>:si
 parent; up to 4 extra `parents` are accepted, only that site or a project of the same site
 (`atl:projects:<site>:project/<id>`). Parents are stored with the file and reused for later checks.
 
+### Delegated authorization
+
+Some owners carry business rules authz cannot express (a borrower on their own sheet, the reporter of an
+inventory issue). When the derived check is **denied** (403; authz errors and anonymous callers are never
+delegated) and the owner service has a delegate in `FILES_DELEGATES`, files calls
+`POST <delegate>/internal/v1/attachments/authorize` with `{"owner": "<ARN>", "parents": [...], "action":
+"read" | "write"}` and the caller `X-Atl-Principal` token (timeout `FILES_DELEGATE_TIMEOUT`, no caching):
+
+| Delegate answer | Files answer |
+|---|---|
+| 204 | allowed |
+| 401, 403, 404 | 403 (the original problem) |
+| anything else, timeout | 503 |
+
+| Delegate | Owner | Rules |
+|---|---|---|
+| [borrowing](./borrowing.md) | `atl:borrowing:<site>:sheet/<id>` | read: sheet read rule; write: member borrower / creator while the sheet is not `rendu` or `annule`, else `borrowing.sheet.update` |
+| [inventory](./inventory.md) | `atl:inventory:<site>:issue/<id>` | read: reporter or `inventory.item.read` on the item; write: reporter, `inventory.issue.handle`, or `inventory.issue.report` while `ouvert` |
+
+`/internal/...` routes require a principal token and are never routed by the gateway (it only proxies `/v1/...`).
+
 ## Upload pipeline
 
 1. **Body limits** (in memory, no temporary files): body up to `FILES_MAX_BYTES` + 64 KiB, at most 16 parts,
@@ -84,7 +105,7 @@ stored format (`.webp` for converted images). `size`, `content_type` and `sha256
 
 ## Dependencies
 
-- Services: **authz** (`Check` through `authzclient`).
+- Services: **authz** (`Check` through `authzclient`); delegates from `FILES_DELEGATES` (borrowing, inventory).
 - Infrastructure: MongoDB (replica set, transactions), Kafka, S3 (Garage locally).
 - Libraries: `authzclient`, `httpx`, `kafkax`, `outbox`, `lease`, `mongox`, `s3x` (config only), `audit`,
   `cloudevent`, `catalog`, `arn`, `ids`, `pagination`, `principal`, `problem`, `config`, `logging`, `telemetry`
@@ -96,6 +117,7 @@ stored format (`.webp` for converted images). `size`, `content_type` and `sha256
 |---|---|---|
 | HTTP | `POST/GET /v1/files`, `GET/DELETE /v1/files/{id}`, `GET /v1/files/{id}/url` | [API reference](/dev/api/files); authenticated principals only; list requires `owner` (optional `parents`, max 4), cursor paginated |
 | RPC out | `authz.v1.AuthzService/Check` | permission derived from the owner |
+| HTTP out | `POST <delegate>/internal/v1/attachments/authorize` | delegated authorization (see above) |
 | Kafka out | `files.file.v1` | `files.file.uploaded` (id, owner, site, content type, size, purpose, variant names; no file name), `files.file.deleted` (id, owner, site, purge time); key = file ID, CloudEvents `site` set except for global owners |
 | Kafka out | `audit.records.v1` | `files.file.upload`, `files.file.delete`, `files.file.purge` (resource `atl:files:<site>:file/<id>`, ref `owner`) |
 | Kafka in | `members.member.v1` | `members.member.erased` only, other types ignored (group `files`) |
@@ -142,6 +164,8 @@ and `<variant>` is `original` or `thumb`.
 | `FILES_URL_TTL` | `5m` | Presigned URL lifetime (1 s to 7 days) |
 | `FILES_PURGE_DELAY` | `24h` | Soft delete to purge delay |
 | `FILES_PURGE_INTERVAL` | `15m` | Purge job period |
+| `FILES_DELEGATES` | empty | `service=url,...` delegates of attachment authorization (compose: `borrowing=http://borrowing:8087,inventory=http://inventory:8085`) |
+| `FILES_DELEGATE_TIMEOUT` | `3s` | Delegate call timeout (up to 1 m) |
 
 Plus the common `APP_ENV`, `LOG_LEVEL`, `OTEL_EXPORTER_OTLP_ENDPOINT`
 (see [environment variables](../quick-start.md#environment-variables)).

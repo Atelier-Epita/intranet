@@ -24,7 +24,7 @@ func keyringDown(err error) error { return problem.Unavailable("keyring unavaila
 
 func wrongStatus(code, detail string) error { return problem.Conflict(code, detail) }
 
-// Create stores a draft sheet. Items must be available on the sheet site.
+// Create stores a draft sheet, possibly without items. Items must be available on the sheet site.
 func (s *Service) Create(ctx context.Context, in Input) (Sheet, error) {
 	now := s.now()
 	in.Borrower.DisplayName = strings.TrimSpace(in.Borrower.DisplayName)
@@ -104,7 +104,8 @@ func (s *Service) Update(ctx context.Context, id string, p Patch) (Sheet, error)
 	return sh, s.save(ctx, &sh, expected, "update", eventstore.Change{Type: EventUpdated, Data: UpdatedData{SheetID: sh.ID, Fields: fields}})
 }
 
-// Submit signs a draft and sends it for approval. External borrowers need an ID photo.
+// Submit signs a draft and sends it for approval. The draft needs at least one item and
+// external borrowers an ID photo.
 func (s *Service) Submit(ctx context.Context, id string, in SubmitInput) (Sheet, error) {
 	if err := in.Validate(); err != nil {
 		return Sheet{}, err
@@ -116,6 +117,8 @@ func (s *Service) Submit(ctx context.Context, id string, in SubmitInput) (Sheet,
 	switch {
 	case sh.Status != StatusDraft:
 		return sh, wrongStatus("sheet_not_draft", "only drafts can be submitted")
+	case len(sh.ItemIDs) == 0:
+		return sh, validation(map[string]string{"item_ids": "required"})
 	case !sh.DueAt.After(s.now()):
 		return sh, validation(map[string]string{"due_at": "future"})
 	}

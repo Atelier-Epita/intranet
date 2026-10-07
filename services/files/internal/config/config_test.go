@@ -21,7 +21,8 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if c.HTTPAddr != ":8084" || c.MetricsAddr != ":9184" || c.Bucket != "atelier-files" || c.MaxBytes != 20<<20 ||
 		c.MaxImageDimension != 2560 || c.ThumbDimension != 320 || c.URLTTL != 5*time.Minute ||
-		c.PurgeDelay != 24*time.Hour || c.S3.PublicEndpoint != "http://localhost:3900" || c.MongoDatabase != "files" {
+		c.PurgeDelay != 24*time.Hour || c.S3.PublicEndpoint != "http://localhost:3900" || c.MongoDatabase != "files" ||
+		len(c.Delegates) != 0 || c.DelegateTimeout != 3*time.Second {
 		t.Fatalf("defaults: %+v", c)
 	}
 }
@@ -38,6 +39,7 @@ func TestLoadOverridesAndErrors(t *testing.T) {
 	for key, value := range map[string]string{
 		"FILES_MAX_BYTES": "0", "FILES_THUMB_DIMENSION": "5000", "FILES_MAX_PIXELS": "0",
 		"FILES_URL_TTL": "200h", "FILES_PURGE_DELAY": "-1h", "FILES_CONVERT_WORKERS": "x",
+		"FILES_DELEGATES": "borrowing", "FILES_DELEGATE_TIMEOUT": "0s",
 	} {
 		t.Run(key, func(t *testing.T) {
 			t.Setenv(key, value)
@@ -49,5 +51,17 @@ func TestLoadOverridesAndErrors(t *testing.T) {
 	t.Setenv("S3_ENDPOINT", "")
 	if _, err := Load(); err == nil {
 		t.Fatal("S3_ENDPOINT is required")
+	}
+}
+
+func TestParseDelegates(t *testing.T) {
+	d, err := ParseDelegates(" borrowing=http://b:8087/ , inventory=https://i , ")
+	if err != nil || len(d) != 2 || d["borrowing"] != "http://b:8087" || d["inventory"] != "https://i" {
+		t.Fatalf("delegates: %v %v", d, err)
+	}
+	for _, bad := range []string{"x", "Bad=http://a", "files=http://a", "a=ftp://a", "a=http://", "a=http://x,a=http://y"} {
+		if _, err := ParseDelegates(bad); err == nil {
+			t.Fatalf("%q accepted", bad)
+		}
 	}
 }

@@ -3,6 +3,10 @@ package config
 
 import (
 	"errors"
+	"fmt"
+	"net/url"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/config"
@@ -35,6 +39,10 @@ type Config struct {
 	URLTTL         time.Duration
 	PurgeDelay     time.Duration
 	PurgeInterval  time.Duration
+	// Delegates maps an owner service to the base URL answering its attachment authorizations.
+	Delegates map[string]string
+	// DelegateTimeout bounds a delegated authorization call.
+	DelegateTimeout time.Duration
 }
 
 // Load reads the configuration from env vars.
@@ -57,14 +65,38 @@ func Load() (Config, error) {
 		URLTTL:            l.Duration("FILES_URL_TTL", 5*time.Minute),
 		PurgeDelay:        l.Duration("FILES_PURGE_DELAY", 24*time.Hour),
 		PurgeInterval:     l.Duration("FILES_PURGE_INTERVAL", 15*time.Minute),
+		DelegateTimeout:   l.Duration("FILES_DELEGATE_TIMEOUT", 3*time.Second),
 	}
+	delegates, err := ParseDelegates(l.String("FILES_DELEGATES", ""))
+	c.Delegates = delegates
 	if c.HTTPAddr == ":8080" {
 		c.HTTPAddr = l.String("HTTP_ADDR", ":8084")
 	}
 	if c.MetricsAddr == ":9090" {
 		c.MetricsAddr = l.String("METRICS_ADDR", ":9184")
 	}
-	return c, errors.Join(l.Err(), c.validate())
+	return c, errors.Join(l.Err(), err, c.validate())
+}
+
+var serviceRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+
+// ParseDelegates parses "service=url,service=url" (FILES_DELEGATES).
+func ParseDelegates(s string) (map[string]string, error) {
+	out := map[string]string{}
+	for item := range strings.SplitSeq(s, ",") {
+		if item = strings.TrimSpace(item); item == "" {
+			continue
+		}
+		name, raw, ok := strings.Cut(item, "=")
+		name, raw = strings.TrimSpace(name), strings.TrimRight(strings.TrimSpace(raw), "/")
+		u, err := url.Parse(raw)
+		if !ok || !serviceRe.MatchString(name) || name == "files" || err != nil || u.Host == "" ||
+			(u.Scheme != "http" && u.Scheme != "https") || out[name] != "" {
+			return nil, fmt.Errorf("FILES_DELEGATES: invalid delegate %q", item)
+		}
+		out[name] = raw
+	}
+	return out, nil
 }
 
 func (c Config) validate() error {
@@ -80,6 +112,9 @@ func (c Config) validate() error {
 	}
 	if c.URLTTL < time.Second || c.URLTTL > MaxURLTTL {
 		errs = append(errs, errors.New("FILES_URL_TTL must be between 1s and 7 days"))
+	}
+	if c.DelegateTimeout <= 0 || c.DelegateTimeout > time.Minute {
+		errs = append(errs, errors.New("FILES_DELEGATE_TIMEOUT must be between 0 and 1m"))
 	}
 	if c.PurgeDelay < 0 || c.PurgeInterval <= 0 {
 		errs = append(errs, errors.New("FILES_PURGE_DELAY must not be negative and FILES_PURGE_INTERVAL must be positive"))
