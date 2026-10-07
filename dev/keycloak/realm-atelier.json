@@ -3,16 +3,31 @@
   "enabled": true,
   "defaultLocale": "fr",
   "internationalizationEnabled": true,
-  "supportedLocales": ["fr", "en"],
+  "supportedLocales": [
+    "fr",
+    "en"
+  ],
   "eventsEnabled": true,
   "eventsExpiration": 2592000,
   "adminEventsEnabled": true,
   "adminEventsDetailsEnabled": false,
-  "enabledEventTypes": ["LOGIN", "LOGIN_ERROR", "LOGOUT", "CODE_TO_TOKEN", "REFRESH_TOKEN"],
+  "enabledEventTypes": [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "LOGOUT",
+    "CODE_TO_TOKEN",
+    "REFRESH_TOKEN"
+  ],
   "roles": {
     "realm": [
-      {"name": "intranet-admin", "description": "Bureau"},
-      {"name": "intranet-treasurer", "description": "Trésorier"}
+      {
+        "name": "intranet-admin",
+        "description": "Bureau"
+      },
+      {
+        "name": "intranet-treasurer",
+        "description": "Trésorier"
+      }
     ]
   },
   "clients": [
@@ -25,9 +40,16 @@
       "secret": "dev-intranet-secret",
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "redirectUris": ["http://localhost:8080/v1/auth/callback"],
-      "webOrigins": ["http://localhost:3000"],
-      "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:3000/*"}
+      "redirectUris": [
+        "*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "*"
+      }
     },
     {
       "clientId": "intranet-admin-api",
@@ -47,14 +69,30 @@
       "firstName": "Admin",
       "lastName": "Atelier",
       "enabled": true,
-      "credentials": [{"type": "password", "value": "admin", "temporary": false}],
-      "realmRoles": ["intranet-admin", "default-roles-atelier"]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "intranet-admin",
+        "default-roles-atelier"
+      ]
     },
     {
       "username": "service-account-intranet-admin-api",
       "enabled": true,
       "serviceAccountClientId": "intranet-admin-api",
-      "clientRoles": {"realm-management": ["manage-users", "view-users", "view-events", "query-users"]}
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "view-events",
+          "query-users"
+        ]
+      }
     }
   ]
 }
