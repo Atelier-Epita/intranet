@@ -5,6 +5,7 @@ import { Permissions } from '../../lib/permissions';
 import { mockApi, page, problem, renderApp } from '../../test/app';
 import { calEvent, directoryRoutes } from '../../test/eventFixtures';
 import { sites } from '../../test/fixtures';
+import { project } from '../../test/projectFixtures';
 import { routerMock } from '../../test/routerMock';
 import { item } from '../../test/stockFixtures';
 import { EventCreatePage, EventEditPage } from './EventFormPage';
@@ -20,6 +21,7 @@ afterEach(() => {
 
 const PROJECT = '01J0000000000000000000000P';
 const base = {
+  'GET /v1/projects': page([project({ id: PROJECT, name: 'Robot' })]),
   'GET /v1/authz/settings/sites': page(sites),
   'GET /v1/inventory/items': page([item({ id: 'i1', name: 'Laser', short_code: 'L-1' })]),
   'GET /v1/inventory/items/i1': item({ id: 'i1', name: 'Laser', short_code: 'L-1' }),
@@ -48,7 +50,8 @@ describe('EventCreatePage', () => {
     await screen.findByRole('option', { name: 'Paris' });
     fireEvent.change(screen.getByLabelText(/^Site/), { target: { value: 'paris' } });
     await userEvent.type(screen.getByLabelText('Lieu'), 'Salle A');
-    await userEvent.type(screen.getByLabelText(/^Projet/), PROJECT);
+    await userEvent.type(screen.getByLabelText(/^Projet/), 'rob');
+    await userEvent.click(await screen.findByRole('option', { name: /Robot/ }, { timeout: 4000 }));
     await userEvent.click(screen.getByLabelText('Ouvert aux personnes extérieures'));
 
     await userEvent.type(screen.getByLabelText('Rechercher un objet'), 'las');

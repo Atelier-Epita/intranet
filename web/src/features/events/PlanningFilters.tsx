@@ -1,6 +1,7 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Site } from '../../api/types';
+import { ProjectPicker } from '../projects/ProjectPicker';
 import type { PlanningSearch } from './PlanningPage';
 
 export interface PlanningFiltersProps {
@@ -13,8 +14,6 @@ export interface PlanningFiltersProps {
 export function PlanningFilters({ search, onChange, sites }: PlanningFiltersProps) {
   const { t } = useTranslation();
   const id = useId();
-  const [project, setProject] = useState(search.project ?? '');
-  const applyProject = () => onChange({ project: project.trim() || undefined });
 
   return (
     <div className="toolbar">
@@ -34,23 +33,15 @@ export function PlanningFilters({ search, onChange, sites }: PlanningFiltersProp
           ))}
         </select>
       </div>
-      <form
-        className="field"
-        onSubmit={(e) => {
-          e.preventDefault();
-          applyProject();
-        }}
-      >
+      <div className="field">
         <label htmlFor={`${id}-project`}>{t('eventsApp.filters.project')}</label>
-        <input
+        <ProjectPicker
           id={`${id}-project`}
-          className="input"
-          value={project}
-          spellCheck={false}
-          onChange={(e) => setProject(e.target.value)}
-          onBlur={applyProject}
+          value={search.project ?? ''}
+          site={search.site}
+          onChange={(project) => onChange({ project: project || undefined })}
         />
-      </form>
+      </div>
       <label>
         <input
           type="checkbox"

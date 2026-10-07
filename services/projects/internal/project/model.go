@@ -1,0 +1,205 @@
+// Package project implements the project aggregate (event sourced): details, lifecycle,
+// default project roles provisioning in authz and the denormalised member list.
+package project
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/Atelier-Epita/intranet/pkg/arn"
+	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/projects/internal/text"
+)
+
+// Statuses (French slugs).
+const (
+	StatusDraft     = "brouillon"
+	StatusQuote     = "devis"
+	StatusOngoing   = "en_cours"
+	StatusDelivered = "livre"
+	StatusInvoiced  = "facture"
+	StatusClosed    = "clos"
+	StatusCancelled = "annule"
+)
+
+// transitions lists the statuses reachable from each status (annule from any non-final one).
+var transitions = map[string][]string{
+	StatusDraft:     {StatusQuote, StatusOngoing, StatusCancelled},
+	StatusQuote:     {StatusDraft, StatusOngoing, StatusCancelled},
+	StatusOngoing:   {StatusDelivered, StatusCancelled},
+	StatusDelivered: {StatusInvoiced, StatusClosed, StatusCancelled},
+	StatusInvoiced:  {StatusClosed, StatusCancelled},
+}
+
+// ValidStatus reports whether s is a known status.
+func ValidStatus(s string) bool {
+	_, ok := transitions[s]
+	return ok || s == StatusClosed || s == StatusCancelled
+}
+
+// CanTransition reports whether a project may move from one status to another.
+func CanTransition(from, to string) bool { return slices.Contains(transitions[from], to) }
+
+// Provisioning states of the default project roles.
+const (
+	RolesPending = "pending"
+	RolesReady   = "ready"
+)
+
+// Default project role names.
+const (
+	RoleManager     = "Responsable" //nolint:misspell // French role name
+	RoleParticipant = "Participant"
+)
+
+// Limits.
+const (
+	MaxName        = 200
+	MaxDescription = 5000
+	MaxTags        = 20
+	MaxTag         = 32
+)
+
+// Roles is the provisioning state of the default project roles.
+type Roles struct {
+	State         string     `bson:"state" json:"state"`
+	ManagerID     string     `bson:"responsable_role_id,omitempty" json:"responsable_role_id,omitempty"` //nolint:misspell // French role name
+	ParticipantID string     `bson:"participant_role_id,omitempty" json:"participant_role_id,omitempty"`
+	Attempts      int        `bson:"attempts" json:"attempts"`
+	LastError     string     `bson:"last_error,omitempty" json:"last_error,omitempty"`
+	NextAttemptAt *time.Time `bson:"next_attempt_at,omitempty" json:"next_attempt_at,omitempty"`
+}
+
+// Capabilities tells what the caller may do on a project.
+type Capabilities struct {
+	Update        bool `json:"update"`
+	Delete        bool `json:"delete"`
+	ManageRoles   bool `json:"manage_roles"`
+	ManageAPIKeys bool `json:"manage_api_keys"`
+	FilesRead     bool `json:"files_read"`
+	FilesWrite    bool `json:"files_write"`
+	EditNeeds     bool `json:"edit_needs"`
+}
+
+// Project is the current-state document.
+type Project struct {
+	ID              string        `bson:"_id" json:"id"`
+	Version         int64         `bson:"version" json:"version"`
+	SiteID          string        `bson:"site_id" json:"site_id"`
+	Name            string        `bson:"name" json:"name"`
+	Description     string        `bson:"description" json:"description"`
+	OwnerID         string        `bson:"owner_id" json:"owner_id"`
+	OwnerErased     bool          `bson:"owner_erased,omitempty" json:"owner_erased,omitempty"`
+	Status          string        `bson:"status" json:"status"`
+	CustomerID      string        `bson:"customer_id,omitempty" json:"customer_id,omitempty"`
+	Tags            []string      `bson:"tags" json:"tags"`
+	MemberIDs       []string      `bson:"member_ids" json:"member_ids"`
+	Roles           Roles         `bson:"roles" json:"roles"`
+	SearchTerms     []string      `bson:"search_terms" json:"-"`
+	CreatedAt       time.Time     `bson:"created_at" json:"created_at"`
+	UpdatedAt       time.Time     `bson:"updated_at" json:"updated_at"`
+	StatusChangedAt *time.Time    `bson:"status_changed_at,omitempty" json:"status_changed_at,omitempty"`
+	DeletedAt       *time.Time    `bson:"deleted_at" json:"-"`
+	PurgeAt         *time.Time    `bson:"purge_at,omitempty" json:"-"`
+	Capabilities    *Capabilities `bson:"-" json:"capabilities,omitempty"`
+}
+
+// ARN returns the resource identifier of a project.
+func ARN(site, id string) arn.ARN { return arn.New("projects", site, "project", id) }
+
+// ARN returns the resource identifier of p.
+func (p Project) ARN() arn.ARN { return ARN(p.SiteID, p.ID) }
+
+// SubARN returns the identifier of a sub-resource (need, product, cost) of p.
+func (p Project) SubARN(typ, id string) arn.ARN {
+	return arn.New("projects", p.SiteID, "project", p.ID, typ, id)
+}
+
+// Parents returns the authz parents of p (its site).
+func (p Project) Parents() []arn.ARN {
+	return []arn.ARN{arn.New("settings", p.SiteID, "site", p.SiteID)}
+}
+
+// GrantPattern returns the ARN pattern covering p and its resources (project role grants).
+func (p Project) GrantPattern() string { return p.ARN().String() + "/*" }
+
+// IsOwner reports whether uid is the (not erased) owner of p.
+func (p Project) IsOwner(uid string) bool { return uid != "" && uid == p.OwnerID && !p.OwnerErased }
+
+// IsMember reports whether uid belongs to p (owner or project role holder).
+func (p Project) IsMember(uid string) bool { return uid != "" && slices.Contains(p.MemberIDs, uid) }
+
+// Final reports whether p reached a final status.
+func (p Project) Final() bool { return p.Status == StatusClosed || p.Status == StatusCancelled }
+
+var siteRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+
+// ValidSite reports whether s is a site slug.
+func ValidSite(s string) bool { return siteRe.MatchString(s) }
+
+// normalizeTags trims, folds and deduplicates tags; ok is false when a tag is invalid.
+func normalizeTags(in []string) ([]string, bool) {
+	out := []string{}
+	for _, t := range in {
+		t = strings.ToLower(strings.TrimSpace(t))
+		if t == "" || len([]rune(t)) > MaxTag {
+			return nil, false
+		}
+		if !slices.Contains(out, t) {
+			out = append(out, t)
+		}
+	}
+	return out, len(out) <= MaxTags
+}
+
+// searchTerms returns the token index of p.
+func searchTerms(p Project) []string { return text.Terms(append([]string{p.Name}, p.Tags...)...) }
+
+// Input holds the fields of a new project.
+type Input struct {
+	Name        string   `json:"name" binding:"required,max=200"`
+	Description string   `json:"description" binding:"max=5000"`
+	SiteID      string   `json:"site_id" binding:"required,max=64"`
+	CustomerID  string   `json:"customer_id" binding:"max=32"`
+	Tags        []string `json:"tags" binding:"max=20"`
+}
+
+// Patch holds editable fields; nil fields are kept.
+type Patch struct {
+	Name        *string   `json:"name" binding:"omitempty,max=200"`
+	Description *string   `json:"description" binding:"omitempty,max=5000"`
+	CustomerID  *string   `json:"customer_id" binding:"omitempty,max=32"`
+	Tags        *[]string `json:"tags" binding:"omitempty,max=20"`
+}
+
+// validate checks and normalises the editable fields of p.
+func validate(p *Project) error {
+	fields := map[string]string{}
+	p.Name = strings.TrimSpace(p.Name)
+	p.Description = strings.TrimSpace(p.Description)
+	if p.Name == "" || len([]rune(p.Name)) > MaxName {
+		fields["name"] = "required"
+	}
+	if len([]rune(p.Description)) > MaxDescription {
+		fields["description"] = "max"
+	}
+	if !ValidSite(p.SiteID) {
+		fields["site_id"] = "invalid"
+	}
+	if p.CustomerID != "" && !ids.Valid(p.CustomerID) {
+		fields["customer_id"] = "invalid"
+	}
+	tags, ok := normalizeTags(p.Tags)
+	if !ok {
+		fields["tags"] = "invalid"
+	}
+	p.Tags = tags
+	if len(fields) > 0 {
+		return problem.Validation(fields)
+	}
+	p.SearchTerms = searchTerms(*p)
+	return nil
+}

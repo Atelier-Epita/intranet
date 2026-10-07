@@ -57,6 +57,7 @@ const sidebars: SidebarsConfig = {
     },
     'guide/administration',
     'guide/audit',
+    'guide/projets',
     {
       type: 'category',
       label: 'Bientôt disponible',
@@ -64,7 +65,6 @@ const sidebars: SidebarsConfig = {
         'guide/bientot/inventaire',
         'guide/bientot/emprunts',
         'guide/bientot/evenements',
-        'guide/bientot/projets',
         'guide/bientot/finances',
         'guide/bientot/machines',
       ],
@@ -107,6 +107,7 @@ const sidebars: SidebarsConfig = {
         'dev/services/inventory',
         'dev/services/events',
         'dev/services/borrowing',
+        'dev/services/projects',
         'dev/services/planned',
       ],
     },

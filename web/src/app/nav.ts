@@ -24,7 +24,11 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'dashboard', to: '/app' },
   { key: 'events', to: '/app/evenements', permission: Permissions.eventsRead },
-  { key: 'projects', to: '/app/projets', permission: Permissions.projectsRead },
+  {
+    key: 'projects',
+    to: '/app/projets',
+    anyOf: [Permissions.projectsRead, Permissions.projectsCreate],
+  },
   { key: 'inventory', to: '/app/inventaire', permission: Permissions.inventoryRead },
   {
     key: 'borrowing',

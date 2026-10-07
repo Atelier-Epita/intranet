@@ -3,6 +3,7 @@ import { VISIBILITIES } from '../../api/eventTypes';
 import { Field } from '../../components/Field';
 import { timeZones } from '../../lib/zonedTime';
 import { useSites } from '../members/queries';
+import { ProjectPicker } from '../projects/ProjectPicker';
 import { EventItemsPicker } from './EventItemsPicker';
 import { type EventValues, ULID, withAllDay } from './eventForm';
 import { InviteesPicker } from './InviteesPicker';
@@ -143,12 +144,11 @@ export function EventFormFields({ values: v, onChange, errors }: EventFormFields
         error={errors.project_id}
       >
         {(a11y) => (
-          <input
+          <ProjectPicker
             {...a11y}
-            className="input"
-            spellCheck={false}
             value={v.project_id}
-            onChange={(e) => set('project_id', e.target.value)}
+            site={v.site_id || undefined}
+            onChange={(project) => set('project_id', project)}
           />
         )}
       </Field>

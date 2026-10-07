@@ -30,5 +30,5 @@ flowchart LR
 | Membres | Inventaire, Emprunts | Les formations validées sont comparées aux formations conseillées d'un objet (avertissement seulement). *(à venir)* |
 | Emprunts | Inventaire | Sortie et retour d'un emprunt changent l'état des objets. *(à venir)* |
 | Inventaire | Événements | Un événement peut réserver des objets (machines). *(à venir)* |
-| Projets | Inventaire, Événements, Finances | Un projet regroupe ses objets, consommables (coûts), événements, devis, factures et achats. *(à venir)* |
+| Projets | Inventaire, Événements, Finances | Un projet regroupe ses objets, consommables (coûts), événements, devis, factures et achats (finances : *à venir*). |
 | Machines | Rôles | Les appareils utilisent des clés d'API personnelles ou de projet. *(à venir)* |

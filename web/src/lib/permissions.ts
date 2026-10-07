@@ -8,6 +8,8 @@ export const Permissions = {
   eventsManageAll: 'events.event.manage_all',
   calendarManage: 'events.calendar.manage',
   projectsRead: 'projects.project.read',
+  projectsCreate: 'projects.project.create',
+  projectsReadAll: 'projects.project.read_all',
   inventoryRead: 'inventory.item.read',
   inventoryCreate: 'inventory.item.create',
   inventoryUpdate: 'inventory.item.update',

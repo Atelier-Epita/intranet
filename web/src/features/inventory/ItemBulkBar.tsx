@@ -15,6 +15,7 @@ import { useSession } from '../../app/SessionContext';
 import { useAdminMode } from '../../app/useAdminMode';
 import { Permissions } from '../../lib/permissions';
 import { useSites } from '../members/queries';
+import { ProjectPicker } from '../projects/ProjectPicker';
 import { LocationSelect } from './LocationSelect';
 import { inventoryKeys, splitList } from './queries';
 
@@ -90,12 +91,20 @@ export function ItemBulkBar({ ids, onDone }: { ids: string[]; onDone: () => void
         (['category', 'project_id', 'tags'] as const).map((key) => (
           <div className="field" key={key}>
             <label htmlFor={`${id}-${key}`}>{t(`inventory.bulk.fields.${key}`)}</label>
-            <input
-              id={`${id}-${key}`}
-              className="input"
-              value={patch[key]}
-              onChange={(e) => setPatch({ ...patch, [key]: e.target.value })}
-            />
+            {key === 'project_id' ? (
+              <ProjectPicker
+                id={`${id}-${key}`}
+                value={patch.project_id}
+                onChange={(project) => setPatch({ ...patch, project_id: project })}
+              />
+            ) : (
+              <input
+                id={`${id}-${key}`}
+                className="input"
+                value={patch[key]}
+                onChange={(e) => setPatch({ ...patch, [key]: e.target.value })}
+              />
+            )}
           </div>
         ))}
       {choice === 'move' && (

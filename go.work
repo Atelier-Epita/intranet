@@ -10,5 +10,6 @@ use (
 	./services/gateway
 	./services/inventory
 	./services/members
+	./services/projects
 	./tools
 )

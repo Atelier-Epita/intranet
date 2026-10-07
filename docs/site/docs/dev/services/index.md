@@ -16,8 +16,9 @@ description: Index of the services, ports and implementation status.
 | [inventory](./inventory.md) | Go | 8085 | 9185 | MongoDB | Implemented |
 | [events](./events.md) | Go | 8086 | 9186 | MongoDB | Implemented |
 | [borrowing](./borrowing.md) | Go | 8087 | 9187 | MongoDB + S3 | In progress (not in compose yet) |
+| [projects](./projects.md) | Go | 8088 | 9188 | MongoDB | Implemented |
 | web | TS | 3000 | — | none | Public pages, members, profile and administration screens |
-| [projects, finance, bank-sync, notifications, search, devices](./planned.md) | Go | — | — | — | Not started |
+| [finance, bank-sync, notifications, search, devices](./planned.md) | Go | — | — | — | Not started |
 
 The HTTP ports are the code defaults (`HTTP_ADDR`); metrics are served on a private listener
 (`METRICS_ADDR`) — `:9090` by default for the phase 1 services, the listed port for the others. All Go services

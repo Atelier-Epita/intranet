@@ -18,7 +18,7 @@ const DefaultRoutes = "/v1/authz=http://localhost:8081,/v1/members=http://localh
 	"/v1/files=http://localhost:8084,/v1/inventory=http://localhost:8085," +
 	"/v1/events=http://localhost:8086,/v1/public/events=http://localhost:8086," +
 	"/v1/public/calendar=http://localhost:8086,/v1/public/calendar.ics=http://localhost:8086," +
-	"/v1/borrowing=http://localhost:8087"
+	"/v1/borrowing=http://localhost:8087,/v1/projects=http://localhost:8088"
 
 // Route maps a path prefix to an upstream base URL.
 type Route struct {
