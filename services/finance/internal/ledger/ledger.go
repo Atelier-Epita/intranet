@@ -92,7 +92,7 @@ func CounterKey(site string, year int) string { return "journal-" + site + "-" +
 var accountLabels = []struct{ prefix, label string }{
 	{"411", "Clients"}, {"401", "Fournisseurs"}, {"467", "Autres comptes débiteurs ou créditeurs"},
 	{"512", "Banque"}, {"530", "Caisse"}, {"706", "Prestations de services"}, {"707", "Ventes de marchandises"},
-	{"708", "Produits des activités annexes"}, {"6063", "Fournitures d'entretien et de petit équipement"},
+	{"708", "Produits des activités annexes"}, {"6063", "Fournitures d'entretien et de petit équipement"}, //nolint:misspell // French
 	{"6064", "Fournitures administratives"}, {"606", "Achats non stockés de matières et fournitures"},
 	{"607", "Achats de marchandises"}, {"601", "Achats stockés - matières premières"}, {"6251", "Voyages et déplacements"},
 	{"6256", "Missions"}, {"6257", "Réceptions"}, {"625", "Déplacements, missions et réceptions"},

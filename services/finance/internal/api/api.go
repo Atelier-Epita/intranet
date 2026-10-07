@@ -1,0 +1,145 @@
+// Package api exposes the finance REST API (/v1/finance) and the files delegate endpoint.
+package api
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/Atelier-Epita/intranet/pkg/arn"
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/purchase"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/quote"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
+)
+
+// Authorizer asks authz for decisions.
+type Authorizer interface {
+	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
+	Lookup(ctx context.Context, permission string) (authzclient.Scope, error)
+}
+
+// Handler serves the API.
+type Handler struct {
+	Store     *store.Store
+	Settings  *settings.Service
+	Customers *party.Service
+	Suppliers *party.Service
+	Quotes    *quote.Service
+	Invoices  *invoice.Service
+	Payments  *payment.Service
+	Purchases *purchase.Service
+	Expenses  *expense.Service
+	Budgets   *budget.Service
+	Authz     Authorizer
+}
+
+// Register mounts the routes under /v1/finance and the internal ones under /internal/v1.
+func (h *Handler) Register(r gin.IRouter) {
+	g := r.Group("/v1/finance", principal.RequireAuth())
+	g.GET("/settings", h.getSettings)
+	g.PUT("/settings", h.putSettings)
+	h.registerParties(g.Group("/customers"), h.Customers)
+	h.registerParties(g.Group("/suppliers"), h.Suppliers)
+	h.registerQuotes(g.Group("/quotes"))
+	h.registerInvoices(g.Group("/invoices"))
+	h.registerPayments(g)
+	h.registerPurchases(g.Group("/purchases"))
+	h.registerExpenses(g.Group("/expenses"))
+	h.registerBudgets(g.Group("/budgets"))
+	g.GET("/journal", h.journal)
+	g.GET("/exports/fec", h.fec)
+	r.Group("/internal/v1", principal.RequireAuth()).POST("/attachments/authorize", h.authorizeAttachment)
+}
+
+// params parses the pagination query parameters; after is the last ID seen.
+func params(c *gin.Context) (pagination.Params, string, bool) {
+	p, err := pagination.Parse(c.Query("limit"), c.Query("cursor"))
+	if err != nil {
+		httpx.Fail(c, err)
+		return p, "", false
+	}
+	after := ""
+	if p.After != nil {
+		after = p.After.ID
+	}
+	return p, after, true
+}
+
+// page writes a page of items fetched with limit+1.
+func page[T any](c *gin.Context, items []T, limit int, id func(T) string) {
+	c.JSON(http.StatusOK, pagination.NewPage(items, limit, func(v T) pagination.Cursor { return pagination.Cursor{ID: id(v)} }))
+}
+
+// respond writes v with status, or fails with err.
+func respond(c *gin.Context, status int, v any, err error) {
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	c.JSON(status, v)
+}
+
+func uid(ctx context.Context) string { return principal.FromContext(ctx).UserID() }
+
+func denied(err error) bool {
+	s := problem.From(err).Status
+	return s == http.StatusForbidden || s == http.StatusUnauthorized
+}
+
+// hidden turns a denial into a not found problem (unreadable documents are not disclosed).
+func hidden(err error, notFound error) error {
+	if err != nil && denied(err) {
+		return notFound
+	}
+	return err
+}
+
+// either allows when the first check passes, else returns the second check result.
+func either(first, second func() error) error {
+	err := first()
+	if err == nil || !denied(err) {
+		return err
+	}
+	return second()
+}
+
+// siteParam reads a required site query parameter.
+func siteParam(c *gin.Context) (string, bool) {
+	site := c.Query("site")
+	if site == "" || len(site) > 64 {
+		httpx.Fail(c, problem.Validation(map[string]string{"site": "required"}))
+		return "", false
+	}
+	return site, true
+}
+
+func (h *Handler) getSettings(c *gin.Context) {
+	s, err := h.Settings.Get(c.Request.Context())
+	respond(c, http.StatusOK, s, err)
+}
+
+func (h *Handler) putSettings(c *gin.Context) {
+	var in settings.Settings
+	if !httpx.BindJSON(c, &in) {
+		return
+	}
+	ctx := c.Request.Context()
+	if err := h.Authz.Check(ctx, "settings.organization.update", arn.New("settings", arn.Wildcard, "organization", "main")); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	s, err := h.Settings.Put(ctx, in)
+	respond(c, http.StatusOK, s, err)
+}

@@ -45,11 +45,11 @@ func Quantity(milli int64) string {
 
 func decimal(cents int64, sep, group string) string {
 	neg := cents < 0
-	u := uint64(cents)
+	u := cents
 	if neg {
-		u = uint64(-cents)
+		u = -cents
 	}
-	units := strconv.FormatUint(u/100, 10)
+	units := strconv.FormatInt(u/100, 10)
 	if group != "" {
 		var b strings.Builder
 		for i, r := range units {
@@ -60,7 +60,7 @@ func decimal(cents int64, sep, group string) string {
 		}
 		units = b.String()
 	}
-	s := units + sep + strconv.FormatUint(100+u%100, 10)[1:]
+	s := units + sep + strconv.FormatInt(100+u%100, 10)[1:]
 	if neg {
 		s = "-" + s
 	}

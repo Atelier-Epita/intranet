@@ -1,0 +1,1026 @@
+openapi: 3.1.0
+info:
+  title: Finance API
+  version: 1.0.0
+  description: |
+    Treasury of the association (replaces Abby): customers and suppliers, quotes, invoices and credit notes,
+    payments and bank reconciliation, purchases, expense claims, budgets and the accounting journal.
+
+    Money: integer cents (EUR); quantities in milli-units (`2500` = 2.5); VAT rates and discounts in basis
+    points (`2000` = 20 %, accepted rates 2000, 1000, 550, 210, 0). Totals are always computed by the server:
+    each line net amount is rounded to the cent (half away from zero), the VAT of each rate is computed once
+    on the sum of its line nets (`totals.breakdown`), the document VAT is the sum of the per-rate VAT. The VAT
+    shown on each line is informative.
+
+    Invoices: `brouillon → emise → partiellement_payee → payee` (`payee` = settled by payments and credit
+    notes). Issuing (`finance.invoice.issue`, sensitive) assigns in one MongoDB transaction the next number
+    of the gap-free sequence of the site and civil year (Europe/Paris) — `F-<SITE>-<YYYY>-<NNNN>`, credit
+    notes `A-…` — freezes the seller (authz organisation settings + finance settings) and buyer identities,
+    computes the due date and the mandatory mentions, and posts the sales journal entry. Issued invoices are
+    immutable and never deleted (10-year archive): corrections are credit notes. The Factur-X PDF
+    (EN 16931 CII XML embedded, PDF/A-3 best effort) is rendered deterministically and archived through the
+    files service (owner `atl:finance:<site>:invoice/<id>`); failures are retried by a background job.
+
+    Access: documents linked to a project are visible to the project roles holding the matching
+    project-scoped permissions (`finance.quote.*`, `finance.invoice.read/create/update/delete`,
+    `finance.purchase.read/request`); issuing, approvals, payments, bank data, budgets and exports need
+    global (site or organisation) permissions. Unreadable documents answer 404. Payments and bank
+    transactions use `finance.invoice.read` (read) and `finance.invoice.issue` (write) at site level.
+
+    ARNs: `atl:finance:<site>:<type>/<id>` (customer and supplier: site `*`).
+
+    Events: `finance.invoice.v1`, `finance.quote.v1`, `finance.payment.v1`, `finance.purchase.v1`
+    (incl. `finance.purchase.received` for inventory), `finance.expense.v1`, `finance.budget.v1`,
+    `finance.customer.v1`, `finance.supplier.v1` (identity of individuals encrypted). Consumes
+    `bank.transaction.v1` (`bank.transaction.imported`).
+servers:
+  - url: https://api.atelier-maker.fr
+security:
+  - session: []
+  - apiKey: []
+tags:
+  - name: settings
+  - name: customers
+  - name: suppliers
+  - name: quotes
+  - name: invoices
+  - name: payments
+  - name: purchases
+  - name: expenses
+  - name: budgets
+  - name: accounting
+  - name: internal
+    description: |
+      Internal endpoints called by other services on the private network. They are **not** routed by the
+      gateway and are not part of the public API.
+    x-internal: true
+paths:
+  /v1/finance/settings:
+    get:
+      tags: [settings]
+      operationId: getFinanceSettings
+      summary: Finance settings (VAT number, invoicing defaults, accounting mapping)
+      responses:
+        '200': {description: Settings, content: {application/json: {schema: {$ref: '#/components/schemas/Settings'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [settings]
+      operationId: putFinanceSettings
+      summary: Replace the finance settings
+      x-permission: settings.organization.update
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Settings'}}}}
+      responses:
+        '200': {description: Settings, content: {application/json: {schema: {$ref: '#/components/schemas/Settings'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/customers:
+    get:
+      tags: [customers]
+      operationId: listCustomers
+      summary: Customers (blind index search on name, SIREN, SIRET, account code)
+      x-permission: finance.customer.read
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 200}}
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/PartyKind'}}
+        - {name: user_id, in: query, schema: {type: string}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200': {description: Page of customers, content: {application/json: {schema: {$ref: '#/components/schemas/PartyPage'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [customers]
+      operationId: createCustomer
+      summary: Create a customer
+      x-permission: finance.customer.create
+      requestBody: {$ref: '#/components/requestBodies/PartyInput'}
+      responses:
+        '201': {$ref: '#/components/responses/Party'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/customers/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [customers]
+      operationId: getCustomer
+      summary: Customer (identity of individuals decrypted)
+      x-permission: finance.customer.read
+      responses:
+        '200': {$ref: '#/components/responses/Party'}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [customers]
+      operationId: updateCustomer
+      summary: Replace the fields of a customer
+      x-permission: finance.customer.update
+      requestBody: {$ref: '#/components/requestBodies/PartyInput'}
+      responses:
+        '200': {$ref: '#/components/responses/Party'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [customers]
+      operationId: deleteCustomer
+      summary: Delete a customer (issued invoices keep their snapshot)
+      x-permission: finance.customer.delete
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/suppliers:
+    get:
+      tags: [suppliers]
+      operationId: listSuppliers
+      summary: Suppliers
+      x-permission: finance.supplier.read
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 200}}
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/PartyKind'}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200': {description: Page of suppliers, content: {application/json: {schema: {$ref: '#/components/schemas/PartyPage'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [suppliers]
+      operationId: createSupplier
+      summary: Create a supplier
+      x-permission: finance.supplier.create
+      requestBody: {$ref: '#/components/requestBodies/PartyInput'}
+      responses:
+        '201': {$ref: '#/components/responses/Party'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/suppliers/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [suppliers]
+      operationId: getSupplier
+      summary: Supplier
+      x-permission: finance.supplier.read
+      responses:
+        '200': {$ref: '#/components/responses/Party'}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [suppliers]
+      operationId: updateSupplier
+      summary: Replace the fields of a supplier
+      x-permission: finance.supplier.update
+      requestBody: {$ref: '#/components/requestBodies/PartyInput'}
+      responses:
+        '200': {$ref: '#/components/responses/Party'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [suppliers]
+      operationId: deleteSupplier
+      summary: Delete a supplier
+      x-permission: finance.supplier.delete
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/quotes:
+    get:
+      tags: [quotes]
+      operationId: listQuotes
+      summary: Quotes visible to the caller
+      x-permission: finance.quote.read (scope)
+      parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/customer'},
+        {name: status, in: query, schema: {$ref: '#/components/schemas/QuoteStatus'}}, {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200': {description: Page of quotes, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Quote'}}, next_cursor: {type: string}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [quotes]
+      operationId: createQuote
+      summary: Create a draft quote (numbered D-<SITE>-<YYYY>-<NNNN>)
+      x-permission: finance.quote.create
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/QuoteInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Quote'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/quotes/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [quotes]
+      operationId: getQuote
+      summary: Quote
+      x-permission: finance.quote.read
+      responses:
+        '200': {$ref: '#/components/responses/Quote'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [quotes]
+      operationId: updateQuote
+      summary: Replace the editable fields of a draft quote
+      x-permission: finance.quote.update
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/QuoteInput'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Quote'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [quotes]
+      operationId: deleteQuote
+      summary: Delete a draft quote
+      x-permission: finance.quote.delete
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/quotes/{id}/status:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [quotes]
+      operationId: changeQuoteStatus
+      summary: Move a quote (brouillon → envoye → accepte | refuse | expire)
+      x-permission: finance.quote.update
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [status], properties: {status: {$ref: '#/components/schemas/QuoteStatus'}}}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Quote'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/quotes/{id}/convert:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [quotes]
+      operationId: convertQuote
+      summary: Convert an accepted quote into a draft invoice (once)
+      x-permission: finance.quote.update and finance.invoice.create
+      responses:
+        '201': {description: Quote and new draft invoice, content: {application/json: {schema: {type: object, properties: {quote: {$ref: '#/components/schemas/Quote'}, invoice: {$ref: '#/components/schemas/Invoice'}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/quotes/{id}/pdf:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [quotes]
+      operationId: getQuotePDF
+      summary: Quote PDF (watermarked while draft)
+      x-permission: finance.quote.read
+      responses:
+        '200': {$ref: '#/components/responses/PDF'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/invoices:
+    get:
+      tags: [invoices]
+      operationId: listInvoices
+      summary: Invoices and credit notes visible to the caller
+      x-permission: finance.invoice.read (scope)
+      parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/customer'},
+        {name: status, in: query, schema: {$ref: '#/components/schemas/InvoiceStatus'}}, {name: kind, in: query, schema: {type: string, enum: [facture, avoir]}},
+        {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200': {description: Page of invoices, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Invoice'}}, next_cursor: {type: string}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [invoices]
+      operationId: createInvoice
+      summary: Create a draft invoice
+      x-permission: finance.invoice.create
+      requestBody: {$ref: '#/components/requestBodies/InvoiceInput'}
+      responses:
+        '201': {$ref: '#/components/responses/Invoice'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/invoices/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [invoices]
+      operationId: getInvoice
+      summary: Invoice or credit note
+      x-permission: finance.invoice.read
+      responses:
+        '200': {$ref: '#/components/responses/Invoice'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [invoices]
+      operationId: updateInvoice
+      summary: Replace the editable fields of a draft (409 invoice_issued once issued)
+      x-permission: finance.invoice.update
+      requestBody: {$ref: '#/components/requestBodies/InvoiceInput'}
+      responses:
+        '200': {$ref: '#/components/responses/Invoice'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [invoices]
+      operationId: deleteInvoice
+      summary: Delete a draft (issued invoices are never deleted)
+      x-permission: finance.invoice.delete
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/invoices/{id}/issue:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [invoices]
+      operationId: issueInvoice
+      summary: Issue a draft (gap-free number, frozen identities, sales entry, PDF archiving)
+      description: '409 `seller_incomplete` when the organisation legal name, SIRET, address or the finance VAT number is missing; 409 `credit_exceeds_invoice` for a credit note above what is left to credit.'
+      x-permission: finance.invoice.issue (sensitive)
+      responses:
+        '200': {$ref: '#/components/responses/Invoice'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/invoices/{id}/archive:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [invoices]
+      operationId: archiveInvoice
+      summary: Retry the PDF archiving of an issued invoice
+      x-permission: finance.invoice.issue (sensitive)
+      responses:
+        '200': {$ref: '#/components/responses/Invoice'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/invoices/{id}/credit-notes:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [invoices]
+      operationId: createCreditNote
+      summary: Draft a credit note for an issued invoice (whole invoice without lines)
+      x-permission: finance.invoice.create
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {lines: {type: array, items: {$ref: '#/components/schemas/Line'}}, reason: {type: string, maxLength: 1000}}}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Invoice'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/invoices/{id}/pdf:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [invoices]
+      operationId: getInvoicePDF
+      summary: Draft preview or issued Factur-X PDF (header X-Content-SHA256 equals the archived file hash)
+      x-permission: finance.invoice.read
+      responses:
+        '200': {$ref: '#/components/responses/PDF'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/invoices/{id}/facturx.xml:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [invoices]
+      operationId: getInvoiceFacturX
+      summary: CII XML (EN 16931) of an issued invoice
+      x-permission: finance.invoice.read
+      responses:
+        '200': {description: XML, content: {application/xml: {schema: {type: string}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/payments:
+    get:
+      tags: [payments]
+      operationId: listPayments
+      summary: Payments of a site
+      x-permission: finance.invoice.read (site)
+      parameters: [{$ref: '#/components/parameters/siteRequired'}, {name: document, in: query, schema: {type: string}, description: Settled document ID},
+        {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200': {description: Page of payments, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Payment'}}, next_cursor: {type: string}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [payments]
+      operationId: recordPayment
+      summary: Record a payment (manual entry, SumUp grouped payout)
+      description: Incoming allocations sum to `amount_cents + fees_cents` (fees = provider commission); outgoing payments have no fees. Settles the documents and posts the bank entry atomically.
+      x-permission: finance.invoice.issue (site, sensitive)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PaymentInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Payment'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/payments/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [payments]
+      operationId: getPayment
+      summary: Payment
+      x-permission: finance.invoice.read (site)
+      responses:
+        '200': {$ref: '#/components/responses/Payment'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/bank-transactions:
+    get:
+      tags: [payments]
+      operationId: listBankTransactions
+      summary: Bank transactions imported from bank-sync, with match suggestions
+      x-permission: finance.invoice.issue (site, sensitive)
+      parameters: [{$ref: '#/components/parameters/siteRequired'}, {name: status, in: query, schema: {type: string, enum: [nouveau, suggere, rapproche, ignore]}},
+        {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200': {description: Page of transactions, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/BankTransaction'}}, next_cursor: {type: string}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/bank-transactions/{id}:
+    parameters: [{$ref: '#/components/parameters/txid'}]
+    get:
+      tags: [payments]
+      operationId: getBankTransaction
+      summary: Bank transaction
+      x-permission: finance.invoice.issue (site, sensitive)
+      responses:
+        '200': {description: Transaction, content: {application/json: {schema: {$ref: '#/components/schemas/BankTransaction'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/bank-transactions/{id}/confirm:
+    parameters: [{$ref: '#/components/parameters/txid'}]
+    post:
+      tags: [payments]
+      operationId: confirmBankTransaction
+      summary: Record the payment matching a transaction (best suggestion without allocations)
+      x-permission: finance.invoice.issue (site, sensitive)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {allocations: {type: array, items: {$ref: '#/components/schemas/Allocation'}}, method: {type: string}}}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Payment'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/bank-transactions/{id}/ignore:
+    parameters: [{$ref: '#/components/parameters/txid'}]
+    post:
+      tags: [payments]
+      operationId: ignoreBankTransaction
+      summary: Mark a transaction as not to reconcile
+      x-permission: finance.invoice.issue (site, sensitive)
+      responses:
+        '204': {description: Ignored}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/purchases:
+    get:
+      tags: [purchases]
+      operationId: listPurchases
+      summary: Purchases visible to the caller (own requests always included)
+      x-permission: finance.purchase.read (scope)
+      parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {name: status, in: query, schema: {$ref: '#/components/schemas/PurchaseStatus'}},
+        {name: budget, in: query, schema: {type: string}}, {name: mine, in: query, schema: {type: boolean}}, {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200': {description: Page of purchases, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Purchase'}}, next_cursor: {type: string}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [purchases]
+      operationId: requestPurchase
+      summary: Request a purchase
+      x-permission: finance.purchase.request
+      requestBody: {$ref: '#/components/requestBodies/PurchaseInput'}
+      responses:
+        '201': {$ref: '#/components/responses/Purchase'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/purchases/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [purchases]
+      operationId: getPurchase
+      summary: Purchase
+      x-permission: requester or finance.purchase.read
+      responses:
+        '200': {$ref: '#/components/responses/Purchase'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [purchases]
+      operationId: updatePurchase
+      summary: Replace the fields of a pending request
+      x-permission: requester (finance.purchase.request) or finance.purchase.approve
+      requestBody: {$ref: '#/components/requestBodies/PurchaseInput'}
+      responses:
+        '200': {$ref: '#/components/responses/Purchase'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/purchases/{id}/approve:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [purchases]
+      operationId: approvePurchase
+      summary: Approve a purchase request
+      x-permission: finance.purchase.approve (sensitive)
+      requestBody: {$ref: '#/components/requestBodies/Decision'}
+      responses:
+        '200': {$ref: '#/components/responses/Purchase'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/purchases/{id}/refuse:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [purchases]
+      operationId: refusePurchase
+      summary: Refuse a purchase request
+      x-permission: finance.purchase.approve (sensitive)
+      requestBody: {$ref: '#/components/requestBodies/Decision'}
+      responses:
+        '200': {$ref: '#/components/responses/Purchase'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/purchases/{id}/order:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [purchases]
+      operationId: orderPurchase
+      summary: Mark an approved purchase as ordered
+      x-permission: requester or finance.purchase.approve
+      responses:
+        '200': {$ref: '#/components/responses/Purchase'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/purchases/{id}/receive:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [purchases]
+      operationId: receivePurchase
+      summary: Mark a purchase as received (publishes finance.purchase.received for inventory)
+      x-permission: requester or finance.purchase.approve
+      responses:
+        '200': {$ref: '#/components/responses/Purchase'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/purchases/{id}/cancel:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [purchases]
+      operationId: cancelPurchase
+      summary: Cancel a purchase not yet received
+      x-permission: requester or finance.purchase.approve
+      responses:
+        '200': {$ref: '#/components/responses/Purchase'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/purchases/{id}/invoice:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [purchases]
+      operationId: attachPurchaseInvoice
+      summary: Record the supplier invoice of a received purchase (purchases journal entry)
+      x-permission: finance.purchase.approve (sensitive)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [reference, date], properties: {file_id: {type: string}, reference: {type: string, maxLength: 100}, date: {type: string, format: date}}}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Purchase'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/expenses:
+    get:
+      tags: [expenses]
+      operationId: listExpenses
+      summary: Expense claims (own claims and those the caller may approve)
+      x-permission: finance.expense.approve (scope)
+      parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {name: status, in: query, schema: {$ref: '#/components/schemas/ExpenseStatus'}},
+        {name: budget, in: query, schema: {type: string}}, {name: mine, in: query, schema: {type: boolean}}, {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200': {description: Page of claims, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Expense'}}, next_cursor: {type: string}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [expenses]
+      operationId: createExpense
+      summary: Create a draft expense claim
+      x-permission: finance.expense.submit
+      requestBody: {$ref: '#/components/requestBodies/ExpenseInput'}
+      responses:
+        '201': {$ref: '#/components/responses/Expense'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/expenses/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [expenses]
+      operationId: getExpense
+      summary: Expense claim
+      x-permission: requester or finance.expense.approve
+      responses:
+        '200': {$ref: '#/components/responses/Expense'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [expenses]
+      operationId: updateExpense
+      summary: Replace the fields of a draft or submitted claim (back to draft)
+      x-permission: requester
+      requestBody: {$ref: '#/components/requestBodies/ExpenseInput'}
+      responses:
+        '200': {$ref: '#/components/responses/Expense'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [expenses]
+      operationId: deleteExpense
+      summary: Delete a draft or refused claim
+      x-permission: requester
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/expenses/{id}/submit:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [expenses]
+      operationId: submitExpense
+      summary: Submit a claim to the treasurers
+      x-permission: requester with finance.expense.submit
+      responses:
+        '200': {$ref: '#/components/responses/Expense'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/expenses/{id}/approve:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [expenses]
+      operationId: approveExpense
+      summary: Approve a submitted claim (journal entry owed to the member; no self-approval)
+      x-permission: finance.expense.approve (sensitive)
+      requestBody: {$ref: '#/components/requestBodies/Decision'}
+      responses:
+        '200': {$ref: '#/components/responses/Expense'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/expenses/{id}/refuse:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [expenses]
+      operationId: refuseExpense
+      summary: Refuse a submitted claim
+      x-permission: finance.expense.approve (sensitive)
+      requestBody: {$ref: '#/components/requestBodies/Decision'}
+      responses:
+        '200': {$ref: '#/components/responses/Expense'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/budgets:
+    get:
+      tags: [budgets]
+      operationId: listBudgets
+      summary: Budgets with their consumption
+      x-permission: finance.budget.manage (scope), finance.purchase.read for project budgets
+      parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {name: year, in: query, schema: {type: integer}},
+        {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200': {description: Page of budgets, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Budget'}}, next_cursor: {type: string}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [budgets]
+      operationId: createBudget
+      summary: Create a site or project budget
+      x-permission: finance.budget.manage (sensitive)
+      requestBody: {$ref: '#/components/requestBodies/BudgetInput'}
+      responses:
+        '201': {$ref: '#/components/responses/Budget'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/budgets/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [budgets]
+      operationId: getBudget
+      summary: Budget with its consumption
+      x-permission: finance.budget.manage, or finance.purchase.read on the project
+      responses:
+        '200': {$ref: '#/components/responses/Budget'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [budgets]
+      operationId: updateBudget
+      summary: Replace the name, year, amount and notes of a budget
+      x-permission: finance.budget.manage (sensitive)
+      requestBody: {$ref: '#/components/requestBodies/BudgetInput'}
+      responses:
+        '200': {$ref: '#/components/responses/Budget'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [budgets]
+      operationId: deleteBudget
+      summary: Delete a budget
+      x-permission: finance.budget.manage (sensitive)
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/journal:
+    get:
+      tags: [accounting]
+      operationId: listJournalEntries
+      summary: Journal entries of a site and fiscal year
+      x-permission: finance.export.run (site, sensitive)
+      parameters: [{$ref: '#/components/parameters/siteRequired'}, {$ref: '#/components/parameters/year'}, {name: journal, in: query, schema: {type: string}, description: 'Journal code (VE, AC, BQ, OD)'},
+        {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200': {description: Page of entries, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/JournalEntry'}}, next_cursor: {type: string}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/exports/fec:
+    get:
+      tags: [accounting]
+      operationId: exportFEC
+      summary: FEC file of a site and fiscal year (audited)
+      description: 18 columns, tab separated, CRLF records, ISO-8859-15, file name `<SIREN>FEC<closing date>.txt`. Header `X-Entry-Count` gives the number of entries.
+      x-permission: finance.export.run (site, sensitive)
+      parameters: [{$ref: '#/components/parameters/siteRequired'}, {$ref: '#/components/parameters/year'}]
+      responses:
+        '200': {description: FEC file, content: {text/plain: {schema: {type: string}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /internal/v1/attachments/authorize:
+    post:
+      tags: [internal]
+      operationId: authorizeFinanceAttachment
+      summary: Files delegate for expense receipts and purchase documents
+      description: |
+        Called by the files service. Expense claims (`atl:finance:<site>:expense/<id>`): read = requester or
+        `finance.expense.approve`; write = requester while the claim is draft or submitted, otherwise an
+        approver. Purchases (`atl:finance:<site>:purchase/<id>`): read = requester or `finance.purchase.read`;
+        write = requester until paid or cancelled, otherwise `finance.purchase.approve`.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [owner, action], properties: {owner: {type: string}, parents: {type: array, items: {type: string}}, action: {type: string, enum: [read, write]}}}}}}
+      responses:
+        '204': {description: Allowed}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+    apiKey: {type: http, scheme: bearer}
+  parameters:
+    id: {name: id, in: path, required: true, schema: {type: string}, description: Document ULID}
+    txid: {name: id, in: path, required: true, schema: {type: string}, description: Bank transaction ID (bank-sync)}
+    limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
+    cursor: {name: cursor, in: query, schema: {type: string}}
+    site: {name: site, in: query, schema: {type: string}, description: Site slug}
+    siteRequired: {name: site, in: query, required: true, schema: {type: string}, description: Site slug}
+    project: {name: project, in: query, schema: {type: string}, description: Project ID}
+    customer: {name: customer, in: query, schema: {type: string}, description: Customer ID}
+    year: {name: year, in: query, required: true, schema: {type: integer}, description: Fiscal year (starting calendar year)}
+  requestBodies:
+    PartyInput: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PartyInput'}}}}
+    InvoiceInput: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/InvoiceInput'}}}}
+    PurchaseInput: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PurchaseInput'}}}}
+    ExpenseInput: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ExpenseInput'}}}}
+    BudgetInput: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BudgetInput'}}}}
+    Decision: {required: false, content: {application/json: {schema: {type: object, properties: {comment: {type: string, maxLength: 1000}}}}}}
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    PDF: {description: PDF document, content: {application/pdf: {schema: {type: string, format: binary}}}}
+    Party: {description: Customer or supplier, content: {application/json: {schema: {$ref: '#/components/schemas/Party'}}}}
+    Quote: {description: Quote, content: {application/json: {schema: {$ref: '#/components/schemas/Quote'}}}}
+    Invoice: {description: Invoice, content: {application/json: {schema: {$ref: '#/components/schemas/Invoice'}}}}
+    Payment: {description: Payment, content: {application/json: {schema: {$ref: '#/components/schemas/Payment'}}}}
+    Purchase: {description: Purchase, content: {application/json: {schema: {$ref: '#/components/schemas/Purchase'}}}}
+    Expense: {description: Expense claim, content: {application/json: {schema: {$ref: '#/components/schemas/Expense'}}}}
+    Budget: {description: Budget, content: {application/json: {schema: {$ref: '#/components/schemas/Budget'}}}}
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    Settings:
+      type: object
+      properties:
+        vat_number: {type: string}
+        late_penalty: {type: string}
+        payment_terms_days: {type: integer, minimum: 0, maximum: 60}
+        iban: {type: string}
+        bic: {type: string}
+        vat_on_debits: {type: boolean}
+        fiscal_year_start_month: {type: integer, minimum: 1, maximum: 12}
+        accounts:
+          type: object
+          description: 'Account mapping (defaults: 411000, 401000, 467000, 512000, 706000, 606000, 627000, 445710, 445660)'
+          properties:
+            customers: {type: string}
+            suppliers: {type: string}
+            members: {type: string}
+            bank: {type: string}
+            sales: {type: string}
+            purchases: {type: string}
+            bank_fees: {type: string}
+            vat_collected: {type: string}
+            vat_deductible: {type: string}
+            expenses: {type: object, additionalProperties: {type: string}, description: Expense category → charge account}
+        journals:
+          type: object
+          properties: {sales: {type: string}, purchases: {type: string}, bank: {type: string}, misc: {type: string}}
+        updated_at: {type: string, format: date-time}
+    PartyKind: {type: string, enum: [entreprise, particulier, administration]}
+    Address:
+      type: object
+      properties: {line1: {type: string}, line2: {type: string}, postal_code: {type: string}, city: {type: string}, country: {type: string, description: ISO 3166 alpha-2, default FR}}
+    PartyInput:
+      type: object
+      required: [kind, name]
+      properties:
+        kind: {$ref: '#/components/schemas/PartyKind'}
+        name: {type: string, maxLength: 200}
+        siren: {type: string}
+        siret: {type: string}
+        vat_number: {type: string}
+        address: {$ref: '#/components/schemas/Address'}
+        emails: {type: array, maxItems: 5, items: {type: string, format: email}}
+        phone: {type: string}
+        user_id: {type: string, description: Linked user (customers only)}
+        payment_terms_days: {type: integer, minimum: 0, maximum: 60}
+        notes: {type: string}
+    Party:
+      allOf:
+        - $ref: '#/components/schemas/PartyInput'
+        - type: object
+          properties:
+            id: {type: string}
+            version: {type: integer}
+            account_code: {type: string, description: Auxiliary account (C… customers, F… suppliers)}
+            created_by: {type: string}
+            created_at: {type: string, format: date-time}
+            updated_at: {type: string, format: date-time}
+    PartyPage:
+      type: object
+      required: [items]
+      properties: {items: {type: array, items: {$ref: '#/components/schemas/Party'}}, next_cursor: {type: string}}
+    Line:
+      type: object
+      required: [description, quantity, unit_price_cents, vat_rate_bp]
+      properties:
+        description: {type: string, maxLength: 1000}
+        quantity: {type: integer, minimum: 1, description: Milli-units}
+        unit: {type: string, maxLength: 16}
+        unit_price_cents: {type: integer, minimum: 0, description: Unit price excluding VAT}
+        vat_rate_bp: {type: integer, enum: [2000, 1000, 550, 210, 0]}
+        discount_bp: {type: integer, minimum: 0, maximum: 10000}
+        net_cents: {type: integer, readOnly: true}
+        vat_cents: {type: integer, readOnly: true, description: Informative}
+    Totals:
+      type: object
+      properties:
+        net_cents: {type: integer}
+        vat_cents: {type: integer}
+        gross_cents: {type: integer}
+        breakdown: {type: array, items: {type: object, properties: {rate_bp: {type: integer}, base_cents: {type: integer}, vat_cents: {type: integer}}}}
+    QuoteStatus: {type: string, enum: [brouillon, envoye, accepte, refuse, expire]}
+    QuoteInput:
+      type: object
+      required: [site_id, valid_until]
+      properties:
+        site_id: {type: string}
+        project_id: {type: string}
+        customer_id: {type: string}
+        subject: {type: string, maxLength: 300}
+        lines: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/Line'}}
+        notes: {type: string}
+        valid_until: {type: string, format: date}
+    Quote:
+      allOf:
+        - $ref: '#/components/schemas/QuoteInput'
+        - type: object
+          properties:
+            id: {type: string}
+            version: {type: integer}
+            number: {type: string}
+            status: {$ref: '#/components/schemas/QuoteStatus'}
+            totals: {$ref: '#/components/schemas/Totals'}
+            invoice_id: {type: string}
+            created_at: {type: string, format: date-time}
+    InvoiceStatus: {type: string, enum: [brouillon, emise, partiellement_payee, payee]}
+    InvoiceInput:
+      type: object
+      required: [site_id]
+      properties:
+        site_id: {type: string}
+        project_id: {type: string}
+        customer_id: {type: string}
+        subject: {type: string, maxLength: 300}
+        lines: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/Line'}}
+        notes: {type: string}
+        service_date: {type: string, format: date}
+        operation_category: {type: string, enum: [biens, services, mixte], default: services}
+        vat_exemption_reason: {type: string, description: Required when a line uses the 0 % rate}
+        payment_terms_days: {type: integer, minimum: 0, maximum: 60}
+    Invoice:
+      allOf:
+        - $ref: '#/components/schemas/InvoiceInput'
+        - type: object
+          properties:
+            id: {type: string}
+            version: {type: integer}
+            kind: {type: string, enum: [facture, avoir]}
+            status: {$ref: '#/components/schemas/InvoiceStatus'}
+            number: {type: string}
+            quote_id: {type: string}
+            credited_invoice_id: {type: string}
+            credited_number: {type: string}
+            totals: {$ref: '#/components/schemas/Totals'}
+            issue_date: {type: string, format: date}
+            due_date: {type: string, format: date}
+            paid_cents: {type: integer}
+            credited_cents: {type: integer}
+            seller: {type: object, description: Frozen at issuance}
+            buyer: {type: object, description: Frozen at issuance}
+            mentions: {type: array, items: {type: object, properties: {code: {type: string}, text: {type: string}}}}
+            pdf:
+              type: object
+              properties:
+                state: {type: string, enum: [pending, ready]}
+                file_id: {type: string}
+                sha256: {type: string}
+                facturx: {type: boolean}
+                attempts: {type: integer}
+                last_error: {type: string}
+                platform_state: {type: string, description: E-invoicing platform adapter state (not_configured)}
+            issued_at: {type: string, format: date-time}
+    Allocation:
+      type: object
+      required: [kind, id, amount_cents]
+      properties: {kind: {type: string, enum: [invoice, purchase, expense]}, id: {type: string}, amount_cents: {type: integer, minimum: 1}}
+    PaymentInput:
+      type: object
+      required: [site_id, date, method, amount_cents, allocations]
+      properties:
+        site_id: {type: string}
+        date: {type: string, format: date}
+        method: {type: string, enum: [virement, cheque, especes, carte, sumup, prelevement, autre]}
+        incoming: {type: boolean}
+        amount_cents: {type: integer, minimum: 1, description: Bank movement (net of fees)}
+        fees_cents: {type: integer, minimum: 0}
+        reference: {type: string}
+        bank_transaction_id: {type: string}
+        allocations: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/Allocation'}}
+    Payment:
+      allOf:
+        - $ref: '#/components/schemas/PaymentInput'
+        - type: object
+          properties: {id: {type: string}, created_by: {type: string}, created_at: {type: string, format: date-time}}
+    BankTransaction:
+      type: object
+      properties:
+        id: {type: string}
+        account_id: {type: string}
+        site_id: {type: string}
+        amount_cents: {type: integer, description: Signed (positive = incoming)}
+        currency: {type: string}
+        booking_date: {type: string, format: date}
+        counterparty: {type: string}
+        remittance: {type: string}
+        status: {type: string, enum: [nouveau, suggere, rapproche, ignore]}
+        suggestions:
+          type: array
+          items: {type: object, properties: {kind: {type: string}, id: {type: string}, reference: {type: string}, amount_cents: {type: integer}, score: {type: integer}, reason: {type: string}}}
+        payment_id: {type: string}
+    PurchaseStatus: {type: string, enum: [demande, approuvee, refusee, commandee, recue, facturee, payee, annulee]}
+    PurchaseInput:
+      type: object
+      required: [site_id, title, lines]
+      properties:
+        site_id: {type: string}
+        project_id: {type: string}
+        budget_id: {type: string}
+        supplier_id: {type: string}
+        title: {type: string, maxLength: 200}
+        justification: {type: string}
+        account: {type: string, description: Charge account override (class 6)}
+        lines:
+          type: array
+          minItems: 1
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Line'
+              - type: object
+                properties: {id: {type: string, readOnly: true}, item_id: {type: string, description: Inventory consumable}}
+    Purchase:
+      allOf:
+        - $ref: '#/components/schemas/PurchaseInput'
+        - type: object
+          properties:
+            id: {type: string}
+            version: {type: integer}
+            status: {$ref: '#/components/schemas/PurchaseStatus'}
+            totals: {$ref: '#/components/schemas/Totals'}
+            requested_by: {type: string}
+            approved_by: {type: string}
+            decision_comment: {type: string}
+            supplier_invoice_file_id: {type: string}
+            supplier_invoice_ref: {type: string}
+            supplier_invoice_date: {type: string, format: date}
+            paid_cents: {type: integer}
+    ExpenseStatus: {type: string, enum: [brouillon, soumise, approuvee, refusee, remboursee]}
+    ExpenseInput:
+      type: object
+      required: [site_id, title, date, category, amount_cents]
+      properties:
+        site_id: {type: string}
+        project_id: {type: string}
+        budget_id: {type: string}
+        title: {type: string, maxLength: 200}
+        date: {type: string, format: date}
+        category: {type: string, enum: [fournitures, materiel, transport, repas, hebergement, autre]}
+        amount_cents: {type: integer, minimum: 1, description: Amount including VAT}
+        vat_cents: {type: integer, minimum: 0}
+        receipt_file_ids: {type: array, maxItems: 10, items: {type: string}, description: 'Files owned by atl:finance:<site>:expense/<id>'}
+    Expense:
+      allOf:
+        - $ref: '#/components/schemas/ExpenseInput'
+        - type: object
+          properties:
+            id: {type: string}
+            version: {type: integer}
+            requester_id: {type: string}
+            status: {$ref: '#/components/schemas/ExpenseStatus'}
+            approved_by: {type: string}
+            decision_comment: {type: string}
+            paid_cents: {type: integer}
+    BudgetInput:
+      type: object
+      required: [site_id, name, fiscal_year]
+      properties:
+        site_id: {type: string}
+        project_id: {type: string}
+        name: {type: string, maxLength: 200}
+        fiscal_year: {type: integer}
+        amount_cents: {type: integer, minimum: 0}
+        notes: {type: string}
+    Budget:
+      allOf:
+        - $ref: '#/components/schemas/BudgetInput'
+        - type: object
+          properties:
+            id: {type: string}
+            version: {type: integer}
+            consumption:
+              type: object
+              description: Amounts excluding VAT
+              properties: {committed_cents: {type: integer}, paid_cents: {type: integer}, revenue_cents: {type: integer}, remaining_cents: {type: integer}}
+    JournalEntry:
+      type: object
+      properties:
+        id: {type: string}
+        site_id: {type: string}
+        fiscal_year: {type: integer}
+        journal: {type: string}
+        journal_label: {type: string}
+        number: {type: integer, description: Gap-free per site and fiscal year}
+        date: {type: string, format: date}
+        piece_ref: {type: string}
+        label: {type: string}
+        source: {type: object, properties: {kind: {type: string}, id: {type: string}}}
+        lines:
+          type: array
+          items:
+            type: object
+            properties: {account: {type: string}, account_label: {type: string}, aux_account: {type: string}, aux_label: {type: string}, label: {type: string}, debit_cents: {type: integer}, credit_cents: {type: integer}}

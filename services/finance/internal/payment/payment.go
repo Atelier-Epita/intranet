@@ -30,7 +30,7 @@ const (
 	KindExpense  = "expense"
 )
 
-// Methods.
+// Methods lists the payment methods.
 var Methods = []string{"virement", "cheque", "especes", "carte", "sumup", "prelevement", "autre"}
 
 // EventRecorded is published on finance.payment.v1.

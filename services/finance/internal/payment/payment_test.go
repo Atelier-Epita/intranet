@@ -40,7 +40,7 @@ func TestSumUpGroupedPayout(t *testing.T) {
 	e := testenv.New(t)
 	c := e.Company(t)
 	ctx := testenv.As(testenv.Treasurer)
-	a := e.Issued(t, c.ID, testenv.Line("Badge", 1, 1000, 2000)) // 12.00
+	a := e.Issued(t, c.ID, testenv.Line("Badge", 1, 1000, 2000))    // 12.00
 	b := e.Issued(t, c.ID, testenv.Line("Stickers", 2, 1000, 2000)) // 24.00
 	// SumUp pays 35.10 for 36.00 of sales (0.90 commission).
 	p, err := e.Payments.Record(ctx, payment.Input{SiteID: "paris", Date: "2026-10-08", Method: "sumup", Incoming: true,

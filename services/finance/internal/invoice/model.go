@@ -30,7 +30,7 @@ const (
 	StatusPaid          = "payee"
 )
 
-// Operation categories (mandatory mention of the 2026 e-invoicing reform).
+// OperationCategories lists the operation natures (mandatory mention of the 2026 e-invoicing reform).
 var OperationCategories = []string{"biens", "services", "mixte"}
 
 // PDF archiving states.

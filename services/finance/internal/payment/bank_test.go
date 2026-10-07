@@ -33,7 +33,7 @@ func TestBankMatching(t *testing.T) {
 	e := testenv.New(t)
 	c := e.Company(t)
 	ctx := testenv.As(testenv.Treasurer)
-	a := e.Issued(t, c.ID)                                         // F-PARIS-2026-0001, 141.76
+	a := e.Issued(t, c.ID)                                        // F-PARIS-2026-0001, 141.76
 	b := e.Issued(t, c.ID, testenv.Line("Autre", 1, 50000, 2000)) // F-PARIS-2026-0002, 600.00
 	h := payment.Handler(e.Payments, testenv.Logger())
 	recs := []*kgo.Record{
@@ -107,6 +107,19 @@ func TestOutgoingSuggestions(t *testing.T) {
 	sg, err := e.Payments.Suggest(ctx, payment.Transaction{SiteID: "paris", AmountCents: -1200, Currency: "EUR"})
 	if err != nil || len(sg) != 1 || sg[0].Kind != payment.KindPurchase {
 		t.Fatalf("outgoing %+v %v", sg, err)
+	}
+	out := payment.Input{SiteID: "paris", Date: "2026-10-09", Method: "virement", AmountCents: 1200,
+		Allocations: []payment.Allocation{{Kind: payment.KindPurchase, ID: p.ID, AmountCents: 1200}}}
+	in := out
+	in.Incoming = true
+	if _, err := e.Payments.Record(ctx, in); code(err) != "allocation_mismatch" {
+		t.Fatalf("incoming purchase payment: %v", err)
+	}
+	if _, err := e.Payments.Record(ctx, out); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ = e.Purchases.Load(ctx, p.ID); p.Status != purchase.StatusPaid {
+		t.Fatalf("purchase %s", p.Status)
 	}
 	if sg, _ := e.Payments.Suggest(ctx, payment.Transaction{SiteID: "paris", AmountCents: 100, Currency: "USD"}); len(sg) != 0 {
 		t.Fatal("foreign currency matched")
