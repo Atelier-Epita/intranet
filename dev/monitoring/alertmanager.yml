@@ -6,5 +6,5 @@ route:
 receivers:
   - name: notifications
     webhook_configs:
-      - url: http://notifications:8088/v1/internal/alerts
+      - url: http://notifications:8089/internal/v1/alerts
         send_resolved: true
