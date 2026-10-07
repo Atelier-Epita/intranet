@@ -14,6 +14,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
@@ -138,8 +139,26 @@ func siteParam(c *gin.Context) (string, bool) {
 	return site, true
 }
 
+// canReadSettings allows finance.invoice.read holders at site (or organisation) level, and the
+// settings writers (settings.organization.update); project-scoped readers are denied.
+func (h *Handler) canReadSettings(ctx context.Context) error {
+	scope, err := h.Authz.Lookup(ctx, access.InvoiceRead)
+	if err != nil {
+		return err
+	}
+	if scope.All || len(scope.Sites) > 0 {
+		return nil
+	}
+	return h.authz(ctx).Check(ctx, access.OrgUpdate, access.OrganizationARN)
+}
+
 func (h *Handler) getSettings(c *gin.Context) {
-	s, err := h.Settings.Get(c.Request.Context())
+	ctx := c.Request.Context()
+	if err := h.canReadSettings(ctx); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	s, err := h.Settings.Get(ctx)
 	respond(c, http.StatusOK, s, err)
 }
 
@@ -149,7 +168,7 @@ func (h *Handler) putSettings(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	if err := h.authz(ctx).Check(ctx, "settings.organization.update", arn.New("settings", arn.Wildcard, "organization", "main")); err != nil {
+	if err := h.authz(ctx).Check(ctx, access.OrgUpdate, access.OrganizationARN); err != nil {
 		httpx.Fail(c, err)
 		return
 	}

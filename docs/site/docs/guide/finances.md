@@ -165,7 +165,8 @@ sensible `finance.export.run`) sont disponibles par site et par exercice. Le FEC
 
 ## Paramètres financiers
 
-Les paramètres (*getFinanceSettings*, *putFinanceSettings*, permission `settings.organization.update`) regroupent
+Les paramètres (*getFinanceSettings*, *putFinanceSettings* ; modification avec la permission
+`settings.organization.update`, lecture aussi pour les personnes qui lisent les factures d'un site entier) regroupent
 le numéro de TVA intracommunautaire, le taux des pénalités de retard, le délai de paiement par défaut, l'IBAN et
 le BIC imprimés sur les factures, l'option de TVA sur les débits, le premier mois de l'exercice comptable et la
 correspondance des comptes et journaux. La raison sociale, le SIRET et l'adresse viennent des

@@ -5,12 +5,15 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 )
 
 func TestSettingsAndParties(t *testing.T) {
 	x := newHarness(t)
 	x.do(http.MethodGet, "/v1/finance/settings", "", nil, http.StatusUnauthorized)
-	s := x.do(http.MethodGet, "/v1/finance/settings", member, nil, http.StatusOK)
+	x.do(http.MethodGet, "/v1/finance/settings", member, nil, http.StatusForbidden) // project-scoped reader
+	s := x.do(http.MethodGet, "/v1/finance/settings", treasurer, nil, http.StatusOK)
 	if s["vat_number"] != "FR12123456789" {
 		t.Fatalf("settings %v", s)
 	}
@@ -20,6 +23,11 @@ func TestSettingsAndParties(t *testing.T) {
 		t.Fatalf("put %v", s)
 	}
 	x.do(http.MethodPut, "/v1/finance/settings", treasurer, map[string]any{"payment_terms_days": 90}, http.StatusUnprocessableEntity)
+	x.authz.Grant(stranger, "settings.organization.update", authzclient.Scope{All: true})
+	x.do(http.MethodGet, "/v1/finance/settings", stranger, nil, http.StatusOK)
+	x.authz.Fail = true
+	x.do(http.MethodGet, "/v1/finance/settings", treasurer, nil, http.StatusServiceUnavailable)
+	x.authz.Fail = false
 
 	id := x.customer()
 	x.do(http.MethodGet, "/v1/finance/customers/"+id, member, nil, http.StatusForbidden)

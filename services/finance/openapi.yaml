@@ -68,6 +68,10 @@ paths:
       tags: [settings]
       operationId: getFinanceSettings
       summary: Finance settings (VAT number, invoicing defaults, accounting mapping)
+      description: |
+        Readable by `finance.invoice.read` holders at site or organisation level (project-scoped readers are
+        denied) and by the settings writers (`settings.organization.update`).
+      x-permission: finance.invoice.read (site level) or settings.organization.update
       responses:
         '200': {description: Settings, content: {application/json: {schema: {$ref: '#/components/schemas/Settings'}}}}
         default: {$ref: '#/components/responses/Problem'}

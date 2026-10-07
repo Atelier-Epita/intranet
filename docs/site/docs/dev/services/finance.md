@@ -166,7 +166,7 @@ site and project parents (project roles act on their project documents) or the c
 | Expense claims | create and submit `finance.expense.submit` (requester only edits); read requester or `finance.expense.approve`; approve / refuse `finance.expense.approve` (sensitive), never the requester |
 | Budgets | `finance.budget.manage` (sensitive); project budgets readable with `finance.purchase.read` on the project |
 | Journal, FEC | `finance.export.run` (sensitive) on `atl:finance:<site>:journal/*` |
-| Settings | read: any authenticated user; write: `settings.organization.update` |
+| Settings | read: `finance.invoice.read` at site or organisation level (not project scoped) or `settings.organization.update`; write: `settings.organization.update` (unchanged: the organisation settings writers own the seller identity) |
 
 **Capabilities.** Quote, invoice, purchase, expense and budget responses (documents and list items) carry
 `capabilities`, the actions the caller may perform now: quote `edit`, `delete`, `change_status`, `convert`; invoice
