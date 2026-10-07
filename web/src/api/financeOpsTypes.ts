@@ -1,0 +1,234 @@
+/** Finance API types: payments, purchases, expenses, budgets, accounting and settings. */
+import type { Line, Totals } from './financeTypes';
+
+export const PAYMENT_METHODS = [
+  'virement',
+  'cheque',
+  'especes',
+  'carte',
+  'sumup',
+  'prelevement',
+  'autre',
+] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export type AllocationKind = 'invoice' | 'purchase' | 'expense';
+
+export interface Allocation {
+  kind: AllocationKind;
+  id: string;
+  amount_cents: number;
+}
+
+export interface PaymentInput {
+  site_id: string;
+  date: string;
+  method: PaymentMethod;
+  incoming?: boolean;
+  amount_cents: number;
+  fees_cents?: number;
+  reference?: string;
+  bank_transaction_id?: string;
+  allocations: Allocation[];
+}
+
+export interface Payment extends PaymentInput {
+  id: string;
+  created_by?: string;
+  created_at: string;
+}
+
+export const MATCH_STATUSES = ['nouveau', 'suggere', 'rapproche', 'ignore'] as const;
+export type MatchStatus = (typeof MATCH_STATUSES)[number];
+
+export interface MatchSuggestion {
+  kind: AllocationKind;
+  id: string;
+  reference?: string;
+  amount_cents: number;
+  score: number;
+  reason?: string;
+}
+
+export interface MatchTransaction {
+  id: string;
+  account_id: string;
+  site_id: string;
+  amount_cents: number;
+  currency: string;
+  booking_date: string;
+  counterparty?: string;
+  remittance?: string;
+  status: MatchStatus;
+  suggestions?: MatchSuggestion[];
+  payment_id?: string;
+}
+
+export const PURCHASE_STATUSES = [
+  'demande',
+  'approuvee',
+  'refusee',
+  'commandee',
+  'recue',
+  'facturee',
+  'payee',
+  'annulee',
+] as const;
+export type PurchaseStatus = (typeof PURCHASE_STATUSES)[number];
+
+export interface PurchaseLine extends Line {
+  id?: string;
+  item_id?: string;
+}
+
+export interface PurchaseInput {
+  site_id: string;
+  project_id?: string;
+  budget_id?: string;
+  supplier_id?: string;
+  title: string;
+  justification?: string;
+  account?: string;
+  lines: PurchaseLine[];
+}
+
+export interface Purchase extends PurchaseInput {
+  id: string;
+  version: number;
+  status: PurchaseStatus;
+  totals?: Totals;
+  requested_by: string;
+  approved_by?: string;
+  decision_comment?: string;
+  supplier_invoice_file_id?: string;
+  supplier_invoice_ref?: string;
+  supplier_invoice_date?: string;
+  paid_cents?: number;
+  created_at: string;
+  updated_at?: string;
+  approved_at?: string;
+  ordered_at?: string;
+  received_at?: string;
+}
+
+export const EXPENSE_STATUSES = [
+  'brouillon',
+  'soumise',
+  'approuvee',
+  'refusee',
+  'remboursee',
+] as const;
+export type ExpenseStatus = (typeof EXPENSE_STATUSES)[number];
+export const EXPENSE_CATEGORIES = [
+  'fournitures',
+  'materiel',
+  'transport',
+  'repas',
+  'hebergement',
+  'autre',
+] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+export interface ExpenseInput {
+  site_id: string;
+  project_id?: string;
+  budget_id?: string;
+  title: string;
+  date: string;
+  category: ExpenseCategory;
+  amount_cents: number;
+  vat_cents?: number;
+  receipt_file_ids?: string[];
+}
+
+export interface Expense extends ExpenseInput {
+  id: string;
+  version: number;
+  requester_id: string;
+  status: ExpenseStatus;
+  approved_by?: string;
+  decision_comment?: string;
+  paid_cents?: number;
+  created_at: string;
+  submitted_at?: string;
+  decided_at?: string;
+}
+
+export interface ListFilters {
+  site?: string;
+  project?: string;
+  status?: string;
+  budget?: string;
+  mine?: boolean;
+}
+
+export interface BudgetInput {
+  site_id: string;
+  project_id?: string;
+  name: string;
+  fiscal_year: number;
+  amount_cents?: number;
+  notes?: string;
+}
+
+export interface Budget extends BudgetInput {
+  id: string;
+  version: number;
+  consumption?: {
+    committed_cents?: number;
+    paid_cents?: number;
+    revenue_cents?: number;
+    remaining_cents?: number;
+  };
+}
+
+export interface JournalLine {
+  account: string;
+  account_label?: string;
+  aux_account?: string;
+  aux_label?: string;
+  label?: string;
+  debit_cents: number;
+  credit_cents: number;
+}
+
+export interface JournalEntry {
+  id: string;
+  site_id: string;
+  fiscal_year: number;
+  journal: string;
+  journal_label?: string;
+  number: number;
+  date: string;
+  piece_ref?: string;
+  label?: string;
+  source?: { kind: string; id: string };
+  lines: JournalLine[];
+}
+
+export const ACCOUNT_KEYS = [
+  'customers',
+  'suppliers',
+  'members',
+  'bank',
+  'sales',
+  'purchases',
+  'bank_fees',
+  'vat_collected',
+  'vat_deductible',
+] as const;
+export const JOURNAL_KEYS = ['sales', 'purchases', 'bank', 'misc'] as const;
+
+export interface FinanceSettings {
+  vat_number?: string;
+  late_penalty?: string;
+  payment_terms_days?: number;
+  iban?: string;
+  bic?: string;
+  vat_on_debits?: boolean;
+  fiscal_year_start_month?: number;
+  accounts?: Partial<Record<(typeof ACCOUNT_KEYS)[number], string>> & {
+    expenses?: Record<string, string>;
+  };
+  journals?: Partial<Record<(typeof JOURNAL_KEYS)[number], string>>;
+  updated_at?: string;
+}

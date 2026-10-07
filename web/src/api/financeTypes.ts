@@ -1,0 +1,132 @@
+/** Finance API types (`services/finance/openapi.yaml`). Money in cents, rates in basis points. */
+import type { Totals } from '../lib/money';
+
+export type { Totals } from '../lib/money';
+
+export const PARTY_KINDS = ['entreprise', 'particulier', 'administration'] as const;
+export type PartyKind = (typeof PARTY_KINDS)[number];
+
+/** Customers or suppliers. */
+export type PartyRole = 'customers' | 'suppliers';
+
+export interface Address {
+  line1?: string;
+  line2?: string;
+  postal_code?: string;
+  city?: string;
+  country?: string;
+}
+
+export interface PartyInput {
+  kind: PartyKind;
+  name: string;
+  siren?: string;
+  siret?: string;
+  vat_number?: string;
+  address?: Address;
+  emails?: string[];
+  phone?: string;
+  user_id?: string;
+  payment_terms_days?: number;
+  notes?: string;
+}
+
+export interface Party extends PartyInput {
+  id: string;
+  version: number;
+  account_code?: string;
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Line {
+  description: string;
+  /** Milli-units. */
+  quantity: number;
+  unit?: string;
+  unit_price_cents: number;
+  vat_rate_bp: number;
+  discount_bp?: number;
+  net_cents?: number;
+  vat_cents?: number;
+}
+
+export const QUOTE_STATUSES = ['brouillon', 'envoye', 'accepte', 'refuse', 'expire'] as const;
+export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
+
+export interface QuoteInput {
+  site_id: string;
+  project_id?: string;
+  customer_id?: string;
+  subject?: string;
+  lines?: Line[];
+  notes?: string;
+  valid_until: string;
+}
+
+export interface Quote extends QuoteInput {
+  id: string;
+  version: number;
+  number?: string;
+  status: QuoteStatus;
+  totals?: Totals;
+  invoice_id?: string;
+  created_at: string;
+}
+
+export const INVOICE_STATUSES = ['brouillon', 'emise', 'partiellement_payee', 'payee'] as const;
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+export const OPERATION_CATEGORIES = ['services', 'biens', 'mixte'] as const;
+export type OperationCategory = (typeof OPERATION_CATEGORIES)[number];
+
+export interface InvoiceInput {
+  site_id: string;
+  project_id?: string;
+  customer_id?: string;
+  subject?: string;
+  lines?: Line[];
+  notes?: string;
+  service_date?: string;
+  operation_category?: OperationCategory;
+  vat_exemption_reason?: string;
+  payment_terms_days?: number;
+}
+
+export interface InvoicePdf {
+  state?: 'pending' | 'ready';
+  file_id?: string;
+  sha256?: string;
+  facturx?: boolean;
+  attempts?: number;
+  last_error?: string;
+  platform_state?: string;
+}
+
+export interface Invoice extends InvoiceInput {
+  id: string;
+  version: number;
+  kind: 'facture' | 'avoir';
+  status: InvoiceStatus;
+  number?: string;
+  quote_id?: string;
+  credited_invoice_id?: string;
+  credited_number?: string;
+  totals?: Totals;
+  issue_date?: string;
+  due_date?: string;
+  paid_cents?: number;
+  credited_cents?: number;
+  mentions?: { code: string; text: string }[];
+  pdf?: InvoicePdf;
+  issued_at?: string;
+  created_at?: string;
+}
+
+export interface DocumentFilters {
+  site?: string;
+  project?: string;
+  customer?: string;
+  status?: string;
+  kind?: 'facture' | 'avoir';
+}

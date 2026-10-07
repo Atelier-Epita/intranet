@@ -1,4 +1,5 @@
 import { ADMIN_PERMISSIONS } from '../features/admin/sections';
+import { FINANCE_PERMISSIONS } from '../features/finance/access';
 import { type Permission, Permissions } from '../lib/permissions';
 
 export type ModuleKey =
@@ -36,7 +37,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     anyOf: [Permissions.borrowingRead, Permissions.borrowingCreate, Permissions.borrowingApprove],
   },
   { key: 'members', to: '/app/membres', permission: Permissions.membersRead },
-  { key: 'finance', to: '/app/finances', permission: Permissions.financeRead },
+  { key: 'finance', to: '/app/finances', anyOf: FINANCE_PERMISSIONS },
   { key: 'devices', to: '/app/machines', permission: Permissions.devicesRead },
   { key: 'admin', to: '/app/administration', anyOf: ADMIN_PERMISSIONS },
 ];

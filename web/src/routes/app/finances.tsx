@@ -1,9 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { guard } from '../../app/guard';
-import { ModulePage } from '../../app/ModulePage';
-import { Permissions } from '../../lib/permissions';
+import { guardAny } from '../../app/guard';
+import { FINANCE_PERMISSIONS } from '../../features/finance/access';
+import { FinanceLayout } from '../../features/finance/FinanceLayout';
 
 export const Route = createFileRoute('/app/finances')({
-  beforeLoad: guard(Permissions.financeRead),
-  component: () => <ModulePage module="finance" />,
+  beforeLoad: guardAny(FINANCE_PERMISSIONS),
+  component: FinanceLayout,
 });
