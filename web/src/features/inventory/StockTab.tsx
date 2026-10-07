@@ -10,6 +10,7 @@ import { Pagination } from '../../components/Pagination';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
 import { useCursorPagination } from '../../lib/useCursorPagination';
+import { ProjectPicker } from '../projects/ProjectPicker';
 import { formatQuantity, inventoryKeys } from './queries';
 
 /** Stock of a consumable: movements (newest first) and a movement form. */
@@ -144,11 +145,11 @@ function MovementForm({ item }: { item: Item }) {
         {type === 'out' && (
           <div className="field">
             <label htmlFor={`${id}-project`}>{t('inventory.stock.project')}</label>
-            <input
+            <ProjectPicker
               id={`${id}-project`}
-              className="input"
               value={project}
-              onChange={(e) => setProject(e.target.value.trim())}
+              site={item.site_id}
+              onChange={setProject}
             />
           </div>
         )}

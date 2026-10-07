@@ -819,7 +819,7 @@
       "more": "Plus de filtres",
       "category": "Catégorie",
       "tag": "Étiquette",
-      "project": "Projet (identifiant)",
+      "project": "Projet",
       "lowStock": "Stock bas uniquement",
       "includeDeleted": "Inclure les objets supprimés",
       "location": "Emplacement (avec ses sous-emplacements)"
@@ -838,7 +838,7 @@
       },
       "fields": {
         "category": "Nouvelle catégorie",
-        "project_id": "Nouveau projet (identifiant)",
+        "project_id": "Nouveau projet",
         "tags": "Nouvelles étiquettes (séparées par des virgules)"
       },
       "choose": "Choisir…",
@@ -997,7 +997,7 @@
       "brand": "Marque",
       "model": "Modèle",
       "serial": "N° de série",
-      "project_id": "Projet (identifiant)",
+      "project_id": "Projet",
       "tags": "Étiquettes",
       "tagsHint": "Séparées par des virgules.",
       "supplier": "Fournisseur",
@@ -1090,7 +1090,7 @@
       "borrower": "Emprunteur",
       "due": "Date de retour prévue",
       "purpose": "Motif (facultatif)",
-      "project": "Projet (identifiant, facultatif)",
+      "project": "Projet (facultatif)",
       "status": "Statut"
     },
     "list": {
@@ -1336,7 +1336,7 @@
     },
     "filters": {
       "allSites": "Tous les sites",
-      "project": "Projet (identifiant)",
+      "project": "Projet",
       "mine": "Mes événements"
     },
     "private": "Privé",
@@ -1362,7 +1362,7 @@
       "chooseSite": "Choisir un site",
       "location": "Lieu",
       "project": "Projet",
-      "projectHint": "Identifiant du projet lié (facultatif).",
+      "projectHint": "Projet lié (facultatif) : tapez au moins deux lettres de son nom.",
       "externalGuests": "Ouvert aux personnes extérieures",
       "items": "Objets et machines réservés",
       "visibility": "Visibilité",
@@ -1441,6 +1441,170 @@
         "count_one": "{{count}} fois",
         "count_other": "{{count}} fois"
       }
+    }
+  },
+  "projects": {
+    "title": "Projets",
+    "create": "Nouveau projet",
+    "createTitle": "Nouveau projet",
+    "editTitle": "Modifier le projet",
+    "createSubmit": "Créer le projet",
+    "backToList": "← Tous les projets",
+    "backToProject": "Retour au projet",
+    "chooseSite": "Choisir un site",
+    "empty": "Aucun projet ne correspond à ces critères.",
+    "searchLabel": "Rechercher un projet",
+    "searchPlaceholder": "Nom ou étiquette…",
+    "you": "Vous",
+    "formerMember": "Ancien membre #{{id}}",
+    "membersCount_one": "{{count}} membre",
+    "membersCount_other": "{{count}} membres",
+    "editOne": "Modifier « {{name}} »",
+    "removeConfirm": "Supprimer « {{name}} » ?",
+    "deleteConfirm": "Le projet « {{name}} » sera supprimé (ses besoins, produits et coûts aussi). Tapez son nom pour confirmer.",
+    "cancelConfirm": "Annuler le projet ? Cette action est définitive.",
+    "statusTitle": "Faire avancer le projet",
+    "scope": {
+      "label": "Projets affichés",
+      "mine": "Mes projets",
+      "all": "Tous"
+    },
+    "filters": {
+      "all": "Tous"
+    },
+    "list": {
+      "updated": "mis à jour le {{date}}"
+    },
+    "fields": {
+      "name": "Nom",
+      "description": "Description",
+      "site": "Site",
+      "status": "Statut",
+      "tag": "Étiquette",
+      "tags": "Étiquettes",
+      "tagsHint": "Séparées par des virgules (20 au maximum).",
+      "customer": "Client",
+      "customerHint": "Identifiant du client (module finances), facultatif.",
+      "owner": "Responsable",
+      "members": "Membres",
+      "createdAt": "Créé le",
+      "statusChangedAt": "Statut modifié le"
+    },
+    "statuses": {
+      "brouillon": "Brouillon",
+      "devis": "Devis",
+      "en_cours": "En cours",
+      "livre": "Livré",
+      "facture": "Facturé",
+      "clos": "Clos",
+      "annule": "Annulé"
+    },
+    "transitions": {
+      "brouillon": "Repasser en brouillon",
+      "devis": "Passer au devis",
+      "en_cours": "Démarrer",
+      "livre": "Marquer livré",
+      "facture": "Marquer facturé",
+      "clos": "Clore",
+      "annule": "Annuler le projet"
+    },
+    "provisioning": {
+      "pending": "Les rôles du projet sont en cours de création (service d'autorisation indisponible). Une nouvelle tentative est faite automatiquement.",
+      "retry": "Réessayer maintenant"
+    },
+    "tabs": {
+      "label": "Sections du projet",
+      "overview": "Aperçu et statut",
+      "needs": "Besoins",
+      "products": "Produits",
+      "costs": "Coûts",
+      "files": "Fichiers",
+      "events": "Événements",
+      "inventory": "Inventaire",
+      "members": "Membres et rôles",
+      "keys": "Clés d'API"
+    },
+    "needKinds": {
+      "materiau": "Matériau",
+      "outil": "Outil",
+      "consommable": "Consommable",
+      "produit": "Produit"
+    },
+    "needStatuses": {
+      "a_prevoir": "À prévoir",
+      "demande": "Demandé",
+      "commande": "Commandé",
+      "disponible": "Disponible"
+    },
+    "needs": {
+      "add": "Ajouter un besoin",
+      "empty": "Aucun besoin.",
+      "kind": "Type",
+      "description": "Description",
+      "quantity": "Quantité",
+      "unit": "Unité"
+    },
+    "products": {
+      "add": "Ajouter un produit",
+      "empty": "Aucun produit à réaliser.",
+      "name": "Produit",
+      "quantity": "Quantité",
+      "done": "Réalisés",
+      "notes": "Notes",
+      "progress": "{{done}} / {{total}} réalisés"
+    },
+    "costs": {
+      "entries": "Dépenses saisies",
+      "add": "Ajouter une dépense",
+      "empty": "Aucune dépense saisie.",
+      "manual": "Dépenses saisies",
+      "inventory": "Consommables (inventaire)",
+      "purchases": "Achats (finances)",
+      "total": "Total",
+      "unavailable": "Non disponible",
+      "consumption": "Consommables utilisés",
+      "item": "Article",
+      "cost": "Coût",
+      "label": "Libellé",
+      "amount": "Montant (€)",
+      "amountHint": "Négatif pour un remboursement, ex. 12,50.",
+      "date": "Date"
+    },
+    "files": {
+      "upload": "Ajouter un fichier",
+      "hint": "Images, PDF, CSV, texte et fichiers de découpe ou de broderie.",
+      "empty": "Aucun fichier."
+    },
+    "events": {
+      "title": "Événements des {{days}} prochains jours",
+      "planning": "Voir dans le planning",
+      "empty": "Aucun événement à venir.",
+      "busy": "Créneau réservé"
+    },
+    "inventory": {
+      "add": "Ajouter un article",
+      "empty": "Aucun article n'appartient à ce projet."
+    },
+    "members": {
+      "title": "Membres et rôles",
+      "roles": "Rôles du projet",
+      "createRole": "Créer un rôle",
+      "roleName": "Nom du rôle",
+      "permissions": "Permissions sur le projet",
+      "savePermissions": "Enregistrer les permissions",
+      "deleteRole": "Supprimer le rôle",
+      "roleMembers": "Membres du rôle",
+      "noRoles": "Aucun rôle.",
+      "syncHint": "La liste des membres est mise à jour quelques instants après une affectation.",
+      "noDirectory": "Vous ne pouvez pas rechercher de membres (annuaire non autorisé)."
+    },
+    "keys": {
+      "lead": "Clés appartenant au projet : elles ne peuvent détenir que des permissions sur ce projet."
+    },
+    "picker": {
+      "placeholder": "Rechercher un projet…",
+      "clear": "Retirer le projet",
+      "none": "Aucun projet trouvé."
     }
   }
 }

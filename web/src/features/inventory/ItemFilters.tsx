@@ -5,6 +5,7 @@ import { useSession } from '../../app/SessionContext';
 import { NarrowSearch } from '../../components/NarrowSearch';
 import { Permissions } from '../../lib/permissions';
 import { useSites } from '../members/queries';
+import { ProjectPicker } from '../projects/ProjectPicker';
 import { LocationSelect } from './LocationSelect';
 
 type F = Omit<Filters, 'q'>;
@@ -90,7 +91,7 @@ export function ItemFilters({ search, onSearch, filters, onFilters, count }: Ite
       <details className="filters-more">
         <summary>{t('inventory.filters.more')}</summary>
         <div className="toolbar">
-          {(['category', 'tag', 'project'] as const).map((key) => (
+          {(['category', 'tag'] as const).map((key) => (
             <div className="field" key={key}>
               <label htmlFor={`${id}-${key}`}>{t(`inventory.filters.${key}`)}</label>
               <input
@@ -101,6 +102,15 @@ export function ItemFilters({ search, onSearch, filters, onFilters, count }: Ite
               />
             </div>
           ))}
+          <div className="field">
+            <label htmlFor={`${id}-project`}>{t('inventory.filters.project')}</label>
+            <ProjectPicker
+              id={`${id}-project`}
+              value={filters.project ?? ''}
+              site={filters.site}
+              onChange={(project) => set('project', project)}
+            />
+          </div>
           <label>
             <input
               type="checkbox"

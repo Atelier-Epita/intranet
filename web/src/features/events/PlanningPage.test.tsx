@@ -5,6 +5,7 @@ import { Permissions } from '../../lib/permissions';
 import { mockApi, page, renderApp } from '../../test/app';
 import { occurrence } from '../../test/eventFixtures';
 import { sites } from '../../test/fixtures';
+import { project } from '../../test/projectFixtures';
 import { PlanningPage } from './PlanningPage';
 import { eventIdOf, weekStart } from './queries';
 
@@ -17,6 +18,7 @@ afterEach(() => {
 });
 
 const routes = {
+  'GET /v1/projects': page([project({ id: 'P1', name: 'Robot' })]),
   'GET /v1/authz/settings/sites': page(sites),
   'GET /v1/events/occurrences': page([
     occurrence({ title: 'Atelier soudure', visibility: 'private', recurring: true }),
@@ -86,8 +88,10 @@ describe('PlanningPage', () => {
     expect(onSearch).toHaveBeenLastCalledWith(expect.objectContaining({ site: 'lyon' }));
     await userEvent.click(screen.getByLabelText('Mes événements'));
     expect(onSearch).toHaveBeenLastCalledWith(expect.objectContaining({ mine: undefined }));
-    const project = screen.getByLabelText('Projet (identifiant)');
-    await userEvent.type(project, 'P1{Enter}');
+    const picker = screen.getByLabelText('Projet');
+    await userEvent.type(picker, 'rob');
+    await screen.findByRole('option', { name: /Robot/ }, { timeout: 4000 });
+    await userEvent.keyboard('{ArrowDown}{ArrowUp}{Enter}');
     expect(onSearch).toHaveBeenLastCalledWith(expect.objectContaining({ project: 'P1' }));
     await waitFor(() => expect(api.find('GET /v1/events/occurrences').length).toBeGreaterThan(0));
   });

@@ -7,6 +7,7 @@ import { getItem } from '../../api/inventory';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { clearBorrowingContext, setBorrowingContext } from '../../lib/borrowingContext';
 import { useSites } from '../members/queries';
+import { ProjectPicker } from '../projects/ProjectPicker';
 import { BorrowerStep } from './BorrowerStep';
 import { clearDraft, type Step, useDraft } from './draftStore';
 import { ItemPicker } from './ItemPicker';
@@ -180,11 +181,11 @@ export function SheetCreatePage({ added, onAdded }: { added?: string; onAdded?: 
           </div>
           <div className="field">
             <label htmlFor={`${id}-project`}>{t('borrowing.fields.project')}</label>
-            <input
+            <ProjectPicker
               id={`${id}-project`}
-              className="input"
               value={draft.project}
-              onChange={(e) => setDraft((d) => ({ ...d, project: e.target.value }))}
+              site={site || undefined}
+              onChange={(project) => setDraft((d) => ({ ...d, project }))}
             />
           </div>
           {create.isError && <ProblemAlert error={create.error} />}

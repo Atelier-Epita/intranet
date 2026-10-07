@@ -810,7 +810,7 @@
       "more": "More filters",
       "category": "Category",
       "tag": "Tag",
-      "project": "Project (ID)",
+      "project": "Project",
       "lowStock": "Low stock only",
       "includeDeleted": "Include deleted items",
       "location": "Location (with its sub-locations)"
@@ -829,7 +829,7 @@
       },
       "fields": {
         "category": "New category",
-        "project_id": "New project (ID)",
+        "project_id": "New project",
         "tags": "New tags (comma separated)"
       },
       "choose": "Choose…",
@@ -988,7 +988,7 @@
       "brand": "Brand",
       "model": "Model",
       "serial": "Serial number",
-      "project_id": "Project (ID)",
+      "project_id": "Project",
       "tags": "Tags",
       "tagsHint": "Comma separated.",
       "supplier": "Supplier",
@@ -1081,7 +1081,7 @@
       "borrower": "Borrower",
       "due": "Due date",
       "purpose": "Purpose (optional)",
-      "project": "Project (ID, optional)",
+      "project": "Project (optional)",
       "status": "Status"
     },
     "list": {
@@ -1327,7 +1327,7 @@
     },
     "filters": {
       "allSites": "All sites",
-      "project": "Project (ID)",
+      "project": "Project",
       "mine": "My events"
     },
     "private": "Private",
@@ -1353,7 +1353,7 @@
       "chooseSite": "Choose a site",
       "location": "Location",
       "project": "Project",
-      "projectHint": "ID of the linked project (optional).",
+      "projectHint": "Linked project (optional): type at least two letters of its name.",
       "externalGuests": "Open to external guests",
       "items": "Booked items and machines",
       "visibility": "Visibility",
@@ -1432,6 +1432,170 @@
         "count_one": "once",
         "count_other": "{{count}} times"
       }
+    }
+  },
+  "projects": {
+    "title": "Projects",
+    "create": "New project",
+    "createTitle": "New project",
+    "editTitle": "Edit project",
+    "createSubmit": "Create project",
+    "backToList": "← All projects",
+    "backToProject": "Back to project",
+    "chooseSite": "Choose a site",
+    "empty": "No project matches these criteria.",
+    "searchLabel": "Search a project",
+    "searchPlaceholder": "Name or tag…",
+    "you": "You",
+    "formerMember": "Former member #{{id}}",
+    "membersCount_one": "{{count}} member",
+    "membersCount_other": "{{count}} members",
+    "editOne": "Edit “{{name}}”",
+    "removeConfirm": "Delete “{{name}}”?",
+    "deleteConfirm": "Project “{{name}}” will be deleted (with its needs, products and costs). Type its name to confirm.",
+    "cancelConfirm": "Cancel the project? This cannot be undone.",
+    "statusTitle": "Move the project forward",
+    "scope": {
+      "label": "Displayed projects",
+      "mine": "My projects",
+      "all": "All"
+    },
+    "filters": {
+      "all": "All"
+    },
+    "list": {
+      "updated": "updated {{date}}"
+    },
+    "fields": {
+      "name": "Name",
+      "description": "Description",
+      "site": "Site",
+      "status": "Status",
+      "tag": "Tag",
+      "tags": "Tags",
+      "tagsHint": "Comma separated (20 at most).",
+      "customer": "Customer",
+      "customerHint": "Customer ID (finance module), optional.",
+      "owner": "Owner",
+      "members": "Members",
+      "createdAt": "Created",
+      "statusChangedAt": "Status changed"
+    },
+    "statuses": {
+      "brouillon": "Draft",
+      "devis": "Quote",
+      "en_cours": "In progress",
+      "livre": "Delivered",
+      "facture": "Invoiced",
+      "clos": "Closed",
+      "annule": "Cancelled"
+    },
+    "transitions": {
+      "brouillon": "Back to draft",
+      "devis": "Move to quote",
+      "en_cours": "Start",
+      "livre": "Mark delivered",
+      "facture": "Mark invoiced",
+      "clos": "Close",
+      "annule": "Cancel project"
+    },
+    "provisioning": {
+      "pending": "The project roles are being created (authorization service unavailable). A retry happens automatically.",
+      "retry": "Retry now"
+    },
+    "tabs": {
+      "label": "Project sections",
+      "overview": "Overview & status",
+      "needs": "Needs",
+      "products": "Products",
+      "costs": "Costs",
+      "files": "Files",
+      "events": "Events",
+      "inventory": "Inventory",
+      "members": "Members & roles",
+      "keys": "API keys"
+    },
+    "needKinds": {
+      "materiau": "Material",
+      "outil": "Tool",
+      "consommable": "Consumable",
+      "produit": "Product"
+    },
+    "needStatuses": {
+      "a_prevoir": "To plan",
+      "demande": "Requested",
+      "commande": "Ordered",
+      "disponible": "Available"
+    },
+    "needs": {
+      "add": "Add a need",
+      "empty": "No need.",
+      "kind": "Kind",
+      "description": "Description",
+      "quantity": "Quantity",
+      "unit": "Unit"
+    },
+    "products": {
+      "add": "Add a product",
+      "empty": "No product to make.",
+      "name": "Product",
+      "quantity": "Quantity",
+      "done": "Done",
+      "notes": "Notes",
+      "progress": "{{done}} / {{total}} done"
+    },
+    "costs": {
+      "entries": "Recorded expenses",
+      "add": "Add an expense",
+      "empty": "No recorded expense.",
+      "manual": "Recorded expenses",
+      "inventory": "Consumables (inventory)",
+      "purchases": "Purchases (finance)",
+      "total": "Total",
+      "unavailable": "Unavailable",
+      "consumption": "Consumables used",
+      "item": "Item",
+      "cost": "Cost",
+      "label": "Label",
+      "amount": "Amount (€)",
+      "amountHint": "Negative for a refund, e.g. 12.50.",
+      "date": "Date"
+    },
+    "files": {
+      "upload": "Add a file",
+      "hint": "Images, PDF, CSV, text and cutting or embroidery files.",
+      "empty": "No file."
+    },
+    "events": {
+      "title": "Events in the next {{days}} days",
+      "planning": "Open in the planning",
+      "empty": "No upcoming event.",
+      "busy": "Reserved slot"
+    },
+    "inventory": {
+      "add": "Add an item",
+      "empty": "No item belongs to this project."
+    },
+    "members": {
+      "title": "Members & roles",
+      "roles": "Project roles",
+      "createRole": "Create a role",
+      "roleName": "Role name",
+      "permissions": "Permissions on the project",
+      "savePermissions": "Save permissions",
+      "deleteRole": "Delete role",
+      "roleMembers": "Role members",
+      "noRoles": "No role.",
+      "syncHint": "The member list is updated a few moments after an assignment.",
+      "noDirectory": "You cannot search members (directory not allowed)."
+    },
+    "keys": {
+      "lead": "Keys owned by the project: they can only hold permissions on this project."
+    },
+    "picker": {
+      "placeholder": "Search a project…",
+      "clear": "Remove the project",
+      "none": "No project found."
     }
   }
 }

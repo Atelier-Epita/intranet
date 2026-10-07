@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ITEM_KINDS, UNITS } from '../../api/inventoryTypes';
 import { Field } from '../../components/Field';
 import { useSites, useTrainingTypes } from '../members/queries';
+import { ProjectPicker } from '../projects/ProjectPicker';
 import type { ItemValues } from './itemForm';
 import { LocationSelect } from './LocationSelect';
 
@@ -13,15 +14,7 @@ export interface ItemFormFieldsProps {
   create: boolean;
 }
 
-type TextKey =
-  | 'name'
-  | 'category'
-  | 'brand'
-  | 'model'
-  | 'serial'
-  | 'project_id'
-  | 'tags'
-  | 'supplier';
+type TextKey = 'name' | 'category' | 'brand' | 'model' | 'serial' | 'tags' | 'supplier';
 
 /** Fields of the item create / edit form. */
 export function ItemFormFields({ values, onChange, errors, create }: ItemFormFieldsProps) {
@@ -110,7 +103,16 @@ export function ItemFormFields({ values, onChange, errors, create }: ItemFormFie
         {text('brand')}
         {text('model')}
         {text('serial')}
-        {text('project_id')}
+        <Field name="project_id" label={t('inventory.form.project_id')} error={errors.project_id}>
+          {(a11y) => (
+            <ProjectPicker
+              {...a11y}
+              value={values.project_id}
+              site={values.site_id || undefined}
+              onChange={(id) => set('project_id', id)}
+            />
+          )}
+        </Field>
         {text('tags', false, t('inventory.form.tagsHint'))}
       </div>
       {create && (
