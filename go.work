@@ -3,5 +3,8 @@ go 1.27.1
 use (
 	./pkg
 	./services/audit
+	./services/authz
+	./services/gateway
+	./services/members
 	./tools
 )

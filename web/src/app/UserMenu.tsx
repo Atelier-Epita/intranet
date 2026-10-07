@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { setAdminMode } from '../api/adminMode';
@@ -10,7 +10,7 @@ import { queryClient } from './queryClient';
 import { useAdminMode } from './useAdminMode';
 import { usePopover } from './usePopover';
 
-/** User menu: language, theme, admin mode (when allowed) and logout. */
+/** User menu: profile link, language, theme, admin mode (when allowed) and logout. */
 export function UserMenu({ me }: { me: Me }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -54,6 +54,11 @@ export function UserMenu({ me }: { me: Me }) {
           <strong>{me.display_name}</strong>
           <br />
           <span className="muted">{me.email}</span>
+        </p>
+        <p>
+          <Link to="/app/profil" onClick={toggle}>
+            {t('user.profile')}
+          </Link>
         </p>
         <div className={styles.panelRow}>
           <span>{t('prefs.language')}</span>

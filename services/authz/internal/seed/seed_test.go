@@ -1,0 +1,53 @@
+package seed_test
+
+import (
+	"context"
+	"testing"
+
+	authzv1 "github.com/Atelier-Epita/intranet/pkg/gen/authz/v1"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/roles"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/seed"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/store"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/testenv"
+)
+
+func TestRolesAreValid(t *testing.T) {
+	for _, in := range seed.Roles() {
+		if err := roles.ValidateGrants(in.Grants, ""); err != nil || len(in.Grants) == 0 {
+			t.Errorf("%s: %v", in.Name, err)
+		}
+	}
+}
+
+func TestRun(t *testing.T) {
+	e := testenv.New(t, "Membre")
+	ctx := testenv.As("authz", principal.KindService)
+	for range 2 {
+		if err := seed.Run(ctx, e.Store, e.Roles, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rs, _ := e.Store.ListRoles(ctx, store.RoleFilter{}, "", 50)
+	if len(rs) != len(seed.Roles()) {
+		t.Fatalf("roles: %d", len(rs))
+	}
+	if sites, _ := e.Store.AllSites(ctx); len(sites) != 2 {
+		t.Fatalf("sites: %+v", sites)
+	}
+	if o, found, _ := e.Store.Organization(ctx); !found || o.AssociationName == "" {
+		t.Fatal("organization not seeded")
+	}
+	bg := context.Background()
+	admin := principal.Principal{ID: seed.DevAdminID, Kind: principal.KindUser}
+	if r, _ := e.Authz.Decide(bg, admin, "authz.role.update", "atl:authz:*:role/x", nil); r != authzv1.Reason_REASON_ALLOWED {
+		t.Fatalf("dev admin: %v", r)
+	}
+	member := principal.Principal{ID: "someone", Kind: principal.KindUser}
+	if r, _ := e.Authz.Decide(bg, member, "events.event.create", "atl:settings:paris:site/paris", nil); r != authzv1.Reason_REASON_ALLOWED {
+		t.Fatalf("default role: %v", r)
+	}
+	if r, _ := e.Authz.Decide(bg, member, "authz.role.update", "atl:authz:*:role/x", nil); r != authzv1.Reason_REASON_DENIED {
+		t.Fatalf("member escalation: %v", r)
+	}
+}

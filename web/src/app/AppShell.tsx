@@ -8,6 +8,7 @@ import styles from './AppShell.module.css';
 import { NotificationBell } from './NotificationBell';
 import { queryClient } from './queryClient';
 import { SearchBar } from './SearchBar';
+import { SessionProvider } from './SessionContext';
 import { SideNav } from './SideNav';
 import { UserMenu } from './UserMenu';
 import { useAdminMode } from './useAdminMode';
@@ -51,7 +52,9 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
         <div className={styles.body}>
           <SideNav can={can} id={NAV_ID} open={navOpen} onNavigate={() => setNavOpen(false)} />
           <main id="main" tabIndex={-1} className={styles.main}>
-            <Outlet />
+            <SessionProvider value={{ me, can }}>
+              <Outlet />
+            </SessionProvider>
           </main>
         </div>
       </div>

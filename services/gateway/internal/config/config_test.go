@@ -1,0 +1,92 @@
+package config
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+const key = "ZGV2LW9ubHktZWQyNTUxOS1zZWVkLTMyLWJ5dGVzISE="
+
+func setEnv(t *testing.T, kv map[string]string) {
+	t.Helper()
+	for k, v := range kv {
+		t.Setenv(k, v)
+	}
+}
+
+func TestLoadDefaults(t *testing.T) {
+	setEnv(t, map[string]string{"APP_ENV": "development", "PRINCIPAL_SIGNING_KEY": key, "AUTH_DEV_LOGIN": "true"})
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.DevLoginEnabled() || c.CookieSecure || c.OIDC.Enabled() || c.WebURL != "http://localhost:3000" {
+		t.Fatalf("unexpected config: %+v", c)
+	}
+	if len(c.Routes) != 4 || c.Routes[0].Prefix != "/v1/public/settings" {
+		t.Fatalf("routes not sorted by length: %+v", c.Routes)
+	}
+	if c.SessionIdle != 2*time.Hour || c.RateLimits.Window != time.Minute || c.OIDC.PostLogoutRedirectURL != "http://localhost:3000/" {
+		t.Fatalf("defaults: %+v", c)
+	}
+}
+
+func TestDevLoginRefusedInProduction(t *testing.T) {
+	setEnv(t, map[string]string{
+		"APP_ENV": "production", "PRINCIPAL_SIGNING_KEY": key, "AUTH_DEV_LOGIN": "true",
+		"OIDC_ISSUER_URL": "https://sso.example.org/realms/atelier", "OIDC_CLIENT_SECRET": "s",
+	})
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "AUTH_DEV_LOGIN") {
+		t.Fatalf("expected refusal, got %v", err)
+	}
+}
+
+func TestProductionRequirements(t *testing.T) {
+	setEnv(t, map[string]string{"APP_ENV": "production", "PRINCIPAL_SIGNING_KEY": key, "SESSION_COOKIE_SECURE": "false"})
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "OIDC_ISSUER_URL") || !strings.Contains(err.Error(), "SESSION_COOKIE_SECURE") {
+		t.Fatalf("expected production errors, got %v", err)
+	}
+	setEnv(t, map[string]string{"SESSION_COOKIE_SECURE": "true",
+		"OIDC_ISSUER_URL": "https://sso.example.org/realms/atelier", "OIDC_CLIENT_SECRET": "s"})
+	c, err := Load()
+	if err != nil || c.DevLoginEnabled() || !c.CookieSecure {
+		t.Fatalf("production: %v %+v", err, c)
+	}
+}
+
+func TestDevLoginOnlyInDevelopment(t *testing.T) {
+	setEnv(t, map[string]string{"APP_ENV": "test", "PRINCIPAL_SIGNING_KEY": key, "AUTH_DEV_LOGIN": "true"})
+	c, err := Load()
+	if err != nil || c.DevLoginEnabled() {
+		t.Fatalf("dev login must stay off outside development: %v", err)
+	}
+}
+
+func TestInvalidValues(t *testing.T) {
+	setEnv(t, map[string]string{
+		"APP_ENV": "development", "WEB_ORIGINS": "http://localhost:3000/path,ftp://x",
+		"SESSION_IDLE_TIMEOUT": "10h", "SESSION_ABSOLUTE_LIFETIME": "1h", "MAX_BODY_BYTES": "0",
+		"GATEWAY_ROUTES": "nope",
+	})
+	_, err := Load()
+	for _, want := range []string{"PRINCIPAL_SIGNING_KEY", "WEB_ORIGINS", "SESSION_IDLE_TIMEOUT", "MAX_BODY_BYTES", "GATEWAY_ROUTES"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("missing %s error: %v", want, err)
+		}
+	}
+}
+
+func TestParseRoutes(t *testing.T) {
+	r, err := ParseRoutes(" /v1/a=http://a:1 , /v1/a/b/=https://b , ")
+	if err != nil || len(r) != 2 || r[0].Prefix != "/v1/a/b" || r[0].Upstream.Host != "b" {
+		t.Fatalf("routes: %+v %v", r, err)
+	}
+	for _, bad := range []string{"/x=http://a", "/v1/a", "/v1/a=a", "/v1/auth/x=http://a", "/v1/auth=http://a", "/v1/a=ftp://a"} {
+		if _, err := ParseRoutes(bad); err == nil {
+			t.Fatalf("%q accepted", bad)
+		}
+	}
+}

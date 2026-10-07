@@ -12,7 +12,13 @@
     "notFoundBody": "The requested page does not exist or has been moved.",
     "backHome": "Back to home",
     "errorTitle": "Something went wrong",
-    "errorBody": "The service is temporarily unavailable. Please try again later."
+    "errorBody": "The service is temporarily unavailable. Please try again later.",
+    "actions": "Actions",
+    "save": "Save",
+    "saved": "Changes saved.",
+    "edit": "Edit",
+    "delete": "Delete",
+    "remove": "Remove"
   },
   "nav": {
     "label": "Main navigation",
@@ -167,7 +173,8 @@
     "menu": "User menu",
     "adminMode": "Admin mode",
     "adminModeOn": "Admin mode enabled",
-    "logout": "Log out"
+    "logout": "Log out",
+    "profile": "My profile"
   },
   "notifications": {
     "label": "Notifications",
@@ -188,5 +195,487 @@
     "show": "Show",
     "hide": "Hide",
     "hidden": "Hidden content"
+  },
+  "confirm": {
+    "confirm": "Confirm: {{action}}",
+    "cancel": "Cancel",
+    "typeToConfirm": "To confirm, type “{{text}}”"
+  },
+  "copy": {
+    "copy": "Copy",
+    "copied": "Copied to the clipboard.",
+    "failed": "Copy failed, select the text manually."
+  },
+  "secret": {
+    "once": "This value will never be shown again. Copy it now and keep it somewhere safe."
+  },
+  "validation": {
+    "invalid": "Invalid value.",
+    "required": "This field is required.",
+    "max": "Value too long.",
+    "min": "Value too short.",
+    "email": "Invalid e-mail address.",
+    "phone": "Invalid phone number (digits, spaces and + . - ( ), 6 to 24 characters).",
+    "date": "Invalid date (it must be in the past).",
+    "datetime": "Invalid date.",
+    "past": "The date cannot be in the future.",
+    "future": "The date must be in the future.",
+    "gtefield": "The end date must follow the start date.",
+    "format": "Invalid format: lowercase letters, digits and _, 2 to 32 characters, starting with a letter.",
+    "range": "Value out of range (0 to 3650).",
+    "oneof": "Value not allowed.",
+    "unique": "Duplicate values.",
+    "site": "Invalid site identifier (lowercase letters, digits, - and _).",
+    "slug": "Invalid identifier (lowercase letters, digits, - and _).",
+    "invalid_pattern": "Invalid resource for this permission.",
+    "invalid_cidr": "Invalid address range (e.g. 192.0.2.0/24 or 2001:db8::/32), 50 at most.",
+    "unknown_permission": "Unknown permission.",
+    "project_permission_required": "Only permissions of this project are allowed.",
+    "global_role": "A global role cannot belong to a project.",
+    "global_role_only": "Only global roles can be mapped to a Keycloak role.",
+    "nothing_to_update": "Choose a change to apply."
+  },
+  "problem": {
+    "generic": "The operation failed. Please try again later.",
+    "step_up_required": "This action involves sensitive data: confirm your identity with a passkey.",
+    "stepUpAction": "Confirm with a passkey",
+    "admin_mode_required": "This action requires admin mode.",
+    "adminModeAction": "Enable admin mode",
+    "forbidden": "You are not allowed to perform this action.",
+    "not_found": "Item not found: it may have been deleted.",
+    "network_error": "The server cannot be reached. Check your connection.",
+    "conflict": "This action conflicts with the current state of the data.",
+    "concurrent_modification": "The data was changed in the meantime. Reload and try again.",
+    "status_in_use": "This status is still used by members.",
+    "status_exists": "A status with this key already exists.",
+    "system_role": "System roles cannot be deleted.",
+    "role_name_taken": "A role already has this name.",
+    "member_deleted": "This member is leaving.",
+    "member_erased": "This member has been erased.",
+    "member_not_deleted": "This member is not leaving.",
+    "workspace_email_unavailable": "No Workspace address is available for this name.",
+    "payload_too_large": "The file is too large.",
+    "unsupported_media_type": "Unsupported file format.",
+    "rate_limited": "Too many requests. Please wait a moment.",
+    "validation_failed": "Some fields are invalid.",
+    "audit_verification_failed": "The integrity of this record could not be verified.",
+    "member_not_found": "Member not found."
+  },
+  "members": {
+    "title": "Members",
+    "searchLabel": "Search members",
+    "searchPlaceholder": "Name or e-mail address…",
+    "empty": "No member matches these criteria.",
+    "create": "New member",
+    "creating": "Creating…",
+    "createTitle": "New member",
+    "createLead": "A Google Workspace account and a login account are created for every member.",
+    "created": "Member created. Workspace address: {{email}}",
+    "createAnother": "Create another member",
+    "openProfile": "Open the profile",
+    "backToList": "Back to the members list",
+    "initialPassword": "Initial Workspace password",
+    "export": "Export (CSV)",
+    "exporting": "Exporting…",
+    "departed": "Leaving",
+    "select": "Select {{name}}",
+    "selectPage": "Select every member of the page",
+    "changeStatus": "Change status",
+    "fields": {
+      "name": "Name",
+      "first_name": "First name",
+      "last_name": "Last name",
+      "display_name": "Display name",
+      "pronouns": "Pronouns",
+      "locale": "Language",
+      "personal_email": "Personal e-mail",
+      "phone": "Phone",
+      "birth_date": "Birth date",
+      "workspaceEmail": "Workspace address",
+      "status": "Status",
+      "pole": "Pole",
+      "poles": "Poles",
+      "site": "Site",
+      "sites": "Sites"
+    },
+    "poles": {
+      "tech": "Tech",
+      "velo": "Bike",
+      "textile": "Textile",
+      "mecanique": "Mechanics",
+      "impression_3d": "3D printing",
+      "communication": "Communication"
+    },
+    "filters": {
+      "all": "All",
+      "default": "Default"
+    },
+    "bulk": {
+      "label": "Bulk actions",
+      "selected_one": "{{count}} member selected",
+      "selected_other": "{{count}} members selected",
+      "action": "Action",
+      "choose": "Choose…",
+      "apply": "Apply",
+      "deleteWarning": "Accounts will be suspended and data erased after 15 days unless restored.",
+      "done": "Done: {{ok}} member(s) updated.",
+      "actions": {
+        "status": "Change status",
+        "poles": "Set poles",
+        "sites": "Set sites",
+        "delete": "Start departure",
+        "restore": "Restore"
+      }
+    },
+    "import": {
+      "open": "Import (CSV)",
+      "title": "CSV import",
+      "formatLabel": "Expected file format",
+      "formatIntro": "UTF-8 CSV file (1 MiB and 500 rows at most), “,” or “;” separator, with a header row. Columns may be in any order.",
+      "formatOutro": "The whole file is checked first: if anything is wrong, nothing is created.",
+      "column": "Column",
+      "required": "Required",
+      "format": "Format",
+      "yes": "Yes",
+      "no": "No",
+      "columns": {
+        "first_name": "Text, 64 characters at most",
+        "last_name": "Text, 64 characters at most",
+        "personal_email": "E-mail address",
+        "phone": "Digits, spaces and + . - ( ), 6 to 24 characters",
+        "poles": "List separated by | among tech, velo, textile, mecanique, impression_3d, communication",
+        "site": "Site identifier (lowercase, digits, - and _)",
+        "status": "Key of an existing status (actif by default)"
+      },
+      "file": "CSV file",
+      "tooLarge": "The file exceeds 1 MiB.",
+      "validate": "Check the file",
+      "run_one": "Import {{count}} member",
+      "run_other": "Import {{count}} members",
+      "invalid_one": "{{count}} error: no member was created.",
+      "invalid_other": "{{count}} errors: no member was created.",
+      "lineError": "Line {{line}}, column {{column}}:",
+      "dryRunOk_one": "Valid file: {{count}} member ready to import.",
+      "dryRunOk_other": "Valid file: {{count}} members ready to import.",
+      "done_one": "{{count}} member imported.",
+      "done_other": "{{count}} members imported.",
+      "lineFailed": "Line {{line}}: failed ({{error}})."
+    },
+    "provisioning": {
+      "pending": "Accounts are being created. Retry in a moment if it does not complete.",
+      "failed": "Account creation failed ({{step}}). Completed steps will not be repeated.",
+      "retry": "Retry the creation",
+      "errors": {
+        "workspace_failed": "Google Workspace account",
+        "keycloak_failed": "login account",
+        "keycloak_link_failed": "login account link",
+        "store_failed": "member record"
+      }
+    },
+    "tabs": {
+      "label": "Profile sections",
+      "profil": "Profile",
+      "historique": "History",
+      "mandats": "Mandates",
+      "formations": "Trainings",
+      "adhesions": "Memberships"
+    },
+    "private": {
+      "title": "Private information"
+    },
+    "edit": {
+      "title": "Edit the profile",
+      "open": "Edit",
+      "privateHint": "Show the private information first to edit it."
+    },
+    "history": {
+      "empty": "No event.",
+      "kinds": {
+        "member_created": "Member created",
+        "profile_updated": "Profile updated",
+        "status_changed": "Status changed",
+        "member_deleted": "Departure started",
+        "member_restored": "Member restored",
+        "member_erased": "Member erased",
+        "membership_term": "Membership",
+        "mandate": "Mandate",
+        "training_validated": "Training validated",
+        "training_revoked": "Training revoked",
+        "role_assigned": "Role assigned",
+        "role_unassigned": "Role removed"
+      }
+    },
+    "mandates": {
+      "empty": "No mandate.",
+      "add": "Add a mandate",
+      "position": "Position",
+      "starts_on": "Start",
+      "ends_on": "End",
+      "since": "since {{from}}",
+      "deleteConfirm": "Delete the “{{position}}” mandate?"
+    },
+    "terms": {
+      "empty": "No membership.",
+      "year": "Year",
+      "period": "Period",
+      "source": "Origin",
+      "range": "from {{from}} to {{to}}",
+      "sources": {
+        "join": "Joined",
+        "renewal": "Renewal"
+      }
+    },
+    "trainings": {
+      "indicative": "Trainings are indicative only: no machine is locked, everyone remains responsible for their own safety.",
+      "empty": "No validated training.",
+      "active": "Valid",
+      "inactive": "Expired or revoked",
+      "validatedOn": "validated on {{date}}",
+      "expiresOn": "expires on {{date}}",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke the “{{name}}” training?",
+      "validate": "Validate a training",
+      "type": "Training",
+      "date": "Validation date",
+      "dateHint": "Today when empty; cannot be in the future."
+    },
+    "departure": {
+      "title": "Departure",
+      "start": "Start departure",
+      "startMessage": "The Workspace account will be suspended and login disabled. Data will be erased in 15 days unless restored.",
+      "restore": "Cancel departure",
+      "force": "Erase now",
+      "forceMessage": "Immediate and permanent erasure: personal data and the login account are deleted. This cannot be undone.",
+      "scheduled": "Leaving: erasure scheduled on {{date}}."
+    }
+  },
+  "profile": {
+    "title": "My profile",
+    "export": {
+      "title": "My data",
+      "lead": "Download every piece of data about you (GDPR) as JSON.",
+      "button": "Download my data"
+    },
+    "logins": {
+      "title": "Login history",
+      "empty": "No login recorded.",
+      "time": "Date",
+      "outcome": "Outcome",
+      "ip": "IP address",
+      "device": "Browser",
+      "outcomes": {
+        "success": "Succeeded",
+        "failure": "Failed"
+      }
+    }
+  },
+  "apiKeys": {
+    "title": "My API keys",
+    "lead": "API keys access the API on your behalf, limited to the chosen permissions and to yours.",
+    "empty": "No API key.",
+    "create": "New key",
+    "createSubmit": "Create the key",
+    "name": "Name",
+    "owner": "Owner",
+    "ownerKind": "Owner type",
+    "ownerId": "Owner identifier",
+    "owners": {
+      "user": "User",
+      "project": "Project"
+    },
+    "prefix": "Prefix",
+    "scopes": "Permissions",
+    "scopesHint": "Only your own permissions can be granted. Without permissions, the key gives access to nothing.",
+    "noScope": "None",
+    "cidrs": "Allowed IP addresses",
+    "cidrsHint": "One CIDR range per line (e.g. 192.0.2.0/24). Empty: every address.",
+    "anyIp": "Any",
+    "expiresAt": "Expiry",
+    "expiresHint": "Empty: never expires.",
+    "never": "Never",
+    "lastUsed": "Last used",
+    "state": "State",
+    "states": {
+      "active": "Active",
+      "revoked": "Revoked",
+      "expired": "Expired"
+    },
+    "rotate": "Rotate",
+    "rotateConfirm": "Rotate the “{{name}}” key? The old value will stop working.",
+    "revoke": "Revoke",
+    "revokeConfirm": "Revoke the “{{name}}” key? This cannot be undone.",
+    "secret": "API key",
+    "secretFor": "Key “{{name}}”:",
+    "secretDone": "I have copied the key"
+  },
+  "grants": {
+    "empty": "No permission.",
+    "add": "Add a permission",
+    "addButton": "Add",
+    "permission": "Permission",
+    "scope": "Scope",
+    "site": "Site",
+    "anySite": "Every site",
+    "resourceId": "Resource identifier",
+    "onSite": "site {{site}}",
+    "onResource": "resource {{id}}",
+    "elevated": "Admin mode",
+    "sensitive": "Sensitive",
+    "levels": {
+      "organization": "Whole organisation",
+      "site": "One site",
+      "resource": "One resource"
+    },
+    "services": {
+      "audit": "Audit log",
+      "authz": "Authorisation",
+      "borrowing": "Borrowing",
+      "devices": "Machines",
+      "events": "Events",
+      "finance": "Finance",
+      "inventory": "Inventory",
+      "members": "Members",
+      "notifications": "Notifications",
+      "projects": "Projects",
+      "settings": "Settings"
+    }
+  },
+  "admin": {
+    "navLabel": "Administration sections",
+    "sections": {
+      "roles": "Roles",
+      "assignments": "Assignments",
+      "apiKeys": "API keys",
+      "organization": "Organisation",
+      "statuses": "Statuses",
+      "trainingTypes": "Trainings",
+      "audit": "Audit log"
+    },
+    "descriptions": {
+      "roles": "Roles, permissions and Keycloak mapping.",
+      "assignments": "Assign or remove roles in bulk.",
+      "apiKeys": "Every API key (admin mode).",
+      "organization": "Legal information and sites.",
+      "statuses": "Customisable membership statuses.",
+      "trainingTypes": "Training types and validity.",
+      "audit": "Verifiable history of actions."
+    }
+  },
+  "roles": {
+    "back": "Back to roles",
+    "create": "New role",
+    "createSubmit": "Create the role",
+    "name": "Name",
+    "description": "Description",
+    "keycloakRole": "Mapped Keycloak role",
+    "keycloakHint": "Users holding this Keycloak role get this role automatically.",
+    "system": "System",
+    "grants": "Permissions",
+    "grantsHint": "Each permission applies to the whole organisation, to one site or to one resource.",
+    "grantsCount": "Permissions",
+    "saveGrants": "Save permissions",
+    "resetGrants": "Discard changes",
+    "delete": "Delete the role",
+    "deleteConfirm": "Delete the “{{name}}” role and all its assignments?"
+  },
+  "assignments": {
+    "role": "Role",
+    "empty": "Nobody has this role.",
+    "current": "Role holders",
+    "kinds": {
+      "user": "User",
+      "api_key": "API key"
+    },
+    "fromKeycloak": "From Keycloak",
+    "add": "Assign the role",
+    "searchMembers": "Search members",
+    "assign_one": "Assign to {{count}} member",
+    "assign_other": "Assign to {{count}} members",
+    "unassign_one": "Remove from {{count}} holder",
+    "unassign_other": "Remove from {{count}} holders"
+  },
+  "organization": {
+    "association_name": "Association name",
+    "legal_name": "Legal name",
+    "rna": "RNA",
+    "siret": "SIRET",
+    "address": "Address",
+    "contact_email": "Contact e-mail",
+    "publication_director": "Publication director",
+    "host_name": "Host",
+    "host_address": "Host address",
+    "host_phone": "Host phone",
+    "sites": "Sites",
+    "addSite": "Add a site",
+    "siteForm": "Site",
+    "siteId": "Identifier",
+    "siteIdHint": "Lowercase, digits, - and _; cannot be changed later.",
+    "siteName": "Name",
+    "deleteSiteConfirm": "Delete the “{{name}}” site?"
+  },
+  "statuses": {
+    "add": "New status",
+    "form": "Status",
+    "key": "Key",
+    "keyHint": "Lowercase, digits and _; cannot be changed later.",
+    "label": "Label",
+    "labelFr": "Label (French)",
+    "labelEn": "Label (English)",
+    "autoRenew": "Automatic renewal",
+    "autoRenewHint": "Renew the membership automatically every year",
+    "position": "Order",
+    "deleteConfirm": "Delete the “{{key}}” status?"
+  },
+  "trainingTypes": {
+    "add": "New training",
+    "form": "Training",
+    "empty": "No training type.",
+    "name": "Name",
+    "description": "Description",
+    "validityDays": "Validity (days)",
+    "validityHint": "0: never expires.",
+    "validity_one": "valid for {{count}} day",
+    "validity_other": "valid for {{count}} days",
+    "noExpiry": "never expires",
+    "allSites": "Every site",
+    "deleteConfirm": "Delete the “{{name}}” training? Existing validations are kept."
+  },
+  "audit": {
+    "filters": "Audit log filters",
+    "apply": "Filter",
+    "empty": "No record.",
+    "details": "Details",
+    "verified": "Verified",
+    "notVerified": "Not verified",
+    "tampered": "The record does not match the sealed state of the log.",
+    "adminMode": "Admin mode",
+    "fields": {
+      "id": "Identifier",
+      "time": "Date",
+      "service": "Service",
+      "action": "Action",
+      "outcome": "Outcome",
+      "actor_kind": "Actor type",
+      "actor_id": "Actor",
+      "owner_kind": "Owner type",
+      "owner_id": "Owner",
+      "resource": "Resource",
+      "ip": "IP address",
+      "request_id": "Request",
+      "trace_id": "Trace",
+      "from": "From",
+      "to": "To"
+    },
+    "outcomes": {
+      "success": "Success",
+      "denied": "Denied",
+      "failure": "Failure"
+    },
+    "actors": {
+      "anonymous": "Anonymous",
+      "user": "User",
+      "api_key": "API key",
+      "service": "Service"
+    }
   }
 }

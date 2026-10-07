@@ -7,3 +7,10 @@ export function guard(permission: Permission) {
     if (!context.can(permission)) throw redirect({ to: '/app' });
   };
 }
+
+/** `beforeLoad` guard requiring at least one of `permissions`. */
+export function guardAny(permissions: readonly Permission[]) {
+  return ({ context }: { context: { can: (permission?: string) => boolean } }) => {
+    if (!permissions.some((p) => context.can(p))) throw redirect({ to: '/app' });
+  };
+}

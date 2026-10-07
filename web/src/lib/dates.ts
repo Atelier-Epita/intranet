@@ -63,3 +63,23 @@ export function formatTime(iso: string, locale: string): string {
     minute: '2-digit',
   }).format(new Date(iso));
 }
+
+/** Formats an ISO instant as a short date and time in the app time zone. */
+export function formatDateTime(iso: string | undefined, locale: string): string {
+  if (!iso) return '';
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: APP_TIME_ZONE,
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(iso));
+}
+
+/** Formats a YYYY-MM-DD date (or the date part of an instant) as a medium date. */
+export function formatDate(value: string | undefined, locale: string): string {
+  if (!value) return '';
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00Z` : value;
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: value.length === 10 ? 'UTC' : APP_TIME_ZONE,
+    dateStyle: 'medium',
+  }).format(new Date(iso));
+}

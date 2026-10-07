@@ -1,0 +1,502 @@
+openapi: 3.1.0
+info:
+  title: Authz API
+  version: 1.0.0
+  description: |
+    Permission catalogue, roles, grants, assignments, API keys, login history and organization settings.
+    Every `/v1/authz/*` route requires authentication; permissions are checked through the authz decision
+    engine (elevated permissions need admin mode, sensitive ones a recent passkey step-up).
+    Internal decisions are served by ConnectRPC on the same port (`/authz.v1.AuthzService/*`, see proto/authz/v1).
+servers:
+  - url: https://api.atelier-maker.fr
+security:
+  - session: []
+  - apiKey: []
+paths:
+  /v1/public/settings:
+    get:
+      operationId: getPublicSettings
+      summary: Public organization settings (anonymous, cacheable)
+      security: []
+      responses:
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Organization'
+                  - type: object
+                    required: [sites]
+                    properties:
+                      sites: {type: array, items: {$ref: '#/components/schemas/Site'}}
+  /v1/authz/permissions:
+    get:
+      operationId: listPermissions
+      summary: Permission catalogue, sorted by name
+      parameters:
+        - {name: scope, in: query, schema: {type: string, enum: [global, project]}}
+        - {name: service, in: query, schema: {type: string}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200': {description: Page, content: {application/json: {schema: {$ref: '#/components/schemas/PermissionPage'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/authz/me/permissions:
+    get:
+      operationId: getMyPermissions
+      summary: Permissions held by the caller anywhere
+      responses:
+        '200':
+          description: Permissions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  permissions: {type: array, items: {type: string}}
+                  can_admin_mode: {type: boolean}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/authz/me/assignments:
+    get:
+      operationId: listMyAssignments
+      summary: Role assignments of the caller
+      parameters: [{$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200': {$ref: '#/components/responses/AssignmentPage'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/authz/assignments:
+    get:
+      operationId: listAssignments
+      summary: Role assignments of any subject (authz.role.read)
+      parameters:
+        - {name: subject_kind, in: query, schema: {type: string, enum: [user, api_key]}}
+        - {name: subject_id, in: query, schema: {type: string}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200': {$ref: '#/components/responses/AssignmentPage'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/authz/roles:
+    get:
+      operationId: listRoles
+      summary: List roles (authz.role.read)
+      parameters:
+        - {name: scope, in: query, schema: {type: string, enum: [global, project]}}
+        - {name: project_id, in: query, schema: {type: string}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200': {$ref: '#/components/responses/RolePage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: createRole
+      summary: Create a global role (authz.role.create)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RoleInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Role'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/authz/roles/{role}:
+    parameters: [{$ref: '#/components/parameters/role'}]
+    get:
+      operationId: getRole
+      summary: Get a role (authz.role.read)
+      responses:
+        '200': {$ref: '#/components/responses/Role'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      operationId: updateRole
+      summary: Update name, description or Keycloak mapping (authz.role.update)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RolePatch'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Role'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      operationId: deleteRole
+      summary: Delete a role and its assignments; seeded roles cannot be deleted (authz.role.delete)
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/authz/roles/{role}/grants:
+    parameters: [{$ref: '#/components/parameters/role'}]
+    put:
+      operationId: replaceRoleGrants
+      summary: Replace every grant of a role (authz.role.update)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Grants'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Role'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/authz/roles/{role}/assignments:
+    parameters: [{$ref: '#/components/parameters/role'}]
+    get:
+      operationId: listRoleAssignments
+      summary: Active assignments of a role (authz.role.read)
+      parameters: [{$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200': {$ref: '#/components/responses/AssignmentPage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: assignRole
+      summary: Bulk assign a role (authz.role.assign); existing assignments are kept
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Subjects'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Assignments'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/authz/roles/{role}/assignments/remove:
+    parameters: [{$ref: '#/components/parameters/role'}]
+    post:
+      operationId: unassignRole
+      summary: Bulk unassign a role (authz.role.assign)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Subjects'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Removed'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/authz/projects/{id}/roles:
+    parameters: [{$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/site'}]
+    get:
+      operationId: listProjectRoles
+      summary: Roles of a project (projects.project.manage_roles on the project)
+      parameters: [{$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200': {$ref: '#/components/responses/RolePage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: createProjectRole
+      summary: Create a project role; grants are limited to project permissions on this project
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RoleInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Role'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/authz/projects/{id}/roles/{role}:
+    parameters: [{$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/role'}, {$ref: '#/components/parameters/site'}]
+    get:
+      operationId: getProjectRole
+      responses: {'200': {$ref: '#/components/responses/Role'}, default: {$ref: '#/components/responses/Problem'}}
+    patch:
+      operationId: updateProjectRole
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RolePatch'}}}}
+      responses: {'200': {$ref: '#/components/responses/Role'}, default: {$ref: '#/components/responses/Problem'}}
+    delete:
+      operationId: deleteProjectRole
+      responses: {'204': {description: Deleted}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/projects/{id}/roles/{role}/grants:
+    parameters: [{$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/role'}, {$ref: '#/components/parameters/site'}]
+    put:
+      operationId: replaceProjectRoleGrants
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Grants'}}}}
+      responses: {'200': {$ref: '#/components/responses/Role'}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/projects/{id}/roles/{role}/assignments:
+    parameters: [{$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/role'}, {$ref: '#/components/parameters/site'}]
+    get:
+      operationId: listProjectRoleAssignments
+      parameters: [{$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses: {'200': {$ref: '#/components/responses/AssignmentPage'}, default: {$ref: '#/components/responses/Problem'}}
+    post:
+      operationId: assignProjectRole
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Subjects'}}}}
+      responses: {'200': {$ref: '#/components/responses/Assignments'}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/projects/{id}/roles/{role}/assignments/remove:
+    parameters: [{$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/role'}, {$ref: '#/components/parameters/site'}]
+    post:
+      operationId: unassignProjectRole
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Subjects'}}}}
+      responses: {'200': {$ref: '#/components/responses/Removed'}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/me/api-keys:
+    get:
+      operationId: listMyAPIKeys
+      summary: API keys of the caller (users only)
+      parameters: [{$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses: {'200': {$ref: '#/components/responses/APIKeyPage'}, default: {$ref: '#/components/responses/Problem'}}
+    post:
+      operationId: createMyAPIKey
+      summary: Create a key; the raw key is returned once. Effective permissions = key grants ∩ owner permissions.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/APIKeyInput'}}}}
+      responses: {'201': {$ref: '#/components/responses/CreatedAPIKey'}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/me/api-keys/{key}:
+    parameters: [{$ref: '#/components/parameters/key'}]
+    delete:
+      operationId: revokeMyAPIKey
+      responses: {'204': {description: Revoked}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/me/api-keys/{key}/rotate:
+    parameters: [{$ref: '#/components/parameters/key'}]
+    post:
+      operationId: rotateMyAPIKey
+      responses: {'200': {$ref: '#/components/responses/CreatedAPIKey'}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/projects/{id}/api-keys:
+    parameters: [{$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/site'}]
+    get:
+      operationId: listProjectAPIKeys
+      summary: Project API keys (projects.apikey.manage on the project)
+      parameters: [{$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses: {'200': {$ref: '#/components/responses/APIKeyPage'}, default: {$ref: '#/components/responses/Problem'}}
+    post:
+      operationId: createProjectAPIKey
+      summary: Create a project key; grants are limited to project permissions on this project
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/APIKeyInput'}}}}
+      responses: {'201': {$ref: '#/components/responses/CreatedAPIKey'}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/projects/{id}/api-keys/{key}:
+    parameters: [{$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/key'}, {$ref: '#/components/parameters/site'}]
+    delete:
+      operationId: revokeProjectAPIKey
+      responses: {'204': {description: Revoked}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/projects/{id}/api-keys/{key}/rotate:
+    parameters: [{$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/key'}, {$ref: '#/components/parameters/site'}]
+    post:
+      operationId: rotateProjectAPIKey
+      responses: {'200': {$ref: '#/components/responses/CreatedAPIKey'}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/api-keys:
+    get:
+      operationId: listAPIKeys
+      summary: Every API key (authz.apikey.read, elevated)
+      parameters:
+        - {name: owner_kind, in: query, schema: {type: string, enum: [user, project]}}
+        - {name: owner_id, in: query, schema: {type: string}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses: {'200': {$ref: '#/components/responses/APIKeyPage'}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/api-keys/{key}:
+    parameters: [{$ref: '#/components/parameters/key'}]
+    delete:
+      operationId: revokeAPIKey
+      summary: Revoke any key (authz.apikey.revoke, elevated)
+      responses: {'204': {description: Revoked}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/logins:
+    get:
+      operationId: listLogins
+      summary: Login history, newest first (authz.login.read, sensitive)
+      parameters:
+        - {name: user_id, in: query, schema: {type: string}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses: {'200': {$ref: '#/components/responses/LoginPage'}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/me/logins:
+    get:
+      operationId: listMyLogins
+      summary: Login history of the caller, newest first
+      parameters: [{$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses: {'200': {$ref: '#/components/responses/LoginPage'}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/settings/organization:
+    get:
+      operationId: getOrganization
+      responses: {'200': {description: Settings, content: {application/json: {schema: {$ref: '#/components/schemas/Organization'}}}}, default: {$ref: '#/components/responses/Problem'}}
+    put:
+      operationId: putOrganization
+      summary: Replace organization settings (settings.organization.update)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Organization'}}}}
+      responses: {'200': {description: Settings, content: {application/json: {schema: {$ref: '#/components/schemas/Organization'}}}}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/settings/sites:
+    get:
+      operationId: listSites
+      parameters: [{$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200':
+          description: Page
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Site'}}, next_cursor: {type: string}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/authz/settings/sites/{site}:
+    parameters: [{name: site, in: path, required: true, schema: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'}}]
+    get:
+      operationId: getSite
+      responses: {'200': {description: Site, content: {application/json: {schema: {$ref: '#/components/schemas/Site'}}}}, default: {$ref: '#/components/responses/Problem'}}
+    put:
+      operationId: putSite
+      summary: Create or replace a site (settings.site.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string, maxLength: 200}, address: {type: string, maxLength: 500}}}
+      responses: {'200': {description: Site, content: {application/json: {schema: {$ref: '#/components/schemas/Site'}}}}, default: {$ref: '#/components/responses/Problem'}}
+    delete:
+      operationId: deleteSite
+      summary: Delete a site (settings.site.manage)
+      responses: {'204': {description: Deleted}, default: {$ref: '#/components/responses/Problem'}}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+    apiKey: {type: http, scheme: bearer}
+  parameters:
+    limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
+    cursor: {name: cursor, in: query, schema: {type: string}}
+    role: {name: role, in: path, required: true, schema: {type: string}}
+    key: {name: key, in: path, required: true, schema: {type: string}}
+    project: {name: id, in: path, required: true, schema: {type: string}}
+    site: {name: site, in: query, description: Site of the project, so that site-level grants apply, schema: {type: string}}
+  responses:
+    Problem:
+      description: Error (RFC 9457); 403 codes include `admin_mode_required` and `step_up_required`
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    Role: {description: Role, content: {application/json: {schema: {$ref: '#/components/schemas/Role'}}}}
+    RolePage:
+      description: Page
+      content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Role'}}, next_cursor: {type: string}}}}}
+    Assignments:
+      description: Assignments
+      content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/Assignment'}}}}}}
+    AssignmentPage:
+      description: Page
+      content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Assignment'}}, next_cursor: {type: string}}}}}
+    Removed:
+      description: Number of removed assignments
+      content: {application/json: {schema: {type: object, properties: {removed: {type: integer}}}}}
+    APIKeyPage:
+      description: Page
+      content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/APIKey'}}, next_cursor: {type: string}}}}}
+    CreatedAPIKey:
+      description: Key with its raw secret (`atl_<prefix>_<secret>`), shown only once
+      content:
+        application/json:
+          schema:
+            allOf: [{$ref: '#/components/schemas/APIKey'}, {type: object, required: [key], properties: {key: {type: string}}}]
+    LoginPage:
+      description: Page
+      content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Login'}}, next_cursor: {type: string}}}}}
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    PermissionPage:
+      type: object
+      required: [items]
+      properties:
+        next_cursor: {type: string}
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              name: {type: string, examples: [inventory.item.update]}
+              scope: {type: string, enum: [global, project]}
+              elevated: {type: boolean}
+              sensitive: {type: boolean}
+    Grant:
+      type: object
+      required: [permission, resource]
+      properties:
+        permission: {type: string, maxLength: 96}
+        resource:
+          type: string
+          maxLength: 256
+          description: |
+            ARN pattern: organization `atl:<svc>:*:<type>/*`, site `atl:<svc>:<site>:<type>/*`,
+            project `atl:projects:<site>:project/<id>/*` (project permissions only) or a single resource.
+    Grants:
+      type: object
+      properties: {grants: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/Grant'}}}
+    RoleInput:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, maxLength: 100}
+        description: {type: string, maxLength: 1000}
+        keycloak_role: {type: string, maxLength: 100, description: Global roles only}
+        grants: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/Grant'}}
+    RolePatch:
+      type: object
+      properties:
+        name: {type: string, maxLength: 100}
+        description: {type: string, maxLength: 1000}
+        keycloak_role: {type: string, maxLength: 100}
+    Role:
+      type: object
+      properties:
+        id: {type: string}
+        name: {type: string}
+        description: {type: string}
+        scope: {type: string, enum: [global, project]}
+        project_id: {type: string}
+        keycloak_role: {type: string}
+        system: {type: boolean}
+        grants: {type: array, items: {$ref: '#/components/schemas/Grant'}}
+        version: {type: integer}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    Subjects:
+      type: object
+      required: [subjects]
+      properties:
+        subjects:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            required: [kind, id]
+            properties:
+              kind: {type: string, enum: [user, api_key]}
+              id: {type: string}
+    Assignment:
+      type: object
+      properties:
+        id: {type: string}
+        role_id: {type: string}
+        subject_kind: {type: string, enum: [user, api_key]}
+        subject_id: {type: string}
+        source: {type: string, enum: [manual, keycloak]}
+        active: {type: boolean}
+        version: {type: integer}
+        created_at: {type: string, format: date-time}
+    APIKeyInput:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, maxLength: 100}
+        grants: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/Grant'}}
+        allowed_cidrs: {type: array, maxItems: 50, items: {type: string, examples: [10.0.0.0/8]}}
+        expires_at: {type: string, format: date-time}
+    APIKey:
+      type: object
+      properties:
+        id: {type: string}
+        prefix: {type: string}
+        owner_kind: {type: string, enum: [user, project]}
+        owner_id: {type: string}
+        name: {type: string}
+        grants: {type: array, items: {$ref: '#/components/schemas/Grant'}}
+        allowed_cidrs: {type: array, items: {type: string}}
+        expires_at: {type: string, format: date-time}
+        last_used_at: {type: string, format: date-time}
+        revoked_at: {type: string, format: date-time}
+        version: {type: integer}
+        created_at: {type: string, format: date-time}
+    Login:
+      type: object
+      properties:
+        id: {type: string}
+        user_id: {type: string}
+        time: {type: string, format: date-time}
+        ip: {type: string}
+        user_agent: {type: string}
+        outcome: {type: string, enum: [success, failure]}
+        reason: {type: string}
+        source: {type: string, enum: [gateway, keycloak]}
+    Organization:
+      type: object
+      properties:
+        association_name: {type: string}
+        legal_name: {type: string}
+        rna: {type: string}
+        siret: {type: string}
+        address: {type: string}
+        publication_director: {type: string}
+        host_name: {type: string}
+        host_address: {type: string}
+        host_phone: {type: string}
+        contact_email: {type: string, format: email}
+    Site:
+      type: object
+      required: [id, name, address]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        address: {type: string}

@@ -11,7 +11,14 @@ export default defineConfig({
     css: { modules: { classNameStrategy: 'non-scoped' } },
     coverage: {
       provider: 'v8',
-      include: ['src/api/**', 'src/lib/**', 'src/components/**', 'src/i18n/**', 'src/app/**'],
+      include: [
+        'src/api/**',
+        'src/lib/**',
+        'src/components/**',
+        'src/i18n/**',
+        'src/app/**',
+        'src/features/**',
+      ],
       exclude: ['**/*.test.*', '**/*.css'],
     },
   },

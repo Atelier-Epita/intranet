@@ -1,0 +1,66 @@
+[project]
+name = "atl-vision"
+version = "0.1.0"
+description = "Stateless identity document extraction (MRZ + OCR) and QR code detection."
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.118",
+    "uvicorn>=0.37",
+    "python-multipart>=0.0.20",
+    "pillow>=11.3",
+    "pillow-heif>=1.1",
+    "zxing-cpp>=2.3",
+    "pyjwt[crypto]>=2.10",
+    "prometheus-client>=0.23",
+]
+
+[project.optional-dependencies]
+otel = [
+    "opentelemetry-sdk>=1.37",
+    "opentelemetry-exporter-otlp-proto-http>=1.37",
+    "opentelemetry-instrumentation-fastapi>=0.58b0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4",
+    "pytest-cov>=7.0",
+    "segno>=1.6",
+    "ruff>=0.13",
+    "httpx2>=2.13.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.13"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "vision"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "D", "S", "SIM", "RUF", "N", "PL"]
+ignore = ["D105", "D107", "PLR2004", "PLR0913"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "S101", "PLR2004", "S603", "S607"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.coverage.run]
+source = ["vision"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
