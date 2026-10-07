@@ -24,7 +24,7 @@ func TestLoadDefaults(t *testing.T) {
 	if !c.DevLoginEnabled() || c.CookieSecure || c.OIDC.Enabled() || c.WebURL != "http://localhost:3000" {
 		t.Fatalf("unexpected config: %+v", c)
 	}
-	if len(c.Routes) != 4 || c.Routes[0].Prefix != "/v1/public/settings" {
+	if len(c.Routes) != 11 || c.Routes[0].Prefix != "/v1/public/calendar.ics" {
 		t.Fatalf("routes not sorted by length: %+v", c.Routes)
 	}
 	if c.SessionIdle != 2*time.Hour || c.RateLimits.Window != time.Minute || c.OIDC.PostLogoutRedirectURL != "http://localhost:3000/" {

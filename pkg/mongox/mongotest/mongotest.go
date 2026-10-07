@@ -41,6 +41,16 @@ func sharedURI(ctx context.Context) (string, error) {
 	return uri, uriErr
 }
 
+// URI returns the connection string of the shared test MongoDB, starting it if needed.
+func URI(t testing.TB) string {
+	t.Helper()
+	u, err := sharedURI(context.Background())
+	if err != nil {
+		t.Fatalf("start mongo: %v", err)
+	}
+	return u
+}
+
 // Start starts a single-node replica set (or uses MONGO_TEST_URI) and
 // returns a client and a fresh database. It skips the test in -short mode.
 func Start(t testing.TB) (*mongo.Client, *mongo.Database) {

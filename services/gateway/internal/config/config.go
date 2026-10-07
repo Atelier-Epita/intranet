@@ -12,9 +12,13 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/config"
 )
 
-// DefaultRoutes is the phase 1 local routing table.
+// DefaultRoutes is the local routing table (services run on the host).
 const DefaultRoutes = "/v1/authz=http://localhost:8081,/v1/members=http://localhost:8082," +
-	"/v1/audit=http://localhost:8083,/v1/public/settings=http://localhost:8081"
+	"/v1/audit=http://localhost:8083,/v1/public/settings=http://localhost:8081," +
+	"/v1/files=http://localhost:8084,/v1/inventory=http://localhost:8085," +
+	"/v1/events=http://localhost:8086,/v1/public/events=http://localhost:8086," +
+	"/v1/public/calendar=http://localhost:8086,/v1/public/calendar.ics=http://localhost:8086," +
+	"/v1/borrowing=http://localhost:8087"
 
 // Route maps a path prefix to an upstream base URL.
 type Route struct {
