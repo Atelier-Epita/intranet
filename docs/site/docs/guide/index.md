@@ -24,7 +24,8 @@ les projets et la trésorerie de l'association, pour tous ses sites (Paris – K
 | [Inventaire](./bientot/inventaire.md), [événements](./bientot/evenements.md) | Menus correspondants | Service disponible (API), écrans à venir ; la page publique « Événements » affiche les événements publics |
 | [Emprunts](./bientot/emprunts.md) | Menu **Emprunts** | En cours de développement |
 | [Projets](./projets.md) | Menu **Projets** (`/app/projets`) | Disponible |
-| [Finances](./bientot/finances.md), [machines](./bientot/machines.md) | Menus correspondants | Bientôt |
+| [Finances](./finances.md) | — | Service disponible (API), écrans à venir |
+| [Machines](./bientot/machines.md) | Menu correspondant | Bientôt |
 
 :::info Interface en construction
 Les modules Membres, Mon profil, Projets et Administration ont leurs écrans. Le **Tableau de bord** et les modules

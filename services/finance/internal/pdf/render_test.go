@@ -1,0 +1,48 @@
+package pdf
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+
+	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
+)
+
+func TestRender(t *testing.T) {
+	d := doc.Sample()
+	a, err := Render(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(a, []byte("%PDF-")) || !bytes.Contains(a, []byte("%%EOF")) {
+		t.Fatal("not a PDF")
+	}
+	b, err := Render(d)
+	if err != nil || !bytes.Equal(a, b) {
+		t.Fatal("rendering is not deterministic")
+	}
+}
+
+func TestRenderVariants(t *testing.T) {
+	d := doc.Sample()
+	d.Draft, d.TypeCode, d.Title, d.Number, d.PaidCents = true, doc.TypeQuote, "DEVIS", "", 1000
+	for range 6 { // force page breaks
+		d.Lines = append(d.Lines, d.Lines...)
+	}
+	d.Totals = money.Compute(d.Lines)
+	d.Mentions = append(d.Mentions, doc.Note{Code: doc.NoteLegal, Text: strings.Repeat("Mention très longue. ", 80)})
+	out, err := Render(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Count(out, []byte("/Type /Page\n")) < 2 && bytes.Count(out, []byte("/Type /Page ")) < 2 {
+		t.Log("page count marker not found; size", len(out))
+	}
+	c := doc.Sample()
+	c.TypeCode, c.Title, c.PrecedingNumber, c.PrecedingDate = doc.TypeCreditNote, "AVOIR", "F-PARIS-2026-0001", c.IssueDate
+	c.BIC, c.Seller.VATNumber, c.Buyer.SIRET = "", "", ""
+	if _, err := Render(c); err != nil {
+		t.Fatal(err)
+	}
+}

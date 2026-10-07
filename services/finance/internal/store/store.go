@@ -1,0 +1,99 @@
+// Package store holds the finance MongoDB collections, indexes, transactions and helpers.
+//
+// Finance documents are plain versioned documents (no event sourcing): every write runs in a
+// MongoDB transaction that also enqueues the domain events and audit records in the outbox, so
+// that numbering, journal entries and state changes commit or roll back together.
+package store
+
+import (
+	"context"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/outbox"
+)
+
+// Service is the service name used in events and audit records.
+const Service = "finance"
+
+// Store gives access to the finance database.
+type Store struct {
+	Client *mongo.Client
+	DB     *mongo.Database
+	outbox *outbox.Outbox
+
+	Customers    *mongo.Collection
+	Suppliers    *mongo.Collection
+	Quotes       *mongo.Collection
+	Invoices     *mongo.Collection
+	Payments     *mongo.Collection
+	Transactions *mongo.Collection
+	Purchases    *mongo.Collection
+	Expenses     *mongo.Collection
+	Budgets      *mongo.Collection
+	Journal      *mongo.Collection
+	Counters     *mongo.Collection
+	Settings     *mongo.Collection
+}
+
+// New returns a store on db.
+func New(client *mongo.Client, db *mongo.Database) *Store {
+	c := db.Collection
+	return &Store{
+		Client: client, DB: db, outbox: outbox.New(db),
+		Customers: c("customers"), Suppliers: c("suppliers"), Quotes: c("quotes"), Invoices: c("invoices"),
+		Payments: c("payments"), Transactions: c("bank_transactions"), Purchases: c("purchases"),
+		Expenses: c("expenses"), Budgets: c("budgets"), Journal: c("journal_entries"),
+		Counters: c("counters"), Settings: c("settings"),
+	}
+}
+
+func idx(keys ...string) mongo.IndexModel {
+	d := bson.D{}
+	for _, k := range keys {
+		d = append(d, bson.E{Key: k, Value: 1})
+	}
+	return mongo.IndexModel{Keys: d}
+}
+
+// unique returns a unique index on keys, partial on the existence of the first key.
+func unique(keys ...string) mongo.IndexModel {
+	m := idx(keys...)
+	m.Options = options.Index().SetUnique(true).SetPartialFilterExpression(
+		bson.D{{Key: keys[0], Value: bson.D{{Key: "$type", Value: "string"}}}})
+	return m
+}
+
+// EnsureIndexes creates every index (one per query path).
+func (s *Store) EnsureIndexes(ctx context.Context) error {
+	scoped := func(extra ...mongo.IndexModel) []mongo.IndexModel {
+		return append([]mongo.IndexModel{
+			idx("deleted_at", "_id"), idx("site_id", "_id"), idx("project_id", "_id"), idx("status", "_id"),
+		}, extra...)
+	}
+	sets := []struct {
+		c *mongo.Collection
+		m []mongo.IndexModel
+	}{
+		{s.Customers, []mongo.IndexModel{idx("deleted_at", "_id"), idx("search_terms", "_id"), idx("user_id", "_id")}},
+		{s.Suppliers, []mongo.IndexModel{idx("deleted_at", "_id"), idx("search_terms", "_id")}},
+		{s.Quotes, scoped(idx("customer_id", "_id"), idx("status", "valid_until"))},
+		{s.Invoices, scoped(idx("customer_id", "_id"), unique("number"), idx("credited_invoice_id"),
+			idx("site_id", "status", "gross_cents"), idx("pdf.state", "pdf.next_attempt_at"))},
+		{s.Payments, []mongo.IndexModel{idx("site_id", "_id"), idx("allocations.id", "_id"), unique("bank_transaction_id")}},
+		{s.Transactions, []mongo.IndexModel{idx("site_id", "status", "_id"), idx("status", "_id")}},
+		{s.Purchases, scoped(idx("requested_by", "_id"), idx("budget_id"), idx("supplier_id", "_id"))},
+		{s.Expenses, scoped(idx("requester_id", "_id"), idx("budget_id"))},
+		{s.Budgets, []mongo.IndexModel{idx("deleted_at", "_id"), idx("site_id", "_id"), idx("project_id", "_id")}},
+		{s.Journal, []mongo.IndexModel{idx("site_id", "fiscal_year", "_id"), idx("source.id")}},
+	}
+	for _, set := range sets {
+		if err := mongox.EnsureIndexes(ctx, set.c, set.m...); err != nil {
+			return err
+		}
+	}
+	return nil
+}

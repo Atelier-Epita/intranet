@@ -1,0 +1,113 @@
+package quote_test
+
+import (
+	"bytes"
+	"context"
+	"testing"
+	"time"
+
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/quote"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
+)
+
+func code(err error) string { return problem.From(err).Code }
+
+func TestQuoteLifecycle(t *testing.T) {
+	e := testenv.New(t)
+	c := e.Company(t)
+	ctx := testenv.As(testenv.Treasurer)
+	in := quote.Input{SiteID: "paris", Subject: "Mobilier", ValidUntil: "2026-11-07",
+		Lines: []money.Line{testenv.Line("Table", 2, 15000, 2000)}}
+	q, err := e.Quotes.Prepare(ctx, in)
+	if err == nil {
+		q, err = e.Quotes.Create(ctx, q)
+	}
+	if err != nil || q.Number != "D-PARIS-2026-0001" || q.Totals.GrossCents != 36000 {
+		t.Fatalf("create %v %+v", err, q)
+	}
+	if _, err := e.Quotes.ChangeStatus(ctx, q, quote.StatusSent); code(err) != "validation_failed" {
+		t.Fatalf("send without customer: %v", err)
+	}
+	in.CustomerID = c.ID
+	if q, err = e.Quotes.Update(ctx, q, in); err != nil {
+		t.Fatal(err)
+	}
+	pdf, err := e.Quotes.Render(ctx, q)
+	if err != nil || !bytes.HasPrefix(pdf, []byte("%PDF")) {
+		t.Fatalf("render %v", err)
+	}
+	if _, _, err := e.Quotes.Convert(ctx, q); code(err) != "quote_not_accepted" {
+		t.Fatalf("convert draft: %v", err)
+	}
+	if q, err = e.Quotes.ChangeStatus(ctx, q, quote.StatusSent); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Quotes.Update(ctx, q, in); code(err) != "quote_not_draft" {
+		t.Fatalf("edit sent: %v", err)
+	}
+	if _, err := e.Quotes.ChangeStatus(ctx, q, "bogus"); code(err) != "validation_failed" {
+		t.Fatal("bogus status")
+	}
+	if _, err := e.Quotes.ChangeStatus(ctx, q, quote.StatusSent); code(err) != "invalid_transition" {
+		t.Fatal("sent → sent")
+	}
+	if q, err = e.Quotes.ChangeStatus(ctx, q, quote.StatusAccepted); err != nil {
+		t.Fatal(err)
+	}
+	q, inv, err := e.Quotes.Convert(ctx, q)
+	if err != nil || q.InvoiceID != inv.ID || inv.QuoteID != q.ID || inv.Totals.GrossCents != 36000 || inv.CustomerID != c.ID {
+		t.Fatalf("convert %v %+v %+v", err, q, inv)
+	}
+	if _, _, err := e.Quotes.Convert(ctx, q); code(err) != "quote_converted" {
+		t.Fatalf("convert twice: %v", err)
+	}
+	if _, err := e.Invoices.Load(ctx, inv.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Quotes.Delete(ctx, q); code(err) != "quote_not_draft" {
+		t.Fatal("deleted an accepted quote")
+	}
+	list, err := e.Quotes.List(ctx, quote.Filter{Scope: authzclient.Scope{All: true}, Customer: c.ID}, "", 5)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("list %v %d", err, len(list))
+	}
+	if len(e.Published(t, "finance.quote.v1", quote.EventConverted)) != 1 {
+		t.Fatal("conversion not published")
+	}
+}
+
+func TestQuoteValidationAndExpiry(t *testing.T) {
+	e := testenv.New(t)
+	c := e.Company(t)
+	ctx := testenv.As(testenv.Treasurer)
+	if _, err := e.Quotes.Prepare(ctx, quote.Input{SiteID: "paris", ValidUntil: "2020-01-01"}); problem.From(err).Fields["valid_until"] == "" {
+		t.Fatalf("past validity: %v", err)
+	}
+	q, _ := e.Quotes.Prepare(ctx, quote.Input{SiteID: "paris", CustomerID: c.ID, ValidUntil: "2026-10-10",
+		Lines: []money.Line{testenv.Line("x", 1, 100, 2000)}})
+	q, _ = e.Quotes.Create(ctx, q)
+	draft, _ := e.Quotes.Prepare(ctx, quote.Input{SiteID: "paris", ValidUntil: "2026-10-10"})
+	draft, _ = e.Quotes.Create(ctx, draft)
+	if _, err := e.Quotes.ChangeStatus(ctx, q, quote.StatusSent); err != nil {
+		t.Fatal(err)
+	}
+	e.Clock.Set(e.Clock.Now().Add(5 * 24 * time.Hour))
+	if n, err := e.Quotes.ExpireDue(testenv.Service()); err != nil || n != 1 {
+		t.Fatalf("expire %d %v", n, err)
+	}
+	if q, _ = e.Quotes.Load(context.Background(), q.ID); q.Status != quote.StatusExpired {
+		t.Fatalf("status %s", q.Status)
+	}
+	if err := e.Quotes.Delete(ctx, draft); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Quotes.Load(ctx, draft.ID); code(err) != "quote_not_found" {
+		t.Fatal("deleted quote loaded")
+	}
+	if _, err := e.Quotes.Load(ctx, "nope"); code(err) != "quote_not_found" {
+		t.Fatal("bad id")
+	}
+}

@@ -1,0 +1,125 @@
+package purchase_test
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/purchase"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
+)
+
+const item = "01J9ZQ3V5W6X7Y8Z9A0B1C2D3E"
+
+func code(err error) string { return problem.From(err).Code }
+
+func request(t *testing.T, e *testenv.Env, supplierID string) purchase.Purchase {
+	t.Helper()
+	ctx := testenv.As(testenv.Member)
+	p, err := e.Purchases.Prepare(ctx, purchase.Input{SiteID: "paris", SupplierID: supplierID, Title: "Filament PLA",
+		Lines: []purchase.Line{
+			{Line: money.Line{Description: "PLA 1 kg", Quantity: 3000, Unit: "kg", UnitPriceCents: 1999, VATRateBP: 2000, DiscountBP: 1000}, ItemID: item},
+			{Line: money.Line{Description: "Port", Quantity: 1000, UnitPriceCents: 590, VATRateBP: 2000}},
+		}})
+	if err == nil {
+		p, err = e.Purchases.Create(ctx, p)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestWorkflow(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testenv.As(testenv.Treasurer)
+	sup, err := e.Suppliers.Create(ctx, party.Input{Kind: party.KindCompany, Name: "Filaments SA"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := request(t, e, "")
+	if p.Status != purchase.StatusRequested || p.Totals.NetCents != 5397+590 || p.RequestedBy != testenv.Member {
+		t.Fatalf("request %+v", p)
+	}
+	if _, err := e.Purchases.Move(ctx, p, purchase.StatusReceived, purchase.Decision{}); code(err) != "invalid_transition" {
+		t.Fatalf("receive before approval: %v", err)
+	}
+	p, err = e.Purchases.Update(testenv.As(testenv.Member), p, purchase.Input{SupplierID: sup.ID, Title: "Filament PLA",
+		Lines: []purchase.Line{{Line: money.Line{Description: "PLA 1 kg", Quantity: 3000, Unit: "kg", UnitPriceCents: 1999, VATRateBP: 2000, DiscountBP: 1000}, ItemID: item}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, err = e.Purchases.Move(ctx, p, purchase.StatusApproved, purchase.Decision{Comment: "OK"}); err != nil || p.ApprovedBy != testenv.Treasurer {
+		t.Fatalf("approve %v", err)
+	}
+	if _, err := e.Purchases.Update(ctx, p, purchase.Input{}); code(err) != "purchase_locked" {
+		t.Fatal("edited after approval")
+	}
+	if p, err = e.Purchases.Move(ctx, p, purchase.StatusOrdered, purchase.Decision{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Purchases.AttachInvoice(ctx, p, purchase.InvoiceInput{Reference: "FAC-1", Date: "2026-10-07"}); code(err) != "invalid_transition" {
+		t.Fatalf("invoice before reception: %v", err)
+	}
+	if p, err = e.Purchases.Move(ctx, p, purchase.StatusReceived, purchase.Decision{}); err != nil {
+		t.Fatal(err)
+	}
+	evs := e.Published(t, "finance.purchase.v1", purchase.EventReceived)
+	var data purchase.ReceivedData
+	if len(evs) != 1 || json.Unmarshal(evs[0].Data, &data) != nil || len(data.Lines) != 1 {
+		t.Fatalf("received event %+v", evs)
+	}
+	// 3 kg at 19.99 − 10 % = 53.97 net → 17.99 per kg.
+	if l := data.Lines[0]; l.ItemID != item || l.Quantity != 3 || l.QuantityMilli != 3000 || l.UnitCostCents != 1799 || l.LineID != "1" {
+		t.Fatalf("received line %+v", l)
+	}
+	if _, err := e.Purchases.AttachInvoice(ctx, p, purchase.InvoiceInput{}); problem.From(err).Fields["reference"] == "" {
+		t.Fatal("invoice validation")
+	}
+	if p, err = e.Purchases.AttachInvoice(ctx, p, purchase.InvoiceInput{Reference: "FAC-1", Date: "2026-10-07"}); err != nil {
+		t.Fatal(err)
+	}
+	entries, _ := store.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{{Key: "source.id", Value: p.ID}})
+	if len(entries) != 1 || !entries[0].Balanced() || entries[0].Journal != "AC" {
+		t.Fatalf("purchase entry %+v", entries)
+	}
+	if !p.Committed() || p.Status != purchase.StatusInvoiced || p.SupplierCode != sup.AccountCode {
+		t.Fatalf("invoiced %+v", p)
+	}
+}
+
+func TestRefuseCancelAndList(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testenv.As(testenv.Treasurer)
+	a, b := request(t, e, ""), request(t, e, "")
+	if _, err := e.Purchases.Move(ctx, a, purchase.StatusRefused, purchase.Decision{Comment: "Budget épuisé"}); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := e.Purchases.Move(ctx, b, purchase.StatusCancelled, purchase.Decision{}); err != nil || b.Committed() {
+		t.Fatal(err)
+	}
+	mine, err := e.Purchases.List(ctx, purchase.Filter{UserID: testenv.Member, Mine: true}, "", 10)
+	if err != nil || len(mine) != 2 {
+		t.Fatalf("mine %v %d", err, len(mine))
+	}
+	own, _ := e.Purchases.List(testenv.As(testenv.Member), purchase.Filter{UserID: testenv.Member}, "", 10)
+	none, _ := e.Purchases.List(ctx, purchase.Filter{UserID: testenv.Stranger, Status: purchase.StatusRefused}, "", 10)
+	all, _ := e.Purchases.List(ctx, purchase.Filter{Scope: authzclient.Scope{Sites: []string{"paris"}}, Status: purchase.StatusRefused}, "", 10)
+	if len(own) != 2 || len(none) != 0 || len(all) != 1 {
+		t.Fatalf("lists %d %d %d", len(own), len(none), len(all))
+	}
+	if _, err := e.Purchases.Load(ctx, "x"); code(err) != "purchase_not_found" {
+		t.Fatal("bad id")
+	}
+	if _, err := e.Purchases.Prepare(ctx, purchase.Input{SiteID: "paris", Title: "x", Account: "401000"}); problem.From(err).Fields["account"] == "" {
+		t.Fatal("account validation")
+	}
+}

@@ -1,13 +1,13 @@
 ---
 title: Planned services
 sidebar_label: Planned services
-description: Services described in the specs but not started yet - finance, bank-sync, notifications, search, devices.
+description: Services described in the specs but not started yet - bank-sync, notifications, search, devices.
 ---
 
 # Planned services
 
 :::info Not started
-None of these services has code yet ([projects](./projects.md) is implemented). This page summarises what the specs (`docs/specs/architecture.md`,
+None of these services has code yet ([projects](./projects.md) and [finance](./finance.md) are implemented). This page summarises what the specs (`docs/specs/architecture.md`,
 `features.md`, `security.md`, `project.md`) and the permission catalogue (`pkg/catalog`) already say about them.
 Phases follow the delivery order of `project.md`. Topics follow the `<service>.<aggregate>.v1` convention
 ([Kafka](../architecture/kafka.md)); exact topic names are not defined yet unless quoted below.
@@ -15,29 +15,14 @@ Phases follow the delivery order of `project.md`. Topics follow the `<service>.<
 
 | Service | Phase | Summary |
 |---|---|---|
-| [finance](#finance) | 5 | Customers, suppliers, quotes, invoices, credit notes, purchases, expenses, budgets, FEC |
 | [bank-sync](#bank-sync) | 5 | Read-only bank synchronisation and payment matching |
 | [devices](#devices) | 6 | Device registry, label printing, Moonraker, Cricut / embroidery libraries |
 | [search](#search) | 7 | OpenSearch indexing from Kafka, permission-filtered fuzzy search |
 | [notifications](#notifications) | 7 (enrichment) | In-app center, e-mail, Discord and signed webhooks, preferences |
 
-## finance
-
-- **Role**: replaces the "Abby" app. Customers (companies, individuals, EPITA), suppliers, quotes, invoices and
-  credit notes integrated with projects; VAT per line; French invoicing rules (gap-free numbering, no edit after
-  issuance, 10-year archiving, Factur-X PDF from day one, adapter for an approved e-invoicing platform later);
-  purchase requests, orders and receipts linked to inventory and projects; expense claims; budgets per site /
-  project; FEC export. No payment integration, no HR, no dues, no reporting module.
-- **Authorization**: project members only see the quotes / invoices / purchase requests of their project; project
-  spending needs approval by a holder of the matching global permission. Catalogue: `finance.customer.*`,
-  `finance.supplier.*`, `finance.quote.*`, `finance.invoice.*`, `finance.invoice.issue`, `finance.purchase.request`
-  / `read` / `approve`, `finance.expense.submit` / `approve`, `finance.budget.manage`, `finance.account.read` /
-  `manage`, `finance.export.run` (most sensitive, step-up may apply).
-- **Planned dependencies**: authz, projects, inventory (receipts → stock increases), files, bank-sync.
-
 ## bank-sync
 
-- **Role**: split out of finance. Read-only synchronisation of the association bank accounts per site (Wise API,
+- **Role**: split out of [finance](./finance.md), which already consumes `bank.transaction.v1`. Read-only synchronisation of the association bank accounts per site (Wise API,
   PSD2 aggregator for LCL behind a `BankProvider` abstraction), consent renewal, automatic payment matching
   (transfers, SumUp payouts).
 - **Planned outputs**: consent expiry notifications to treasurers; matched payments for finance.

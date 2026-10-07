@@ -1,0 +1,113 @@
+package payment_test
+
+import (
+	"context"
+	"testing"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+
+	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
+)
+
+func code(err error) string { return problem.From(err).Code }
+
+func TestValidation(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testenv.As(testenv.Treasurer)
+	id := "01J9ZQ3V5W6X7Y8Z9A0B1C2D3E"
+	cases := map[string]payment.Input{
+		"site_id":      {SiteID: "Paris!", Date: "2026-10-07", Method: "virement", AmountCents: 1, Allocations: []payment.Allocation{{Kind: "invoice", ID: id, AmountCents: 1}}},
+		"date":         {SiteID: "paris", Date: "07/10/2026", Method: "virement", AmountCents: 1, Allocations: []payment.Allocation{{Kind: "invoice", ID: id, AmountCents: 1}}},
+		"method":       {SiteID: "paris", Date: "2026-10-07", Method: "bitcoin", AmountCents: 1, Allocations: []payment.Allocation{{Kind: "invoice", ID: id, AmountCents: 1}}},
+		"amount_cents": {SiteID: "paris", Date: "2026-10-07", Method: "virement", Allocations: []payment.Allocation{{Kind: "invoice", ID: id, AmountCents: 1}}},
+		"fees_cents":   {SiteID: "paris", Date: "2026-10-07", Method: "virement", AmountCents: 1, FeesCents: 1, Allocations: []payment.Allocation{{Kind: "purchase", ID: id, AmountCents: 1}}},
+		"allocations":  {SiteID: "paris", Date: "2026-10-07", Method: "virement", AmountCents: 5, Incoming: true, Allocations: []payment.Allocation{{Kind: "invoice", ID: id, AmountCents: 4}}},
+	}
+	for field, in := range cases {
+		if _, err := e.Payments.Record(ctx, in); problem.From(err).Fields[field] == "" {
+			t.Errorf("%s: %v", field, err)
+		}
+	}
+}
+
+func TestSumUpGroupedPayout(t *testing.T) {
+	e := testenv.New(t)
+	c := e.Company(t)
+	ctx := testenv.As(testenv.Treasurer)
+	a := e.Issued(t, c.ID, testenv.Line("Badge", 1, 1000, 2000))    // 12.00
+	b := e.Issued(t, c.ID, testenv.Line("Stickers", 2, 1000, 2000)) // 24.00
+	// SumUp pays 35.10 for 36.00 of sales (0.90 commission).
+	p, err := e.Payments.Record(ctx, payment.Input{SiteID: "paris", Date: "2026-10-08", Method: "sumup", Incoming: true,
+		AmountCents: 3510, FeesCents: 90, Reference: "SUMUP-42",
+		Allocations: []payment.Allocation{{Kind: payment.KindInvoice, ID: a.ID, AmountCents: 1200}, {Kind: payment.KindInvoice, ID: b.ID, AmountCents: 2400}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{a.ID, b.ID} {
+		if inv, _ := e.Invoices.Load(ctx, id); inv.Status != invoice.StatusPaid {
+			t.Fatalf("invoice %s %s", inv.Number, inv.Status)
+		}
+	}
+	entries, _ := store.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{{Key: "source.id", Value: p.ID}})
+	if len(entries) != 1 || !entries[0].Balanced() || entries[0].Journal != "BQ" || entries[0].Lines[1].Account != "627000" {
+		t.Fatalf("bank entry %+v", entries)
+	}
+	if got, err := e.Payments.Load(ctx, p.ID); err != nil || got.FeesCents != 90 {
+		t.Fatalf("load %v", err)
+	}
+	if l, _ := e.Payments.List(ctx, []string{"paris"}, a.ID, "", 10); len(l) != 1 {
+		t.Fatal("list by document")
+	}
+	if _, err := e.Payments.Load(ctx, "nope"); code(err) != "payment_not_found" {
+		t.Fatal("missing payment")
+	}
+	// Mismatches roll everything back.
+	other := e.Issued(t, c.ID)
+	_, err = e.Payments.Record(ctx, payment.Input{SiteID: "lyon", Date: "2026-10-08", Method: "virement", Incoming: true, AmountCents: 100,
+		Allocations: []payment.Allocation{{Kind: payment.KindInvoice, ID: other.ID, AmountCents: 100}}})
+	if code(err) != "allocation_mismatch" {
+		t.Fatalf("site mismatch: %v", err)
+	}
+	if inv, _ := e.Invoices.Load(ctx, other.ID); inv.PaidCents != 0 {
+		t.Fatal("mismatch not rolled back")
+	}
+}
+
+func TestReimburseExpense(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testenv.As(testenv.Treasurer)
+	x, err := e.Expenses.Prepare(testenv.As(testenv.Member), expense.Input{SiteID: "paris", Title: "Train", Date: "2026-10-01",
+		Category: "transport", AmountCents: 4800, VATCents: 436})
+	if err == nil {
+		x, err = e.Expenses.Create(ctx, x)
+	}
+	if err == nil {
+		x, err = e.Expenses.Submit(ctx, x)
+	}
+	if err == nil {
+		x, err = e.Expenses.Decide(ctx, x, true, "")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	pay := func(amount int64) error {
+		_, err := e.Payments.Record(ctx, payment.Input{SiteID: "paris", Date: "2026-10-09", Method: "virement", AmountCents: amount,
+			Allocations: []payment.Allocation{{Kind: payment.KindExpense, ID: x.ID, AmountCents: amount}}})
+		return err
+	}
+	if err := pay(5000); code(err) != "allocation_mismatch" {
+		t.Fatalf("overpay: %v", err)
+	}
+	if err := pay(4800); err != nil {
+		t.Fatal(err)
+	}
+	if x, _ = e.Expenses.Load(ctx, x.ID); x.Status != expense.StatusReimbursed {
+		t.Fatalf("status %s", x.Status)
+	}
+}
