@@ -19,9 +19,16 @@ The association hosts events and machine/room reservations in the makerspace.
 
 - Every member can create an event. **No approval**, overlapping events are allowed
   (a meeting and a machine booking can happen at the same time).
-- Event visibility: `public` (listed on the main page, no auth) or `private` (requires authentication and permission).
+- Event visibility:
+  - `public`: listed on the main page, no authentication.
+  - `private`: details visible only to invited people. Being authenticated is not enough.
+    Invitations target specific members, groups (roles, including project roles) or everyone holding
+    `events.event.read_private` on the event scope; the creator and managers always see it.
+  - Option "afficher comme réservé" (`show_as_busy`) on private events: people who cannot see the details
+    still see the time slot and room/machines as reserved ("Réservé"), without title or description
+    (also in the public planning and ICS feeds when enabled).
 - Recurring events (RRULE) are supported.
-- Flag "external guests may attend". No registrations, no attendance, no capacity, no invitations.
+- Flag "external guests may attend". No registrations, no attendance, no capacity.
 - Events can be linked to a project and to inventory items (e.g. a machine booking).
 - Main page planning: next 5 days (today included), with navigation further.
 - Calendars:

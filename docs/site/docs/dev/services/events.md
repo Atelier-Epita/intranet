@@ -1,0 +1,138 @@
+---
+title: events
+description: Calendar events and machine bookings, recurrence, public and per-user ICS feeds, Google Calendar push.
+---
+
+# events
+
+**Status**: implemented (`cmd/events`, tests). Runs in the `apps` profile of `docker-compose.yml` on port 8086
+(Google Calendar not configured there, so the fake calendar is used). Reached through the gateway thanks to the
+compose `GATEWAY_ROUTES` entries `/v1/events`, `/v1/public/events` and `/v1/public/calendar`; the gateway
+built-in default routes do not include them. The gateway matches whole path segments, so
+`/v1/public/calendar/<token>.ics` is routed but `/v1/public/calendar.ics` is not (503 `upstream_unavailable`
+through the gateway; reachable directly on port 8086). The gateway caches the `public` responses
+(`PUBLIC_CACHE_TTL`); token feeds are `private, no-store` and never cached. See
+[Not implemented](#not-implemented).
+
+**Role**: the association calendar: events and machine/room bookings, public or private, optionally linked to a
+site, a project and inventory items. It serves the public planning of the main page, a public ICS feed, revocable
+per-user ICS feeds, and pushes public events to a Google calendar.
+
+**Limits**: no approval, no conflict detection (overlaps are allowed), no registrations, attendance, capacity or
+invitations. Items are referenced by ID only; booking a machine does not change its inventory status.
+
+## Model and rules
+
+- **Event**: title, description, `starts_at`, `ends_at`, `all_day`, `timezone` (default `DEFAULT_TIMEZONE`),
+  `site_id`, `location` (free text), `item_ids` (max 50), `project_id`, `visibility` (`public` | `private`),
+  `external_guests_allowed`, `recurrence` (RFC 5545 `rrule` + `exdates`, max 500), `created_by`. Max duration of
+  one occurrence: 92 days. Aggregate `event`, current state in `calendar_events` with `first_start` / `last_end`
+  bounds (null for infinite series) used to select candidates.
+- **Validation**: `site_id` must be a slug and `project_id` / `item_ids` ULIDs; their existence is not checked
+  (authz only sees the site and project ARNs as parents). `visibility` defaults to `private`.
+- **Visibility**: public events are readable by anyone. A private event is readable by its creator, by holders of
+  `events.event.read_private` (site, project or event scope) and, in admin mode, of `events.event.manage_all`.
+  An unreadable private event answers 404.
+- **Writes**: creation needs `events.event.create` on the event ARN. Update and delete are allowed to the creator,
+  else need `events.event.update` / `delete`, with `events.event.manage_all` (elevated) as fallback. Moving an event
+  to another site or project also needs `events.event.create` there.
+- **Windows**: `from` / `to` are RFC 3339; `from` defaults to now and `to` to `from` + 5 days. Max span 62 days for
+  the public API, 366 days when authenticated. Occurrence pages are cursor paginated.
+- **ICS feeds**: from 31 days ago to 12 months ahead. The token feed is evaluated as its owner: the service signs a
+  short-lived user principal (no admin mode, no step-up) so authz applies the owner's `read_private` scope.
+- **Calendar tokens**: 256 random bits (base64url, shown once), only the SHA-256 hash is stored; one token per user,
+  issuing a new one revokes the previous one.
+- **Deletion**: soft delete; the state is purged after `EVENT_PURGE_DELAY` by a lease job (`events-purge`, every
+  `EVENT_PURGE_INTERVAL`, one replica), the event log is kept.
+
+ARNs: `atl:events:<site>:event/<id>` (parents `atl:settings:<site>:site/<site>` and, when linked,
+`atl:projects:<site>:project/<id>`), `atl:events:*:calendar/*` (resync), `atl:events:*:calendar_token/<user>` (audit).
+
+## Google Calendar
+
+A consumer (group `events-gcal`) reads `events.event.v1` and syncs the event: public and live → insert/update
+(Google event ID derived from the event ID, last pushed version stored), otherwise → removed from Google. Failures
+are retried by the consumer then sent to `events.event.v1.dlq`; a lease job (`events-gcal-reconcile`, every
+`GOOGLE_RECONCILE_INTERVAL`) reconciles every public and every mapped event. Without `GOOGLE_SA_JSON_FILE` and
+`GOOGLE_CALENDAR_ID` a fake calendar logs the calls (refused in production).
+
+## Dependencies
+
+- Services: **authz** (ConnectRPC `Check`, `LookupResources` through `authzclient`).
+- Infrastructure: MongoDB (replica set, transactions), Kafka, Google Calendar API (service account).
+- Libraries: `authzclient`, `httpx`, `principal` (verifier + signer), `pagination`, `problem`, `eventstore`,
+  `outbox`, `audit`, `cloudevent`, `kafkax`, `lease`, `mongox`, `telemetry`, `logging`, `config`. See
+  [libraries](../libraries.md).
+
+## Inputs and outputs
+
+OpenAPI: [API reference](/dev/api/events) (`services/events/openapi.yaml`).
+
+| Method | Path | Auth / permission |
+|---|---|---|
+| GET | `/v1/public/events?from&to` | anonymous; public occurrences only, `Cache-Control: public, max-age=60` |
+| GET | `/v1/public/calendar.ics` | anonymous; public events |
+| GET | `/v1/public/calendar/<token>.ics` | token; events readable by the token owner, `private, no-store` |
+| GET | `/v1/events?site&project&mine` | authenticated; filtered by visibility rules (paginated events, not occurrences) |
+| POST | `/v1/events` | `events.event.create` |
+| GET | `/v1/events/occurrences?from&to&site&project&mine` | authenticated; filtered by visibility rules |
+| GET | `/v1/events/:id` | visibility rules |
+| PATCH, DELETE | `/v1/events/:id` | creator, or `events.event.update` / `delete`, or `events.event.manage_all` |
+| GET, POST, DELETE | `/v1/events/me/calendar-token` | a user, or a user-owned API key (403 otherwise) |
+| POST | `/v1/events/calendar/resync` | `events.calendar.manage` (synchronous Google reconciliation) |
+
+| Kind | Name | Notes |
+|---|---|---|
+| RPC out | `authz.v1.AuthzService/Check`, `LookupResources` | permission checks and `read_private` scopes |
+| HTTP out | Google Calendar API | public events only |
+| Kafka out | `events.event.v1` | `created` (details, creator), `updated` (patched field names + details), `deleted` (visibility, purge date) |
+| Kafka out | `audit.records.v1` | `events.event.create/update/delete/purge`, `events.calendar_token.issue/revoke`, `events.google.push/remove` |
+| Kafka in | `events.event.v1` | own events → Google Calendar sync (group `events-gcal`) |
+| Kafka out | `events.event.v1.dlq` | Google sync failures after 5 attempts |
+
+The public web pages (main page planning, `/evenements`) read `GET /v1/public/events`; no web screen uses the
+authenticated API yet (`/app/evenements` is a "coming soon" placeholder).
+
+See [CQRS](../architecture/cqrs.md) and [Kafka](../architecture/kafka.md) for the outbox and event envelope.
+
+## Data (MongoDB `events`)
+
+| Collection | Key fields | Indexes |
+|---|---|---|
+| `calendar_events` | event state, `version`, `first_start`, `last_end`, `deleted_at`, `purge_at` | partial `purge_at`; (`visibility`, `first_start`); `site_id`, `project_id`, `created_by` (each with `first_start` and with `_id`); `last_end`; (`deleted_at`, `_id`) |
+| `calendar_tokens` | `_id` = user ID, `hash`, `created_at` | unique `hash` |
+| `google_events` | `_id` = event ID, `google_id`, `version`, `synced_at` | — |
+| `events` | event log | eventstore indexes |
+| `outbox`, `locks` | pending Kafka messages, lease jobs | — |
+
+## Not implemented
+
+- `item_ids`, `project_id` and `site_id` are not checked against inventory, projects or settings; booking a
+  machine does not change its inventory status.
+- No consumer of member erasure: `created_by` and the calendar token of an erased member are kept.
+- `events.event.read` is declared in the catalogue (and gates the `/app/evenements` menu in the web app) but the
+  service never checks it: public events are readable anonymously, private ones through `read_private`.
+- No compose gateway route for the public ICS feed `/v1/public/calendar.ics` (see the status above).
+- No internal web screens (create / edit events, calendar token management).
+
+## Configuration
+
+| Variable | Default | Description |
+|---|---|---|
+| `HTTP_ADDR` | `:8086` | Listen address |
+| `METRICS_ADDR` | `:9186` | Prometheus listener |
+| `PRINCIPAL_PUBLIC_KEY` | required | Verifies `X-Atl-Principal` |
+| `PRINCIPAL_SIGNING_KEY` | required | Signs the owner principal of tokenised feeds |
+| `AUTHZ_URL` | `http://localhost:8081` | authz ConnectRPC endpoint |
+| `KAFKA_BROKERS` | `localhost:19092` | Outbox relay and Google sync consumer |
+| `MONGO_URI`, `MONGO_DATABASE` | `mongodb://localhost:27017/?directConnection=true`, `events` | MongoDB |
+| `EVENTS_PUBLIC_URL` | `http://localhost:8080` | Absolute API base URL of feed links; its host is the ICS UID domain |
+| `DEFAULT_TIMEZONE` | `Europe/Paris` | Default event time zone (validated) |
+| `EVENTS_CALENDAR_NAME` | `Atelier` | ICS calendar name (`(personnel)` appended for token feeds) |
+| `EVENT_PURGE_DELAY` | `720h` (30 days) | Soft delete → purge delay |
+| `EVENT_PURGE_INTERVAL` | `1h` | Purge job period |
+| `GOOGLE_SA_JSON_FILE`, `GOOGLE_CALENDAR_ID` | empty | Google service account and target calendar; required in production |
+| `GOOGLE_RECONCILE_INTERVAL` | `30m` | Full reconciliation period |
+
+Plus the common `APP_ENV`, `LOG_LEVEL`, `OTEL_EXPORTER_OTLP_ENDPOINT` (see
+[environment variables](../quick-start.md#environment-variables)).

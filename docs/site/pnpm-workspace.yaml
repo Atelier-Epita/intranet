@@ -1,0 +1,6 @@
+# Install scripts are not needed: core-js only prints a banner, @parcel/watcher ships prebuilt
+# binaries and postman-code-generators is only used for snippet generation at build time.
+allowBuilds:
+  '@parcel/watcher': false
+  core-js: false
+  postman-code-generators: false

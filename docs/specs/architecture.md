@@ -3,6 +3,8 @@
 ## Services
 
 Each service owns its MongoDB database and is stateless (horizontally scalable).
+Permify persists its relationships in PostgreSQL; authz MongoDB stays the source of truth and Permify is
+reconciled from it.
 
 | Service         | Lang   | Responsibility                                                                                   |
 |-----------------|--------|--------------------------------------------------------------------------------------------------|

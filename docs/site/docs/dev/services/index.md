@@ -1,0 +1,28 @@
+---
+title: Services
+description: Index of the services, ports and implementation status.
+---
+
+# Services
+
+| Service | Lang | HTTP port (local) | Metrics | Database | Status |
+|---|---|---|---|---|---|
+| [gateway](./gateway.md) | Go | 8080 | `METRICS_ADDR` | Valkey | Implemented |
+| [authz](./authz.md) | Go | 8081 (+ ConnectRPC) | `METRICS_ADDR` | MongoDB `authz`, Permify | Implemented |
+| [members](./members.md) | Go | 8082 | `METRICS_ADDR` | MongoDB `members` | Implemented |
+| [audit](./audit.md) | Go | 8083 (compose; code default `:8080`) | `METRICS_ADDR` | immudb | Implemented |
+| [vision](./vision.md) | Python | 8090 | on the HTTP port | none | Implemented |
+| [files](./files.md) | Go | 8084 | 9184 | MongoDB + S3 | Implemented |
+| [inventory](./inventory.md) | Go | 8085 | 9185 | MongoDB | Implemented |
+| [events](./events.md) | Go | 8086 | 9186 | MongoDB | Implemented |
+| [borrowing](./borrowing.md) | Go | 8087 | 9187 | MongoDB + S3 | In progress (not in compose yet) |
+| web | TS | 3000 | — | none | Public pages, members, profile and administration screens |
+| [projects, finance, bank-sync, notifications, search, devices](./planned.md) | Go | — | — | — | Not started |
+
+The HTTP ports are the code defaults (`HTTP_ADDR`); metrics are served on a private listener
+(`METRICS_ADDR`) — `:9090` by default for the phase 1 services, the listed port for the others. All Go services
+and vision run in the compose `apps` profile, except borrowing.
+
+Each page describes the service role and limits, its dependencies, its inputs and outputs (HTTP API, RPC,
+Kafka), its data and its environment variables. Variables shared by every Go service are listed in the
+[quick start](../quick-start.md#environment-variables).

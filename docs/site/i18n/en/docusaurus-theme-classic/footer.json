@@ -1,0 +1,30 @@
+{
+  "link.title.Guide utilisateur": {
+    "message": "User guide",
+    "description": "The title of the footer links column with title=Guide utilisateur in the footer"
+  },
+  "link.title.Développeurs": {
+    "message": "Developers",
+    "description": "The title of the footer links column with title=Développeurs in the footer"
+  },
+  "link.item.label.Démarrage rapide": {
+    "message": "Quick start",
+    "description": "The label of footer link with label=Démarrage rapide linking to /dev/quick-start"
+  },
+  "link.item.label.Glossaire": {
+    "message": "Glossary",
+    "description": "The label of footer link with label=Glossaire linking to /guide/glossaire"
+  },
+  "link.item.label.Architecture": {
+    "message": "Architecture",
+    "description": "The label of footer link with label=Architecture linking to /dev/architecture"
+  },
+  "link.item.label.Contribuer": {
+    "message": "Contributing",
+    "description": "The label of footer link with label=Contribuer linking to /dev/contributing"
+  },
+  "copyright": {
+    "message": "L'Atelier, student association of EPITA.",
+    "description": "The footer copyright"
+  }
+}
