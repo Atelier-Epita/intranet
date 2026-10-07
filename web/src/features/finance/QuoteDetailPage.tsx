@@ -18,6 +18,7 @@ import { ConfirmAction } from '../../components/ConfirmAction';
 import { formatDate } from '../../lib/dates';
 import { serverFieldErrors } from '../../lib/forms';
 import { Permissions } from '../../lib/permissions';
+import { capable } from './access';
 import { DownloadButton, StatusBadge } from './common';
 import { DocHeader } from './DocHeader';
 import { DocumentForm } from './DocumentForm';
@@ -80,12 +81,19 @@ function QuoteView({ quote }: { quote: Quote }) {
       await navigate({ to: '/app/finances/devis' });
     },
   });
-  const editable = quote.status === 'brouillon' && can(Permissions.quoteUpdate);
-  const canConvert =
+  const editable = capable(
+    quote,
+    'edit',
+    quote.status === 'brouillon' && can(Permissions.quoteUpdate),
+  );
+  const canConvert = capable(
+    quote,
+    'convert',
     quote.status === 'accepte' &&
-    !quote.invoice_id &&
-    can(Permissions.quoteUpdate) &&
-    can(Permissions.invoiceCreate);
+      !quote.invoice_id &&
+      can(Permissions.quoteUpdate) &&
+      can(Permissions.invoiceCreate),
+  );
 
   return (
     <>
@@ -101,7 +109,7 @@ function QuoteView({ quote }: { quote: Quote }) {
       </p>
       <div className="actions">
         <DownloadButton label={t('finance.quotes.pdf')} fetch={() => quotePdf(quote.id)} />
-        {can(Permissions.quoteUpdate) &&
+        {capable(quote, 'change_status', can(Permissions.quoteUpdate)) &&
           QUOTE_TRANSITIONS[quote.status].map((s) => (
             <button
               key={s}
@@ -128,7 +136,7 @@ function QuoteView({ quote }: { quote: Quote }) {
             {t('finance.quotes.seeInvoice')}
           </Link>
         )}
-        {quote.status === 'brouillon' && can(Permissions.quoteDelete) && (
+        {capable(quote, 'delete', quote.status === 'brouillon' && can(Permissions.quoteDelete)) && (
           <ConfirmAction
             danger
             label={t('common.delete')}

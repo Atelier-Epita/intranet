@@ -7,15 +7,20 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/quote"
 )
 
 type docQuery struct {
-	Site     string `form:"site" binding:"max=64"`
-	Project  string `form:"project" binding:"max=32"`
-	Customer string `form:"customer" binding:"max=32"`
-	Status   string `form:"status" binding:"max=32"`
-	Kind     string `form:"kind" binding:"omitempty,oneof=facture avoir"`
+	Site      string `form:"site" binding:"max=64"`
+	Project   string `form:"project" binding:"max=32"`
+	Customer  string `form:"customer" binding:"max=32"`
+	Status    string `form:"status" binding:"max=200"`
+	Kind      string `form:"kind" binding:"omitempty,oneof=facture avoir"`
+	Q         string `form:"q" binding:"max=100"`
+	Overdue   bool   `form:"overdue"`
+	DueBefore string `form:"due_before" binding:"omitempty,len=10"`
+	DueAfter  string `form:"due_after" binding:"omitempty,len=10"`
 }
 
 func (h *Handler) registerQuotes(g *gin.RouterGroup) {
@@ -23,7 +28,7 @@ func (h *Handler) registerQuotes(g *gin.RouterGroup) {
 	g.POST("", h.createQuote)
 	g.GET("/:id", func(c *gin.Context) {
 		if q, ok := h.quote(c, access.QuoteRead); ok {
-			c.JSON(http.StatusOK, q)
+			sendDoc(h, c, http.StatusOK, q, nil, quoteCaps)
 		}
 	})
 	g.PATCH("/:id", func(c *gin.Context) {
@@ -34,7 +39,7 @@ func (h *Handler) registerQuotes(g *gin.RouterGroup) {
 		if q, ok := h.quote(c, access.QuoteUpdate); ok {
 			in.SiteID = q.SiteID
 			q, err := h.Quotes.Update(c.Request.Context(), q, in)
-			respond(c, http.StatusOK, q, err)
+			sendDoc(h, c, http.StatusOK, q, err, quoteCaps)
 		}
 	})
 	g.DELETE("/:id", func(c *gin.Context) {
@@ -55,7 +60,7 @@ func (h *Handler) registerQuotes(g *gin.RouterGroup) {
 		}
 		if q, ok := h.quote(c, access.QuoteUpdate); ok {
 			q, err := h.Quotes.ChangeStatus(c.Request.Context(), q, b.Status)
-			respond(c, http.StatusOK, q, err)
+			sendDoc(h, c, http.StatusOK, q, err, quoteCaps)
 		}
 	})
 	g.POST("/:id/convert", h.convertQuote)
@@ -77,10 +82,10 @@ func (h *Handler) quote(c *gin.Context, perm string) (quote.Quote, bool) {
 	ctx := c.Request.Context()
 	q, err := h.Quotes.Load(ctx, c.Param("id"))
 	if err == nil {
-		err = hidden(h.Authz.Check(ctx, access.QuoteRead, q.ARN(), q.Parents()...), errQuoteNotFound)
+		err = hidden(h.authz(ctx).Check(ctx, access.QuoteRead, q.ARN(), q.Parents()...), errQuoteNotFound)
 	}
 	if err == nil && perm != access.QuoteRead {
-		err = h.Authz.Check(ctx, perm, q.ARN(), q.Parents()...)
+		err = h.authz(ctx).Check(ctx, perm, q.ARN(), q.Parents()...)
 	}
 	if err != nil {
 		httpx.Fail(c, err)
@@ -101,12 +106,13 @@ func (h *Handler) listQuotes(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	items, err := h.Quotes.List(ctx, quote.Filter{Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Status: q.Status}, after, p.Limit+1)
+	f := quote.Filter{Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Statuses: statuses(q.Status), Query: q.Q}
+	items, err := h.Quotes.List(ctx, f, after, p.Limit+1)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	page(c, items, p.Limit, func(q quote.Quote) string { return q.ID })
+	sendPage(h, c, items, p.Limit, func(q quote.Quote) string { return q.ID }, quoteCaps)
 }
 
 func (h *Handler) createQuote(c *gin.Context) {
@@ -117,12 +123,12 @@ func (h *Handler) createQuote(c *gin.Context) {
 	ctx := c.Request.Context()
 	q, err := h.Quotes.Prepare(ctx, in)
 	if err == nil {
-		err = h.Authz.Check(ctx, access.QuoteCreate, q.ARN(), q.Parents()...)
+		err = h.authz(ctx).Check(ctx, access.QuoteCreate, q.ARN(), q.Parents()...)
 	}
 	if err == nil {
 		q, err = h.Quotes.Create(ctx, q)
 	}
-	respond(c, http.StatusCreated, q, err)
+	sendDoc(h, c, http.StatusCreated, q, err, quoteCaps)
 }
 
 func (h *Handler) convertQuote(c *gin.Context) {
@@ -131,10 +137,17 @@ func (h *Handler) convertQuote(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	if err := h.Authz.Check(ctx, access.InvoiceCreate, access.ARN(access.TypeInvoice, q.SiteID, q.ID), q.Parents()...); err != nil {
+	if err := h.authz(ctx).Check(ctx, access.InvoiceCreate, access.ARN(access.TypeInvoice, q.SiteID, q.ID), q.Parents()...); err != nil {
 		httpx.Fail(c, err)
 		return
 	}
 	q, inv, err := h.Quotes.Convert(ctx, q)
-	respond(c, http.StatusCreated, gin.H{"quote": q, "invoice": inv}, err)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	qs, invs := []quote.Quote{q}, []invoice.Invoice{inv}
+	withCaps(h, ctx, qs, quoteCaps)
+	withCaps(h, ctx, invs, invoiceCaps)
+	c.JSON(http.StatusCreated, gin.H{"quote": qs[0], "invoice": invs[0]})
 }

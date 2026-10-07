@@ -66,6 +66,7 @@ export interface QuoteInput {
 }
 
 export interface Quote extends QuoteInput {
+  capabilities?: Capabilities;
   id: string;
   version: number;
   number?: string;
@@ -104,6 +105,7 @@ export interface InvoicePdf {
 }
 
 export interface Invoice extends InvoiceInput {
+  capabilities?: Capabilities;
   id: string;
   version: number;
   kind: 'facture' | 'avoir';
@@ -123,10 +125,20 @@ export interface Invoice extends InvoiceInput {
   created_at?: string;
 }
 
+/** Actions the caller may perform on a document (computed by the server per request). */
+export type Capabilities = Partial<Record<string, boolean>>;
+
 export interface DocumentFilters {
   site?: string;
   project?: string;
   customer?: string;
+  /** One or several statuses, comma separated. */
   status?: string;
   kind?: 'facture' | 'avoir';
+  /** Search: number, subject, customer name. */
+  q?: string;
+  /** Invoices only: unpaid and past due (Europe/Paris). */
+  overdue?: boolean;
+  due_before?: string;
+  due_after?: string;
 }

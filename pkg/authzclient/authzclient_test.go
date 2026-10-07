@@ -20,6 +20,7 @@ type fake struct {
 	authzv1connect.UnimplementedAuthzServiceHandler
 	reason authzv1.Reason
 	fail   bool
+	short  bool
 }
 
 func (f *fake) Check(_ context.Context, r *connect.Request[authzv1.CheckRequest]) (*connect.Response[authzv1.CheckResponse], error) {
@@ -44,6 +45,52 @@ func (f *fake) SubjectRoles(_ context.Context, r *connect.Request[authzv1.Subjec
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("down"))
 	}
 	return connect.NewResponse(&authzv1.SubjectRolesResponse{RoleIds: []string{"R1"}, ProjectRoleIds: []string{"PR1"}}), nil
+}
+
+func (f *fake) CheckMany(_ context.Context, r *connect.Request[authzv1.CheckManyRequest]) (*connect.Response[authzv1.CheckManyResponse], error) {
+	if f.fail {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("down"))
+	}
+	out := &authzv1.CheckManyResponse{}
+	for i, it := range r.Msg.GetItems() {
+		if f.short && i == 0 {
+			continue
+		}
+		allowed := it.GetPermission() == "ok"
+		out.Results = append(out.Results, &authzv1.CheckResponse{Allowed: allowed, Reason: map[bool]authzv1.Reason{true: authzv1.Reason_REASON_ALLOWED, false: authzv1.Reason_REASON_DENIED}[allowed]})
+	}
+	return connect.NewResponse(out), nil
+}
+
+func TestCheckMany(t *testing.T) {
+	f := &fake{}
+	_, h := authzv1connect.NewAuthzServiceHandler(f)
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	c := New(srv.URL)
+	ctx := principal.WithToken(principal.WithContext(context.Background(), principal.Principal{ID: "u", Kind: principal.KindUser}), "tok")
+	item := arn.New("inventory", "paris", "item", "1")
+	items := make([]Item, MaxBatch+5)
+	for i := range items {
+		items[i] = Item{Permission: "no", Target: item}
+	}
+	items[0].Permission, items[MaxBatch+1].Permission = "ok", "ok"
+	res, err := c.CheckMany(ctx, items)
+	if err != nil || len(res) != len(items) || res[0] != nil || res[MaxBatch+1] != nil || problem.From(res[1]).Status != http.StatusForbidden {
+		t.Fatalf("results %v %v", res[:2], err)
+	}
+	anon, err := c.CheckMany(context.Background(), items[:2])
+	if err != nil || problem.From(anon[0]).Status != http.StatusUnauthorized {
+		t.Fatal("anonymous must be denied")
+	}
+	f.short = true
+	if _, err := c.CheckMany(ctx, items[:2]); problem.From(err).Status != http.StatusServiceUnavailable {
+		t.Fatalf("incomplete batch: %v", err)
+	}
+	f.fail = true
+	if _, err := c.CheckMany(ctx, items[:2]); problem.From(err).Status != http.StatusServiceUnavailable {
+		t.Fatalf("unavailable: %v", err)
+	}
 }
 
 func TestClient(t *testing.T) {

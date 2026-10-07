@@ -10,6 +10,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
 )
@@ -53,6 +54,26 @@ func TestClaimWorkflow(t *testing.T) {
 	}
 	if err := e.Expenses.Delete(member, x); code(err) != "expense_locked" {
 		t.Fatal("deleted after approval")
+	}
+	pay := payment.Input{SiteID: "paris", Date: "2026-10-08", Method: "virement", AmountCents: 3000,
+		Allocations: []payment.Allocation{{Kind: payment.KindExpense, ID: x.ID, AmountCents: 3000}}}
+	bad := pay
+	bad.Allocations = []payment.Allocation{{Kind: payment.KindExpense, ID: x.ID, AmountCents: 4000}}
+	bad.AmountCents = 4000
+	if _, err := e.Payments.Record(treasurer, bad); code(err) != "allocation_mismatch" {
+		t.Fatalf("overpaid claim: %v", err)
+	}
+	if _, err := e.Payments.Record(treasurer, pay); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.Expenses.Load(treasurer, x.ID); got.Status != expense.StatusReimbursed || got.PaidCents != 3000 {
+		t.Fatalf("reimbursed %+v", got)
+	}
+	if _, err := e.Expenses.Load(treasurer, "bad"); code(err) != "expense_not_found" {
+		t.Fatal("bad id")
+	}
+	if len((expense.Expense{SiteID: "paris", ProjectID: "P"}).Parents()) != 2 {
+		t.Fatal("parents")
 	}
 	entries, _ := store.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{{Key: "source.id", Value: x.ID}})
 	if len(entries) != 1 || !entries[0].Balanced() || entries[0].Journal != "OD" || entries[0].Lines[0].Account != "606400" ||

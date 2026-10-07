@@ -14,6 +14,7 @@ import type {
   PaymentInput,
   Purchase,
   PurchaseInput,
+  ReceiveLine,
 } from './financeOpsTypes';
 import type { PageParams } from './types';
 
@@ -71,12 +72,18 @@ export function updatePurchase(id: string, input: PurchaseInput): Promise<Purcha
   return request(`${BASE}/purchases/${enc(id)}`, { method: 'PATCH', body: input });
 }
 
-export type PurchaseAction = 'approve' | 'refuse' | 'order' | 'receive' | 'cancel';
+export type PurchaseAction = 'approve' | 'refuse' | 'order' | 'cancel';
 
 /** Workflow action on a purchase; approve / refuse take an optional comment. */
 export function movePurchase(id: string, action: PurchaseAction, comment?: string) {
   const body = action === 'approve' || action === 'refuse' ? { comment } : undefined;
   return request<Purchase>(`${BASE}/purchases/${enc(id)}/${action}`, { method: 'POST', body });
+}
+
+/** Records a delivery; without lines everything still awaited is received. */
+export function receivePurchase(id: string, lines?: ReceiveLine[]): Promise<Purchase> {
+  const body = lines && lines.length > 0 ? { lines } : undefined;
+  return request(`${BASE}/purchases/${enc(id)}/receive`, { method: 'POST', body });
 }
 
 export function attachPurchaseInvoice(
@@ -114,6 +121,22 @@ export type ExpenseAction = 'submit' | 'approve' | 'refuse';
 export function moveExpense(id: string, action: ExpenseAction, comment?: string) {
   const body = action === 'submit' ? undefined : { comment };
   return request<Expense>(`${BASE}/expenses/${enc(id)}/${action}`, { method: 'POST', body });
+}
+
+// Dashboard.
+
+/** Dashboard figures; sections the caller may not see are absent. */
+export interface FinanceSummary {
+  unpaid?: { total_cents: number; count: number; overdue_count: number };
+  approvals?: { purchases?: number; expenses?: number };
+  budgets?: { fiscal_year: number; items: Budget[] };
+}
+
+export function getFinanceSummary(
+  filters: { site?: string; top?: number },
+  signal?: Signal,
+): Promise<FinanceSummary> {
+  return request(`${BASE}/summary`, { query: filters, signal });
 }
 
 // Budgets.

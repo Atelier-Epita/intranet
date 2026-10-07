@@ -9,7 +9,7 @@ import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { formatDate } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
-import { paymentAccess } from './access';
+import { capable, paymentAccess } from './access';
 import { CreditNoteForm } from './CreditNoteForm';
 import { DownloadButton, Money, SensitiveHint } from './common';
 import { LinesTable } from './LinesTable';
@@ -79,7 +79,7 @@ export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
       {invoice.pdf?.state === 'pending' && (
         <div className="warning">
           <p>{t('finance.invoices.pdfPending', { attempts: invoice.pdf.attempts ?? 0 })}</p>
-          {can(Permissions.invoiceIssue) && (
+          {capable(invoice, 'archive', can(Permissions.invoiceIssue)) && (
             <button
               type="button"
               className="button"
@@ -104,16 +104,20 @@ export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
           </ul>
         </details>
       )}
-      {!credit && can(Permissions.invoiceCreate) && <CreditNoteForm invoice={invoice} />}
+      {!credit && capable(invoice, 'credit', can(Permissions.invoiceCreate)) && (
+        <CreditNoteForm invoice={invoice} />
+      )}
       {payments.read && (
         <section className="section" aria-labelledby="inv-payments">
           <div className="page-header">
             <h3 id="inv-payments">{t('finance.invoices.payments')}</h3>
-            {payments.record && !credit && due > 0 && !paying && (
-              <button type="button" className="button" onClick={() => setPaying(true)}>
-                {t('finance.payments.record')}
-              </button>
-            )}
+            {capable(invoice, 'record_payment', payments.record && due > 0) &&
+              !credit &&
+              !paying && (
+                <button type="button" className="button" onClick={() => setPaying(true)}>
+                  {t('finance.payments.record')}
+                </button>
+              )}
           </div>
           {paying && (
             <>

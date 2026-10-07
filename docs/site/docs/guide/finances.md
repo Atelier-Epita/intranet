@@ -14,6 +14,12 @@ La plupart des actions financières sont **sensibles** : émettre une facture, e
 un achat ou une note de frais, gérer les budgets, exporter la comptabilité demandent une validation récente par
 passkey.
 
+## Tableau de bord
+
+L'accueil des finances (*getFinanceSummary*) résume en un coup d'œil, selon vos droits : le reste à encaisser et
+le nombre de factures impayées et en retard, les demandes d'achat et notes de frais qui attendent votre décision
+(hors vos propres notes) et les budgets de l'exercice les plus consommés.
+
 ## Qui voit quoi
 
 - Les **trésoriers** (permissions globales du site) voient et gèrent tout : clients, factures, paiements, comptes,
@@ -83,6 +89,11 @@ Une facture émise **ne peut plus être modifiée ni supprimée** (conservation 
 **avoir** (*createCreditNote*) : sans lignes il annule toute la facture, sinon il porte sur les lignes indiquées.
 Le total des avoirs ne peut pas dépasser la facture. Une fois émis, l'avoir réduit le reste à payer de la facture.
 
+**Retrouver une facture** : la liste se filtre par statut (plusieurs à la fois), par échéance et sur les seules
+factures **en retard** (émises ou partiellement payées dont l'échéance est passée, heure de Paris). La recherche
+porte sur le numéro, l'objet et le nom du client ; elle fonctionne aussi pour les devis et, pour les achats, sur
+le titre, la référence de facture fournisseur et le nom du fournisseur.
+
 Le PDF d'une facture émise (*getInvoicePDF*) est identique au fichier archivé ; celui d'un brouillon est un
 aperçu marqué « BROUILLON ». Les données Factur-X seules sont disponibles en XML (*getInvoiceFacturX*). Les
 factures générées sont validées hors ligne (PDF/A-3B et Factur-X EN 16931, avec les règles françaises) sur des
@@ -113,8 +124,10 @@ pas modifiable une fois enregistré.
    l'inventaire**.
 2. **Approbation** ou **refus** par une personne autorisée (*approvePurchase*, *refusePurchase*, permission
    sensible `finance.purchase.approve`), avec un commentaire.
-3. **Commandée** puis **reçue** (*orderPurchase*, *receivePurchase*) : à la réception, le stock des consommables
-   liés augmente automatiquement dans l'inventaire et leur coût unitaire est mis à jour (moyenne pondérée).
+3. **Commandée** puis **reçue** (*orderPurchase*, *receivePurchase*) : la réception peut être partielle (quantité
+   reçue par ligne) ; l'achat est alors **partiellement reçu** jusqu'à la livraison du reste. À chaque réception, le
+   stock des consommables liés augmente des seules quantités livrées dans l'inventaire et leur coût unitaire est mis
+   à jour (moyenne pondérée). La facture fournisseur s'enregistre une fois tout reçu.
 4. **Facture fournisseur** (*attachPurchaseInvoice*) : référence, date et fichier ; l'écriture d'achat est passée.
 5. **Payée** une fois le paiement enregistré.
 
@@ -158,7 +171,8 @@ sensible `finance.export.run`) sont disponibles par site et par exercice. Le FEC
 
 ## Paramètres financiers
 
-Les paramètres (*getFinanceSettings*, *putFinanceSettings*, permission `settings.organization.update`) regroupent
+Les paramètres (*getFinanceSettings*, *putFinanceSettings* ; modification avec la permission
+`settings.organization.update`, lecture aussi pour les personnes qui lisent les factures d'un site entier) regroupent
 le numéro de TVA intracommunautaire, le taux des pénalités de retard, le délai de paiement par défaut, l'IBAN et
 le BIC imprimés sur les factures, l'option de TVA sur les débits, le premier mois de l'exercice comptable et la
 correspondance des comptes et journaux. La raison sociale, le SIRET et l'adresse viennent des

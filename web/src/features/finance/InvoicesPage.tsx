@@ -21,7 +21,6 @@ export function InvoicesPage() {
   const { can } = useSession();
   const id = useId();
   const [filters, setFilters] = useState<DocumentFilters>({});
-  const [overdue, setOverdue] = useState(false);
   const pager = useCursorPagination(JSON.stringify(filters));
   const query = useQuery({
     queryKey: [...financeKeys.list('invoices'), filters, pager.cursor],
@@ -62,17 +61,18 @@ export function InvoicesPage() {
           </select>
         </div>
         <label className="choice">
-          <input type="checkbox" checked={overdue} onChange={(e) => setOverdue(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={Boolean(filters.overdue)}
+            onChange={(e) => setFilters({ ...filters, overdue: e.target.checked || undefined })}
+          />
           {t('finance.invoices.overdue')}
         </label>
       </div>
-      {overdue && <p className="muted hint">{t('finance.invoices.overdueNote')}</p>}
       <QueryState query={query} lines={6}>
         {(page) => (
           <>
-            <InvoiceTable
-              invoices={overdue ? page.items.filter((i) => isOverdue(i)) : page.items}
-            />
+            <InvoiceTable invoices={page.items} />
             <Pagination {...pager.props(page.next_cursor)} />
           </>
         )}

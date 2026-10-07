@@ -7,15 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
 	"github.com/Atelier-Epita/intranet/pkg/audit"
-	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
-	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
@@ -95,27 +90,26 @@ func (s *Service) Update(ctx context.Context, p Purchase, in Input) (Purchase, e
 // transitions lists the statuses reachable through user actions.
 var transitions = map[string][]string{
 	StatusRequested: {StatusApproved, StatusRefused, StatusCancelled},
-	StatusApproved:  {StatusOrdered, StatusReceived, StatusCancelled},
-	StatusOrdered:   {StatusReceived, StatusCancelled},
-	StatusReceived:  {StatusInvoiced},
+	StatusApproved:  {StatusOrdered, StatusCancelled},
+	StatusOrdered:   {StatusCancelled},
 }
 
 var eventOf = map[string]string{
-	StatusApproved: EventApproved, StatusRefused: EventRefused, StatusOrdered: EventOrdered, StatusReceived: EventReceived,
+	StatusApproved: EventApproved, StatusRefused: EventRefused, StatusOrdered: EventOrdered,
 	StatusInvoiced: EventInvoiced, StatusCancelled: EventCancelled, StatusPaid: EventPaid,
 }
 
 var actionOf = map[string]string{StatusApproved: "approve", StatusRefused: "refuse", StatusOrdered: "order",
-	StatusReceived: "receive", StatusCancelled: "cancel"}
+	StatusCancelled: "cancel"}
 
 // Decision is the body of approve and refuse.
 type Decision struct {
 	Comment string `json:"comment"`
 }
 
-// Move applies a workflow action (approve, refuse, order, receive, cancel).
+// Move applies a workflow action (approve, refuse, order, cancel); see Receive for receipts.
 func (s *Service) Move(ctx context.Context, p Purchase, to string, d Decision) (Purchase, error) {
-	if !slices.Contains(transitions[p.Status], to) || to == StatusInvoiced {
+	if !slices.Contains(transitions[p.Status], to) {
 		return p, problem.Conflict("invalid_transition", "the purchase cannot move from "+p.Status+" to "+to)
 	}
 	now := s.now()
@@ -128,8 +122,6 @@ func (s *Service) Move(ctx context.Context, p Purchase, to string, d Decision) (
 		}
 	case StatusOrdered:
 		p.OrderedAt = &now
-	case StatusReceived:
-		p.ReceivedAt = &now
 	}
 	p.Status = to
 	p.Version++
@@ -197,6 +189,7 @@ func (s *Service) AttachInvoice(ctx context.Context, p Purchase, in InvoiceInput
 // save stores p with its event and audit record; extra writes run in the same transaction.
 func (s *Service) save(ctx context.Context, p *Purchase, typ, action string, extra ...func(context.Context) error) error {
 	p.UpdatedAt = s.now()
+	p.SearchTerms = s.Store.Terms(p.Title, p.SupplierInvoiceRef)
 	err := s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
 		if err := store.Put(ctx, s.Store.Purchases, p.ID, p.Version, p); err != nil {
 			return store.Effects{}, err
@@ -248,42 +241,4 @@ func (s *Service) Settle(ctx context.Context, cfg settings.Settings, id, site st
 	return ledger.Settlement{Account: cfg.Accounts.Suppliers, Aux: ledger.Aux{Code: p.SupplierCode}, Label: p.SupplierInvoiceRef,
 			AmountCents: amountCents, Project: p.ProjectID},
 		store.Effects{Events: []store.Event{{Type: EventPaid, Subject: p.ID, Site: p.SiteID, Data: dataOf(p)}}}, nil
-}
-
-// Filter narrows a list; the requester always sees their own requests.
-type Filter struct {
-	Scope     authzclient.Scope
-	UserID    string
-	Mine      bool
-	Site      string
-	Project   string
-	Status    string
-	Budget    string
-	Requester string
-}
-
-// List returns a page of purchases.
-func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]Purchase, error) {
-	d := mongox.NotDeleted(bson.D{})
-	for _, kv := range [][2]string{{"site_id", f.Site}, {"project_id", f.Project}, {"status", f.Status}, {"budget_id", f.Budget}} {
-		if kv[1] != "" {
-			d = append(d, bson.E{Key: kv[0], Value: kv[1]})
-		}
-	}
-	if f.Mine {
-		d = append(d, bson.E{Key: "requested_by", Value: f.UserID})
-	} else {
-		var own []bson.D
-		if f.UserID != "" {
-			own = append(own, bson.D{{Key: "requested_by", Value: f.UserID}})
-		}
-		if sc := access.ScopeFilter(f.Scope, own...); sc != nil {
-			d = append(d, sc...)
-		}
-	}
-	out, err := store.Page[Purchase](ctx, s.Store.Purchases, d, after, limit)
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	return out, nil
 }

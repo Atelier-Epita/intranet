@@ -14,6 +14,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/outbox"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/search"
 )
 
 // Service is the service name used in events and audit records.
@@ -37,6 +38,9 @@ type Store struct {
 	Journal      *mongo.Collection
 	Counters     *mongo.Collection
 	Settings     *mongo.Collection
+
+	// Index hashes the search terms of documents (blind index, see package search).
+	Index *search.Index
 }
 
 // New returns a store on db.
@@ -80,12 +84,13 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 	}{
 		{s.Customers, []mongo.IndexModel{idx("deleted_at", "_id"), idx("search_terms", "_id"), idx("user_id", "_id")}},
 		{s.Suppliers, []mongo.IndexModel{idx("deleted_at", "_id"), idx("search_terms", "_id")}},
-		{s.Quotes, scoped(idx("customer_id", "_id"), idx("status", "valid_until"))},
+		{s.Quotes, scoped(idx("customer_id", "_id"), idx("status", "valid_until"), idx("search_terms", "_id"))},
 		{s.Invoices, scoped(idx("customer_id", "_id"), unique("number"), idx("credited_invoice_id"),
-			idx("site_id", "status", "gross_cents"), idx("pdf.state", "pdf.next_attempt_at"))},
+			idx("site_id", "status", "gross_cents"), idx("pdf.state", "pdf.next_attempt_at"),
+			idx("status", "due_date", "_id"), idx("site_id", "status", "due_date"), idx("due_date", "_id"), idx("search_terms", "_id"))},
 		{s.Payments, []mongo.IndexModel{idx("site_id", "_id"), idx("allocations.id", "_id"), unique("bank_transaction_id")}},
 		{s.Transactions, []mongo.IndexModel{idx("site_id", "status", "_id"), idx("status", "_id")}},
-		{s.Purchases, scoped(idx("requested_by", "_id"), idx("budget_id"), idx("supplier_id", "_id"))},
+		{s.Purchases, scoped(idx("requested_by", "_id"), idx("budget_id"), idx("supplier_id", "_id"), idx("search_terms", "_id"))},
 		{s.Expenses, scoped(idx("requester_id", "_id"), idx("budget_id"))},
 		{s.Budgets, []mongo.IndexModel{idx("deleted_at", "_id"), idx("site_id", "_id"), idx("project_id", "_id")}},
 		{s.Journal, []mongo.IndexModel{idx("site_id", "fiscal_year", "_id"), idx("source.id")}},

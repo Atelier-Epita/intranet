@@ -60,6 +60,10 @@ const (
 	TypeJournal  = "journal"
 )
 
+// Capabilities tells which actions the caller may perform on a document (computed per request
+// from authz decisions and the document state; never stored).
+type Capabilities map[string]bool
+
 // ARN returns the identifier of a finance resource.
 func ARN(typ, site, id string) arn.ARN { return arn.New("finance", site, typ, id) }
 

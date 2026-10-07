@@ -94,6 +94,11 @@ func TestPurchaseAPI(t *testing.T) {
 	x.do(http.MethodPost, base+"/approve", member, nil, http.StatusForbidden)
 	x.do(http.MethodPost, base+"/approve", treasurer, map[string]any{"comment": "ok"}, http.StatusOK)
 	x.do(http.MethodPost, base+"/order", member, nil, http.StatusOK)
+	x.do(http.MethodPost, base+"/receive", member, map[string]any{"lines": "x"}, http.StatusBadRequest)
+	r := x.do(http.MethodPost, base+"/receive", member, map[string]any{"lines": []map[string]any{{"line_id": "1", "quantity_milli": 1500}}}, http.StatusOK)
+	if r["status"] != "partiellement_recue" {
+		t.Fatalf("partial %v", r["status"])
+	}
 	x.do(http.MethodPost, base+"/receive", member, nil, http.StatusOK)
 	x.do(http.MethodPost, base+"/invoice", member, map[string]any{"reference": "F1", "date": "2026-10-07"}, http.StatusForbidden)
 	x.do(http.MethodPost, base+"/invoice", treasurer, map[string]any{"reference": "F1", "date": "2026-10-07"}, http.StatusOK)

@@ -87,41 +87,43 @@ type PDF struct {
 
 // Invoice is an invoice or credit note.
 type Invoice struct {
-	ID                 string       `bson:"_id" json:"id"`
-	Version            int64        `bson:"version" json:"version"`
-	SiteID             string       `bson:"site_id" json:"site_id"`
-	ProjectID          string       `bson:"project_id,omitempty" json:"project_id,omitempty"`
-	QuoteID            string       `bson:"quote_id,omitempty" json:"quote_id,omitempty"`
-	CustomerID         string       `bson:"customer_id" json:"customer_id"`
-	Kind               string       `bson:"kind" json:"kind"`
-	Status             string       `bson:"status" json:"status"`
-	Number             string       `bson:"number,omitempty" json:"number,omitempty"`
-	CreditedInvoiceID  string       `bson:"credited_invoice_id,omitempty" json:"credited_invoice_id,omitempty"`
-	CreditedNumber     string       `bson:"credited_number,omitempty" json:"credited_number,omitempty"`
-	CreditedIssueDate  string       `bson:"credited_issue_date,omitempty" json:"credited_issue_date,omitempty"`
-	Subject            string       `bson:"subject" json:"subject"`
-	Lines              []money.Line `bson:"lines" json:"lines"`
-	Totals             money.Totals `bson:"totals" json:"totals"`
-	GrossCents         int64        `bson:"gross_cents" json:"-"`
-	Notes              string       `bson:"notes,omitempty" json:"notes,omitempty"`
-	ServiceDate        string       `bson:"service_date,omitempty" json:"service_date,omitempty"`
-	OperationCategory  string       `bson:"operation_category" json:"operation_category"`
-	VATExemptionReason string       `bson:"vat_exemption_reason,omitempty" json:"vat_exemption_reason,omitempty"`
-	PaymentTermsDays   *int         `bson:"payment_terms_days,omitempty" json:"payment_terms_days,omitempty"`
-	IssueDate          string       `bson:"issue_date,omitempty" json:"issue_date,omitempty"`
-	DueDate            string       `bson:"due_date,omitempty" json:"due_date,omitempty"`
-	PaidCents          int64        `bson:"paid_cents" json:"paid_cents"`
-	CreditedCents      int64        `bson:"credited_cents" json:"credited_cents"`
-	Seller             *Seller      `bson:"seller,omitempty" json:"seller,omitempty"`
-	Buyer              *Buyer       `bson:"buyer,omitempty" json:"buyer,omitempty"`
-	Mentions           []Mention    `bson:"mentions,omitempty" json:"mentions,omitempty"`
-	PDF                *PDF         `bson:"pdf,omitempty" json:"pdf,omitempty"`
-	CreatedBy          string       `bson:"created_by" json:"created_by"`
-	IssuedBy           string       `bson:"issued_by,omitempty" json:"issued_by,omitempty"`
-	CreatedAt          time.Time    `bson:"created_at" json:"created_at"`
-	UpdatedAt          time.Time    `bson:"updated_at" json:"updated_at"`
-	IssuedAt           *time.Time   `bson:"issued_at,omitempty" json:"issued_at,omitempty"`
-	DeletedAt          *time.Time   `bson:"deleted_at" json:"-"`
+	ID                 string              `bson:"_id" json:"id"`
+	Version            int64               `bson:"version" json:"version"`
+	SiteID             string              `bson:"site_id" json:"site_id"`
+	ProjectID          string              `bson:"project_id,omitempty" json:"project_id,omitempty"`
+	QuoteID            string              `bson:"quote_id,omitempty" json:"quote_id,omitempty"`
+	CustomerID         string              `bson:"customer_id" json:"customer_id"`
+	Kind               string              `bson:"kind" json:"kind"`
+	Status             string              `bson:"status" json:"status"`
+	Number             string              `bson:"number,omitempty" json:"number,omitempty"`
+	CreditedInvoiceID  string              `bson:"credited_invoice_id,omitempty" json:"credited_invoice_id,omitempty"`
+	CreditedNumber     string              `bson:"credited_number,omitempty" json:"credited_number,omitempty"`
+	CreditedIssueDate  string              `bson:"credited_issue_date,omitempty" json:"credited_issue_date,omitempty"`
+	Subject            string              `bson:"subject" json:"subject"`
+	Lines              []money.Line        `bson:"lines" json:"lines"`
+	Totals             money.Totals        `bson:"totals" json:"totals"`
+	GrossCents         int64               `bson:"gross_cents" json:"-"`
+	Notes              string              `bson:"notes,omitempty" json:"notes,omitempty"`
+	ServiceDate        string              `bson:"service_date,omitempty" json:"service_date,omitempty"`
+	OperationCategory  string              `bson:"operation_category" json:"operation_category"`
+	VATExemptionReason string              `bson:"vat_exemption_reason,omitempty" json:"vat_exemption_reason,omitempty"`
+	PaymentTermsDays   *int                `bson:"payment_terms_days,omitempty" json:"payment_terms_days,omitempty"`
+	IssueDate          string              `bson:"issue_date,omitempty" json:"issue_date,omitempty"`
+	DueDate            string              `bson:"due_date,omitempty" json:"due_date,omitempty"`
+	PaidCents          int64               `bson:"paid_cents" json:"paid_cents"`
+	CreditedCents      int64               `bson:"credited_cents" json:"credited_cents"`
+	Seller             *Seller             `bson:"seller,omitempty" json:"seller,omitempty"`
+	Buyer              *Buyer              `bson:"buyer,omitempty" json:"buyer,omitempty"`
+	Mentions           []Mention           `bson:"mentions,omitempty" json:"mentions,omitempty"`
+	PDF                *PDF                `bson:"pdf,omitempty" json:"pdf,omitempty"`
+	SearchTerms        []string            `bson:"search_terms" json:"-"`
+	CreatedBy          string              `bson:"created_by" json:"created_by"`
+	IssuedBy           string              `bson:"issued_by,omitempty" json:"issued_by,omitempty"`
+	CreatedAt          time.Time           `bson:"created_at" json:"created_at"`
+	UpdatedAt          time.Time           `bson:"updated_at" json:"updated_at"`
+	IssuedAt           *time.Time          `bson:"issued_at,omitempty" json:"issued_at,omitempty"`
+	DeletedAt          *time.Time          `bson:"deleted_at" json:"-"`
+	Capabilities       access.Capabilities `bson:"-" json:"capabilities,omitempty"`
 }
 
 // ARN returns the identifier of inv.
@@ -129,6 +131,9 @@ func (inv Invoice) ARN() arn.ARN { return access.ARN(access.TypeInvoice, inv.Sit
 
 // Parents returns the authz parents of inv (site, project).
 func (inv Invoice) Parents() []arn.ARN { return access.Parents(inv.SiteID, inv.ProjectID) }
+
+// Texts returns the searchable texts of inv (number, subject, credited invoice number).
+func (inv Invoice) Texts() []string { return []string{inv.Number, inv.Subject, inv.CreditedNumber} }
 
 // Issued reports whether inv has been issued (immutable).
 func (inv Invoice) Issued() bool { return inv.Status != StatusDraft }

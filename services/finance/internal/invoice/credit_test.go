@@ -154,7 +154,7 @@ func TestDraftEditingAndPreview(t *testing.T) {
 	if err != nil || !bytes.HasPrefix(b, []byte("%PDF")) {
 		t.Fatalf("preview %v", err)
 	}
-	list, err := e.Invoices.List(ctx, invoice.Filter{Scope: authzclient.Scope{Sites: []string{"paris"}}, Site: "paris", Status: invoice.StatusDraft}, "", 10)
+	list, err := e.Invoices.List(ctx, invoice.Filter{Scope: authzclient.Scope{Sites: []string{"paris"}}, Site: "paris", Statuses: []string{invoice.StatusDraft}}, "", 10)
 	if err != nil || len(list) != 1 {
 		t.Fatalf("list %v %d", err, len(list))
 	}

@@ -5,12 +5,15 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 )
 
 func TestSettingsAndParties(t *testing.T) {
 	x := newHarness(t)
 	x.do(http.MethodGet, "/v1/finance/settings", "", nil, http.StatusUnauthorized)
-	s := x.do(http.MethodGet, "/v1/finance/settings", member, nil, http.StatusOK)
+	x.do(http.MethodGet, "/v1/finance/settings", member, nil, http.StatusForbidden) // project-scoped reader
+	s := x.do(http.MethodGet, "/v1/finance/settings", treasurer, nil, http.StatusOK)
 	if s["vat_number"] != "FR12123456789" {
 		t.Fatalf("settings %v", s)
 	}
@@ -20,6 +23,11 @@ func TestSettingsAndParties(t *testing.T) {
 		t.Fatalf("put %v", s)
 	}
 	x.do(http.MethodPut, "/v1/finance/settings", treasurer, map[string]any{"payment_terms_days": 90}, http.StatusUnprocessableEntity)
+	x.authz.Grant(stranger, "settings.organization.update", authzclient.Scope{All: true})
+	x.do(http.MethodGet, "/v1/finance/settings", stranger, nil, http.StatusOK)
+	x.authz.Fail = true
+	x.do(http.MethodGet, "/v1/finance/settings", treasurer, nil, http.StatusServiceUnavailable)
+	x.authz.Fail = false
 
 	id := x.customer()
 	x.do(http.MethodGet, "/v1/finance/customers/"+id, member, nil, http.StatusForbidden)
@@ -57,6 +65,17 @@ func TestInvoiceAPI(t *testing.T) {
 		t.Fatalf("issued %v", inv)
 	}
 	x.do(http.MethodDelete, "/v1/finance/invoices/"+id, treasurer, nil, http.StatusConflict)
+	var page listPage[map[string]any] // filters
+	x.expect(x.call(http.MethodGet, "/v1/finance/invoices?status=brouillon,emise&q=acme&due_after=2026-01-01", member, nil), http.StatusOK, &page)
+	if len(page.Items) != 1 {
+		t.Fatalf("filtered %v", page.Items)
+	}
+	x.expect(x.call(http.MethodGet, "/v1/finance/invoices?overdue=true", treasurer, nil), http.StatusOK, &page)
+	if len(page.Items) != 0 {
+		t.Fatalf("overdue %v", page.Items)
+	}
+	x.do(http.MethodGet, "/v1/finance/invoices?due_before=2026-13-01", treasurer, nil, http.StatusUnprocessableEntity)
+	x.do(http.MethodGet, "/v1/finance/invoices?q="+strings.Repeat("a", 101), treasurer, nil, http.StatusUnprocessableEntity)
 	w = x.call(http.MethodGet, "/v1/finance/invoices/"+id+"/pdf", member, nil)
 	if w.Code != http.StatusOK || w.Header().Get("X-Content-SHA256") != inv["pdf"].(map[string]any)["sha256"] {
 		t.Fatalf("issued pdf %d %s", w.Code, w.Header().Get("X-Content-SHA256"))
@@ -68,7 +87,7 @@ func TestInvoiceAPI(t *testing.T) {
 	x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/archive", treasurer, nil, http.StatusOK)
 	cn := x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/credit-notes", treasurer, map[string]any{"reason": "Erreur"}, http.StatusCreated)
 	x.do(http.MethodPost, "/v1/finance/invoices/"+cn["id"].(string)+"/issue", treasurer, nil, http.StatusOK)
-	var page listPage[map[string]any]
+	page = listPage[map[string]any]{}
 	x.expect(x.call(http.MethodGet, "/v1/finance/invoices?kind=avoir", member, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 || page.Items[0]["number"] != "A-PARIS-2026-0001" {
 		t.Fatalf("member list %v", page.Items)

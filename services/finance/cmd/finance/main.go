@@ -102,6 +102,12 @@ func run() error {
 		return err
 	}
 	keys, index := cryptox.NewKeyring(db, kek), search.New(cfg.SearchKey)
+	st.Index = index
+	if n, err := st.BackfillSearch(ctx); err != nil {
+		return err
+	} else if n > 0 {
+		log.InfoContext(ctx, "search terms backfilled", "count", n)
+	}
 	hc := clients.NewHTTP(30 * time.Second)
 	sets := &settings.Service{Store: st}
 	customers := &party.Service{Store: st, Keys: keys, Index: index, Role: party.RoleCustomer}

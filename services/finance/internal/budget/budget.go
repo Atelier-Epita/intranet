@@ -38,19 +38,20 @@ type Consumption struct {
 
 // Budget is a spending envelope of a site or project for a fiscal year.
 type Budget struct {
-	ID          string       `bson:"_id" json:"id"`
-	Version     int64        `bson:"version" json:"version"`
-	SiteID      string       `bson:"site_id" json:"site_id"`
-	ProjectID   string       `bson:"project_id,omitempty" json:"project_id,omitempty"`
-	Name        string       `bson:"name" json:"name"`
-	FiscalYear  int          `bson:"fiscal_year" json:"fiscal_year"`
-	AmountCents int64        `bson:"amount_cents" json:"amount_cents"`
-	Notes       string       `bson:"notes,omitempty" json:"notes,omitempty"`
-	CreatedBy   string       `bson:"created_by" json:"created_by"`
-	CreatedAt   time.Time    `bson:"created_at" json:"created_at"`
-	UpdatedAt   time.Time    `bson:"updated_at" json:"updated_at"`
-	DeletedAt   *time.Time   `bson:"deleted_at" json:"-"`
-	Consumption *Consumption `bson:"-" json:"consumption,omitempty"`
+	ID           string              `bson:"_id" json:"id"`
+	Version      int64               `bson:"version" json:"version"`
+	SiteID       string              `bson:"site_id" json:"site_id"`
+	ProjectID    string              `bson:"project_id,omitempty" json:"project_id,omitempty"`
+	Name         string              `bson:"name" json:"name"`
+	FiscalYear   int                 `bson:"fiscal_year" json:"fiscal_year"`
+	AmountCents  int64               `bson:"amount_cents" json:"amount_cents"`
+	Notes        string              `bson:"notes,omitempty" json:"notes,omitempty"`
+	CreatedBy    string              `bson:"created_by" json:"created_by"`
+	CreatedAt    time.Time           `bson:"created_at" json:"created_at"`
+	UpdatedAt    time.Time           `bson:"updated_at" json:"updated_at"`
+	DeletedAt    *time.Time          `bson:"deleted_at" json:"-"`
+	Capabilities access.Capabilities `bson:"-" json:"capabilities,omitempty"`
+	Consumption  *Consumption        `bson:"-" json:"consumption,omitempty"`
 }
 
 // ARN returns the identifier of b.

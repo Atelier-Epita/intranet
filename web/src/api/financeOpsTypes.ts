@@ -1,5 +1,5 @@
 /** Finance API types: payments, purchases, expenses, budgets, accounting and settings. */
-import type { Line, Totals } from './financeTypes';
+import type { Capabilities, Line, Totals } from './financeTypes';
 
 export const PAYMENT_METHODS = [
   'virement',
@@ -68,6 +68,7 @@ export const PURCHASE_STATUSES = [
   'approuvee',
   'refusee',
   'commandee',
+  'partiellement_recue',
   'recue',
   'facturee',
   'payee',
@@ -78,6 +79,22 @@ export type PurchaseStatus = (typeof PURCHASE_STATUSES)[number];
 export interface PurchaseLine extends Line {
   id?: string;
   item_id?: string;
+  /** Quantity received so far (milli-units). */
+  received_milli?: number;
+}
+
+/** Quantity received on a purchase line (milli-units). */
+export interface ReceiveLine {
+  line_id: string;
+  quantity_milli: number;
+}
+
+/** One delivery of a purchase. */
+export interface PurchaseReceipt {
+  seq: number;
+  received_by: string;
+  received_at: string;
+  lines: ReceiveLine[];
 }
 
 export interface PurchaseInput {
@@ -92,6 +109,7 @@ export interface PurchaseInput {
 }
 
 export interface Purchase extends PurchaseInput {
+  capabilities?: Capabilities;
   id: string;
   version: number;
   status: PurchaseStatus;
@@ -103,6 +121,7 @@ export interface Purchase extends PurchaseInput {
   supplier_invoice_ref?: string;
   supplier_invoice_date?: string;
   paid_cents?: number;
+  receipts?: PurchaseReceipt[];
   created_at: string;
   updated_at?: string;
   approved_at?: string;
@@ -141,6 +160,7 @@ export interface ExpenseInput {
 }
 
 export interface Expense extends ExpenseInput {
+  capabilities?: Capabilities;
   id: string;
   version: number;
   requester_id: string;
@@ -159,6 +179,8 @@ export interface ListFilters {
   status?: string;
   budget?: string;
   mine?: boolean;
+  /** Purchases only: title, supplier invoice reference, supplier name. */
+  q?: string;
 }
 
 export interface BudgetInput {
@@ -171,6 +193,7 @@ export interface BudgetInput {
 }
 
 export interface Budget extends BudgetInput {
+  capabilities?: Capabilities;
   id: string;
   version: number;
   consumption?: {

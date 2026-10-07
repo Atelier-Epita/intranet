@@ -47,8 +47,10 @@ and the PDF is untagged (PDF/A-3B, not 3A/3U).
 - **Payments**: `{site, date, method, incoming, amount_cents, fees_cents, allocations[]}`; allocations settle
   invoices (incoming), credit notes (refunds), purchases and expense claims (outgoing). Incoming allocations sum to
   amount + fees (SumUp grouped payouts: gross sales settled, net received, commission in `fees_cents`).
-- **Purchases**: `demande → approuvee | refusee → commandee → recue → facturee → payee` (`annulee` before
-  reception); lines may reference an inventory `item_id`.
+- **Purchases**: `demande → approuvee | refusee → commandee → [partiellement_recue →] recue → facturee → payee`
+  (`annulee` before reception); lines may reference an inventory `item_id`. `POST …/receive` takes an optional
+  `{lines: [{line_id, quantity_milli}]}` (no body: everything remaining); each receipt is numbered
+  (`receipts[].seq`), lines track `received_milli`, and the supplier invoice needs a fully received purchase.
 - **Expense claims**: `brouillon → soumise → approuvee | refusee → remboursee`; editing a submitted claim sends it
   back to draft; receipts are files owned by the claim.
 - **Budgets**: per site (and optionally project) and fiscal year; consumption is computed on read (amounts
@@ -164,7 +166,15 @@ site and project parents (project roles act on their project documents) or the c
 | Expense claims | create and submit `finance.expense.submit` (requester only edits); read requester or `finance.expense.approve`; approve / refuse `finance.expense.approve` (sensitive), never the requester |
 | Budgets | `finance.budget.manage` (sensitive); project budgets readable with `finance.purchase.read` on the project |
 | Journal, FEC | `finance.export.run` (sensitive) on `atl:finance:<site>:journal/*` |
-| Settings | read: any authenticated user; write: `settings.organization.update` |
+| Settings | read: `finance.invoice.read` at site or organisation level (not project scoped) or `settings.organization.update`; write: `settings.organization.update` (unchanged: the organisation settings writers own the seller identity) |
+
+**Capabilities.** Quote, invoice, purchase, expense and budget responses (documents and list items) carry
+`capabilities`, the actions the caller may perform now: quote `edit`, `delete`, `change_status`, `convert`; invoice
+`edit`, `delete`, `issue`, `archive`, `credit`, `record_payment`; purchase `edit`, `approve`, `refuse`, `order`,
+`receive`, `cancel`, `attach_invoice`, `record_payment`; expense `edit`, `delete`, `submit`, `approve`, `refuse`,
+`record_payment`; budget `edit`, `delete`. They combine the document state with the rules above, decided with one
+`CheckMany` per response (deduplicated, cached for the request together with the guards' checks); authz failures
+count as denied. The web gates action buttons on them and keeps permission-based gating for creation and lists.
 
 **Files delegate** (`FILES_DELEGATES` entry `finance=http://finance:8091`): expense receipts
 (`atl:finance:<site>:expense/<id>`: read requester or approver, write requester while draft or submitted, otherwise
@@ -181,11 +191,11 @@ OpenAPI: [API reference](/dev/api/finance) (`services/finance/openapi.yaml`). Li
 | GET, PUT | `/v1/finance/settings` | VAT number, penalties, terms, IBAN, fiscal year, account mapping |
 | GET, POST | `/v1/finance/customers`, `/v1/finance/suppliers` | `q`, `kind`, `user_id` |
 | GET, PUT, DELETE | `/v1/finance/customers/{id}`, `/v1/finance/suppliers/{id}` | |
-| GET, POST | `/v1/finance/quotes` | `site`, `project`, `customer`, `status` |
+| GET, POST | `/v1/finance/quotes` | `site`, `project`, `customer`, `status` (comma list), `q` |
 | GET, PATCH, DELETE | `/v1/finance/quotes/{id}` | drafts only for PATCH / DELETE |
 | POST | `/v1/finance/quotes/{id}/status`, `/convert` | |
 | GET | `/v1/finance/quotes/{id}/pdf` | |
-| GET, POST | `/v1/finance/invoices` | `site`, `project`, `customer`, `status`, `kind` |
+| GET, POST | `/v1/finance/invoices` | `site`, `project`, `customer`, `status` (comma list), `kind`, `overdue`, `due_before`, `due_after`, `q` |
 | GET, PATCH, DELETE | `/v1/finance/invoices/{id}` | drafts only for PATCH / DELETE |
 | POST | `/v1/finance/invoices/{id}/issue`, `/archive`, `/credit-notes` | |
 | GET | `/v1/finance/invoices/{id}/pdf`, `/facturx.xml` | |
@@ -193,16 +203,24 @@ OpenAPI: [API reference](/dev/api/finance) (`services/finance/openapi.yaml`). Li
 | GET | `/v1/finance/payments/{id}` | |
 | GET | `/v1/finance/bank-transactions`, `/{id}` | `site` required, `status` |
 | POST | `/v1/finance/bank-transactions/{id}/confirm`, `/ignore` | |
-| GET, POST | `/v1/finance/purchases` | `site`, `project`, `status`, `budget`, `mine` |
+| GET, POST | `/v1/finance/purchases` | `site`, `project`, `status` (comma list), `budget`, `mine`, `q` |
 | GET, PATCH | `/v1/finance/purchases/{id}` | |
 | POST | `/v1/finance/purchases/{id}/approve`, `/refuse`, `/order`, `/receive`, `/cancel`, `/invoice` | |
 | GET, POST | `/v1/finance/expenses` | |
 | GET, PATCH, DELETE | `/v1/finance/expenses/{id}` | |
 | POST | `/v1/finance/expenses/{id}/submit`, `/approve`, `/refuse` | |
 | GET, POST | `/v1/finance/budgets`; GET, PATCH, DELETE `/{id}` | consumption computed on read |
+| GET | `/v1/finance/summary?site&top` | dashboard figures in one call (unpaid and overdue invoices, pending approvals excluding own claims, most consumed budgets), each section filtered by scope and omitted without one |
 | GET | `/v1/finance/journal?site&year&journal` | |
 | GET | `/v1/finance/exports/fec?site&year` | FEC file |
 | POST | `/internal/v1/attachments/authorize` | files delegate, not routed by the gateway |
+
+**List filters.** `status` accepts several comma-separated values (OR). `overdue=true` keeps unpaid invoices
+(`emise`, `partiellement_payee`) whose `due_date` is before today in Europe/Paris; `due_before` / `due_after` bound
+the due date (inclusive). `q` searches quotes and invoices by number, subject (and credited number) or customer name,
+and purchases by title, supplier invoice reference or supplier name: documents store blind index `search_terms`
+(same keyed HMAC as parties, see `internal/search`), the party name is matched through the customers / suppliers
+index (at most 500 parties). Terms are computed on every write; documents stored before are backfilled at startup.
 
 ## Kafka
 
@@ -218,17 +236,17 @@ OpenAPI: [API reference](/dev/api/finance) (`services/finance/openapi.yaml`). Li
 | out | `audit.records.v1` | every write, issuance, archiving and FEC export (IDs only) |
 | in | `bank.transaction.v1` | `bank.transaction.imported` (group `finance-bank`) |
 
-`finance.purchase.received` data: `{purchase_id, site_id, project_id?, lines: [{line_id, item_id, quantity,
-quantity_milli, unit_cost_cents}]}` — only lines with an inventory item; `quantity` in item units,
-`unit_cost_cents` = line net / quantity (discount included). [inventory](./inventory.md) adds the stock once per
-line and updates the unit cost.
+`finance.purchase.received` data: `{purchase_id, site_id, project_id?, receipt_seq, lines: [{line_id, item_id,
+quantity, quantity_milli, unit_cost_cents}]}` — one event per receipt, carrying only the quantities of that receipt
+and only lines with an inventory item; `quantity` in item units, `unit_cost_cents` = line net / ordered quantity
+(discount included). [inventory](./inventory.md) adds the stock once per line and receipt and updates the unit cost.
 
 ## Data (MongoDB `finance`)
 
 | Collection | Content |
 |---|---|
 | `customers`, `suppliers` | parties (`search_terms`, `user_id`) |
-| `quotes`, `invoices`, `purchases`, `expenses`, `budgets` | versioned documents (`site_id`, `project_id`, `status` with `_id`; unique `invoices.number`) |
+| `quotes`, `invoices`, `purchases`, `expenses`, `budgets` | versioned documents (`site_id`, `project_id`, `status` with `_id`; unique `invoices.number`; `search_terms`; invoices `status`+`due_date`, `site_id`+`status`+`due_date`, `due_date`) |
 | `payments`, `bank_transactions` | payments (unique `bank_transaction_id`), imported transactions |
 | `journal_entries` | journal (`site_id`, `fiscal_year`, `number`) |
 | `counters` | gap-free sequences (invoices, credit notes, quotes, journal) |

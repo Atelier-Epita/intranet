@@ -100,6 +100,18 @@ export function visibleFinanceSections(can: Can): FinanceSection[] {
   return FINANCE_SECTIONS.filter((s) => s.visible(can));
 }
 
+/**
+ * Whether the caller may perform action on doc: the server capabilities when present, otherwise
+ * the permission-based fallback (older responses).
+ */
+export function capable(
+  doc: { capabilities?: Partial<Record<string, boolean>> },
+  action: string,
+  fallback: boolean,
+): boolean {
+  return doc.capabilities ? doc.capabilities[action] === true : fallback;
+}
+
 /** Project treasury tab: quotes, invoices or purchases readable by the caller. */
 export function canSeeTreasury(can: Can): boolean {
   return [P.quoteRead, P.invoiceRead, P.purchaseRead, P.purchaseRequest].some((p) => can(p));

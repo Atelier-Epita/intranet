@@ -4,6 +4,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
@@ -28,6 +30,7 @@ import (
 type Authorizer interface {
 	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
 	Lookup(ctx context.Context, permission string) (authzclient.Scope, error)
+	CheckMany(ctx context.Context, items []authzclient.Item) ([]error, error)
 }
 
 // Handler serves the API.
@@ -47,7 +50,7 @@ type Handler struct {
 
 // Register mounts the routes under /v1/finance and the internal ones under /internal/v1.
 func (h *Handler) Register(r gin.IRouter) {
-	g := r.Group("/v1/finance", principal.RequireAuth())
+	g := r.Group("/v1/finance", principal.RequireAuth(), h.cacheDecisions)
 	g.GET("/settings", h.getSettings)
 	g.PUT("/settings", h.putSettings)
 	h.registerParties(g.Group("/customers"), h.Customers)
@@ -58,6 +61,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	h.registerPurchases(g.Group("/purchases"))
 	h.registerExpenses(g.Group("/expenses"))
 	h.registerBudgets(g.Group("/budgets"))
+	g.GET("/summary", h.summary)
 	g.GET("/journal", h.journal)
 	g.GET("/exports/fec", h.fec)
 	r.Group("/internal/v1", principal.RequireAuth()).POST("/attachments/authorize", h.authorizeAttachment)
@@ -115,6 +119,17 @@ func either(first, second func() error) error {
 	return second()
 }
 
+// statuses splits a comma-separated status filter (empty items ignored).
+func statuses(s string) []string {
+	var out []string
+	for _, v := range strings.Split(s, ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
 // siteParam reads a required site query parameter.
 func siteParam(c *gin.Context) (string, bool) {
 	site := c.Query("site")
@@ -125,8 +140,26 @@ func siteParam(c *gin.Context) (string, bool) {
 	return site, true
 }
 
+// canReadSettings allows finance.invoice.read holders at site (or organisation) level, and the
+// settings writers (settings.organization.update); project-scoped readers are denied.
+func (h *Handler) canReadSettings(ctx context.Context) error {
+	scope, err := h.Authz.Lookup(ctx, access.InvoiceRead)
+	if err != nil {
+		return err
+	}
+	if scope.All || len(scope.Sites) > 0 {
+		return nil
+	}
+	return h.authz(ctx).Check(ctx, access.OrgUpdate, access.OrganizationARN)
+}
+
 func (h *Handler) getSettings(c *gin.Context) {
-	s, err := h.Settings.Get(c.Request.Context())
+	ctx := c.Request.Context()
+	if err := h.canReadSettings(ctx); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	s, err := h.Settings.Get(ctx)
 	respond(c, http.StatusOK, s, err)
 }
 
@@ -136,7 +169,7 @@ func (h *Handler) putSettings(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	if err := h.Authz.Check(ctx, "settings.organization.update", arn.New("settings", arn.Wildcard, "organization", "main")); err != nil {
+	if err := h.authz(ctx).Check(ctx, access.OrgUpdate, access.OrganizationARN); err != nil {
 		httpx.Fail(c, err)
 		return
 	}

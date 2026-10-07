@@ -98,6 +98,7 @@ func New(t testing.TB) *Env {
 	clock := &Clock{T: time.Date(2026, 10, 7, 10, 0, 0, 0, time.UTC)}
 	keys := cryptox.NewKeyring(db, kek)
 	index := search.New(make([]byte, 32))
+	st.Index = index
 	e := &Env{Store: st, Keys: keys, Clock: clock, TZ: tz, Files: &Files{},
 		Org: &Org{Org: clients.Organization{AssociationName: "Atelier", LegalName: "Atelier EPITA", SIRET: "12345678900012",
 			Address: "14-16 rue Voltaire 94270 Le Kremlin-Bicêtre", ContactEmail: "tresorerie@example.org"}},

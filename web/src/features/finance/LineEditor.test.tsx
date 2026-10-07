@@ -1,10 +1,10 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
-import { mockApi, page, renderApp } from '../../test/app';
-import { budget, financeBase, invoice, purchase, quote } from '../../test/financeFixtures';
+import { mockApi, renderApp } from '../../test/app';
+import { budget, financeBase } from '../../test/financeFixtures';
 import { DashboardPage } from './DashboardPage';
 import { FinanceLayout } from './FinanceLayout';
 import { LineEditor } from './LineEditor';
@@ -74,16 +74,15 @@ describe('finance hub', () => {
     expect(screen.getByText('Choisissez une section dans le menu ci-dessus.')).toBeInTheDocument();
   });
 
-  it('computes the key figures of the dashboard', async () => {
-    mockApi({
+  it('shows the key figures of the dashboard from one summary call', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({
       ...financeBase,
-      'GET /v1/finance/invoices': (c: { query: URLSearchParams }) =>
-        c.query.get('status') === 'emise'
-          ? page([invoice({ status: 'emise', due_date: '2020-01-01' })], 'next')
-          : page([invoice({ status: 'partiellement_payee', paid_cents: 2000 })]),
-      'GET /v1/finance/purchases': page([purchase(), purchase({ id: 'PU2' })]),
-      'GET /v1/finance/expenses': page([{ ...quote(), requester_id: 'kc-1' }]),
-      'GET /v1/finance/budgets': page([budget()]),
+      'GET /v1/finance/summary': {
+        unpaid: { total_cents: 22000, count: 2, overdue_count: 1 },
+        approvals: { purchases: 2, expenses: 0 },
+        budgets: { fiscal_year: 2026, items: [budget()] },
+      },
     });
     renderApp(<DashboardPage />, {
       permissions: [
@@ -94,12 +93,28 @@ describe('finance hub', () => {
       ],
     });
     expect(nbsp((await screen.findByText(/^220,00/)).textContent)).toBe('220,00 €');
-    expect(screen.getByText(/2 factures\+ · 1 en retard/)).toBeInTheDocument();
-    expect(await screen.findByText('2')).toBeInTheDocument();
-    expect(await screen.findByText('0')).toBeInTheDocument();
-    expect(await screen.findByText('Fonctionnement')).toBeInTheDocument();
+    expect(screen.getByText(/2 factures · 1 en retard/)).toBeInTheDocument();
+    expect(screen.getByText('2')).toBeInTheDocument();
+    expect(screen.getByText('0')).toBeInTheDocument();
+    expect(screen.getByText('Fonctionnement')).toBeInTheDocument();
+    expect(api.find('GET /v1/finance/invoices')).toHaveLength(0);
     expect(nbsp(screen.getByText(/engagés sur/).textContent)).toContain(
       '250,00 € engagés sur 1 000,00 € (25 %)',
     );
+    await screen.findByRole('option', { name: 'Paris' });
+    await user.selectOptions(screen.getByLabelText(/^Site/), 'paris');
+    await waitFor(() =>
+      expect(api.find('GET /v1/finance/summary').at(-1)?.query.get('site')).toBe('paris'),
+    );
+  });
+
+  it('omits the sections the summary does not return', async () => {
+    mockApi({
+      ...financeBase,
+      'GET /v1/finance/summary': { budgets: { fiscal_year: 2026, items: [] } },
+    });
+    renderApp(<DashboardPage />, { permissions: [Permissions.purchaseRead] });
+    expect(await screen.findByText('Aucun budget.')).toBeInTheDocument();
+    expect(screen.queryByText('Factures impayées')).not.toBeInTheDocument();
   });
 });

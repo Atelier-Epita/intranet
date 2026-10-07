@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, page, renderApp } from '../../test/app';
-import { budget, financeBase, party, payment, purchase } from '../../test/financeFixtures';
+import { budget, financeBase, line, party, payment, purchase } from '../../test/financeFixtures';
 import { routerMock } from '../../test/routerMock';
 import { PurchaseDetailPage } from './PurchaseDetailPage';
 import { PurchaseFormPage } from './PurchaseFormPage';
@@ -43,6 +43,10 @@ describe('PurchasesPage', () => {
       expect(
         api.find('GET /v1/finance/purchases').some((c) => c.query.get('status') === 'recue'),
       ).toBe(true),
+    );
+    await user.type(screen.getByLabelText('Rechercher'), 'bois');
+    await waitFor(() =>
+      expect(api.find('GET /v1/finance/purchases').at(-1)?.query.get('q')).toBe('bois'),
     );
   });
 });
@@ -128,8 +132,18 @@ describe('PurchaseDetailPage', () => {
       'POST /v1/finance/purchases/PU1/receive': purchase({
         version: 3,
         requested_by: 'kc-1',
-        status: 'recue',
-        received_at: '2026-10-05T10:00:00Z',
+        status: 'partiellement_recue',
+        lines: [
+          { ...line, id: 'L1', item_id: 'item-1', description: 'PLA noir', received_milli: 1500 },
+        ],
+        receipts: [
+          {
+            seq: 1,
+            received_by: 'kc-1',
+            received_at: '2026-10-05T10:00:00Z',
+            lines: [{ line_id: 'L1', quantity_milli: 1500 }],
+          },
+        ],
       }),
     });
     renderApp(<PurchaseDetailPage id="PU1" />, { permissions: [Permissions.purchaseRequest] });
@@ -140,11 +154,27 @@ describe('PurchaseDetailPage', () => {
         site_id: 'paris',
       }),
     );
-    await user.click(await screen.findByRole('button', { name: 'Marquer comme reçu' }));
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer une réception' }));
     expect(screen.getByText(/ajouté au stock/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Confirmer : Marquer comme reçu' }));
-    expect(await screen.findByRole('listitem', { current: 'step' })).toHaveTextContent('Reçu');
+    const qty = screen.getByLabelText('Quantité reçue : PLA noir');
+    expect(qty).toHaveValue('2');
+    await user.clear(qty);
+    await user.type(qty, '3');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la réception' }));
+    expect(screen.getByText('Entre 0 et 2.')).toBeInTheDocument();
+    await user.clear(qty);
+    await user.type(qty, '1,5');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la réception' }));
+    await waitFor(() =>
+      expect(api.find('POST /v1/finance/purchases/PU1/receive')[0]?.body).toEqual({
+        lines: [{ line_id: 'L1', quantity_milli: 1500 }],
+      }),
+    );
+    expect(await screen.findByRole('listitem', { current: 'step' })).toHaveTextContent(
+      'Partiellement reçu',
+    );
     expect(screen.queryByRole('button', { name: "Annuler l'achat" })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enregistrer une réception' })).toBeInTheDocument();
   });
 
   it('records the supplier invoice with its file then the payment', async () => {

@@ -14,7 +14,7 @@ import (
 
 // Statuses counted as committed (see packages purchase, expense and invoice).
 var (
-	committedPurchases = bson.A{"approuvee", "commandee", "recue", "facturee", "payee"}
+	committedPurchases = bson.A{"approuvee", "commandee", "partiellement_recue", "recue", "facturee", "payee"}
 	committedExpenses  = bson.A{"approuvee", "remboursee"}
 )
 

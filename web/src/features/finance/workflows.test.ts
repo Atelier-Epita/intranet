@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Connection } from '../../api/bank';
-import { purchase } from '../../test/financeFixtures';
+import { line, purchase } from '../../test/financeFixtures';
 import { connectionInput } from './BankConnectionForm';
 import { consentState } from './BankConnections';
 import { consumedPercent } from './BudgetBar';
@@ -9,6 +9,7 @@ import { expenseInput } from './ExpenseForm';
 import { confidence } from './MatchList';
 import { purchaseTimeline } from './PurchaseDetailPage';
 import { purchaseInput, purchaseValues } from './PurchaseForm';
+import { receiptLines, remainingMilli } from './PurchaseReceiveForm';
 import { paymentInput, paymentValues, withSingleAllocation } from './paymentForm';
 import { settingsErrors, validIban } from './SettingsPage';
 
@@ -74,6 +75,33 @@ describe('payment, purchase, expense, budget, bank and settings helpers', () => 
         (s) => s.status,
       ),
     ).toEqual(['demande', 'approuvee', 'annulee']);
+    const partial = purchaseTimeline(
+      purchase({
+        status: 'partiellement_recue',
+        receipts: [{ seq: 1, received_by: 'kc-1', received_at: '2026-10-03T00:00:00Z', lines: [] }],
+      }),
+    );
+    expect(partial.map((s) => s.status)).toContain('partiellement_recue');
+    expect(partial.find((s) => s.status === 'partiellement_recue')?.at).toBe(
+      '2026-10-03T00:00:00Z',
+    );
+  });
+
+  it('validates partial receipts', () => {
+    const lines = [
+      { ...line, id: 'L1', quantity: 2000, received_milli: 500 },
+      { ...line, id: 'L2', quantity: 1000, received_milli: 1000 },
+      { ...line, quantity: 1000 },
+    ];
+    expect(remainingMilli({ ...line, quantity: 2000, received_milli: 500 })).toBe(1500);
+    expect(receiptLines(lines, { L1: '1,5' })).toEqual({
+      lines: [{ line_id: 'L1', quantity_milli: 1500 }],
+      errors: {},
+    });
+    expect(receiptLines(lines, { L1: '2' }).errors).toEqual({ L1: 'range' });
+    expect(receiptLines(lines, { L1: 'x' }).errors).toEqual({ L1: 'range' });
+    expect(receiptLines(lines, { L1: '0' }).errors).toEqual({ lines: 'required' });
+    expect(receiptLines(lines, {}).errors).toEqual({ lines: 'required' });
   });
 
   it('validates expense claims and budgets', () => {

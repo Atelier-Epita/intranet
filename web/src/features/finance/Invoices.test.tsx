@@ -31,20 +31,39 @@ describe('InvoicesPage', () => {
     const user = userEvent.setup();
     const api = mockApi({
       ...financeBase,
-      'GET /v1/finance/invoices': page([
-        issued({ due_date: '2020-01-01' }),
-        issued({ id: 'I2', number: 'F-PARIS-2026-0002', due_date: '2999-01-01' }),
-        invoice({ id: 'A1', kind: 'avoir', number: 'A-PARIS-2026-0001' }),
-      ]),
+      'GET /v1/finance/invoices': (c: { query: URLSearchParams }) =>
+        page(
+          c.query.get('overdue') === 'true'
+            ? [issued({ due_date: '2020-01-01' })]
+            : [
+                issued({ due_date: '2020-01-01' }),
+                issued({ id: 'I2', number: 'F-PARIS-2026-0002', due_date: '2999-01-01' }),
+                invoice({ id: 'A1', kind: 'avoir', number: 'A-PARIS-2026-0001' }),
+              ],
+        ),
     });
     renderApp(<InvoicesPage />, { permissions: I });
     expect(await screen.findByRole('link', { name: 'F-PARIS-2026-0002' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Nouvelle facture' })).toBeInTheDocument();
     await user.click(screen.getByLabelText('En retard uniquement'));
-    expect(screen.queryByRole('link', { name: 'F-PARIS-2026-0002' })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: 'F-PARIS-2026-0002' })).not.toBeInTheDocument(),
+    );
     expect(screen.getByRole('link', { name: 'F-PARIS-2026-0001' })).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Type'), 'avoir');
     await waitFor(() => expect(api.calls.some((c) => c.query.get('kind') === 'avoir')).toBe(true));
+    await user.type(screen.getByLabelText('Rechercher'), 'acme');
+    await waitFor(() =>
+      expect(
+        api
+          .find('GET /v1/finance/invoices')
+          .some((c) => c.query.get('q') === 'acme' && c.query.get('overdue') === 'true'),
+      ).toBe(true),
+    );
+    await user.clear(screen.getByLabelText('Rechercher'));
+    await waitFor(() =>
+      expect(api.find('GET /v1/finance/invoices').at(-1)?.query.has('q')).toBe(false),
+    );
   });
 });
 

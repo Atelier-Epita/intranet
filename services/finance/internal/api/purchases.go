@@ -21,9 +21,10 @@ var (
 type workflowQuery struct {
 	Site    string `form:"site" binding:"max=64"`
 	Project string `form:"project" binding:"max=32"`
-	Status  string `form:"status" binding:"max=32"`
+	Status  string `form:"status" binding:"max=200"`
 	Budget  string `form:"budget" binding:"max=32"`
 	Mine    bool   `form:"mine"`
+	Q       string `form:"q" binding:"max=100"`
 }
 
 func (h *Handler) registerPurchases(g *gin.RouterGroup) {
@@ -31,7 +32,7 @@ func (h *Handler) registerPurchases(g *gin.RouterGroup) {
 	g.POST("", h.createPurchase)
 	g.GET("/:id", func(c *gin.Context) {
 		if p, ok := h.purchase(c, nil); ok {
-			c.JSON(http.StatusOK, p)
+			sendDoc(h, c, http.StatusOK, p, nil, purchaseCaps)
 		}
 	})
 	g.PATCH("/:id", func(c *gin.Context) {
@@ -41,7 +42,7 @@ func (h *Handler) registerPurchases(g *gin.RouterGroup) {
 		}
 		if p, ok := h.purchase(c, h.requesterOrApprover); ok {
 			p, err := h.Purchases.Update(c.Request.Context(), p, in)
-			respond(c, http.StatusOK, p, err)
+			sendDoc(h, c, http.StatusOK, p, err, purchaseCaps)
 		}
 	})
 	move := func(to string, check func(context.Context, purchase.Purchase) error) gin.HandlerFunc {
@@ -52,14 +53,23 @@ func (h *Handler) registerPurchases(g *gin.RouterGroup) {
 			}
 			if p, ok := h.purchase(c, check); ok {
 				p, err := h.Purchases.Move(c.Request.Context(), p, to, d)
-				respond(c, http.StatusOK, p, err)
+				sendDoc(h, c, http.StatusOK, p, err, purchaseCaps)
 			}
 		}
 	}
 	g.POST("/:id/approve", move(purchase.StatusApproved, h.approver))
 	g.POST("/:id/refuse", move(purchase.StatusRefused, h.approver))
 	g.POST("/:id/order", move(purchase.StatusOrdered, h.requesterOrApprover))
-	g.POST("/:id/receive", move(purchase.StatusReceived, h.requesterOrApprover))
+	g.POST("/:id/receive", func(c *gin.Context) {
+		var in purchase.ReceiveInput
+		if c.Request.ContentLength > 0 && !httpx.BindJSON(c, &in) {
+			return
+		}
+		if p, ok := h.purchase(c, h.requesterOrApprover); ok {
+			p, err := h.Purchases.Receive(c.Request.Context(), p, in)
+			sendDoc(h, c, http.StatusOK, p, err, purchaseCaps)
+		}
+	})
 	g.POST("/:id/cancel", move(purchase.StatusCancelled, h.requesterOrApprover))
 	g.POST("/:id/invoice", func(c *gin.Context) {
 		var in purchase.InvoiceInput
@@ -68,21 +78,21 @@ func (h *Handler) registerPurchases(g *gin.RouterGroup) {
 		}
 		if p, ok := h.purchase(c, h.approver); ok {
 			p, err := h.Purchases.AttachInvoice(c.Request.Context(), p, in)
-			respond(c, http.StatusOK, p, err)
+			sendDoc(h, c, http.StatusOK, p, err, purchaseCaps)
 		}
 	})
 }
 
 // approver requires finance.purchase.approve (sensitive) on the purchase.
 func (h *Handler) approver(ctx context.Context, p purchase.Purchase) error {
-	return h.Authz.Check(ctx, access.PurchaseApprove, p.ARN(), p.Parents()...)
+	return h.authz(ctx).Check(ctx, access.PurchaseApprove, p.ARN(), p.Parents()...)
 }
 
 // requesterOrApprover lets the requester (still allowed to request) or an approver act.
 func (h *Handler) requesterOrApprover(ctx context.Context, p purchase.Purchase) error {
 	return either(func() error {
 		if p.RequestedBy != "" && p.RequestedBy == uid(ctx) {
-			return h.Authz.Check(ctx, access.PurchaseRequest, p.ARN(), p.Parents()...)
+			return h.authz(ctx).Check(ctx, access.PurchaseRequest, p.ARN(), p.Parents()...)
 		}
 		return problem.Forbidden("not the requester")
 	}, func() error { return h.approver(ctx, p) })
@@ -93,7 +103,7 @@ func (h *Handler) canReadPurchase(ctx context.Context, p purchase.Purchase) erro
 	if p.RequestedBy == uid(ctx) && p.RequestedBy != "" {
 		return nil
 	}
-	return hidden(h.Authz.Check(ctx, access.PurchaseRead, p.ARN(), p.Parents()...), errPurchaseNotFound)
+	return hidden(h.authz(ctx).Check(ctx, access.PurchaseRead, p.ARN(), p.Parents()...), errPurchaseNotFound)
 }
 
 // purchase loads the readable purchase of the path, then applies check (nil: read only).
@@ -120,7 +130,7 @@ func (h *Handler) listPurchases(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	f := purchase.Filter{UserID: uid(ctx), Mine: q.Mine, Site: q.Site, Project: q.Project, Status: q.Status, Budget: q.Budget}
+	f := purchase.Filter{UserID: uid(ctx), Mine: q.Mine, Site: q.Site, Project: q.Project, Statuses: statuses(q.Status), Budget: q.Budget, Query: q.Q}
 	if !q.Mine {
 		scope, err := h.Authz.Lookup(ctx, access.PurchaseRead)
 		if err != nil {
@@ -134,7 +144,7 @@ func (h *Handler) listPurchases(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	page(c, items, p.Limit, func(p purchase.Purchase) string { return p.ID })
+	sendPage(h, c, items, p.Limit, func(p purchase.Purchase) string { return p.ID }, purchaseCaps)
 }
 
 func (h *Handler) createPurchase(c *gin.Context) {
@@ -145,10 +155,10 @@ func (h *Handler) createPurchase(c *gin.Context) {
 	ctx := c.Request.Context()
 	p, err := h.Purchases.Prepare(ctx, in)
 	if err == nil {
-		err = h.Authz.Check(ctx, access.PurchaseRequest, p.ARN(), p.Parents()...)
+		err = h.authz(ctx).Check(ctx, access.PurchaseRequest, p.ARN(), p.Parents()...)
 	}
 	if err == nil {
 		p, err = h.Purchases.Create(ctx, p)
 	}
-	respond(c, http.StatusCreated, p, err)
+	sendDoc(h, c, http.StatusCreated, p, err, purchaseCaps)
 }

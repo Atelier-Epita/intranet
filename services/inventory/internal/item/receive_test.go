@@ -53,7 +53,39 @@ func TestReceive(t *testing.T) {
 	if it, _ := e.Items.Load(ctx, empty.ID); *it.UnitCost != 0.7 || *it.Quantity != 30 {
 		t.Fatalf("first cost %v", *it.UnitCost)
 	}
-	if item.ReceiptReference("p", "l") != "purchase:p:l" {
+	if item.ReceiptReference("p", "l", 0) != "purchase:p:l" || item.ReceiptReference("p", "l", 2) != "purchase:p:l:2" {
 		t.Fatal("reference")
+	}
+	// Second partial receipt of the same line is applied once.
+	second := item.Receipt{PurchaseID: r.PurchaseID, LineID: "1", Quantity: 5, Seq: 2}
+	for i, want := range []bool{true, false} {
+		if applied, err := e.Items.Receive(ctx, c.ID, second); applied != want || err != nil {
+			t.Fatalf("second receipt %d: %v %v", i, applied, err)
+		}
+	}
+	if it, _ := e.Items.Load(ctx, c.ID); *it.Quantity != 47.5 {
+		t.Fatalf("after second receipt %v", *it.Quantity)
+	}
+}
+
+func TestParseReceiptReference(t *testing.T) {
+	cases := []struct {
+		ref, purchase, line string
+		seq                 int
+		ok                  bool
+	}{
+		{"purchase:p:l", "p", "l", 0, true},
+		{"purchase:p:l:3", "p", "l", 3, true},
+		{"purchase:p:l:0", "", "", 0, false},
+		{"purchase:p:l:x", "", "", 0, false},
+		{"purchase:p", "", "", 0, false},
+		{"loan:p:l", "", "", 0, false},
+		{"purchase:p:l:1:2", "", "", 0, false},
+	}
+	for _, tc := range cases {
+		p, l, s, ok := item.ParseReceiptReference(tc.ref)
+		if p != tc.purchase || l != tc.line || s != tc.seq || ok != tc.ok {
+			t.Fatalf("%s: %s %s %d %v", tc.ref, p, l, s, ok)
+		}
 	}
 }

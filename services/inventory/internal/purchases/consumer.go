@@ -1,5 +1,5 @@
 // Package purchases adds the consumables received through finance purchases to the stock
-// (finance.purchase.received), once per purchase line.
+// (finance.purchase.received), once per purchase line and receipt.
 package purchases
 
 import (
@@ -43,11 +43,13 @@ type receivedData struct {
 	PurchaseID string `json:"purchase_id"`
 	SiteID     string `json:"site_id"`
 	ProjectID  string `json:"project_id"`
+	// ReceiptSeq numbers partial receipts (absent in legacy events: 0).
+	ReceiptSeq int    `json:"receipt_seq"`
 	Lines      []line `json:"lines"`
 }
 
 // Handler applies received purchases. Malformed events and unknown items are skipped; store
-// errors are retried by the consumer (receipts are idempotent per purchase line).
+// errors are retried by the consumer (receipts are idempotent per purchase line and receipt).
 func Handler(items Items, log *slog.Logger) func(context.Context, *kgo.Record) error {
 	return func(ctx context.Context, rec *kgo.Record) error {
 		var ev cloudevent.Event
@@ -59,7 +61,7 @@ func Handler(items Items, log *slog.Logger) func(context.Context, *kgo.Record) e
 			return nil
 		}
 		var d receivedData
-		if err := ev.Decode(&d); err != nil || !ids.Valid(d.PurchaseID) || len(d.Lines) > MaxLines {
+		if err := ev.Decode(&d); err != nil || !ids.Valid(d.PurchaseID) || len(d.Lines) > MaxLines || d.ReceiptSeq < 0 {
 			log.WarnContext(ctx, "dropping malformed purchase event", "event", ev.ID)
 			return nil
 		}
@@ -68,7 +70,7 @@ func Handler(items Items, log *slog.Logger) func(context.Context, *kgo.Record) e
 			if !ids.Valid(l.ItemID) {
 				continue
 			}
-			r := item.Receipt{PurchaseID: d.PurchaseID, LineID: l.LineID, ProjectID: d.ProjectID, Quantity: l.Quantity}
+			r := item.Receipt{PurchaseID: d.PurchaseID, LineID: l.LineID, ProjectID: d.ProjectID, Quantity: l.Quantity, Seq: d.ReceiptSeq}
 			if r.LineID == "" {
 				r.LineID = strconv.Itoa(i + 1)
 			}

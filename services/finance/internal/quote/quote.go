@@ -10,13 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/audit"
-	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
-	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
@@ -42,6 +38,9 @@ var transitions = map[string][]string{
 	StatusAccepted: {},
 }
 
+// Transitions lists the statuses q may move to.
+func (q Quote) Transitions() []string { return transitions[q.Status] }
+
 // ValidStatus reports whether s is a known status.
 func ValidStatus(s string) bool { _, ok := transitions[s]; return ok }
 
@@ -56,23 +55,25 @@ const (
 
 // Quote is a quote.
 type Quote struct {
-	ID         string       `bson:"_id" json:"id"`
-	Version    int64        `bson:"version" json:"version"`
-	SiteID     string       `bson:"site_id" json:"site_id"`
-	ProjectID  string       `bson:"project_id,omitempty" json:"project_id,omitempty"`
-	CustomerID string       `bson:"customer_id,omitempty" json:"customer_id,omitempty"`
-	Number     string       `bson:"number" json:"number"`
-	Status     string       `bson:"status" json:"status"`
-	Subject    string       `bson:"subject" json:"subject"`
-	Lines      []money.Line `bson:"lines" json:"lines"`
-	Totals     money.Totals `bson:"totals" json:"totals"`
-	Notes      string       `bson:"notes,omitempty" json:"notes,omitempty"`
-	ValidUntil string       `bson:"valid_until" json:"valid_until"`
-	InvoiceID  string       `bson:"invoice_id,omitempty" json:"invoice_id,omitempty"`
-	CreatedBy  string       `bson:"created_by" json:"created_by"`
-	CreatedAt  time.Time    `bson:"created_at" json:"created_at"`
-	UpdatedAt  time.Time    `bson:"updated_at" json:"updated_at"`
-	DeletedAt  *time.Time   `bson:"deleted_at" json:"-"`
+	ID           string              `bson:"_id" json:"id"`
+	Version      int64               `bson:"version" json:"version"`
+	SiteID       string              `bson:"site_id" json:"site_id"`
+	ProjectID    string              `bson:"project_id,omitempty" json:"project_id,omitempty"`
+	CustomerID   string              `bson:"customer_id,omitempty" json:"customer_id,omitempty"`
+	Number       string              `bson:"number" json:"number"`
+	Status       string              `bson:"status" json:"status"`
+	Subject      string              `bson:"subject" json:"subject"`
+	Lines        []money.Line        `bson:"lines" json:"lines"`
+	Totals       money.Totals        `bson:"totals" json:"totals"`
+	Notes        string              `bson:"notes,omitempty" json:"notes,omitempty"`
+	ValidUntil   string              `bson:"valid_until" json:"valid_until"`
+	InvoiceID    string              `bson:"invoice_id,omitempty" json:"invoice_id,omitempty"`
+	SearchTerms  []string            `bson:"search_terms" json:"-"`
+	CreatedBy    string              `bson:"created_by" json:"created_by"`
+	CreatedAt    time.Time           `bson:"created_at" json:"created_at"`
+	UpdatedAt    time.Time           `bson:"updated_at" json:"updated_at"`
+	DeletedAt    *time.Time          `bson:"deleted_at" json:"-"`
+	Capabilities access.Capabilities `bson:"-" json:"capabilities,omitempty"`
 }
 
 // ARN returns the identifier of q.
@@ -192,6 +193,7 @@ func (s *Service) Create(ctx context.Context, q Quote) (Quote, error) {
 			return store.Effects{}, err
 		}
 		q.Number = fmt.Sprintf("D-%s-%s-%04d", strings.ToUpper(q.SiteID), year, n)
+		q.SearchTerms = s.Store.Terms(q.Number, q.Subject)
 		return effects(ctx, q, EventCreated, "create"), store.Put(ctx, s.Store.Quotes, q.ID, q.Version, q)
 	})
 	if err != nil {
@@ -239,6 +241,7 @@ func (s *Service) ChangeStatus(ctx context.Context, q Quote, to string) (Quote, 
 func (s *Service) save(ctx context.Context, q *Quote, typ, action string) error {
 	q.Version++
 	q.UpdatedAt = s.now()
+	q.SearchTerms = s.Store.Terms(q.Number, q.Subject)
 	err := s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
 		return effects(ctx, *q, typ, action), store.Put(ctx, s.Store.Quotes, q.ID, q.Version, q)
 	})
@@ -267,31 +270,4 @@ func effects(ctx context.Context, q Quote, typ, action string) store.Effects {
 			GrossCents: q.Totals.GrossCents, InvoiceID: q.InvoiceID}}},
 		Audit: []audit.Record{store.Record(ctx, "finance.quote."+action, q.ARN().String())},
 	}
-}
-
-// Filter narrows a list.
-type Filter struct {
-	Scope    authzclient.Scope
-	Site     string
-	Project  string
-	Customer string
-	Status   string
-}
-
-// List returns a page of live quotes within the scope.
-func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]Quote, error) {
-	d := mongox.NotDeleted(bson.D{})
-	for _, kv := range [][2]string{{"site_id", f.Site}, {"project_id", f.Project}, {"customer_id", f.Customer}, {"status", f.Status}} {
-		if kv[1] != "" {
-			d = append(d, bson.E{Key: kv[0], Value: kv[1]})
-		}
-	}
-	if sc := access.ScopeFilter(f.Scope); sc != nil {
-		d = append(d, sc...)
-	}
-	out, err := store.Page[Quote](ctx, s.Store.Quotes, d, after, limit)
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	return out, nil
 }

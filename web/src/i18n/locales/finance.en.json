@@ -58,6 +58,7 @@
       "approuvee": "Approved",
       "refusee": "Refused",
       "commandee": "Ordered",
+      "partiellement_recue": "Partially received",
       "recue": "Received",
       "facturee": "Invoiced",
       "payee": "Paid",
@@ -207,7 +208,6 @@
     },
     "overdue": "Overdue only",
     "overdueBadge": "Overdue",
-    "overdueNote": "The “overdue” filter applies to the displayed page.",
     "issueDate": "Issue date",
     "dueDate": "Due date",
     "due": "Amount due",
@@ -280,7 +280,9 @@
       "low": "Low confidence ({{score}})"
     },
     "confirm": "Confirm",
-    "ignore": "Ignore"
+    "ignore": "Ignore",
+    "searchDocument": "Search a document",
+    "searchPlaceholder": "Number, subject, customer…"
   },
   "budgets": {
     "new": "New budget",
@@ -320,8 +322,7 @@
     "approve": "Approve",
     "refuse": "Refuse",
     "order": "Mark as ordered",
-    "receive": "Mark as received",
-    "receiveConfirm": "Confirm the receipt of every line? Items linked to the stock will be added to the inventory.",
+    "receive": "Record a receipt",
     "stocked": "added to stock",
     "cancel": "Cancel the purchase",
     "cancelConfirm": "Cancel this purchase?",
@@ -331,7 +332,15 @@
     "invoiceRef": "Invoice reference",
     "invoiceDate": "Invoice date",
     "invoiceFile": "File (PDF or photo)",
-    "pay": "Record the payment"
+    "pay": "Record the payment",
+    "receiveHelp": "Enter the delivered quantities; the rest can be received later. Stock items are added to the inventory.",
+    "ordered": "Ordered",
+    "alreadyReceived": "Already received",
+    "receivedNow": "Received now",
+    "receivedFor": "Received quantity: {{name}}",
+    "receiveRange": "Between 0 and {{max}}.",
+    "receiveNothing": "Enter at least one received quantity.",
+    "confirmReceipt": "Record the receipt"
   },
   "expenses": {
     "new": "New expense claim",
@@ -470,5 +479,6 @@
     "debit": "Debits",
     "counterparty": "Counterparty",
     "remittance": "Remittance"
-  }
+  },
+  "search": "Search"
 }

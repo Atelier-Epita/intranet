@@ -16,6 +16,7 @@ import { useSession } from '../../app/SessionContext';
 import { ConfirmAction } from '../../components/ConfirmAction';
 import { serverFieldErrors } from '../../lib/forms';
 import { Permissions } from '../../lib/permissions';
+import { capable } from './access';
 import { DownloadButton, SensitiveHint, StatusBadge } from './common';
 import { DocHeader } from './DocHeader';
 import { DocumentForm } from './DocumentForm';
@@ -111,7 +112,7 @@ function DraftInvoice({ invoice }: { invoice: Invoice }) {
     <>
       <div className="actions">
         <DownloadButton label={t('finance.invoices.pdf')} fetch={() => invoicePdf(invoice.id)} />
-        {can(Permissions.invoiceDelete) && (
+        {capable(invoice, 'delete', can(Permissions.invoiceDelete)) && (
           <ConfirmAction
             danger
             label={t('common.delete')}
@@ -121,7 +122,7 @@ function DraftInvoice({ invoice }: { invoice: Invoice }) {
         )}
       </div>
       {remove.isError && <ProblemAlert error={remove.error} />}
-      {can(Permissions.invoiceUpdate) ? (
+      {capable(invoice, 'edit', can(Permissions.invoiceUpdate)) ? (
         <DocumentForm
           kind="invoice"
           initial={initial}
@@ -135,7 +136,7 @@ function DraftInvoice({ invoice }: { invoice: Invoice }) {
         />
       ) : null}
       <TotalsView totals={invoice.totals} title={t('finance.totals.saved')} />
-      {can(Permissions.invoiceIssue) && (
+      {capable(invoice, 'issue', can(Permissions.invoiceIssue)) && (
         <section className="section" aria-labelledby="issue-title">
           <h3 id="issue-title">
             {t(credit ? 'finance.invoices.issueCredit' : 'finance.invoices.issue')}
