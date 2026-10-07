@@ -1,0 +1,244 @@
+---
+title: finance
+description: Treasury - customers, suppliers, quotes, invoices and credit notes (Factur-X), payments and bank matching, purchases, expense claims, budgets, journal and FEC.
+---
+
+# finance
+
+**Status**: implemented (`services/finance`, contract: `docs/dev/phase4-contracts.md`, Finance service; specs:
+`features.md` "Money"). Runs in the `apps` profile of `docker-compose.yml` on port 8091 and is reached through the
+gateway route `/v1/finance`. No web screens yet.
+
+**Role**: replaces Abby. Customers and suppliers, quotes, invoices and credit notes compliant with French invoicing
+rules, payments (manual, bank transaction matches, SumUp payouts), purchase requests linked to inventory and projects,
+expense claims, budgets and the double-entry journal with its FEC export. The association is **subject to VAT**.
+
+**Limits**: bank accounts and transactions are owned by bank-sync (not implemented yet; finance only consumes
+`bank.transaction.v1`). No payment initiation. The e-invoicing platform (PA) adapter is a no-op. Payments are
+immutable (no cancellation endpoint yet: record a reversing document).
+
+## Money and VAT
+
+- Amounts: integer cents (EUR). Quantities: milli-units (`2500` = 2.5). VAT rates and discounts: basis points
+  (`2000` = 20 %; accepted 2000, 1000, 550, 210, 0). A 0 % line requires `vat_exemption_reason` at issuance
+  (CII category `E`), other rates are category `S`.
+- Line net = quantity × unit price × (1 − discount), rounded to the cent, half away from zero (`math/big`, no
+  overflow). VAT is computed **per rate** on the sum of the line nets of that rate and rounded once
+  (`totals.breakdown`); the document VAT is the sum of the per-rate VAT, the TTC total = HT + VAT. `vat_cents` on a
+  line is informative and may differ from the breakdown by a cent (three lines of 0.33 € at 20 %: 0.07 × 3 per
+  line, 0.20 in the breakdown). Totals are always computed by the server (`internal/money`, table-driven tests).
+
+## Documents
+
+- **Customers / suppliers** (`customers`, `suppliers`): kind `entreprise | particulier | administration`, name,
+  SIREN/SIRET (SIREN derived from the SIRET), VAT number, address, up to 5 e-mails, phone, payment terms, optional
+  `user_id` (customers), auxiliary account code (`C…` / `F…`). For individuals the name, address, e-mails and phone
+  are sealed with `cryptox.Keyring` (subject = party ID) in the document and in events; search uses a keyed blind
+  index (HMAC tokens and 3+ prefixes, `FINANCE_SEARCH_KEY`). ARN `atl:finance:*:customer/<id>`.
+- **Quotes**: numbered at creation `D-<SITE>-<YYYY>-<NNNN>`, `brouillon → envoye → accepte | refuse | expire`
+  (`envoye/refuse/expire → brouillon` to rework), editable only as drafts, `valid_until`; a lease job expires sent
+  quotes past their validity. `POST …/convert` creates a draft invoice (once) in the same transaction. PDF rendered
+  on demand (watermarked while draft).
+- **Invoices and credit notes** (`kind: facture | avoir`): `brouillon → emise → partiellement_payee → payee`
+  (`payee` = settled by payments and credit notes). Drafts are editable and deletable; once issued nothing changes
+  except settlement and archiving fields, and nothing is ever deleted (10-year archive).
+- **Payments**: `{site, date, method, incoming, amount_cents, fees_cents, allocations[]}`; allocations settle
+  invoices (incoming), credit notes (refunds), purchases and expense claims (outgoing). Incoming allocations sum to
+  amount + fees (SumUp grouped payouts: gross sales settled, net received, commission in `fees_cents`).
+- **Purchases**: `demande → approuvee | refusee → commandee → recue → facturee → payee` (`annulee` before
+  reception); lines may reference an inventory `item_id`.
+- **Expense claims**: `brouillon → soumise → approuvee | refusee → remboursee`; editing a submitted claim sends it
+  back to draft; receipts are files owned by the claim.
+- **Budgets**: per site (and optionally project) and fiscal year; consumption is computed on read (amounts
+  excluding VAT): committed purchases (approved and beyond) and approved expense claims linked by `budget_id`, or
+  for project budgets linked to the project without explicit budget; issued project invoices give `revenue_cents`.
+
+## Issuance and numbering
+
+`POST /v1/finance/invoices/{id}/issue` (`finance.invoice.issue`, sensitive) checks the draft (customer, lines,
+positive total, exemption reason), builds the seller identity (legal name, SIRET, address and contact from the authz
+public organisation settings; VAT number, IBAN/BIC from the finance settings — 409 `seller_incomplete` when one is
+missing) and the buyer snapshot (sealed for individuals), then runs **one MongoDB transaction**:
+
+1. re-reads the draft (version check), and for a credit note settles the credited invoice (409
+   `credit_exceeds_invoice` when the total of credit notes would exceed the invoice);
+2. increments the counter `invoice-<F|A>-<site>-<year>` (`$inc` on `counters`, the year of the issue date in
+   `FINANCE_TIMEZONE`) and formats `F-<SITE>-<YYYY>-<NNNN>` (credit notes `A-…`);
+3. stores the issued invoice (dates, due date = issue date + payment terms of the invoice, customer or settings,
+   frozen identities, mandatory mentions) and posts the sales journal entry (entry number from the
+   `journal-<site>-<fiscal year>` counter);
+4. enqueues `finance.invoice.issued` and the audit record.
+
+The counter document is created beforehand outside the transaction (`$setOnInsert`); concurrent issuances conflict
+on it and the driver retries the whole transaction, so an aborted issuance never consumes a number: the sequence is
+**gap-free** and unique (unique index on `number`). `TestConcurrentIssuanceIsGapFree` issues 24 invoices
+concurrently and checks numbers 1…24 and journal entries 1…24.
+
+**Mandatory mentions** stored with the invoice (and exported as CII notes with their UNTDID 4451 code): payment
+terms and due date with "pas d'escompte" (`AAB`), late penalty rate (`PMD`, from the settings), the 40 € fixed
+recovery fee for professional customers (`PMT`), the nature of the operation (goods, services, mixed, `ABL`), the
+VAT-on-debits option when enabled. Seller identity, SIRET, VAT numbers, dates, buyer identity, line details, VAT
+breakdown and totals are printed from the snapshots; credit notes reference the corrected invoice number and date.
+
+## PDF and Factur-X
+
+- PDF rendered in pure Go with `github.com/go-pdf/fpdf` (MIT) and embedded **DejaVu Sans** fonts (Bitstream Vera
+  licence, `internal/pdf/fonts/LICENSE`): A4, seller and buyer blocks, lines table with page breaks, VAT breakdown,
+  totals, mentions, page footer. Rendering is deterministic (dates come from the document), so
+  `GET …/pdf` of an issued invoice returns the same bytes as the archived file (`X-Content-SHA256`).
+- **Factur-X**: CII XML, EN 16931 profile (`urn:cen.eu:en16931:2017`), embedded through an incremental update of the
+  fpdf output: `factur-x.xml` embedded file (`/AFRelationship /Data`, `/Subtype /text#2Fxml`, MD5 checksum), catalog
+  `/AF`, XMP metadata declaring PDF/A-3B and the Factur-X extension schema, an sRGB output intent (minimal ICC v2
+  profile generated in code), rewritten Info dictionary and a trailer `/ID`.
+- **Not guaranteed**: PDF/A-3 conformance. fpdf writes a PDF 1.3 header without the binary marker comment, the file
+  is untagged (no structure tree), the ICC profile approximates sRGB with a 2.2 gamma, and neither the PDF (veraPDF)
+  nor the XML (official XSD/Schematron) are validated at runtime. Validate samples before relying on them for
+  e-invoicing (`FACTURX_DUMP=<dir> go test ./internal/facturx/` writes `sample.pdf` / `sample.xml`).
+- Archiving: after issuance the PDF is uploaded to [files](./files.md) with the finance service identity (owner
+  `atl:finance:<site>:invoice/<id>`, purpose `invoice`, site and project parents), then handed to the PA adapter
+  (no-op: `platform_state = not_configured`). Failures leave `pdf.state = pending`; the `finance-archive` lease job
+  retries with backoff, `POST …/archive` retries immediately.
+
+## Accounting
+
+Simplified French associative chart, mapping configurable in the settings (`accounts`, `journals`):
+
+| Flow | Journal | Entry |
+|---|---|---|
+| Issued invoice | `VE` | D 411000 (customer aux) TTC / C 706000 HT per rate / C 445710 VAT per rate |
+| Issued credit note | `VE` | reverse of the above |
+| Supplier invoice of a purchase | `AC` | D 606000 (or the purchase account) HT / D 445660 VAT / C 401000 (supplier aux) TTC |
+| Approved expense claim | `OD` | D expense category account (606400, 606300, 625100, 625700, 625600, 628000) HT / D 445660 VAT / C 467000 (member aux `M<8 hex>`) |
+| Payment | `BQ` | incoming: D 512000 net, D 627000 fees, C 411000 per invoice; outgoing: C 512000, D 401000 / 467000 / 411000 |
+
+Entries are posted in the transaction of the operation, balanced (checked), numbered gap-free per site and fiscal
+year (`fiscal_year_start_month`, fiscal year = starting calendar year) and never modified. Individuals appear as
+`Client particulier <code>` (no clear name in the journal). **FEC** (`GET /v1/finance/exports/fec?site&year`,
+`finance.export.run`, audited `finance.export.run`): the 18 columns of article A47 A-1 LPF, tab separated, CRLF,
+ISO-8859-15, amounts with a decimal comma, `EcritureNum = <SITE>-<FY>-<NNNNNN>`, file name
+`<SIREN>FEC<closing date>.txt`.
+
+## Bank matching
+
+Consumer group `finance-bank` on `bank.transaction.v1` (`bank.transaction.imported`): each transaction is stored
+once (`_id` = bank-sync transaction ID) with suggestions — incoming: issued invoices of the site whose amount due
+equals the amount (score 50) and/or whose number appears in the remittance text (spaces ignored, score +50);
+outgoing: invoiced purchases and approved expense claims of the same amount. A treasurer confirms
+(`POST /v1/finance/bank-transactions/{id}/confirm`, best suggestion by default or explicit allocations; the
+difference between allocations and an incoming amount is recorded as fees) or ignores it. The payment, the
+settlements, the bank entry and the reconciliation are written in one transaction.
+
+## Authorization
+
+authz maps `finance.<res>.<action>` to the Permify entity `finance_<res>`: checks target the document ARN with its
+site and project parents (project roles act on their project documents) or the collection pattern
+`atl:finance:<site>:<type>/*` (site level, global permissions).
+
+| Action | Rule |
+|---|---|
+| Customers / suppliers | `finance.customer.*` / `finance.supplier.*` on `atl:finance:*:<role>/*` |
+| Read quotes / invoices | `finance.quote.read` / `finance.invoice.read` on the document (project scoped); otherwise 404; lists use the Lookup scope |
+| Create, edit, delete drafts, convert | `finance.quote.create/update/delete`, `finance.invoice.create/update/delete` (+ `finance.invoice.create` to convert) |
+| Issue, archive | `finance.invoice.issue` (sensitive) |
+| Payments, bank transactions | read `finance.invoice.read`, write `finance.invoice.issue` on `atl:finance:<site>:invoice/*` |
+| Purchases | request `finance.purchase.request`; read requester or `finance.purchase.read`; approve, refuse, supplier invoice `finance.purchase.approve` (sensitive); edit, order, receive, cancel requester or approver |
+| Expense claims | create and submit `finance.expense.submit` (requester only edits); read requester or `finance.expense.approve`; approve / refuse `finance.expense.approve` (sensitive), never the requester |
+| Budgets | `finance.budget.manage` (sensitive); project budgets readable with `finance.purchase.read` on the project |
+| Journal, FEC | `finance.export.run` (sensitive) on `atl:finance:<site>:journal/*` |
+| Settings | read: any authenticated user; write: `settings.organization.update` |
+
+**Files delegate** (`FILES_DELEGATES` entry `finance=http://finance:8091`): expense receipts
+(`atl:finance:<site>:expense/<id>`: read requester or approver, write requester while draft or submitted, otherwise
+an approver) and purchase documents (`atl:finance:<site>:purchase/<id>`: read requester or `finance.purchase.read`,
+write requester until paid or cancelled, otherwise an approver). Invoice PDFs use the derived
+`finance.invoice.read` permission of the files service.
+
+## HTTP API
+
+OpenAPI: [API reference](/dev/api/finance) (`services/finance/openapi.yaml`). Lists are cursor paginated.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET, PUT | `/v1/finance/settings` | VAT number, penalties, terms, IBAN, fiscal year, account mapping |
+| GET, POST | `/v1/finance/customers`, `/v1/finance/suppliers` | `q`, `kind`, `user_id` |
+| GET, PUT, DELETE | `/v1/finance/customers/{id}`, `/v1/finance/suppliers/{id}` | |
+| GET, POST | `/v1/finance/quotes` | `site`, `project`, `customer`, `status` |
+| GET, PATCH, DELETE | `/v1/finance/quotes/{id}` | drafts only for PATCH / DELETE |
+| POST | `/v1/finance/quotes/{id}/status`, `/convert` | |
+| GET | `/v1/finance/quotes/{id}/pdf` | |
+| GET, POST | `/v1/finance/invoices` | `site`, `project`, `customer`, `status`, `kind` |
+| GET, PATCH, DELETE | `/v1/finance/invoices/{id}` | drafts only for PATCH / DELETE |
+| POST | `/v1/finance/invoices/{id}/issue`, `/archive`, `/credit-notes` | |
+| GET | `/v1/finance/invoices/{id}/pdf`, `/facturx.xml` | |
+| GET, POST | `/v1/finance/payments` | `site` required, `document` |
+| GET | `/v1/finance/payments/{id}` | |
+| GET | `/v1/finance/bank-transactions`, `/{id}` | `site` required, `status` |
+| POST | `/v1/finance/bank-transactions/{id}/confirm`, `/ignore` | |
+| GET, POST | `/v1/finance/purchases` | `site`, `project`, `status`, `budget`, `mine` |
+| GET, PATCH | `/v1/finance/purchases/{id}` | |
+| POST | `/v1/finance/purchases/{id}/approve`, `/refuse`, `/order`, `/receive`, `/cancel`, `/invoice` | |
+| GET, POST | `/v1/finance/expenses` | |
+| GET, PATCH, DELETE | `/v1/finance/expenses/{id}` | |
+| POST | `/v1/finance/expenses/{id}/submit`, `/approve`, `/refuse` | |
+| GET, POST | `/v1/finance/budgets`; GET, PATCH, DELETE `/{id}` | consumption computed on read |
+| GET | `/v1/finance/journal?site&year&journal` | |
+| GET | `/v1/finance/exports/fec?site&year` | FEC file |
+| POST | `/internal/v1/attachments/authorize` | files delegate, not routed by the gateway |
+
+## Kafka
+
+| Kind | Name | Notes |
+|---|---|---|
+| out | `finance.invoice.v1` | `created`, `updated`, `deleted`, `issued`, `credited`, `payment_applied`, `archived` (IDs, numbers, amounts) |
+| out | `finance.quote.v1` | `created`, `updated`, `status_changed`, `converted`, `deleted` |
+| out | `finance.payment.v1` | `recorded` |
+| out | `finance.purchase.v1` | `requested`, `updated`, `approved`, `refused`, `ordered`, `received`, `invoiced`, `paid`, `cancelled` |
+| out | `finance.expense.v1` | `created`, `updated`, `deleted`, `submitted`, `approved`, `refused`, `reimbursed` |
+| out | `finance.budget.v1` | `created`, `updated`, `deleted` |
+| out | `finance.customer.v1`, `finance.supplier.v1` | `created`, `updated`, `deleted` (identity of individuals sealed) |
+| out | `audit.records.v1` | every write, issuance, archiving and FEC export (IDs only) |
+| in | `bank.transaction.v1` | `bank.transaction.imported` (group `finance-bank`) |
+
+`finance.purchase.received` data: `{purchase_id, site_id, project_id?, lines: [{line_id, item_id, quantity,
+quantity_milli, unit_cost_cents}]}` — only lines with an inventory item; `quantity` in item units,
+`unit_cost_cents` = line net / quantity (discount included). [inventory](./inventory.md) adds the stock once per
+line and updates the unit cost.
+
+## Data (MongoDB `finance`)
+
+| Collection | Content |
+|---|---|
+| `customers`, `suppliers` | parties (`search_terms`, `user_id`) |
+| `quotes`, `invoices`, `purchases`, `expenses`, `budgets` | versioned documents (`site_id`, `project_id`, `status` with `_id`; unique `invoices.number`) |
+| `payments`, `bank_transactions` | payments (unique `bank_transaction_id`), imported transactions |
+| `journal_entries` | journal (`site_id`, `fiscal_year`, `number`) |
+| `counters` | gap-free sequences (invoices, credit notes, quotes, journal) |
+| `settings` | finance settings |
+| `data_keys` | per-party encryption keys (cryptox) |
+| `outbox`, `leases` | pending Kafka messages, lease jobs |
+
+## Jobs
+
+- `finance-archive` (every `FINANCE_JOB_INTERVAL`): archives issued invoices whose PDF is pending.
+- `finance-quotes` (every `FINANCE_JOB_INTERVAL`): expires sent quotes past their validity.
+
+## Configuration
+
+| Variable | Default | Description |
+|---|---|---|
+| `HTTP_ADDR` | `:8091` | Listen address |
+| `METRICS_ADDR` | `:9191` | Prometheus listener |
+| `MONGO_URI`, `MONGO_DATABASE` | `mongodb://localhost:27017/?directConnection=true`, `finance` | MongoDB |
+| `KAFKA_BROKERS` | `localhost:19092` | Outbox relay and consumer |
+| `PRINCIPAL_PUBLIC_KEY` | required | Verifies `X-Atl-Principal` |
+| `PRINCIPAL_SIGNING_KEY` | required | Service identity (files uploads) |
+| `AUTHZ_URL` | `http://localhost:8081` | authz checks and public organisation settings |
+| `FILES_URL` | `http://localhost:8084` | invoice PDF archiving |
+| `CRYPTO_KEK_SOURCE`, `CRYPTO_KEK` | `env`, required | KEK of the per-party keys |
+| `FINANCE_SEARCH_KEY` | derived from `CRYPTO_KEK` | 32 bytes base64, blind index key (required with Barbican) |
+| `FINANCE_BANK_TOPIC` | `bank.transaction.v1` | bank-sync transactions |
+| `FINANCE_JOB_INTERVAL` | `5m` | archive and quote expiry jobs |
+| `FINANCE_TIMEZONE` | `Europe/Paris` | legal dates (issue date, numbering year) |
+
+Plus the common `APP_ENV`, `LOG_LEVEL`, `OTEL_EXPORTER_OTLP_ENDPOINT` (see
+[environment variables](../quick-start.md#environment-variables)).

@@ -68,7 +68,8 @@ Amounts are integer cents (EUR); VAT rates in basis points (2000, 1000, 550, 210
 - **Purchases**: request (`finance.purchase.request`, project or site budget, lines with optional inventory
   item_id) → approval (`finance.purchase.approve`, sensitive) → ordered → received (publishes
   `finance.purchase.received` `{purchase_id, site_id, project_id?, lines: [{item_id, quantity, unit_cost_cents}]}`
-  consumed by inventory to add consumable stock and update unit cost) → supplier invoice attached (file) → paid.
+  consumed by inventory to add consumable stock and update unit cost; lines also carry `line_id`, the idempotency key
+  with the purchase ID, and `quantity_milli`; `quantity` is in item units) → supplier invoice attached (file) → paid.
 - **Expense claims (notes de frais)**: requester (`finance.expense.submit`) → treasurer approval
   (`finance.expense.approve`) → reimbursed (payment). Receipt photo optional (files service).
 - **Budgets**: per site and per project (`finance.budget.manage`); consumption computed from approved
