@@ -184,7 +184,7 @@ services:
       MONGO_URI: mongodb://mongo:27017/?directConnection=true
       MONGO_DATABASE: files
       AUTHZ_URL: http://authz:8081
-      FILES_DELEGATES: borrowing=http://borrowing:8087,inventory=http://inventory:8085
+      FILES_DELEGATES: borrowing=http://borrowing:8087,inventory=http://inventory:8085,projects=http://projects:8088
       S3_ENDPOINT: http://garage:3900
       S3_PUBLIC_ENDPOINT: http://localhost:3900
       S3_ACCESS_KEY: GK0123456789abcdef01234567
@@ -234,6 +234,19 @@ services:
       S3_SECRET_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
     depends_on: {mongo: {condition: service_healthy}, kafka: {condition: service_healthy}}
 
+  projects:
+    profiles: [apps]
+    build: {context: ., dockerfile: services/Dockerfile, args: {SERVICE: projects}}
+    ports: ["127.0.0.1:8088:8088"]
+    environment:
+      <<: *dev-secrets
+      HTTP_ADDR: ":8088"
+      MONGO_URI: mongodb://mongo:27017/?directConnection=true
+      MONGO_DATABASE: projects
+      AUTHZ_URL: http://authz:8081
+      INVENTORY_URL: http://inventory:8085
+    depends_on: {mongo: {condition: service_healthy}, kafka: {condition: service_healthy}}
+
   vision:
     profiles: [apps]
     build: {context: services/vision}
@@ -256,8 +269,8 @@ services:
         /v1/authz=http://authz:8081,/v1/members=http://members:8082,/v1/audit=http://audit:8083,
         /v1/public/settings=http://authz:8081,/v1/files=http://files:8084,/v1/events=http://events:8086,
         /v1/public/events=http://events:8086,/v1/public/calendar=http://events:8086,/v1/public/calendar.ics=http://events:8086,
-        /v1/inventory=http://inventory:8085,/v1/borrowing=http://borrowing:8087
-    depends_on: [authz, members, audit, files, events, inventory, borrowing]
+        /v1/inventory=http://inventory:8085,/v1/borrowing=http://borrowing:8087,/v1/projects=http://projects:8088
+    depends_on: [authz, members, audit, files, events, inventory, borrowing, projects]
 
   web:
     profiles: [apps]
