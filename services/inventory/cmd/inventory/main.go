@@ -29,6 +29,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/item"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/location"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/maintenance"
+	"github.com/Atelier-Epita/intranet/services/inventory/internal/purchases"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/sites"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/store"
 )
@@ -87,6 +88,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	receipts, err := kafkax.NewConsumer(kcfg, purchases.Group, []string{cfg.PurchaseTopic}, purchases.Handler(items, log), log)
+	if err != nil {
+		return err
+	}
 
 	srv := httpx.New(cfg.Common, log)
 	srv.AddCheck("mongo", mongox.Ping(client))
@@ -102,6 +107,7 @@ func run() error {
 	g.Go(func() error { return srv.Run(ctx) })
 	g.Go(func() error { return outbox.NewRelay(db, producer, log).Run(ctx) })
 	g.Go(func() error { return cons.Run(ctx) })
+	g.Go(func() error { return receipts.Run(ctx) })
 	g.Go(func() error {
 		every(ctx, db, "inventory-purge", cfg.PurgeInterval, log, items.PurgeDue)
 		return nil

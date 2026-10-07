@@ -22,6 +22,7 @@ type Config struct {
 	PurgeInterval       time.Duration
 	MaintenanceInterval time.Duration
 	CustodyTopic        string
+	PurchaseTopic       string
 }
 
 // Load reads the configuration from env vars.
@@ -40,6 +41,7 @@ func Load() (Config, error) {
 		PurgeInterval:       l.Duration("INVENTORY_PURGE_INTERVAL", time.Hour),
 		MaintenanceInterval: l.Duration("INVENTORY_MAINTENANCE_INTERVAL", 15*time.Minute),
 		CustodyTopic:        l.String("INVENTORY_CUSTODY_TOPIC", "borrowing.sheet.v1"),
+		PurchaseTopic:       l.String("INVENTORY_PURCHASE_TOPIC", "finance.purchase.v1"),
 	}
 	if c.HTTPAddr == ":8080" {
 		c.HTTPAddr = l.String("HTTP_ADDR", ":8085")
