@@ -1,7 +1,7 @@
 # Local development stack. Single node for every component; never use in production.
 # Set PUBLIC_HOST (e.g. in .env) to the host name or IP used by browsers when running on a remote VM;
 # web, gateway, S3 (Garage), Keycloak and Grafana are published on all interfaces, the rest on 127.0.0.1 only.
-# Profiles: (default) infrastructure, "keycloak", "search", "apps".
+# Profiles: (default) infrastructure, "keycloak", "search", "apps", "monitoring".
 
 x-dev-secrets: &dev-secrets
   APP_ENV: development
@@ -13,6 +13,8 @@ x-dev-secrets: &dev-secrets
   CRYPTO_KEK: ${CRYPTO_KEK:-ZGV2LW9ubHkta2V5LWVuY3J5cHRpb24ta2V5LTMyYiE=}
   KAFKA_BROKERS: kafka:9092
   VALKEY_ADDR: valkey:6379
+  # Traces go to Alloy when the "monitoring" profile runs; export failures are only logged.
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4317
 
 services:
   mongo:
@@ -285,6 +287,50 @@ services:
       API_INTERNAL_URL: http://gateway:8080
       VITE_API_URL: http://${PUBLIC_HOST:-localhost}:8080
     depends_on: [gateway]
+
+  # Monitoring (profile "monitoring"): Grafana http://localhost:3001 (admin / admin).
+  alloy:
+    profiles: [monitoring]
+    image: grafana/alloy:v1.20.1
+    command: ["run", "/etc/alloy/config.alloy", "--server.http.listen-addr=0.0.0.0:12345"]
+    volumes:
+      - ./dev/monitoring/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on: [loki, tempo]
+
+  loki:
+    profiles: [monitoring]
+    image: grafana/loki:3.7.8
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+
+  tempo:
+    profiles: [monitoring]
+    image: grafana/tempo:3.1.0
+    command: ["-config.file=/etc/tempo.yml"]
+    volumes: [./dev/monitoring/tempo.yml:/etc/tempo.yml:ro]
+
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.15.0
+    ports: ["127.0.0.1:9091:9090"]
+    volumes:
+      - ./dev/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./dev/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+
+  alertmanager:
+    profiles: [monitoring]
+    image: prom/alertmanager:v0.34.1
+    volumes: [./dev/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro]
+
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana:13.2.3
+    ports: ["127.0.0.1:3001:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes: [./dev/monitoring/grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro]
+    depends_on: [prometheus, loki, tempo]
 
 volumes:
   postgres-data:

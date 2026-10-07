@@ -27,6 +27,7 @@ On a remote VM, copy `.env.example` to `.env`, set `PUBLIC_HOST` to the VM host 
 image; web (3000), gateway (8080), S3 (3900) and Keycloak (8180) are then reachable from other machines.
 
 Local login: `admin` / `admin` (dev login, development only). Keycloak and OpenSearch: `make up-full`.
+Monitoring (Grafana on http://localhost:3001, `admin` / `admin`): `make up-monitoring`.
 
 ## Common tasks
 

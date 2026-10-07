@@ -3,7 +3,7 @@ GO_MODULES := pkg $(wildcard services/*)
 GO_SERVICES := $(notdir $(wildcard services/*))
 GO_SERVICES := $(filter-out vision,$(GO_SERVICES))
 
-.PHONY: help hooks up up-full down generate lint test test-short cover build images security
+.PHONY: help hooks up up-full up-monitoring down generate lint test test-short cover build images security
 
 help: ## Show targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -17,8 +17,11 @@ up: ## Start local infrastructure
 up-full: ## Start infrastructure + Keycloak + OpenSearch
 	docker compose --profile keycloak --profile search up -d
 
+up-monitoring: ## Start Grafana, Prometheus, Loki, Tempo, Alertmanager, Alloy (Grafana on :3001)
+	docker compose --profile monitoring up -d
+
 down: ## Stop local infrastructure
-	docker compose down
+	docker compose --profile apps --profile monitoring --profile keycloak --profile search down
 
 generate: ## Generate code from proto definitions
 	go tool buf lint && go tool buf generate
