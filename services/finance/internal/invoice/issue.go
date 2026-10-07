@@ -163,7 +163,7 @@ func (s *Service) Issue(ctx context.Context, inv Invoice) (Invoice, error) {
 		}
 		piece := ledger.Piece{Site: cur.SiteID, Date: cur.IssueDate, Year: fy, Ref: cur.Number, Settings: cfg,
 			Label: strings.ToUpper(cur.Kind[:1]) + cur.Kind[1:] + " " + cur.Number, Source: ledger.Source{Kind: "invoice", ID: cur.ID}}
-		entry := ledger.Sale(piece, auxOf(buyer), cur.Totals, cur.Kind == KindCreditNote)
+		entry := ledger.Sale(piece, AuxOf(buyer), cur.Totals, cur.Kind == KindCreditNote)
 		if _, err := ledger.Post(ctx, s.Store, entry); err != nil {
 			return eff, err
 		}
@@ -174,17 +174,16 @@ func (s *Service) Issue(ctx context.Context, inv Invoice) (Invoice, error) {
 	if err != nil {
 		return inv, unavailable(err)
 	}
-	if archived, err := s.Archive(ctx, out); err == nil {
-		out = archived
-	} else if s.Log != nil {
+	out, err = s.Archive(ctx, out)
+	if err != nil && s.Log != nil {
 		s.Log.WarnContext(ctx, "invoice archiving deferred", "invoice", out.ID, "err", err)
 	}
 	return out, nil
 }
 
-// auxOf returns the customer auxiliary account; individuals are pseudonymised (no clear name
+// AuxOf returns the customer auxiliary account; individuals are pseudonymised (no clear name
 // in the journal nor the FEC).
-func auxOf(b Buyer) ledger.Aux {
+func AuxOf(b Buyer) ledger.Aux {
 	if b.Sealed {
 		return ledger.Aux{Code: b.AccountCode, Label: "Client particulier " + b.AccountCode}
 	}

@@ -99,7 +99,9 @@ var (
 	userRe    = regexp.MustCompile(`^[0-9a-f-]{36}$`)
 )
 
-func compact(s string) string { return strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(s), " ", "")) }
+func compact(s string) string {
+	return strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(s), " ", ""))
+}
 
 // normalize trims and validates in (customer-only fields are rejected for suppliers).
 func normalize(in *Input, role string) error {
@@ -121,7 +123,7 @@ func normalize(in *Input, role string) error {
 	check(in.Name != "" && len([]rune(in.Name)) <= 200, "name", "required")
 	check(in.SIREN == "" || (len(in.SIREN) == 9 && digitsRe.MatchString(in.SIREN)), "siren", "format")
 	check(in.SIRET == "" || (len(in.SIRET) == 14 && digitsRe.MatchString(in.SIRET)), "siret", "format")
-	if in.SIREN == "" && in.SIRET != "" {
+	if in.SIREN == "" && len(in.SIRET) == 14 {
 		in.SIREN = in.SIRET[:9]
 	}
 	check(in.VATNumber == "" || vatRe.MatchString(in.VATNumber), "vat_number", "format")

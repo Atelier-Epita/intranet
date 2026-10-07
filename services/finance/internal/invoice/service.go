@@ -219,3 +219,19 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 	}
 	return out, nil
 }
+
+// CreatedEffects returns the effects of creating the draft inv in another transaction (quote
+// conversion).
+func CreatedEffects(ctx context.Context, inv Invoice) store.Effects {
+	return event(ctx, inv, EventCreated, "create")
+}
+
+// SellerOf returns the current seller identity (empty name when the organisation is not set up).
+func (s *Service) SellerOf(ctx context.Context) (Seller, settings.Settings) {
+	cfg, err := s.Settings.Get(ctx)
+	if err != nil {
+		return Seller{}, settings.Defaults()
+	}
+	sl, _ := s.seller(ctx, cfg)
+	return sl, cfg
+}

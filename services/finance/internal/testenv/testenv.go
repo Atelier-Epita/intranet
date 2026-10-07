@@ -19,9 +19,15 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
 	"github.com/Atelier-Epita/intranet/pkg/outbox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/clients"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/pa"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/purchase"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/quote"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/search"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
@@ -62,6 +68,11 @@ type Env struct {
 	Suppliers *party.Service
 	Settings  *settings.Service
 	Invoices  *invoice.Service
+	Quotes    *quote.Service
+	Payments  *payment.Service
+	Purchases *purchase.Service
+	Expenses  *expense.Service
+	Budgets   *budget.Service
 	Org       *Org
 	Files     *Files
 	Clock     *Clock
@@ -95,7 +106,13 @@ func New(t testing.TB) *Env {
 		Suppliers: &party.Service{Store: st, Keys: keys, Index: index, Role: party.RoleSupplier, Now: clock.Now},
 	}
 	e.Invoices = &invoice.Service{Store: st, Customers: e.Customers, Keys: keys, Settings: e.Settings, Org: e.Org,
-		Files: e.Files, TZ: tz, Log: Logger(), Now: clock.Now}
+		Files: e.Files, Platform: pa.Noop{}, TZ: tz, Log: Logger(), Now: clock.Now}
+	e.Quotes = &quote.Service{Store: st, Invoices: e.Invoices, TZ: tz, Now: clock.Now}
+	e.Purchases = &purchase.Service{Store: st, Suppliers: e.Suppliers, Settings: e.Settings, Now: clock.Now}
+	e.Expenses = &expense.Service{Store: st, Settings: e.Settings, TZ: tz, Now: clock.Now}
+	e.Budgets = &budget.Service{Store: st, Now: clock.Now}
+	e.Payments = &payment.Service{Store: st, Settings: e.Settings, TZ: tz, Now: clock.Now, Settlers: map[string]payment.Settler{
+		payment.KindInvoice: payment.Invoices{Invoices: e.Invoices}, payment.KindPurchase: e.Purchases, payment.KindExpense: e.Expenses}}
 	if _, err := e.Settings.Put(Service(), settings.Settings{VATNumber: "FR12123456789", PaymentTermsDays: 30, IBAN: "FR7630006000011234567890189"}); err != nil {
 		t.Fatal(err)
 	}
