@@ -21,7 +21,7 @@ func (h *Handler) registerPayments(g *gin.RouterGroup) {
 		ctx := c.Request.Context()
 		p, err := h.Payments.Load(ctx, c.Param("id"))
 		if err == nil {
-			err = hidden(h.Authz.Check(ctx, access.PaymentRead, p.ARN(), p.Parents()...), errPaymentNotFound)
+			err = hidden(h.authz(ctx).Check(ctx, access.PaymentRead, p.ARN(), p.Parents()...), errPaymentNotFound)
 		}
 		respond(c, http.StatusOK, p, err)
 	})
@@ -57,7 +57,7 @@ func (h *Handler) registerPayments(g *gin.RouterGroup) {
 }
 
 func (h *Handler) allowSite(c *gin.Context, perm, site string) bool {
-	if err := h.Authz.Check(c.Request.Context(), perm, access.Collection(access.TypePayment, site)); err != nil {
+	if err := h.authz(c.Request.Context()).Check(c.Request.Context(), perm, access.Collection(access.TypePayment, site)); err != nil {
 		httpx.Fail(c, err)
 		return false
 	}

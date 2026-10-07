@@ -41,27 +41,28 @@ const MaxReceipts = 10
 
 // Expense is an expense claim.
 type Expense struct {
-	ID              string     `bson:"_id" json:"id"`
-	Version         int64      `bson:"version" json:"version"`
-	SiteID          string     `bson:"site_id" json:"site_id"`
-	ProjectID       string     `bson:"project_id,omitempty" json:"project_id,omitempty"`
-	BudgetID        string     `bson:"budget_id,omitempty" json:"budget_id,omitempty"`
-	RequesterID     string     `bson:"requester_id" json:"requester_id"`
-	Title           string     `bson:"title" json:"title"`
-	Date            string     `bson:"date" json:"date"`
-	Category        string     `bson:"category" json:"category"`
-	AmountCents     int64      `bson:"amount_cents" json:"amount_cents"`
-	VATCents        int64      `bson:"vat_cents" json:"vat_cents"`
-	ReceiptFileIDs  []string   `bson:"receipt_file_ids" json:"receipt_file_ids"`
-	Status          string     `bson:"status" json:"status"`
-	ApprovedBy      string     `bson:"approved_by,omitempty" json:"approved_by,omitempty"`
-	DecisionComment string     `bson:"decision_comment,omitempty" json:"decision_comment,omitempty"`
-	PaidCents       int64      `bson:"paid_cents" json:"paid_cents"`
-	CreatedAt       time.Time  `bson:"created_at" json:"created_at"`
-	UpdatedAt       time.Time  `bson:"updated_at" json:"updated_at"`
-	SubmittedAt     *time.Time `bson:"submitted_at,omitempty" json:"submitted_at,omitempty"`
-	DecidedAt       *time.Time `bson:"decided_at,omitempty" json:"decided_at,omitempty"`
-	DeletedAt       *time.Time `bson:"deleted_at" json:"-"`
+	ID              string              `bson:"_id" json:"id"`
+	Version         int64               `bson:"version" json:"version"`
+	SiteID          string              `bson:"site_id" json:"site_id"`
+	ProjectID       string              `bson:"project_id,omitempty" json:"project_id,omitempty"`
+	BudgetID        string              `bson:"budget_id,omitempty" json:"budget_id,omitempty"`
+	RequesterID     string              `bson:"requester_id" json:"requester_id"`
+	Title           string              `bson:"title" json:"title"`
+	Date            string              `bson:"date" json:"date"`
+	Category        string              `bson:"category" json:"category"`
+	AmountCents     int64               `bson:"amount_cents" json:"amount_cents"`
+	VATCents        int64               `bson:"vat_cents" json:"vat_cents"`
+	ReceiptFileIDs  []string            `bson:"receipt_file_ids" json:"receipt_file_ids"`
+	Status          string              `bson:"status" json:"status"`
+	ApprovedBy      string              `bson:"approved_by,omitempty" json:"approved_by,omitempty"`
+	DecisionComment string              `bson:"decision_comment,omitempty" json:"decision_comment,omitempty"`
+	PaidCents       int64               `bson:"paid_cents" json:"paid_cents"`
+	CreatedAt       time.Time           `bson:"created_at" json:"created_at"`
+	UpdatedAt       time.Time           `bson:"updated_at" json:"updated_at"`
+	SubmittedAt     *time.Time          `bson:"submitted_at,omitempty" json:"submitted_at,omitempty"`
+	DecidedAt       *time.Time          `bson:"decided_at,omitempty" json:"decided_at,omitempty"`
+	DeletedAt       *time.Time          `bson:"deleted_at" json:"-"`
+	Capabilities    access.Capabilities `bson:"-" json:"capabilities,omitempty"`
 }
 
 // ARN returns the identifier of e.

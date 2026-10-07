@@ -29,6 +29,7 @@ import (
 type Authorizer interface {
 	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
 	Lookup(ctx context.Context, permission string) (authzclient.Scope, error)
+	CheckMany(ctx context.Context, items []authzclient.Item) ([]error, error)
 }
 
 // Handler serves the API.
@@ -48,7 +49,7 @@ type Handler struct {
 
 // Register mounts the routes under /v1/finance and the internal ones under /internal/v1.
 func (h *Handler) Register(r gin.IRouter) {
-	g := r.Group("/v1/finance", principal.RequireAuth())
+	g := r.Group("/v1/finance", principal.RequireAuth(), h.cacheDecisions)
 	g.GET("/settings", h.getSettings)
 	g.PUT("/settings", h.putSettings)
 	h.registerParties(g.Group("/customers"), h.Customers)
@@ -148,7 +149,7 @@ func (h *Handler) putSettings(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	if err := h.Authz.Check(ctx, "settings.organization.update", arn.New("settings", arn.Wildcard, "organization", "main")); err != nil {
+	if err := h.authz(ctx).Check(ctx, "settings.organization.update", arn.New("settings", arn.Wildcard, "organization", "main")); err != nil {
 		httpx.Fail(c, err)
 		return
 	}

@@ -23,7 +23,7 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 	g.POST("", h.createInvoice)
 	g.GET("/:id", func(c *gin.Context) {
 		if inv, ok := h.invoice(c, access.InvoiceRead); ok {
-			c.JSON(http.StatusOK, inv)
+			sendDoc(h, c, http.StatusOK, inv, nil, invoiceCaps)
 		}
 	})
 	g.PATCH("/:id", func(c *gin.Context) {
@@ -34,7 +34,7 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 		if inv, ok := h.invoice(c, access.InvoiceUpdate); ok {
 			in.SiteID = inv.SiteID
 			inv, err := h.Invoices.Update(c.Request.Context(), inv, in)
-			respond(c, http.StatusOK, inv, err)
+			sendDoc(h, c, http.StatusOK, inv, err, invoiceCaps)
 		}
 	})
 	g.DELETE("/:id", func(c *gin.Context) {
@@ -49,13 +49,13 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 	g.POST("/:id/issue", func(c *gin.Context) {
 		if inv, ok := h.invoice(c, access.InvoiceIssue); ok {
 			inv, err := h.Invoices.Issue(c.Request.Context(), inv)
-			respond(c, http.StatusOK, inv, err)
+			sendDoc(h, c, http.StatusOK, inv, err, invoiceCaps)
 		}
 	})
 	g.POST("/:id/archive", func(c *gin.Context) {
 		if inv, ok := h.invoice(c, access.InvoiceIssue); ok {
 			inv, err := h.Invoices.Archive(c.Request.Context(), inv)
-			respond(c, http.StatusOK, inv, err)
+			sendDoc(h, c, http.StatusOK, inv, err, invoiceCaps)
 		}
 	})
 	g.POST("/:id/credit-notes", func(c *gin.Context) {
@@ -65,7 +65,7 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 		}
 		if inv, ok := h.invoice(c, access.InvoiceCreate); ok {
 			cn, err := h.Invoices.CreditNote(c.Request.Context(), inv, in)
-			respond(c, http.StatusCreated, cn, err)
+			sendDoc(h, c, http.StatusCreated, cn, err, invoiceCaps)
 		}
 	})
 	g.GET("/:id/pdf", h.invoicePDF)
@@ -92,10 +92,10 @@ func (h *Handler) invoice(c *gin.Context, perm string) (invoice.Invoice, bool) {
 	ctx := c.Request.Context()
 	inv, err := h.Invoices.Load(ctx, c.Param("id"))
 	if err == nil {
-		err = hidden(h.Authz.Check(ctx, access.InvoiceRead, inv.ARN(), inv.Parents()...), errInvoiceNotFound)
+		err = hidden(h.authz(ctx).Check(ctx, access.InvoiceRead, inv.ARN(), inv.Parents()...), errInvoiceNotFound)
 	}
 	if err == nil && perm != access.InvoiceRead {
-		err = h.Authz.Check(ctx, perm, inv.ARN(), inv.Parents()...)
+		err = h.authz(ctx).Check(ctx, perm, inv.ARN(), inv.Parents()...)
 	}
 	if err != nil {
 		httpx.Fail(c, err)
@@ -129,7 +129,7 @@ func (h *Handler) listInvoices(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	page(c, items, p.Limit, func(i invoice.Invoice) string { return i.ID })
+	sendPage(h, c, items, p.Limit, func(i invoice.Invoice) string { return i.ID }, invoiceCaps)
 }
 
 func (h *Handler) createInvoice(c *gin.Context) {
@@ -140,12 +140,12 @@ func (h *Handler) createInvoice(c *gin.Context) {
 	ctx := c.Request.Context()
 	inv, err := h.Invoices.Prepare(ctx, in)
 	if err == nil {
-		err = h.Authz.Check(ctx, access.InvoiceCreate, inv.ARN(), inv.Parents()...)
+		err = h.authz(ctx).Check(ctx, access.InvoiceCreate, inv.ARN(), inv.Parents()...)
 	}
 	if err == nil {
 		inv, err = h.Invoices.Create(ctx, inv)
 	}
-	respond(c, http.StatusCreated, inv, err)
+	sendDoc(h, c, http.StatusCreated, inv, err, invoiceCaps)
 }
 
 // invoicePDF serves the watermarked preview of a draft, or the Factur-X PDF of an issued

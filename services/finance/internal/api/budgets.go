@@ -25,16 +25,16 @@ func (h *Handler) registerBudgets(g *gin.RouterGroup) {
 		ctx := c.Request.Context()
 		b, err := h.Budgets.Prepare(ctx, in)
 		if err == nil {
-			err = h.Authz.Check(ctx, access.BudgetManage, b.ARN(), b.Parents()...)
+			err = h.authz(ctx).Check(ctx, access.BudgetManage, b.ARN(), b.Parents()...)
 		}
 		if err == nil {
 			b, err = h.Budgets.Create(ctx, b)
 		}
-		respond(c, http.StatusCreated, b, err)
+		sendDoc(h, c, http.StatusCreated, b, err, budgetCaps)
 	})
 	g.GET("/:id", func(c *gin.Context) {
 		if b, ok := h.budget(c, false); ok {
-			c.JSON(http.StatusOK, b)
+			sendDoc(h, c, http.StatusOK, b, nil, budgetCaps)
 		}
 	})
 	g.PATCH("/:id", func(c *gin.Context) {
@@ -44,7 +44,7 @@ func (h *Handler) registerBudgets(g *gin.RouterGroup) {
 		}
 		if b, ok := h.budget(c, true); ok {
 			b, err := h.Budgets.Update(c.Request.Context(), b, in)
-			respond(c, http.StatusOK, b, err)
+			sendDoc(h, c, http.StatusOK, b, err, budgetCaps)
 		}
 	})
 	g.DELETE("/:id", func(c *gin.Context) {
@@ -61,11 +61,11 @@ func (h *Handler) registerBudgets(g *gin.RouterGroup) {
 // canReadBudget allows finance.budget.manage holders and, for project budgets, the holders of
 // finance.purchase.read on the project (checked on a purchase of the project).
 func (h *Handler) canReadBudget(ctx context.Context, b budget.Budget) error {
-	return either(func() error { return h.Authz.Check(ctx, access.BudgetManage, b.ARN(), b.Parents()...) }, func() error {
+	return either(func() error { return h.authz(ctx).Check(ctx, access.BudgetManage, b.ARN(), b.Parents()...) }, func() error {
 		if b.ProjectID == "" {
 			return errBudgetNotFound
 		}
-		return h.Authz.Check(ctx, access.PurchaseRead, access.ARN(access.TypePurchase, b.SiteID, b.ID), b.Parents()...)
+		return h.authz(ctx).Check(ctx, access.PurchaseRead, access.ARN(access.TypePurchase, b.SiteID, b.ID), b.Parents()...)
 	})
 }
 
@@ -76,7 +76,7 @@ func (h *Handler) budget(c *gin.Context, manage bool) (budget.Budget, bool) {
 		err = hidden(h.canReadBudget(ctx, b), errBudgetNotFound)
 	}
 	if err == nil && manage {
-		err = h.Authz.Check(ctx, access.BudgetManage, b.ARN(), b.Parents()...)
+		err = h.authz(ctx).Check(ctx, access.BudgetManage, b.ARN(), b.Parents()...)
 	}
 	if err != nil {
 		httpx.Fail(c, err)
@@ -112,5 +112,5 @@ func (h *Handler) listBudgets(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	page(c, items, p.Limit, func(b budget.Budget) string { return b.ID })
+	sendPage(h, c, items, p.Limit, func(b budget.Budget) string { return b.ID }, budgetCaps)
 }

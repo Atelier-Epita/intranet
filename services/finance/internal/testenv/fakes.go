@@ -67,6 +67,8 @@ type Authz struct {
 	grants map[string]map[string]authzclient.Scope
 	// Fail makes every call fail with a dependency error.
 	Fail bool
+	// Batches counts CheckMany calls.
+	Batches int
 }
 
 // NewAuthz returns a fake with no grants.
@@ -107,6 +109,21 @@ func (a *Authz) Check(ctx context.Context, perm string, target arn.ARN, parents 
 		return nil
 	}
 	return problem.Forbidden("permission denied")
+}
+
+// CheckMany implements api.Authorizer.
+func (a *Authz) CheckMany(ctx context.Context, items []authzclient.Item) ([]error, error) {
+	if a.Fail {
+		return nil, problem.Unavailable("authorization service unavailable")
+	}
+	a.mu.Lock()
+	a.Batches++
+	a.mu.Unlock()
+	out := make([]error, len(items))
+	for i, it := range items {
+		out[i] = a.Check(ctx, it.Permission, it.Target, it.Parents...)
+	}
+	return out, nil
 }
 
 // Lookup implements api.Authorizer.

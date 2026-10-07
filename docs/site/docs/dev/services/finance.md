@@ -168,6 +168,14 @@ site and project parents (project roles act on their project documents) or the c
 | Journal, FEC | `finance.export.run` (sensitive) on `atl:finance:<site>:journal/*` |
 | Settings | read: any authenticated user; write: `settings.organization.update` |
 
+**Capabilities.** Quote, invoice, purchase, expense and budget responses (documents and list items) carry
+`capabilities`, the actions the caller may perform now: quote `edit`, `delete`, `change_status`, `convert`; invoice
+`edit`, `delete`, `issue`, `archive`, `credit`, `record_payment`; purchase `edit`, `approve`, `refuse`, `order`,
+`receive`, `cancel`, `attach_invoice`, `record_payment`; expense `edit`, `delete`, `submit`, `approve`, `refuse`,
+`record_payment`; budget `edit`, `delete`. They combine the document state with the rules above, decided with one
+`CheckMany` per response (deduplicated, cached for the request together with the guards' checks); authz failures
+count as denied. The web gates action buttons on them and keeps permission-based gating for creation and lists.
+
 **Files delegate** (`FILES_DELEGATES` entry `finance=http://finance:8091`): expense receipts
 (`atl:finance:<site>:expense/<id>`: read requester or approver, write requester while draft or submitted, otherwise
 an approver) and purchase documents (`atl:finance:<site>:purchase/<id>`: read requester or `finance.purchase.read`,

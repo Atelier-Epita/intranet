@@ -53,35 +53,36 @@ type Line struct {
 
 // Purchase is a purchase request and its follow-up.
 type Purchase struct {
-	ID                  string       `bson:"_id" json:"id"`
-	Version             int64        `bson:"version" json:"version"`
-	SiteID              string       `bson:"site_id" json:"site_id"`
-	ProjectID           string       `bson:"project_id,omitempty" json:"project_id,omitempty"`
-	BudgetID            string       `bson:"budget_id,omitempty" json:"budget_id,omitempty"`
-	SupplierID          string       `bson:"supplier_id,omitempty" json:"supplier_id,omitempty"`
-	SupplierCode        string       `bson:"supplier_code,omitempty" json:"supplier_code,omitempty"`
-	Title               string       `bson:"title" json:"title"`
-	Justification       string       `bson:"justification,omitempty" json:"justification,omitempty"`
-	Account             string       `bson:"account,omitempty" json:"account,omitempty"`
-	Lines               []Line       `bson:"lines" json:"lines"`
-	Totals              money.Totals `bson:"totals" json:"totals"`
-	GrossCents          int64        `bson:"gross_cents" json:"-"`
-	Status              string       `bson:"status" json:"status"`
-	RequestedBy         string       `bson:"requested_by" json:"requested_by"`
-	ApprovedBy          string       `bson:"approved_by,omitempty" json:"approved_by,omitempty"`
-	DecisionComment     string       `bson:"decision_comment,omitempty" json:"decision_comment,omitempty"`
-	SupplierInvoiceFile string       `bson:"supplier_invoice_file_id,omitempty" json:"supplier_invoice_file_id,omitempty"`
-	SupplierInvoiceRef  string       `bson:"supplier_invoice_ref,omitempty" json:"supplier_invoice_ref,omitempty"`
-	SupplierInvoiceDate string       `bson:"supplier_invoice_date,omitempty" json:"supplier_invoice_date,omitempty"`
-	PaidCents           int64        `bson:"paid_cents" json:"paid_cents"`
-	Receipts            []Receipt    `bson:"receipts,omitempty" json:"receipts,omitempty"`
-	SearchTerms         []string     `bson:"search_terms" json:"-"`
-	CreatedAt           time.Time    `bson:"created_at" json:"created_at"`
-	UpdatedAt           time.Time    `bson:"updated_at" json:"updated_at"`
-	ApprovedAt          *time.Time   `bson:"approved_at,omitempty" json:"approved_at,omitempty"`
-	OrderedAt           *time.Time   `bson:"ordered_at,omitempty" json:"ordered_at,omitempty"`
-	ReceivedAt          *time.Time   `bson:"received_at,omitempty" json:"received_at,omitempty"`
-	DeletedAt           *time.Time   `bson:"deleted_at" json:"-"`
+	ID                  string              `bson:"_id" json:"id"`
+	Version             int64               `bson:"version" json:"version"`
+	SiteID              string              `bson:"site_id" json:"site_id"`
+	ProjectID           string              `bson:"project_id,omitempty" json:"project_id,omitempty"`
+	BudgetID            string              `bson:"budget_id,omitempty" json:"budget_id,omitempty"`
+	SupplierID          string              `bson:"supplier_id,omitempty" json:"supplier_id,omitempty"`
+	SupplierCode        string              `bson:"supplier_code,omitempty" json:"supplier_code,omitempty"`
+	Title               string              `bson:"title" json:"title"`
+	Justification       string              `bson:"justification,omitempty" json:"justification,omitempty"`
+	Account             string              `bson:"account,omitempty" json:"account,omitempty"`
+	Lines               []Line              `bson:"lines" json:"lines"`
+	Totals              money.Totals        `bson:"totals" json:"totals"`
+	GrossCents          int64               `bson:"gross_cents" json:"-"`
+	Status              string              `bson:"status" json:"status"`
+	RequestedBy         string              `bson:"requested_by" json:"requested_by"`
+	ApprovedBy          string              `bson:"approved_by,omitempty" json:"approved_by,omitempty"`
+	DecisionComment     string              `bson:"decision_comment,omitempty" json:"decision_comment,omitempty"`
+	SupplierInvoiceFile string              `bson:"supplier_invoice_file_id,omitempty" json:"supplier_invoice_file_id,omitempty"`
+	SupplierInvoiceRef  string              `bson:"supplier_invoice_ref,omitempty" json:"supplier_invoice_ref,omitempty"`
+	SupplierInvoiceDate string              `bson:"supplier_invoice_date,omitempty" json:"supplier_invoice_date,omitempty"`
+	PaidCents           int64               `bson:"paid_cents" json:"paid_cents"`
+	Receipts            []Receipt           `bson:"receipts,omitempty" json:"receipts,omitempty"`
+	SearchTerms         []string            `bson:"search_terms" json:"-"`
+	CreatedAt           time.Time           `bson:"created_at" json:"created_at"`
+	UpdatedAt           time.Time           `bson:"updated_at" json:"updated_at"`
+	ApprovedAt          *time.Time          `bson:"approved_at,omitempty" json:"approved_at,omitempty"`
+	OrderedAt           *time.Time          `bson:"ordered_at,omitempty" json:"ordered_at,omitempty"`
+	ReceivedAt          *time.Time          `bson:"received_at,omitempty" json:"received_at,omitempty"`
+	DeletedAt           *time.Time          `bson:"deleted_at" json:"-"`
+	Capabilities        access.Capabilities `bson:"-" json:"capabilities,omitempty"`
 }
 
 // ARN returns the identifier of p.

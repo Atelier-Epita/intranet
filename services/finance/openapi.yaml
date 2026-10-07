@@ -21,6 +21,11 @@ info:
     (EN 16931 CII XML embedded, PDF/A-3B, validated offline) is rendered deterministically and archived through the
     files service (owner `atl:finance:<site>:invoice/<id>`); failures are retried by a background job.
 
+    Capabilities: quote, invoice, purchase, expense and budget responses (single documents and list items)
+    carry `capabilities`, the actions the caller may perform now, computed per request from authz decisions
+    (one CheckMany per response, cached for the request) and the document state; authz failures count as
+    denied. Clients gate action buttons on them (creation stays gated on permissions).
+
     Access: documents linked to a project are visible to the project roles holding the matching
     project-scoped permissions (`finance.quote.*`, `finance.invoice.read/create/update/delete`,
     `finance.purchase.read/request`, `finance.payment.read`); issuing, approvals, recording payments, bank
@@ -849,6 +854,10 @@ components:
         - $ref: '#/components/schemas/QuoteInput'
         - type: object
           properties:
+            capabilities:
+              type: object
+              description: Actions the caller may perform now (authz decisions and document state, computed per request)
+              properties: {edit: {type: boolean}, delete: {type: boolean}, change_status: {type: boolean}, convert: {type: boolean}}
             id: {type: string}
             version: {type: integer}
             number: {type: string}
@@ -876,6 +885,10 @@ components:
         - $ref: '#/components/schemas/InvoiceInput'
         - type: object
           properties:
+            capabilities:
+              type: object
+              description: Actions the caller may perform now (authz decisions and document state, computed per request)
+              properties: {edit: {type: boolean}, delete: {type: boolean}, issue: {type: boolean}, archive: {type: boolean}, credit: {type: boolean}, record_payment: {type: boolean}}
             id: {type: string}
             version: {type: integer}
             kind: {type: string, enum: [facture, avoir]}
@@ -966,6 +979,10 @@ components:
         - $ref: '#/components/schemas/PurchaseInput'
         - type: object
           properties:
+            capabilities:
+              type: object
+              description: Actions the caller may perform now (authz decisions and document state, computed per request)
+              properties: {edit: {type: boolean}, approve: {type: boolean}, refuse: {type: boolean}, order: {type: boolean}, receive: {type: boolean}, cancel: {type: boolean}, attach_invoice: {type: boolean}, record_payment: {type: boolean}}
             id: {type: string}
             version: {type: integer}
             status: {$ref: '#/components/schemas/PurchaseStatus'}
@@ -996,6 +1013,10 @@ components:
         - $ref: '#/components/schemas/ExpenseInput'
         - type: object
           properties:
+            capabilities:
+              type: object
+              description: Actions the caller may perform now (authz decisions and document state, computed per request)
+              properties: {edit: {type: boolean}, delete: {type: boolean}, submit: {type: boolean}, approve: {type: boolean}, refuse: {type: boolean}, record_payment: {type: boolean}}
             id: {type: string}
             version: {type: integer}
             requester_id: {type: string}
@@ -1018,6 +1039,10 @@ components:
         - $ref: '#/components/schemas/BudgetInput'
         - type: object
           properties:
+            capabilities:
+              type: object
+              description: Actions the caller may perform now (authz decisions and document state, computed per request)
+              properties: {edit: {type: boolean}, delete: {type: boolean}}
             id: {type: string}
             version: {type: integer}
             consumption:

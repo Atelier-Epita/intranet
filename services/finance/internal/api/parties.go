@@ -23,7 +23,7 @@ func (h *Handler) registerParties(g *gin.RouterGroup, s *party.Service) {
 	perm := func(action string) string { return "finance." + s.Role + "." + action }
 	all := access.Collection(s.Role, arn.Wildcard)
 	allow := func(c *gin.Context, action string) bool {
-		if err := h.Authz.Check(c.Request.Context(), perm(action), all); err != nil {
+		if err := h.authz(c.Request.Context()).Check(c.Request.Context(), perm(action), all); err != nil {
 			httpx.Fail(c, err)
 			return false
 		}

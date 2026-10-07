@@ -19,7 +19,7 @@ func (h *Handler) registerExpenses(g *gin.RouterGroup) {
 	g.POST("", h.createExpense)
 	g.GET("/:id", func(c *gin.Context) {
 		if e, ok := h.expense(c, nil); ok {
-			c.JSON(http.StatusOK, e)
+			sendDoc(h, c, http.StatusOK, e, nil, expenseCaps)
 		}
 	})
 	g.PATCH("/:id", func(c *gin.Context) {
@@ -29,7 +29,7 @@ func (h *Handler) registerExpenses(g *gin.RouterGroup) {
 		}
 		if e, ok := h.expense(c, requester); ok {
 			e, err := h.Expenses.Update(c.Request.Context(), e, in)
-			respond(c, http.StatusOK, e, err)
+			sendDoc(h, c, http.StatusOK, e, err, expenseCaps)
 		}
 	})
 	g.DELETE("/:id", func(c *gin.Context) {
@@ -44,7 +44,7 @@ func (h *Handler) registerExpenses(g *gin.RouterGroup) {
 	g.POST("/:id/submit", func(c *gin.Context) {
 		if e, ok := h.expense(c, h.submitter); ok {
 			e, err := h.Expenses.Submit(c.Request.Context(), e)
-			respond(c, http.StatusOK, e, err)
+			sendDoc(h, c, http.StatusOK, e, err, expenseCaps)
 		}
 	})
 	decide := func(approve bool) gin.HandlerFunc {
@@ -57,7 +57,7 @@ func (h *Handler) registerExpenses(g *gin.RouterGroup) {
 			}
 			if e, ok := h.expense(c, h.expenseApprover); ok {
 				e, err := h.Expenses.Decide(c.Request.Context(), e, approve, d.Comment)
-				respond(c, http.StatusOK, e, err)
+				sendDoc(h, c, http.StatusOK, e, err, expenseCaps)
 			}
 		}
 	}
@@ -77,7 +77,7 @@ func (h *Handler) submitter(ctx context.Context, e expense.Expense) error {
 	if err := requester(ctx, e); err != nil {
 		return err
 	}
-	return h.Authz.Check(ctx, access.ExpenseSubmit, e.ARN(), e.Parents()...)
+	return h.authz(ctx).Check(ctx, access.ExpenseSubmit, e.ARN(), e.Parents()...)
 }
 
 // expenseApprover holds finance.expense.approve and is not the requester (no self-approval).
@@ -85,7 +85,7 @@ func (h *Handler) expenseApprover(ctx context.Context, e expense.Expense) error 
 	if e.RequesterID == uid(ctx) {
 		return problem.Forbidden("an expense claim cannot be approved by its requester").WithCode("self_approval")
 	}
-	return h.Authz.Check(ctx, access.ExpenseApprove, e.ARN(), e.Parents()...)
+	return h.authz(ctx).Check(ctx, access.ExpenseApprove, e.ARN(), e.Parents()...)
 }
 
 // expense loads the claim of the path for its requester or an approver, then applies check.
@@ -93,7 +93,7 @@ func (h *Handler) expense(c *gin.Context, check func(context.Context, expense.Ex
 	ctx := c.Request.Context()
 	e, err := h.Expenses.Load(ctx, c.Param("id"))
 	if err == nil && e.RequesterID != uid(ctx) {
-		err = hidden(h.Authz.Check(ctx, access.ExpenseApprove, e.ARN(), e.Parents()...), errExpenseNotFound)
+		err = hidden(h.authz(ctx).Check(ctx, access.ExpenseApprove, e.ARN(), e.Parents()...), errExpenseNotFound)
 	}
 	if err == nil && check != nil {
 		err = check(ctx, e)
@@ -126,7 +126,7 @@ func (h *Handler) listExpenses(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	page(c, items, p.Limit, func(e expense.Expense) string { return e.ID })
+	sendPage(h, c, items, p.Limit, func(e expense.Expense) string { return e.ID }, expenseCaps)
 }
 
 func (h *Handler) createExpense(c *gin.Context) {
@@ -137,10 +137,10 @@ func (h *Handler) createExpense(c *gin.Context) {
 	ctx := c.Request.Context()
 	e, err := h.Expenses.Prepare(ctx, in)
 	if err == nil {
-		err = h.Authz.Check(ctx, access.ExpenseSubmit, e.ARN(), e.Parents()...)
+		err = h.authz(ctx).Check(ctx, access.ExpenseSubmit, e.ARN(), e.Parents()...)
 	}
 	if err == nil {
 		e, err = h.Expenses.Create(ctx, e)
 	}
-	respond(c, http.StatusCreated, e, err)
+	sendDoc(h, c, http.StatusCreated, e, err, expenseCaps)
 }

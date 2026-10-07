@@ -41,7 +41,7 @@ func (h *Handler) journal(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	if err := h.Authz.Check(ctx, access.ExportRun, access.Collection(access.TypeJournal, site)); err != nil {
+	if err := h.authz(ctx).Check(ctx, access.ExportRun, access.Collection(access.TypeJournal, site)); err != nil {
 		httpx.Fail(c, err)
 		return
 	}
@@ -69,7 +69,7 @@ func (h *Handler) fec(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	target := access.Collection(access.TypeJournal, site)
-	if err := h.Authz.Check(ctx, access.ExportRun, target); err != nil {
+	if err := h.authz(ctx).Check(ctx, access.ExportRun, target); err != nil {
 		httpx.Fail(c, err)
 		return
 	}
