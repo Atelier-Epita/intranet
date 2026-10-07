@@ -101,7 +101,7 @@ paths:
       summary: Create members from a CSV file (members.member.create)
       description: |
         Multipart field `file` (max 1 MiB, 500 rows). UTF-8 (BOM allowed), `,` or `;` separator, header row
-        required, column order free, header names case-insensitive.
+        required, column order free, header names case-insensitive, unknown columns rejected.
 
         | column | required | format |
         |---|---|---|
