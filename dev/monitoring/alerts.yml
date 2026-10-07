@@ -1,0 +1,17 @@
+groups:
+  - name: services
+    rules:
+      - alert: ServiceDown
+        expr: up{job=~"services|vision"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.instance }} is down"
+      - alert: HighServerErrorRate
+        expr: >
+          sum by (job, instance) (rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+          / sum by (job, instance) (rate(http_server_request_duration_seconds_count[5m])) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} returns more than 5% server errors"

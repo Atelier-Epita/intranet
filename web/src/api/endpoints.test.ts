@@ -39,6 +39,15 @@ describe('endpoints', () => {
     });
   });
 
+  it('login uses the browser-facing API URL', () => {
+    vi.stubEnv('VITE_API_URL', 'http://vm.example:8080/');
+    vi.stubEnv('API_INTERNAL_URL', 'http://gateway:8080');
+    expect(loginUrl('/app/membres')).toBe(
+      'http://vm.example:8080/v1/auth/login?redirect=%2Fapp%2Fmembres',
+    );
+    vi.unstubAllEnvs();
+  });
+
   it('auth endpoints', async () => {
     expect(loginUrl()).toBe('http://localhost:8080/v1/auth/login?redirect=%2Fapp');
     await getAuthConfig();

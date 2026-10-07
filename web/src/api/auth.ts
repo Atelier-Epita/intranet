@@ -1,9 +1,17 @@
-import { buildUrl, request } from './client';
+import { request } from './client';
+import { publicApiUrl } from './config';
 import type { AuthConfig, Me } from './types';
+
+/** Browser-facing gateway URL (never the internal SSR one) for top-level navigations. */
+function navigationUrl(path: string, redirect: string): string {
+  const url = new URL(publicApiUrl() + path);
+  url.searchParams.set('redirect', redirect);
+  return url.toString();
+}
 
 /** URL starting the OIDC (Keycloak) login flow; the browser navigates to it. */
 export function loginUrl(redirect = '/app'): string {
-  return buildUrl('/v1/auth/login', { redirect });
+  return navigationUrl('/v1/auth/login', redirect);
 }
 
 export function getAuthConfig(signal?: AbortSignal): Promise<AuthConfig> {
@@ -24,5 +32,5 @@ export function getMe(signal?: AbortSignal): Promise<Me> {
 
 /** URL of the passkey step-up flow; the gateway redirects back to `redirect` afterwards. */
 export function stepUpUrl(redirect: string): string {
-  return buildUrl('/v1/auth/step-up', { redirect });
+  return navigationUrl('/v1/auth/step-up', redirect);
 }

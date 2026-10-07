@@ -1,0 +1,10 @@
+# Local development only. Production routes alerts to the notifications service and the
+# alert mailing list (ALERT_EMAIL, see docs/specs/features.md "Notifications").
+route:
+  receiver: notifications
+  group_by: [alertname, instance]
+receivers:
+  - name: notifications
+    webhook_configs:
+      - url: http://notifications:8089/internal/v1/alerts
+        send_resolved: true

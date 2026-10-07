@@ -1,0 +1,25 @@
+# Local development only.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+alerting:
+  alertmanagers:
+    - static_configs: [{targets: ["alertmanager:9093"]}]
+rule_files: [/etc/prometheus/alerts.yml]
+scrape_configs:
+  - job_name: services
+    static_configs:
+      - targets:
+          - gateway:9090
+          - authz:9090
+          - members:9090
+          - audit:9090
+          - files:9090
+          - inventory:9090
+          - events:9090
+          - borrowing:9090
+          - projects:9090
+  - job_name: vision
+    static_configs: [{targets: ["vision:8090"]}]
+  - job_name: alloy
+    static_configs: [{targets: ["alloy:12345"]}]
