@@ -1,6 +1,12 @@
 /** Permission names used by the frontend (mirror of `pkg/catalog/permissions.go`). */
 export const Permissions = {
   eventsRead: 'events.event.read',
+  eventsCreate: 'events.event.create',
+  eventsUpdate: 'events.event.update',
+  eventsDelete: 'events.event.delete',
+  eventsReadPrivate: 'events.event.read_private',
+  eventsManageAll: 'events.event.manage_all',
+  calendarManage: 'events.calendar.manage',
   projectsRead: 'projects.project.read',
   inventoryRead: 'inventory.item.read',
   inventoryCreate: 'inventory.item.create',

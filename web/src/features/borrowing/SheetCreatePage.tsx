@@ -6,6 +6,7 @@ import { createSheet } from '../../api/borrowing';
 import { getItem } from '../../api/inventory';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { clearBorrowingContext, setBorrowingContext } from '../../lib/borrowingContext';
+import { useSites } from '../members/queries';
 import { BorrowerStep } from './BorrowerStep';
 import { clearDraft, type Step, useDraft } from './draftStore';
 import { ItemPicker } from './ItemPicker';
@@ -47,11 +48,14 @@ export function SheetCreatePage({ added, onAdded }: { added?: string; onAdded?: 
   );
 
   const sites = [...new Set(draft.items.map((i) => i.site_id).filter(Boolean))] as string[];
+  const allSites = useSites();
+  // Without items yet (photos detected later on the draft), the site is chosen explicitly.
+  const site = sites[0] ?? draft.site ?? '';
   const create = useMutation({
     mutationFn: () => {
       const { borrower } = draft;
       return createSheet({
-        site_id: sites[0] ?? '',
+        site_id: site,
         project_id: draft.project.trim() || undefined,
         borrower: {
           kind: borrower?.kind ?? 'member',
@@ -77,7 +81,7 @@ export function SheetCreatePage({ added, onAdded }: { added?: string; onAdded?: 
   const dueInvalid = !dueIso || new Date(dueIso).getTime() <= Date.now();
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!dueInvalid && sites.length === 1 && draft.borrower) create.mutate();
+    if (!dueInvalid && site && sites.length <= 1 && draft.borrower) create.mutate();
   }
 
   return (
@@ -115,11 +119,30 @@ export function SheetCreatePage({ added, onAdded }: { added?: string; onAdded?: 
             onChange={(items) => setDraft((d) => ({ ...d, items }))}
           />
           <p className="muted hint">{t('borrowing.create.photoLater')}</p>
+          {draft.items.length === 0 && (
+            <div className="field">
+              <label htmlFor={`${id}-site`}>{t('borrowing.create.site')}</label>
+              <select
+                id={`${id}-site`}
+                className="input"
+                value={draft.site ?? ''}
+                onChange={(e) => setDraft((d) => ({ ...d, site: e.target.value || undefined }))}
+              >
+                <option value="">{t('borrowing.create.chooseSite')}</option>
+                {allSites.data?.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              <span className="muted hint">{t('borrowing.create.noItemsHint')}</span>
+            </div>
+          )}
           {sites.length > 1 && <p className="alert">{t('borrowing.create.multiSite')}</p>}
           <button
             type="button"
             className="button button-primary"
-            disabled={draft.items.length === 0 || sites.length > 1}
+            disabled={!site || sites.length > 1}
             onClick={() => go('due')}
           >
             {t('borrowing.create.next')}
@@ -128,9 +151,7 @@ export function SheetCreatePage({ added, onAdded }: { added?: string; onAdded?: 
       )}
       {draft.step === 'due' && (
         <form noValidate onSubmit={onSubmit}>
-          <p>
-            {t('borrowing.create.summary', { count: draft.items.length, site: sites[0] ?? '' })}
-          </p>
+          <p>{t('borrowing.create.summary', { count: draft.items.length, site })}</p>
           <div className="field">
             <label htmlFor={`${id}-due`}>{t('borrowing.fields.due')}</label>
             <input

@@ -7,10 +7,17 @@ import { uploadFile } from '../../api/files';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { SignaturePad } from '../../components/SignaturePad';
 import { clearBorrowingContext } from '../../lib/borrowingContext';
+import { serverFieldErrors } from '../../lib/forms';
 import { borrowingKeys } from './queries';
 
+export interface SignSubmitProps {
+  sheet: Sheet;
+  /** Called when the API refuses the submission because the sheet has no item. */
+  onItemsRequired?: () => void;
+}
+
 /** Borrower signature (stored as an SVG file of the sheet) and submission for approval. */
-export function SignSubmit({ sheet }: { sheet: Sheet }) {
+export function SignSubmit({ sheet, onItemsRequired }: SignSubmitProps) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const id = useId();
@@ -29,7 +36,11 @@ export function SignSubmit({ sheet }: { sheet: Sheet }) {
       client.setQueryData(borrowingKeys.sheet(sheet.id), next);
       void client.invalidateQueries({ queryKey: borrowingKeys.lists() });
     },
+    onError: (err) => {
+      if (serverFieldErrors(err).item_ids) onItemsRequired?.();
+    },
   });
+  const itemsError = mutation.isError && Boolean(serverFieldErrors(mutation.error).item_ids);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -53,7 +64,12 @@ export function SignSubmit({ sheet }: { sheet: Sheet }) {
         />
       </div>
       <SignaturePad signerName={signer} onChange={setSignature} />
-      {mutation.isError && <ProblemAlert error={mutation.error} />}
+      {itemsError && (
+        <p className="field-error" role="alert">
+          {t('borrowing.draft.itemsRequired')}
+        </p>
+      )}
+      {mutation.isError && !itemsError && <ProblemAlert error={mutation.error} />}
       <button
         type="submit"
         className="button button-primary"

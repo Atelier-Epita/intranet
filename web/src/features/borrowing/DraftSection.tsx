@@ -27,6 +27,7 @@ export function DraftSection({ sheet, added, onAdded }: DraftSectionProps) {
   const patch = useSheetPatch(sheet);
   const flow = useCheckoutFlow(sheet);
   const [addError, setAddError] = useState<unknown>(null);
+  const [itemsMissing, setItemsMissing] = useState(false);
   const cancel = useMutation({
     mutationFn: () => cancelSheet(sheet.id),
     onSuccess: (next) => {
@@ -60,8 +61,10 @@ export function DraftSection({ sheet, added, onAdded }: DraftSectionProps) {
     site_id: sheet.site_id,
   }));
   const setItems = (next: PickedItem[]) => {
-    if (next.length > 0) patch.mutate(() => ({ item_ids: next.map((i) => i.id) }));
+    setItemsMissing(false);
+    patch.mutate(() => ({ item_ids: next.map((i) => i.id) }));
   };
+  const missing = itemsMissing && items.length === 0;
 
   return (
     <>
@@ -74,13 +77,20 @@ export function DraftSection({ sheet, added, onAdded }: DraftSectionProps) {
           onPhoto={flow.capture}
           disabled={patch.isPending}
         />
-        {items.length === 1 && <p className="muted hint">{t('borrowing.draft.lastItem')}</p>}
+        {items.length === 0 && (
+          <p
+            className={missing ? 'field-error' : 'muted hint'}
+            role={missing ? 'alert' : undefined}
+          >
+            {t('borrowing.draft.itemsRequired')}
+          </p>
+        )}
         {addError ? <ProblemAlert error={addError} /> : null}
         {patch.isError && <ProblemAlert error={patch.error} />}
       </section>
       <DueForm sheet={sheet} />
       <CheckoutPhotos sheet={sheet} flow={flow} />
-      <SignSubmit sheet={sheet} />
+      <SignSubmit sheet={sheet} onItemsRequired={() => setItemsMissing(true)} />
       <div className="section">
         <ConfirmAction
           danger

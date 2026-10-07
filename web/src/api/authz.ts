@@ -42,6 +42,14 @@ export function listRoles(page: PageParams = {}, signal?: Signal) {
   });
 }
 
+/** Roles of a project, through the global roles list (authz.role.read). */
+export function listProjectScopeRoles(projectId: string, page: PageParams = {}, signal?: Signal) {
+  return request<Page<Role>>(`${BASE}/roles`, {
+    query: { scope: 'project', project_id: projectId, ...pageQuery(page) },
+    signal,
+  });
+}
+
 export function getRole(id: string, signal?: Signal): Promise<Role> {
   return request(`${BASE}/roles/${enc(id)}`, { signal });
 }

@@ -1,18 +1,18 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { listIssues, reportIssue, setIssueStatus } from '../../api/inventoryOps';
+import { listIssues, setIssueStatus } from '../../api/inventoryOps';
 import type { Issue, Item } from '../../api/inventoryTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { Pagination } from '../../components/Pagination';
 import { PhotoGallery } from '../../components/PhotoGallery';
-import { PhotoUpload } from '../../components/PhotoUpload';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
 import { useCursorPagination } from '../../lib/useCursorPagination';
-import { inventoryKeys, itemArn, itemParents } from './queries';
+import { IssueReportForm } from './IssueReportForm';
+import { inventoryKeys } from './queries';
 
 /** Issues of an item: report (with photos) and handling (any member with the permission). */
 export function IssuesTab({ item }: { item: Item }) {
@@ -26,7 +26,7 @@ export function IssuesTab({ item }: { item: Item }) {
   });
   return (
     <>
-      {can(Permissions.issueReport) && !item.deleted_at && <ReportForm item={item} />}
+      {can(Permissions.issueReport) && !item.deleted_at && <IssueReportForm item={item} />}
       <h2>{t('inventory.issues.title')}</h2>
       <QueryState query={query}>
         {(page) =>
@@ -112,78 +112,5 @@ function IssueRow({ issue, handle }: { issue: Issue; handle: boolean }) {
       )}
       {mutation.isError && <ProblemAlert error={mutation.error} />}
     </li>
-  );
-}
-
-function ReportForm({ item }: { item: Item }) {
-  const { t } = useTranslation();
-  const client = useQueryClient();
-  const id = useId();
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [photos, setPhotos] = useState<string[]>([]);
-  const mutation = useMutation({
-    mutationFn: () =>
-      reportIssue({
-        item_id: item.id,
-        title: title.trim(),
-        description: description || undefined,
-        photos,
-      }),
-    onSuccess: () => {
-      setTitle('');
-      setDescription('');
-      setPhotos([]);
-      return client.invalidateQueries({ queryKey: inventoryKeys.sub(item.id, 'issues') });
-    },
-  });
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (title.trim()) mutation.mutate();
-  }
-  return (
-    <details className="filters-more">
-      <summary>{t('inventory.issues.report')}</summary>
-      <form onSubmit={onSubmit} aria-label={t('inventory.issues.report')}>
-        <div className="field">
-          <label htmlFor={`${id}-title`}>{t('inventory.issues.issueTitle')}</label>
-          <input
-            id={`${id}-title`}
-            className="input"
-            required
-            maxLength={200}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor={`${id}-desc`}>{t('inventory.fields.description')}</label>
-          <textarea
-            id={`${id}-desc`}
-            className="input"
-            maxLength={4000}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-        </div>
-        <PhotoGallery
-          fileIds={photos}
-          alt={t('inventory.issues.photoAlt')}
-          onRemove={(f) => setPhotos(photos.filter((p) => p !== f))}
-        />
-        <PhotoUpload
-          label={t('inventory.issues.addPhoto')}
-          owner={itemArn(item)}
-          parents={itemParents(item)}
-          purpose="issue"
-          disabled={photos.length >= 20}
-          onUploaded={(file) => setPhotos((list) => [...list, file.id])}
-        />
-        <button type="submit" className="button button-primary" disabled={mutation.isPending}>
-          {t('inventory.issues.submit')}
-        </button>
-        {mutation.isError && <ProblemAlert error={mutation.error} />}
-      </form>
-    </details>
   );
 }

@@ -62,7 +62,12 @@ export function HomePage({ today, days, events, error }: HomePageProps) {
         {error ? (
           <p className="alert">{t('events.loadError')}</p>
         ) : (
-          <EventList events={events} days={days} today={today} />
+          <EventList
+            events={events}
+            days={days}
+            today={today}
+            siteName={(id) => settings?.sites.find((site) => site.id === id)?.name}
+          />
         )}
         <p className={styles.more}>
           <Link to="/evenements">

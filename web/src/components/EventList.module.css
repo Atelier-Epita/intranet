@@ -58,3 +58,17 @@
 .badge {
   font-size: var(--font-size-sm);
 }
+
+.list {
+  grid-template-columns: 1fr;
+}
+
+.busy {
+  border-left-style: dashed;
+  color: var(--color-text-muted);
+}
+
+.busy .title {
+  font-weight: 400;
+  font-style: italic;
+}

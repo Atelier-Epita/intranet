@@ -17,3 +17,10 @@ export function apiBaseUrl(): string {
     DEFAULT_API_URL;
   return trimSlash(url);
 }
+
+/** Browser-facing API base URL (never the internal SSR one), e.g. for links shown to users. */
+export function publicApiUrl(): string {
+  const env = typeof process === 'undefined' ? undefined : process.env;
+  const server = typeof window === 'undefined' ? env?.VITE_API_URL : undefined;
+  return trimSlash(server || import.meta.env.VITE_API_URL || DEFAULT_API_URL);
+}

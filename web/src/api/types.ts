@@ -51,6 +51,8 @@ export interface PublicEvent {
   site_id: string;
   location: string;
   external_guests_allowed: boolean;
+  /** Private event shown as reserved: title "Réservé", empty description. */
+  busy?: boolean;
 }
 
 export interface AuthConfig {
