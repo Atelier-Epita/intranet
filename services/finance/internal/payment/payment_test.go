@@ -6,6 +6,7 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
@@ -61,8 +62,11 @@ func TestSumUpGroupedPayout(t *testing.T) {
 	if got, err := e.Payments.Load(ctx, p.ID); err != nil || got.FeesCents != 90 {
 		t.Fatalf("load %v", err)
 	}
-	if l, _ := e.Payments.List(ctx, []string{"paris"}, a.ID, "", 10); len(l) != 1 {
+	if l, _ := e.Payments.List(ctx, payment.Filter{Scope: authzclient.Scope{Sites: []string{"paris"}}, Site: "paris", Document: a.ID}, "", 10); len(l) != 1 || l[0].ProjectID != "" {
 		t.Fatal("list by document")
+	}
+	if l, _ := e.Payments.List(ctx, payment.Filter{Scope: authzclient.Scope{Projects: []string{a.ID}}}, "", 10); len(l) != 0 {
+		t.Fatal("project scope leaks site payments")
 	}
 	if _, err := e.Payments.Load(ctx, "nope"); code(err) != "payment_not_found" {
 		t.Fatal("missing payment")

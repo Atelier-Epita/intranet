@@ -19,7 +19,8 @@ passkey.
 - Les **trésoriers** (permissions globales du site) voient et gèrent tout : clients, factures, paiements, comptes,
   budgets, journal comptable.
 - Les **membres d'un projet** ne voient que les devis, factures et demandes d'achat de leur projet (permissions
-  de projet du rôle Responsable ou Participant). Ils peuvent préparer des brouillons et demander des achats, mais
+  de projet du rôle Responsable ou Participant), ainsi que les paiements qui ne règlent que des documents de
+  leur projet (`finance.payment.read`, rôle Responsable). Ils peuvent préparer des brouillons et demander des achats, mais
   l'émission et l'approbation restent réservées aux trésoriers.
 - Chacun voit ses propres demandes d'achat et notes de frais.
 
@@ -83,11 +84,14 @@ Une facture émise **ne peut plus être modifiée ni supprimée** (conservation 
 Le total des avoirs ne peut pas dépasser la facture. Une fois émis, l'avoir réduit le reste à payer de la facture.
 
 Le PDF d'une facture émise (*getInvoicePDF*) est identique au fichier archivé ; celui d'un brouillon est un
-aperçu marqué « BROUILLON ». Les données Factur-X seules sont disponibles en XML (*getInvoiceFacturX*). La
-conformité PDF/A-3 complète n'est pas garantie : faites valider un exemple avant de transmettre des factures à
-une plateforme de facturation électronique (prévue plus tard).
+aperçu marqué « BROUILLON ». Les données Factur-X seules sont disponibles en XML (*getInvoiceFacturX*). Les
+factures générées sont validées hors ligne (PDF/A-3B et Factur-X EN 16931, avec les règles françaises) sur des
+exemples représentatifs ; la transmission à une plateforme de facturation électronique est prévue plus tard.
 
 ## Paiements et rapprochement bancaire
+
+Enregistrer un paiement demande `finance.payment.record` ; consulter et rapprocher les transactions bancaires
+demande `finance.payment.confirm` (permissions sensibles du rôle Trésorier).
 
 - **Saisie manuelle** (*recordPayment*) : date, moyen (virement, chèque, espèces, carte, SumUp…), montant et
   répartition sur une ou plusieurs factures. Un paiement entrant ne peut pas dépasser le reste à payer.

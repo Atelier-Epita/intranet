@@ -13,9 +13,11 @@ gateway route `/v1/finance`. No web screens yet.
 rules, payments (manual, bank transaction matches, SumUp payouts), purchase requests linked to inventory and projects,
 expense claims, budgets and the double-entry journal with its FEC export. The association is **subject to VAT**.
 
-**Limits**: bank accounts and transactions are owned by bank-sync (not implemented yet; finance only consumes
+**Limits**: bank accounts and transactions are owned by [bank-sync](./bank-sync.md) (finance only consumes
 `bank.transaction.v1`). No payment initiation. The e-invoicing platform (PA) adapter is a no-op. Payments are
-immutable (no cancellation endpoint yet: record a reversing document).
+immutable (no cancellation endpoint yet: record a reversing document). Factur-X output is validated offline only
+(PDF/A-3B and EN 16931, see [PDF and Factur-X](#pdf-and-factur-x)); B2C invoices keep one French Schematron warning
+and the PDF is untagged (PDF/A-3B, not 3A/3U).
 
 ## Money and VAT
 
@@ -85,15 +87,31 @@ breakdown and totals are printed from the snapshots; credit notes reference the 
 - PDF rendered in pure Go with `github.com/go-pdf/fpdf` (MIT) and embedded **DejaVu Sans** fonts (Bitstream Vera
   licence, `internal/pdf/fonts/LICENSE`): A4, seller and buyer blocks, lines table with page breaks, VAT breakdown,
   totals, mentions, page footer. Rendering is deterministic (dates come from the document), so
-  `GET …/pdf` of an issued invoice returns the same bytes as the archived file (`X-Content-SHA256`).
-- **Factur-X**: CII XML, EN 16931 profile (`urn:cen.eu:en16931:2017`), embedded through an incremental update of the
-  fpdf output: `factur-x.xml` embedded file (`/AFRelationship /Data`, `/Subtype /text#2Fxml`, MD5 checksum), catalog
-  `/AF`, XMP metadata declaring PDF/A-3B and the Factur-X extension schema, an sRGB output intent (minimal ICC v2
-  profile generated in code), rewritten Info dictionary and a trailer `/ID`.
-- **Not guaranteed**: PDF/A-3 conformance. fpdf writes a PDF 1.3 header without the binary marker comment, the file
-  is untagged (no structure tree), the ICC profile approximates sRGB with a 2.2 gamma, and neither the PDF (veraPDF)
-  nor the XML (official XSD/Schematron) are validated at runtime. Validate samples before relying on them for
-  e-invoicing (`FACTURX_DUMP=<dir> go test ./internal/facturx/` writes `sample.pdf` / `sample.xml`).
+  `GET …/pdf` of an issued invoice returns the same bytes as the archived file (`X-Content-SHA256`) as long as the
+  renderer is unchanged (invoices archived before a renderer change re-render differently; the archive is the
+  reference).
+- **Factur-X**: CII XML, EN 16931 profile (`urn:cen.eu:en16931:2017`), embedded in the fpdf output. The fpdf header
+  is rewritten as `%PDF-1.7` followed by the binary marker comment (xref offsets shifted), then an incremental update
+  adds the `factur-x.xml` embedded file (`/AFRelationship /Data`, `/Subtype /text#2Fxml`, size, date and MD5
+  checksum), the catalog `/AF`, XMP metadata declaring PDF/A-3B and the Factur-X extension schema (synchronised with
+  the rewritten Info dictionary), an sRGB output intent (the CC0 `sRGB-v2-magic` ICC profile from
+  [Compact-ICC-Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles), `internal/facturx/icc/LICENSE`) and a
+  trailer `/ID`. Fonts are embedded (subsets) by fpdf.
+- CII details: the delivery date (BT-72) is the service date, or the issue date when none is given; party electronic
+  addresses (BT-34/BT-49) are the SIREN (EAS `0225`) for French organisations, otherwise the first e-mail (`EM`).
+  Invoices and credit notes carry the payment mentions as notes (`AAB` no early payment discount, `PMD` late
+  penalties, `PMT` recovery fee for professionals).
+- **Validation status** (veraPDF 1.30.3, Mustang CLI 2.26.0: PDF/A, CII XSD, EN 16931 and French "Flux 2"
+  Schematron): standard invoice, credit note, multi-rate VAT (20/10/5.5/2.1/0 % with a discount), B2C individual and
+  EU B2B (German buyer) all pass with no error. Only warning left: `BR-FR-05_BT-22_PMT` on the B2C sample (the 40 €
+  recovery fee does not apply to consumers). Nothing is validated at runtime.
+- **Rerun** (Docker required, no compose stack): `make validate-facturx`, i.e.
+  `go test -tags validation -run TestFacturXValidation -v ./internal/invoice/` in `services/finance`. It issues the
+  samples through the service (MongoDB testcontainer), then runs `verapdf/cli:v1.30.3` and the Mustang jar on
+  `eclipse-temurin:21-jre` in throw-away containers without network. The jar is downloaded once into the user cache
+  (SHA-256 checked) unless `MUSTANG_JAR` points at it; `FACTURX_OUT=<dir>` keeps the generated PDF and XML files,
+  `FACTURX_STRICT=1` fails on unexpected warnings, `VERAPDF_IMAGE` / `JAVA_IMAGE` override the images. The plain
+  `go test ./...` never needs these tools.
 - Archiving: after issuance the PDF is uploaded to [files](./files.md) with the finance service identity (owner
   `atl:finance:<site>:invoice/<id>`, purpose `invoice`, site and project parents), then handed to the PA adapter
   (no-op: `platform_state = not_configured`). Failures leave `pdf.state = pending`; the `finance-archive` lease job
@@ -140,7 +158,8 @@ site and project parents (project roles act on their project documents) or the c
 | Read quotes / invoices | `finance.quote.read` / `finance.invoice.read` on the document (project scoped); otherwise 404; lists use the Lookup scope |
 | Create, edit, delete drafts, convert | `finance.quote.create/update/delete`, `finance.invoice.create/update/delete` (+ `finance.invoice.create` to convert) |
 | Issue, archive | `finance.invoice.issue` (sensitive) |
-| Payments, bank transactions | read `finance.invoice.read`, write `finance.invoice.issue` on `atl:finance:<site>:invoice/*` |
+| Payments | read `finance.payment.read` on the payment (project scoped: a payment whose settled documents all belong to one project carries its `project_id`; lists use the Lookup scope); record `finance.payment.record` (sensitive) on `atl:finance:<site>:payment/*` |
+| Bank transactions | list, read, confirm, ignore `finance.payment.confirm` (sensitive) on `atl:finance:<site>:payment/*` |
 | Purchases | request `finance.purchase.request`; read requester or `finance.purchase.read`; approve, refuse, supplier invoice `finance.purchase.approve` (sensitive); edit, order, receive, cancel requester or approver |
 | Expense claims | create and submit `finance.expense.submit` (requester only edits); read requester or `finance.expense.approve`; approve / refuse `finance.expense.approve` (sensitive), never the requester |
 | Budgets | `finance.budget.manage` (sensitive); project budgets readable with `finance.purchase.read` on the project |

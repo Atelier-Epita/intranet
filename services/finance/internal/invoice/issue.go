@@ -210,17 +210,17 @@ func (s *Service) credit(ctx context.Context, cn Invoice) (store.Effects, error)
 }
 
 // mentions returns the mandatory French mentions of an issued document.
-func mentions(inv Invoice, cfg settings.Settings, terms int) []Mention {
-	out := []Mention{}
+func mentions(inv Invoice, cfg settings.Settings, termDays int) []Mention {
+	// Credit notes carry the payment mentions too (French e-invoicing rule BR-FR-05).
+	terms := "Pas d'escompte pour paiement anticipé."
 	if inv.Kind == KindInvoice {
-		out = append(out,
-			Mention{"AAB", fmt.Sprintf("Paiement à %d jours (échéance le %s). Pas d'escompte pour paiement anticipé.",
-				terms, frDate(inv.DueDate))},
-			Mention{"PMD", "Pénalités de retard exigibles en cas de paiement tardif : " + cfg.LatePenalty + "."})
-		if inv.Buyer != nil && inv.Buyer.Professional {
-			out = append(out, Mention{"PMT", "Indemnité forfaitaire pour frais de recouvrement en cas de retard de paiement : " +
-				"40 € (articles L441-10 et D441-5 du Code de commerce)."})
-		}
+		terms = fmt.Sprintf("Paiement à %d jours (échéance le %s). %s", termDays, frDate(inv.DueDate), terms)
+	}
+	out := []Mention{{"AAB", terms},
+		{"PMD", "Pénalités de retard exigibles en cas de paiement tardif : " + cfg.LatePenalty + "."}}
+	if inv.Buyer != nil && inv.Buyer.Professional {
+		out = append(out, Mention{"PMT", "Indemnité forfaitaire pour frais de recouvrement en cas de retard de paiement : " +
+			"40 € (articles L441-10 et D441-5 du Code de commerce)."})
 	}
 	nature := map[string]string{"biens": "livraison de biens", "services": "prestation de services", "mixte": "opération mixte (biens et services)"}
 	out = append(out, Mention{"ABL", "Nature de l'opération : " + nature[inv.OperationCategory] + "."})

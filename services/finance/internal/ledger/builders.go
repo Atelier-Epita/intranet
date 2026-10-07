@@ -95,6 +95,8 @@ type Settlement struct {
 	Aux         Aux
 	Label       string
 	AmountCents int64
+	// Project is the project of the settled document (payment read scoping); not posted.
+	Project string
 }
 
 // Bank is the bank journal entry of a payment. For an incoming payment the bank is debited with

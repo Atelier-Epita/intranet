@@ -107,18 +107,67 @@ func TestEmbed(t *testing.T) {
 	if !bytes.Equal(got, x) {
 		t.Fatal("embedded XML differs")
 	}
-	// Every xref entry of the update points at its object.
-	last := strings.LastIndex(s, "xref\n")
-	for _, sub := range regexp.MustCompile(`(\d+) (\d+)\n((?:\d{10} 00000 n \n)+)`).FindAllStringSubmatch(s[last:], -1) {
-		first, _ := strconv.Atoi(sub[1])
-		for k, e := range strings.Split(strings.TrimSpace(sub[3]), "\n") {
-			off, _ := strconv.Atoi(e[:10])
-			if !strings.HasPrefix(s[off:], strconv.Itoa(first+k)+" 0 obj") {
-				t.Fatalf("xref entry %d wrong", first+k)
+	if !strings.HasPrefix(s, facturx.Header) || strings.Count(s, "%%EOF") != 2 {
+		t.Fatal("missing PDF/A header or revisions")
+	}
+	// Every xref entry of both revisions points at its object.
+	for _, at := range regexp.MustCompile(`(?m)^xref\n`).FindAllStringIndex(s, -1) {
+		for _, sub := range regexp.MustCompile(`(\d+) (\d+)\n((?:\d{10} \d{5} [nf] \n)+)`).FindAllStringSubmatch(s[at[0]:], -1)[:1] {
+			first, _ := strconv.Atoi(sub[1])
+			for k, e := range strings.Split(strings.TrimSpace(sub[3]), "\n") {
+				off, _ := strconv.Atoi(e[:10])
+				if e[17] == 'n' && !strings.HasPrefix(s[off:], strconv.Itoa(first+k)+" 0 obj") {
+					t.Fatalf("xref entry %d wrong", first+k)
+				}
 			}
 		}
 	}
+	for _, m := range regexp.MustCompile(`startxref\n(\d+)\n`).FindAllStringSubmatch(s, -1) {
+		if off, _ := strconv.Atoi(m[1]); !strings.HasPrefix(s[off:], "xref\n") {
+			t.Fatalf("startxref %d wrong", off)
+		}
+	}
 	_ = objRe
+}
+
+func TestEmbedRejectsUnexpectedStructure(t *testing.T) {
+	base, err := pdf.Render(doc.Sample())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(base)
+	xref := strings.LastIndex(s, "\nxref\n") + 1
+	entry := xref + strings.Index(s[xref:], " 00000 n ") - 10
+	for name, b := range map[string]string{
+		"no header":     strings.Replace(s, "%PDF-1.", "%XYZ-1.", 1),
+		"no xref":       s[:xref] + "XREF" + s[xref+4:],
+		"short xref":    s[:xref] + "xref\n0 99999\n",
+		"bad entry":     s[:entry] + "00000000x0" + s[entry+10:],
+		"no startxref":  strings.Replace(s, "startxref", "startxrex", 1),
+		"no root entry": strings.Replace(s, "/Root ", "/Rooo ", 1),
+	} {
+		if _, err := facturx.Embed([]byte(b), nil, facturx.Meta{}); !errors.Is(err, facturx.ErrUnsupported) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestEndpointsAndDelivery(t *testing.T) {
+	d := doc.Sample()
+	d.Seller.Email, d.Buyer.SIRET, d.Buyer.Email, d.Buyer.Country = "", "", "achats@example.org", "DE"
+	d.ServiceDate = ""
+	s := string(facturx.XML(d))
+	for _, want := range []string{`<ram:URIID schemeID="0225">123456789</ram:URIID>`, `<ram:URIID schemeID="EM">achats@example.org</ram:URIID>`,
+		`<ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime><udt:DateTimeString format="102">20261007</udt:DateTimeString>`} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	d.Buyer.Email, d.ServiceDate = "", "01/10/2026"
+	s = string(facturx.XML(d))
+	if strings.Count(s, "<ram:URIUniversalCommunication>") != 1 || !strings.Contains(s, `format="102">20261001<`) {
+		t.Error("buyer without address or service date")
+	}
 }
 
 func TestEmbedRejectsGarbage(t *testing.T) {

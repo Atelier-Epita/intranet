@@ -18,14 +18,17 @@ info:
     notes `A-…` — freezes the seller (authz organisation settings + finance settings) and buyer identities,
     computes the due date and the mandatory mentions, and posts the sales journal entry. Issued invoices are
     immutable and never deleted (10-year archive): corrections are credit notes. The Factur-X PDF
-    (EN 16931 CII XML embedded, PDF/A-3 best effort) is rendered deterministically and archived through the
+    (EN 16931 CII XML embedded, PDF/A-3B, validated offline) is rendered deterministically and archived through the
     files service (owner `atl:finance:<site>:invoice/<id>`); failures are retried by a background job.
 
     Access: documents linked to a project are visible to the project roles holding the matching
     project-scoped permissions (`finance.quote.*`, `finance.invoice.read/create/update/delete`,
-    `finance.purchase.read/request`); issuing, approvals, payments, bank data, budgets and exports need
-    global (site or organisation) permissions. Unreadable documents answer 404. Payments and bank
-    transactions use `finance.invoice.read` (read) and `finance.invoice.issue` (write) at site level.
+    `finance.purchase.read/request`, `finance.payment.read`); issuing, approvals, recording payments, bank
+    data, budgets and exports need global (site or organisation) permissions. Unreadable documents answer
+    404. Payments are read with `finance.payment.read` (a payment whose settled documents all belong to
+    one project carries its `project_id` and is visible to that project's roles), recorded with
+    `finance.payment.record` (site, sensitive); bank transactions are read and matched with
+    `finance.payment.confirm` (site, sensitive).
 
     ARNs: `atl:finance:<site>:<type>/<id>` (customer and supplier: site `*`).
 
@@ -356,7 +359,7 @@ paths:
       tags: [payments]
       operationId: listPayments
       summary: Payments of a site
-      x-permission: finance.invoice.read (site)
+      x-permission: finance.payment.read (scope)
       parameters: [{$ref: '#/components/parameters/siteRequired'}, {name: document, in: query, schema: {type: string}, description: Settled document ID},
         {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
       responses:
@@ -367,7 +370,7 @@ paths:
       operationId: recordPayment
       summary: Record a payment (manual entry, SumUp grouped payout)
       description: Incoming allocations sum to `amount_cents + fees_cents` (fees = provider commission); outgoing payments have no fees. Settles the documents and posts the bank entry atomically.
-      x-permission: finance.invoice.issue (site, sensitive)
+      x-permission: finance.payment.record (site, sensitive)
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PaymentInput'}}}}
       responses:
         '201': {$ref: '#/components/responses/Payment'}
@@ -378,7 +381,7 @@ paths:
       tags: [payments]
       operationId: getPayment
       summary: Payment
-      x-permission: finance.invoice.read (site)
+      x-permission: finance.payment.read
       responses:
         '200': {$ref: '#/components/responses/Payment'}
         default: {$ref: '#/components/responses/Problem'}
@@ -387,7 +390,7 @@ paths:
       tags: [payments]
       operationId: listBankTransactions
       summary: Bank transactions imported from bank-sync, with match suggestions
-      x-permission: finance.invoice.issue (site, sensitive)
+      x-permission: finance.payment.confirm (site, sensitive)
       parameters: [{$ref: '#/components/parameters/siteRequired'}, {name: status, in: query, schema: {type: string, enum: [nouveau, suggere, rapproche, ignore]}},
         {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
       responses:
@@ -399,7 +402,7 @@ paths:
       tags: [payments]
       operationId: getBankTransaction
       summary: Bank transaction
-      x-permission: finance.invoice.issue (site, sensitive)
+      x-permission: finance.payment.confirm (site, sensitive)
       responses:
         '200': {description: Transaction, content: {application/json: {schema: {$ref: '#/components/schemas/BankTransaction'}}}}
         default: {$ref: '#/components/responses/Problem'}
@@ -409,7 +412,7 @@ paths:
       tags: [payments]
       operationId: confirmBankTransaction
       summary: Record the payment matching a transaction (best suggestion without allocations)
-      x-permission: finance.invoice.issue (site, sensitive)
+      x-permission: finance.payment.confirm (site, sensitive)
       requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {allocations: {type: array, items: {$ref: '#/components/schemas/Allocation'}}, method: {type: string}}}}}}
       responses:
         '201': {$ref: '#/components/responses/Payment'}
@@ -420,7 +423,7 @@ paths:
       tags: [payments]
       operationId: ignoreBankTransaction
       summary: Mark a transaction as not to reconcile
-      x-permission: finance.invoice.issue (site, sensitive)
+      x-permission: finance.payment.confirm (site, sensitive)
       responses:
         '204': {description: Ignored}
         default: {$ref: '#/components/responses/Problem'}
@@ -906,7 +909,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/PaymentInput'
         - type: object
-          properties: {id: {type: string}, created_by: {type: string}, created_at: {type: string, format: date-time}}
+          properties: {id: {type: string}, project_id: {type: string, description: Project shared by every settled document, if any}, created_by: {type: string}, created_at: {type: string, format: date-time}}
     BankTransaction:
       type: object
       properties:

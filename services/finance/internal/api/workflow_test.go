@@ -49,6 +49,35 @@ func TestPaymentAPI(t *testing.T) {
 	if got["status"] != "payee" {
 		t.Fatalf("invoice %v", got["status"])
 	}
+	x.expect(x.call(http.MethodGet, "/v1/finance/payments?site=paris", member, nil), http.StatusOK, &page)
+	if len(page.Items) != 0 {
+		t.Fatalf("member sees site payments %v", page.Items)
+	}
+}
+
+func TestProjectPayments(t *testing.T) {
+	x := newHarness(t)
+	cust := x.customer()
+	inv := x.do(http.MethodPost, "/v1/finance/invoices", member, map[string]any{"site_id": "paris", "project_id": project,
+		"customer_id": cust, "lines": lines()}, http.StatusCreated)
+	id := inv["id"].(string)
+	x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/issue", treasurer, nil, http.StatusOK)
+	pay := map[string]any{"site_id": "paris", "date": "2026-10-08", "method": "virement", "incoming": true, "amount_cents": 1000,
+		"allocations": []map[string]any{{"kind": "invoice", "id": id, "amount_cents": 1000}}}
+	p := x.do(http.MethodPost, "/v1/finance/payments", treasurer, pay, http.StatusCreated)
+	if p["project_id"] != project {
+		t.Fatalf("payment project %v", p["project_id"])
+	}
+	x.do(http.MethodGet, "/v1/finance/payments/"+p["id"].(string), member, nil, http.StatusOK)
+	x.do(http.MethodGet, "/v1/finance/payments/"+p["id"].(string), stranger, nil, http.StatusNotFound)
+	var page listPage[map[string]any]
+	x.expect(x.call(http.MethodGet, "/v1/finance/payments?site=paris", member, nil), http.StatusOK, &page)
+	if len(page.Items) != 1 {
+		t.Fatalf("member payments %v", page.Items)
+	}
+	x.do(http.MethodPost, "/v1/finance/payments", member, pay, http.StatusForbidden)
+	x.authz.Fail = true
+	x.do(http.MethodGet, "/v1/finance/payments?site=paris", member, nil, http.StatusServiceUnavailable)
 }
 
 func TestPurchaseAPI(t *testing.T) {

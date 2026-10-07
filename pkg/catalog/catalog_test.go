@@ -26,6 +26,14 @@ func TestCatalog(t *testing.T) {
 	if !slices.Contains(ResourceTypes(), "finance_invoice") || slices.Contains(ProjectResourceTypes(), "members_member") {
 		t.Fatal("resource types")
 	}
+	if p, _ := Get("finance.payment.read"); p.Scope != Project || !slices.Contains(ProjectResourceTypes(), "finance_payment") {
+		t.Fatal("payment read must be project scoped")
+	}
+	for _, name := range []string{"finance.payment.record", "finance.payment.confirm"} {
+		if p, _ := Get(name); p.Scope != Global || !p.Sensitive {
+			t.Fatalf("%s must be global and sensitive", name)
+		}
+	}
 	for _, p := range all {
 		if p.Scope == Project && p.Service() == "members" {
 			t.Errorf("members permissions must be global: %s", p.Name)

@@ -32,7 +32,7 @@ type harness struct {
 }
 
 // newHarness grants the treasurer every finance permission on site paris; the member may
-// request purchases, submit expenses and read the documents of project.
+// request purchases, submit expenses and read the documents and payments of project.
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	env := testenv.New(t)
@@ -41,7 +41,7 @@ func newHarness(t *testing.T) *harness {
 	for _, p := range []string{"finance.customer.read", "finance.customer.create", "finance.customer.update", "finance.customer.delete",
 		"finance.supplier.read", "finance.supplier.create", "finance.quote.read", "finance.quote.create", "finance.quote.update",
 		"finance.quote.delete", "finance.invoice.read", "finance.invoice.create", "finance.invoice.update", "finance.invoice.delete",
-		"finance.invoice.issue", "finance.purchase.read", "finance.purchase.request", "finance.purchase.approve",
+		"finance.invoice.issue", "finance.payment.read", "finance.payment.record", "finance.payment.confirm", "finance.purchase.read", "finance.purchase.request", "finance.purchase.approve",
 		"finance.expense.submit", "finance.expense.approve", "finance.budget.manage", "finance.export.run", "settings.organization.update"} {
 		scope := all
 		if p == "finance.customer.read" || p == "finance.customer.create" || p == "finance.customer.update" ||
@@ -51,7 +51,7 @@ func newHarness(t *testing.T) *harness {
 		x.authz.Grant(treasurer, p, scope)
 	}
 	proj := authzclient.Scope{Projects: []string{project}}
-	for _, p := range []string{"finance.quote.read", "finance.invoice.read", "finance.invoice.create", "finance.purchase.read", "finance.purchase.request"} {
+	for _, p := range []string{"finance.quote.read", "finance.invoice.read", "finance.invoice.create", "finance.payment.read", "finance.purchase.read", "finance.purchase.request"} {
 		x.authz.Grant(member, p, proj)
 	}
 	x.authz.Grant(member, "finance.expense.submit", all)

@@ -59,3 +59,18 @@ func TestRun(t *testing.T) {
 		t.Fatalf("admin roles: %v %v", g, err)
 	}
 }
+
+func TestPaymentGrants(t *testing.T) {
+	want := map[string]bool{"Bureau": true, "Trésorier": true}
+	for _, in := range seed.Roles() {
+		got := map[string]bool{}
+		for _, g := range in.Grants {
+			got[g.Permission] = true
+		}
+		for _, p := range []string{"finance.payment.read", "finance.payment.record", "finance.payment.confirm"} {
+			if got[p] != want[in.Name] {
+				t.Errorf("%s: %s granted=%v", in.Name, p, got[p])
+			}
+		}
+	}
+}

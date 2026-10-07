@@ -3,7 +3,7 @@ GO_MODULES := pkg $(wildcard services/*)
 GO_SERVICES := $(notdir $(wildcard services/*))
 GO_SERVICES := $(filter-out vision,$(GO_SERVICES))
 
-.PHONY: help hooks up up-full up-monitoring down generate lint test test-short cover build images security
+.PHONY: help hooks up up-full up-monitoring down generate lint test test-short cover build images security validate-facturx
 
 help: ## Show targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -39,6 +39,9 @@ test-short: ## Run unit tests only
 
 cover: ## Print total Go coverage per module
 	@for m in $(GO_MODULES); do [ -f $$m/go.mod ] || continue; (cd $$m && go test -coverprofile=coverage.out ./... >/dev/null && printf "%-20s " $$m && go tool cover -func=coverage.out | tail -1 | awk '{print $$3}'); done
+
+validate-facturx: ## Validate sample Factur-X invoices with veraPDF and Mustang (Docker)
+	cd services/finance && go test -tags validation -count=1 -run TestFacturXValidation -v ./internal/invoice/
 
 build: ## Build every Go service binary into bin/
 	@for s in $(GO_SERVICES); do [ -d services/$$s/cmd/$$s ] || continue; CGO_ENABLED=0 go build -trimpath -o bin/$$s ./services/$$s/cmd/$$s || exit 1; done

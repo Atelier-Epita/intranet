@@ -29,5 +29,6 @@ func (i Invoices) Settle(ctx context.Context, cfg settings.Settings, id, site st
 	if inv.Buyer != nil {
 		aux = invoice.AuxOf(*inv.Buyer)
 	}
-	return ledger.Settlement{Account: cfg.Accounts.Customers, Aux: aux, Label: inv.Number, AmountCents: amountCents}, eff, nil
+	return ledger.Settlement{Account: cfg.Accounts.Customers, Aux: aux, Label: inv.Number, AmountCents: amountCents,
+		Project: inv.ProjectID}, eff, nil
 }
