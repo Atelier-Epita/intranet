@@ -52,6 +52,7 @@ func TestHandler(t *testing.T) {
 		{Value: []byte("{")},
 		record(t, "finance.purchase.approved", map[string]any{"purchase_id": purchase}),
 		record(t, purchases.EventReceived, map[string]any{"purchase_id": "bad"}),
+		record(t, purchases.EventReceived, map[string]any{"purchase_id": purchase, "receipt_seq": -1}),
 		record(t, purchases.EventReceived, map[string]any{"purchase_id": purchase, "project_id": "p", "lines": []map[string]any{
 			{"line_id": "1", "item_id": itemA, "quantity": 2.5, "quantity_milli": 2500, "unit_cost_cents": 1799},
 			{"item_id": itemA, "quantity": 1},
@@ -67,11 +68,16 @@ func TestHandler(t *testing.T) {
 		t.Fatalf("receipts %+v", f.got)
 	}
 	a, b := f.got[0], f.got[1]
-	if a.LineID != "1" || a.Quantity != 2.5 || *a.UnitCost != 17.99 || a.ProjectID != "p" || b.LineID != "2" || b.UnitCost != nil {
+	if a.LineID != "1" || a.Quantity != 2.5 || *a.UnitCost != 17.99 || a.ProjectID != "p" || b.LineID != "2" || b.UnitCost != nil || a.Seq != 0 {
 		t.Fatalf("receipts %+v %+v", a, b)
 	}
+	partial := record(t, purchases.EventReceived, map[string]any{"purchase_id": purchase, "receipt_seq": 2,
+		"lines": []map[string]any{{"line_id": "1", "item_id": itemA, "quantity_milli": 500}}})
+	if err := h(ctx, partial); err != nil || f.got[2].Seq != 2 || f.got[2].Quantity != 0.5 {
+		t.Fatalf("partial receipt %+v %v", f.got, err)
+	}
 	f.fail = errors.New("store down")
-	if err := h(ctx, recs[3]); err == nil {
+	if err := h(ctx, recs[4]); err == nil {
 		t.Fatal("store error swallowed")
 	}
 }

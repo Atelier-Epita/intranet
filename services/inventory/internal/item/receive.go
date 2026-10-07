@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strconv"
+	"strings"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
@@ -20,11 +22,36 @@ type Receipt struct {
 	// Quantity is in item units; UnitCost (euros, excluding VAT) is optional.
 	Quantity float64
 	UnitCost *float64
+	// Seq is the receipt sequence of the purchase (partial receipts); 0 for events published
+	// before partial receipts existed.
+	Seq int
 }
 
-// ReceiptReference is the stock movement reference of a purchase line (idempotency key).
-func ReceiptReference(purchaseID, lineID string) string {
-	return "purchase:" + purchaseID + ":" + lineID
+// ReceiptReference is the stock movement reference of a purchase line and receipt (idempotency
+// key): "purchase:<id>:<line>:<seq>", or the legacy "purchase:<id>:<line>" when seq is 0 so
+// that redelivered legacy events are still recognised.
+func ReceiptReference(purchaseID, lineID string, seq int) string {
+	ref := "purchase:" + purchaseID + ":" + lineID
+	if seq > 0 {
+		ref += ":" + strconv.Itoa(seq)
+	}
+	return ref
+}
+
+// ParseReceiptReference splits a receipt reference (legacy references have seq 0).
+func ParseReceiptReference(ref string) (purchaseID, lineID string, seq int, ok bool) {
+	parts := strings.Split(ref, ":")
+	if len(parts) < 3 || len(parts) > 4 || parts[0] != "purchase" || parts[1] == "" || parts[2] == "" {
+		return "", "", 0, false
+	}
+	if len(parts) == 4 {
+		n, err := strconv.Atoi(parts[3])
+		if err != nil || n < 1 {
+			return "", "", 0, false
+		}
+		seq = n
+	}
+	return parts[1], parts[2], seq, true
 }
 
 // averageCost returns the weighted average unit cost after receiving qty at cost (rounded to
@@ -46,14 +73,14 @@ func (s *Service) received(ctx context.Context, id, ref string) (bool, error) {
 	return n > 0, nil
 }
 
-// Receive adds received stock to a consumable once per purchase line and updates its unit cost
+// Receive adds received stock to a consumable once per purchase line and receipt, and updates its unit cost
 // (weighted average). It returns false when nothing was applied: already received, unknown,
 // deleted or non-consumable item (the receipt is then ignored).
 func (s *Service) Receive(ctx context.Context, id string, r Receipt) (bool, error) {
 	if r.Quantity <= 0 || math.IsInf(r.Quantity, 0) || math.IsNaN(r.Quantity) || (r.UnitCost != nil && *r.UnitCost < 0) {
 		return false, nil
 	}
-	ref := ReceiptReference(r.PurchaseID, r.LineID)
+	ref := ReceiptReference(r.PurchaseID, r.LineID, r.Seq)
 	applied := false
 	err := retry(func() error {
 		it, err := s.loadLive(ctx, id)
