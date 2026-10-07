@@ -17,11 +17,19 @@ const LIMIT = 100;
 export function DashboardPage() {
   const { t } = useTranslation();
   const { can } = useSession();
+  const figures = [
+    Permissions.invoiceRead,
+    Permissions.purchaseApprove,
+    Permissions.expenseApprove,
+    Permissions.budgetManage,
+    Permissions.purchaseRead,
+  ].some((p) => can(p));
   return (
     <section aria-labelledby="finance-dashboard-title">
       <h2 id="finance-dashboard-title" className="visually-hidden">
         {t('finance.sections.dashboard')}
       </h2>
+      {!figures && <p className="muted">{t('finance.dashboard.pickSection')}</p>}
       <div className={styles.figures}>
         {can(Permissions.invoiceRead) && <UnpaidFigure />}
         {(can(Permissions.purchaseApprove) || can(Permissions.expenseApprove)) && (

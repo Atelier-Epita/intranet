@@ -92,7 +92,8 @@
     "seeInvoices": "See invoices",
     "approvals": "Pending approvals",
     "budgets": "{{year}} budget consumption",
-    "seeBudgets": "See budgets"
+    "seeBudgets": "See budgets",
+    "pickSection": "Pick a section in the menu above."
   },
   "parties": {
     "customers": {

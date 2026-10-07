@@ -69,6 +69,11 @@ describe('finance hub', () => {
     ).toEqual(['Tableau', 'Devis', 'Factures', 'Paiements']);
   });
 
+  it('invites members without key figures to pick a section', () => {
+    renderApp(<DashboardPage />, { permissions: [Permissions.expenseSubmit] });
+    expect(screen.getByText('Choisissez une section dans le menu ci-dessus.')).toBeInTheDocument();
+  });
+
   it('computes the key figures of the dashboard', async () => {
     mockApi({
       ...financeBase,

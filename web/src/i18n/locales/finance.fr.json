@@ -92,7 +92,8 @@
     "seeInvoices": "Voir les factures",
     "approvals": "Validations en attente",
     "budgets": "Consommation des budgets {{year}}",
-    "seeBudgets": "Voir les budgets"
+    "seeBudgets": "Voir les budgets",
+    "pickSection": "Choisissez une section dans le menu ci-dessus."
   },
   "parties": {
     "customers": {
