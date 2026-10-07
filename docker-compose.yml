@@ -325,7 +325,7 @@ services:
   grafana:
     profiles: [monitoring]
     image: grafana/grafana:13.2.3
-    ports: ["127.0.0.1:3001:3000"]
+    ports: ["3001:3000"]
     environment:
       GF_SECURITY_ADMIN_PASSWORD: admin
       GF_AUTH_ANONYMOUS_ENABLED: "false"
