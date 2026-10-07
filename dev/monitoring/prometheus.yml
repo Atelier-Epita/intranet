@@ -19,8 +19,6 @@ scrape_configs:
           - events:9090
           - borrowing:9090
           - projects:9090
-          - finance:9090
-          - bank-sync:9090
   - job_name: vision
     static_configs: [{targets: ["vision:8090"]}]
   - job_name: alloy
