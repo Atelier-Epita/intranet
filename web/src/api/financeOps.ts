@@ -1,0 +1,155 @@
+import { type Download, download, request } from './client';
+import { FINANCE_BASE as BASE, listPage } from './finance';
+import type {
+  Allocation,
+  Budget,
+  BudgetInput,
+  Expense,
+  ExpenseInput,
+  JournalEntry,
+  ListFilters,
+  MatchStatus,
+  MatchTransaction,
+  Payment,
+  PaymentInput,
+  Purchase,
+  PurchaseInput,
+} from './financeOpsTypes';
+import type { PageParams } from './types';
+
+const enc = encodeURIComponent;
+type Signal = AbortSignal | undefined;
+
+// Payments and bank reconciliation.
+
+export function listPayments(
+  filters: { site: string; document?: string } & PageParams,
+  signal?: Signal,
+) {
+  return listPage<Payment>('/payments', filters, signal);
+}
+
+export function recordPayment(input: PaymentInput): Promise<Payment> {
+  return request(`${BASE}/payments`, { method: 'POST', body: input });
+}
+
+export function listMatchTransactions(
+  filters: { site: string; status?: MatchStatus } & PageParams,
+  signal?: Signal,
+) {
+  return listPage<MatchTransaction>('/bank-transactions', filters, signal);
+}
+
+/** Records the payment of a transaction (best suggestion when no allocation is given). */
+export function confirmMatch(
+  id: string,
+  input: { allocations?: Allocation[]; method?: string } = {},
+): Promise<Payment> {
+  return request(`${BASE}/bank-transactions/${enc(id)}/confirm`, { method: 'POST', body: input });
+}
+
+export function ignoreMatch(id: string): Promise<void> {
+  return request(`${BASE}/bank-transactions/${enc(id)}/ignore`, { method: 'POST' });
+}
+
+// Purchases.
+
+export function listPurchases(filters: ListFilters & PageParams, signal?: Signal) {
+  const query = { ...filters, mine: filters.mine || undefined };
+  return listPage<Purchase>('/purchases', query, signal);
+}
+
+export function getPurchase(id: string, signal?: Signal): Promise<Purchase> {
+  return request(`${BASE}/purchases/${enc(id)}`, { signal });
+}
+
+export function requestPurchase(input: PurchaseInput): Promise<Purchase> {
+  return request(`${BASE}/purchases`, { method: 'POST', body: input });
+}
+
+export function updatePurchase(id: string, input: PurchaseInput): Promise<Purchase> {
+  return request(`${BASE}/purchases/${enc(id)}`, { method: 'PATCH', body: input });
+}
+
+export type PurchaseAction = 'approve' | 'refuse' | 'order' | 'receive' | 'cancel';
+
+/** Workflow action on a purchase; approve / refuse take an optional comment. */
+export function movePurchase(id: string, action: PurchaseAction, comment?: string) {
+  const body = action === 'approve' || action === 'refuse' ? { comment } : undefined;
+  return request<Purchase>(`${BASE}/purchases/${enc(id)}/${action}`, { method: 'POST', body });
+}
+
+export function attachPurchaseInvoice(
+  id: string,
+  input: { file_id?: string; reference: string; date: string },
+): Promise<Purchase> {
+  return request(`${BASE}/purchases/${enc(id)}/invoice`, { method: 'POST', body: input });
+}
+
+// Expense claims.
+
+export function listExpenses(filters: ListFilters & PageParams, signal?: Signal) {
+  const query = { ...filters, mine: filters.mine || undefined };
+  return listPage<Expense>('/expenses', query, signal);
+}
+
+export function getExpense(id: string, signal?: Signal): Promise<Expense> {
+  return request(`${BASE}/expenses/${enc(id)}`, { signal });
+}
+
+export function createExpense(input: ExpenseInput): Promise<Expense> {
+  return request(`${BASE}/expenses`, { method: 'POST', body: input });
+}
+
+export function updateExpense(id: string, input: ExpenseInput): Promise<Expense> {
+  return request(`${BASE}/expenses/${enc(id)}`, { method: 'PATCH', body: input });
+}
+
+export function deleteExpense(id: string): Promise<void> {
+  return request(`${BASE}/expenses/${enc(id)}`, { method: 'DELETE' });
+}
+
+export type ExpenseAction = 'submit' | 'approve' | 'refuse';
+
+export function moveExpense(id: string, action: ExpenseAction, comment?: string) {
+  const body = action === 'submit' ? undefined : { comment };
+  return request<Expense>(`${BASE}/expenses/${enc(id)}/${action}`, { method: 'POST', body });
+}
+
+// Budgets.
+
+export function listBudgets(
+  filters: { site?: string; project?: string; year?: number } & PageParams,
+  signal?: Signal,
+) {
+  return listPage<Budget>('/budgets', filters, signal);
+}
+
+export function createBudget(input: BudgetInput): Promise<Budget> {
+  return request(`${BASE}/budgets`, { method: 'POST', body: input });
+}
+
+export function updateBudget(id: string, input: BudgetInput): Promise<Budget> {
+  return request(`${BASE}/budgets/${enc(id)}`, { method: 'PATCH', body: input });
+}
+
+export function deleteBudget(id: string): Promise<void> {
+  return request(`${BASE}/budgets/${enc(id)}`, { method: 'DELETE' });
+}
+
+// Accounting.
+
+export function listJournal(
+  filters: { site: string; year: number; journal?: string } & PageParams,
+  signal?: Signal,
+) {
+  return listPage<JournalEntry>('/journal', filters, signal);
+}
+
+/** FEC export of a site and fiscal year (sensitive, audited). */
+export function exportFec(site: string, year: number): Promise<Download> {
+  return download(`${BASE}/exports/fec`, `FEC-${site}-${year}.txt`, {
+    query: { site, year },
+    cache: 'no-store',
+  });
+}

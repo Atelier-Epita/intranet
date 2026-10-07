@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createI18n } from '.';
-import en from './locales/en.json';
-import fr from './locales/fr.json';
+import { createI18n, resources } from '.';
+
+const fr = resources.fr.translation;
+const en = resources.en.translation;
 
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
 
