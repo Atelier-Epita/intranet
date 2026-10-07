@@ -26,7 +26,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'events', to: '/app/evenements', permission: Permissions.eventsRead },
   { key: 'projects', to: '/app/projets', permission: Permissions.projectsRead },
   { key: 'inventory', to: '/app/inventaire', permission: Permissions.inventoryRead },
-  { key: 'borrowing', to: '/app/emprunts', permission: Permissions.borrowingRead },
+  {
+    key: 'borrowing',
+    to: '/app/emprunts',
+    anyOf: [Permissions.borrowingRead, Permissions.borrowingCreate, Permissions.borrowingApprove],
+  },
   { key: 'members', to: '/app/membres', permission: Permissions.membersRead },
   { key: 'finance', to: '/app/finances', permission: Permissions.financeRead },
   { key: 'devices', to: '/app/machines', permission: Permissions.devicesRead },

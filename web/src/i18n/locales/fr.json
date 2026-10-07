@@ -94,7 +94,10 @@
     "period": "Du {{from}} au {{to}}",
     "previousPeriod": "Semaine précédente",
     "nextPeriod": "Semaine suivante",
-    "today": "Aujourd'hui"
+    "today": "Aujourd'hui",
+    "busy": "Réservé",
+    "subscribeTitle": "S'abonner au calendrier",
+    "subscribeLead": "Ajoutez les événements publics à votre agenda : il se met à jour automatiquement."
   },
   "legal": {
     "metaTitle": "Mentions légales — L'Atelier",
@@ -234,7 +237,8 @@
     "project_permission_required": "Seules les permissions de ce projet sont autorisées.",
     "global_role": "Un rôle global ne peut pas appartenir à un projet.",
     "global_role_only": "Seuls les rôles globaux peuvent être associés à un rôle Keycloak.",
-    "nothing_to_update": "Choisissez une modification à appliquer."
+    "nothing_to_update": "Choisissez une modification à appliquer.",
+    "span": "L'événement ne peut pas durer plus de 92 jours."
   },
   "problem": {
     "generic": "L'opération a échoué. Merci de réessayer plus tard.",
@@ -1111,7 +1115,10 @@
       "summary_other": "{{count}} objets, site {{site}}.",
       "dueHint": "Dans le futur, au plus tard dans un an.",
       "submit": "Créer la fiche",
-      "abandon": "Abandonner cet emprunt"
+      "abandon": "Abandonner cet emprunt",
+      "site": "Site",
+      "chooseSite": "Choisir un site",
+      "noItemsHint": "Sans objet pour l'instant : choisissez le site, puis ajoutez les objets sur la fiche (scan ou photo)."
     },
     "borrower": {
       "who": "Qui emprunte ?",
@@ -1191,7 +1198,7 @@
     "draft": {
       "items": "Objets",
       "due": "Retour prévu",
-      "lastItem": "Une fiche contient au moins un objet : annulez-la pour tout retirer."
+      "itemsRequired": "Ajoutez au moins un objet avant de signer et d'envoyer la fiche."
     },
     "photos": {
       "checkout": "Photos de sortie",
@@ -1275,6 +1282,166 @@
       "edit": "Corriger le contact ou la photo",
       "replacePhoto": "Remplacer la photo de la pièce",
       "photoReplaced": "Photo remplacée."
+    }
+  },
+  "calendar": {
+    "feedUrl": "Adresse du flux ICS",
+    "copy": "Copier l'adresse",
+    "howTo": "Comment s'abonner ?",
+    "refresh": "Les applications rafraîchissent les abonnements périodiquement (de quelques minutes à 24 heures).",
+    "apps": {
+      "google": {
+        "name": "Google Agenda",
+        "steps": "Sur ordinateur : « Autres agendas » → « + » → « À partir de l'URL », collez l'adresse puis « Ajouter l'agenda »."
+      },
+      "apple": {
+        "name": "Apple Calendrier",
+        "steps": "Mac : « Fichier » → « Nouvel abonnement à un calendrier ». iPhone : Réglages → Calendrier → Comptes → Ajouter un compte → Autre → « Ajouter un calendrier avec abonnement »."
+      },
+      "thunderbird": {
+        "name": "Thunderbird",
+        "steps": "Agenda → « Nouvel agenda » → « Sur le réseau », collez l'adresse puis suivez l'assistant."
+      }
+    }
+  },
+  "calendarToken": {
+    "title": "Mon agenda personnel",
+    "lead": "Un flux ICS personnel inclut les événements publics et les événements privés que vous pouvez voir. Son adresse est secrète : ne la partagez pas.",
+    "active": "Flux actif depuis le {{date}}.",
+    "none": "Aucun flux personnel.",
+    "once": "Copiez cette adresse maintenant : elle ne sera plus affichée.",
+    "url": "Adresse du flux personnel",
+    "create": "Créer mon flux",
+    "rotate": "Régénérer l'adresse",
+    "rotateConfirm": "L'adresse actuelle cessera de fonctionner dans vos applications.",
+    "revoke": "Révoquer",
+    "revokeConfirm": "Le flux cessera de fonctionner dans toutes vos applications."
+  },
+  "eventsApp": {
+    "title": "Planning",
+    "create": "Nouvel événement",
+    "createTitle": "Nouvel événement",
+    "editTitle": "Modifier l'événement",
+    "backToPlanning": "Retour au planning",
+    "backToEvent": "Retour à l'événement",
+    "myFeed": "Mon agenda (ICS)",
+    "earlier": "Plus tôt",
+    "later": "Plus tard",
+    "today": "Aujourd'hui",
+    "views": {
+      "label": "Affichage",
+      "agenda": "Agenda (5 jours)",
+      "semaine": "Semaine"
+    },
+    "filters": {
+      "allSites": "Tous les sites",
+      "project": "Projet (identifiant)",
+      "mine": "Mes événements"
+    },
+    "private": "Privé",
+    "recurring": "Récurrent",
+    "yes": "Oui",
+    "no": "Non",
+    "occurrenceOf": "occurrence du {{date}}",
+    "busyNotice": "Ce créneau est réservé : les détails de cet événement privé ne vous sont pas accessibles.",
+    "deleteSeries": "Supprimer la série",
+    "deleteConfirm": "Supprimer « {{title}} » ? Toutes ses occurrences seront supprimées.",
+    "deleteOccurrence": "Supprimer cette occurrence",
+    "deleteOccurrenceConfirm": "Cette occurrence sera ajoutée aux exceptions de la série.",
+    "formErrors": "Le formulaire contient des erreurs.",
+    "fields": {
+      "title": "Titre",
+      "description": "Description",
+      "allDay": "Toute la journée",
+      "start": "Début",
+      "end": "Fin",
+      "lastDay": "Dernier jour",
+      "timezone": "Fuseau horaire",
+      "site": "Site",
+      "chooseSite": "Choisir un site",
+      "location": "Lieu",
+      "project": "Projet",
+      "projectHint": "Identifiant du projet lié (facultatif).",
+      "externalGuests": "Ouvert aux personnes extérieures",
+      "items": "Objets et machines réservés",
+      "visibility": "Visibilité",
+      "inviteHolders": "Inviter tous les détenteurs de la lecture privée",
+      "showAsBusy": "Afficher comme réservé",
+      "showAsBusyHint": "Les autres personnes voient le créneau, le lieu et les machines comme « Réservé », sans détails.",
+      "when": "Date",
+      "createdBy": "Créé par"
+    },
+    "visibility": {
+      "public": "Public",
+      "publicHint": "Visible par tous, sur la page d'accueil et dans les flux publics.",
+      "private": "Privé",
+      "privateHint": "Visible uniquement par les personnes invitées."
+    },
+    "invitees": {
+      "title": "Invités",
+      "members": "Membres invités",
+      "searchMembers": "Rechercher un membre",
+      "membersUnavailable": "Vous ne pouvez pas rechercher les membres.",
+      "roles": "Rôles invités",
+      "projectRoles": "Rôles du projet invités",
+      "rolesUnavailable": "Vous ne pouvez pas consulter la liste des rôles.",
+      "none": "Aucun invité."
+    },
+    "items": {
+      "search": "Rechercher un objet",
+      "searchPlaceholder": "Nom ou code de l'objet",
+      "results": "Objets trouvés",
+      "selected": "Objets sélectionnés",
+      "add": "Ajouter",
+      "none": "Aucun objet réservé."
+    },
+    "recurrence": {
+      "title": "Récurrence",
+      "freq": "Répétition",
+      "freqs": {
+        "none": "Aucune",
+        "daily": "Tous les jours",
+        "weekly": "Toutes les semaines",
+        "monthly": "Tous les mois",
+        "custom": "Règle personnalisée"
+      },
+      "custom": "Règle RRULE",
+      "customHint": "Format RFC 5545, ex. FREQ=YEARLY;BYMONTH=6.",
+      "interval": {
+        "daily": "Tous les … jours",
+        "weekly": "Toutes les … semaines",
+        "monthly": "Tous les … mois"
+      },
+      "weekdays": "Jours de la semaine",
+      "end": "Fin de la répétition",
+      "ends": {
+        "never": "Jamais",
+        "until": "À une date",
+        "count": "Après un nombre d'occurrences"
+      },
+      "until": "Jusqu'au (inclus)",
+      "count": "Nombre d'occurrences",
+      "exceptions": "Exceptions",
+      "noExceptions": "Aucune exception.",
+      "addException": "Date à exclure",
+      "exclude": "Exclure",
+      "removeException": "Retirer l'exception du {{date}}",
+      "exceptionsCount_one": "({{count}} exception)",
+      "exceptionsCount_other": "({{count}} exceptions)",
+      "summary": {
+        "none": "Ne se répète pas",
+        "custom": "Règle personnalisée : {{rule}}",
+        "daily_one": "Tous les jours",
+        "daily_other": "Tous les {{count}} jours",
+        "weekly_one": "Toutes les semaines",
+        "weekly_other": "Toutes les {{count}} semaines",
+        "monthly_one": "Tous les mois",
+        "monthly_other": "Tous les {{count}} mois",
+        "onDays": "le {{days}}",
+        "until": "jusqu'au {{date}}",
+        "count_one": "{{count}} fois",
+        "count_other": "{{count}} fois"
+      }
     }
   }
 }

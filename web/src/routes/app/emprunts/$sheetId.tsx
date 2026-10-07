@@ -1,11 +1,15 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useCallback } from 'react';
-import { guard } from '../../../app/guard';
+import { guardAny } from '../../../app/guard';
 import { SheetDetailPage } from '../../../features/borrowing/SheetDetailPage';
 import { Permissions } from '../../../lib/permissions';
 
 export const Route = createFileRoute('/app/emprunts/$sheetId')({
-  beforeLoad: guard(Permissions.borrowingRead),
+  beforeLoad: guardAny([
+    Permissions.borrowingRead,
+    Permissions.borrowingCreate,
+    Permissions.borrowingApprove,
+  ]),
   validateSearch: (search: Record<string, unknown>): { ajout?: string } => ({
     ajout: typeof search.ajout === 'string' && search.ajout ? search.ajout : undefined,
   }),

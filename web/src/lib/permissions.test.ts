@@ -45,4 +45,11 @@ describe('visibleNavItems', () => {
     ).map((i) => i.key);
     expect(keys).toEqual(['dashboard', 'inventory', 'borrowing']);
   });
+
+  it('shows borrowing to sheet creators and approvers without read', () => {
+    for (const p of [Permissions.borrowingCreate, Permissions.borrowingApprove]) {
+      const keys = visibleNavItems(createCan([p])).map((i) => i.key);
+      expect(keys).toEqual(['dashboard', 'borrowing']);
+    }
+  });
 });

@@ -14,6 +14,8 @@ export interface Draft {
   due: string;
   purpose: string;
   project: string;
+  /** Site of a draft created before any item is picked. */
+  site?: string;
 }
 
 export function emptyDraft(): Draft {

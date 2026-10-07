@@ -13,3 +13,9 @@
   margin: 0;
   font-weight: 700;
 }
+
+.subscribe {
+  margin-top: var(--space-7);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border-subtle);
+}

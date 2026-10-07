@@ -5,7 +5,7 @@ import { getBorrowingContext } from '../../lib/borrowingContext';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, page, problem, renderApp } from '../../test/app';
 import { mockBarcodeDetector, mockCamera, removeCamera } from '../../test/camera';
-import { member } from '../../test/fixtures';
+import { member, sites } from '../../test/fixtures';
 import { routerMock } from '../../test/routerMock';
 import { item, person, sheet } from '../../test/stockFixtures';
 import { SheetCreatePage } from './SheetCreatePage';
@@ -35,6 +35,28 @@ const perms = [
 ];
 
 describe('SheetCreatePage', () => {
+  it('creates a draft without items on a chosen site', async () => {
+    const api = mockApi({
+      'GET /v1/authz/settings/sites': page(sites),
+      [`POST ${B}/sheets`]: sheet({ id: 's8', lines: [] }),
+    });
+    renderApp(<SheetCreatePage />, { permissions: perms });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Emprunter en mon nom (Ada Lovelace)' }),
+    );
+    expect(screen.getByRole('button', { name: 'Continuer' })).toBeDisabled();
+    await screen.findByRole('option', { name: 'Lyon' });
+    fireEvent.change(screen.getByLabelText('Site'), { target: { value: 'lyon' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Continuer' }));
+    expect(screen.getByText('0 objet, site lyon.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Date de retour prévue'), {
+      target: { value: '2099-01-01T18:00' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Créer la fiche' }));
+    await waitFor(() => expect(api.find(`POST ${B}/sheets`)).toHaveLength(1));
+    expect(api.find(`POST ${B}/sheets`)[0]?.body).toMatchObject({ site_id: 'lyon', item_ids: [] });
+  });
+
   it('creates a sheet for myself with searched and scanned items', async () => {
     mockCamera();
     mockBarcodeDetector(['https://intra.example/q/B-2XYZ0']);

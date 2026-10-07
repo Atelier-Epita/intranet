@@ -56,19 +56,23 @@ export function formatDay(day: string, locale: string): string {
   }).format(new Date(`${day}T12:00:00Z`));
 }
 
-export function formatTime(iso: string, locale: string): string {
+export function formatTime(iso: string, locale: string, timeZone = APP_TIME_ZONE): string {
   return new Intl.DateTimeFormat(locale, {
-    timeZone: APP_TIME_ZONE,
+    timeZone,
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(iso));
 }
 
 /** Formats an ISO instant as a short date and time in the app time zone. */
-export function formatDateTime(iso: string | undefined, locale: string): string {
+export function formatDateTime(
+  iso: string | undefined,
+  locale: string,
+  timeZone = APP_TIME_ZONE,
+): string {
   if (!iso) return '';
   return new Intl.DateTimeFormat(locale, {
-    timeZone: APP_TIME_ZONE,
+    timeZone,
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(iso));

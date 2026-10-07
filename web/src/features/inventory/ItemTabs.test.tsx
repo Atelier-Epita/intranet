@@ -101,13 +101,15 @@ const issue = {
 };
 
 describe('IssuesTab', () => {
-  it('reports an issue with photos', async () => {
+  it('reports an issue, then uploads its photos with the issue as owner', async () => {
     removeCamera();
+    URL.createObjectURL = vi.fn(() => 'blob:photo');
+    URL.revokeObjectURL = vi.fn();
     const api = mockApi({
       [`GET ${B}/issues`]: page([]),
       'POST /v1/files': { id: 'f7' },
-      'GET /v1/files/f7/url': { url: 'https://s3/f7', variant: 'thumb', expires_at: '' },
-      [`POST ${B}/issues`]: { ...issue, id: 'is2' },
+      [`POST ${B}/issues`]: { ...issue, id: 'is2', photos: [] },
+      [`PATCH ${B}/issues/is2`]: { ...issue, id: 'is2', photos: ['f7'] },
     });
     renderApp(<IssuesTab item={item({ project_id: 'pr1' })} />, {
       permissions: [Permissions.inventoryRead, Permissions.issueReport],
@@ -116,18 +118,33 @@ describe('IssuesTab', () => {
     await userEvent.click(screen.getByText('Signaler un incident'));
     await userEvent.type(screen.getByLabelText('Résumé du problème'), 'Cassé');
     await userEvent.upload(screen.getByLabelText('Ajouter une photo'), imageFile());
-    expect(await screen.findByRole('img', { name: "Photo d'incident n° 1" })).toBeInTheDocument();
+    await userEvent.upload(screen.getByLabelText('Ajouter une photo'), imageFile());
+    expect(screen.getByRole('img', { name: "Photo d'incident n° 2" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: "Retirer Photo d'incident n° 2" }));
+    expect(api.find('POST /v1/files')).toHaveLength(0);
+    await userEvent.click(screen.getByRole('button', { name: "Signaler l'incident" }));
+    await waitFor(() => expect(api.find(`PATCH ${B}/issues/is2`)).toHaveLength(1));
+    expect(api.find(`POST ${B}/issues`)[0]?.body).toEqual({ item_id: 'i1', title: 'Cassé' });
     const upload = api.find('POST /v1/files')[0]?.body as FormData;
+    expect(upload.get('owner')).toBe('atl:inventory:paris:issue/is2');
     expect(upload.get('purpose')).toBe('issue');
     expect(upload.getAll('parents')).toEqual(['atl:projects:paris:project/pr1']);
+    expect(api.find(`PATCH ${B}/issues/is2`)[0]?.body).toEqual({ photos: ['f7'] });
+  });
+
+  it('reports an issue without photos', async () => {
+    const api = mockApi({
+      [`GET ${B}/issues`]: page([]),
+      [`POST ${B}/issues`]: { ...issue, id: 'is3', photos: [] },
+    });
+    renderApp(<IssuesTab item={item()} />, {
+      permissions: [Permissions.inventoryRead, Permissions.issueReport],
+    });
+    await userEvent.click(await screen.findByText('Signaler un incident'));
+    await userEvent.type(screen.getByLabelText('Résumé du problème'), 'Bruit');
     await userEvent.click(screen.getByRole('button', { name: "Signaler l'incident" }));
-    await waitFor(() =>
-      expect(api.find(`POST ${B}/issues`)[0]?.body).toEqual({
-        item_id: 'i1',
-        title: 'Cassé',
-        photos: ['f7'],
-      }),
-    );
+    await waitFor(() => expect(api.find(`POST ${B}/issues`)).toHaveLength(1));
+    expect(api.find('POST /v1/files')).toHaveLength(0);
   });
 
   it('moves issues through their statuses', async () => {

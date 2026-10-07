@@ -18,7 +18,6 @@ import { Route as PublicEvenementsRouteImport } from './routes/_public/evenement
 import { Route as PublicMentionsLegalesRouteImport } from './routes/_public/mentions-legales'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as AppAdministrationRouteImport } from './routes/app/administration'
-import { Route as AppEvenementsRouteImport } from './routes/app/evenements'
 import { Route as AppFinancesRouteImport } from './routes/app/finances'
 import { Route as AppMachinesRouteImport } from './routes/app/machines'
 import { Route as AppProfilRouteImport } from './routes/app/profil'
@@ -34,6 +33,9 @@ import { Route as AppAdministrationStatutsRouteImport } from './routes/app/admin
 import { Route as AppEmpruntsIndexRouteImport } from './routes/app/emprunts/index'
 import { Route as AppEmpruntsSheetIdRouteImport } from './routes/app/emprunts/$sheetId'
 import { Route as AppEmpruntsNouveauRouteImport } from './routes/app/emprunts/nouveau'
+import { Route as AppEvenementsIndexRouteImport } from './routes/app/evenements/index'
+import { Route as AppEvenementsEventIdRouteImport } from './routes/app/evenements/$eventId'
+import { Route as AppEvenementsNouveauRouteImport } from './routes/app/evenements/nouveau'
 import { Route as AppInventaireIndexRouteImport } from './routes/app/inventaire/index'
 import { Route as AppInventaireItemIdRouteImport } from './routes/app/inventaire/$itemId'
 import { Route as AppInventaireLieuxRouteImport } from './routes/app/inventaire/lieux'
@@ -46,6 +48,7 @@ import { Route as AppAdministrationRolesIndexRouteImport } from './routes/app/ad
 import { Route as AppAdministrationRolesRoleIdRouteImport } from './routes/app/administration/roles/$roleId'
 import { Route as AppEmpruntsPersonnesIndexRouteImport } from './routes/app/emprunts/personnes/index'
 import { Route as AppEmpruntsPersonnesPersonIdRouteImport } from './routes/app/emprunts/personnes/$personId'
+import { Route as AppEvenementsEventIdModifierRouteImport } from './routes/app/evenements/$eventId_.modifier'
 import { Route as AppInventaireItemIdModifierRouteImport } from './routes/app/inventaire/$itemId_.modifier'
 
 const PublicRoute = PublicRouteImport.update({
@@ -90,11 +93,6 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppAdministrationRoute = AppAdministrationRouteImport.update({
   id: '/administration',
   path: '/administration',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppEvenementsRoute = AppEvenementsRouteImport.update({
-  id: '/evenements',
-  path: '/evenements',
   getParentRoute: () => AppRoute,
 } as any)
 const AppFinancesRoute = AppFinancesRouteImport.update({
@@ -178,6 +176,21 @@ const AppEmpruntsNouveauRoute = AppEmpruntsNouveauRouteImport.update({
   path: '/emprunts/nouveau',
   getParentRoute: () => AppRoute,
 } as any)
+const AppEvenementsIndexRoute = AppEvenementsIndexRouteImport.update({
+  id: '/evenements/',
+  path: '/evenements/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEvenementsEventIdRoute = AppEvenementsEventIdRouteImport.update({
+  id: '/evenements/$eventId',
+  path: '/evenements/$eventId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEvenementsNouveauRoute = AppEvenementsNouveauRouteImport.update({
+  id: '/evenements/nouveau',
+  path: '/evenements/nouveau',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppInventaireIndexRoute = AppInventaireIndexRouteImport.update({
   id: '/inventaire/',
   path: '/inventaire/',
@@ -242,6 +255,12 @@ const AppEmpruntsPersonnesPersonIdRoute =
     path: '/emprunts/personnes/$personId',
     getParentRoute: () => AppRoute,
   } as any)
+const AppEvenementsEventIdModifierRoute =
+  AppEvenementsEventIdModifierRouteImport.update({
+    id: '/evenements/$eventId_/modifier',
+    path: '/evenements/$eventId/modifier',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppInventaireItemIdModifierRoute =
   AppInventaireItemIdModifierRouteImport.update({
     id: '/inventaire/$itemId_/modifier',
@@ -257,7 +276,6 @@ export interface FileRoutesByFullPath {
   '/evenements': typeof PublicEvenementsRoute
   '/mentions-legales': typeof PublicMentionsLegalesRoute
   '/app/administration': typeof AppAdministrationRouteWithChildren
-  '/app/evenements': typeof AppEvenementsRoute
   '/app/finances': typeof AppFinancesRoute
   '/app/machines': typeof AppMachinesRoute
   '/app/profil': typeof AppProfilRoute
@@ -272,6 +290,8 @@ export interface FileRoutesByFullPath {
   '/app/administration/statuts': typeof AppAdministrationStatutsRoute
   '/app/emprunts/$sheetId': typeof AppEmpruntsSheetIdRoute
   '/app/emprunts/nouveau': typeof AppEmpruntsNouveauRoute
+  '/app/evenements/$eventId': typeof AppEvenementsEventIdRoute
+  '/app/evenements/nouveau': typeof AppEvenementsNouveauRoute
   '/app/inventaire/$itemId': typeof AppInventaireItemIdRoute
   '/app/inventaire/lieux': typeof AppInventaireLieuxRoute
   '/app/inventaire/nouveau': typeof AppInventaireNouveauRoute
@@ -280,10 +300,12 @@ export interface FileRoutesByFullPath {
   '/app/q/$code': typeof AppQCodeRoute
   '/app/administration/': typeof AppAdministrationIndexRoute
   '/app/emprunts/': typeof AppEmpruntsIndexRoute
+  '/app/evenements/': typeof AppEvenementsIndexRoute
   '/app/inventaire/': typeof AppInventaireIndexRoute
   '/app/membres/': typeof AppMembresIndexRoute
   '/app/administration/roles/$roleId': typeof AppAdministrationRolesRoleIdRoute
   '/app/emprunts/personnes/$personId': typeof AppEmpruntsPersonnesPersonIdRoute
+  '/app/evenements/$eventId/modifier': typeof AppEvenementsEventIdModifierRoute
   '/app/inventaire/$itemId/modifier': typeof AppInventaireItemIdModifierRoute
   '/app/administration/roles/': typeof AppAdministrationRolesIndexRoute
   '/app/emprunts/personnes/': typeof AppEmpruntsPersonnesIndexRoute
@@ -293,7 +315,6 @@ export interface FileRoutesByTo {
   '/connexion': typeof PublicConnexionRoute
   '/evenements': typeof PublicEvenementsRoute
   '/mentions-legales': typeof PublicMentionsLegalesRoute
-  '/app/evenements': typeof AppEvenementsRoute
   '/app/finances': typeof AppFinancesRoute
   '/app/machines': typeof AppMachinesRoute
   '/app/profil': typeof AppProfilRoute
@@ -309,6 +330,8 @@ export interface FileRoutesByTo {
   '/app/administration/statuts': typeof AppAdministrationStatutsRoute
   '/app/emprunts/$sheetId': typeof AppEmpruntsSheetIdRoute
   '/app/emprunts/nouveau': typeof AppEmpruntsNouveauRoute
+  '/app/evenements/$eventId': typeof AppEvenementsEventIdRoute
+  '/app/evenements/nouveau': typeof AppEvenementsNouveauRoute
   '/app/inventaire/$itemId': typeof AppInventaireItemIdRoute
   '/app/inventaire/lieux': typeof AppInventaireLieuxRoute
   '/app/inventaire/nouveau': typeof AppInventaireNouveauRoute
@@ -317,10 +340,12 @@ export interface FileRoutesByTo {
   '/app/q/$code': typeof AppQCodeRoute
   '/app/administration': typeof AppAdministrationIndexRoute
   '/app/emprunts': typeof AppEmpruntsIndexRoute
+  '/app/evenements': typeof AppEvenementsIndexRoute
   '/app/inventaire': typeof AppInventaireIndexRoute
   '/app/membres': typeof AppMembresIndexRoute
   '/app/administration/roles/$roleId': typeof AppAdministrationRolesRoleIdRoute
   '/app/emprunts/personnes/$personId': typeof AppEmpruntsPersonnesPersonIdRoute
+  '/app/evenements/$eventId/modifier': typeof AppEvenementsEventIdModifierRoute
   '/app/inventaire/$itemId/modifier': typeof AppInventaireItemIdModifierRoute
   '/app/administration/roles': typeof AppAdministrationRolesIndexRoute
   '/app/emprunts/personnes': typeof AppEmpruntsPersonnesIndexRoute
@@ -334,7 +359,6 @@ export interface FileRoutesById {
   '/_public/evenements': typeof PublicEvenementsRoute
   '/_public/mentions-legales': typeof PublicMentionsLegalesRoute
   '/app/administration': typeof AppAdministrationRouteWithChildren
-  '/app/evenements': typeof AppEvenementsRoute
   '/app/finances': typeof AppFinancesRoute
   '/app/machines': typeof AppMachinesRoute
   '/app/profil': typeof AppProfilRoute
@@ -350,6 +374,8 @@ export interface FileRoutesById {
   '/app/administration/statuts': typeof AppAdministrationStatutsRoute
   '/app/emprunts/$sheetId': typeof AppEmpruntsSheetIdRoute
   '/app/emprunts/nouveau': typeof AppEmpruntsNouveauRoute
+  '/app/evenements/$eventId': typeof AppEvenementsEventIdRoute
+  '/app/evenements/nouveau': typeof AppEvenementsNouveauRoute
   '/app/inventaire/$itemId': typeof AppInventaireItemIdRoute
   '/app/inventaire/lieux': typeof AppInventaireLieuxRoute
   '/app/inventaire/nouveau': typeof AppInventaireNouveauRoute
@@ -358,10 +384,12 @@ export interface FileRoutesById {
   '/app/q/$code': typeof AppQCodeRoute
   '/app/administration/': typeof AppAdministrationIndexRoute
   '/app/emprunts/': typeof AppEmpruntsIndexRoute
+  '/app/evenements/': typeof AppEvenementsIndexRoute
   '/app/inventaire/': typeof AppInventaireIndexRoute
   '/app/membres/': typeof AppMembresIndexRoute
   '/app/administration/roles/$roleId': typeof AppAdministrationRolesRoleIdRoute
   '/app/emprunts/personnes/$personId': typeof AppEmpruntsPersonnesPersonIdRoute
+  '/app/evenements/$eventId_/modifier': typeof AppEvenementsEventIdModifierRoute
   '/app/inventaire/$itemId_/modifier': typeof AppInventaireItemIdModifierRoute
   '/app/administration/roles/': typeof AppAdministrationRolesIndexRoute
   '/app/emprunts/personnes/': typeof AppEmpruntsPersonnesIndexRoute
@@ -376,7 +404,6 @@ export interface FileRouteTypes {
     | '/evenements'
     | '/mentions-legales'
     | '/app/administration'
-    | '/app/evenements'
     | '/app/finances'
     | '/app/machines'
     | '/app/profil'
@@ -391,6 +418,8 @@ export interface FileRouteTypes {
     | '/app/administration/statuts'
     | '/app/emprunts/$sheetId'
     | '/app/emprunts/nouveau'
+    | '/app/evenements/$eventId'
+    | '/app/evenements/nouveau'
     | '/app/inventaire/$itemId'
     | '/app/inventaire/lieux'
     | '/app/inventaire/nouveau'
@@ -399,10 +428,12 @@ export interface FileRouteTypes {
     | '/app/q/$code'
     | '/app/administration/'
     | '/app/emprunts/'
+    | '/app/evenements/'
     | '/app/inventaire/'
     | '/app/membres/'
     | '/app/administration/roles/$roleId'
     | '/app/emprunts/personnes/$personId'
+    | '/app/evenements/$eventId/modifier'
     | '/app/inventaire/$itemId/modifier'
     | '/app/administration/roles/'
     | '/app/emprunts/personnes/'
@@ -412,7 +443,6 @@ export interface FileRouteTypes {
     | '/connexion'
     | '/evenements'
     | '/mentions-legales'
-    | '/app/evenements'
     | '/app/finances'
     | '/app/machines'
     | '/app/profil'
@@ -428,6 +458,8 @@ export interface FileRouteTypes {
     | '/app/administration/statuts'
     | '/app/emprunts/$sheetId'
     | '/app/emprunts/nouveau'
+    | '/app/evenements/$eventId'
+    | '/app/evenements/nouveau'
     | '/app/inventaire/$itemId'
     | '/app/inventaire/lieux'
     | '/app/inventaire/nouveau'
@@ -436,10 +468,12 @@ export interface FileRouteTypes {
     | '/app/q/$code'
     | '/app/administration'
     | '/app/emprunts'
+    | '/app/evenements'
     | '/app/inventaire'
     | '/app/membres'
     | '/app/administration/roles/$roleId'
     | '/app/emprunts/personnes/$personId'
+    | '/app/evenements/$eventId/modifier'
     | '/app/inventaire/$itemId/modifier'
     | '/app/administration/roles'
     | '/app/emprunts/personnes'
@@ -452,7 +486,6 @@ export interface FileRouteTypes {
     | '/_public/evenements'
     | '/_public/mentions-legales'
     | '/app/administration'
-    | '/app/evenements'
     | '/app/finances'
     | '/app/machines'
     | '/app/profil'
@@ -468,6 +501,8 @@ export interface FileRouteTypes {
     | '/app/administration/statuts'
     | '/app/emprunts/$sheetId'
     | '/app/emprunts/nouveau'
+    | '/app/evenements/$eventId'
+    | '/app/evenements/nouveau'
     | '/app/inventaire/$itemId'
     | '/app/inventaire/lieux'
     | '/app/inventaire/nouveau'
@@ -476,10 +511,12 @@ export interface FileRouteTypes {
     | '/app/q/$code'
     | '/app/administration/'
     | '/app/emprunts/'
+    | '/app/evenements/'
     | '/app/inventaire/'
     | '/app/membres/'
     | '/app/administration/roles/$roleId'
     | '/app/emprunts/personnes/$personId'
+    | '/app/evenements/$eventId_/modifier'
     | '/app/inventaire/$itemId_/modifier'
     | '/app/administration/roles/'
     | '/app/emprunts/personnes/'
@@ -554,13 +591,6 @@ declare module '@tanstack/react-router' {
       path: '/administration'
       fullPath: '/app/administration'
       preLoaderRoute: typeof AppAdministrationRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/app/evenements': {
-      id: '/app/evenements'
-      path: '/evenements'
-      fullPath: '/app/evenements'
-      preLoaderRoute: typeof AppEvenementsRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/finances': {
@@ -668,6 +698,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEmpruntsNouveauRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/evenements/': {
+      id: '/app/evenements/'
+      path: '/evenements'
+      fullPath: '/app/evenements/'
+      preLoaderRoute: typeof AppEvenementsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/evenements/$eventId': {
+      id: '/app/evenements/$eventId'
+      path: '/evenements/$eventId'
+      fullPath: '/app/evenements/$eventId'
+      preLoaderRoute: typeof AppEvenementsEventIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/evenements/nouveau': {
+      id: '/app/evenements/nouveau'
+      path: '/evenements/nouveau'
+      fullPath: '/app/evenements/nouveau'
+      preLoaderRoute: typeof AppEvenementsNouveauRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/inventaire/': {
       id: '/app/inventaire/'
       path: '/inventaire'
@@ -752,6 +803,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEmpruntsPersonnesPersonIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/evenements/$eventId_/modifier': {
+      id: '/app/evenements/$eventId_/modifier'
+      path: '/evenements/$eventId/modifier'
+      fullPath: '/app/evenements/$eventId/modifier'
+      preLoaderRoute: typeof AppEvenementsEventIdModifierRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/inventaire/$itemId_/modifier': {
       id: '/app/inventaire/$itemId_/modifier'
       path: '/inventaire/$itemId/modifier'
@@ -810,7 +868,6 @@ const AppAdministrationRouteWithChildren =
 
 interface AppRouteChildren {
   AppAdministrationRoute: typeof AppAdministrationRouteWithChildren
-  AppEvenementsRoute: typeof AppEvenementsRoute
   AppFinancesRoute: typeof AppFinancesRoute
   AppMachinesRoute: typeof AppMachinesRoute
   AppProfilRoute: typeof AppProfilRoute
@@ -818,6 +875,8 @@ interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppEmpruntsSheetIdRoute: typeof AppEmpruntsSheetIdRoute
   AppEmpruntsNouveauRoute: typeof AppEmpruntsNouveauRoute
+  AppEvenementsEventIdRoute: typeof AppEvenementsEventIdRoute
+  AppEvenementsNouveauRoute: typeof AppEvenementsNouveauRoute
   AppInventaireItemIdRoute: typeof AppInventaireItemIdRoute
   AppInventaireLieuxRoute: typeof AppInventaireLieuxRoute
   AppInventaireNouveauRoute: typeof AppInventaireNouveauRoute
@@ -825,16 +884,17 @@ interface AppRouteChildren {
   AppMembresNouveauRoute: typeof AppMembresNouveauRoute
   AppQCodeRoute: typeof AppQCodeRoute
   AppEmpruntsIndexRoute: typeof AppEmpruntsIndexRoute
+  AppEvenementsIndexRoute: typeof AppEvenementsIndexRoute
   AppInventaireIndexRoute: typeof AppInventaireIndexRoute
   AppMembresIndexRoute: typeof AppMembresIndexRoute
   AppEmpruntsPersonnesPersonIdRoute: typeof AppEmpruntsPersonnesPersonIdRoute
+  AppEvenementsEventIdModifierRoute: typeof AppEvenementsEventIdModifierRoute
   AppInventaireItemIdModifierRoute: typeof AppInventaireItemIdModifierRoute
   AppEmpruntsPersonnesIndexRoute: typeof AppEmpruntsPersonnesIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAdministrationRoute: AppAdministrationRouteWithChildren,
-  AppEvenementsRoute: AppEvenementsRoute,
   AppFinancesRoute: AppFinancesRoute,
   AppMachinesRoute: AppMachinesRoute,
   AppProfilRoute: AppProfilRoute,
@@ -842,6 +902,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppEmpruntsSheetIdRoute: AppEmpruntsSheetIdRoute,
   AppEmpruntsNouveauRoute: AppEmpruntsNouveauRoute,
+  AppEvenementsEventIdRoute: AppEvenementsEventIdRoute,
+  AppEvenementsNouveauRoute: AppEvenementsNouveauRoute,
   AppInventaireItemIdRoute: AppInventaireItemIdRoute,
   AppInventaireLieuxRoute: AppInventaireLieuxRoute,
   AppInventaireNouveauRoute: AppInventaireNouveauRoute,
@@ -849,9 +911,11 @@ const AppRouteChildren: AppRouteChildren = {
   AppMembresNouveauRoute: AppMembresNouveauRoute,
   AppQCodeRoute: AppQCodeRoute,
   AppEmpruntsIndexRoute: AppEmpruntsIndexRoute,
+  AppEvenementsIndexRoute: AppEvenementsIndexRoute,
   AppInventaireIndexRoute: AppInventaireIndexRoute,
   AppMembresIndexRoute: AppMembresIndexRoute,
   AppEmpruntsPersonnesPersonIdRoute: AppEmpruntsPersonnesPersonIdRoute,
+  AppEvenementsEventIdModifierRoute: AppEvenementsEventIdModifierRoute,
   AppInventaireItemIdModifierRoute: AppInventaireItemIdModifierRoute,
   AppEmpruntsPersonnesIndexRoute: AppEmpruntsPersonnesIndexRoute,
 }

@@ -5,9 +5,12 @@ import { exportMyData, getMyMember } from '../../api/members';
 import type { Member } from '../../api/memberTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
+import { useSession } from '../../app/SessionContext';
 import { Spoiler } from '../../components/Spoiler';
 import { formatDate } from '../../lib/dates';
 import { saveDownload } from '../../lib/download';
+import { Permissions } from '../../lib/permissions';
+import { CalendarTokenSection } from '../events/CalendarTokenSection';
 import { EditForm } from '../members/ProfileTab';
 import { memberKeys } from '../members/queries';
 import { ApiKeysSection } from './ApiKeysSection';
@@ -16,6 +19,7 @@ import { LoginHistory } from './LoginHistory';
 /** The user's own profile, GDPR export, API keys and login history. */
 export function ProfilePage() {
   const { t } = useTranslation();
+  const { can } = useSession();
   const query = useQuery({
     queryKey: memberKeys.me(),
     queryFn: ({ signal }) => getMyMember(signal),
@@ -27,6 +31,7 @@ export function ProfilePage() {
         {(member) => <MyProfile member={member} />}
       </QueryState>
       <ExportSection />
+      {can(Permissions.eventsRead) && <CalendarTokenSection />}
       <ApiKeysSection />
       <LoginHistory />
     </section>

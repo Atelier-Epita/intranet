@@ -149,6 +149,26 @@ describe('SheetDetailPage draft', () => {
     expect(screen.getByText(/En attente d'un membre habilité/)).toBeInTheDocument();
   });
 
+  it('shows the missing items error returned on submit next to the items', async () => {
+    const api = sheetApi(sheet({ lines: [] }), {
+      'POST /v1/files': { id: 'sig' },
+      [`POST ${B}/sheets/s1/submit`]: problem(422, 'validation_failed', {
+        fields: { item_ids: 'required' },
+      }),
+    });
+    renderApp(<SheetDetailPage sheetId="s1" />, { permissions: [Permissions.borrowingRead] });
+    const items = (await screen.findByRole('heading', { name: 'Objets' })).closest(
+      'section',
+    ) as HTMLElement;
+    expect(within(items).getByText(/au moins un objet/)).not.toHaveAttribute('role');
+    await userEvent.click(screen.getByRole('checkbox', { name: /nom tapé/ }));
+    await userEvent.type(screen.getByLabelText('Nom du signataire'), 'Ada');
+    await userEvent.click(screen.getByRole('button', { name: 'Signer et envoyer en validation' }));
+    await waitFor(() => expect(api.find(`POST ${B}/sheets/s1/submit`)).toHaveLength(1));
+    expect(await within(items).findByRole('alert')).toHaveTextContent(/au moins un objet/);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+  });
+
   it('edits items and due date, adds scanned items and cancels', async () => {
     const api = sheetApi(sheet(), {
       'GET /v1/inventory/items/i2': item({ id: 'i2', name: 'Scie' }),
@@ -166,6 +186,10 @@ describe('SheetDetailPage draft', () => {
     await waitFor(() =>
       expect(api.find(`PATCH ${B}/sheets/s1`)[1]?.body).toEqual({ item_ids: ['i1'] }),
     );
+    await userEvent.click(await within(items).findByRole('button', { name: 'Retirer Perceuse' }));
+    await waitFor(() =>
+      expect(api.find(`PATCH ${B}/sheets/s1`)[2]?.body).toEqual({ item_ids: [] }),
+    );
     expect(await screen.findByText(/au moins un objet/)).toBeInTheDocument();
 
     const due = screen.getByRole('form', { name: 'Retour prévu' });
@@ -175,7 +199,7 @@ describe('SheetDetailPage draft', () => {
     await userEvent.type(within(due).getByLabelText('Motif (facultatif)'), 'Expo');
     await userEvent.click(within(due).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() =>
-      expect(api.find(`PATCH ${B}/sheets/s1`)[2]?.body).toEqual({
+      expect(api.find(`PATCH ${B}/sheets/s1`)[3]?.body).toEqual({
         due_at: new Date('2099-02-01T10:00').toISOString(),
         purpose: 'Expo',
       }),

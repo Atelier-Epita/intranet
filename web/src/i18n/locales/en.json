@@ -94,7 +94,10 @@
     "period": "From {{from}} to {{to}}",
     "previousPeriod": "Previous week",
     "nextPeriod": "Next week",
-    "today": "Today"
+    "today": "Today",
+    "busy": "Reserved",
+    "subscribeTitle": "Subscribe to the calendar",
+    "subscribeLead": "Add the public events to your calendar app: it updates automatically."
   },
   "legal": {
     "metaTitle": "Legal notice — L'Atelier",
@@ -233,7 +236,8 @@
     "project_permission_required": "Only permissions of this project are allowed.",
     "global_role": "A global role cannot belong to a project.",
     "global_role_only": "Only global roles can be mapped to a Keycloak role.",
-    "nothing_to_update": "Choose a change to apply."
+    "nothing_to_update": "Choose a change to apply.",
+    "span": "An event cannot last more than 92 days."
   },
   "problem": {
     "generic": "The operation failed. Please try again later.",
@@ -1102,7 +1106,10 @@
       "summary_other": "{{count}} items, site {{site}}.",
       "dueHint": "In the future, within one year.",
       "submit": "Create the sheet",
-      "abandon": "Abandon this borrowing"
+      "abandon": "Abandon this borrowing",
+      "site": "Site",
+      "chooseSite": "Choose a site",
+      "noItemsHint": "No items yet: choose the site, then add the items on the sheet (scan or photo)."
     },
     "borrower": {
       "who": "Who borrows?",
@@ -1182,7 +1189,7 @@
     "draft": {
       "items": "Items",
       "due": "Due date",
-      "lastItem": "A sheet holds at least one item: cancel it to remove everything."
+      "itemsRequired": "Add at least one item before signing and sending the sheet."
     },
     "photos": {
       "checkout": "Checkout photos",
@@ -1266,6 +1273,166 @@
       "edit": "Fix the contact or the photo",
       "replacePhoto": "Replace the document photo",
       "photoReplaced": "Photo replaced."
+    }
+  },
+  "calendar": {
+    "feedUrl": "ICS feed address",
+    "copy": "Copy address",
+    "howTo": "How to subscribe?",
+    "refresh": "Calendar apps refresh subscriptions periodically (from a few minutes to 24 hours).",
+    "apps": {
+      "google": {
+        "name": "Google Calendar",
+        "steps": "On a computer: \"Other calendars\" → \"+\" → \"From URL\", paste the address then \"Add calendar\"."
+      },
+      "apple": {
+        "name": "Apple Calendar",
+        "steps": "Mac: \"File\" → \"New Calendar Subscription\". iPhone: Settings → Calendar → Accounts → Add Account → Other → \"Add Subscribed Calendar\"."
+      },
+      "thunderbird": {
+        "name": "Thunderbird",
+        "steps": "Calendar → \"New Calendar\" → \"On the Network\", paste the address then follow the wizard."
+      }
+    }
+  },
+  "calendarToken": {
+    "title": "My personal calendar",
+    "lead": "A personal ICS feed includes public events and the private events you may see. Its address is secret: do not share it.",
+    "active": "Feed active since {{date}}.",
+    "none": "No personal feed.",
+    "once": "Copy this address now: it will not be shown again.",
+    "url": "Personal feed address",
+    "create": "Create my feed",
+    "rotate": "Regenerate address",
+    "rotateConfirm": "The current address will stop working in your apps.",
+    "revoke": "Revoke",
+    "revokeConfirm": "The feed will stop working in all your apps."
+  },
+  "eventsApp": {
+    "title": "Planning",
+    "create": "New event",
+    "createTitle": "New event",
+    "editTitle": "Edit event",
+    "backToPlanning": "Back to planning",
+    "backToEvent": "Back to event",
+    "myFeed": "My calendar (ICS)",
+    "earlier": "Earlier",
+    "later": "Later",
+    "today": "Today",
+    "views": {
+      "label": "View",
+      "agenda": "Agenda (5 days)",
+      "semaine": "Week"
+    },
+    "filters": {
+      "allSites": "All sites",
+      "project": "Project (ID)",
+      "mine": "My events"
+    },
+    "private": "Private",
+    "recurring": "Recurring",
+    "yes": "Yes",
+    "no": "No",
+    "occurrenceOf": "occurrence of {{date}}",
+    "busyNotice": "This slot is reserved: the details of this private event are not available to you.",
+    "deleteSeries": "Delete series",
+    "deleteConfirm": "Delete \"{{title}}\"? All its occurrences will be deleted.",
+    "deleteOccurrence": "Delete this occurrence",
+    "deleteOccurrenceConfirm": "This occurrence will be added to the series exceptions.",
+    "formErrors": "The form contains errors.",
+    "fields": {
+      "title": "Title",
+      "description": "Description",
+      "allDay": "All day",
+      "start": "Start",
+      "end": "End",
+      "lastDay": "Last day",
+      "timezone": "Time zone",
+      "site": "Site",
+      "chooseSite": "Choose a site",
+      "location": "Location",
+      "project": "Project",
+      "projectHint": "ID of the linked project (optional).",
+      "externalGuests": "Open to external guests",
+      "items": "Booked items and machines",
+      "visibility": "Visibility",
+      "inviteHolders": "Invite every holder of private read access",
+      "showAsBusy": "Show as reserved",
+      "showAsBusyHint": "Other people see the slot, location and machines as \"Reserved\", without details.",
+      "when": "Date",
+      "createdBy": "Created by"
+    },
+    "visibility": {
+      "public": "Public",
+      "publicHint": "Visible to everyone, on the home page and in public feeds.",
+      "private": "Private",
+      "privateHint": "Visible only to invited people."
+    },
+    "invitees": {
+      "title": "Invitees",
+      "members": "Invited members",
+      "searchMembers": "Search a member",
+      "membersUnavailable": "You cannot search members.",
+      "roles": "Invited roles",
+      "projectRoles": "Invited project roles",
+      "rolesUnavailable": "You cannot view the role list.",
+      "none": "No invitees."
+    },
+    "items": {
+      "search": "Search an item",
+      "searchPlaceholder": "Item name or code",
+      "results": "Items found",
+      "selected": "Selected items",
+      "add": "Add",
+      "none": "No booked item."
+    },
+    "recurrence": {
+      "title": "Recurrence",
+      "freq": "Repeat",
+      "freqs": {
+        "none": "Never",
+        "daily": "Daily",
+        "weekly": "Weekly",
+        "monthly": "Monthly",
+        "custom": "Custom rule"
+      },
+      "custom": "RRULE",
+      "customHint": "RFC 5545 format, e.g. FREQ=YEARLY;BYMONTH=6.",
+      "interval": {
+        "daily": "Every … days",
+        "weekly": "Every … weeks",
+        "monthly": "Every … months"
+      },
+      "weekdays": "Days of the week",
+      "end": "Ends",
+      "ends": {
+        "never": "Never",
+        "until": "On a date",
+        "count": "After a number of occurrences"
+      },
+      "until": "Until (inclusive)",
+      "count": "Number of occurrences",
+      "exceptions": "Exceptions",
+      "noExceptions": "No exceptions.",
+      "addException": "Date to exclude",
+      "exclude": "Exclude",
+      "removeException": "Remove the exception of {{date}}",
+      "exceptionsCount_one": "({{count}} exception)",
+      "exceptionsCount_other": "({{count}} exceptions)",
+      "summary": {
+        "none": "Does not repeat",
+        "custom": "Custom rule: {{rule}}",
+        "daily_one": "Every day",
+        "daily_other": "Every {{count}} days",
+        "weekly_one": "Every week",
+        "weekly_other": "Every {{count}} weeks",
+        "monthly_one": "Every month",
+        "monthly_other": "Every {{count}} months",
+        "onDays": "on {{days}}",
+        "until": "until {{date}}",
+        "count_one": "once",
+        "count_other": "{{count}} times"
+      }
     }
   }
 }
