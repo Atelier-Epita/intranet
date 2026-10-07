@@ -48,8 +48,11 @@ func (c client) do(p *principal.Principal, method, path string, body any) (int, 
 	return w.Code, out
 }
 
-func setup(t *testing.T) (client, *testenv.Env) {
-	e := testenv.New(t, "Membre")
+func setup(t *testing.T) (client, *testenv.Env) { return setupRole(t, "Membre") }
+
+// setupRole starts the API with the given default role of users.
+func setupRole(t *testing.T, defaultRole string) (client, *testenv.Env) {
+	e := testenv.New(t, defaultRole)
 	if err := seed.Run(testenv.As("authz", principal.KindService), e.Store, e.Roles, true); err != nil {
 		t.Fatal(err)
 	}

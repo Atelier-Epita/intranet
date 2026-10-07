@@ -77,6 +77,25 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/AssignmentPage'}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/authz/directory/roles:
+    get:
+      operationId: listDirectoryRoles
+      summary: Role names for pickers (event invitations), ascending ID
+      description: |
+        Returns only `id`, `name`, `scope` and `project_id` (no grants, no assignments). Global roles are readable
+        by any authenticated user without any grant; API keys and services need `authz.role.read`. Project roles
+        (`scope=project`, `project_id` required) are only listed when the caller holds `projects.project.read` on
+        the project or is assigned a role of that project; otherwise 403. Not audited (non-sensitive read).
+      parameters:
+        - {name: scope, in: query, schema: {type: string, enum: [global, project], default: global}}
+        - {name: project_id, in: query, description: Required with scope=project, schema: {type: string}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: Page
+          content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/RoleEntry'}}, next_cursor: {type: string}}}}}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/authz/roles:
     get:
       operationId: listRoles
@@ -421,6 +440,14 @@ components:
         version: {type: integer}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
+    RoleEntry:
+      type: object
+      required: [id, name, scope]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        scope: {type: string, enum: [global, project]}
+        project_id: {type: string}
     Subjects:
       type: object
       required: [subjects]

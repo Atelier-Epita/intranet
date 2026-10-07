@@ -50,6 +50,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.GET("/me/logins", h.myLogins)
 	g.GET("/logins", h.logins)
 	g.GET("/assignments", h.assignments)
+	g.GET("/directory/roles", h.directoryRoles)
 	h.registerRoles(g.Group("/roles"), roleRoutes{h: h})
 	h.registerRoles(g.Group("/projects/:id/roles"), roleRoutes{h: h, project: true})
 	h.registerKeys(g)
