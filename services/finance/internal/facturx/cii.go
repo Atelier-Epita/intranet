@@ -2,17 +2,16 @@
 // embedding in the invoice PDF as a PDF/A-3 associated file (incremental update adding the
 // attachment, the XMP metadata, an sRGB output intent and the catalog entries).
 //
-// Conformance is best effort and NOT guaranteed: the base PDF comes from go-pdf/fpdf, which
-// writes a PDF 1.3/1.4 header without the binary marker comment, no document ID in the
-// original trailer and no structure tree (untagged); the generated XML is not validated against
-// the official XSD/Schematron at runtime. Validate samples with veraPDF and the FNFE-MPE
-// validator before relying on the files for e-invoicing (the PA adapter is the target channel).
+// The output validates as PDF/A-3B (veraPDF) and Factur-X EN 16931 (Mustang: XSD and
+// Schematron) for the samples of the `validation` test harness (make validate-facturx); the
+// XML is not validated at runtime and the PDF stays untagged (PDF/A-3B, not 3A/3U).
 package facturx
 
 import (
 	"bytes"
 	"encoding/xml"
 	"strconv"
+	"time"
 
 	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
@@ -112,7 +111,10 @@ func XML(d doc.Document) []byte {
 			party(w, "ram:SellerTradeParty", d.Seller)
 			party(w, "ram:BuyerTradeParty", d.Buyer)
 		})
-		w.wrap("ram:ApplicableHeaderTradeDelivery", func() {})
+		w.wrap("ram:ApplicableHeaderTradeDelivery", func() {
+			// BT-72: the service date, or the issue date when the operation date is not distinct.
+			w.wrap("ram:ActualDeliverySupplyChainEvent", func() { w.date("ram:OccurrenceDateTime", "udt", deliveryDate(d)) })
+		})
 		settlement(w, d)
 	})
 	w.close("rsm:CrossIndustryInvoice")
@@ -167,13 +169,32 @@ func party(w *writer, tag string, p doc.Party) {
 			}
 			w.leaf("ram:CountryID", country)
 		})
-		if p.Email != "" {
-			w.wrap("ram:URIUniversalCommunication", func() { w.leaf("ram:URIID", p.Email, "schemeID", "EM") })
+		if id, scheme := endpoint(p); id != "" {
+			w.wrap("ram:URIUniversalCommunication", func() { w.leaf("ram:URIID", id, "schemeID", scheme) })
 		}
 		if p.VATNumber != "" {
 			w.wrap("ram:SpecifiedTaxRegistration", func() { w.leaf("ram:ID", p.VATNumber, "schemeID", "VA") })
 		}
 	})
+}
+
+// endpoint returns the electronic address of a party (BT-34/BT-49): the SIREN (EAS 0225, the
+// French e-invoicing directory) for French organisations, otherwise the e-mail address.
+func endpoint(p doc.Party) (string, string) {
+	if siren := p.SIRENOrSIRET(); siren != "" && (p.Country == "" || p.Country == "FR") {
+		return siren, "0225"
+	}
+	if p.Email != "" {
+		return p.Email, "EM"
+	}
+	return "", ""
+}
+
+func deliveryDate(d doc.Document) time.Time {
+	if t, err := time.Parse("02/01/2006", d.ServiceDate); err == nil {
+		return t
+	}
+	return d.IssueDate
 }
 
 func settlement(w *writer, d doc.Document) {

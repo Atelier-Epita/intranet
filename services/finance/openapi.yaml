@@ -18,7 +18,7 @@ info:
     notes `A-…` — freezes the seller (authz organisation settings + finance settings) and buyer identities,
     computes the due date and the mandatory mentions, and posts the sales journal entry. Issued invoices are
     immutable and never deleted (10-year archive): corrections are credit notes. The Factur-X PDF
-    (EN 16931 CII XML embedded, PDF/A-3 best effort) is rendered deterministically and archived through the
+    (EN 16931 CII XML embedded, PDF/A-3B, validated offline) is rendered deterministically and archived through the
     files service (owner `atl:finance:<site>:invoice/<id>`); failures are retried by a background job.
 
     Access: documents linked to a project are visible to the project roles holding the matching

@@ -25,6 +25,7 @@ func Sample() Document {
 			Line1: "1 avenue des Champs", PostalCode: "75008", City: "Paris", Country: "FR"},
 		BuyerProfessional: true, Lines: lines, Totals: money.Compute(lines), Notes: "Merci pour votre confiance.",
 		Mentions: []Note{
+			{NoteDiscount, "Paiement à 30 jours. Pas d'escompte pour paiement anticipé."},
 			{NotePenalty, "Pénalités de retard : 3 fois le taux d'intérêt légal."},
 			{NoteRecovery, "Indemnité forfaitaire pour frais de recouvrement : 40 €."},
 		},

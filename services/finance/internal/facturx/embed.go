@@ -76,14 +76,18 @@ func match(re *regexp.Regexp, b []byte) (int, bool) {
 }
 
 // Embed attaches the CII XML to base (a PDF produced by package pdf) as the Factur-X
-// associated file, with XMP metadata and an sRGB output intent, through an incremental update.
+// associated file, with XMP metadata and an sRGB output intent, through an incremental update
+// (after rewriting the header as PDF 1.7 with the binary marker comment, see rebase).
 func Embed(base, ciiXML []byte, meta Meta) ([]byte, error) {
-	start, ok1 := match(startxrefRe, base)
-	tail := base[max(0, start):]
-	size, ok2 := match(sizeRe, tail)
-	root, ok3 := match(rootRe, tail)
-	info, ok4 := match(infoRe, tail)
-	if !ok1 || !ok2 || !ok3 || !ok4 || start <= 0 || start >= len(base) {
+	base, start, err := rebase(base)
+	if err != nil {
+		return nil, err
+	}
+	tail := base[start:]
+	size, ok1 := match(sizeRe, tail)
+	root, ok2 := match(rootRe, tail)
+	info, ok3 := match(infoRe, tail)
+	if !ok1 || !ok2 || !ok3 {
 		return nil, ErrUnsupported
 	}
 	u := &update{base: base, offsets: map[int]int{}, next: size}
