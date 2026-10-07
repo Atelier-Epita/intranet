@@ -114,7 +114,14 @@ encrypted, in the `atelier-identity` bucket).
   the Calendar API (service account, env `GOOGLE_SA_JSON_FILE`, `GOOGLE_CALENDAR_ID`), behind an interface
   with a fake when not configured; retries through a Kafka-driven worker; mapping event ↔ Google ID stored.
 - ARNs: `atl:events:<site>:event/<id>`.
+- Optimistic concurrency: `PATCH /v1/events/:id` accepts an optional `version` (body, or `If-Match`) and
+  `DELETE` an optional `If-Match` / `?version=`; a stale version → 409 `version_conflict`. Without it the last
+  write wins (backward compatible); the web client always sends the version it loaded.
 - Events: `events.event.v1` (`created`, `updated`, `deleted`).
+- Consumes `members.member.v1` `members.member.erased` (group `events-erasure`, member ID = subject, or
+  `data.id`): revokes the member's calendar token and removes them from `invitees.user_ids` (audited
+  `events.event.update` with `fields: [invitees]`). `created_by` keeps the opaque Keycloak ID (no PII stored).
+  Idempotent; unknown payload fields are ignored.
 
 ## Borrowing service
 

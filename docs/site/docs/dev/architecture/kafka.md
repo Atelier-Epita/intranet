@@ -16,7 +16,7 @@ plain JSON keyed by actor). Topics are auto-created locally.
 | `authz.role.v1` | authz | `authz.role.created`, `updated`, `grants_replaced`, `deleted` | none yet |
 | `authz.assignment.v1` | authz | `authz.assignment.created`, `removed` | members (role history) |
 | `authz.apikey.v1` | authz | `authz.apikey.created`, `rotated`, `revoked` | gateway (API key cache invalidation) |
-| `members.member.v1` | members | `members.member.created`, `updated`, `status_changed`, `deleted`, `restored`, `erased` | authz (`erased`: revoke keys, remove assignments, delete login history), files (`erased`: delete the member's files), borrowing (in progress, group `borrowing-erasure`) |
+| `members.member.v1` | members | `members.member.created`, `updated`, `status_changed`, `deleted`, `restored`, `erased` | authz (`erased`: revoke keys, remove assignments, delete login history), files (`erased`: delete the member's files), borrowing (in progress, group `borrowing-erasure`), events (`erased`: revoke the calendar token, remove from invitations, group `events-erasure`) |
 | `files.file.v1` | files | `files.file.uploaded`, `deleted` (identifiers only) | none yet |
 | `gateway.session.v1` | gateway | `gateway.session.created`, `failed`, `ended` | authz (`created` and `failed` → login history) |
 | `inventory.item.v1` | inventory | `inventory.item.created`, `updated`, `moved`, `status_changed`, `deleted`, `restored`, `purged` | none yet |
