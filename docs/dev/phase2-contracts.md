@@ -42,6 +42,21 @@ encrypted, in the `atelier-identity` bucket).
   purge job removes S3 objects); bulk delete by owner on owner erasure (consume `*.erased`/`*.deleted`
   events later).
 - Internal: services may call the same API with the forwarded principal.
+- Delegated authorization: when the derived permission is denied (403, not on authz errors) and the owner
+  service has a delegate in `FILES_DELEGATES` (`service=url,...`, e.g.
+  `borrowing=http://borrowing:8087,inventory=http://inventory:8085`), files calls
+  `POST <delegate>/internal/v1/attachments/authorize` with `{owner, parents, action: "read" | "write"}` and the
+  caller `X-Atl-Principal` token (timeout `FILES_DELEGATE_TIMEOUT`, default 3 s, no caching). 204 → allowed;
+  401/403/404 → 403 (original problem kept); other status or timeout → 503. Anonymous callers are never
+  delegated. Delegates implement the business rules of their owner resources:
+  - borrowing, `atl:borrowing:<site>:sheet/<id>`: read = sheet read rule (member borrower, creator,
+    `borrowing.sheet.read`, `read_all`, `approve`); write = member borrower or creator while the sheet is
+    `brouillon`, `en_attente_validation`, `en_cours` or `partiellement_rendu`, otherwise `borrowing.sheet.update`.
+  - inventory, `atl:inventory:<site>:issue/<id>` (issue photos, purpose `issue`): read = reporter or
+    `inventory.item.read` on the issue item; write = reporter or `inventory.issue.handle`, or
+    `inventory.issue.report` while the issue is `ouvert`.
+  `/internal/...` routes require a principal token and are never routed by the gateway (it only proxies
+  `/v1/...` prefixes).
 - Events: `files.file.v1` (`uploaded`, `deleted`).
 
 ## Inventory service
@@ -59,7 +74,9 @@ encrypted, in the `atelier-identity` bucket).
 - Stock movements (consumables): `in` | `out` | `adjust`, quantity, reason, project_id, reference
   (e.g. purchase receipt id). Project cost = Σ out × unit_cost.
 - Maintenance: plans (periodic: every N days/uses, assigned to anyone) generating tasks; issues
-  (reported by any member with photos; status `ouvert`, `en_cours`, `resolu`); history per item.
+  (reported by any member with photos; status `ouvert`, `en_cours`, `resolu`); history per item. Issue photos
+  are files owned by the issue ARN (report first, upload with purpose `issue`, then `PATCH` the issue `photos`);
+  files delegates their authorization to inventory (see Files service).
 - Labels: short code per item (`A-<base32>`), QR content `https://<public host>/q/<short code>`,
   label rendering endpoint (SVG) with QR + human readable text; `GET /v1/inventory/resolve/:code`
   → item (used by QR scans). Print jobs go to the devices service later (mock now: event
@@ -113,8 +130,10 @@ Borrowing sheets replace the paper process (features.md "Borrowing sheet").
 - Sheet lifecycle: `brouillon → en_attente_validation → en_cours → partiellement_rendu → rendu` (+ `annule`).
   1. Create (`borrowing.sheet.create`): borrower, site, item IDs (validated against inventory
      `GET /v1/inventory/items/:id` with the forwarded principal; items must be `disponible`), due date,
-     purpose, project_id optional.
-  2. Checkout photos: file IDs uploaded through the files service with owner `atl:borrowing:<site>:sheet/<id>`;
+     purpose, project_id optional. A draft may have no items yet (photos uploaded for QR detection first);
+     submitting requires at least one item (`422`, field `item_ids: required`).
+  2. Checkout photos: file IDs uploaded through the files service with owner `atl:borrowing:<site>:sheet/<id>`
+     (the borrower and the creator are authorized by the borrowing files delegate, see Files service);
      `POST /v1/borrowing/sheets/:id/detect-items` sends photos to vision `/v1/detect/qr`, resolves codes via
      inventory `GET /v1/inventory/resolve/:code` and returns suggested items (always editable).
   3. Signature: SVG/PNG drawn on screen, stored as a file of the sheet; signed_at + signer name.

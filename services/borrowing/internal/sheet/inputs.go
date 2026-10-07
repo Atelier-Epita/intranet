@@ -58,7 +58,8 @@ type BorrowerInput struct {
 	DisplayName string `json:"display_name"`
 }
 
-// Input describes a sheet to create.
+// Input describes a sheet to create. Drafts may have no items yet (e.g. before a QR detection);
+// submitting requires at least one.
 type Input struct {
 	SiteID    string        `json:"site_id"`
 	ProjectID string        `json:"project_id"`
@@ -105,7 +106,7 @@ func (in Input) Validate(now time.Time) error {
 	default:
 		f["borrower.kind"] = "oneof"
 	}
-	f.check(len(in.ItemIDs) > 0 && validIDs(in.ItemIDs, MaxItems), "item_ids", "items")
+	f.check(validIDs(in.ItemIDs, MaxItems), "item_ids", "items")
 	f.check(validDue(in.DueAt, now), "due_at", "future")
 	f.check(validText(in.Purpose, 500), "purpose", "max")
 	return f.err()
@@ -115,7 +116,7 @@ func (in Input) Validate(now time.Time) error {
 func (p Patch) Validate(now time.Time) error {
 	f := fieldErrors{}
 	if p.ItemIDs != nil {
-		f.check(len(*p.ItemIDs) > 0 && validIDs(*p.ItemIDs, MaxItems), "item_ids", "items")
+		f.check(validIDs(*p.ItemIDs, MaxItems), "item_ids", "items")
 	}
 	if p.DueAt != nil {
 		f.check(validDue(*p.DueAt, now), "due_at", "future")

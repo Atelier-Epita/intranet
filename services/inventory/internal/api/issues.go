@@ -6,7 +6,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/issue"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/item"
 )
@@ -85,8 +84,7 @@ func (h *Handler) updateIssue(c *gin.Context) {
 	if !ok {
 		return
 	}
-	self := is.ReportedBy != "" && is.ReportedBy == principal.FromContext(c.Request.Context()).ID
-	if (self && p.AssigneeID == nil) || h.check(c, PermIssueHandle, is.ARN(), is.Parents()...) {
+	if (reporter(c.Request.Context(), is) && p.AssigneeID == nil) || h.check(c, PermIssueHandle, is.ARN(), is.Parents()...) {
 		reply[issue.Issue](c, http.StatusOK)(h.Issues.Update(c.Request.Context(), is.ID, p))
 	}
 }

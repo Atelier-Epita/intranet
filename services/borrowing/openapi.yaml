@@ -14,7 +14,9 @@ info:
 
     Access: the member borrower and the creator of a sheet may always read and act on it (edit, submit,
     cancel, detect, return). Otherwise `borrowing.sheet.read` / `borrowing.sheet.update` apply, with
-    `borrowing.sheet.read_all` (elevated, admin mode) as a read fallback. Approval needs
+    `borrowing.sheet.read_all` (elevated, admin mode) and `borrowing.sheet.approve` (approvers) as read
+    fallbacks. A draft may be created without items (e.g. to upload photos for a QR detection); submitting
+    requires at least one item. Approval needs
     `borrowing.sheet.approve` and a human member; a member borrower may approve their own sheet.
     Lists are filtered with the Lookup scope of `borrowing.sheet.read` (plus `read_all` in admin mode)
     and always include the caller's own sheets.
@@ -43,7 +45,43 @@ tags:
   - name: sheets
   - name: persons
   - name: identity
+  - name: internal
+    description: |
+      Internal endpoints called by other services on the private network. They are **not** routed by the
+      gateway (which only proxies `/v1/...` prefixes) and are not part of the public API.
+    x-internal: true
 paths:
+  /internal/v1/attachments/authorize:
+    post:
+      tags: [internal]
+      x-internal: true
+      operationId: authorizeAttachment
+      summary: Files delegate - may the caller read or write the files of a sheet?
+      description: |
+        Called by the files service when the permission it derives from the owner ARN
+        (`borrowing.sheet.read` / `borrowing.sheet.update`) is denied. The caller principal token is forwarded
+        in `X-Atl-Principal` (required). Owner: `atl:borrowing:<site>:sheet/<id>`.
+
+        - `read`: same rule as `GET /v1/borrowing/sheets/{id}` (member borrower, creator, `borrowing.sheet.read`,
+          `read_all`, `approve`).
+        - `write`: the member borrower and the creator while the sheet is `brouillon`, `en_attente_validation`
+          (checkout photos, signature), `en_cours` or `partiellement_rendu` (return photos); otherwise
+          `borrowing.sheet.update`.
+      security: []
+      parameters:
+        - {name: X-Atl-Principal, in: header, required: true, schema: {type: string}, description: Caller principal token}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttachmentAuthorization'}
+      responses:
+        '204': {description: Allowed}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/borrowing/identity/extract:
     post:
       tags: [identity]
@@ -314,7 +352,7 @@ paths:
     post:
       tags: [sheets]
       operationId: submitSheet
-      summary: Sign a draft and send it for approval (external borrowers need an ID photo)
+      summary: Sign a draft and send it for approval (at least one item; external borrowers need an ID photo)
       requestBody:
         required: true
         content:
@@ -425,6 +463,13 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Sheet'}
   schemas:
+    AttachmentAuthorization:
+      type: object
+      required: [owner, action]
+      properties:
+        owner: {type: string, maxLength: 256, description: 'Owner ARN, e.g. atl:borrowing:paris:sheet/01J…'}
+        parents: {type: array, maxItems: 8, items: {type: string}, description: Parents stored with the file (ignored)}
+        action: {type: string, enum: [read, write]}
     Problem:
       type: object
       required: [title, status, code]
@@ -508,7 +553,7 @@ components:
         has_photo: {type: boolean}
     SheetInput:
       type: object
-      required: [site_id, borrower, item_ids, due_at]
+      required: [site_id, borrower, due_at]
       properties:
         site_id: {type: string}
         project_id: {type: string}
@@ -520,13 +565,13 @@ components:
             member_id: {type: string, description: Keycloak ID (member)}
             display_name: {type: string, description: Member name snapshot (member)}
             person_id: {type: string, description: External person ID (external)}
-        item_ids: {type: array, minItems: 1, maxItems: 100, items: {type: string}}
+        item_ids: {type: array, maxItems: 100, items: {type: string}, description: May be empty for a draft}
         due_at: {type: string, format: date-time, description: Future, within 366 days}
         purpose: {type: string, maxLength: 500}
     SheetPatch:
       type: object
       properties:
-        item_ids: {type: array, minItems: 1, maxItems: 100, items: {type: string}}
+        item_ids: {type: array, maxItems: 100, items: {type: string}}
         due_at: {type: string, format: date-time}
         purpose: {type: string, maxLength: 500}
         checkout_photo_ids: {type: array, maxItems: 20, items: {type: string}}

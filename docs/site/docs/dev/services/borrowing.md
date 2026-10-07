@@ -39,10 +39,10 @@ to [vision](./vision.md), whose results are always editable suggestions.
 
 | Step | Behaviour in code |
 |---|---|
-| Create | `POST /sheets`: borrower, `site_id`, `item_ids`, `due_at`, `purpose`, optional `project_id`. Each item is read from inventory with the forwarded principal; it must be on the sheet site, `disponible` and not held by another active sheet. Status `brouillon`. |
+| Create | `POST /sheets`: borrower, `site_id`, `item_ids` (may be empty: photos are uploaded and `detect-items` run on the draft), `due_at`, `purpose`, optional `project_id`. Each item is read from inventory with the forwarded principal; it must be on the sheet site, `disponible` and not held by another active sheet. Status `brouillon`. |
 | Edit | `PATCH /sheets/:id` (drafts only): items, `checkout_photo_ids`, due date, purpose. Photos must be files owned by `atl:borrowing:<site>:sheet/<id>` (checked with the files service). |
 | Detect | `POST /sheets/:id/detect-items` with `file_ids`: downloads the photos from files, sends them to vision `/v1/detect/qr`, resolves short codes with inventory `/v1/inventory/resolve/:code`, returns codes, suggestions and unresolved codes. Allowed on drafts (checkout) and active sheets (return). |
-| Submit | `POST /sheets/:id/submit` with `signature_file_id` and `signer_name`: signature file must belong to the sheet; an external borrower must be `actif` with an ID photo. Status `en_attente_validation`. |
+| Submit | `POST /sheets/:id/submit` with `signature_file_id` and `signer_name`: at least one item (`422` `item_ids: required`), signature file must belong to the sheet; an external borrower must be `actif` with an ID photo. Status `en_attente_validation`. |
 | Approve | `POST /sheets/:id/approve`: requires a human user holding `borrowing.sheet.approve`, or the member borrower themself. Items are checked again, status `en_cours`, events `approved` + `checked_out`. |
 | Return | `POST /sheets/:id/returns` with `item_ids` (open items only), `photo_ids`, `condition_note`: partial returns allowed (`partiellement_rendu`); all back → `rendu` + `returned`. |
 | Cancel | `POST /sheets/:id/cancel` before checkout → `annule`. |
@@ -58,11 +58,17 @@ ARNs: `atl:borrowing:<site>:sheet/<id>` (parents: site, optional project) and `a
 `borrowing.person.manage`.
 
 - The member borrower and the creator of a sheet always pass sheet checks (read, update, cancel, return).
-- Reads fall back to `read_all`; lists use the Lookup scope of `read` (plus `read_all` in admin mode);
+- Reads fall back to `read_all` and `approve` (approvers); lists use the Lookup scope of `read` (plus `read_all` in admin mode);
   `?mine=true` lists the caller's own sheets.
 - Identity data and ID photo: `borrowing.identity.read` **and** a passkey step-up younger than 15 minutes
   (`step_up_required` otherwise). Every access is audited; responses are `Cache-Control: no-store`.
 - `borrowing.sheet.delete` is declared in the catalogue but no route uses it.
+- **Sheet files (files delegate)**: the files service delegates denied checks on `atl:borrowing:<site>:sheet/<id>`
+  to `POST /internal/v1/attachments/authorize` (`{owner, parents, action}`, caller `X-Atl-Principal` required;
+  204 allowed, 403 denied, 404 unknown owner). Read: same rule as `GET /sheets/:id`. Write: the member borrower
+  or the creator while the sheet is `brouillon`, `en_attente_validation` (checkout photos, signature), `en_cours`
+  or `partiellement_rendu` (return photos); otherwise `borrowing.sheet.update`. `/internal/...` routes are not
+  routed by the gateway.
 
 ## HTTP API
 
@@ -84,6 +90,7 @@ cursor paginated (`limit`, `cursor`).
 | GET / PATCH | `/sheets/:id` | `sheet.read` / `sheet.update` | |
 | POST | `/sheets/:id/submit`, `/cancel`, `/returns`, `/detect-items` | `sheet.update` | |
 | POST | `/sheets/:id/approve` | `sheet.approve` | or self-approval by the member borrower |
+| POST | `/internal/v1/attachments/authorize` | see "Sheet files" above | internal (files delegate), not under `/v1/borrowing` |
 
 Photos (identity and detection) are limited to `BORROWING_MAX_PHOTO_BYTES` and must be JPEG, PNG, WebP or HEIC.
 

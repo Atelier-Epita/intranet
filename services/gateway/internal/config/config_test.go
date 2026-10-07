@@ -84,7 +84,7 @@ func TestParseRoutes(t *testing.T) {
 	if err != nil || len(r) != 2 || r[0].Prefix != "/v1/a/b" || r[0].Upstream.Host != "b" {
 		t.Fatalf("routes: %+v %v", r, err)
 	}
-	for _, bad := range []string{"/x=http://a", "/v1/a", "/v1/a=a", "/v1/auth/x=http://a", "/v1/auth=http://a", "/v1/a=ftp://a"} {
+	for _, bad := range []string{"/x=http://a", "/v1/a", "/v1/a=a", "/v1/auth/x=http://a", "/v1/auth=http://a", "/v1/a=ftp://a", "/internal=http://a"} {
 		if _, err := ParseRoutes(bad); err == nil {
 			t.Fatalf("%q accepted", bad)
 		}

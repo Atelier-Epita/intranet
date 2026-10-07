@@ -117,6 +117,12 @@ type Sheet struct {
 // Active reports whether items are out.
 func (s Sheet) Active() bool { return s.Status == StatusOngoing || s.Status == StatusPartial }
 
+// AcceptsFiles reports whether the borrower may still attach files: checkout photos and the
+// signature before checkout, return photos while items are out.
+func (s Sheet) AcceptsFiles() bool {
+	return s.Status == StatusDraft || s.Status == StatusPending || s.Active()
+}
+
 // OpenItemIDs returns the items not returned yet.
 func (s Sheet) OpenItemIDs() []string {
 	out := []string{}

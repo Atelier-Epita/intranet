@@ -56,8 +56,9 @@ type Handler struct {
 	Authz       Authorizer
 }
 
-// Register mounts routes under /v1/inventory.
+// Register mounts routes under /v1/inventory and the internal routes under /internal/v1.
 func (h *Handler) Register(r gin.IRouter) {
+	h.registerInternal(r)
 	g := r.Group("/v1/inventory", principal.RequireAuth())
 	h.registerItems(g)
 	h.registerLocations(g)
