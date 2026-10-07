@@ -83,6 +83,8 @@ type Authz struct {
 	grants map[string]map[string]authzclient.Scope
 	// Fail makes every call fail with a dependency error.
 	Fail bool
+	// Err, when set, is returned by every Check (e.g. a step-up requirement).
+	Err error
 	// Targets records the checked targets.
 	Targets []string
 }
@@ -119,6 +121,8 @@ func (a *Authz) Check(ctx context.Context, perm string, target arn.ARN, _ ...arn
 	switch {
 	case a.Fail:
 		return problem.Unavailable("authorization service unavailable")
+	case a.Err != nil:
+		return a.Err
 	case !principal.FromContext(ctx).Authenticated():
 		return problem.Unauthorized("authentication required")
 	}
