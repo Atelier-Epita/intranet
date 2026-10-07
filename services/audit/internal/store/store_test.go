@@ -21,7 +21,7 @@ func open(t *testing.T) *Store {
 		t.Skip("integration test")
 	}
 	ctx := context.Background()
-	o := Options{Address: "localhost", Port: 3322, User: "immudb", Password: "immudb", Database: "defaultdb"}
+	o := Options{Address: "localhost", Port: 3322, User: "immudb", Password: "immudb", Database: "defaultdb", StateDir: t.TempDir()}
 	if addr := os.Getenv("IMMUDB_TEST_ADDRESS"); addr != "" {
 		o.Address, o.Password = addr, os.Getenv("IMMUDB_TEST_PASSWORD")
 		o.Port, _ = strconv.Atoi(os.Getenv("IMMUDB_TEST_PORT"))

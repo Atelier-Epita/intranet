@@ -14,6 +14,7 @@ type Config struct {
 	ImmudbUser     string
 	ImmudbPassword string
 	ImmudbDatabase string
+	ImmudbStateDir string
 }
 
 // Load reads the configuration from env vars.
@@ -29,6 +30,7 @@ func Load() (Config, error) {
 		ImmudbUser:     l.String("IMMUDB_USER", "immudb"),
 		ImmudbPassword: l.Require("IMMUDB_PASSWORD"),
 		ImmudbDatabase: l.String("IMMUDB_DATABASE", "defaultdb"),
+		ImmudbStateDir: l.String("IMMUDB_STATE_DIR", ""),
 	}
 	return c, l.Err()
 }
