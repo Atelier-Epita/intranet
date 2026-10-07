@@ -152,7 +152,27 @@ describe('EventEditPage', () => {
       recurrence: { rrule: '' },
       invitees: { user_ids: ['kc-9'], role_ids: [] },
       description: 'Apportez vos lunettes',
+      version: 2,
     });
+  });
+
+  it('reloads the latest version on a conflict', async () => {
+    let current = calEvent();
+    const api = mockApi({
+      ...base,
+      [`GET /v1/events/${current.id}`]: () => current,
+      [`PATCH /v1/events/${current.id}`]: () => {
+        current = calEvent({ version: 3, title: 'Titre modifié ailleurs' });
+        return problem(409, 'version_conflict');
+      },
+    });
+    renderApp(<EventEditPage eventId={current.id} />, { permissions: all, lang: 'en' });
+    expect(await screen.findByDisplayValue('Atelier soudure')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByDisplayValue('Titre modifié ailleurs')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/latest version has just been reloaded/);
+    expect(api.find(`PATCH /v1/events/${current.id}`)[0]?.body).toMatchObject({ version: 2 });
+    expect(routerMock.navigate).not.toHaveBeenCalled();
   });
 
   it('refuses to edit a busy event', async () => {

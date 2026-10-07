@@ -67,6 +67,7 @@ describe('EventDetailPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /Confirmer/ }));
     await waitFor(() => expect(api.find(`PATCH ${E}`)).toHaveLength(1));
     expect(api.find(`PATCH ${E}`)[0]?.body).toEqual({
+      version: 2,
       recurrence: {
         rrule: 'FREQ=WEEKLY;BYDAY=TH',
         exdates: ['2026-10-01T18:00:00+02:00', '2026-10-15T18:00:00+02:00'],
@@ -92,6 +93,7 @@ describe('EventDetailPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await userEvent.click(screen.getByRole('button', { name: /Delete/ }));
     await waitFor(() => expect(api.find(`DELETE ${E}`)).toHaveLength(1));
+    expect(api.find(`DELETE ${E}`)[0]?.query.get('version')).toBe('2');
     await waitFor(() =>
       expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/evenements' }),
     );
@@ -114,6 +116,32 @@ describe('EventDetailPage', () => {
     mockApi({ [`GET ${E}`]: problem(404, 'not_found') });
     renderApp(<EventDetailPage eventId={ID} />);
     expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable|n'existe/i);
+  });
+
+  it('reloads the event when an occurrence exclusion hits a stale version', async () => {
+    let version = 2;
+    const api = mockApi({
+      ...base,
+      [`GET ${E}`]: () => ({ ...recurring, version }),
+      [`PATCH ${E}`]: () => {
+        version = 3;
+        return problem(409, 'version_conflict');
+      },
+    });
+    renderApp(<EventDetailPage eventId={ID} at="2026-10-15T18:00:00+02:00" />, {
+      permissions: [Permissions.eventsUpdate],
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Supprimer cette occurrence' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Confirmer/ }));
+    expect(await screen.findByText(/dernière version vient d'être rechargée/)).toBeInTheDocument();
+    await waitFor(() => expect(api.find(`GET ${E}`).length).toBeGreaterThan(1));
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+    // The confirmation stays open; the retry sends the reloaded version.
+    await userEvent.click(screen.getByRole('button', { name: /Confirmer/ }));
+    await waitFor(() => expect(api.find(`PATCH ${E}`)).toHaveLength(2));
+    expect(api.find(`PATCH ${E}`)[1]?.body).toMatchObject({ version: 3 });
   });
 
   it('shows the delete error', async () => {

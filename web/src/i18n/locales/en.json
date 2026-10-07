@@ -278,6 +278,7 @@
     "parent_not_found": "Parent location not found.",
     "too_deep": "The tree cannot be deeper than 12 levels.",
     "version_mismatch": "The data changed in the meantime. Reload and try again.",
+    "version_conflict": "Someone changed this data in the meantime: the latest version has just been reloaded. Check it and try again.",
     "export_too_large": "The export is too large: narrow the filters.",
     "invalid_csv": "Unreadable CSV file.",
     "sheet_not_draft": "This sheet is no longer a draft.",

@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { type QueryClient, useQuery } from '@tanstack/react-query';
+import { ApiError } from '../../api/client';
 import { getEvent } from '../../api/events';
 import type { CalEvent } from '../../api/eventTypes';
 import type { Me } from '../../api/types';
@@ -17,6 +18,21 @@ export function useEvent(id: string) {
     queryKey: eventKeys.detail(id),
     queryFn: ({ signal }) => getEvent(id, signal),
   });
+}
+
+/** Whether `err` is a 409 (stale version or concurrent modification). */
+export function isConflict(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 409;
+}
+
+/**
+ * Handles a 409 on an event write (stale version): reloads the event so the caller shows the
+ * latest version. Returns whether `err` was a conflict.
+ */
+export function refetchOnConflict(client: QueryClient, eventId: string, err: unknown): boolean {
+  if (!isConflict(err)) return false;
+  void client.invalidateQueries({ queryKey: eventKeys.detail(eventId) });
+  return true;
 }
 
 /** Planning views. */
