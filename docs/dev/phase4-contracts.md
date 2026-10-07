@@ -93,8 +93,8 @@ Read-only bank synchronisation (features.md "Money"; banks: LCL and Wise).
   and statements), `enablebanking` (PSD2 AIS aggregator covering LCL: application JWT signed with a private key,
   user consent redirect flow, consent expiry), `mock` (development, deterministic fake transactions).
 - **Connections** per site (`finance.account.manage`, sensitive): provider, credentials/tokens encrypted with
-  `cryptox.Keyring` (subject = connection ID), consent `expires_at`; event `bank.consent.expiring` 7 days
-  before expiry (notifications later) and `bank.consent.expired`.
+  `cryptox.Keyring` (subject = connection ID), consent `expires_at`; event `bank.connection.consent_expiring` 7 days
+  before expiry (notifications later) and `bank.connection.consent_expired`.
 - **Accounts**: IBAN masked except last 4, currency, balance snapshot; **transactions**: provider ID (dedup key),
   booking/value dates, amount cents (signed), currency, counterparty name, remittance information, raw
   category. Sync job (lease) every `BANK_SYNC_INTERVAL` (default 6h) + manual trigger; incremental by date.
