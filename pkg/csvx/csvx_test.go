@@ -72,3 +72,13 @@ func TestReadRows(t *testing.T) {
 		t.Fatalf("rows %+v errs %+v err %v", rows, errs, err)
 	}
 }
+
+func TestUnknownColumns(t *testing.T) {
+	_, errs, err := Read(strings.NewReader("name,colour,export_only\nscie,red,x\n"), cols, 10)
+	if err != nil || len(errs) != 1 || errs[0].Column != "colour" || errs[0].Message != "unknown column" {
+		t.Fatalf("errs %+v err %v", errs, err)
+	}
+	if rows, errs, _ := Read(strings.NewReader("name,export_only,\nscie,x,\n"), cols, 10); len(errs) != 0 || len(rows) != 1 {
+		t.Fatalf("export-only and empty header columns must be accepted: %+v", errs)
+	}
+}

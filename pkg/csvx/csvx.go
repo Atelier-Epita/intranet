@@ -86,7 +86,8 @@ func ReadRows[T any](r io.Reader, cols []Column[T], maxRows int) ([]Row[T], []Li
 	return read(r, cols, maxRows)
 }
 
-// Read parses r into values of T. Line errors do not stop parsing; rows with errors are skipped.
+// Read parses r into values of T. Unknown header columns are rejected (columns
+// declared export-only are accepted so exports can be re-imported). Line errors do not stop parsing; rows with errors are skipped.
 func Read[T any](r io.Reader, cols []Column[T], maxRows int) ([]T, []LineError, error) {
 	rows, errs, err := read(r, cols, maxRows)
 	if rows == nil {
@@ -157,6 +158,15 @@ func mapHeader[T any](header []string, cols []Column[T]) (map[string]int, []Line
 		index[strings.ToLower(strings.TrimSpace(h))] = i
 	}
 	var errs []LineError
+	known := map[string]bool{}
+	for _, c := range cols {
+		known[c.Name] = true
+	}
+	for i, h := range header {
+		if name := strings.ToLower(strings.TrimSpace(h)); name != "" && !known[name] {
+			errs = append(errs, LineError{Line: 1, Column: header[i], Message: "unknown column"})
+		}
+	}
 	for _, c := range cols {
 		if _, ok := index[c.Name]; !ok && c.Required && c.Set != nil {
 			errs = append(errs, LineError{Line: 1, Column: c.Name, Message: "missing column"})
