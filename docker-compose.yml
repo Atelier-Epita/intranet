@@ -276,7 +276,7 @@ services:
       MONGO_DATABASE: bank
       AUTHZ_URL: http://authz:8081
       BANK_PROVIDERS: ${BANK_PROVIDERS:-mock}
-      BANK_REDIRECT_URL: http://localhost:3000/finance/bank/callback
+      BANK_REDIRECT_URL: http://${PUBLIC_HOST:-localhost}:3000/finance/bank/callback
       WISE_API_URL: ${WISE_API_URL:-https://api.sandbox.transferwise.tech}
       WISE_SCA_PRIVATE_KEY: ${WISE_SCA_PRIVATE_KEY:-}
       ENABLEBANKING_APP_ID: ${ENABLEBANKING_APP_ID:-}
