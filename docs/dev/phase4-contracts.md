@@ -79,6 +79,11 @@ Amounts are integer cents (EUR); VAT rates in basis points (2000, 1000, 550, 210
   (`finance.expense.approve`) → reimbursed (payment). Receipt photo optional (files service).
 - **Budgets**: per site and per project (`finance.budget.manage`); consumption computed from approved
   purchases, expenses and invoices.
+- **Lists and dashboard**: list `status` filters take comma lists; invoices filter `overdue` (unpaid, due before
+  today Europe/Paris), `due_before`, `due_after`; `q` searches quotes and invoices (number, subject, customer name via
+  blind index) and purchases (title, supplier reference, supplier name). Document responses carry per-caller
+  `capabilities`. `GET /v1/finance/summary?site=` returns the dashboard figures (unpaid, approvals, top budgets) filtered
+  by scope. Finance settings are read with `finance.invoice.read` at site level (or `settings.organization.update`).
 - **Bank accounts view**: read through bank-sync (`finance.account.read`); finance stores only account IDs.
 - **Accounting**: double-entry journal entries generated for issued invoices/credit notes, payments,
   purchases, expenses (simplified French associative chart of accounts, configurable mapping);

@@ -14,6 +14,12 @@ La plupart des actions financières sont **sensibles** : émettre une facture, e
 un achat ou une note de frais, gérer les budgets, exporter la comptabilité demandent une validation récente par
 passkey.
 
+## Tableau de bord
+
+L'accueil des finances (*getFinanceSummary*) résume en un coup d'œil, selon vos droits : le reste à encaisser et
+le nombre de factures impayées et en retard, les demandes d'achat et notes de frais qui attendent votre décision
+(hors vos propres notes) et les budgets de l'exercice les plus consommés.
+
 ## Qui voit quoi
 
 - Les **trésoriers** (permissions globales du site) voient et gèrent tout : clients, factures, paiements, comptes,

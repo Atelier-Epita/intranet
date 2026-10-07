@@ -672,6 +672,34 @@ paths:
       responses:
         '204': {description: Deleted}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/summary:
+    get:
+      tags: [accounting]
+      operationId: getFinanceSummary
+      summary: Dashboard key figures in one call
+      description: |
+        Each section is filtered by the caller's scope and omitted when the caller has none: `unpaid`
+        (`finance.invoice.read`: amount left to settle, number of unpaid invoices and how many are overdue,
+        Europe/Paris), `approvals` (purchase requests awaiting a decision within `finance.purchase.approve`,
+        submitted claims within `finance.expense.approve` excluding the caller's own), `budgets` (the `top`
+        most consumed budgets of the current fiscal year, readable with `finance.budget.manage` or
+        `finance.purchase.read` on their project). Counts and sums are aggregation pipelines.
+      x-permission: any finance permission (sections filtered by scope)
+      parameters:
+        - {$ref: '#/components/parameters/site'}
+        - {name: top, in: query, schema: {type: integer, minimum: 1, maximum: 20, default: 5}, description: Number of budgets}
+      responses:
+        '200':
+          description: Figures
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  unpaid: {type: object, properties: {total_cents: {type: integer}, count: {type: integer}, overdue_count: {type: integer}}}
+                  approvals: {type: object, properties: {purchases: {type: integer}, expenses: {type: integer}}}
+                  budgets: {type: object, properties: {fiscal_year: {type: integer}, items: {type: array, items: {$ref: '#/components/schemas/Budget'}}}}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/finance/journal:
     get:
       tags: [accounting]

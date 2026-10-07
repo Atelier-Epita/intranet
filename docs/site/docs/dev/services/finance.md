@@ -210,6 +210,7 @@ OpenAPI: [API reference](/dev/api/finance) (`services/finance/openapi.yaml`). Li
 | GET, PATCH, DELETE | `/v1/finance/expenses/{id}` | |
 | POST | `/v1/finance/expenses/{id}/submit`, `/approve`, `/refuse` | |
 | GET, POST | `/v1/finance/budgets`; GET, PATCH, DELETE `/{id}` | consumption computed on read |
+| GET | `/v1/finance/summary?site&top` | dashboard figures in one call (unpaid and overdue invoices, pending approvals excluding own claims, most consumed budgets), each section filtered by scope and omitted without one |
 | GET | `/v1/finance/journal?site&year&journal` | |
 | GET | `/v1/finance/exports/fec?site&year` | FEC file |
 | POST | `/internal/v1/attachments/authorize` | files delegate, not routed by the gateway |
