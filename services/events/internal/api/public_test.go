@@ -12,14 +12,16 @@ import (
 	"github.com/Atelier-Epita/intranet/services/events/internal/token"
 )
 
-// seed creates a weekly public event and a private one on site paris (both by u1).
+// seed creates a weekly public event and a private one on site paris (both by u1); the private
+// event invites read_private holders.
 func (x *harness) seed() (event.Event, event.Event) {
+	yes := true
 	x.authz.Grant("u1", PermCreate, authzclient.Scope{Sites: []string{"paris"}})
 	pub := x.create("u1", event.Details{Title: "Soirée makers", StartsAt: at(6, 18), EndsAt: at(6, 20),
 		SiteID: "paris", Location: "Atelier", Visibility: event.Public, ExternalGuestsAllowed: true,
 		Recurrence: &event.Recurrence{RRule: "FREQ=WEEKLY"}})
 	priv := x.create("u1", event.Details{Title: "Réunion bureau", StartsAt: at(7, 19), EndsAt: at(7, 21),
-		SiteID: "paris"})
+		SiteID: "paris", InviteReadPrivateHolders: &yes})
 	return pub, priv
 }
 
@@ -43,7 +45,7 @@ func TestPublicEvents(t *testing.T) {
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
-	want := "all_day,description,ends_at,external_guests_allowed,id,location,site_id,starts_at,title"
+	want := "all_day,busy,description,ends_at,external_guests_allowed,id,location,site_id,starts_at,title"
 	if strings.Join(keys, ",") != want {
 		t.Fatalf("public event keys %v", keys)
 	}

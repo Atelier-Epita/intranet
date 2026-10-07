@@ -39,6 +39,13 @@ func (f *fake) LookupResources(context.Context, *connect.Request[authzv1.LookupR
 	return connect.NewResponse(&authzv1.LookupResourcesResponse{Sites: []string{"paris"}}), nil
 }
 
+func (f *fake) SubjectRoles(_ context.Context, r *connect.Request[authzv1.SubjectRolesRequest]) (*connect.Response[authzv1.SubjectRolesResponse], error) {
+	if f.fail || r.Msg.GetPrincipalToken() != "tok" {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("down"))
+	}
+	return connect.NewResponse(&authzv1.SubjectRolesResponse{RoleIds: []string{"R1"}, ProjectRoleIds: []string{"PR1"}}), nil
+}
+
 func TestClient(t *testing.T) {
 	f := &fake{}
 	_, h := authzv1connect.NewAuthzServiceHandler(f)
@@ -78,7 +85,17 @@ func TestClient(t *testing.T) {
 	if s, _ := c.Lookup(context.Background(), "x"); !s.Empty() {
 		t.Fatal("anonymous lookup must be empty")
 	}
+	roles, err := c.Roles(ctx)
+	if err != nil || len(roles.Global) != 1 || roles.Global[0] != "R1" || roles.Project[0] != "PR1" {
+		t.Fatalf("roles: %+v %v", roles, err)
+	}
+	if r, err := c.Roles(context.Background()); err != nil || len(r.Global)+len(r.Project) != 0 {
+		t.Fatal("anonymous roles must be empty")
+	}
 	f.fail = true
+	if _, err := c.Roles(ctx); problem.From(err).Status != http.StatusServiceUnavailable {
+		t.Fatalf("roles unavailable: %v", err)
+	}
 	if _, err := c.Allowed(ctx, "x", item, site); problem.From(err).Status != http.StatusServiceUnavailable {
 		t.Fatalf("unavailable: %v", err)
 	}

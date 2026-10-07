@@ -18,6 +18,7 @@ The gateway only routes `/v1/*` prefixes, so these paths are not reachable from 
 | `CheckMany` | Several checks for the same principal, evaluated in order | required | as `Check`; `invalid_argument` above 100 items |
 | `LookupResources` | Scopes on which the principal holds a permission, to filter list queries | required | as `Check` |
 | `EffectivePermissions` | Permission names granted anywhere, and whether admin mode is available | required | as `Check` |
+| `SubjectRoles` | Global and project roles the principal belongs to (event invitations) | required | as `Check` |
 | `AuthenticateAPIKey` | Validate a raw API key | none | `unauthenticated` (unknown, revoked, expired or malformed key), `unavailable` |
 
 A denial is **not** an error: `Check` answers `allowed=false` with a reason.
@@ -74,6 +75,17 @@ scope. For API keys the scope is the intersection of the key and owner scopes.
 | `EffectivePermissionsRequest` | `principal_token` | string | |
 | `EffectivePermissionsResponse` | `permissions` | repeated string | Sorted catalogue names granted anywhere (default role included) |
 | | `can_admin_mode` | bool | True when one of them is elevated |
+
+### SubjectRoles
+
+| Message | Field | Type | Description |
+|---|---|---|---|
+| `SubjectRolesRequest` | `principal_token` | string | |
+| `SubjectRolesResponse` | `role_ids` | repeated string | Sorted global role IDs: active assignments (manual and Keycloak-synced) plus the default user role |
+| | `project_role_ids` | repeated string | Sorted project role IDs |
+
+API keys only report the roles assigned to the key itself (not their owner's); revoked, expired or unknown keys,
+anonymous and service principals have none. `authzclient.Client.Roles` wraps it.
 
 ### AuthenticateAPIKey
 

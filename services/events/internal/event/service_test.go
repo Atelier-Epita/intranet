@@ -63,12 +63,12 @@ func TestLifecycleAndOccurrences(t *testing.T) {
 		t.Fatalf("created %+v", weekly)
 	}
 	// Public window over 5 days: today and the next occurrences only.
-	pub := occurrences(t, env, at(6, 0), at(11, 0), event.Access{}, event.Filter{PublicOnly: true}, 25)
+	pub := occurrences(t, env, at(6, 0), at(11, 0), event.Access{}, event.Filter{}, 25)
 	if len(pub) != 1 || pub[0].ID != weekly.ID+":"+itoa(at(6, 18).Unix()) || !pub[0].Recurring {
 		t.Fatalf("public %+v", pub)
 	}
 	// Four weeks, paginated two by two, sorted by start.
-	all := occurrences(t, env, at(1, 0), time.Date(2026, 11, 1, 0, 0, 0, 0, paris), event.Access{All: true}, event.Filter{}, 2)
+	all := occurrences(t, env, at(1, 0), time.Date(2026, 11, 1, 0, 0, 0, 0, paris), event.Access{Manage: event.Scope{All: true}}, event.Filter{}, 2)
 	if len(all) != 1+4+1 || all[0].EventID != old.ID || all[2].EventID != private.ID {
 		t.Fatalf("all %d %+v", len(all), all)
 	}
@@ -85,7 +85,7 @@ func TestLifecycleAndOccurrences(t *testing.T) {
 	if len(mine) != 1 || mine[0].Visibility != event.Private {
 		t.Fatalf("mine %+v", mine)
 	}
-	byProject := occurrences(t, env, at(1, 0), at(31, 0), event.Access{Projects: []string{private.ProjectID}},
+	byProject := occurrences(t, env, at(1, 0), at(31, 0), event.Access{Manage: event.Scope{Projects: []string{private.ProjectID}}},
 		event.Filter{Project: private.ProjectID}, 10)
 	if len(byProject) != 1 {
 		t.Fatal("project scope")
@@ -118,7 +118,7 @@ func TestLifecycleAndOccurrences(t *testing.T) {
 	if _, _, err := env.Events.Apply(next, event.Patch{Title: new(string)}); problem.From(err).Status != 422 {
 		t.Fatal("invalid patch")
 	}
-	occ := occurrences(t, env, at(1, 0), time.Date(2026, 12, 1, 0, 0, 0, 0, paris), event.Access{}, event.Filter{PublicOnly: true}, 25)
+	occ := occurrences(t, env, at(1, 0), time.Date(2026, 12, 1, 0, 0, 0, 0, paris), event.Access{}, event.Filter{}, 25)
 	if len(occ) != 1+3 || occ[1].Title != title {
 		t.Fatalf("after update %+v", occ)
 	}

@@ -20,49 +20,11 @@ import (
 // MaxCandidates bounds the events expanded for one occurrence query.
 const MaxCandidates = 5000
 
-// Access is the set of events a reader may see. The zero value only sees public events.
-type Access struct {
-	// All grants every event (read_private on the organization, or manage_all in admin mode).
-	All      bool
-	UserID   string
-	Sites    []string
-	Projects []string
-	IDs      []string
-}
-
-// CanRead reports whether e is visible.
-func (a Access) CanRead(e Event) bool {
-	return a.All || e.Visibility == Public || (a.UserID != "" && e.CreatedBy == a.UserID) ||
-		slices.Contains(a.Sites, e.SiteID) || (e.ProjectID != "" && slices.Contains(a.Projects, e.ProjectID)) ||
-		slices.Contains(a.IDs, e.ID)
-}
-
-func (a Access) filter() bson.D {
-	if a.All {
-		return nil
-	}
-	or := bson.A{bson.D{{Key: "visibility", Value: Public}}}
-	in := func(field string, v []string) {
-		if len(v) > 0 {
-			or = append(or, bson.D{{Key: field, Value: bson.D{{Key: "$in", Value: v}}}})
-		}
-	}
-	if a.UserID != "" {
-		or = append(or, bson.D{{Key: "created_by", Value: a.UserID}})
-	}
-	in("site_id", a.Sites)
-	in("project_id", a.Projects)
-	in("_id", a.IDs)
-	return bson.D{{Key: "$or", Value: or}}
-}
-
 // Filter narrows a query.
 type Filter struct {
 	Site      string
 	Project   string
 	CreatedBy string
-	// PublicOnly restricts to public events whatever the access.
-	PublicOnly bool
 }
 
 func (f Filter) apply(d bson.D) bson.D {
@@ -74,9 +36,6 @@ func (f Filter) apply(d bson.D) bson.D {
 	eq("site_id", f.Site)
 	eq("project_id", f.Project)
 	eq("created_by", f.CreatedBy)
-	if f.PublicOnly {
-		d = append(d, bson.E{Key: "visibility", Value: Public})
-	}
 	return d
 }
 
@@ -88,16 +47,22 @@ func (s *Service) base(a Access, f Filter) bson.D {
 	return d
 }
 
-// List returns a page of visible events ordered by ID.
+// List returns a page of visible events ordered by ID, as the reader sees them (see Access.View).
 func (s *Service) List(ctx context.Context, a Access, f Filter, after string, limit int) ([]Event, error) {
-	out, err := store.Page[Event](ctx, s.Store.Calendar, s.base(a, f), after, limit)
+	found, err := store.Page[Event](ctx, s.Store.Calendar, s.base(a, f), after, limit)
 	if err != nil {
 		return nil, problem.Unavailable("event store unavailable").Wrap(err)
+	}
+	out := make([]Event, 0, len(found))
+	for _, e := range found {
+		if v, ok := a.View(e); ok {
+			out = append(out, v)
+		}
 	}
 	return out, nil
 }
 
-// Window returns the visible events having an occurrence overlapping [from, to).
+// Window returns the events visible (Busy or Full) to a having an occurrence overlapping [from, to).
 func (s *Service) Window(ctx context.Context, from, to time.Time, a Access, f Filter) ([]Event, error) {
 	d := append(s.base(a, f), bson.E{Key: "first_start", Value: bson.D{{Key: "$lt", Value: to}}},
 		bson.E{Key: "$or", Value: bson.A{
@@ -131,6 +96,8 @@ type Occurrence struct {
 	ItemIDs               []string  `json:"item_ids"`
 	Recurring             bool      `json:"recurring"`
 	CreatedBy             string    `json:"created_by"`
+	// Busy marks a private occurrence shown as reserved (redacted).
+	Busy bool `json:"busy"`
 }
 
 func occurrenceOf(e Event, start, end time.Time) Occurrence {
@@ -147,6 +114,7 @@ func occurrenceOf(e Event, start, end time.Time) Occurrence {
 		ID: id, EventID: e.ID, Title: e.Title, Description: e.Description, StartsAt: start.In(loc), EndsAt: end.In(loc),
 		AllDay: e.AllDay, Timezone: e.Timezone, SiteID: e.SiteID, Location: e.Location, ExternalGuestsAllowed: e.ExternalGuestsAllowed,
 		Visibility: e.Visibility, ProjectID: e.ProjectID, ItemIDs: items, Recurring: e.Recurring(), CreatedBy: e.CreatedBy,
+		Busy: e.Busy,
 	}
 }
 
@@ -171,6 +139,12 @@ func (s *Service) Occurrences(ctx context.Context, from, to time.Time, a Access,
 	}
 	var out []Occurrence
 	for _, e := range events {
+		switch a.Level(e) {
+		case Hidden:
+			continue
+		case Busy:
+			e = e.Redacted()
+		}
 		occ, err := e.Series().Between(from, to, 0)
 		if err != nil {
 			return pagination.Page[Occurrence]{}, problem.Internal(fmt.Errorf("expand %s: %w", e.ID, err))

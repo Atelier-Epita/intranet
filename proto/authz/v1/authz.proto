@@ -15,6 +15,9 @@ service AuthzService {
   rpc EffectivePermissions(EffectivePermissionsRequest) returns (EffectivePermissionsResponse);
   // AuthenticateAPIKey validates a raw API key.
   rpc AuthenticateAPIKey(AuthenticateAPIKeyRequest) returns (AuthenticateAPIKeyResponse);
+  // SubjectRoles returns the global and project roles the principal belongs to
+  // (used to evaluate role-based invitations).
+  rpc SubjectRoles(SubjectRolesRequest) returns (SubjectRolesResponse);
 }
 
 // Resource identifies the target of a check.
@@ -100,4 +103,16 @@ message AuthenticateAPIKeyResponse {
   repeated string allowed_cidrs = 4;
   // Unix seconds, 0 when the key never expires.
   int64 expires_at = 5;
+}
+
+message SubjectRolesRequest {
+  string principal_token = 1;
+}
+
+message SubjectRolesResponse {
+  // Global roles: assignments (manual and Keycloak-synced) plus the default user role.
+  // API keys only report the roles assigned to the key itself.
+  repeated string role_ids = 1;
+  // Project-scoped roles.
+  repeated string project_role_ids = 2;
 }

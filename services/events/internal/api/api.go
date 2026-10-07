@@ -40,6 +40,7 @@ const (
 type Authorizer interface {
 	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
 	Lookup(ctx context.Context, permission string) (authzclient.Scope, error)
+	Roles(ctx context.Context) (authzclient.Roles, error)
 }
 
 // Signer issues principal tokens (used to evaluate tokenised feeds as their owner).
@@ -144,24 +145,42 @@ func (h *Handler) window(c *gin.Context, maxSpan time.Duration) (time.Time, time
 	return from, to, true
 }
 
-// access returns the events the caller may read: public ones, their own, and the
-// read_private scope (plus manage_all in admin mode).
+// access describes the caller for visibility decisions: its roles (fetched once per request),
+// its read_private scope, and the events it manages (update, plus manage_all in admin mode).
 func (h *Handler) access(ctx context.Context) (event.Access, error) {
 	p := principal.FromContext(ctx)
 	a := event.Access{UserID: p.UserID()}
-	perms := []string{PermReadPrivate}
-	if p.AdminMode {
-		perms = append(perms, PermManageAll)
+	if !p.Authenticated() {
+		return a, nil
 	}
+	roles, err := h.Authz.Roles(ctx)
+	if err != nil {
+		return a, err
+	}
+	a.RoleIDs, a.ProjectRoleIDs = roles.Global, roles.Project
+	if a.ReadPrivate, err = h.scope(ctx, PermReadPrivate); err != nil {
+		return a, err
+	}
+	manage := []string{PermUpdate}
+	if p.AdminMode {
+		manage = append(manage, PermManageAll)
+	}
+	a.Manage, err = h.scope(ctx, manage...)
+	return a, err
+}
+
+// scope returns the union of the caller's scopes for perms.
+func (h *Handler) scope(ctx context.Context, perms ...string) (event.Scope, error) {
+	var out event.Scope
 	for _, perm := range perms {
 		s, err := h.Authz.Lookup(ctx, perm)
 		if err != nil {
-			return a, err
+			return out, err
 		}
-		a.All = a.All || s.All
-		a.Sites, a.Projects, a.IDs = append(a.Sites, s.Sites...), append(a.Projects, s.Projects...), append(a.IDs, s.IDs...)
+		out.All = out.All || s.All
+		out.Sites, out.Projects, out.IDs = append(out.Sites, s.Sites...), append(out.Projects, s.Projects...), append(out.IDs, s.IDs...)
 	}
-	return a, nil
+	return out, nil
 }
 
 // authorize checks perm on target; the creator passes when allowCreator, and manage_all

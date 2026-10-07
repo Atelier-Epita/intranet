@@ -20,6 +20,7 @@ type fakeDir struct {
 	roles  map[string]model.Role
 	keys   map[string]model.APIKey
 	err    error
+	rerr   error // RolesByIDs error
 	lookup int
 }
 
@@ -34,7 +35,7 @@ func (d *fakeDir) RolesByIDs(_ context.Context, ids []string) ([]model.Role, err
 			out = append(out, r)
 		}
 	}
-	return out, nil
+	return out, d.rerr
 }
 
 func (d *fakeDir) RoleByName(_ context.Context, name, _ string) (model.Role, bool, error) {

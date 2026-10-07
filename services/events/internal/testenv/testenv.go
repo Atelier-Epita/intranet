@@ -77,12 +77,35 @@ func As(userID string) context.Context {
 type Authz struct {
 	mu     sync.Mutex
 	grants map[string]map[string]authzclient.Scope
+	roles  map[string]authzclient.Roles
+	// RoleCalls counts Roles calls.
+	RoleCalls int
 	// Fail makes every call fail with a dependency error.
 	Fail bool
 }
 
 // NewAuthz returns a fake with no grants.
-func NewAuthz() *Authz { return &Authz{grants: map[string]map[string]authzclient.Scope{}} }
+func NewAuthz() *Authz {
+	return &Authz{grants: map[string]map[string]authzclient.Scope{}, roles: map[string]authzclient.Roles{}}
+}
+
+// SetRoles sets the roles of a principal ID.
+func (a *Authz) SetRoles(id string, r authzclient.Roles) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.roles[id] = r
+}
+
+// Roles implements api.Authorizer.
+func (a *Authz) Roles(ctx context.Context) (authzclient.Roles, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.RoleCalls++
+	if a.Fail {
+		return authzclient.Roles{}, problem.Unavailable("authorization service unavailable")
+	}
+	return a.roles[principal.FromContext(ctx).ID], nil
+}
 
 // Grant gives perm on scope to user ("*" for everyone).
 func (a *Authz) Grant(user, perm string, scope authzclient.Scope) {

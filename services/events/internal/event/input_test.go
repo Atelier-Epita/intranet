@@ -103,9 +103,11 @@ func TestPatchApply(t *testing.T) {
 	now := time.Now()
 	p := Patch{Title: &title, Visibility: &vis, AllDay: &all, ItemIDs: &items, StartsAt: &now, EndsAt: &now,
 		Description: &title, Timezone: &title, SiteID: &title, Location: &title, ProjectID: &title,
-		ExternalGuestsAllowed: &all, Recurrence: &Recurrence{}}
+		ExternalGuestsAllowed: &all, Recurrence: &Recurrence{}, Invitees: &Invitees{UserIDs: items},
+		InviteReadPrivate: &all, ShowAsBusy: &all}
 	d, f := p.Apply(valid())
-	if d.Title != "New" || d.Visibility != Public || len(f) != 13 {
+	if d.Title != "New" || d.Visibility != Public || len(f) != 16 || !d.ShowAsBusy || !*d.InviteReadPrivateHolders ||
+		d.Invitees.UserIDs[0] != "x" {
 		t.Fatalf("%v %+v", f, d)
 	}
 	if _, f := (Patch{}).Apply(valid()); len(f) != 0 {
@@ -113,27 +115,14 @@ func TestPatchApply(t *testing.T) {
 	}
 }
 
-func TestAccessAndModel(t *testing.T) {
+func TestModel(t *testing.T) {
 	e := Event{ID: "E1", CreatedBy: "u1", Details: Details{SiteID: "paris", ProjectID: "P1", Visibility: Private, Timezone: "Nope"}}
-	cases := []struct {
-		a    Access
-		want bool
-	}{
-		{Access{}, false}, {Access{All: true}, true}, {Access{UserID: "u1"}, true}, {Access{UserID: "u2"}, false},
-		{Access{Sites: []string{"paris"}}, true}, {Access{Projects: []string{"P1"}}, true}, {Access{IDs: []string{"E1"}}, true},
-	}
-	for i, c := range cases {
-		if c.a.CanRead(e) != c.want {
-			t.Errorf("case %d", i)
-		}
-	}
-	if (Access{All: true}).filter() != nil || len((Access{UserID: "u", Sites: []string{"s"}}).filter()) != 1 {
-		t.Fatal("filter")
-	}
 	if e.TZ() != time.UTC || len(e.Parents()) != 2 || e.ARN().String() != "atl:events:paris:event/E1" {
 		t.Fatal("model")
 	}
-	if v := e.View(); v.ItemIDs == nil {
-		t.Fatal("view items")
+	v := e.View()
+	if v.ItemIDs == nil || v.Invitees.UserIDs == nil || v.Invitees.RoleIDs == nil || v.Invitees.ProjectRoleIDs == nil ||
+		v.InviteReadPrivateHolders == nil || !*v.InviteReadPrivateHolders {
+		t.Fatalf("view %+v", v)
 	}
 }

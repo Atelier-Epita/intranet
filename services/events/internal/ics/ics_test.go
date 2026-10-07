@@ -43,7 +43,7 @@ func TestWriteParsesBack(t *testing.T) {
 			Start: start, End: start.Add(2 * time.Hour), TZ: paris, RRule: "FREQ=WEEKLY;BYDAY=TU",
 			ExDates: []time.Time{start.AddDate(0, 0, 7)}, Created: now, Modified: now, Sequence: 3},
 		{UID: "02J@x", Summary: "Portes ouvertes", Start: time.Date(2026, 10, 10, 0, 0, 0, 0, paris),
-			End: time.Date(2026, 10, 12, 0, 0, 0, 0, paris), AllDay: true, TZ: paris, Modified: now, Private: true,
+			End: time.Date(2026, 10, 12, 0, 0, 0, 0, paris), AllDay: true, TZ: paris, Modified: now, Class: ClassPrivate,
 			RRule: "FREQ=YEARLY;UNTIL=20301010", ExDates: []time.Time{time.Date(2027, 10, 10, 0, 0, 0, 0, paris)}},
 		{UID: "03J@x", Summary: "UTC", Start: now, End: now.Add(time.Hour), TZ: time.UTC, Modified: now},
 	}}
