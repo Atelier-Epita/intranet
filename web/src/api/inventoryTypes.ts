@@ -1,0 +1,271 @@
+/** Types of the inventory API (`services/inventory/openapi.yaml`). */
+
+export const ITEM_KINDS = ['tool', 'consumable', 'machine'] as const;
+export type Kind = (typeof ITEM_KINDS)[number];
+
+export const ITEM_STATUSES = [
+  'disponible',
+  'emprunte',
+  'en_maintenance',
+  'hors_service',
+  'perdu',
+] as const;
+export type ItemStatus = (typeof ITEM_STATUSES)[number];
+
+export const UNITS = ['piece', 'm', 'g', 'kg', 'ml', 'l', 'feuille'] as const;
+export type Unit = (typeof UNITS)[number];
+
+export const ISSUE_STATUSES = ['ouvert', 'en_cours', 'resolu'] as const;
+export type IssueStatus = (typeof ISSUE_STATUSES)[number];
+
+export interface Purchase {
+  price?: number;
+  date?: string;
+  supplier?: string;
+}
+
+export interface ItemFields {
+  kind: Kind;
+  name: string;
+  description?: string;
+  category?: string;
+  brand?: string;
+  model?: string;
+  serial?: string;
+  site_id: string;
+  location_id?: string;
+  project_id?: string;
+  required_training_type_ids?: string[];
+  photos?: string[];
+  tags?: string[];
+  purchase?: Purchase;
+  custom_fields?: Record<string, string>;
+  unit?: Unit;
+  low_stock_threshold?: number;
+  unit_cost?: number;
+}
+
+export interface ItemInput extends ItemFields {
+  status?: ItemStatus;
+  quantity?: number;
+}
+
+/** Partial update; site, location and status have dedicated endpoints. */
+export interface ItemPatch {
+  name?: string;
+  description?: string;
+  category?: string;
+  brand?: string;
+  model?: string;
+  serial?: string;
+  project_id?: string;
+  required_training_type_ids?: string[];
+  photos?: string[];
+  tags?: string[];
+  purchase?: Purchase;
+  custom_fields?: Record<string, string>;
+  low_stock_threshold?: number;
+  clear_low_stock_threshold?: boolean;
+  unit_cost?: number;
+  version?: number;
+}
+
+export interface Item extends ItemFields {
+  id: string;
+  version: number;
+  status: ItemStatus;
+  short_code: string;
+  quantity?: number;
+  low_stock?: boolean;
+  custody?: { sheet_id?: string; since?: string };
+  use_count?: number;
+  created_at?: string;
+  updated_at?: string;
+  deleted_at?: string;
+  purge_at?: string;
+}
+
+export interface ItemFilters {
+  q?: string;
+  site?: string;
+  location?: string;
+  kind?: Kind;
+  status?: ItemStatus;
+  category?: string;
+  tag?: string;
+  project?: string;
+  low_stock?: boolean;
+  include_deleted?: boolean;
+}
+
+export type BulkAction = 'update' | 'move' | 'status' | 'delete' | 'restore';
+
+export interface ItemBulkInput {
+  ids: string[];
+  action: BulkAction;
+  patch?: ItemPatch;
+  site_id?: string;
+  location_id?: string;
+  status?: ItemStatus;
+  reason?: string;
+  force?: boolean;
+}
+
+export interface ItemBulkResult {
+  results: { id: string; ok: boolean; error?: string }[];
+}
+
+export type MovementType = 'in' | 'out' | 'adjust';
+
+export interface MovementInput {
+  type: MovementType;
+  quantity: number;
+  reason?: string;
+  project_id?: string;
+  reference?: string;
+  version?: number;
+}
+
+export interface Movement {
+  id: string;
+  at: string;
+  actor_id?: string;
+  item_id: string;
+  type: MovementType;
+  quantity: number;
+  delta: number;
+  balance: number;
+  unit?: Unit;
+  unit_cost?: number;
+  project_id?: string;
+  reference?: string;
+  reason?: string;
+}
+
+export type HistoryKind =
+  | 'borrow'
+  | 'maintenance'
+  | 'issue'
+  | 'move'
+  | 'edit'
+  | 'status'
+  | 'stock'
+  | 'lifecycle';
+
+export interface ItemHistoryEntry {
+  id: string;
+  kind: HistoryKind;
+  type: string;
+  at: string;
+  actor_id?: string;
+  aggregate_id?: string;
+  data?: Record<string, unknown>;
+}
+
+export interface Location {
+  id: string;
+  site_id: string;
+  parent_id?: string;
+  type: string;
+  name: string;
+  description?: string;
+  path?: string;
+  depth?: number;
+}
+
+export interface LocationDetail extends Location {
+  ancestors?: { id: string; name: string; type: string }[];
+}
+
+export interface LocationInput {
+  site_id: string;
+  parent_id?: string;
+  type: string;
+  name: string;
+  description?: string;
+}
+
+export interface LocationType {
+  id: string;
+  site_id: string;
+  key: string;
+  name: string;
+  order: number;
+}
+
+export interface LocationTypeInput {
+  key: string;
+  name: string;
+  order?: number;
+}
+
+export interface SiteSettings {
+  site_id: string;
+  low_stock_alerts: boolean;
+  updated_at?: string;
+}
+
+export interface PlanInput {
+  item_id: string;
+  title: string;
+  description?: string;
+  every_days?: number;
+  every_uses?: number;
+  assignee_id?: string;
+  start_at?: string;
+}
+
+export interface Plan extends PlanInput {
+  id: string;
+  version: number;
+  site_id: string;
+  active: boolean;
+  last_done_at?: string;
+  next_due_at?: string;
+  open_task?: { id: string; due_at?: string; reason?: string; created_at?: string };
+}
+
+export interface Task {
+  id: string;
+  plan_id: string;
+  item_id: string;
+  title: string;
+  assignee_id?: string;
+  due_at?: string;
+  reason?: 'jours' | 'utilisations';
+}
+
+export interface IssueInput {
+  item_id: string;
+  title: string;
+  description?: string;
+  photos?: string[];
+}
+
+export interface Issue extends IssueInput {
+  id: string;
+  version: number;
+  site_id: string;
+  status: IssueStatus;
+  reported_by?: string;
+  assignee_id?: string;
+  resolution?: string;
+  created_at?: string;
+  resolved_at?: string;
+}
+
+export interface InventoryImportReport {
+  dry_run: boolean;
+  valid: number;
+  errors?: { line: number; column?: string; message: string }[];
+  lines?: { line: number; id?: string; short_code?: string; status?: string; error?: string }[];
+}
+
+/** CSV datasets of the inventory (each with its own import / export endpoints). */
+export type CsvDataset = 'items' | 'consumables' | 'locations';
+
+export interface PrintJob {
+  item_id: string;
+  short_code: string;
+  copies: number;
+}

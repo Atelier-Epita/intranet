@@ -28,6 +28,8 @@ export interface RequestOptions {
   query?: Record<string, QueryValue>;
   body?: unknown;
   signal?: AbortSignal;
+  /** Fetch cache mode, e.g. `no-store` for sensitive documents. */
+  cache?: RequestCache;
 }
 
 /** Builds an absolute API URL, skipping empty query values. */
@@ -81,6 +83,7 @@ async function send(path: string, options: RequestOptions, accept: string): Prom
       credentials: 'include',
       body,
       signal: options.signal,
+      ...(options.cache ? { cache: options.cache } : {}),
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
