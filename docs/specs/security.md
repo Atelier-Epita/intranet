@@ -1,0 +1,85 @@
+# Security, permissions and privacy
+
+## Authentication
+
+- Keycloak handles authentication, sessions, MFA and login events. Keycloak only logs in through Google
+  (Workspace accounts); it is an extra internal layer.
+- Step-up authentication: sensitive data (ID documents, finance, member PII exports) may require a passkey
+  (WebAuthn) validation, checked by the gateway with the token `acr` claim and `auth_time` freshness.
+- Login history is ingested from Keycloak events and stored.
+- Local development: Keycloak is optional, a dev login (`admin` / `admin`) issues locally signed tokens.
+  The gateway refuses to start if dev login is enabled with `APP_ENV=production`.
+
+## Authorization (Permify)
+
+Permify is the single source of authorization. Allow only, deny by default.
+
+- **Permission catalogue**: every permission is declared in code (`<service>.<resource>.<action>`, e.g.
+  `inventory.item.update`), flagged `global` or `project`, and `elevated` or not. The Permify schema is generated
+  from the catalogue.
+- **Roles are dynamic**: a role is a Permify entity; a grant gives a role a permission on a resource node.
+  Users and API keys are assigned to roles.
+- **Resource hierarchy** (inheritance): `organization → site → collection → resource`, plus `project → project resources`.
+  A grant on a node applies to every descendant.
+- **Global vs project**: project roles can only receive `project` permissions on their own project.
+  Projects can never get global permissions (treasury, members, roles, ...).
+- **Keycloak role mapping**: a global role may be mapped to a Keycloak role; assignments are synced from Keycloak.
+- **Admin mode**: grants of `elevated` permissions only apply when the request carries `admin_mode=true`
+  (Permify contextual attribute). Admin menus use non-elevated permissions.
+- **Approvals**: approval steps (purchases, expense claims, borrowing checkout, project spending) are permissions
+  (e.g. `finance.purchase.approve`) restricted to resources (site, budget, project).
+
+## Resource identifiers (ARN-like)
+
+```
+atl:<service>:<site|*>:<type>/<id>[/<sub-type>/<id>]
+```
+
+Examples: `atl:inventory:paris:item/01J...`, `atl:inventory:paris:item/*`, `atl:projects:*:project/01J.../*`.
+Wildcards are only allowed as a trailing segment or for the site, so every pattern maps to a node of the hierarchy.
+
+## API keys
+
+- Owned by a user or a project; multiple keys per owner.
+- Effective permissions = key scopes ∩ owner permissions (key scopes stored in Permify as grants to the key,
+  both checks performed by `authz`).
+- Optional expiry, rotation, IP/CIDR allow-list (enforced at the gateway), last-used tracking.
+- Stored hashed (only a prefix kept in clear), shown once at creation.
+- Every call made with an API key is audited like a user action.
+
+## Audit
+
+- immudb, written by the `audit` service from Kafka.
+- Logged: all writes, sensitive reads (ID documents, finance, exports), all API key calls, login events.
+- Entries contain only identifiers (actor ID, resource ARN, action, timestamp, IP, request ID, outcome),
+  never names, e-mails or free text containing PII.
+- Audit logs are kept after account erasure.
+
+## Personal data (GDPR)
+
+- PII is encrypted at field level with a per-subject data key (DEK) wrapped by a KEK in OpenStack Barbican
+  (local dev: static key from env). Crypto-shredding = deleting the DEK. Not applied to audit logs (no PII there).
+- Account removal ≠ membership removal: membership history is kept (pseudonymised once the account is erased).
+- Member departure: soft delete 15 days → hard delete: DEK destroyed, identifying data deleted, Workspace account
+  disabled (Workspace deletion is manual). Data shared with others (borrowings, projects with other members, invoices)
+  is kept and points to a pseudonymous "Ancien membre #xxxx".
+- Legitimate interest exception: the identity (name, birth date) of a borrower with unreturned items is retained
+  until the borrowing is resolved.
+- ID documents: photo stored encrypted in a dedicated bucket, every access audited, deleted 1 day after complete
+  return. Name and birth date are archived (retention configurable, default 5 years).
+- User data export (right of access / portability) only contains data about the requester, never other people's
+  data or confidential information.
+- Retention delays are configurable per data type.
+- Only strictly necessary cookies (session, language, theme) → no consent banner.
+
+## Uploads
+
+- Content type sniffing, size limits, server-side image conversion to webp, EXIF stripped, SVG sanitised.
+- No antivirus scan.
+- Short-lived presigned URLs; private buckets only.
+
+## Edge protection
+
+- Gateway rate limiting per IP and per user (Valkey), stricter on public endpoints.
+- Public data cached (Valkey + HTTP cache headers).
+- Security headers (CSP, HSTS, frame-ancestors, referrer policy).

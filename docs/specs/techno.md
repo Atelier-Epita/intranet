@@ -1,54 +1,70 @@
 # Technologies
 
-For the following technologies the latest production ready (stable) version must be assume taken in date of 05/10/2026
-if an exact version is not given in the following file
+For the following technologies the latest production ready (stable) version must be assumed as of 05/10/2026
+if an exact version is not given in the following file.
+Versions below were verified on 2026-10-06.
 
 ## Programming languages
 
 ### Golang
 
 Golang version (1.27)
-will be the main development language of the project
+Main development language of the project.
 
 ### Typescript
 
 Typescript (7.0.2)
-Will be used for the frontend development, it must not be used for the backend
+Used for the frontend, it must not be used for the backend.
+A Node runtime is allowed only to server-side render the frontend (no business logic, data comes from the API).
 
 ### Python
 
-Python (3.14.8)
-May be used for scripting as a secondary language, it can be used in non critical services instead of goland,
-if and only if there is a real incentive to use it
+Python (3.14)
+May be used for scripting as a secondary language, it can be used in non critical services instead of golang,
+if and only if there is a real incentive to use it (e.g. the `vision` service: OCR / MRZ / QR detection).
+Only lightweight self-hosted models (old hardware, no GPU).
 
 ## Frameworks
 
 - Gin (1.12.0)
 - React (19.3.0)
+- Docusaurus (3.10)
 
 ## Authentication and Security
 
 - Permify (1.7.4)
 - Keycloak (26.8.0)
+- OpenStack Barbican (KMS)
 
 ## Storage
 
 - Valkey (9.1.2)
-- Kafka (4.3.1)
-- Mongodb (9.0.3)
+- Kafka (4.3.1, KRaft)
+- MongoDB (9.0.2 — 9.0.3 is not published)
 - Immudb (1.11.2)
-- S3 (Rados gateway (ceph 20.2.2) + Swift (os release 2026.2))
+- S3 API only (Ceph RADOS gateway in production, Garage locally)
+- OpenSearch (3.x) for search
 
 ## Deployment
 
 - Kubernetes (1.37)
 - Openstack (2026.2)
+- Docker compose for local testing
 
 ## Monitoring
 
+- OpenTelemetry (instrumentation and export)
 - Loki (logs)
-- Prometheuse (metrics)
+- Prometheus (metrics)
 - Tempo (traces)
 - Grafana
 - Alertmanager
 - SMTP
+
+## Tooling
+
+- lefthook (git hooks)
+- golangci-lint, eslint / biome, ruff, commitlint
+- Security scanners on release only: gosec, govulncheck, trivy, semgrep, OWASP ZAP
+- oasdiff (API backward compatibility)
+- testcontainers-go (integration tests)

@@ -1,72 +1,161 @@
 # Features
 
-The intranet requires the following features
+Every list below is a minimum, not an exhaustive limit.
+All seeded data (roles, statuses, categories, notification templates, ...) is in **French**.
 
-## Main page
-When not logged in it must show the mainpage of the associations
+## Main page (public)
 
-## Event managment
-The associations often hosts events inside an we need a place to make reservations of the makerspace
-Every member of the association can create an event
-It should show a planning on the main page of the following events for the next 5 days (including today) with possibility to look further
-we should be able to get a ics and for that ics to be constantly updated
-It should also well integrate with google calendar
+When not logged in it must show the main page of the association:
+presentation, poles, public upcoming events, contact, legal footer.
 
-## Members managment
-The intranet should have a members managment system that can be managed by the association administratives
-This should serve as a frontend for the keycloak and google workspace accounts
-Simplifying the users account creation
-It should be able to manage user permissions
-It must have a way to generate and manage individual api keys on the intranet
-It must be able to manage user history inside of the association and their formations for tools usage
+- Content is hard-coded (edited through code later), except data already stored in settings
+  (association name, address, RNA, SIRET, contact, hosting provider, ...).
+- Public and unauthenticated: exposed to scraping and DDoS. It must be server-side rendered, cached
+  and very cheap to serve (HTTP caching, Valkey cache for public data, gateway rate limiting).
 
-## Authentication managment
-We must be able to create new roles and have a wide list of individual permissions to choose from and be able to restrict each permission to ressources (a bit like aws iam role managment)
-Every api keys action should be logged just like a user, we should be able to create multiple different api keys for a user/project and give them different restrictions
-And api keys should be able to be secured for exemple using ip restrictions
-User logging history must be stored
-We should be able to differenciate easly between project and global permissions, projects can not access things like the treasury module or member managment as an exemple
+## Event management
 
-## Project managment
-Most of interections is oriented around projects
-For example if i get an order, i can create a project around that order that would centralize everything to accomplish that order
-need for new materials, need for new tools, consumables and list of product to make
-Projects should be able to manage it's own permissions creating project roles and API Keys for the project
-And in the same philosopy we should be able to integrate the project with the event module for exemple
+The association hosts events and machine/room reservations in the makerspace.
+
+- Every member can create an event. **No approval**, overlapping events are allowed
+  (a meeting and a machine booking can happen at the same time).
+- Event visibility: `public` (listed on the main page, no auth) or `private` (requires authentication and permission).
+- Recurring events (RRULE) are supported.
+- Flag "external guests may attend". No registrations, no attendance, no capacity, no invitations.
+- Events can be linked to a project and to inventory items (e.g. a machine booking).
+- Main page planning: next 5 days (today included), with navigation further.
+- Calendars:
+  - Global public calendar pushed to Google Calendar through the API (near real time).
+  - Global public ICS feed.
+  - Per-user tokenised ICS feed (revocable) including private events the user may see.
+
+## Members management
+
+Frontend for Keycloak and Google Workspace accounts, managed by association administrators.
+
+- Member creation provisions: Google Workspace account (every member gets one) → Keycloak user linked to the
+  Google identity (Keycloak only logs in through Google). The Keycloak ID is the member primary key.
+- No membership dues.
+- Membership terms: renewed every year automatically; history of terms kept.
+- Member statuses are customisable in the UI (seed: actif, alumni, honoraire, bureau, ...).
+- Member history: membership terms, roles over time, poles, mandates (bureau positions), participation in projects and events.
+- Trainings (formations):
+  - Training types are configurable (name, related tools, validity duration, ...).
+  - Validating a training is a permission that can be granted to any role.
+  - Trainings are **indicative only**: no software lock on machines, the user is responsible for their own safety.
+    The UI shows warnings when a user without the training borrows/books a tool.
+- Individual API keys management (see [security](./security.md)).
+- Departure: soft delete for 15 days then hard delete; Workspace account disabled (Workspace deletion stays manual).
+  See [security](./security.md) for erasure rules.
+
+## Authentication & permissions management
+
+See [security](./security.md).
+
+- Custom roles with a wide list of fine-grained permissions, restricted to resources (IAM-like, allow only, deny by default).
+- Global roles vs project roles. Projects can never get global permissions (treasury, members, ...).
+- A global role may be mapped to a Keycloak role.
+- API keys for users and projects, multiple per owner, scoped, IP restricted, logged like a user.
+- Login history stored.
+- Seeded roles: Bureau, Trésorier, Coordinateur, Lab Manager, Membre, Invité.
+
+## Project management
+
+Most interactions are oriented around projects (e.g. an order → a project centralising everything).
+
+- Everyone can create their own project.
+- Lifecycle: `brouillon → devis → en cours → livré → facturé → clos`.
+- Needs: materials, tools, consumables, list of products to make.
+- Cost tracking (consumables used, purchases, linked invoices).
+- File storage (S3).
+- Project roles and project API keys.
+- Optional customer link.
+- Integrates with events, inventory, purchasing and finance.
+- Project treasury: projects see only their own quotes/invoices/purchase requests; spending requires approval
+  from someone with the corresponding global treasury permission.
+- No deadlines, no time tracking.
 
 ## Integration with machines
-I want to be able to integrate this tools with multiple machines
-like the embrodery machine, cricut
-a label maker
-raspberry pis for random integration
-an integration with the mainsail platform ?
 
-## Inventory managment
-We need to be able to keep track of our tools and consomables usage and usage permissions like formations for some tools
-Label maker integration
-Location informations
-Borrowing automation, members can create borrowing sheets to keep track of tools location
-it should also store borrow and maintenance history and other issues
+External devices only talk to the HTTP API (with API keys). Kafka is internal only.
+
+- Label maker: mock driver for now; labels contain a QR code + human readable text.
+- 3D printing: Moonraker (Mainsail) sync: printer status, print history, filament consumption.
+  Mainsail has no user notion: prints are attributed manually (user/project) in the intranet.
+- Embroidery machine (Maison Broderie MIRROR): **TODO later, theoretical design only.**
+  Target: the intranet acts as remote storage the machine connects to, exposing a concise library limited to
+  the current project designs (multiple iterations per project), jobs launched manually on the machine.
+- Cricut: no API; design file library (SVG) + job and consumable logging.
+- Raspberry Pis: generic device registry with API keys, no specific goal yet.
+
+## Inventory management
+
+- Tools and consumables, with usage and training indications.
+- Locations: customisable tree. Default node types: site → room → furniture → shelf → bin.
+  Items may be attached to any node (not necessarily a bin).
+- QR labels (label maker integration).
+- Consumables quantities with units (meters, grams, sheets, ...). Stock increases are computed from
+  supplier invoices / purchase receipts.
+- Low-stock alerts available, **disabled by default**.
+- Maintenance: periodic (scheduled by any member) and issue-based. Any member can handle an issue.
+- Borrow, maintenance and issue history.
+- Bulk operations and CSV import/export.
 
 ## Borrowing sheet
-A thing we need to do a lot is create borrowing sheet for people to borrow our tools
-we are trying to move this feature outside of pen and paper,
-People who borrow are not necessarely members of the associations
-as such if they are not members identity papers should be stored (securely)
 
-when borrowing tools the process should be to take photos
+Moving borrowing sheets from pen and paper to the app.
 
-identity cards might be official french id cards or students cards,
-you should automatically extracts the informations from either (Born date), First name and last name and auto complete the borrowing form
+- Borrowers: members (no ID document needed, profile reused), EPITA students, staff, external people.
+- Non-members: ID document photo; automatic extraction (first name, last name, birth date) for
+  **French CNI (2021+ model)** and **EPITA student cards**. Other documents accepted as photos, manual entry.
+  Extracted fields are always editable before submission.
+- Process:
+  1. Create sheet, select items (manual or QR scan), due date.
+  2. Photos at checkout (QR codes detected in photos to pre-fill items, always editable manually).
+  3. On-screen signature.
+  4. Approval by a member before checkout (a member borrowing may approve their own sheet).
+  5. Automatic reminders before/after due date when the borrower has a usable contact.
+  6. Return (partial returns allowed) with photos; returned items detected from QR codes.
+- No deposit (caution).
+- ID photo deleted 1 day after complete return. Name + birth date archived (see [security](./security.md)).
 
-## Money
+## Money (treasury)
 
-This application shoud automate facture and devis creation integrated with the project feature
-you will have to implement a plaid automation for automatic readonly sync of the bank account movements
-that can be used for automatic payment completion
-This service is intended to replace the app "Abby"
+Replaces the "Abby" app. Every listed feature is a minimum.
+
+- Customers: companies, individuals, EPITA (a company). Stored for reuse, optionally linked to a user.
+- Quotes (devis) and invoices (factures), credit notes (avoirs), integrated with projects.
+- The association is **subject to VAT** (not exempt): VAT rates per line, customers may or may not be VAT exempt.
+- French legal invoicing rules: gap-free sequential numbering, mandatory mentions, no edit after issuance (credit notes only),
+  10-year archiving, Factur-X PDF generation from day one, adapter for an approved e-invoicing platform (PA) later.
+- Suppliers, purchase requests, purchase orders, receipts (linked to inventory and projects), approval by authorised persons.
+- Expense claims (notes de frais): requester → treasurer, receipt photo optional.
+- Bank accounts per site (LCL, Wise), read-only sync, automatic payment matching (transfers, SumUp payouts).
+  No payment integration in the app.
+- Budgets per site / project.
+- Accounting export following standard formats (FEC).
+- Which accounts a user sees and manages is determined by permissions.
+- No HR features, no dues, no reporting module.
 
 ## Notifications
 
-Web notifications maybe utilized but if the user refuse it should not cause issues down the line
-We should be able to integrate mail / discord notifications with other modules as well as generic webhook
+- Channels: in-app notification center, e-mail, Discord webhooks, generic webhooks (signed).
+- Many notification sources; users configure their preferences and webhooks themselves.
+- Examples: borrowing due/overdue, low stock, new event, maintenance due, issue reported, approval requested/granted,
+  invoice paid, bank consent expiring, training expiring, alerts.
+- No browser push. Nothing must break if the user refuses browser notifications.
+- Monitoring alerts follow the notification scheme and are also sent to an alert mailing list (env var).
+
+## Search
+
+- Main search bar: fuzzy search across every resource the user may access, results menu under the bar.
+- Narrowed search bars: filter/sort the list below, no menu.
+- Search as you type (debounced, see [frontend](./frontend.md)). Backend: OpenSearch.
+
+## Bulk operations
+
+- Pagination everywhere (cursor-based).
+- Bulk create/edit/delete for most data types.
+- CSV import and export; each import format documented (info bubble in UI + docs).
+- Soft delete by default, hard delete after a configurable delay (default 1 day, members 15 days);
+  "Force delete" option for immediate hard delete (permission-gated).
