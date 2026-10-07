@@ -74,7 +74,7 @@ flowchart LR
 | Kind | Name | Notes |
 |---|---|---|
 | HTTP | `GET /v1/public/settings` | anonymous; organization and sites |
-| HTTP | `/v1/authz/*` | permissions catalogue, `me/*`, roles, project roles, API keys, logins, assignments, settings: [API reference](/dev/api/authz) |
+| HTTP | `/v1/authz/*` | permissions catalogue, `me/*`, roles, project roles, role directory, API keys, logins, assignments, settings: [API reference](/dev/api/authz) |
 | RPC in | `authz.v1.AuthzService/*` | same port as REST, see [internal RPC](../api/rpc-authz.md) |
 | Kafka out | `authz.role.v1` | `created`, `updated`, `grants_replaced`, `deleted` (ID, name, scope, project, Keycloak role, grants) |
 | Kafka out | `authz.assignment.v1` | `created`, `removed` (ID, role, subject kind / ID, source); consumed by members (history) |
@@ -98,6 +98,11 @@ Events and audit records go through the transactional outbox (see [Kafka](../arc
 | `settings.organization.update`, `settings.site.manage`, `settings.site.delete` | settings writes |
 
 `/v1/authz/me/*` routes need an authenticated user principal only.
+
+`GET /v1/authz/directory/roles?scope=global|project&project_id=` lists role cards (`id`, `name`, `scope`,
+`project_id`; no grants, no assignments) for pickers such as event invitations. Global roles need an
+authenticated user only (API keys and services need `authz.role.read`). Project roles are returned only when
+the caller holds `projects.project.read` on the project or is assigned one of its roles; otherwise `403`.
 
 ## Data (MongoDB, database `authz`)
 
