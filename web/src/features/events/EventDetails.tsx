@@ -101,7 +101,7 @@ export function EventDetails({ event: e }: { event: CalEvent }) {
                 {!hasInvitees && !e.invite_read_private_holders && t('eventsApp.invitees.none')}
                 <InviteeList ids={invitees.user_ids} kind="member" />
                 <InviteeList ids={invitees.role_ids} kind="role" />
-                <InviteeList ids={invitees.project_role_ids} kind="role" />
+                <InviteeList ids={invitees.project_role_ids} kind="role" projectId={e.project_id} />
                 {e.invite_read_private_holders && <p>{t('eventsApp.fields.inviteHolders')}</p>}
                 {e.show_as_busy && <p className="muted">{t('eventsApp.fields.showAsBusy')}</p>}
               </dd>
@@ -118,14 +118,20 @@ export function EventDetails({ event: e }: { event: CalEvent }) {
   );
 }
 
-function InviteeList({ ids, kind }: { ids?: string[]; kind: 'member' | 'role' }) {
+interface InviteeListProps {
+  ids?: string[];
+  kind: 'member' | 'role';
+  /** Project of the listed project roles. */
+  projectId?: string;
+}
+
+function InviteeList({ ids, kind, projectId }: InviteeListProps) {
   if (!ids?.length) return null;
-  const Name = kind === 'member' ? MemberName : RoleName;
   return (
     <ul className="list-plain">
       {ids.map((id) => (
         <li key={id}>
-          <Name id={id} />
+          {kind === 'member' ? <MemberName id={id} /> : <RoleName id={id} projectId={projectId} />}
         </li>
       ))}
     </ul>

@@ -31,6 +31,14 @@ describe('members api', () => {
     expect(m.find(`GET ${B}/me`)).toHaveLength(1);
   });
 
+  it('reads the public directory by search or IDs', async () => {
+    const m = mockApi({ [`GET ${B}/directory`]: page([]) });
+    await api.listDirectory({ q: 'gr', limit: 10 });
+    await api.listDirectory({ ids: ['a', 'b'] });
+    expect(Object.fromEntries(m.calls[0]?.query ?? [])).toEqual({ q: 'gr', limit: '10' });
+    expect(Object.fromEntries(m.calls[1]?.query ?? [])).toEqual({ ids: 'a,b' });
+  });
+
   it('sends writes with the right method, path and body', async () => {
     const m = mockApi({
       [`POST ${B}`]: { member: { id: 'm1' } },

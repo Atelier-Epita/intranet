@@ -23,6 +23,16 @@ describe('authz api', () => {
     expect(m.calls[1]?.query.get('cursor')).toBe('next');
   });
 
+  it('reads the public role directory', async () => {
+    const m = mockApi({ [`GET ${B}/directory/roles`]: page([]) });
+    await api.listDirectoryRoles();
+    await api.listDirectoryRoles({ projectId: 'p1', limit: 200 });
+    expect(m.calls[0]?.query.get('scope')).toBe('global');
+    expect(m.calls[1]?.query.get('scope')).toBe('project');
+    expect(m.calls[1]?.query.get('project_id')).toBe('p1');
+    expect(m.calls[1]?.query.get('limit')).toBe('200');
+  });
+
   it('manages roles, grants and assignments', async () => {
     const m = mockApi({
       [`GET ${B}/roles`]: page([]),

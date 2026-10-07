@@ -16,6 +16,13 @@ export interface MemberPrivate {
   birth_date?: string;
 }
 
+/** Public card of a member (directory): no contact or private field. */
+export interface DirectoryEntry {
+  id: string;
+  display_name: string;
+  avatar_key?: string;
+}
+
 export interface Member {
   id: string;
   first_name: string;
