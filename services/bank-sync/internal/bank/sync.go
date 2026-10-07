@@ -1,0 +1,236 @@
+package bank
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/lease"
+	"github.com/Atelier-Epita/intranet/pkg/outbox"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/provider"
+	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/store"
+)
+
+const (
+	// syncLease bounds one connection sync.
+	syncLease = 30 * time.Minute
+	// batch is the number of transactions imported per database transaction.
+	batch = 500
+)
+
+// SyncResult summarises a synchronisation.
+type SyncResult struct {
+	Accounts int `json:"accounts"`
+	Imported int `json:"imported"`
+}
+
+var errProviderDisabled = errors.New("bank: provider disabled")
+
+// Sync imports the accounts, balances and new transactions of an active connection. Only one sync
+// per connection runs at a time (lease).
+func (s *Service) Sync(ctx context.Context, c Connection) (SyncResult, error) {
+	if c.Status != StatusActive {
+		return SyncResult{}, problem.Conflict("not_active", "only active connections can be synchronised")
+	}
+	l := lease.New(s.Store.DB, "bank-sync-connection-"+c.ID, syncLease)
+	ok, err := l.Acquire(ctx)
+	if err != nil {
+		return SyncResult{}, unavailable(err)
+	}
+	if !ok {
+		return SyncResult{}, problem.Conflict("sync_in_progress", "a synchronisation of this connection is running")
+	}
+	defer func() { _ = l.Release(context.WithoutCancel(ctx)) }()
+	res, serr := s.syncAccounts(ctx, c)
+	if err := s.finish(ctx, c, serr); err != nil {
+		return res, err
+	}
+	return res, syncProblem(serr)
+}
+
+func syncProblem(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, provider.ErrConsent):
+		return problem.Conflict("consent_expired", "the bank consent expired or was revoked").Wrap(err)
+	case errors.Is(err, provider.ErrCredentials):
+		return problem.Conflict("credentials_rejected", "the provider rejected the stored credentials").Wrap(err)
+	case errors.Is(err, errProviderDisabled):
+		return problem.Conflict("provider_disabled", "the provider of this connection is disabled").Wrap(err)
+	case problem.From(err).Status == 503:
+		return err
+	}
+	return problem.BadGateway("bank provider unavailable").Wrap(err)
+}
+
+func (s *Service) syncAccounts(ctx context.Context, c Connection) (SyncResult, error) {
+	var res SyncResult
+	p, ok := s.Providers.Get(c.Provider)
+	if !ok {
+		return res, errProviderDisabled
+	}
+	sess, err := s.session(ctx, c)
+	if err != nil {
+		return res, unavailable(err)
+	}
+	accs, err := p.Accounts(ctx, sess)
+	if err != nil {
+		return res, err
+	}
+	for _, pa := range accs {
+		a, err := s.upsertAccount(ctx, c, pa)
+		if err != nil {
+			return res, err
+		}
+		n, err := s.importAccount(ctx, p, sess, a)
+		res.Imported += n
+		if err != nil {
+			return res, err
+		}
+		res.Accounts++
+	}
+	return res, nil
+}
+
+func (s *Service) upsertAccount(ctx context.Context, c Connection, pa provider.Account) (Account, error) {
+	now := s.now()
+	set := bson.D{
+		{Key: "site_id", Value: c.SiteID}, {Key: "provider", Value: c.Provider}, {Key: "name", Value: pa.Name},
+		{Key: "iban_masked", Value: provider.MaskIBAN(pa.IBAN)}, {Key: "currency", Value: pa.Currency},
+		{Key: "status", Value: AccountActive}, {Key: "updated_at", Value: now},
+	}
+	if b := pa.Balance; b != nil {
+		set = append(set, bson.E{Key: "balance", Value: Balance{AmountCents: b.AmountCents, Currency: b.Currency, Type: b.Type, At: b.At.UTC()}})
+	}
+	var a Account
+	err := s.Store.Accounts.FindOneAndUpdate(ctx,
+		bson.D{{Key: "connection_id", Value: c.ID}, {Key: "ref", Value: pa.Ref}},
+		bson.D{{Key: "$set", Value: set}, {Key: "$setOnInsert", Value: bson.D{{Key: "_id", Value: ids.New()}, {Key: "created_at", Value: now}}}},
+		options.FindOneAndUpdate().SetUpsert(true).SetReturnDocument(options.After)).Decode(&a)
+	if err != nil {
+		return a, unavailable(err)
+	}
+	return a, nil
+}
+
+// window returns the dates to read: from the last synced date minus the overlap, or the lookback.
+func (s *Service) window(a Account) (from, to time.Time) {
+	to = provider.Day(s.now())
+	from = to.Add(-s.Settings.Lookback)
+	if a.SyncedUntil != nil {
+		from = provider.Day(a.SyncedUntil.Add(-s.Settings.Overlap))
+	}
+	return from, to
+}
+
+// importAccount reads the transactions of a and imports the unknown ones with their events.
+func (s *Service) importAccount(ctx context.Context, p provider.Provider, sess provider.Session, a Account) (int, error) {
+	from, to := s.window(a)
+	txs, err := p.Transactions(ctx, sess, a.Ref, from, to)
+	if err != nil {
+		return 0, err
+	}
+	fresh, err := s.unknown(ctx, a, txs)
+	if err != nil {
+		return 0, err
+	}
+	imported := 0
+	for i := 0; i == 0 || i < len(fresh); i += batch {
+		chunk := fresh[i:min(i+batch, len(fresh))]
+		last := i+batch >= len(fresh)
+		if err := s.importBatch(ctx, a, chunk, last, to); err != nil {
+			return imported, err
+		}
+		imported += len(chunk)
+	}
+	return imported, nil
+}
+
+// unknown converts the transactions not imported yet, oldest first.
+func (s *Service) unknown(ctx context.Context, a Account, txs []provider.Transaction) ([]Transaction, error) {
+	refs := make([]string, 0, len(txs))
+	for _, t := range txs {
+		refs = append(refs, t.ID)
+	}
+	known, err := store.Find[struct {
+		ProviderID string `bson:"provider_id"`
+	}](ctx, s.Store.Transactions, bson.D{{Key: "account_id", Value: a.ID}, {Key: "provider_id", Value: bson.D{{Key: "$in", Value: refs}}}},
+		options.Find().SetProjection(bson.D{{Key: "provider_id", Value: 1}}))
+	if err != nil {
+		return nil, unavailable(err)
+	}
+	seen := map[string]bool{}
+	for _, k := range known {
+		seen[k.ProviderID] = true
+	}
+	now := s.now()
+	var out []Transaction
+	for _, t := range txs {
+		if seen[t.ID] || t.ID == "" {
+			continue
+		}
+		seen[t.ID] = true
+		tx := Transaction{
+			ID: ids.New(), SiteID: a.SiteID, AccountID: a.ID, ConnectionID: a.ConnectionID, ProviderID: t.ID,
+			BookingDate: t.BookingDate.Format(time.DateOnly), AmountCents: t.AmountCents, Currency: t.Currency,
+			Counterparty: t.Counterparty, Remittance: t.Remittance, Category: t.Category, ImportedAt: now,
+		}
+		if t.ValueDate != nil {
+			tx.ValueDate = t.ValueDate.Format(time.DateOnly)
+		}
+		out = append(out, tx)
+	}
+	slices.SortStableFunc(out, func(x, y Transaction) int {
+		if x.BookingDate < y.BookingDate {
+			return -1
+		}
+		if x.BookingDate > y.BookingDate {
+			return 1
+		}
+		return 0
+	})
+	return out, nil
+}
+
+// importBatch inserts txs with their events; the last batch also advances the account sync date.
+func (s *Service) importBatch(ctx context.Context, a Account, txs []Transaction, last bool, until time.Time) error {
+	rec := store.Record(ctx, "bank.account.sync", a.ARN().String()).WithRef("connection", a.ConnectionID)
+	err := s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
+		if len(txs) > 0 {
+			if _, err := s.Store.Transactions.InsertMany(ctx, txs); err != nil {
+				return err
+			}
+			msgs := make([]outbox.Message, 0, len(txs))
+			for _, t := range txs {
+				m, err := store.Message(ctx, EventTxImported, t.ID, t.SiteID, imported(t))
+				if err != nil {
+					return err
+				}
+				msgs = append(msgs, m)
+			}
+			if err := s.Store.Enqueue(ctx, msgs...); err != nil {
+				return err
+			}
+		}
+		if !last {
+			return nil
+		}
+		now := s.now()
+		_, err := s.Store.Accounts.UpdateOne(ctx, store.ByID(a.ID), bson.D{{Key: "$set", Value: bson.D{
+			{Key: "synced_until", Value: until}, {Key: "last_sync_at", Value: now}}}})
+		return err
+	})
+	if err != nil {
+		return unavailable(fmt.Errorf("bank: import account %s: %w", a.ID, err))
+	}
+	return nil
+}
