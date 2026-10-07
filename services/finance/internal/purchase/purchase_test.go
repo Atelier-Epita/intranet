@@ -12,6 +12,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/purchase"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
@@ -110,6 +111,17 @@ func TestWorkflow(t *testing.T) {
 	}
 	if !p.Committed() || p.Status != purchase.StatusInvoiced || p.SupplierCode != sup.AccountCode {
 		t.Fatalf("invoiced %+v", p)
+	}
+	pay := payment.Input{SiteID: "paris", Date: "2026-10-08", Method: "virement", AmountCents: p.GrossCents,
+		Allocations: []payment.Allocation{{Kind: payment.KindPurchase, ID: p.ID, AmountCents: p.GrossCents}}}
+	if _, err := e.Payments.Record(ctx, pay); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Payments.Record(ctx, pay); code(err) != "allocation_mismatch" {
+		t.Fatalf("paid twice: %v", err)
+	}
+	if got, _ := e.Purchases.Load(ctx, p.ID); got.Status != purchase.StatusPaid || len(got.Parents()) != 1 {
+		t.Fatalf("paid %+v", got)
 	}
 	for _, query := range []string{"sa", "fac 1"} { // supplier name, supplier invoice reference
 		got, err := e.Purchases.List(ctx, purchase.Filter{Scope: authzclient.Scope{All: true}, Query: query}, "", 10)
