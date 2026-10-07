@@ -137,3 +137,11 @@ func (s *Service) Resolve(ctx context.Context, tok string) (string, error) {
 	}
 	return t.UserID, nil
 }
+
+// Erase revokes the token of userID if any (member erasure); it is idempotent.
+func (s *Service) Erase(ctx context.Context, userID string) error {
+	if err := s.Revoke(ctx, userID); err != nil && !errors.Is(err, errNotFound) {
+		return err
+	}
+	return nil
+}

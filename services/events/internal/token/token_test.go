@@ -93,4 +93,25 @@ func TestUnavailable(t *testing.T) {
 	if _, err := env.Tokens.Resolve(ctx, strings.Repeat("a", 43)); problem.From(err).Status != 503 {
 		t.Fatal("resolve")
 	}
+	if err := env.Tokens.Erase(ctx, "u1"); problem.From(err).Status != 503 {
+		t.Fatal("erase")
+	}
+}
+
+func TestErase(t *testing.T) {
+	env := testenv.New(t)
+	ctx := testenv.As("events")
+	issued, err := env.Tokens.Issue(ctx, "u1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Idempotent: the second call finds no token and still succeeds.
+	for range 2 {
+		if err := env.Tokens.Erase(ctx, "u1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := env.Tokens.Resolve(ctx, issued.Token); problem.From(err).Status != 404 {
+		t.Fatal("erased token still valid")
+	}
 }
