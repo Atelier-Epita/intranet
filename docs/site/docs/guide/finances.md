@@ -84,9 +84,9 @@ Une facture émise **ne peut plus être modifiée ni supprimée** (conservation 
 Le total des avoirs ne peut pas dépasser la facture. Une fois émis, l'avoir réduit le reste à payer de la facture.
 
 Le PDF d'une facture émise (*getInvoicePDF*) est identique au fichier archivé ; celui d'un brouillon est un
-aperçu marqué « BROUILLON ». Les données Factur-X seules sont disponibles en XML (*getInvoiceFacturX*). La
-conformité PDF/A-3 complète n'est pas garantie : faites valider un exemple avant de transmettre des factures à
-une plateforme de facturation électronique (prévue plus tard).
+aperçu marqué « BROUILLON ». Les données Factur-X seules sont disponibles en XML (*getInvoiceFacturX*). Les
+factures générées sont validées hors ligne (PDF/A-3B et Factur-X EN 16931, avec les règles françaises) sur des
+exemples représentatifs ; la transmission à une plateforme de facturation électronique est prévue plus tard.
 
 ## Paiements et rapprochement bancaire
 

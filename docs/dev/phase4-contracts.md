@@ -61,7 +61,8 @@ Amounts are integer cents (EUR); VAT rates in basis points (2000, 1000, 550, 210
   organisation settings, SIRET, VAT number, dates, due date, late penalties, 40 € recovery fee for
   professionals, VAT breakdown). Issuance requires `finance.invoice.issue` (sensitive). PDF generated at
   issuance and stored in the files service; **Factur-X** (PDF/A-3 with embedded CII XML, EN 16931/BASIC
-  profile) best effort, archived 10 years (no deletion). E-invoicing platform (PA) adapter: interface + no-op.
+  profile; PDF/A-3B and EN 16931 validated offline with veraPDF and Mustang), archived 10 years (no
+  deletion). E-invoicing platform (PA) adapter: interface + no-op.
 - **Payments**: manual entry or matched from bank transactions (`bank.transaction.v1` from bank-sync):
   automatic suggestion by amount + invoice number in the remittance text, confirmation by a treasurer;
   SumUp payouts recorded as grouped payments. Permissions: `finance.payment.read` (project scoped: a payment
