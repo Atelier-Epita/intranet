@@ -20,4 +20,5 @@ export const apiServices: ApiService[] = [
   'borrowing',
   'projects',
   'finance',
+  'bank-sync',
 ].map((id) => ({id, label: id, specPath: `../../services/${id}/openapi.yaml`}));
