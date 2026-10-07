@@ -1,0 +1,77 @@
+/** RFC 9457 problem details returned by the API on error. */
+export interface Problem {
+  type: string;
+  title: string;
+  status: number;
+  code?: string;
+  detail?: string;
+  instance?: string;
+  fields?: Record<string, string>;
+}
+
+/** Cursor-paginated list envelope. */
+export interface Page<T> {
+  items: T[];
+  next_cursor?: string;
+}
+
+/** Cursor pagination query parameters. */
+export interface PageParams {
+  limit?: number;
+  cursor?: string;
+}
+
+export interface Site {
+  id: string;
+  name: string;
+  address: string;
+}
+
+export interface PublicSettings {
+  association_name: string;
+  legal_name: string;
+  rna: string;
+  siret: string;
+  address: string;
+  publication_director: string;
+  host_name: string;
+  host_address: string;
+  host_phone: string;
+  contact_email: string;
+  sites: Site[];
+}
+
+export interface PublicEvent {
+  id: string;
+  title: string;
+  description: string;
+  starts_at: string;
+  ends_at: string;
+  all_day: boolean;
+  site_id: string;
+  location: string;
+  external_guests_allowed: boolean;
+}
+
+export interface AuthConfig {
+  dev_login: boolean;
+  oidc: boolean;
+}
+
+export interface Me {
+  id: string;
+  display_name: string;
+  email: string;
+  avatar_url?: string;
+  locale: string;
+  permissions: string[];
+  can_admin_mode: boolean;
+}
+
+export interface SearchResult {
+  type: string;
+  id: string;
+  title: string;
+  subtitle?: string;
+  url: string;
+}

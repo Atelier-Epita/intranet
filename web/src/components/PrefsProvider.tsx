@@ -1,0 +1,56 @@
+import { useRouter } from '@tanstack/react-router';
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { type Lang, type Theme, writePrefCookie } from '../lib/cookies';
+
+interface PrefsValue {
+  lang: Lang;
+  theme: Theme;
+  setLang: (lang: Lang) => void;
+  setTheme: (theme: Theme) => void;
+}
+
+const PrefsContext = createContext<PrefsValue | null>(null);
+
+/** Holds language and theme, persisted in cookies so SSR renders the same output. */
+export function PrefsProvider({
+  initialTheme,
+  children,
+}: {
+  initialTheme: Theme;
+  children: ReactNode;
+}) {
+  const { i18n } = useTranslation();
+  const router = useRouter();
+  const [theme, setThemeState] = useState<Theme>(initialTheme);
+  const lang = (i18n.resolvedLanguage ?? i18n.language) as Lang;
+
+  const setLang = useCallback(
+    (next: Lang) => {
+      writePrefCookie('lang', next);
+      void i18n.changeLanguage(next);
+      document.documentElement.lang = next;
+      // Re-run route `head` functions so the document title follows the language.
+      void router.invalidate();
+    },
+    [i18n, router],
+  );
+
+  const setTheme = useCallback((next: Theme) => {
+    writePrefCookie('theme', next);
+    setThemeState(next);
+    document.documentElement.dataset.theme = next;
+  }, []);
+
+  const value = useMemo(
+    () => ({ lang, theme, setLang, setTheme }),
+    [lang, theme, setLang, setTheme],
+  );
+  return <PrefsContext.Provider value={value}>{children}</PrefsContext.Provider>;
+}
+
+export function usePrefs(): PrefsValue {
+  const value = useContext(PrefsContext);
+  if (!value) throw new Error('usePrefs must be used inside PrefsProvider');
+  return value;
+}

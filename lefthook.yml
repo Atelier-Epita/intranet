@@ -1,0 +1,18 @@
+# Git hooks. Install once with: make hooks
+pre-commit:
+  parallel: true
+  commands:
+    go-lint:
+      glob: "*.go"
+      run: ./tools/golangci-lint.sh {staged_files}
+    web-lint:
+      root: web/
+      glob: "*.{ts,tsx,js,mjs,json,css}"
+      run: pnpm exec biome check --no-errors-on-unmatched {staged_files}
+    python-lint:
+      glob: "*.py"
+      run: ruff check {staged_files}
+commit-msg:
+  commands:
+    conventional:
+      run: ./tools/commit-msg.sh {1}

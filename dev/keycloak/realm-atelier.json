@@ -1,0 +1,60 @@
+{
+  "realm": "atelier",
+  "enabled": true,
+  "defaultLocale": "fr",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr", "en"],
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
+  "enabledEventTypes": ["LOGIN", "LOGIN_ERROR", "LOGOUT", "CODE_TO_TOKEN", "REFRESH_TOKEN"],
+  "roles": {
+    "realm": [
+      {"name": "intranet-admin", "description": "Bureau"},
+      {"name": "intranet-treasurer", "description": "Trésorier"}
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "intranet",
+      "name": "Intranet",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "dev-intranet-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:8080/v1/auth/callback"],
+      "webOrigins": ["http://localhost:3000"],
+      "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:3000/*"}
+    },
+    {
+      "clientId": "intranet-admin-api",
+      "name": "Intranet service account (members provisioning)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "dev-admin-api-secret",
+      "standardFlowEnabled": false,
+      "serviceAccountsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "email": "admin@atelier-maker.fr",
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Atelier",
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "admin", "temporary": false}],
+      "realmRoles": ["intranet-admin", "default-roles-atelier"]
+    },
+    {
+      "username": "service-account-intranet-admin-api",
+      "enabled": true,
+      "serviceAccountClientId": "intranet-admin-api",
+      "clientRoles": {"realm-management": ["manage-users", "view-users", "view-events", "query-users"]}
+    }
+  ]
+}

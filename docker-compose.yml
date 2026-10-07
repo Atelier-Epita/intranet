@@ -1,0 +1,125 @@
+# Local development stack. Single node for every component; never use in production.
+# Profiles: (default) infrastructure, "keycloak", "search", "apps", "monitoring".
+
+x-dev-secrets: &dev-secrets
+  APP_ENV: development
+  LOG_LEVEL: debug
+  # Dev-only Ed25519 seed (base64) used to sign/verify principal tokens.
+  PRINCIPAL_SIGNING_KEY: ${PRINCIPAL_SIGNING_KEY:-ZGV2LW9ubHktZWQyNTUxOS1zZWVkLTMyLWJ5dGVzISE=}
+  PRINCIPAL_PUBLIC_KEY: ${PRINCIPAL_PUBLIC_KEY:-Y4UZIWZQa9/4q4wnuiWStDqLvrpaKIr8hZPgNyzq2uE=}
+  CRYPTO_KEK_SOURCE: env
+  CRYPTO_KEK: ${CRYPTO_KEK:-ZGV2LW9ubHkta2V5LWVuY3J5cHRpb24ta2V5LTMyYiE=}
+  KAFKA_BROKERS: kafka:9092
+  VALKEY_ADDR: valkey:6379
+
+services:
+  mongo:
+    image: mongo:9.0.2
+    command: ["--replSet", "rs0", "--bind_ip_all", "--quiet"]
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      # Initiates the single-node replica set on first start.
+      test: >-
+        mongosh --quiet --eval "try { rs.status().ok } catch (e) {
+        rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]}).ok }"
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+
+  kafka:
+    image: apache/kafka:4.3.1
+    ports: ["127.0.0.1:19092:19092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://127.0.0.1:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    volumes: [kafka-data:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 15s
+
+  valkey:
+    image: valkey/valkey:9.1.2-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  permify:
+    image: ghcr.io/permify/permify:v1.7.4
+    command: ["serve", "--database-engine=memory"]
+    ports: ["127.0.0.1:3476:3476", "127.0.0.1:3478:3478"]
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/grpc_health_probe", "-addr=localhost:3478"]
+      interval: 10s
+      retries: 10
+
+  immudb:
+    image: codenotary/immudb:1.11.2
+    ports: ["127.0.0.1:3322:3322"]
+    environment:
+      IMMUDB_ADMIN_PASSWORD: ${IMMUDB_ADMIN_PASSWORD:-immudb-dev}
+    volumes: [immudb-data:/var/lib/immudb]
+
+  garage:
+    image: dxflrs/garage:v2.4.1
+    ports: ["127.0.0.1:3900:3900"]
+    volumes:
+      - ./dev/garage/garage.toml:/etc/garage.toml:ro
+      - garage-data:/var/lib/garage
+
+  garage-init:
+    image: alpine:3.22
+    depends_on: [garage]
+    environment:
+      GARAGE_ADMIN_TOKEN: dev-garage-admin-token
+      S3_ACCESS_KEY: GK0123456789abcdef01234567
+      S3_SECRET_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      S3_BUCKETS: atelier-files atelier-identity atelier-public
+    volumes: [./dev/garage/init.sh:/init.sh:ro]
+    entrypoint: ["/bin/sh", "-c", "apk add --no-cache curl jq >/dev/null && /init.sh"]
+    restart: "no"
+
+  keycloak:
+    profiles: [keycloak]
+    image: quay.io/keycloak/keycloak:26.8.0
+    command: ["start-dev", "--import-realm"]
+    ports: ["127.0.0.1:8180:8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: "true"
+    volumes: [./dev/keycloak/realm-atelier.json:/opt/keycloak/data/import/realm-atelier.json:ro]
+
+  opensearch:
+    profiles: [search]
+    image: opensearchproject/opensearch:3.9.0
+    ports: ["127.0.0.1:9200:9200"]
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes: [opensearch-data:/usr/share/opensearch/data]
+
+volumes:
+  mongo-data:
+  kafka-data:
+  immudb-data:
+  garage-data:
+  opensearch-data:

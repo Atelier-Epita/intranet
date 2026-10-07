@@ -1,0 +1,192 @@
+{
+  "common": {
+    "appName": "L'Atelier",
+    "logoAlt": "L'Atelier, EPITA makerspace",
+    "skipToContent": "Skip to main content",
+    "loading": "Loading…",
+    "unavailable": "Information currently unavailable.",
+    "retry": "Retry",
+    "close": "Close",
+    "openMenu": "Open menu",
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "The requested page does not exist or has been moved.",
+    "backHome": "Back to home",
+    "errorTitle": "Something went wrong",
+    "errorBody": "The service is temporarily unavailable. Please try again later."
+  },
+  "nav": {
+    "label": "Main navigation",
+    "home": "Home",
+    "events": "Events",
+    "contact": "Contact",
+    "login": "Log in",
+    "intranet": "Intranet"
+  },
+  "prefs": {
+    "language": "Language",
+    "fr": "Français",
+    "en": "English",
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "darkTheme": "Dark theme"
+  },
+  "home": {
+    "metaTitle": "L'Atelier — EPITA makerspace",
+    "metaDescription": "L'Atelier is the student association running the EPITA makerspace: fabrication, prototyping and maker culture.",
+    "heroTitle": "The EPITA makerspace",
+    "heroLead": "L'Atelier is the student association that runs the school's Maker Space, opened in 2022 together with the school management. A place for making, collaborative innovation and prototyping.",
+    "heroCta": "Discover our poles",
+    "heroEvents": "See events",
+    "aboutTitle": "Who are we?",
+    "aboutBody": "A non-profit association (loi 1901) dedicated to maker culture and technological experimentation, L'Atelier is present on several EPITA campuses. Our volunteers maintain the machines, support projects and share their know-how.",
+    "polesTitle": "Our poles",
+    "poles": {
+      "tech": {
+        "name": "Tech",
+        "description": "Runs the association IT infrastructure: accounts, hosting and services."
+      },
+      "velo": {
+        "name": "Bike",
+        "description": "Maintenance and repair of bikes and scooters, electric ones included."
+      },
+      "textile": {
+        "name": "Textile",
+        "description": "Embroidery and flocking on clothing, from design to production."
+      },
+      "mecanique": {
+        "name": "Mechanics",
+        "description": "Woodworking, CNC machining and laser cutting with a wide range of tools."
+      },
+      "impression3d": {
+        "name": "3D printing",
+        "description": "A 3D printer farm to prototype your ideas quickly."
+      },
+      "communication": {
+        "name": "Communication",
+        "description": "Promotion of the association, social media and recruitment of new members."
+      }
+    },
+    "eventsTitle": "Upcoming events",
+    "eventsLead": "Public events for the next 5 days.",
+    "seeMoreEvents": "See more events",
+    "contactTitle": "Contact us",
+    "contactBody": "A question, a project, want to join us? Write to us or come and see us on one of our sites.",
+    "contactEmail": "Email:",
+    "sitesTitle": "Our sites"
+  },
+  "events": {
+    "metaTitle": "Events — L'Atelier",
+    "title": "Public events",
+    "lead": "Workshops, open hours and meetups open to the public.",
+    "noEventDay": "No event",
+    "none": "No public event in this period.",
+    "loadError": "Unable to load events right now.",
+    "allDay": "All day",
+    "timeRange": "{{start}} – {{end}}",
+    "externalGuests": "Open to external guests",
+    "period": "From {{from}} to {{to}}",
+    "previousPeriod": "Previous week",
+    "nextPeriod": "Next week",
+    "today": "Today"
+  },
+  "legal": {
+    "metaTitle": "Legal notice — L'Atelier",
+    "title": "Legal notice",
+    "publisherTitle": "Publisher",
+    "rna": "RNA",
+    "siret": "SIRET",
+    "address": "Address",
+    "email": "Email",
+    "director": "Publication director",
+    "hostTitle": "Hosting",
+    "phone": "Phone",
+    "ipTitle": "Intellectual property",
+    "ipBody": "The content of this website (texts, logos, visuals) belongs to the association unless stated otherwise. Any reproduction without permission is forbidden."
+  },
+  "privacy": {
+    "metaTitle": "Privacy policy — L'Atelier",
+    "title": "Privacy policy",
+    "controllerTitle": "Data controller",
+    "controllerBody": "Personal data is processed by the association {{name}}.",
+    "dataTitle": "Collected data",
+    "dataBody": "Public pages collect no personal data and use no advertising trackers. Only two preference cookies (language and theme) are set when you change them.",
+    "intranetTitle": "Intranet",
+    "intranetBody": "The intranet processes the data required to run the association (members, borrowings, treasury) on the basis of legitimate interest and legal obligations. Retention periods are kept to the strict minimum.",
+    "rightsTitle": "Your rights",
+    "rightsBody": "You have the right to access, rectify, erase and object. To exercise them, write to us at the address below. You may also lodge a complaint with the CNIL."
+  },
+  "footer": {
+    "label": "Legal information",
+    "legal": "Legal notice",
+    "privacy": "Privacy",
+    "contact": "Contact",
+    "rights": "© {{year}} {{name}}"
+  },
+  "login": {
+    "metaTitle": "Log in — L'Atelier",
+    "title": "Log in to the intranet",
+    "lead": "Log in with your association account.",
+    "sso": "Log in with Google",
+    "devTitle": "Development login",
+    "devHint": "Only available in development environments.",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Log in",
+    "submitting": "Logging in…",
+    "error": "Invalid credentials or service unavailable."
+  },
+  "app": {
+    "navLabel": "Modules",
+    "modules": {
+      "dashboard": "Dashboard",
+      "events": "Events",
+      "projects": "Projects",
+      "inventory": "Inventory",
+      "borrowing": "Borrowing",
+      "members": "Members",
+      "finance": "Finance",
+      "devices": "Machines",
+      "admin": "Administration"
+    },
+    "comingSoonTitle": "Coming soon",
+    "comingSoonBody": "This module is under development.",
+    "welcome": "Hello {{name}}!",
+    "dashboardLead": "Follow the association activity here.",
+    "loadError": "Unable to load your session. Please try again."
+  },
+  "search": {
+    "label": "Search the intranet",
+    "placeholder": "Search (projects, items, members…)",
+    "results": "Search results",
+    "noResults": "No results",
+    "error": "Search is currently unavailable.",
+    "loading": "Searching…"
+  },
+  "user": {
+    "menu": "User menu",
+    "adminMode": "Admin mode",
+    "adminModeOn": "Admin mode enabled",
+    "logout": "Log out"
+  },
+  "notifications": {
+    "label": "Notifications",
+    "empty": "No notifications"
+  },
+  "pagination": {
+    "label": "Pagination",
+    "previous": "Previous page",
+    "next": "Next page"
+  },
+  "narrowSearch": {
+    "label": "Filter the list",
+    "placeholder": "Filter…",
+    "count_one": "{{count}} result",
+    "count_other": "{{count}} results"
+  },
+  "spoiler": {
+    "show": "Show",
+    "hide": "Hide",
+    "hidden": "Hidden content"
+  }
+}

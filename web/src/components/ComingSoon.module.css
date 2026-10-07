@@ -1,0 +1,14 @@
+.wrap {
+  max-width: 48rem;
+}
+
+.box {
+  padding: var(--space-5);
+  border-left: 6px solid var(--color-accent);
+  background: var(--color-surface);
+}
+
+.title {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}

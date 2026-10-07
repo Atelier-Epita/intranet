@@ -1,0 +1,91 @@
+package authzclient
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	"github.com/Atelier-Epita/intranet/pkg/arn"
+	authzv1 "github.com/Atelier-Epita/intranet/pkg/gen/authz/v1"
+	"github.com/Atelier-Epita/intranet/pkg/gen/authz/v1/authzv1connect"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
+)
+
+type fake struct {
+	authzv1connect.UnimplementedAuthzServiceHandler
+	reason authzv1.Reason
+	fail   bool
+}
+
+func (f *fake) Check(_ context.Context, r *connect.Request[authzv1.CheckRequest]) (*connect.Response[authzv1.CheckResponse], error) {
+	if f.fail {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("down"))
+	}
+	if r.Msg.GetPrincipalToken() != "tok" || len(r.Msg.GetResource().GetParents()) != 1 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("bad request"))
+	}
+	return connect.NewResponse(&authzv1.CheckResponse{Allowed: f.reason == authzv1.Reason_REASON_ALLOWED, Reason: f.reason}), nil
+}
+
+func (f *fake) LookupResources(context.Context, *connect.Request[authzv1.LookupResourcesRequest]) (*connect.Response[authzv1.LookupResourcesResponse], error) {
+	if f.fail {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("down"))
+	}
+	return connect.NewResponse(&authzv1.LookupResourcesResponse{Sites: []string{"paris"}}), nil
+}
+
+func TestClient(t *testing.T) {
+	f := &fake{}
+	_, h := authzv1connect.NewAuthzServiceHandler(f)
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	c := New(srv.URL)
+
+	ctx := principal.WithToken(principal.WithContext(context.Background(), principal.Principal{ID: "u", Kind: principal.KindUser}), "tok")
+	item := arn.New("inventory", "paris", "item", "1")
+	site := arn.New("settings", "paris", "site", "paris")
+
+	cases := map[authzv1.Reason]int{
+		authzv1.Reason_REASON_ALLOWED: 0, authzv1.Reason_REASON_DENIED: http.StatusForbidden,
+		authzv1.Reason_REASON_STEP_UP_REQUIRED: http.StatusForbidden, authzv1.Reason_REASON_ADMIN_MODE_REQUIRED: http.StatusForbidden,
+	}
+	for reason, status := range cases {
+		f.reason = reason
+		err := c.Check(ctx, "inventory.item.update", item, site)
+		if (status == 0) != (err == nil) || (err != nil && problem.From(err).Status != status) {
+			t.Errorf("%v: %v", reason, err)
+		}
+	}
+	f.reason = authzv1.Reason_REASON_STEP_UP_REQUIRED
+	if err := c.Check(ctx, "x", item, site); problem.From(err).Code != "step_up_required" {
+		t.Fatal("step-up code")
+	}
+	if ok, err := c.Allowed(ctx, "x", item, site); ok || err != nil {
+		t.Fatal("allowed should be false without error")
+	}
+	if err := c.Check(context.Background(), "x", item); problem.From(err).Status != http.StatusUnauthorized {
+		t.Fatal("anonymous must be unauthorized")
+	}
+	s, err := c.Lookup(ctx, "inventory.item.read")
+	if err != nil || s.Empty() || s.Sites[0] != "paris" {
+		t.Fatalf("lookup: %+v %v", s, err)
+	}
+	if s, _ := c.Lookup(context.Background(), "x"); !s.Empty() {
+		t.Fatal("anonymous lookup must be empty")
+	}
+	f.fail = true
+	if _, err := c.Allowed(ctx, "x", item, site); problem.From(err).Status != http.StatusServiceUnavailable {
+		t.Fatalf("unavailable: %v", err)
+	}
+	if _, err := c.Lookup(ctx, "x"); err == nil {
+		t.Fatal("lookup error expected")
+	}
+	if NewWithRPC(c.RPC()).RPC() == nil {
+		t.Fatal("rpc")
+	}
+}

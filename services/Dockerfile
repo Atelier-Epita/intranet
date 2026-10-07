@@ -1,0 +1,17 @@
+# Shared image for Go services. Build from the repository root:
+#   docker build -f services/Dockerfile --build-arg SERVICE=authz .
+FROM golang:1.27-alpine AS build
+ARG SERVICE
+WORKDIR /src
+COPY go.work go.work.sum ./
+COPY pkg ./pkg
+COPY tools/go.mod tools/go.sum ./tools/
+COPY services ./services
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app ./services/${SERVICE}/cmd/${SERVICE}
+
+FROM gcr.io/distroless/static-debian13:nonroot
+COPY --from=build /out/app /app
+USER nonroot:nonroot
+ENTRYPOINT ["/app"]

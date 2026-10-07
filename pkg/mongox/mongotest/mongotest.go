@@ -1,0 +1,67 @@
+// Package mongotest starts MongoDB for integration tests.
+package mongotest
+
+import (
+	"context"
+	"os"
+	"sync"
+	"testing"
+
+	"github.com/testcontainers/testcontainers-go/modules/mongodb"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+
+	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
+)
+
+// TestImage is the MongoDB image used by integration tests.
+const TestImage = "mongo:9.0.2"
+
+var (
+	once   sync.Once
+	uri    string
+	uriErr error
+)
+
+// sharedURI starts one container per test binary (reaped by testcontainers when the binary exits).
+func sharedURI(ctx context.Context) (string, error) {
+	once.Do(func() {
+		if uri = os.Getenv("MONGO_TEST_URI"); uri != "" {
+			return
+		}
+		c, err := mongodb.Run(ctx, TestImage, mongodb.WithReplicaSet("rs0"))
+		if err != nil {
+			uriErr = err
+			return
+		}
+		if uri, uriErr = c.ConnectionString(ctx); uriErr == nil {
+			uri += "&directConnection=true"
+		}
+	})
+	return uri, uriErr
+}
+
+// Start starts a single-node replica set (or uses MONGO_TEST_URI) and
+// returns a client and a fresh database. It skips the test in -short mode.
+func Start(t testing.TB) (*mongo.Client, *mongo.Database) {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("integration test")
+	}
+	ctx := context.Background()
+	uri, err := sharedURI(ctx)
+	if err != nil {
+		t.Fatalf("start mongo: %v", err)
+	}
+	var client *mongo.Client
+	var db *mongo.Database
+	client, db, err = mongox.Connect(ctx, mongox.Config{URI: uri, Database: "test_" + ids.New()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = db.Drop(context.Background())
+		_ = client.Disconnect(context.Background())
+	})
+	return client, db
+}

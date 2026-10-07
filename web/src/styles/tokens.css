@@ -1,0 +1,76 @@
+/*
+ * Design tokens. This is the only file allowed to contain raw colour values.
+ * Brand: black #000000, yellow #fab60a (main), dark blue #222838.
+ * Yellow never carries text on a light background (1.8:1); it is used for accents
+ * and backgrounds with black text (11.8:1). Yellow text is fine on dark blue (8.2:1).
+ */
+:root {
+  --brand-black: #000000;
+  --brand-yellow: #fab60a;
+  --brand-blue: #222838;
+  --brand-white: #ffffff;
+
+  --font-sans: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.75rem;
+  --font-size-2xl: clamp(2rem, 5vw, 3.25rem);
+  --line-height: 1.55;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+
+  --radius: 2px;
+  --border-width: 1px;
+  --focus-width: 3px;
+  --content-width: 72rem;
+  --header-height: 3.75rem;
+  --sidebar-width: 15rem;
+
+  color-scheme: light;
+  --color-bg: #ffffff;
+  --color-surface: #f4f4f1;
+  --color-surface-raised: #ffffff;
+  --color-text: #000000;
+  --color-text-muted: #4a4f5c;
+  --color-border: #6b7080;
+  --color-border-subtle: #d6d7db;
+  --color-link: #222838;
+  --color-accent: #fab60a;
+  --color-on-accent: #000000;
+  --color-header-bg: #222838;
+  --color-header-text: #ffffff;
+  --color-header-accent: #fab60a;
+  --color-focus: #222838;
+  --color-danger: #a4161a;
+  --color-danger-bg: #fdecec;
+  --color-overlay: rgb(0 0 0 / 0.15);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #222838;
+  --color-surface: #2b3245;
+  --color-surface-raised: #323a50;
+  --color-text: #f5f5f2;
+  --color-text-muted: #c5c8d1;
+  --color-border: #9399a8;
+  --color-border-subtle: #41495f;
+  --color-link: #fab60a;
+  --color-accent: #fab60a;
+  --color-on-accent: #000000;
+  --color-header-bg: #151923;
+  --color-header-text: #f5f5f2;
+  --color-header-accent: #fab60a;
+  --color-focus: #fab60a;
+  --color-danger: #ff9b9b;
+  --color-danger-bg: #3d2228;
+  --color-overlay: rgb(0 0 0 / 0.5);
+}
