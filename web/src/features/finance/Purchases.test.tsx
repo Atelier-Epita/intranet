@@ -44,6 +44,10 @@ describe('PurchasesPage', () => {
         api.find('GET /v1/finance/purchases').some((c) => c.query.get('status') === 'recue'),
       ).toBe(true),
     );
+    await user.type(screen.getByLabelText('Rechercher'), 'bois');
+    await waitFor(() =>
+      expect(api.find('GET /v1/finance/purchases').at(-1)?.query.get('q')).toBe('bois'),
+    );
   });
 });
 

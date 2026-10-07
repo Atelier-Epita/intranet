@@ -127,6 +127,13 @@ export interface DocumentFilters {
   site?: string;
   project?: string;
   customer?: string;
+  /** One or several statuses, comma separated. */
   status?: string;
   kind?: 'facture' | 'avoir';
+  /** Search: number, subject, customer name. */
+  q?: string;
+  /** Invoices only: unpaid and past due (Europe/Paris). */
+  overdue?: boolean;
+  due_before?: string;
+  due_after?: string;
 }

@@ -177,6 +177,8 @@ export interface ListFilters {
   status?: string;
   budget?: string;
   mine?: boolean;
+  /** Purchases only: title, supplier invoice reference, supplier name. */
+  q?: string;
 }
 
 export interface BudgetInput {

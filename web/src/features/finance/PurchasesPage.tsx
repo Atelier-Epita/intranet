@@ -13,6 +13,7 @@ import { useCursorPagination } from '../../lib/useCursorPagination';
 import { Money, SiteSelect, StatusBadge } from './common';
 import styles from './Finance.module.css';
 import { financeKeys, PAGE_SIZE } from './queries';
+import { SearchInput } from './SearchInput';
 
 type Scope = 'mine' | 'queue' | 'all';
 
@@ -31,10 +32,12 @@ export function PurchasesPage() {
   const [scope, setScope] = useState<Scope>(can(Permissions.purchaseApprove) ? 'queue' : 'mine');
   const [status, setStatus] = useState<PurchaseStatus | ''>('');
   const [site, setSite] = useState('');
+  const [q, setQ] = useState<string | undefined>();
   const filters = {
     mine: scope === 'mine' || undefined,
     status: scope === 'queue' ? 'demande' : status || undefined,
     site: site || undefined,
+    q,
   };
   const pager = useCursorPagination(JSON.stringify(filters));
   const query = useQuery({
@@ -68,6 +71,7 @@ export function PurchasesPage() {
         ))}
       </fieldset>
       <div className="toolbar">
+        <SearchInput onSearch={setQ} />
         {scope !== 'queue' && (
           <div className="field">
             <label htmlFor={`${id}-status`}>{t('finance.fields.status')}</label>

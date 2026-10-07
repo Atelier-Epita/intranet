@@ -208,7 +208,6 @@
     },
     "overdue": "En retard uniquement",
     "overdueBadge": "En retard",
-    "overdueNote": "Le filtre « en retard » porte sur la page affichée.",
     "issueDate": "Date d'émission",
     "dueDate": "Date d'échéance",
     "due": "Reste à payer",
@@ -281,7 +280,9 @@
       "low": "Confiance faible ({{score}})"
     },
     "confirm": "Confirmer",
-    "ignore": "Ignorer"
+    "ignore": "Ignorer",
+    "searchDocument": "Rechercher un document",
+    "searchPlaceholder": "Numéro, objet, client…"
   },
   "budgets": {
     "new": "Nouveau budget",
@@ -478,5 +479,6 @@
     "debit": "Débits",
     "counterparty": "Contrepartie",
     "remittance": "Libellé"
-  }
+  },
+  "search": "Rechercher"
 }

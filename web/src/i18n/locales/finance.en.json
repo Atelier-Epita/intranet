@@ -208,7 +208,6 @@
     },
     "overdue": "Overdue only",
     "overdueBadge": "Overdue",
-    "overdueNote": "The “overdue” filter applies to the displayed page.",
     "issueDate": "Issue date",
     "dueDate": "Due date",
     "due": "Amount due",
@@ -281,7 +280,9 @@
       "low": "Low confidence ({{score}})"
     },
     "confirm": "Confirm",
-    "ignore": "Ignore"
+    "ignore": "Ignore",
+    "searchDocument": "Search a document",
+    "searchPlaceholder": "Number, subject, customer…"
   },
   "budgets": {
     "new": "New budget",
@@ -478,5 +479,6 @@
     "debit": "Debits",
     "counterparty": "Counterparty",
     "remittance": "Remittance"
-  }
+  },
+  "search": "Search"
 }

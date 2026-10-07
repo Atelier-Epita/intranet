@@ -4,6 +4,7 @@ import type { DocumentFilters } from '../../api/financeTypes';
 import { ProjectPicker } from '../projects/ProjectPicker';
 import { SiteSelect, type StatusKind } from './common';
 import { PartyPicker } from './PartyPicker';
+import { SearchInput } from './SearchInput';
 
 export interface DocFiltersProps {
   kind: StatusKind;
@@ -14,13 +15,14 @@ export interface DocFiltersProps {
   hideProject?: boolean;
 }
 
-/** Status, site, customer and project filters of a document list. */
+/** Search, status, site, customer and project filters of a document list. */
 export function DocFilters({ kind, statuses, value, onChange, hideProject }: DocFiltersProps) {
   const { t } = useTranslation();
   const id = useId();
   const set = (patch: DocumentFilters) => onChange({ ...value, ...patch });
   return (
     <div className="toolbar">
+      <SearchInput onSearch={(q) => set({ q })} />
       <div className="field">
         <label htmlFor={`${id}-status`}>{t('finance.fields.status')}</label>
         <select

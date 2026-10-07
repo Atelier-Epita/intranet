@@ -24,7 +24,11 @@ afterEach(() => {
 
 const candidates = {
   'GET /v1/finance/invoices': (c: { query: URLSearchParams }) =>
-    page(c.query.get('status') === 'emise' ? [issued(), issued({ id: 'I2', number: 'F-2' })] : []),
+    page(
+      c.query.get('status') === 'emise,partiellement_payee' && c.query.get('q') !== 'zzz'
+        ? [issued(), issued({ id: 'I2', number: 'F-2' })]
+        : [],
+    ),
   'GET /v1/finance/purchases': page([
     purchase({ status: 'facturee', supplier_invoice_ref: 'FA-9' }),
   ]),
@@ -60,6 +64,13 @@ describe('PaymentsPage', () => {
     expect(screen.getByLabelText('Moyen de paiement')).toHaveValue('sumup');
     await user.type(screen.getByLabelText(/Montant du mouvement/), '230');
     await user.type(screen.getByLabelText('Commission du prestataire'), '10');
+    await screen.findByRole('option', { name: /F-PARIS-2026-0001/ });
+    await user.type(screen.getByLabelText('Rechercher un document'), 'zzz');
+    await waitFor(() =>
+      expect(screen.queryByRole('option', { name: /F-PARIS-2026-0001/ })).not.toBeInTheDocument(),
+    );
+    expect(api.find('GET /v1/finance/invoices').at(-1)?.query.get('limit')).toBe('20');
+    await user.clear(screen.getByLabelText('Rechercher un document'));
     await screen.findByRole('option', { name: /F-PARIS-2026-0001/ });
     await user.selectOptions(screen.getByLabelText('Document'), 'I1');
     expect(screen.getByLabelText('Montant affecté')).toHaveValue('120,00');
