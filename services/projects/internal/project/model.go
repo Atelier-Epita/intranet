@@ -16,16 +16,16 @@ import (
 
 // Statuses (French slugs).
 const (
-	StatusDraft     = "brouillon"
-	StatusQuote     = "devis"
-	StatusOngoing   = "en_cours"
-	StatusDelivered = "livre"
-	StatusInvoiced  = "facture"
-	StatusClosed    = "clos"
-	StatusCancelled = "annule"
+	StatusDraft     = "draft"
+	StatusQuote     = "quoted"
+	StatusOngoing   = "in_progress"
+	StatusDelivered = "delivered"
+	StatusInvoiced  = "invoiced"
+	StatusClosed    = "closed"
+	StatusCancelled = "cancelled"
 )
 
-// transitions lists the statuses reachable from each status (annule from any non-final one).
+// transitions lists the statuses reachable from each status (cancelled from any non-final one).
 var transitions = map[string][]string{
 	StatusDraft:     {StatusQuote, StatusOngoing, StatusCancelled},
 	StatusQuote:     {StatusDraft, StatusOngoing, StatusCancelled},

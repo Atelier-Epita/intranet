@@ -19,18 +19,18 @@ func TestNeedsAndProducts(t *testing.T) {
 	}
 	base := "/v1/projects/" + p.ID
 	var n work.Need
-	x.expect(x.call(http.MethodPost, base+"/needs", testenv.Member, map[string]any{"kind": "outil", "description": "Scie", "quantity": 1}), http.StatusCreated, &n)
-	x.expect(x.call(http.MethodPatch, base+"/needs/"+n.ID, testenv.Member, map[string]any{"status": "disponible"}), http.StatusOK, &n)
-	if n.Status != "disponible" {
+	x.expect(x.call(http.MethodPost, base+"/needs", testenv.Member, map[string]any{"kind": "tool", "description": "Scie", "quantity": 1}), http.StatusCreated, &n)
+	x.expect(x.call(http.MethodPatch, base+"/needs/"+n.ID, testenv.Member, map[string]any{"status": "available"}), http.StatusOK, &n)
+	if n.Status != "available" {
 		t.Fatalf("need %+v", n)
 	}
 	x.expect(x.call(http.MethodPost, base+"/needs", testenv.Member, map[string]any{"kind": "x", "description": "Scie", "quantity": 1}), http.StatusUnprocessableEntity, nil)
 	x.expect(x.call(http.MethodPost, base+"/needs", testenv.Member, "nope"), http.StatusBadRequest, nil)
 	// Readers who are not members cannot edit.
 	x.authz.Grant(testenv.Stranger, PermRead, all)
-	x.expect(x.call(http.MethodPost, base+"/needs", testenv.Stranger, map[string]any{"kind": "outil", "description": "Scie", "quantity": 1}), http.StatusForbidden, nil)
+	x.expect(x.call(http.MethodPost, base+"/needs", testenv.Stranger, map[string]any{"kind": "tool", "description": "Scie", "quantity": 1}), http.StatusForbidden, nil)
 	var needs listPage[work.Need]
-	x.expect(x.call(http.MethodGet, base+"/needs?status=disponible&kind=outil", testenv.Stranger, nil), http.StatusOK, &needs)
+	x.expect(x.call(http.MethodGet, base+"/needs?status=available&kind=tool", testenv.Stranger, nil), http.StatusOK, &needs)
 	if len(needs.Items) != 1 {
 		t.Fatalf("needs %+v", needs)
 	}

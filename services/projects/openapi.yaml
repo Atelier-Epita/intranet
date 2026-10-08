@@ -6,9 +6,9 @@ info:
     Projects centralise the work of the association (orders, internal builds, workshops): lifecycle,
     needs, products to make, costs, files, linked events, inventory items and borrowing sheets.
 
-    Lifecycle: `brouillon → devis → en_cours → livre → facture → clos`, plus `annule` from any non-final
-    state. Allowed transitions: `brouillon → devis | en_cours`, `devis → brouillon | en_cours`,
-    `en_cours → livre`, `livre → facture | clos`, `facture → clos`; `clos` and `annule` are final.
+    Lifecycle: `draft → quoted → in_progress → delivered → invoiced → closed`, plus `cancelled` from any non-final
+    state. Allowed transitions: `draft → quoted | in_progress`, `quoted → draft | in_progress`,
+    `in_progress → delivered`, `delivered → invoiced | closed`, `invoiced → closed`; `closed` and `cancelled` are final.
 
     Project ARN: `atl:projects:<site>:project/<id>` (sub-resources `need/<id>`, `product/<id>`,
     `cost/<id>`); the site `atl:settings:<site>:site/<site>` is passed to authz as parent.
@@ -81,7 +81,7 @@ paths:
     post:
       tags: [projects]
       operationId: createProject
-      summary: Create a project owned by the caller (status brouillon)
+      summary: Create a project owned by the caller (status draft)
       x-permission: projects.project.create on the new project (site parent)
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProjectInput'}}}}
       responses:
@@ -325,13 +325,13 @@ components:
         fields: {type: object, additionalProperties: {type: string}}
     ProjectStatus:
       type: string
-      enum: [brouillon, devis, en_cours, livre, facture, clos, annule]
+      enum: [draft, quoted, in_progress, delivered, invoiced, closed, cancelled]
     NeedKind:
       type: string
-      enum: [materiau, outil, consommable, produit]
+      enum: [material, tool, consumable, product]
     NeedStatus:
       type: string
-      enum: [a_prevoir, demande, commande, disponible]
+      enum: [planned, requested, ordered, available]
     ProjectInput:
       type: object
       required: [name, site_id]

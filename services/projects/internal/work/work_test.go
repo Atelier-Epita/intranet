@@ -19,15 +19,15 @@ func TestNeeds(t *testing.T) {
 	e := testenv.New(t)
 	p := e.Create(t, testenv.Owner, "Cosplay")
 	ctx := testenv.As(testenv.Owner)
-	n, err := e.Work.CreateNeed(ctx, p, work.NeedPatch{Kind: ptr("materiau"), Description: ptr(" Tissu "), Quantity: ptr(2.5), Unit: ptr("m")})
-	if err != nil || n.Status != "a_prevoir" || n.Description != "Tissu" || n.Unit != "m" {
+	n, err := e.Work.CreateNeed(ctx, p, work.NeedPatch{Kind: ptr("material"), Description: ptr(" Tissu "), Quantity: ptr(2.5), Unit: ptr("m")})
+	if err != nil || n.Status != "planned" || n.Description != "Tissu" || n.Unit != "m" {
 		t.Fatalf("create %+v %v", n, err)
 	}
 	if _, err := e.Work.CreateNeed(ctx, p, work.NeedPatch{Kind: ptr("x"), Quantity: ptr(0.0), ItemID: ptr("bad"), Status: ptr("x"), PurchaseRequestID: ptr("x")}); len(problem.From(err).Fields) != 6 {
 		t.Fatalf("invalid need %v", problem.From(err).Fields)
 	}
-	n, err = e.Work.UpdateNeed(ctx, p, n.ID, work.NeedPatch{Status: ptr("commande")})
-	if err != nil || n.Status != "commande" || n.Kind != "materiau" {
+	n, err = e.Work.UpdateNeed(ctx, p, n.ID, work.NeedPatch{Status: ptr("ordered")})
+	if err != nil || n.Status != "ordered" || n.Kind != "material" {
 		t.Fatalf("update %+v %v", n, err)
 	}
 	if _, err := e.Work.UpdateNeed(ctx, p, n.ID, work.NeedPatch{Quantity: ptr(-1.0)}); status(err) != http.StatusUnprocessableEntity {
@@ -40,11 +40,11 @@ func TestNeeds(t *testing.T) {
 	if _, err := e.Work.UpdateNeed(ctx, p, "bad", work.NeedPatch{}); status(err) != http.StatusNotFound {
 		t.Fatalf("bad id %v", err)
 	}
-	_, _ = e.Work.CreateNeed(ctx, p, work.NeedPatch{Kind: ptr("outil"), Description: ptr("Machine"), Quantity: ptr(1.0)})
-	if got, err := e.Work.ListNeeds(ctx, p, work.NeedFilter{Status: "commande"}, "", 10); err != nil || len(got) != 1 {
+	_, _ = e.Work.CreateNeed(ctx, p, work.NeedPatch{Kind: ptr("tool"), Description: ptr("Machine"), Quantity: ptr(1.0)})
+	if got, err := e.Work.ListNeeds(ctx, p, work.NeedFilter{Status: "ordered"}, "", 10); err != nil || len(got) != 1 {
 		t.Fatalf("filter status %v %v", got, err)
 	}
-	if got, _ := e.Work.ListNeeds(ctx, p, work.NeedFilter{Kind: "outil"}, "", 10); len(got) != 1 {
+	if got, _ := e.Work.ListNeeds(ctx, p, work.NeedFilter{Kind: "tool"}, "", 10); len(got) != 1 {
 		t.Fatalf("filter kind %v", got)
 	}
 	if err := e.Work.Delete(ctx, work.TypeNeed, p, n.ID); err != nil {
