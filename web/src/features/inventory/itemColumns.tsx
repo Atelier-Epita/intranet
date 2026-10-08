@@ -13,21 +13,28 @@ export function useItemColumns(): Column<Item>[] {
       id: 'name',
       header: t('inventory.fields.name'),
       isRowHeader: true,
-      className: 'min-w-44',
+      className: 'min-w-44 whitespace-normal',
       cell: (item) => (
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="truncate">{item.name}</span>
+          <span className="break-words">{item.name}</span>
           <span className="font-mono font-normal text-tertiary text-xs md:hidden">
             {item.short_code}
           </span>
-          {(item.deleted_at || item.low_stock) && (
-            <span className="flex flex-wrap gap-1">
-              {item.deleted_at && <StatusBadge tone="error">{t('inventory.deleted')}</StatusBadge>}
-              {item.low_stock && (
-                <StatusBadge tone="warning">{t('inventory.lowStock')}</StatusBadge>
-              )}
+          <span className="flex flex-wrap gap-1 empty:hidden">
+            <span className="sm:hidden">
+              <ItemStatusBadge status={item.status} />
             </span>
-          )}
+            {(item.deleted_at || item.low_stock) && (
+              <span className="contents">
+                {item.deleted_at && (
+                  <StatusBadge tone="error">{t('inventory.deleted')}</StatusBadge>
+                )}
+                {item.low_stock && (
+                  <StatusBadge tone="warning">{t('inventory.lowStock')}</StatusBadge>
+                )}
+              </span>
+            )}
+          </span>
         </div>
       ),
     },
@@ -46,6 +53,7 @@ export function useItemColumns(): Column<Item>[] {
     {
       id: 'status',
       header: t('inventory.fields.status'),
+      hideBelow: 'sm',
       cell: (item) => <ItemStatusBadge status={item.status} />,
     },
     {

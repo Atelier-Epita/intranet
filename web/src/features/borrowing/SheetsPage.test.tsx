@@ -41,8 +41,8 @@ describe('SheetsPage', () => {
     });
     renderWithRouter(<SheetsPage />, { url: '/app/borrowing', permissions: perms });
     const table = await screen.findByRole('grid', { name: 'Emprunts' });
-    expect(await within(table).findByText('En retard')).toBeInTheDocument();
-    expect(within(table).getByText('En attente de validation')).toBeInTheDocument();
+    expect(await within(table).findAllByText('En retard')).toHaveLength(2);
+    expect(within(table).getAllByText('En attente de validation')).toHaveLength(2);
     expect(api.find(`GET ${B}/sheets`)[0]?.query.get('mine')).toBe('true');
 
     await user.click(screen.getByRole('tab', { name: 'À valider' }));

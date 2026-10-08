@@ -169,12 +169,16 @@ export function SheetsPage() {
               id: 'borrower',
               header: t('borrowing.fields.borrower'),
               isRowHeader: true,
-              className: 'min-w-40',
+              className: 'min-w-40 whitespace-normal',
               cell: (s) => (
                 <div className="flex min-w-0 flex-col">
-                  <span className="truncate">{s.borrower.display_name}</span>
+                  <span className="break-words">{s.borrower.display_name}</span>
                   <span className="font-normal text-tertiary text-xs sm:hidden">
-                    {t('borrowing.list.items', { count: s.lines.length })}
+                    {t('borrowing.list.items', { count: s.lines.length })} ·{' '}
+                    {formatDateTime(s.due_at, i18n.language)}
+                  </span>
+                  <span className="mt-1 sm:hidden">
+                    <SheetStatusBadge sheet={s} />
                   </span>
                 </div>
               ),
@@ -188,12 +192,14 @@ export function SheetsPage() {
             {
               id: 'due',
               header: t('borrowing.fields.due'),
+              hideBelow: 'sm',
               className: 'whitespace-nowrap',
               cell: (s) => formatDateTime(s.due_at, i18n.language),
             },
             {
               id: 'status',
               header: t('borrowing.fields.status'),
+              hideBelow: 'sm',
               cell: (s) => <SheetStatusBadge sheet={s} />,
             },
             {
