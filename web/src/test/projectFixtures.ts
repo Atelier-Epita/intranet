@@ -14,7 +14,7 @@ export function project(overrides: Partial<Project> = {}): Project {
     status: 'draft',
     tags: ['robotique'],
     member_ids: ['kc-1', 'kc-9'],
-    roles: { state: 'ready', responsable_role_id: 'R1', participant_role_id: 'R2' },
+    roles: { state: 'ready', manager_role_id: 'R1', participant_role_id: 'R2' },
     created_at: '2026-10-01T10:00:00Z',
     updated_at: '2026-10-02T10:00:00Z',
     capabilities: {

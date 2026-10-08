@@ -19,7 +19,7 @@ export type NeedStatus = (typeof NEED_STATUSES)[number];
 /** Provisioning of the default project roles in authz. */
 export interface ProjectRoles {
   state: 'pending' | 'ready';
-  responsable_role_id?: string;
+  manager_role_id?: string;
   participant_role_id?: string;
   attempts?: number;
   last_error?: string;
