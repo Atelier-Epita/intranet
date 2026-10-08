@@ -74,5 +74,8 @@
     },
     "newEvent": "Nouvel événement",
     "loadError": "Impossible de charger les événements."
+  },
+  "input": {
+    "togglePassword": "Afficher ou masquer le mot de passe"
   }
 }

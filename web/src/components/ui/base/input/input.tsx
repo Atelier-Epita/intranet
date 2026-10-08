@@ -24,6 +24,7 @@ import {
   Input as AriaInput,
   TextField as AriaTextField,
 } from 'react-aria-components';
+import { useTranslation } from 'react-i18next';
 
 export interface InputBaseProps extends Omit<AriaInputProps, 'size'> {
   /** Tooltip message on hover. */
@@ -76,6 +77,8 @@ export const InputBase = ({
   ...inputProps
 }: InputBaseProps) => {
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  // Atelier: translated label instead of the upstream English string.
+  const { t } = useTranslation();
 
   // Check if the input has a leading icon or tooltip
   const hasTrailingIcon = tooltip || isInvalid;
@@ -192,7 +195,7 @@ export const InputBase = ({
       {/* Password visibility toggle */}
       {type === 'password' && (
         <AriaButton
-          aria-label="Toggle password visibility"
+          aria-label={t('ui.input.togglePassword')}
           onClick={() => setIsPasswordVisible(!isPasswordVisible)}
           className={cx(
             'absolute flex cursor-pointer items-center justify-center text-fg-quaternary transition duration-100 ease-linear hover:text-fg-quaternary_hover focus:text-fg-quaternary_hover focus:outline-hidden',
