@@ -63,7 +63,7 @@ authz REST API for the project (`?site=<site>`):
 While authz is unreachable the project is saved anyway with `roles.state = pending` (`attempts`, `last_error`,
 `next_attempt_at` with exponential backoff); the lease job `projects-provision` retries every
 `PROJECTS_PROVISION_INTERVAL`, and `POST /v1/projects/{id}/provision` retries immediately. Once done,
-`roles.state = ready` with `responsable_role_id` / `participant_role_id`. The owner keeps every project permission
+`roles.state = ready` with `manager_role_id` / `participant_role_id`. The owner keeps every project permission
 on their project in the meantime (checked locally).
 
 `member_ids` = the owner (unless erased) plus every user holding an active assignment on a role of the project. It is

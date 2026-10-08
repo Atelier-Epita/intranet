@@ -14,7 +14,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/projects/internal/text"
 )
 
-// Statuses (French slugs).
+// Statuses.
 const (
 	StatusDraft     = "draft"
 	StatusQuote     = "quoted"
@@ -66,7 +66,7 @@ const (
 // Roles is the provisioning state of the default project roles.
 type Roles struct {
 	State         string     `bson:"state" json:"state"`
-	ManagerID     string     `bson:"responsable_role_id,omitempty" json:"responsable_role_id,omitempty"` //nolint:misspell // French role name
+	ManagerID     string     `bson:"manager_role_id,omitempty" json:"manager_role_id,omitempty"`
 	ParticipantID string     `bson:"participant_role_id,omitempty" json:"participant_role_id,omitempty"`
 	Attempts      int        `bson:"attempts" json:"attempts"`
 	LastError     string     `bson:"last_error,omitempty" json:"last_error,omitempty"`

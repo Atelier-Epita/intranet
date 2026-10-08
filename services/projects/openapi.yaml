@@ -354,7 +354,7 @@ components:
       required: [state]
       properties:
         state: {type: string, enum: [pending, ready]}
-        responsable_role_id: {type: string}
+        manager_role_id: {type: string}
         participant_role_id: {type: string}
         attempts: {type: integer}
         last_error: {type: string}
