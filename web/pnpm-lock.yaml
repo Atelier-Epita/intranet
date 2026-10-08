@@ -17,9 +17,6 @@ importers:
       '@schedule-x/calendar':
         specifier: 4.9.1
         version: 4.9.1(@preact/signals@2.11.3(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2)
-      '@schedule-x/events-service':
-        specifier: 4.9.1
-        version: 4.9.1
       '@schedule-x/react':
         specifier: 4.1.0
         version: 4.1.0(@schedule-x/calendar@4.9.1(@preact/signals@2.11.3(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -491,9 +488,6 @@ packages:
       '@preact/signals': ^2.0.2
       preact: ^10.19.2
       temporal-polyfill: 0.3.2
-
-  '@schedule-x/events-service@4.9.1':
-    resolution: {integrity: sha512-7pZMC6Khh4/i5PwTkCJzYb4qxVuFHKi+ho5xmkLu0Kv7HNO9z06rkcJw4Kc88bsbMJLkLXi6vTnHFClROIEZVg==}
 
   '@schedule-x/react@4.1.0':
     resolution: {integrity: sha512-l2hn1kdTModk4Lbt+nEr/VAcuNMA+w+hAAtgz8VLOj5UeieM7PWoK+cDapzPHCjUKisCSPd8QZfAX966Ma82kQ==}
@@ -2133,8 +2127,6 @@ snapshots:
       '@preact/signals': 2.11.3(preact@10.29.8)
       preact: 10.29.8
       temporal-polyfill: 0.3.2
-
-  '@schedule-x/events-service@4.9.1': {}
 
   '@schedule-x/react@4.1.0(@schedule-x/calendar@4.9.1(@preact/signals@2.11.3(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:

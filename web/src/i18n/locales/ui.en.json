@@ -74,7 +74,10 @@
       "list": "List"
     },
     "newEvent": "New event",
-    "loadError": "Could not load the events."
+    "loadError": "Could not load the events.",
+    "openEvent": "Open the event page",
+    "eventTitle": "Event",
+    "hint": "Click a free slot to create an event."
   },
   "input": {
     "togglePassword": "Show or hide the password"

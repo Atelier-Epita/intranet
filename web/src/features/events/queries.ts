@@ -50,12 +50,9 @@ export function refetchOnConflict(client: QueryClient, eventId: string, err: unk
   return true;
 }
 
-/** Planning views. */
-export const VIEWS = ['list', 'week'] as const;
+/** Planning (calendar) views. */
+export const VIEWS = ['month', 'week', 'day', 'list'] as const;
 export type PlanningView = (typeof VIEWS)[number];
-
-/** Number of days of each planning view. */
-export const VIEW_DAYS: Record<PlanningView, number> = { list: 5, week: 7 };
 
 /** Monday (YYYY-MM-DD) of the week containing `day`. */
 export function weekStart(day: string): string {

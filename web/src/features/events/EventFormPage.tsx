@@ -77,7 +77,7 @@ interface EventFormProps {
   onConflict?: (err: unknown) => void;
 }
 
-function EventForm({ initial, event, onConflict }: EventFormProps) {
+export function EventForm({ initial, event, onConflict }: EventFormProps) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const navigate = useNavigate();

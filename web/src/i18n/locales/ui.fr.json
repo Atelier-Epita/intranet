@@ -75,7 +75,10 @@
       "list": "Liste"
     },
     "newEvent": "Nouvel événement",
-    "loadError": "Impossible de charger les événements."
+    "loadError": "Impossible de charger les événements.",
+    "openEvent": "Ouvrir la fiche de l'événement",
+    "eventTitle": "Événement",
+    "hint": "Cliquez sur un créneau libre pour créer un événement."
   },
   "input": {
     "togglePassword": "Afficher ou masquer le mot de passe"

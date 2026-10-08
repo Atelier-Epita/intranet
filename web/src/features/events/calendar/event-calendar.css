@@ -1,0 +1,68 @@
+/*
+ * Schedule-X theme mapped onto the Untitled UI / brand tokens. The tokens already switch with
+ * [data-theme="dark"], so light and dark (".is-dark") share one mapping.
+ */
+.event-calendar .sx__calendar-wrapper,
+.event-calendar .sx__calendar-wrapper.is-dark,
+.sx__date-picker-popup,
+.sx__date-picker-popup.is-dark {
+  --sx-color-primary: var(--color-brand-500);
+  --sx-color-on-primary: var(--color-black);
+  --sx-color-primary-container: var(--color-bg-brand-primary);
+  --sx-color-on-primary-container: var(--color-text-primary);
+  --sx-color-secondary: var(--color-neutral-600);
+  --sx-color-on-secondary: var(--color-white);
+  --sx-color-secondary-container: var(--color-bg-secondary);
+  --sx-color-on-secondary-container: var(--color-text-primary);
+  --sx-color-tertiary: var(--color-neutral-700);
+  --sx-color-on-tertiary: var(--color-white);
+  --sx-color-tertiary-container: var(--color-bg-tertiary);
+  --sx-color-on-tertiary-container: var(--color-text-primary);
+  --sx-color-surface: var(--color-bg-primary);
+  --sx-color-surface-dim: var(--color-bg-tertiary);
+  --sx-color-surface-bright: var(--color-bg-primary);
+  --sx-color-on-surface: var(--color-text-primary);
+  --sx-color-surface-container: var(--color-bg-secondary);
+  --sx-color-surface-container-low: var(--color-bg-secondary);
+  --sx-color-surface-container-high: var(--color-bg-tertiary);
+  --sx-color-background: var(--color-bg-primary);
+  --sx-color-on-background: var(--color-text-primary);
+  --sx-color-outline: var(--color-border-primary);
+  --sx-color-outline-variant: var(--color-border-secondary);
+  --sx-color-surface-tint: var(--color-brand-500);
+  --sx-internal-color-text: var(--color-text-primary);
+  --sx-rounding-small: 0.5rem;
+  --sx-rounding-extra-large: 0.75rem;
+  font-family: var(--font-body);
+}
+
+.event-calendar .sx__calendar-wrapper {
+  border-radius: 0.75rem;
+  overflow: hidden;
+  box-shadow: var(--shadow-xs);
+}
+
+/* Taller grid on wide screens, the agenda layouts take over on phones. */
+.event-calendar .sx__calendar-wrapper {
+  height: min(80dvh, 56rem);
+}
+
+.event-calendar .sx__event {
+  cursor: pointer;
+}
+
+/* Busy ("Réservé") slots: greyed, hatched and not interactive. */
+.event-calendar .is-busy {
+  cursor: default;
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    color-mix(in srgb, currentColor 8%, transparent) 6px 12px
+  );
+}
+
+.event-calendar .sx__today-button,
+.event-calendar .sx__view-selection-selected-item,
+.event-calendar .sx__date-input {
+  border-radius: 0.5rem;
+}
