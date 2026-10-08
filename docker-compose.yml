@@ -13,6 +13,8 @@ x-dev-secrets: &dev-secrets
   CRYPTO_KEK: ${CRYPTO_KEK:-ZGV2LW9ubHkta2V5LWVuY3J5cHRpb24ta2V5LTMyYiE=}
   KAFKA_BROKERS: kafka:9092
   VALKEY_ADDR: valkey:6379
+  # Every service exposes Prometheus metrics on :9090 inside its container (scraped by the monitoring profile).
+  METRICS_ADDR: ":9090"
   # Traces go to Alloy when the "monitoring" profile runs; export failures are only logged.
   OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4317
 
@@ -316,7 +318,6 @@ services:
     environment:
       <<: *dev-secrets
       HTTP_ADDR: ":8093"
-      METRICS_ADDR: ":9090"
       MONGO_URI: mongodb://mongo:27017/?directConnection=true
       MONGO_DATABASE: search
       OPENSEARCH_URL: http://opensearch:9200
