@@ -17,7 +17,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/store"
 )
 
-// Statuses (French slugs).
+// Statuses.
 const (
 	StatusOpen       = "open"
 	StatusInProgress = "in_progress"

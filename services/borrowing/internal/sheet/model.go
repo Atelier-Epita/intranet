@@ -15,7 +15,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
-// Statuses (French slugs).
+// Statuses.
 const (
 	StatusDraft     = "draft"
 	StatusPending   = "pending_approval"

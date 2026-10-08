@@ -15,7 +15,7 @@ const (
 	KindMachine    = "machine"
 )
 
-// Statuses (French slugs).
+// Statuses.
 const (
 	StatusAvailable   = "available"
 	StatusBorrowed    = "borrowed"
