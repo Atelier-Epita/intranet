@@ -14,5 +14,6 @@ use (
 	./services/members
 	./services/notifications
 	./services/projects
+	./services/search
 	./tools
 )
