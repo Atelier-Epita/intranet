@@ -82,7 +82,7 @@ describe('RolesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Créer le rôle' }));
     await vi.waitFor(() =>
       expect(routerMock.navigate).toHaveBeenCalledWith({
-        to: '/app/administration/roles/$roleId',
+        to: '/app/admin/roles/$roleId',
         params: { roleId: 'r9' },
       }),
     );

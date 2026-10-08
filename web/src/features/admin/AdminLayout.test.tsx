@@ -31,7 +31,7 @@ describe('admin sections', () => {
     renderApp(<AdminHome />, { permissions: [Permissions.statusesManage] });
     expect(screen.getByRole('link', { name: 'Statuts' })).toHaveAttribute(
       'href',
-      '/app/administration/statuts',
+      '/app/admin/statuses',
     );
     expect(screen.getByText("Statuts d'adhésion personnalisables.")).toBeInTheDocument();
   });

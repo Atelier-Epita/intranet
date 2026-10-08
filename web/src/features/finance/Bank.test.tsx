@@ -178,7 +178,7 @@ describe('bank consent callback', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Finalisation de la connexion bancaire');
     await waitFor(() =>
       expect(routerMock.navigate).toHaveBeenCalledWith({
-        to: '/app/finances/banque',
+        to: '/app/finance/bank',
         search: { consent: 'ok' },
         replace: true,
       }),

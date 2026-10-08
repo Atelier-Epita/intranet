@@ -1,7 +1,7 @@
 # Atelier Intranet — web
 
 Frontend of the intranet: TanStack Start (React 19) with selective SSR.
-Public pages (`/`, `/evenements`, `/mentions-legales`, `/confidentialite`, `/connexion`) are
+Public pages (`/`, `/events`, `/legal-notice`, `/privacy`, `/login`) are
 server rendered and HTTP cached; the private app (`/app/*`) is client rendered (`ssr: false`)
 and split per route. Specs: [`docs/specs/frontend.md`](../docs/specs/frontend.md).
 

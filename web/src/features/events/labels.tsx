@@ -46,7 +46,7 @@ export function ItemName({ id }: { id: string }) {
   const item = query.data;
   if (!item) return <code>{id}</code>;
   return (
-    <Link to="/app/inventaire/$itemId" params={{ itemId: id }}>
+    <Link to="/app/inventory/$itemId" params={{ itemId: id }}>
       {item.name} <code className="muted">{item.short_code}</code>
     </Link>
   );

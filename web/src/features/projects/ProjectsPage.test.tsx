@@ -123,7 +123,7 @@ describe('ProjectFormPage', () => {
     });
     await waitFor(() =>
       expect(routerMock.navigate).toHaveBeenCalledWith({
-        to: '/app/projets/$projectId',
+        to: '/app/projects/$projectId',
         params: { projectId: PROJECT_ID },
       }),
     );

@@ -69,7 +69,7 @@ describe('cookies', () => {
 
 describe('safeRedirect', () => {
   it('only accepts intranet paths', () => {
-    expect(safeRedirect('/app/projets?x=1')).toBe('/app/projets?x=1');
+    expect(safeRedirect('/app/projects?x=1')).toBe('/app/projects?x=1');
     expect(safeRedirect('/app')).toBe('/app');
     expect(safeRedirect('//evil.example')).toBe('/app');
     expect(safeRedirect('https://evil.example/app')).toBe('/app');

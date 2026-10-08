@@ -69,8 +69,8 @@ describe('camera helpers', () => {
 describe('borrowing context', () => {
   it('stores, expires and validates the ongoing action', () => {
     expect(getBorrowingContext()).toBeUndefined();
-    setBorrowingContext('/app/emprunts/nouveau');
-    expect(getBorrowingContext()).toBe('/app/emprunts/nouveau');
+    setBorrowingContext('/app/borrowing/new');
+    expect(getBorrowingContext()).toBe('/app/borrowing/new');
     expect(getBorrowingContext(Date.now() + 3 * 3600_000)).toBeUndefined();
     setBorrowingContext('https://evil.example');
     expect(getBorrowingContext()).toBeUndefined();
@@ -78,7 +78,7 @@ describe('borrowing context', () => {
     expect(getBorrowingContext()).toBeUndefined();
     sessionStorage.setItem('atl-borrowing-context', '{"path":1}');
     expect(getBorrowingContext()).toBeUndefined();
-    setBorrowingContext('/app/emprunts/01J');
+    setBorrowingContext('/app/borrowing/01J');
     clearBorrowingContext();
     expect(getBorrowingContext()).toBeUndefined();
   });
@@ -90,7 +90,7 @@ describe('borrowing context', () => {
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
       throw new Error('denied');
     });
-    expect(() => setBorrowingContext('/app/emprunts/nouveau')).not.toThrow();
+    expect(() => setBorrowingContext('/app/borrowing/new')).not.toThrow();
     expect(() => clearBorrowingContext()).not.toThrow();
   });
 });

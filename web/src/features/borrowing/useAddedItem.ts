@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * Handles once an item ID handed back by the QR route (`?ajout=<id>`), then calls `onAdded`
+ * Handles once an item ID handed back by the QR route (`?add=<id>`), then calls `onAdded`
  * (which clears the URL parameter).
  */
 export function useAddedItem(

@@ -138,7 +138,7 @@ describe('RoleDetailPage', () => {
     await user.type(screen.getByLabelText(/Pour confirmer/), 'Coordinateur');
     await user.click(confirm);
     await vi.waitFor(() =>
-      expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/administration/roles' }),
+      expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/admin/roles' }),
     );
     expect(api.find('DELETE /v1/authz/roles/r1')).toHaveLength(1);
   });

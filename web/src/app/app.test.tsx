@@ -45,7 +45,13 @@ describe('SearchBar', () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         items: [
-          { type: 'project', id: 'p1', title: 'Robot', subtitle: 'Projet', url: '/app/projets/p1' },
+          {
+            type: 'project',
+            id: 'p1',
+            title: 'Robot',
+            subtitle: 'Projet',
+            url: '/app/projects/p1',
+          },
         ],
       }),
     );
@@ -61,7 +67,7 @@ describe('SearchBar', () => {
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     expect(input).toHaveAttribute('aria-activedescendant', expect.stringContaining('-0'));
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(routerMock.navigate).toHaveBeenCalledWith({ href: '/app/projets/p1' });
+    expect(routerMock.navigate).toHaveBeenCalledWith({ href: '/app/projects/p1' });
   });
 
   it('handles errors and empty results gracefully', async () => {

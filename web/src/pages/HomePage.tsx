@@ -31,7 +31,7 @@ export function HomePage({ today, days, events, error }: HomePageProps) {
             <a className="button button-primary" href="#poles">
               {t('home.heroCta')}
             </a>
-            <Link className="button" to="/evenements">
+            <Link className="button" to="/events">
               {t('home.heroEvents')}
             </Link>
           </p>
@@ -70,7 +70,7 @@ export function HomePage({ today, days, events, error }: HomePageProps) {
           />
         )}
         <p className={styles.more}>
-          <Link to="/evenements">
+          <Link to="/events">
             {t('home.seeMoreEvents')} <span aria-hidden="true">→</span>
           </Link>
         </p>

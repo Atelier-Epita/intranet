@@ -35,7 +35,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
   return (
     <section aria-labelledby="invoice-title">
       <p>
-        <Link to="/app/finances/factures">{t('finance.backToList')}</Link>
+        <Link to="/app/finance/invoices">{t('finance.backToList')}</Link>
       </p>
       <QueryState query={query} lines={8}>
         {(inv) => <InvoiceView key={inv.version} invoice={inv} />}
@@ -59,7 +59,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
       {credit && invoice.credited_invoice_id && (
         <p>
           <Link
-            to="/app/finances/factures/$invoiceId"
+            to="/app/finance/invoices/$invoiceId"
             params={{ invoiceId: invoice.credited_invoice_id }}
           >
             {t('finance.invoices.creditOf', {
@@ -70,7 +70,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
       )}
       {invoice.quote_id && (
         <p>
-          <Link to="/app/finances/devis/$quoteId" params={{ quoteId: invoice.quote_id }}>
+          <Link to="/app/finance/quotes/$quoteId" params={{ quoteId: invoice.quote_id }}>
             {t('finance.invoices.fromQuote')}
           </Link>
         </p>
@@ -104,7 +104,7 @@ function DraftInvoice({ invoice }: { invoice: Invoice }) {
     mutationFn: () => deleteInvoice(invoice.id),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: financeKeys.list('invoices') });
-      await navigate({ to: '/app/finances/factures' });
+      await navigate({ to: '/app/finance/invoices' });
     },
   });
   const credit = invoice.kind === 'avoir';

@@ -17,7 +17,7 @@ export async function loadSession(returnTo: string): Promise<Me> {
     return await queryClient.ensureQueryData(meQuery);
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
-      throw redirect({ to: '/connexion', search: { redirect: returnTo } });
+      throw redirect({ to: '/login', search: { redirect: returnTo } });
     }
     throw err;
   }

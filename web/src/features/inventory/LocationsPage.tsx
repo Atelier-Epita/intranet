@@ -25,7 +25,7 @@ export function LocationsPage() {
     <section aria-labelledby="locations-title">
       <div className="page-header">
         <h1 id="locations-title">{t('inventory.locations.title')}</h1>
-        <Link to="/app/inventaire">{t('inventory.backToList')}</Link>
+        <Link to="/app/inventory">{t('inventory.backToList')}</Link>
       </div>
       <div className="field">
         <label htmlFor={`${id}-site`}>{t('inventory.fields.site')}</label>

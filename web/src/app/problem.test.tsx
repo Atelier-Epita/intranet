@@ -31,13 +31,13 @@ function apiError(status: number, code?: string) {
 
 describe('ProblemAlert', () => {
   it('offers a passkey step-up back to the current page', () => {
-    window.history.replaceState(null, '', '/app/membres/m1?tab=profil');
+    window.history.replaceState(null, '', '/app/members/m1?tab=profile');
     const onRetry = vi.fn();
     renderApp(<ProblemAlert error={apiError(403, 'step_up_required')} onRetry={onRetry} />);
     const link = screen.getByRole('link', { name: "Valider avec une clé d'accès" });
     expect(link).toHaveAttribute(
       'href',
-      'http://localhost:8080/v1/auth/step-up?redirect=%2Fapp%2Fmembres%2Fm1%3Ftab%3Dprofil',
+      'http://localhost:8080/v1/auth/step-up?redirect=%2Fapp%2Fmembers%2Fm1%3Ftab%3Dprofile',
     );
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
   });
@@ -154,7 +154,7 @@ describe('session, guards and navigation', () => {
     );
     expect(screen.getByRole('link', { name: 'Mon profil', hidden: true })).toHaveAttribute(
       'href',
-      '/app/profil',
+      '/app/profile',
     );
   });
 });

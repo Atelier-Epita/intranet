@@ -26,7 +26,7 @@ export function RoleDetailPage({ roleId }: { roleId: string }) {
   return (
     <section aria-labelledby="role-title">
       <p>
-        <Link to="/app/administration/roles">{t('roles.back')}</Link>
+        <Link to="/app/admin/roles">{t('roles.back')}</Link>
       </p>
       <QueryState query={query} lines={6}>
         {(role) => (
@@ -171,7 +171,7 @@ function DeleteRole({ role }: { role: Role }) {
     mutationFn: () => deleteRole(role.id),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: authzKeys.roles });
-      await navigate({ to: '/app/administration/roles' });
+      await navigate({ to: '/app/admin/roles' });
     },
   });
   if (role.system || !can(Permissions.rolesDelete)) return null;

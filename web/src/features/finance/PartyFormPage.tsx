@@ -15,7 +15,7 @@ import { type PartyValues, partyInput, partyValues } from './partyForm';
 import { financeKeys } from './queries';
 import { UserLinkPicker } from './UserLinkPicker';
 
-const PATHS = { customers: '/app/finances/clients', suppliers: '/app/finances/fournisseurs' };
+const PATHS = { customers: '/app/finance/customers', suppliers: '/app/finance/suppliers' };
 const PERMS = {
   customers: { update: Permissions.customerUpdate, delete: Permissions.customerDelete },
   suppliers: { update: Permissions.supplierUpdate, delete: Permissions.supplierDelete },

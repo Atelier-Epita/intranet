@@ -69,7 +69,7 @@ describe('ProjectDetailPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
     await userEvent.type(screen.getByRole('textbox', { name: /saisissez/ }), 'Robot danseur');
     await userEvent.click(screen.getByRole('button', { name: /Confirmer.*Supprimer/ }));
-    await waitFor(() => expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/projets' }));
+    await waitFor(() => expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/projects' }));
   });
 
   it('hides actions and tabs without capabilities', async () => {

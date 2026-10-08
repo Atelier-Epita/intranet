@@ -62,7 +62,7 @@ describe('ItemDetailPage overview', () => {
   it('shows properties, location, custody, indicative trainings, photos and label', async () => {
     const { create } = stubObjectUrls();
     mockApi(base());
-    render('apercu', [Permissions.inventoryRead]);
+    render('overview', [Permissions.inventoryRead]);
     expect(await screen.findByRole('heading', { name: 'Perceuse' })).toBeInTheDocument();
     expect(screen.getByText('Bosch')).toBeInTheDocument();
     expect(screen.getByText('Leroy · 120 € · 2 janv. 2025')).toBeInTheDocument();
@@ -100,7 +100,7 @@ describe('ItemDetailPage overview', () => {
         [`POST ${B}/items/i1/print-label`]: { item_id: 'i1', short_code: 'A', copies: 2 },
       }),
     );
-    render('apercu', [
+    render('overview', [
       Permissions.inventoryRead,
       Permissions.inventoryUpdate,
       Permissions.labelPrint,
@@ -165,7 +165,7 @@ describe('ItemDetailPage overview', () => {
         [`POST ${B}/items/i1/restore`]: problem(409, 'item_not_deleted'),
       }),
     );
-    render('apercu', [Permissions.inventoryRead, Permissions.inventoryDelete]);
+    render('overview', [Permissions.inventoryRead, Permissions.inventoryDelete]);
     await userEvent.click(await screen.findByRole('button', { name: 'Supprimer' }));
     await userEvent.click(screen.getByRole('button', { name: /Confirmer.*Supprimer$/ }));
     expect(await screen.findByText(/suppression définitive le/)).toBeInTheDocument();
@@ -174,9 +174,7 @@ describe('ItemDetailPage overview', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer définitivement' }));
     await userEvent.type(screen.getByLabelText(/Pour confirmer/), 'A-7K3QZ0MD');
     await userEvent.click(screen.getByRole('button', { name: /Confirmer.*définitivement/ }));
-    await waitFor(() =>
-      expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/inventaire' }),
-    );
+    await waitFor(() => expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/inventory' }));
     expect(api.find(`DELETE ${B}/items/i1`).at(-1)?.query.get('force')).toBe('true');
   });
 });
@@ -194,7 +192,7 @@ describe('ItemDetailPage tabs', () => {
       'true',
     );
     await userEvent.click(within(tabs).getByRole('tab', { name: 'Historique' }));
-    expect(onTab).toHaveBeenCalledWith('historique');
+    expect(onTab).toHaveBeenCalledWith('history');
   });
 
   it('lists stock movements and records one', async () => {
@@ -258,7 +256,7 @@ describe('ItemDetailPage tabs', () => {
         },
       ]),
     });
-    render('historique', [Permissions.inventoryRead]);
+    render('history', [Permissions.inventoryRead]);
     expect(await screen.findByText('Déplacement')).toBeInTheDocument();
     expect(screen.getByText(/to : l2 · list : a, b/)).toBeInTheDocument();
   });

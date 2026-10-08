@@ -64,7 +64,7 @@ export function PurchaseDetailPage({ id }: { id: string }) {
   return (
     <section aria-labelledby="purchase-title">
       <p>
-        <Link to="/app/finances/achats">{t('finance.backToList')}</Link>
+        <Link to="/app/finance/purchases">{t('finance.backToList')}</Link>
       </p>
       <QueryState query={query} lines={8}>
         {(p) => <PurchaseView key={p.version} purchase={p} />}

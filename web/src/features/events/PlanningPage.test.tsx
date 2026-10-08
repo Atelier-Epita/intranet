@@ -62,7 +62,7 @@ describe('PlanningPage', () => {
     expect(onSearch).toHaveBeenLastCalledWith({
       from: '2026-10-08',
       site: 'paris',
-      view: 'semaine',
+      view: 'week',
     });
   });
 
@@ -71,7 +71,7 @@ describe('PlanningPage', () => {
     const onSearch = vi.fn();
     renderApp(
       <PlanningPage
-        search={{ view: 'semaine', from: '2026-10-08', mine: true }}
+        search={{ view: 'week', from: '2026-10-08', mine: true }}
         onSearch={onSearch}
       />,
       { permissions: [Permissions.eventsRead] },

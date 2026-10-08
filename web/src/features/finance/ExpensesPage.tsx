@@ -43,7 +43,7 @@ export function ExpensesPage() {
       <div className="page-header">
         <h2 id="expenses-title">{t('finance.sections.expenses')}</h2>
         {can(Permissions.expenseSubmit) && (
-          <Link to="/app/finances/notes-de-frais/nouvelle" className="button button-primary">
+          <Link to="/app/finance/expenses/new" className="button button-primary">
             {t('finance.expenses.new')}
           </Link>
         )}
@@ -117,7 +117,7 @@ function ExpenseTable({ expenses }: { expenses: readonly Expense[] }) {
           {expenses.map((e) => (
             <tr key={e.id}>
               <td>
-                <Link to="/app/finances/notes-de-frais/$expenseId" params={{ expenseId: e.id }}>
+                <Link to="/app/finance/expenses/$expenseId" params={{ expenseId: e.id }}>
                   {e.title}
                 </Link>
                 {e.requester_id === me.id && (

@@ -81,7 +81,7 @@ export function ItemsTable({ items, selected, onSelect }: ItemsTableProps) {
                 </td>
               )}
               <td>
-                <Link to="/app/inventaire/$itemId" params={{ itemId: item.id }}>
+                <Link to="/app/inventory/$itemId" params={{ itemId: item.id }}>
                   {item.name}
                 </Link>{' '}
                 {item.deleted_at && (

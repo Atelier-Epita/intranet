@@ -65,7 +65,7 @@ describe('PartyFormPage', () => {
     expect(await screen.findByText('Lié à Grace Hopper')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() =>
-      expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/finances/clients' }),
+      expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/finance/customers' }),
     );
     expect(api.find('POST /v1/finance/customers')[0]?.body).toMatchObject({
       name: 'EPITA',

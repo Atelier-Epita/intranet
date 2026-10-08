@@ -3,7 +3,7 @@ const MAX_AGE_MS = 2 * 60 * 60 * 1000;
 
 /** Ongoing borrowing action a scanned label should return to (create flow, draft or return). */
 export interface BorrowingContext {
-  /** Intranet path of the action, e.g. `/app/emprunts/nouveau`. */
+  /** Intranet path of the action, e.g. `/app/borrowing/new`. */
   path: string;
   at: number;
 }
@@ -33,7 +33,7 @@ export function getBorrowingContext(now = Date.now()): string | undefined {
     if (!raw) return undefined;
     const ctx = JSON.parse(raw) as Partial<BorrowingContext>;
     if (typeof ctx.path !== 'string' || typeof ctx.at !== 'number') return undefined;
-    if (now - ctx.at > MAX_AGE_MS || !/^\/app\/emprunts\/[A-Za-z0-9-]+$/.test(ctx.path)) {
+    if (now - ctx.at > MAX_AGE_MS || !/^\/app\/borrowing\/[A-Za-z0-9-]+$/.test(ctx.path)) {
       return undefined;
     }
     return ctx.path;

@@ -90,9 +90,7 @@ describe('EventDetailPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /Delete/ }));
     await waitFor(() => expect(api.find(`DELETE ${E}`)).toHaveLength(1));
     expect(api.find(`DELETE ${E}`)[0]?.query.get('version')).toBe('2');
-    await waitFor(() =>
-      expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/evenements' }),
-    );
+    await waitFor(() => expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/events' }));
   });
 
   it('shows busy events redacted, without actions', async () => {

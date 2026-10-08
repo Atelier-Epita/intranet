@@ -12,73 +12,73 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as PublicRouteImport } from './routes/_public'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as PublicIndexRouteImport } from './routes/_public/index'
-import { Route as PublicConfidentialiteRouteImport } from './routes/_public/confidentialite'
-import { Route as PublicConnexionRouteImport } from './routes/_public/connexion'
-import { Route as PublicEvenementsRouteImport } from './routes/_public/evenements'
-import { Route as PublicMentionsLegalesRouteImport } from './routes/_public/mentions-legales'
+import { Route as PublicEventsRouteImport } from './routes/_public/events'
+import { Route as PublicLegalNoticeRouteImport } from './routes/_public/legal-notice'
+import { Route as PublicLoginRouteImport } from './routes/_public/login'
+import { Route as PublicPrivacyRouteImport } from './routes/_public/privacy'
 import { Route as AppIndexRouteImport } from './routes/app/index'
-import { Route as AppAdministrationRouteImport } from './routes/app/administration'
-import { Route as AppFinancesRouteImport } from './routes/app/finances'
-import { Route as AppMachinesRouteImport } from './routes/app/machines'
-import { Route as AppProfilRouteImport } from './routes/app/profil'
+import { Route as AppAdminRouteImport } from './routes/app/admin'
+import { Route as AppDevicesRouteImport } from './routes/app/devices'
+import { Route as AppFinanceRouteImport } from './routes/app/finance'
+import { Route as AppProfileRouteImport } from './routes/app/profile'
 import { Route as QCodeRouteImport } from './routes/q.$code'
-import { Route as AppAdministrationIndexRouteImport } from './routes/app/administration/index'
-import { Route as AppAdministrationAffectationsRouteImport } from './routes/app/administration/affectations'
-import { Route as AppAdministrationClesApiRouteImport } from './routes/app/administration/cles-api'
-import { Route as AppAdministrationFormationsRouteImport } from './routes/app/administration/formations'
-import { Route as AppAdministrationJournalRouteImport } from './routes/app/administration/journal'
-import { Route as AppAdministrationOrganisationRouteImport } from './routes/app/administration/organisation'
-import { Route as AppAdministrationStatutsRouteImport } from './routes/app/administration/statuts'
-import { Route as AppEmpruntsIndexRouteImport } from './routes/app/emprunts/index'
-import { Route as AppEmpruntsSheetIdRouteImport } from './routes/app/emprunts/$sheetId'
-import { Route as AppEmpruntsNouveauRouteImport } from './routes/app/emprunts/nouveau'
-import { Route as AppEvenementsIndexRouteImport } from './routes/app/evenements/index'
-import { Route as AppEvenementsEventIdRouteImport } from './routes/app/evenements/$eventId'
-import { Route as AppEvenementsNouveauRouteImport } from './routes/app/evenements/nouveau'
-import { Route as AppFinancesIndexRouteImport } from './routes/app/finances/index'
-import { Route as AppFinancesBudgetsRouteImport } from './routes/app/finances/budgets'
-import { Route as AppFinancesComptabiliteRouteImport } from './routes/app/finances/comptabilite'
-import { Route as AppFinancesPaiementsRouteImport } from './routes/app/finances/paiements'
-import { Route as AppFinancesParametresRouteImport } from './routes/app/finances/parametres'
-import { Route as AppInventaireIndexRouteImport } from './routes/app/inventaire/index'
-import { Route as AppInventaireItemIdRouteImport } from './routes/app/inventaire/$itemId'
-import { Route as AppInventaireLieuxRouteImport } from './routes/app/inventaire/lieux'
-import { Route as AppInventaireNouveauRouteImport } from './routes/app/inventaire/nouveau'
-import { Route as AppMembresIndexRouteImport } from './routes/app/membres/index'
-import { Route as AppMembresMemberIdRouteImport } from './routes/app/membres/$memberId'
-import { Route as AppMembresNouveauRouteImport } from './routes/app/membres/nouveau'
-import { Route as AppProjetsIndexRouteImport } from './routes/app/projets/index'
-import { Route as AppProjetsProjectIdRouteImport } from './routes/app/projets/$projectId'
-import { Route as AppProjetsNouveauRouteImport } from './routes/app/projets/nouveau'
+import { Route as AppAdminIndexRouteImport } from './routes/app/admin/index'
+import { Route as AppAdminApiKeysRouteImport } from './routes/app/admin/api-keys'
+import { Route as AppAdminAssignmentsRouteImport } from './routes/app/admin/assignments'
+import { Route as AppAdminAuditLogRouteImport } from './routes/app/admin/audit-log'
+import { Route as AppAdminOrganizationRouteImport } from './routes/app/admin/organization'
+import { Route as AppAdminStatusesRouteImport } from './routes/app/admin/statuses'
+import { Route as AppAdminTrainingsRouteImport } from './routes/app/admin/trainings'
+import { Route as AppBorrowingIndexRouteImport } from './routes/app/borrowing/index'
+import { Route as AppBorrowingSheetIdRouteImport } from './routes/app/borrowing/$sheetId'
+import { Route as AppBorrowingNewRouteImport } from './routes/app/borrowing/new'
+import { Route as AppEventsIndexRouteImport } from './routes/app/events/index'
+import { Route as AppEventsEventIdRouteImport } from './routes/app/events/$eventId'
+import { Route as AppEventsNewRouteImport } from './routes/app/events/new'
+import { Route as AppFinanceIndexRouteImport } from './routes/app/finance/index'
+import { Route as AppFinanceAccountingRouteImport } from './routes/app/finance/accounting'
+import { Route as AppFinanceBudgetsRouteImport } from './routes/app/finance/budgets'
+import { Route as AppFinancePaymentsRouteImport } from './routes/app/finance/payments'
+import { Route as AppFinanceSettingsRouteImport } from './routes/app/finance/settings'
+import { Route as AppInventoryIndexRouteImport } from './routes/app/inventory/index'
+import { Route as AppInventoryItemIdRouteImport } from './routes/app/inventory/$itemId'
+import { Route as AppInventoryLocationsRouteImport } from './routes/app/inventory/locations'
+import { Route as AppInventoryNewRouteImport } from './routes/app/inventory/new'
+import { Route as AppMembersIndexRouteImport } from './routes/app/members/index'
+import { Route as AppMembersMemberIdRouteImport } from './routes/app/members/$memberId'
+import { Route as AppMembersNewRouteImport } from './routes/app/members/new'
+import { Route as AppProjectsIndexRouteImport } from './routes/app/projects/index'
+import { Route as AppProjectsProjectIdRouteImport } from './routes/app/projects/$projectId'
+import { Route as AppProjectsNewRouteImport } from './routes/app/projects/new'
 import { Route as AppQCodeRouteImport } from './routes/app/q.$code'
 import { Route as FinanceBankCallbackRouteImport } from './routes/finance/bank/callback'
-import { Route as AppAdministrationRolesIndexRouteImport } from './routes/app/administration/roles/index'
-import { Route as AppAdministrationRolesRoleIdRouteImport } from './routes/app/administration/roles/$roleId'
-import { Route as AppEmpruntsPersonnesIndexRouteImport } from './routes/app/emprunts/personnes/index'
-import { Route as AppEmpruntsPersonnesPersonIdRouteImport } from './routes/app/emprunts/personnes/$personId'
-import { Route as AppEvenementsEventIdModifierRouteImport } from './routes/app/evenements/$eventId_.modifier'
-import { Route as AppFinancesAchatsIndexRouteImport } from './routes/app/finances/achats/index'
-import { Route as AppFinancesAchatsPurchaseIdRouteImport } from './routes/app/finances/achats/$purchaseId'
-import { Route as AppFinancesAchatsNouveauRouteImport } from './routes/app/finances/achats/nouveau'
-import { Route as AppFinancesBanqueIndexRouteImport } from './routes/app/finances/banque/index'
-import { Route as AppFinancesBanqueRetourRouteImport } from './routes/app/finances/banque/retour'
-import { Route as AppFinancesClientsIndexRouteImport } from './routes/app/finances/clients/index'
-import { Route as AppFinancesClientsPartyIdRouteImport } from './routes/app/finances/clients/$partyId'
-import { Route as AppFinancesClientsNouveauRouteImport } from './routes/app/finances/clients/nouveau'
-import { Route as AppFinancesDevisIndexRouteImport } from './routes/app/finances/devis/index'
-import { Route as AppFinancesDevisQuoteIdRouteImport } from './routes/app/finances/devis/$quoteId'
-import { Route as AppFinancesDevisNouveauRouteImport } from './routes/app/finances/devis/nouveau'
-import { Route as AppFinancesFacturesIndexRouteImport } from './routes/app/finances/factures/index'
-import { Route as AppFinancesFacturesInvoiceIdRouteImport } from './routes/app/finances/factures/$invoiceId'
-import { Route as AppFinancesFacturesNouvelleRouteImport } from './routes/app/finances/factures/nouvelle'
-import { Route as AppFinancesFournisseursIndexRouteImport } from './routes/app/finances/fournisseurs/index'
-import { Route as AppFinancesFournisseursPartyIdRouteImport } from './routes/app/finances/fournisseurs/$partyId'
-import { Route as AppFinancesFournisseursNouveauRouteImport } from './routes/app/finances/fournisseurs/nouveau'
-import { Route as AppFinancesNotesDeFraisIndexRouteImport } from './routes/app/finances/notes-de-frais/index'
-import { Route as AppFinancesNotesDeFraisExpenseIdRouteImport } from './routes/app/finances/notes-de-frais/$expenseId'
-import { Route as AppFinancesNotesDeFraisNouvelleRouteImport } from './routes/app/finances/notes-de-frais/nouvelle'
-import { Route as AppInventaireItemIdModifierRouteImport } from './routes/app/inventaire/$itemId_.modifier'
-import { Route as AppProjetsProjectIdModifierRouteImport } from './routes/app/projets/$projectId_.modifier'
+import { Route as AppAdminRolesIndexRouteImport } from './routes/app/admin/roles/index'
+import { Route as AppAdminRolesRoleIdRouteImport } from './routes/app/admin/roles/$roleId'
+import { Route as AppBorrowingPeopleIndexRouteImport } from './routes/app/borrowing/people/index'
+import { Route as AppBorrowingPeoplePersonIdRouteImport } from './routes/app/borrowing/people/$personId'
+import { Route as AppEventsEventIdEditRouteImport } from './routes/app/events/$eventId_.edit'
+import { Route as AppFinanceBankIndexRouteImport } from './routes/app/finance/bank/index'
+import { Route as AppFinanceBankCallbackRouteImport } from './routes/app/finance/bank/callback'
+import { Route as AppFinanceCustomersIndexRouteImport } from './routes/app/finance/customers/index'
+import { Route as AppFinanceCustomersPartyIdRouteImport } from './routes/app/finance/customers/$partyId'
+import { Route as AppFinanceCustomersNewRouteImport } from './routes/app/finance/customers/new'
+import { Route as AppFinanceExpensesIndexRouteImport } from './routes/app/finance/expenses/index'
+import { Route as AppFinanceExpensesExpenseIdRouteImport } from './routes/app/finance/expenses/$expenseId'
+import { Route as AppFinanceExpensesNewRouteImport } from './routes/app/finance/expenses/new'
+import { Route as AppFinanceInvoicesIndexRouteImport } from './routes/app/finance/invoices/index'
+import { Route as AppFinanceInvoicesInvoiceIdRouteImport } from './routes/app/finance/invoices/$invoiceId'
+import { Route as AppFinanceInvoicesNewRouteImport } from './routes/app/finance/invoices/new'
+import { Route as AppFinancePurchasesIndexRouteImport } from './routes/app/finance/purchases/index'
+import { Route as AppFinancePurchasesPurchaseIdRouteImport } from './routes/app/finance/purchases/$purchaseId'
+import { Route as AppFinancePurchasesNewRouteImport } from './routes/app/finance/purchases/new'
+import { Route as AppFinanceQuotesIndexRouteImport } from './routes/app/finance/quotes/index'
+import { Route as AppFinanceQuotesQuoteIdRouteImport } from './routes/app/finance/quotes/$quoteId'
+import { Route as AppFinanceQuotesNewRouteImport } from './routes/app/finance/quotes/new'
+import { Route as AppFinanceSuppliersIndexRouteImport } from './routes/app/finance/suppliers/index'
+import { Route as AppFinanceSuppliersPartyIdRouteImport } from './routes/app/finance/suppliers/$partyId'
+import { Route as AppFinanceSuppliersNewRouteImport } from './routes/app/finance/suppliers/new'
+import { Route as AppInventoryItemIdEditRouteImport } from './routes/app/inventory/$itemId_.edit'
+import { Route as AppProjectsProjectIdEditRouteImport } from './routes/app/projects/$projectId_.edit'
 
 const PublicRoute = PublicRouteImport.update({
   id: '/_public',
@@ -94,24 +94,24 @@ const PublicIndexRoute = PublicIndexRouteImport.update({
   path: '/',
   getParentRoute: () => PublicRoute,
 } as any)
-const PublicConfidentialiteRoute = PublicConfidentialiteRouteImport.update({
-  id: '/confidentialite',
-  path: '/confidentialite',
+const PublicEventsRoute = PublicEventsRouteImport.update({
+  id: '/events',
+  path: '/events',
   getParentRoute: () => PublicRoute,
 } as any)
-const PublicConnexionRoute = PublicConnexionRouteImport.update({
-  id: '/connexion',
-  path: '/connexion',
+const PublicLegalNoticeRoute = PublicLegalNoticeRouteImport.update({
+  id: '/legal-notice',
+  path: '/legal-notice',
   getParentRoute: () => PublicRoute,
 } as any)
-const PublicEvenementsRoute = PublicEvenementsRouteImport.update({
-  id: '/evenements',
-  path: '/evenements',
+const PublicLoginRoute = PublicLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => PublicRoute,
 } as any)
-const PublicMentionsLegalesRoute = PublicMentionsLegalesRouteImport.update({
-  id: '/mentions-legales',
-  path: '/mentions-legales',
+const PublicPrivacyRoute = PublicPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => PublicRoute,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -119,24 +119,24 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppAdministrationRoute = AppAdministrationRouteImport.update({
-  id: '/administration',
-  path: '/administration',
+const AppAdminRoute = AppAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => AppRoute,
 } as any)
-const AppFinancesRoute = AppFinancesRouteImport.update({
-  id: '/finances',
-  path: '/finances',
+const AppDevicesRoute = AppDevicesRouteImport.update({
+  id: '/devices',
+  path: '/devices',
   getParentRoute: () => AppRoute,
 } as any)
-const AppMachinesRoute = AppMachinesRouteImport.update({
-  id: '/machines',
-  path: '/machines',
+const AppFinanceRoute = AppFinanceRouteImport.update({
+  id: '/finance',
+  path: '/finance',
   getParentRoute: () => AppRoute,
 } as any)
-const AppProfilRoute = AppProfilRouteImport.update({
-  id: '/profil',
-  path: '/profil',
+const AppProfileRoute = AppProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
   getParentRoute: () => AppRoute,
 } as any)
 const QCodeRoute = QCodeRouteImport.update({
@@ -144,150 +144,144 @@ const QCodeRoute = QCodeRouteImport.update({
   path: '/q/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppAdministrationIndexRoute = AppAdministrationIndexRouteImport.update({
+const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => AppAdministrationRoute,
+  getParentRoute: () => AppAdminRoute,
 } as any)
-const AppAdministrationAffectationsRoute =
-  AppAdministrationAffectationsRouteImport.update({
-    id: '/affectations',
-    path: '/affectations',
-    getParentRoute: () => AppAdministrationRoute,
-  } as any)
-const AppAdministrationClesApiRoute =
-  AppAdministrationClesApiRouteImport.update({
-    id: '/cles-api',
-    path: '/cles-api',
-    getParentRoute: () => AppAdministrationRoute,
-  } as any)
-const AppAdministrationFormationsRoute =
-  AppAdministrationFormationsRouteImport.update({
-    id: '/formations',
-    path: '/formations',
-    getParentRoute: () => AppAdministrationRoute,
-  } as any)
-const AppAdministrationJournalRoute =
-  AppAdministrationJournalRouteImport.update({
-    id: '/journal',
-    path: '/journal',
-    getParentRoute: () => AppAdministrationRoute,
-  } as any)
-const AppAdministrationOrganisationRoute =
-  AppAdministrationOrganisationRouteImport.update({
-    id: '/organisation',
-    path: '/organisation',
-    getParentRoute: () => AppAdministrationRoute,
-  } as any)
-const AppAdministrationStatutsRoute =
-  AppAdministrationStatutsRouteImport.update({
-    id: '/statuts',
-    path: '/statuts',
-    getParentRoute: () => AppAdministrationRoute,
-  } as any)
-const AppEmpruntsIndexRoute = AppEmpruntsIndexRouteImport.update({
-  id: '/emprunts/',
-  path: '/emprunts/',
+const AppAdminApiKeysRoute = AppAdminApiKeysRouteImport.update({
+  id: '/api-keys',
+  path: '/api-keys',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminAssignmentsRoute = AppAdminAssignmentsRouteImport.update({
+  id: '/assignments',
+  path: '/assignments',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminAuditLogRoute = AppAdminAuditLogRouteImport.update({
+  id: '/audit-log',
+  path: '/audit-log',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminOrganizationRoute = AppAdminOrganizationRouteImport.update({
+  id: '/organization',
+  path: '/organization',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminStatusesRoute = AppAdminStatusesRouteImport.update({
+  id: '/statuses',
+  path: '/statuses',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminTrainingsRoute = AppAdminTrainingsRouteImport.update({
+  id: '/trainings',
+  path: '/trainings',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppBorrowingIndexRoute = AppBorrowingIndexRouteImport.update({
+  id: '/borrowing/',
+  path: '/borrowing/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppEmpruntsSheetIdRoute = AppEmpruntsSheetIdRouteImport.update({
-  id: '/emprunts/$sheetId',
-  path: '/emprunts/$sheetId',
+const AppBorrowingSheetIdRoute = AppBorrowingSheetIdRouteImport.update({
+  id: '/borrowing/$sheetId',
+  path: '/borrowing/$sheetId',
   getParentRoute: () => AppRoute,
 } as any)
-const AppEmpruntsNouveauRoute = AppEmpruntsNouveauRouteImport.update({
-  id: '/emprunts/nouveau',
-  path: '/emprunts/nouveau',
+const AppBorrowingNewRoute = AppBorrowingNewRouteImport.update({
+  id: '/borrowing/new',
+  path: '/borrowing/new',
   getParentRoute: () => AppRoute,
 } as any)
-const AppEvenementsIndexRoute = AppEvenementsIndexRouteImport.update({
-  id: '/evenements/',
-  path: '/evenements/',
+const AppEventsIndexRoute = AppEventsIndexRouteImport.update({
+  id: '/events/',
+  path: '/events/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppEvenementsEventIdRoute = AppEvenementsEventIdRouteImport.update({
-  id: '/evenements/$eventId',
-  path: '/evenements/$eventId',
+const AppEventsEventIdRoute = AppEventsEventIdRouteImport.update({
+  id: '/events/$eventId',
+  path: '/events/$eventId',
   getParentRoute: () => AppRoute,
 } as any)
-const AppEvenementsNouveauRoute = AppEvenementsNouveauRouteImport.update({
-  id: '/evenements/nouveau',
-  path: '/evenements/nouveau',
+const AppEventsNewRoute = AppEventsNewRouteImport.update({
+  id: '/events/new',
+  path: '/events/new',
   getParentRoute: () => AppRoute,
 } as any)
-const AppFinancesIndexRoute = AppFinancesIndexRouteImport.update({
+const AppFinanceIndexRoute = AppFinanceIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => AppFinancesRoute,
+  getParentRoute: () => AppFinanceRoute,
 } as any)
-const AppFinancesBudgetsRoute = AppFinancesBudgetsRouteImport.update({
+const AppFinanceAccountingRoute = AppFinanceAccountingRouteImport.update({
+  id: '/accounting',
+  path: '/accounting',
+  getParentRoute: () => AppFinanceRoute,
+} as any)
+const AppFinanceBudgetsRoute = AppFinanceBudgetsRouteImport.update({
   id: '/budgets',
   path: '/budgets',
-  getParentRoute: () => AppFinancesRoute,
+  getParentRoute: () => AppFinanceRoute,
 } as any)
-const AppFinancesComptabiliteRoute = AppFinancesComptabiliteRouteImport.update({
-  id: '/comptabilite',
-  path: '/comptabilite',
-  getParentRoute: () => AppFinancesRoute,
+const AppFinancePaymentsRoute = AppFinancePaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
+  getParentRoute: () => AppFinanceRoute,
 } as any)
-const AppFinancesPaiementsRoute = AppFinancesPaiementsRouteImport.update({
-  id: '/paiements',
-  path: '/paiements',
-  getParentRoute: () => AppFinancesRoute,
+const AppFinanceSettingsRoute = AppFinanceSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppFinanceRoute,
 } as any)
-const AppFinancesParametresRoute = AppFinancesParametresRouteImport.update({
-  id: '/parametres',
-  path: '/parametres',
-  getParentRoute: () => AppFinancesRoute,
-} as any)
-const AppInventaireIndexRoute = AppInventaireIndexRouteImport.update({
-  id: '/inventaire/',
-  path: '/inventaire/',
+const AppInventoryIndexRoute = AppInventoryIndexRouteImport.update({
+  id: '/inventory/',
+  path: '/inventory/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppInventaireItemIdRoute = AppInventaireItemIdRouteImport.update({
-  id: '/inventaire/$itemId',
-  path: '/inventaire/$itemId',
+const AppInventoryItemIdRoute = AppInventoryItemIdRouteImport.update({
+  id: '/inventory/$itemId',
+  path: '/inventory/$itemId',
   getParentRoute: () => AppRoute,
 } as any)
-const AppInventaireLieuxRoute = AppInventaireLieuxRouteImport.update({
-  id: '/inventaire/lieux',
-  path: '/inventaire/lieux',
+const AppInventoryLocationsRoute = AppInventoryLocationsRouteImport.update({
+  id: '/inventory/locations',
+  path: '/inventory/locations',
   getParentRoute: () => AppRoute,
 } as any)
-const AppInventaireNouveauRoute = AppInventaireNouveauRouteImport.update({
-  id: '/inventaire/nouveau',
-  path: '/inventaire/nouveau',
+const AppInventoryNewRoute = AppInventoryNewRouteImport.update({
+  id: '/inventory/new',
+  path: '/inventory/new',
   getParentRoute: () => AppRoute,
 } as any)
-const AppMembresIndexRoute = AppMembresIndexRouteImport.update({
-  id: '/membres/',
-  path: '/membres/',
+const AppMembersIndexRoute = AppMembersIndexRouteImport.update({
+  id: '/members/',
+  path: '/members/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppMembresMemberIdRoute = AppMembresMemberIdRouteImport.update({
-  id: '/membres/$memberId',
-  path: '/membres/$memberId',
+const AppMembersMemberIdRoute = AppMembersMemberIdRouteImport.update({
+  id: '/members/$memberId',
+  path: '/members/$memberId',
   getParentRoute: () => AppRoute,
 } as any)
-const AppMembresNouveauRoute = AppMembresNouveauRouteImport.update({
-  id: '/membres/nouveau',
-  path: '/membres/nouveau',
+const AppMembersNewRoute = AppMembersNewRouteImport.update({
+  id: '/members/new',
+  path: '/members/new',
   getParentRoute: () => AppRoute,
 } as any)
-const AppProjetsIndexRoute = AppProjetsIndexRouteImport.update({
-  id: '/projets/',
-  path: '/projets/',
+const AppProjectsIndexRoute = AppProjectsIndexRouteImport.update({
+  id: '/projects/',
+  path: '/projects/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppProjetsProjectIdRoute = AppProjetsProjectIdRouteImport.update({
-  id: '/projets/$projectId',
-  path: '/projets/$projectId',
+const AppProjectsProjectIdRoute = AppProjectsProjectIdRouteImport.update({
+  id: '/projects/$projectId',
+  path: '/projects/$projectId',
   getParentRoute: () => AppRoute,
 } as any)
-const AppProjetsNouveauRoute = AppProjetsNouveauRouteImport.update({
-  id: '/projets/nouveau',
-  path: '/projets/nouveau',
+const AppProjectsNewRoute = AppProjectsNewRouteImport.update({
+  id: '/projects/new',
+  path: '/projects/new',
   getParentRoute: () => AppRoute,
 } as any)
 const AppQCodeRoute = AppQCodeRouteImport.update({
@@ -300,586 +294,576 @@ const FinanceBankCallbackRoute = FinanceBankCallbackRouteImport.update({
   path: '/finance/bank/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppAdministrationRolesIndexRoute =
-  AppAdministrationRolesIndexRouteImport.update({
-    id: '/roles/',
-    path: '/roles/',
-    getParentRoute: () => AppAdministrationRoute,
-  } as any)
-const AppAdministrationRolesRoleIdRoute =
-  AppAdministrationRolesRoleIdRouteImport.update({
-    id: '/roles/$roleId',
-    path: '/roles/$roleId',
-    getParentRoute: () => AppAdministrationRoute,
-  } as any)
-const AppEmpruntsPersonnesIndexRoute =
-  AppEmpruntsPersonnesIndexRouteImport.update({
-    id: '/emprunts/personnes/',
-    path: '/emprunts/personnes/',
+const AppAdminRolesIndexRoute = AppAdminRolesIndexRouteImport.update({
+  id: '/roles/',
+  path: '/roles/',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminRolesRoleIdRoute = AppAdminRolesRoleIdRouteImport.update({
+  id: '/roles/$roleId',
+  path: '/roles/$roleId',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppBorrowingPeopleIndexRoute = AppBorrowingPeopleIndexRouteImport.update({
+  id: '/borrowing/people/',
+  path: '/borrowing/people/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBorrowingPeoplePersonIdRoute =
+  AppBorrowingPeoplePersonIdRouteImport.update({
+    id: '/borrowing/people/$personId',
+    path: '/borrowing/people/$personId',
     getParentRoute: () => AppRoute,
   } as any)
-const AppEmpruntsPersonnesPersonIdRoute =
-  AppEmpruntsPersonnesPersonIdRouteImport.update({
-    id: '/emprunts/personnes/$personId',
-    path: '/emprunts/personnes/$personId',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppEvenementsEventIdModifierRoute =
-  AppEvenementsEventIdModifierRouteImport.update({
-    id: '/evenements/$eventId_/modifier',
-    path: '/evenements/$eventId/modifier',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppFinancesAchatsIndexRoute = AppFinancesAchatsIndexRouteImport.update({
-  id: '/achats/',
-  path: '/achats/',
-  getParentRoute: () => AppFinancesRoute,
+const AppEventsEventIdEditRoute = AppEventsEventIdEditRouteImport.update({
+  id: '/events/$eventId_/edit',
+  path: '/events/$eventId/edit',
+  getParentRoute: () => AppRoute,
 } as any)
-const AppFinancesAchatsPurchaseIdRoute =
-  AppFinancesAchatsPurchaseIdRouteImport.update({
-    id: '/achats/$purchaseId',
-    path: '/achats/$purchaseId',
-    getParentRoute: () => AppFinancesRoute,
-  } as any)
-const AppFinancesAchatsNouveauRoute =
-  AppFinancesAchatsNouveauRouteImport.update({
-    id: '/achats/nouveau',
-    path: '/achats/nouveau',
-    getParentRoute: () => AppFinancesRoute,
-  } as any)
-const AppFinancesBanqueIndexRoute = AppFinancesBanqueIndexRouteImport.update({
-  id: '/banque/',
-  path: '/banque/',
-  getParentRoute: () => AppFinancesRoute,
+const AppFinanceBankIndexRoute = AppFinanceBankIndexRouteImport.update({
+  id: '/bank/',
+  path: '/bank/',
+  getParentRoute: () => AppFinanceRoute,
 } as any)
-const AppFinancesBanqueRetourRoute = AppFinancesBanqueRetourRouteImport.update({
-  id: '/banque/retour',
-  path: '/banque/retour',
-  getParentRoute: () => AppFinancesRoute,
+const AppFinanceBankCallbackRoute = AppFinanceBankCallbackRouteImport.update({
+  id: '/bank/callback',
+  path: '/bank/callback',
+  getParentRoute: () => AppFinanceRoute,
 } as any)
-const AppFinancesClientsIndexRoute = AppFinancesClientsIndexRouteImport.update({
-  id: '/clients/',
-  path: '/clients/',
-  getParentRoute: () => AppFinancesRoute,
+const AppFinanceCustomersIndexRoute =
+  AppFinanceCustomersIndexRouteImport.update({
+    id: '/customers/',
+    path: '/customers/',
+    getParentRoute: () => AppFinanceRoute,
+  } as any)
+const AppFinanceCustomersPartyIdRoute =
+  AppFinanceCustomersPartyIdRouteImport.update({
+    id: '/customers/$partyId',
+    path: '/customers/$partyId',
+    getParentRoute: () => AppFinanceRoute,
+  } as any)
+const AppFinanceCustomersNewRoute = AppFinanceCustomersNewRouteImport.update({
+  id: '/customers/new',
+  path: '/customers/new',
+  getParentRoute: () => AppFinanceRoute,
 } as any)
-const AppFinancesClientsPartyIdRoute =
-  AppFinancesClientsPartyIdRouteImport.update({
-    id: '/clients/$partyId',
-    path: '/clients/$partyId',
-    getParentRoute: () => AppFinancesRoute,
-  } as any)
-const AppFinancesClientsNouveauRoute =
-  AppFinancesClientsNouveauRouteImport.update({
-    id: '/clients/nouveau',
-    path: '/clients/nouveau',
-    getParentRoute: () => AppFinancesRoute,
-  } as any)
-const AppFinancesDevisIndexRoute = AppFinancesDevisIndexRouteImport.update({
-  id: '/devis/',
-  path: '/devis/',
-  getParentRoute: () => AppFinancesRoute,
+const AppFinanceExpensesIndexRoute = AppFinanceExpensesIndexRouteImport.update({
+  id: '/expenses/',
+  path: '/expenses/',
+  getParentRoute: () => AppFinanceRoute,
 } as any)
-const AppFinancesDevisQuoteIdRoute = AppFinancesDevisQuoteIdRouteImport.update({
-  id: '/devis/$quoteId',
-  path: '/devis/$quoteId',
-  getParentRoute: () => AppFinancesRoute,
+const AppFinanceExpensesExpenseIdRoute =
+  AppFinanceExpensesExpenseIdRouteImport.update({
+    id: '/expenses/$expenseId',
+    path: '/expenses/$expenseId',
+    getParentRoute: () => AppFinanceRoute,
+  } as any)
+const AppFinanceExpensesNewRoute = AppFinanceExpensesNewRouteImport.update({
+  id: '/expenses/new',
+  path: '/expenses/new',
+  getParentRoute: () => AppFinanceRoute,
 } as any)
-const AppFinancesDevisNouveauRoute = AppFinancesDevisNouveauRouteImport.update({
-  id: '/devis/nouveau',
-  path: '/devis/nouveau',
-  getParentRoute: () => AppFinancesRoute,
+const AppFinanceInvoicesIndexRoute = AppFinanceInvoicesIndexRouteImport.update({
+  id: '/invoices/',
+  path: '/invoices/',
+  getParentRoute: () => AppFinanceRoute,
 } as any)
-const AppFinancesFacturesIndexRoute =
-  AppFinancesFacturesIndexRouteImport.update({
-    id: '/factures/',
-    path: '/factures/',
-    getParentRoute: () => AppFinancesRoute,
+const AppFinanceInvoicesInvoiceIdRoute =
+  AppFinanceInvoicesInvoiceIdRouteImport.update({
+    id: '/invoices/$invoiceId',
+    path: '/invoices/$invoiceId',
+    getParentRoute: () => AppFinanceRoute,
   } as any)
-const AppFinancesFacturesInvoiceIdRoute =
-  AppFinancesFacturesInvoiceIdRouteImport.update({
-    id: '/factures/$invoiceId',
-    path: '/factures/$invoiceId',
-    getParentRoute: () => AppFinancesRoute,
+const AppFinanceInvoicesNewRoute = AppFinanceInvoicesNewRouteImport.update({
+  id: '/invoices/new',
+  path: '/invoices/new',
+  getParentRoute: () => AppFinanceRoute,
+} as any)
+const AppFinancePurchasesIndexRoute =
+  AppFinancePurchasesIndexRouteImport.update({
+    id: '/purchases/',
+    path: '/purchases/',
+    getParentRoute: () => AppFinanceRoute,
   } as any)
-const AppFinancesFacturesNouvelleRoute =
-  AppFinancesFacturesNouvelleRouteImport.update({
-    id: '/factures/nouvelle',
-    path: '/factures/nouvelle',
-    getParentRoute: () => AppFinancesRoute,
+const AppFinancePurchasesPurchaseIdRoute =
+  AppFinancePurchasesPurchaseIdRouteImport.update({
+    id: '/purchases/$purchaseId',
+    path: '/purchases/$purchaseId',
+    getParentRoute: () => AppFinanceRoute,
   } as any)
-const AppFinancesFournisseursIndexRoute =
-  AppFinancesFournisseursIndexRouteImport.update({
-    id: '/fournisseurs/',
-    path: '/fournisseurs/',
-    getParentRoute: () => AppFinancesRoute,
+const AppFinancePurchasesNewRoute = AppFinancePurchasesNewRouteImport.update({
+  id: '/purchases/new',
+  path: '/purchases/new',
+  getParentRoute: () => AppFinanceRoute,
+} as any)
+const AppFinanceQuotesIndexRoute = AppFinanceQuotesIndexRouteImport.update({
+  id: '/quotes/',
+  path: '/quotes/',
+  getParentRoute: () => AppFinanceRoute,
+} as any)
+const AppFinanceQuotesQuoteIdRoute = AppFinanceQuotesQuoteIdRouteImport.update({
+  id: '/quotes/$quoteId',
+  path: '/quotes/$quoteId',
+  getParentRoute: () => AppFinanceRoute,
+} as any)
+const AppFinanceQuotesNewRoute = AppFinanceQuotesNewRouteImport.update({
+  id: '/quotes/new',
+  path: '/quotes/new',
+  getParentRoute: () => AppFinanceRoute,
+} as any)
+const AppFinanceSuppliersIndexRoute =
+  AppFinanceSuppliersIndexRouteImport.update({
+    id: '/suppliers/',
+    path: '/suppliers/',
+    getParentRoute: () => AppFinanceRoute,
   } as any)
-const AppFinancesFournisseursPartyIdRoute =
-  AppFinancesFournisseursPartyIdRouteImport.update({
-    id: '/fournisseurs/$partyId',
-    path: '/fournisseurs/$partyId',
-    getParentRoute: () => AppFinancesRoute,
+const AppFinanceSuppliersPartyIdRoute =
+  AppFinanceSuppliersPartyIdRouteImport.update({
+    id: '/suppliers/$partyId',
+    path: '/suppliers/$partyId',
+    getParentRoute: () => AppFinanceRoute,
   } as any)
-const AppFinancesFournisseursNouveauRoute =
-  AppFinancesFournisseursNouveauRouteImport.update({
-    id: '/fournisseurs/nouveau',
-    path: '/fournisseurs/nouveau',
-    getParentRoute: () => AppFinancesRoute,
-  } as any)
-const AppFinancesNotesDeFraisIndexRoute =
-  AppFinancesNotesDeFraisIndexRouteImport.update({
-    id: '/notes-de-frais/',
-    path: '/notes-de-frais/',
-    getParentRoute: () => AppFinancesRoute,
-  } as any)
-const AppFinancesNotesDeFraisExpenseIdRoute =
-  AppFinancesNotesDeFraisExpenseIdRouteImport.update({
-    id: '/notes-de-frais/$expenseId',
-    path: '/notes-de-frais/$expenseId',
-    getParentRoute: () => AppFinancesRoute,
-  } as any)
-const AppFinancesNotesDeFraisNouvelleRoute =
-  AppFinancesNotesDeFraisNouvelleRouteImport.update({
-    id: '/notes-de-frais/nouvelle',
-    path: '/notes-de-frais/nouvelle',
-    getParentRoute: () => AppFinancesRoute,
-  } as any)
-const AppInventaireItemIdModifierRoute =
-  AppInventaireItemIdModifierRouteImport.update({
-    id: '/inventaire/$itemId_/modifier',
-    path: '/inventaire/$itemId/modifier',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppProjetsProjectIdModifierRoute =
-  AppProjetsProjectIdModifierRouteImport.update({
-    id: '/projets/$projectId_/modifier',
-    path: '/projets/$projectId/modifier',
+const AppFinanceSuppliersNewRoute = AppFinanceSuppliersNewRouteImport.update({
+  id: '/suppliers/new',
+  path: '/suppliers/new',
+  getParentRoute: () => AppFinanceRoute,
+} as any)
+const AppInventoryItemIdEditRoute = AppInventoryItemIdEditRouteImport.update({
+  id: '/inventory/$itemId_/edit',
+  path: '/inventory/$itemId/edit',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProjectsProjectIdEditRoute =
+  AppProjectsProjectIdEditRouteImport.update({
+    id: '/projects/$projectId_/edit',
+    path: '/projects/$projectId/edit',
     getParentRoute: () => AppRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof PublicIndexRoute
   '/app': typeof AppRouteWithChildren
-  '/confidentialite': typeof PublicConfidentialiteRoute
-  '/connexion': typeof PublicConnexionRoute
-  '/evenements': typeof PublicEvenementsRoute
-  '/mentions-legales': typeof PublicMentionsLegalesRoute
-  '/app/administration': typeof AppAdministrationRouteWithChildren
-  '/app/finances': typeof AppFinancesRouteWithChildren
-  '/app/machines': typeof AppMachinesRoute
-  '/app/profil': typeof AppProfilRoute
+  '/events': typeof PublicEventsRoute
+  '/legal-notice': typeof PublicLegalNoticeRoute
+  '/login': typeof PublicLoginRoute
+  '/privacy': typeof PublicPrivacyRoute
+  '/app/admin': typeof AppAdminRouteWithChildren
+  '/app/devices': typeof AppDevicesRoute
+  '/app/finance': typeof AppFinanceRouteWithChildren
+  '/app/profile': typeof AppProfileRoute
   '/q/$code': typeof QCodeRoute
   '/app/': typeof AppIndexRoute
-  '/app/administration/affectations': typeof AppAdministrationAffectationsRoute
-  '/app/administration/cles-api': typeof AppAdministrationClesApiRoute
-  '/app/administration/formations': typeof AppAdministrationFormationsRoute
-  '/app/administration/journal': typeof AppAdministrationJournalRoute
-  '/app/administration/organisation': typeof AppAdministrationOrganisationRoute
-  '/app/administration/statuts': typeof AppAdministrationStatutsRoute
-  '/app/emprunts/$sheetId': typeof AppEmpruntsSheetIdRoute
-  '/app/emprunts/nouveau': typeof AppEmpruntsNouveauRoute
-  '/app/evenements/$eventId': typeof AppEvenementsEventIdRoute
-  '/app/evenements/nouveau': typeof AppEvenementsNouveauRoute
-  '/app/finances/budgets': typeof AppFinancesBudgetsRoute
-  '/app/finances/comptabilite': typeof AppFinancesComptabiliteRoute
-  '/app/finances/paiements': typeof AppFinancesPaiementsRoute
-  '/app/finances/parametres': typeof AppFinancesParametresRoute
-  '/app/inventaire/$itemId': typeof AppInventaireItemIdRoute
-  '/app/inventaire/lieux': typeof AppInventaireLieuxRoute
-  '/app/inventaire/nouveau': typeof AppInventaireNouveauRoute
-  '/app/membres/$memberId': typeof AppMembresMemberIdRoute
-  '/app/membres/nouveau': typeof AppMembresNouveauRoute
-  '/app/projets/$projectId': typeof AppProjetsProjectIdRoute
-  '/app/projets/nouveau': typeof AppProjetsNouveauRoute
+  '/app/admin/api-keys': typeof AppAdminApiKeysRoute
+  '/app/admin/assignments': typeof AppAdminAssignmentsRoute
+  '/app/admin/audit-log': typeof AppAdminAuditLogRoute
+  '/app/admin/organization': typeof AppAdminOrganizationRoute
+  '/app/admin/statuses': typeof AppAdminStatusesRoute
+  '/app/admin/trainings': typeof AppAdminTrainingsRoute
+  '/app/borrowing/$sheetId': typeof AppBorrowingSheetIdRoute
+  '/app/borrowing/new': typeof AppBorrowingNewRoute
+  '/app/events/$eventId': typeof AppEventsEventIdRoute
+  '/app/events/new': typeof AppEventsNewRoute
+  '/app/finance/accounting': typeof AppFinanceAccountingRoute
+  '/app/finance/budgets': typeof AppFinanceBudgetsRoute
+  '/app/finance/payments': typeof AppFinancePaymentsRoute
+  '/app/finance/settings': typeof AppFinanceSettingsRoute
+  '/app/inventory/$itemId': typeof AppInventoryItemIdRoute
+  '/app/inventory/locations': typeof AppInventoryLocationsRoute
+  '/app/inventory/new': typeof AppInventoryNewRoute
+  '/app/members/$memberId': typeof AppMembersMemberIdRoute
+  '/app/members/new': typeof AppMembersNewRoute
+  '/app/projects/$projectId': typeof AppProjectsProjectIdRoute
+  '/app/projects/new': typeof AppProjectsNewRoute
   '/app/q/$code': typeof AppQCodeRoute
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
-  '/app/administration/': typeof AppAdministrationIndexRoute
-  '/app/emprunts/': typeof AppEmpruntsIndexRoute
-  '/app/evenements/': typeof AppEvenementsIndexRoute
-  '/app/finances/': typeof AppFinancesIndexRoute
-  '/app/inventaire/': typeof AppInventaireIndexRoute
-  '/app/membres/': typeof AppMembresIndexRoute
-  '/app/projets/': typeof AppProjetsIndexRoute
-  '/app/administration/roles/$roleId': typeof AppAdministrationRolesRoleIdRoute
-  '/app/emprunts/personnes/$personId': typeof AppEmpruntsPersonnesPersonIdRoute
-  '/app/evenements/$eventId/modifier': typeof AppEvenementsEventIdModifierRoute
-  '/app/finances/achats/$purchaseId': typeof AppFinancesAchatsPurchaseIdRoute
-  '/app/finances/achats/nouveau': typeof AppFinancesAchatsNouveauRoute
-  '/app/finances/banque/retour': typeof AppFinancesBanqueRetourRoute
-  '/app/finances/clients/$partyId': typeof AppFinancesClientsPartyIdRoute
-  '/app/finances/clients/nouveau': typeof AppFinancesClientsNouveauRoute
-  '/app/finances/devis/$quoteId': typeof AppFinancesDevisQuoteIdRoute
-  '/app/finances/devis/nouveau': typeof AppFinancesDevisNouveauRoute
-  '/app/finances/factures/$invoiceId': typeof AppFinancesFacturesInvoiceIdRoute
-  '/app/finances/factures/nouvelle': typeof AppFinancesFacturesNouvelleRoute
-  '/app/finances/fournisseurs/$partyId': typeof AppFinancesFournisseursPartyIdRoute
-  '/app/finances/fournisseurs/nouveau': typeof AppFinancesFournisseursNouveauRoute
-  '/app/finances/notes-de-frais/$expenseId': typeof AppFinancesNotesDeFraisExpenseIdRoute
-  '/app/finances/notes-de-frais/nouvelle': typeof AppFinancesNotesDeFraisNouvelleRoute
-  '/app/inventaire/$itemId/modifier': typeof AppInventaireItemIdModifierRoute
-  '/app/projets/$projectId/modifier': typeof AppProjetsProjectIdModifierRoute
-  '/app/administration/roles/': typeof AppAdministrationRolesIndexRoute
-  '/app/emprunts/personnes/': typeof AppEmpruntsPersonnesIndexRoute
-  '/app/finances/achats/': typeof AppFinancesAchatsIndexRoute
-  '/app/finances/banque/': typeof AppFinancesBanqueIndexRoute
-  '/app/finances/clients/': typeof AppFinancesClientsIndexRoute
-  '/app/finances/devis/': typeof AppFinancesDevisIndexRoute
-  '/app/finances/factures/': typeof AppFinancesFacturesIndexRoute
-  '/app/finances/fournisseurs/': typeof AppFinancesFournisseursIndexRoute
-  '/app/finances/notes-de-frais/': typeof AppFinancesNotesDeFraisIndexRoute
+  '/app/admin/': typeof AppAdminIndexRoute
+  '/app/borrowing/': typeof AppBorrowingIndexRoute
+  '/app/events/': typeof AppEventsIndexRoute
+  '/app/finance/': typeof AppFinanceIndexRoute
+  '/app/inventory/': typeof AppInventoryIndexRoute
+  '/app/members/': typeof AppMembersIndexRoute
+  '/app/projects/': typeof AppProjectsIndexRoute
+  '/app/admin/roles/$roleId': typeof AppAdminRolesRoleIdRoute
+  '/app/borrowing/people/$personId': typeof AppBorrowingPeoplePersonIdRoute
+  '/app/events/$eventId/edit': typeof AppEventsEventIdEditRoute
+  '/app/finance/bank/callback': typeof AppFinanceBankCallbackRoute
+  '/app/finance/customers/$partyId': typeof AppFinanceCustomersPartyIdRoute
+  '/app/finance/customers/new': typeof AppFinanceCustomersNewRoute
+  '/app/finance/expenses/$expenseId': typeof AppFinanceExpensesExpenseIdRoute
+  '/app/finance/expenses/new': typeof AppFinanceExpensesNewRoute
+  '/app/finance/invoices/$invoiceId': typeof AppFinanceInvoicesInvoiceIdRoute
+  '/app/finance/invoices/new': typeof AppFinanceInvoicesNewRoute
+  '/app/finance/purchases/$purchaseId': typeof AppFinancePurchasesPurchaseIdRoute
+  '/app/finance/purchases/new': typeof AppFinancePurchasesNewRoute
+  '/app/finance/quotes/$quoteId': typeof AppFinanceQuotesQuoteIdRoute
+  '/app/finance/quotes/new': typeof AppFinanceQuotesNewRoute
+  '/app/finance/suppliers/$partyId': typeof AppFinanceSuppliersPartyIdRoute
+  '/app/finance/suppliers/new': typeof AppFinanceSuppliersNewRoute
+  '/app/inventory/$itemId/edit': typeof AppInventoryItemIdEditRoute
+  '/app/projects/$projectId/edit': typeof AppProjectsProjectIdEditRoute
+  '/app/admin/roles/': typeof AppAdminRolesIndexRoute
+  '/app/borrowing/people/': typeof AppBorrowingPeopleIndexRoute
+  '/app/finance/bank/': typeof AppFinanceBankIndexRoute
+  '/app/finance/customers/': typeof AppFinanceCustomersIndexRoute
+  '/app/finance/expenses/': typeof AppFinanceExpensesIndexRoute
+  '/app/finance/invoices/': typeof AppFinanceInvoicesIndexRoute
+  '/app/finance/purchases/': typeof AppFinancePurchasesIndexRoute
+  '/app/finance/quotes/': typeof AppFinanceQuotesIndexRoute
+  '/app/finance/suppliers/': typeof AppFinanceSuppliersIndexRoute
 }
 export interface FileRoutesByTo {
-  '/confidentialite': typeof PublicConfidentialiteRoute
-  '/connexion': typeof PublicConnexionRoute
-  '/evenements': typeof PublicEvenementsRoute
-  '/mentions-legales': typeof PublicMentionsLegalesRoute
-  '/app/machines': typeof AppMachinesRoute
-  '/app/profil': typeof AppProfilRoute
+  '/events': typeof PublicEventsRoute
+  '/legal-notice': typeof PublicLegalNoticeRoute
+  '/login': typeof PublicLoginRoute
+  '/privacy': typeof PublicPrivacyRoute
+  '/app/devices': typeof AppDevicesRoute
+  '/app/profile': typeof AppProfileRoute
   '/q/$code': typeof QCodeRoute
   '/': typeof PublicIndexRoute
   '/app': typeof AppIndexRoute
-  '/app/administration/affectations': typeof AppAdministrationAffectationsRoute
-  '/app/administration/cles-api': typeof AppAdministrationClesApiRoute
-  '/app/administration/formations': typeof AppAdministrationFormationsRoute
-  '/app/administration/journal': typeof AppAdministrationJournalRoute
-  '/app/administration/organisation': typeof AppAdministrationOrganisationRoute
-  '/app/administration/statuts': typeof AppAdministrationStatutsRoute
-  '/app/emprunts/$sheetId': typeof AppEmpruntsSheetIdRoute
-  '/app/emprunts/nouveau': typeof AppEmpruntsNouveauRoute
-  '/app/evenements/$eventId': typeof AppEvenementsEventIdRoute
-  '/app/evenements/nouveau': typeof AppEvenementsNouveauRoute
-  '/app/finances/budgets': typeof AppFinancesBudgetsRoute
-  '/app/finances/comptabilite': typeof AppFinancesComptabiliteRoute
-  '/app/finances/paiements': typeof AppFinancesPaiementsRoute
-  '/app/finances/parametres': typeof AppFinancesParametresRoute
-  '/app/inventaire/$itemId': typeof AppInventaireItemIdRoute
-  '/app/inventaire/lieux': typeof AppInventaireLieuxRoute
-  '/app/inventaire/nouveau': typeof AppInventaireNouveauRoute
-  '/app/membres/$memberId': typeof AppMembresMemberIdRoute
-  '/app/membres/nouveau': typeof AppMembresNouveauRoute
-  '/app/projets/$projectId': typeof AppProjetsProjectIdRoute
-  '/app/projets/nouveau': typeof AppProjetsNouveauRoute
+  '/app/admin/api-keys': typeof AppAdminApiKeysRoute
+  '/app/admin/assignments': typeof AppAdminAssignmentsRoute
+  '/app/admin/audit-log': typeof AppAdminAuditLogRoute
+  '/app/admin/organization': typeof AppAdminOrganizationRoute
+  '/app/admin/statuses': typeof AppAdminStatusesRoute
+  '/app/admin/trainings': typeof AppAdminTrainingsRoute
+  '/app/borrowing/$sheetId': typeof AppBorrowingSheetIdRoute
+  '/app/borrowing/new': typeof AppBorrowingNewRoute
+  '/app/events/$eventId': typeof AppEventsEventIdRoute
+  '/app/events/new': typeof AppEventsNewRoute
+  '/app/finance/accounting': typeof AppFinanceAccountingRoute
+  '/app/finance/budgets': typeof AppFinanceBudgetsRoute
+  '/app/finance/payments': typeof AppFinancePaymentsRoute
+  '/app/finance/settings': typeof AppFinanceSettingsRoute
+  '/app/inventory/$itemId': typeof AppInventoryItemIdRoute
+  '/app/inventory/locations': typeof AppInventoryLocationsRoute
+  '/app/inventory/new': typeof AppInventoryNewRoute
+  '/app/members/$memberId': typeof AppMembersMemberIdRoute
+  '/app/members/new': typeof AppMembersNewRoute
+  '/app/projects/$projectId': typeof AppProjectsProjectIdRoute
+  '/app/projects/new': typeof AppProjectsNewRoute
   '/app/q/$code': typeof AppQCodeRoute
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
-  '/app/administration': typeof AppAdministrationIndexRoute
-  '/app/emprunts': typeof AppEmpruntsIndexRoute
-  '/app/evenements': typeof AppEvenementsIndexRoute
-  '/app/finances': typeof AppFinancesIndexRoute
-  '/app/inventaire': typeof AppInventaireIndexRoute
-  '/app/membres': typeof AppMembresIndexRoute
-  '/app/projets': typeof AppProjetsIndexRoute
-  '/app/administration/roles/$roleId': typeof AppAdministrationRolesRoleIdRoute
-  '/app/emprunts/personnes/$personId': typeof AppEmpruntsPersonnesPersonIdRoute
-  '/app/evenements/$eventId/modifier': typeof AppEvenementsEventIdModifierRoute
-  '/app/finances/achats/$purchaseId': typeof AppFinancesAchatsPurchaseIdRoute
-  '/app/finances/achats/nouveau': typeof AppFinancesAchatsNouveauRoute
-  '/app/finances/banque/retour': typeof AppFinancesBanqueRetourRoute
-  '/app/finances/clients/$partyId': typeof AppFinancesClientsPartyIdRoute
-  '/app/finances/clients/nouveau': typeof AppFinancesClientsNouveauRoute
-  '/app/finances/devis/$quoteId': typeof AppFinancesDevisQuoteIdRoute
-  '/app/finances/devis/nouveau': typeof AppFinancesDevisNouveauRoute
-  '/app/finances/factures/$invoiceId': typeof AppFinancesFacturesInvoiceIdRoute
-  '/app/finances/factures/nouvelle': typeof AppFinancesFacturesNouvelleRoute
-  '/app/finances/fournisseurs/$partyId': typeof AppFinancesFournisseursPartyIdRoute
-  '/app/finances/fournisseurs/nouveau': typeof AppFinancesFournisseursNouveauRoute
-  '/app/finances/notes-de-frais/$expenseId': typeof AppFinancesNotesDeFraisExpenseIdRoute
-  '/app/finances/notes-de-frais/nouvelle': typeof AppFinancesNotesDeFraisNouvelleRoute
-  '/app/inventaire/$itemId/modifier': typeof AppInventaireItemIdModifierRoute
-  '/app/projets/$projectId/modifier': typeof AppProjetsProjectIdModifierRoute
-  '/app/administration/roles': typeof AppAdministrationRolesIndexRoute
-  '/app/emprunts/personnes': typeof AppEmpruntsPersonnesIndexRoute
-  '/app/finances/achats': typeof AppFinancesAchatsIndexRoute
-  '/app/finances/banque': typeof AppFinancesBanqueIndexRoute
-  '/app/finances/clients': typeof AppFinancesClientsIndexRoute
-  '/app/finances/devis': typeof AppFinancesDevisIndexRoute
-  '/app/finances/factures': typeof AppFinancesFacturesIndexRoute
-  '/app/finances/fournisseurs': typeof AppFinancesFournisseursIndexRoute
-  '/app/finances/notes-de-frais': typeof AppFinancesNotesDeFraisIndexRoute
+  '/app/admin': typeof AppAdminIndexRoute
+  '/app/borrowing': typeof AppBorrowingIndexRoute
+  '/app/events': typeof AppEventsIndexRoute
+  '/app/finance': typeof AppFinanceIndexRoute
+  '/app/inventory': typeof AppInventoryIndexRoute
+  '/app/members': typeof AppMembersIndexRoute
+  '/app/projects': typeof AppProjectsIndexRoute
+  '/app/admin/roles/$roleId': typeof AppAdminRolesRoleIdRoute
+  '/app/borrowing/people/$personId': typeof AppBorrowingPeoplePersonIdRoute
+  '/app/events/$eventId/edit': typeof AppEventsEventIdEditRoute
+  '/app/finance/bank/callback': typeof AppFinanceBankCallbackRoute
+  '/app/finance/customers/$partyId': typeof AppFinanceCustomersPartyIdRoute
+  '/app/finance/customers/new': typeof AppFinanceCustomersNewRoute
+  '/app/finance/expenses/$expenseId': typeof AppFinanceExpensesExpenseIdRoute
+  '/app/finance/expenses/new': typeof AppFinanceExpensesNewRoute
+  '/app/finance/invoices/$invoiceId': typeof AppFinanceInvoicesInvoiceIdRoute
+  '/app/finance/invoices/new': typeof AppFinanceInvoicesNewRoute
+  '/app/finance/purchases/$purchaseId': typeof AppFinancePurchasesPurchaseIdRoute
+  '/app/finance/purchases/new': typeof AppFinancePurchasesNewRoute
+  '/app/finance/quotes/$quoteId': typeof AppFinanceQuotesQuoteIdRoute
+  '/app/finance/quotes/new': typeof AppFinanceQuotesNewRoute
+  '/app/finance/suppliers/$partyId': typeof AppFinanceSuppliersPartyIdRoute
+  '/app/finance/suppliers/new': typeof AppFinanceSuppliersNewRoute
+  '/app/inventory/$itemId/edit': typeof AppInventoryItemIdEditRoute
+  '/app/projects/$projectId/edit': typeof AppProjectsProjectIdEditRoute
+  '/app/admin/roles': typeof AppAdminRolesIndexRoute
+  '/app/borrowing/people': typeof AppBorrowingPeopleIndexRoute
+  '/app/finance/bank': typeof AppFinanceBankIndexRoute
+  '/app/finance/customers': typeof AppFinanceCustomersIndexRoute
+  '/app/finance/expenses': typeof AppFinanceExpensesIndexRoute
+  '/app/finance/invoices': typeof AppFinanceInvoicesIndexRoute
+  '/app/finance/purchases': typeof AppFinancePurchasesIndexRoute
+  '/app/finance/quotes': typeof AppFinanceQuotesIndexRoute
+  '/app/finance/suppliers': typeof AppFinanceSuppliersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_public': typeof PublicRouteWithChildren
   '/app': typeof AppRouteWithChildren
-  '/_public/confidentialite': typeof PublicConfidentialiteRoute
-  '/_public/connexion': typeof PublicConnexionRoute
-  '/_public/evenements': typeof PublicEvenementsRoute
-  '/_public/mentions-legales': typeof PublicMentionsLegalesRoute
-  '/app/administration': typeof AppAdministrationRouteWithChildren
-  '/app/finances': typeof AppFinancesRouteWithChildren
-  '/app/machines': typeof AppMachinesRoute
-  '/app/profil': typeof AppProfilRoute
+  '/_public/events': typeof PublicEventsRoute
+  '/_public/legal-notice': typeof PublicLegalNoticeRoute
+  '/_public/login': typeof PublicLoginRoute
+  '/_public/privacy': typeof PublicPrivacyRoute
+  '/app/admin': typeof AppAdminRouteWithChildren
+  '/app/devices': typeof AppDevicesRoute
+  '/app/finance': typeof AppFinanceRouteWithChildren
+  '/app/profile': typeof AppProfileRoute
   '/q/$code': typeof QCodeRoute
   '/_public/': typeof PublicIndexRoute
   '/app/': typeof AppIndexRoute
-  '/app/administration/affectations': typeof AppAdministrationAffectationsRoute
-  '/app/administration/cles-api': typeof AppAdministrationClesApiRoute
-  '/app/administration/formations': typeof AppAdministrationFormationsRoute
-  '/app/administration/journal': typeof AppAdministrationJournalRoute
-  '/app/administration/organisation': typeof AppAdministrationOrganisationRoute
-  '/app/administration/statuts': typeof AppAdministrationStatutsRoute
-  '/app/emprunts/$sheetId': typeof AppEmpruntsSheetIdRoute
-  '/app/emprunts/nouveau': typeof AppEmpruntsNouveauRoute
-  '/app/evenements/$eventId': typeof AppEvenementsEventIdRoute
-  '/app/evenements/nouveau': typeof AppEvenementsNouveauRoute
-  '/app/finances/budgets': typeof AppFinancesBudgetsRoute
-  '/app/finances/comptabilite': typeof AppFinancesComptabiliteRoute
-  '/app/finances/paiements': typeof AppFinancesPaiementsRoute
-  '/app/finances/parametres': typeof AppFinancesParametresRoute
-  '/app/inventaire/$itemId': typeof AppInventaireItemIdRoute
-  '/app/inventaire/lieux': typeof AppInventaireLieuxRoute
-  '/app/inventaire/nouveau': typeof AppInventaireNouveauRoute
-  '/app/membres/$memberId': typeof AppMembresMemberIdRoute
-  '/app/membres/nouveau': typeof AppMembresNouveauRoute
-  '/app/projets/$projectId': typeof AppProjetsProjectIdRoute
-  '/app/projets/nouveau': typeof AppProjetsNouveauRoute
+  '/app/admin/api-keys': typeof AppAdminApiKeysRoute
+  '/app/admin/assignments': typeof AppAdminAssignmentsRoute
+  '/app/admin/audit-log': typeof AppAdminAuditLogRoute
+  '/app/admin/organization': typeof AppAdminOrganizationRoute
+  '/app/admin/statuses': typeof AppAdminStatusesRoute
+  '/app/admin/trainings': typeof AppAdminTrainingsRoute
+  '/app/borrowing/$sheetId': typeof AppBorrowingSheetIdRoute
+  '/app/borrowing/new': typeof AppBorrowingNewRoute
+  '/app/events/$eventId': typeof AppEventsEventIdRoute
+  '/app/events/new': typeof AppEventsNewRoute
+  '/app/finance/accounting': typeof AppFinanceAccountingRoute
+  '/app/finance/budgets': typeof AppFinanceBudgetsRoute
+  '/app/finance/payments': typeof AppFinancePaymentsRoute
+  '/app/finance/settings': typeof AppFinanceSettingsRoute
+  '/app/inventory/$itemId': typeof AppInventoryItemIdRoute
+  '/app/inventory/locations': typeof AppInventoryLocationsRoute
+  '/app/inventory/new': typeof AppInventoryNewRoute
+  '/app/members/$memberId': typeof AppMembersMemberIdRoute
+  '/app/members/new': typeof AppMembersNewRoute
+  '/app/projects/$projectId': typeof AppProjectsProjectIdRoute
+  '/app/projects/new': typeof AppProjectsNewRoute
   '/app/q/$code': typeof AppQCodeRoute
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
-  '/app/administration/': typeof AppAdministrationIndexRoute
-  '/app/emprunts/': typeof AppEmpruntsIndexRoute
-  '/app/evenements/': typeof AppEvenementsIndexRoute
-  '/app/finances/': typeof AppFinancesIndexRoute
-  '/app/inventaire/': typeof AppInventaireIndexRoute
-  '/app/membres/': typeof AppMembresIndexRoute
-  '/app/projets/': typeof AppProjetsIndexRoute
-  '/app/administration/roles/$roleId': typeof AppAdministrationRolesRoleIdRoute
-  '/app/emprunts/personnes/$personId': typeof AppEmpruntsPersonnesPersonIdRoute
-  '/app/evenements/$eventId_/modifier': typeof AppEvenementsEventIdModifierRoute
-  '/app/finances/achats/$purchaseId': typeof AppFinancesAchatsPurchaseIdRoute
-  '/app/finances/achats/nouveau': typeof AppFinancesAchatsNouveauRoute
-  '/app/finances/banque/retour': typeof AppFinancesBanqueRetourRoute
-  '/app/finances/clients/$partyId': typeof AppFinancesClientsPartyIdRoute
-  '/app/finances/clients/nouveau': typeof AppFinancesClientsNouveauRoute
-  '/app/finances/devis/$quoteId': typeof AppFinancesDevisQuoteIdRoute
-  '/app/finances/devis/nouveau': typeof AppFinancesDevisNouveauRoute
-  '/app/finances/factures/$invoiceId': typeof AppFinancesFacturesInvoiceIdRoute
-  '/app/finances/factures/nouvelle': typeof AppFinancesFacturesNouvelleRoute
-  '/app/finances/fournisseurs/$partyId': typeof AppFinancesFournisseursPartyIdRoute
-  '/app/finances/fournisseurs/nouveau': typeof AppFinancesFournisseursNouveauRoute
-  '/app/finances/notes-de-frais/$expenseId': typeof AppFinancesNotesDeFraisExpenseIdRoute
-  '/app/finances/notes-de-frais/nouvelle': typeof AppFinancesNotesDeFraisNouvelleRoute
-  '/app/inventaire/$itemId_/modifier': typeof AppInventaireItemIdModifierRoute
-  '/app/projets/$projectId_/modifier': typeof AppProjetsProjectIdModifierRoute
-  '/app/administration/roles/': typeof AppAdministrationRolesIndexRoute
-  '/app/emprunts/personnes/': typeof AppEmpruntsPersonnesIndexRoute
-  '/app/finances/achats/': typeof AppFinancesAchatsIndexRoute
-  '/app/finances/banque/': typeof AppFinancesBanqueIndexRoute
-  '/app/finances/clients/': typeof AppFinancesClientsIndexRoute
-  '/app/finances/devis/': typeof AppFinancesDevisIndexRoute
-  '/app/finances/factures/': typeof AppFinancesFacturesIndexRoute
-  '/app/finances/fournisseurs/': typeof AppFinancesFournisseursIndexRoute
-  '/app/finances/notes-de-frais/': typeof AppFinancesNotesDeFraisIndexRoute
+  '/app/admin/': typeof AppAdminIndexRoute
+  '/app/borrowing/': typeof AppBorrowingIndexRoute
+  '/app/events/': typeof AppEventsIndexRoute
+  '/app/finance/': typeof AppFinanceIndexRoute
+  '/app/inventory/': typeof AppInventoryIndexRoute
+  '/app/members/': typeof AppMembersIndexRoute
+  '/app/projects/': typeof AppProjectsIndexRoute
+  '/app/admin/roles/$roleId': typeof AppAdminRolesRoleIdRoute
+  '/app/borrowing/people/$personId': typeof AppBorrowingPeoplePersonIdRoute
+  '/app/events/$eventId_/edit': typeof AppEventsEventIdEditRoute
+  '/app/finance/bank/callback': typeof AppFinanceBankCallbackRoute
+  '/app/finance/customers/$partyId': typeof AppFinanceCustomersPartyIdRoute
+  '/app/finance/customers/new': typeof AppFinanceCustomersNewRoute
+  '/app/finance/expenses/$expenseId': typeof AppFinanceExpensesExpenseIdRoute
+  '/app/finance/expenses/new': typeof AppFinanceExpensesNewRoute
+  '/app/finance/invoices/$invoiceId': typeof AppFinanceInvoicesInvoiceIdRoute
+  '/app/finance/invoices/new': typeof AppFinanceInvoicesNewRoute
+  '/app/finance/purchases/$purchaseId': typeof AppFinancePurchasesPurchaseIdRoute
+  '/app/finance/purchases/new': typeof AppFinancePurchasesNewRoute
+  '/app/finance/quotes/$quoteId': typeof AppFinanceQuotesQuoteIdRoute
+  '/app/finance/quotes/new': typeof AppFinanceQuotesNewRoute
+  '/app/finance/suppliers/$partyId': typeof AppFinanceSuppliersPartyIdRoute
+  '/app/finance/suppliers/new': typeof AppFinanceSuppliersNewRoute
+  '/app/inventory/$itemId_/edit': typeof AppInventoryItemIdEditRoute
+  '/app/projects/$projectId_/edit': typeof AppProjectsProjectIdEditRoute
+  '/app/admin/roles/': typeof AppAdminRolesIndexRoute
+  '/app/borrowing/people/': typeof AppBorrowingPeopleIndexRoute
+  '/app/finance/bank/': typeof AppFinanceBankIndexRoute
+  '/app/finance/customers/': typeof AppFinanceCustomersIndexRoute
+  '/app/finance/expenses/': typeof AppFinanceExpensesIndexRoute
+  '/app/finance/invoices/': typeof AppFinanceInvoicesIndexRoute
+  '/app/finance/purchases/': typeof AppFinancePurchasesIndexRoute
+  '/app/finance/quotes/': typeof AppFinanceQuotesIndexRoute
+  '/app/finance/suppliers/': typeof AppFinanceSuppliersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/app'
-    | '/confidentialite'
-    | '/connexion'
-    | '/evenements'
-    | '/mentions-legales'
-    | '/app/administration'
-    | '/app/finances'
-    | '/app/machines'
-    | '/app/profil'
+    | '/events'
+    | '/legal-notice'
+    | '/login'
+    | '/privacy'
+    | '/app/admin'
+    | '/app/devices'
+    | '/app/finance'
+    | '/app/profile'
     | '/q/$code'
     | '/app/'
-    | '/app/administration/affectations'
-    | '/app/administration/cles-api'
-    | '/app/administration/formations'
-    | '/app/administration/journal'
-    | '/app/administration/organisation'
-    | '/app/administration/statuts'
-    | '/app/emprunts/$sheetId'
-    | '/app/emprunts/nouveau'
-    | '/app/evenements/$eventId'
-    | '/app/evenements/nouveau'
-    | '/app/finances/budgets'
-    | '/app/finances/comptabilite'
-    | '/app/finances/paiements'
-    | '/app/finances/parametres'
-    | '/app/inventaire/$itemId'
-    | '/app/inventaire/lieux'
-    | '/app/inventaire/nouveau'
-    | '/app/membres/$memberId'
-    | '/app/membres/nouveau'
-    | '/app/projets/$projectId'
-    | '/app/projets/nouveau'
+    | '/app/admin/api-keys'
+    | '/app/admin/assignments'
+    | '/app/admin/audit-log'
+    | '/app/admin/organization'
+    | '/app/admin/statuses'
+    | '/app/admin/trainings'
+    | '/app/borrowing/$sheetId'
+    | '/app/borrowing/new'
+    | '/app/events/$eventId'
+    | '/app/events/new'
+    | '/app/finance/accounting'
+    | '/app/finance/budgets'
+    | '/app/finance/payments'
+    | '/app/finance/settings'
+    | '/app/inventory/$itemId'
+    | '/app/inventory/locations'
+    | '/app/inventory/new'
+    | '/app/members/$memberId'
+    | '/app/members/new'
+    | '/app/projects/$projectId'
+    | '/app/projects/new'
     | '/app/q/$code'
     | '/finance/bank/callback'
-    | '/app/administration/'
-    | '/app/emprunts/'
-    | '/app/evenements/'
-    | '/app/finances/'
-    | '/app/inventaire/'
-    | '/app/membres/'
-    | '/app/projets/'
-    | '/app/administration/roles/$roleId'
-    | '/app/emprunts/personnes/$personId'
-    | '/app/evenements/$eventId/modifier'
-    | '/app/finances/achats/$purchaseId'
-    | '/app/finances/achats/nouveau'
-    | '/app/finances/banque/retour'
-    | '/app/finances/clients/$partyId'
-    | '/app/finances/clients/nouveau'
-    | '/app/finances/devis/$quoteId'
-    | '/app/finances/devis/nouveau'
-    | '/app/finances/factures/$invoiceId'
-    | '/app/finances/factures/nouvelle'
-    | '/app/finances/fournisseurs/$partyId'
-    | '/app/finances/fournisseurs/nouveau'
-    | '/app/finances/notes-de-frais/$expenseId'
-    | '/app/finances/notes-de-frais/nouvelle'
-    | '/app/inventaire/$itemId/modifier'
-    | '/app/projets/$projectId/modifier'
-    | '/app/administration/roles/'
-    | '/app/emprunts/personnes/'
-    | '/app/finances/achats/'
-    | '/app/finances/banque/'
-    | '/app/finances/clients/'
-    | '/app/finances/devis/'
-    | '/app/finances/factures/'
-    | '/app/finances/fournisseurs/'
-    | '/app/finances/notes-de-frais/'
+    | '/app/admin/'
+    | '/app/borrowing/'
+    | '/app/events/'
+    | '/app/finance/'
+    | '/app/inventory/'
+    | '/app/members/'
+    | '/app/projects/'
+    | '/app/admin/roles/$roleId'
+    | '/app/borrowing/people/$personId'
+    | '/app/events/$eventId/edit'
+    | '/app/finance/bank/callback'
+    | '/app/finance/customers/$partyId'
+    | '/app/finance/customers/new'
+    | '/app/finance/expenses/$expenseId'
+    | '/app/finance/expenses/new'
+    | '/app/finance/invoices/$invoiceId'
+    | '/app/finance/invoices/new'
+    | '/app/finance/purchases/$purchaseId'
+    | '/app/finance/purchases/new'
+    | '/app/finance/quotes/$quoteId'
+    | '/app/finance/quotes/new'
+    | '/app/finance/suppliers/$partyId'
+    | '/app/finance/suppliers/new'
+    | '/app/inventory/$itemId/edit'
+    | '/app/projects/$projectId/edit'
+    | '/app/admin/roles/'
+    | '/app/borrowing/people/'
+    | '/app/finance/bank/'
+    | '/app/finance/customers/'
+    | '/app/finance/expenses/'
+    | '/app/finance/invoices/'
+    | '/app/finance/purchases/'
+    | '/app/finance/quotes/'
+    | '/app/finance/suppliers/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/confidentialite'
-    | '/connexion'
-    | '/evenements'
-    | '/mentions-legales'
-    | '/app/machines'
-    | '/app/profil'
+    | '/events'
+    | '/legal-notice'
+    | '/login'
+    | '/privacy'
+    | '/app/devices'
+    | '/app/profile'
     | '/q/$code'
     | '/'
     | '/app'
-    | '/app/administration/affectations'
-    | '/app/administration/cles-api'
-    | '/app/administration/formations'
-    | '/app/administration/journal'
-    | '/app/administration/organisation'
-    | '/app/administration/statuts'
-    | '/app/emprunts/$sheetId'
-    | '/app/emprunts/nouveau'
-    | '/app/evenements/$eventId'
-    | '/app/evenements/nouveau'
-    | '/app/finances/budgets'
-    | '/app/finances/comptabilite'
-    | '/app/finances/paiements'
-    | '/app/finances/parametres'
-    | '/app/inventaire/$itemId'
-    | '/app/inventaire/lieux'
-    | '/app/inventaire/nouveau'
-    | '/app/membres/$memberId'
-    | '/app/membres/nouveau'
-    | '/app/projets/$projectId'
-    | '/app/projets/nouveau'
+    | '/app/admin/api-keys'
+    | '/app/admin/assignments'
+    | '/app/admin/audit-log'
+    | '/app/admin/organization'
+    | '/app/admin/statuses'
+    | '/app/admin/trainings'
+    | '/app/borrowing/$sheetId'
+    | '/app/borrowing/new'
+    | '/app/events/$eventId'
+    | '/app/events/new'
+    | '/app/finance/accounting'
+    | '/app/finance/budgets'
+    | '/app/finance/payments'
+    | '/app/finance/settings'
+    | '/app/inventory/$itemId'
+    | '/app/inventory/locations'
+    | '/app/inventory/new'
+    | '/app/members/$memberId'
+    | '/app/members/new'
+    | '/app/projects/$projectId'
+    | '/app/projects/new'
     | '/app/q/$code'
     | '/finance/bank/callback'
-    | '/app/administration'
-    | '/app/emprunts'
-    | '/app/evenements'
-    | '/app/finances'
-    | '/app/inventaire'
-    | '/app/membres'
-    | '/app/projets'
-    | '/app/administration/roles/$roleId'
-    | '/app/emprunts/personnes/$personId'
-    | '/app/evenements/$eventId/modifier'
-    | '/app/finances/achats/$purchaseId'
-    | '/app/finances/achats/nouveau'
-    | '/app/finances/banque/retour'
-    | '/app/finances/clients/$partyId'
-    | '/app/finances/clients/nouveau'
-    | '/app/finances/devis/$quoteId'
-    | '/app/finances/devis/nouveau'
-    | '/app/finances/factures/$invoiceId'
-    | '/app/finances/factures/nouvelle'
-    | '/app/finances/fournisseurs/$partyId'
-    | '/app/finances/fournisseurs/nouveau'
-    | '/app/finances/notes-de-frais/$expenseId'
-    | '/app/finances/notes-de-frais/nouvelle'
-    | '/app/inventaire/$itemId/modifier'
-    | '/app/projets/$projectId/modifier'
-    | '/app/administration/roles'
-    | '/app/emprunts/personnes'
-    | '/app/finances/achats'
-    | '/app/finances/banque'
-    | '/app/finances/clients'
-    | '/app/finances/devis'
-    | '/app/finances/factures'
-    | '/app/finances/fournisseurs'
-    | '/app/finances/notes-de-frais'
+    | '/app/admin'
+    | '/app/borrowing'
+    | '/app/events'
+    | '/app/finance'
+    | '/app/inventory'
+    | '/app/members'
+    | '/app/projects'
+    | '/app/admin/roles/$roleId'
+    | '/app/borrowing/people/$personId'
+    | '/app/events/$eventId/edit'
+    | '/app/finance/bank/callback'
+    | '/app/finance/customers/$partyId'
+    | '/app/finance/customers/new'
+    | '/app/finance/expenses/$expenseId'
+    | '/app/finance/expenses/new'
+    | '/app/finance/invoices/$invoiceId'
+    | '/app/finance/invoices/new'
+    | '/app/finance/purchases/$purchaseId'
+    | '/app/finance/purchases/new'
+    | '/app/finance/quotes/$quoteId'
+    | '/app/finance/quotes/new'
+    | '/app/finance/suppliers/$partyId'
+    | '/app/finance/suppliers/new'
+    | '/app/inventory/$itemId/edit'
+    | '/app/projects/$projectId/edit'
+    | '/app/admin/roles'
+    | '/app/borrowing/people'
+    | '/app/finance/bank'
+    | '/app/finance/customers'
+    | '/app/finance/expenses'
+    | '/app/finance/invoices'
+    | '/app/finance/purchases'
+    | '/app/finance/quotes'
+    | '/app/finance/suppliers'
   id:
     | '__root__'
     | '/_public'
     | '/app'
-    | '/_public/confidentialite'
-    | '/_public/connexion'
-    | '/_public/evenements'
-    | '/_public/mentions-legales'
-    | '/app/administration'
-    | '/app/finances'
-    | '/app/machines'
-    | '/app/profil'
+    | '/_public/events'
+    | '/_public/legal-notice'
+    | '/_public/login'
+    | '/_public/privacy'
+    | '/app/admin'
+    | '/app/devices'
+    | '/app/finance'
+    | '/app/profile'
     | '/q/$code'
     | '/_public/'
     | '/app/'
-    | '/app/administration/affectations'
-    | '/app/administration/cles-api'
-    | '/app/administration/formations'
-    | '/app/administration/journal'
-    | '/app/administration/organisation'
-    | '/app/administration/statuts'
-    | '/app/emprunts/$sheetId'
-    | '/app/emprunts/nouveau'
-    | '/app/evenements/$eventId'
-    | '/app/evenements/nouveau'
-    | '/app/finances/budgets'
-    | '/app/finances/comptabilite'
-    | '/app/finances/paiements'
-    | '/app/finances/parametres'
-    | '/app/inventaire/$itemId'
-    | '/app/inventaire/lieux'
-    | '/app/inventaire/nouveau'
-    | '/app/membres/$memberId'
-    | '/app/membres/nouveau'
-    | '/app/projets/$projectId'
-    | '/app/projets/nouveau'
+    | '/app/admin/api-keys'
+    | '/app/admin/assignments'
+    | '/app/admin/audit-log'
+    | '/app/admin/organization'
+    | '/app/admin/statuses'
+    | '/app/admin/trainings'
+    | '/app/borrowing/$sheetId'
+    | '/app/borrowing/new'
+    | '/app/events/$eventId'
+    | '/app/events/new'
+    | '/app/finance/accounting'
+    | '/app/finance/budgets'
+    | '/app/finance/payments'
+    | '/app/finance/settings'
+    | '/app/inventory/$itemId'
+    | '/app/inventory/locations'
+    | '/app/inventory/new'
+    | '/app/members/$memberId'
+    | '/app/members/new'
+    | '/app/projects/$projectId'
+    | '/app/projects/new'
     | '/app/q/$code'
     | '/finance/bank/callback'
-    | '/app/administration/'
-    | '/app/emprunts/'
-    | '/app/evenements/'
-    | '/app/finances/'
-    | '/app/inventaire/'
-    | '/app/membres/'
-    | '/app/projets/'
-    | '/app/administration/roles/$roleId'
-    | '/app/emprunts/personnes/$personId'
-    | '/app/evenements/$eventId_/modifier'
-    | '/app/finances/achats/$purchaseId'
-    | '/app/finances/achats/nouveau'
-    | '/app/finances/banque/retour'
-    | '/app/finances/clients/$partyId'
-    | '/app/finances/clients/nouveau'
-    | '/app/finances/devis/$quoteId'
-    | '/app/finances/devis/nouveau'
-    | '/app/finances/factures/$invoiceId'
-    | '/app/finances/factures/nouvelle'
-    | '/app/finances/fournisseurs/$partyId'
-    | '/app/finances/fournisseurs/nouveau'
-    | '/app/finances/notes-de-frais/$expenseId'
-    | '/app/finances/notes-de-frais/nouvelle'
-    | '/app/inventaire/$itemId_/modifier'
-    | '/app/projets/$projectId_/modifier'
-    | '/app/administration/roles/'
-    | '/app/emprunts/personnes/'
-    | '/app/finances/achats/'
-    | '/app/finances/banque/'
-    | '/app/finances/clients/'
-    | '/app/finances/devis/'
-    | '/app/finances/factures/'
-    | '/app/finances/fournisseurs/'
-    | '/app/finances/notes-de-frais/'
+    | '/app/admin/'
+    | '/app/borrowing/'
+    | '/app/events/'
+    | '/app/finance/'
+    | '/app/inventory/'
+    | '/app/members/'
+    | '/app/projects/'
+    | '/app/admin/roles/$roleId'
+    | '/app/borrowing/people/$personId'
+    | '/app/events/$eventId_/edit'
+    | '/app/finance/bank/callback'
+    | '/app/finance/customers/$partyId'
+    | '/app/finance/customers/new'
+    | '/app/finance/expenses/$expenseId'
+    | '/app/finance/expenses/new'
+    | '/app/finance/invoices/$invoiceId'
+    | '/app/finance/invoices/new'
+    | '/app/finance/purchases/$purchaseId'
+    | '/app/finance/purchases/new'
+    | '/app/finance/quotes/$quoteId'
+    | '/app/finance/quotes/new'
+    | '/app/finance/suppliers/$partyId'
+    | '/app/finance/suppliers/new'
+    | '/app/inventory/$itemId_/edit'
+    | '/app/projects/$projectId_/edit'
+    | '/app/admin/roles/'
+    | '/app/borrowing/people/'
+    | '/app/finance/bank/'
+    | '/app/finance/customers/'
+    | '/app/finance/expenses/'
+    | '/app/finance/invoices/'
+    | '/app/finance/purchases/'
+    | '/app/finance/quotes/'
+    | '/app/finance/suppliers/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -912,32 +896,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicIndexRouteImport
       parentRoute: typeof PublicRoute
     }
-    '/_public/confidentialite': {
-      id: '/_public/confidentialite'
-      path: '/confidentialite'
-      fullPath: '/confidentialite'
-      preLoaderRoute: typeof PublicConfidentialiteRouteImport
+    '/_public/events': {
+      id: '/_public/events'
+      path: '/events'
+      fullPath: '/events'
+      preLoaderRoute: typeof PublicEventsRouteImport
       parentRoute: typeof PublicRoute
     }
-    '/_public/connexion': {
-      id: '/_public/connexion'
-      path: '/connexion'
-      fullPath: '/connexion'
-      preLoaderRoute: typeof PublicConnexionRouteImport
+    '/_public/legal-notice': {
+      id: '/_public/legal-notice'
+      path: '/legal-notice'
+      fullPath: '/legal-notice'
+      preLoaderRoute: typeof PublicLegalNoticeRouteImport
       parentRoute: typeof PublicRoute
     }
-    '/_public/evenements': {
-      id: '/_public/evenements'
-      path: '/evenements'
-      fullPath: '/evenements'
-      preLoaderRoute: typeof PublicEvenementsRouteImport
+    '/_public/login': {
+      id: '/_public/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof PublicLoginRouteImport
       parentRoute: typeof PublicRoute
     }
-    '/_public/mentions-legales': {
-      id: '/_public/mentions-legales'
-      path: '/mentions-legales'
-      fullPath: '/mentions-legales'
-      preLoaderRoute: typeof PublicMentionsLegalesRouteImport
+    '/_public/privacy': {
+      id: '/_public/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PublicPrivacyRouteImport
       parentRoute: typeof PublicRoute
     }
     '/app/': {
@@ -947,32 +931,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/administration': {
-      id: '/app/administration'
-      path: '/administration'
-      fullPath: '/app/administration'
-      preLoaderRoute: typeof AppAdministrationRouteImport
+    '/app/admin': {
+      id: '/app/admin'
+      path: '/admin'
+      fullPath: '/app/admin'
+      preLoaderRoute: typeof AppAdminRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/finances': {
-      id: '/app/finances'
-      path: '/finances'
-      fullPath: '/app/finances'
-      preLoaderRoute: typeof AppFinancesRouteImport
+    '/app/devices': {
+      id: '/app/devices'
+      path: '/devices'
+      fullPath: '/app/devices'
+      preLoaderRoute: typeof AppDevicesRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/machines': {
-      id: '/app/machines'
-      path: '/machines'
-      fullPath: '/app/machines'
-      preLoaderRoute: typeof AppMachinesRouteImport
+    '/app/finance': {
+      id: '/app/finance'
+      path: '/finance'
+      fullPath: '/app/finance'
+      preLoaderRoute: typeof AppFinanceRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/profil': {
-      id: '/app/profil'
-      path: '/profil'
-      fullPath: '/app/profil'
-      preLoaderRoute: typeof AppProfilRouteImport
+    '/app/profile': {
+      id: '/app/profile'
+      path: '/profile'
+      fullPath: '/app/profile'
+      preLoaderRoute: typeof AppProfileRouteImport
       parentRoute: typeof AppRoute
     }
     '/q/$code': {
@@ -982,200 +966,200 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/app/administration/': {
-      id: '/app/administration/'
+    '/app/admin/': {
+      id: '/app/admin/'
       path: '/'
-      fullPath: '/app/administration/'
-      preLoaderRoute: typeof AppAdministrationIndexRouteImport
-      parentRoute: typeof AppAdministrationRoute
+      fullPath: '/app/admin/'
+      preLoaderRoute: typeof AppAdminIndexRouteImport
+      parentRoute: typeof AppAdminRoute
     }
-    '/app/administration/affectations': {
-      id: '/app/administration/affectations'
-      path: '/affectations'
-      fullPath: '/app/administration/affectations'
-      preLoaderRoute: typeof AppAdministrationAffectationsRouteImport
-      parentRoute: typeof AppAdministrationRoute
+    '/app/admin/api-keys': {
+      id: '/app/admin/api-keys'
+      path: '/api-keys'
+      fullPath: '/app/admin/api-keys'
+      preLoaderRoute: typeof AppAdminApiKeysRouteImport
+      parentRoute: typeof AppAdminRoute
     }
-    '/app/administration/cles-api': {
-      id: '/app/administration/cles-api'
-      path: '/cles-api'
-      fullPath: '/app/administration/cles-api'
-      preLoaderRoute: typeof AppAdministrationClesApiRouteImport
-      parentRoute: typeof AppAdministrationRoute
+    '/app/admin/assignments': {
+      id: '/app/admin/assignments'
+      path: '/assignments'
+      fullPath: '/app/admin/assignments'
+      preLoaderRoute: typeof AppAdminAssignmentsRouteImport
+      parentRoute: typeof AppAdminRoute
     }
-    '/app/administration/formations': {
-      id: '/app/administration/formations'
-      path: '/formations'
-      fullPath: '/app/administration/formations'
-      preLoaderRoute: typeof AppAdministrationFormationsRouteImport
-      parentRoute: typeof AppAdministrationRoute
+    '/app/admin/audit-log': {
+      id: '/app/admin/audit-log'
+      path: '/audit-log'
+      fullPath: '/app/admin/audit-log'
+      preLoaderRoute: typeof AppAdminAuditLogRouteImport
+      parentRoute: typeof AppAdminRoute
     }
-    '/app/administration/journal': {
-      id: '/app/administration/journal'
-      path: '/journal'
-      fullPath: '/app/administration/journal'
-      preLoaderRoute: typeof AppAdministrationJournalRouteImport
-      parentRoute: typeof AppAdministrationRoute
+    '/app/admin/organization': {
+      id: '/app/admin/organization'
+      path: '/organization'
+      fullPath: '/app/admin/organization'
+      preLoaderRoute: typeof AppAdminOrganizationRouteImport
+      parentRoute: typeof AppAdminRoute
     }
-    '/app/administration/organisation': {
-      id: '/app/administration/organisation'
-      path: '/organisation'
-      fullPath: '/app/administration/organisation'
-      preLoaderRoute: typeof AppAdministrationOrganisationRouteImport
-      parentRoute: typeof AppAdministrationRoute
+    '/app/admin/statuses': {
+      id: '/app/admin/statuses'
+      path: '/statuses'
+      fullPath: '/app/admin/statuses'
+      preLoaderRoute: typeof AppAdminStatusesRouteImport
+      parentRoute: typeof AppAdminRoute
     }
-    '/app/administration/statuts': {
-      id: '/app/administration/statuts'
-      path: '/statuts'
-      fullPath: '/app/administration/statuts'
-      preLoaderRoute: typeof AppAdministrationStatutsRouteImport
-      parentRoute: typeof AppAdministrationRoute
+    '/app/admin/trainings': {
+      id: '/app/admin/trainings'
+      path: '/trainings'
+      fullPath: '/app/admin/trainings'
+      preLoaderRoute: typeof AppAdminTrainingsRouteImport
+      parentRoute: typeof AppAdminRoute
     }
-    '/app/emprunts/': {
-      id: '/app/emprunts/'
-      path: '/emprunts'
-      fullPath: '/app/emprunts/'
-      preLoaderRoute: typeof AppEmpruntsIndexRouteImport
+    '/app/borrowing/': {
+      id: '/app/borrowing/'
+      path: '/borrowing'
+      fullPath: '/app/borrowing/'
+      preLoaderRoute: typeof AppBorrowingIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/emprunts/$sheetId': {
-      id: '/app/emprunts/$sheetId'
-      path: '/emprunts/$sheetId'
-      fullPath: '/app/emprunts/$sheetId'
-      preLoaderRoute: typeof AppEmpruntsSheetIdRouteImport
+    '/app/borrowing/$sheetId': {
+      id: '/app/borrowing/$sheetId'
+      path: '/borrowing/$sheetId'
+      fullPath: '/app/borrowing/$sheetId'
+      preLoaderRoute: typeof AppBorrowingSheetIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/emprunts/nouveau': {
-      id: '/app/emprunts/nouveau'
-      path: '/emprunts/nouveau'
-      fullPath: '/app/emprunts/nouveau'
-      preLoaderRoute: typeof AppEmpruntsNouveauRouteImport
+    '/app/borrowing/new': {
+      id: '/app/borrowing/new'
+      path: '/borrowing/new'
+      fullPath: '/app/borrowing/new'
+      preLoaderRoute: typeof AppBorrowingNewRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/evenements/': {
-      id: '/app/evenements/'
-      path: '/evenements'
-      fullPath: '/app/evenements/'
-      preLoaderRoute: typeof AppEvenementsIndexRouteImport
+    '/app/events/': {
+      id: '/app/events/'
+      path: '/events'
+      fullPath: '/app/events/'
+      preLoaderRoute: typeof AppEventsIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/evenements/$eventId': {
-      id: '/app/evenements/$eventId'
-      path: '/evenements/$eventId'
-      fullPath: '/app/evenements/$eventId'
-      preLoaderRoute: typeof AppEvenementsEventIdRouteImport
+    '/app/events/$eventId': {
+      id: '/app/events/$eventId'
+      path: '/events/$eventId'
+      fullPath: '/app/events/$eventId'
+      preLoaderRoute: typeof AppEventsEventIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/evenements/nouveau': {
-      id: '/app/evenements/nouveau'
-      path: '/evenements/nouveau'
-      fullPath: '/app/evenements/nouveau'
-      preLoaderRoute: typeof AppEvenementsNouveauRouteImport
+    '/app/events/new': {
+      id: '/app/events/new'
+      path: '/events/new'
+      fullPath: '/app/events/new'
+      preLoaderRoute: typeof AppEventsNewRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/finances/': {
-      id: '/app/finances/'
+    '/app/finance/': {
+      id: '/app/finance/'
       path: '/'
-      fullPath: '/app/finances/'
-      preLoaderRoute: typeof AppFinancesIndexRouteImport
-      parentRoute: typeof AppFinancesRoute
+      fullPath: '/app/finance/'
+      preLoaderRoute: typeof AppFinanceIndexRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/budgets': {
-      id: '/app/finances/budgets'
+    '/app/finance/accounting': {
+      id: '/app/finance/accounting'
+      path: '/accounting'
+      fullPath: '/app/finance/accounting'
+      preLoaderRoute: typeof AppFinanceAccountingRouteImport
+      parentRoute: typeof AppFinanceRoute
+    }
+    '/app/finance/budgets': {
+      id: '/app/finance/budgets'
       path: '/budgets'
-      fullPath: '/app/finances/budgets'
-      preLoaderRoute: typeof AppFinancesBudgetsRouteImport
-      parentRoute: typeof AppFinancesRoute
+      fullPath: '/app/finance/budgets'
+      preLoaderRoute: typeof AppFinanceBudgetsRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/comptabilite': {
-      id: '/app/finances/comptabilite'
-      path: '/comptabilite'
-      fullPath: '/app/finances/comptabilite'
-      preLoaderRoute: typeof AppFinancesComptabiliteRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/payments': {
+      id: '/app/finance/payments'
+      path: '/payments'
+      fullPath: '/app/finance/payments'
+      preLoaderRoute: typeof AppFinancePaymentsRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/paiements': {
-      id: '/app/finances/paiements'
-      path: '/paiements'
-      fullPath: '/app/finances/paiements'
-      preLoaderRoute: typeof AppFinancesPaiementsRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/settings': {
+      id: '/app/finance/settings'
+      path: '/settings'
+      fullPath: '/app/finance/settings'
+      preLoaderRoute: typeof AppFinanceSettingsRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/parametres': {
-      id: '/app/finances/parametres'
-      path: '/parametres'
-      fullPath: '/app/finances/parametres'
-      preLoaderRoute: typeof AppFinancesParametresRouteImport
-      parentRoute: typeof AppFinancesRoute
-    }
-    '/app/inventaire/': {
-      id: '/app/inventaire/'
-      path: '/inventaire'
-      fullPath: '/app/inventaire/'
-      preLoaderRoute: typeof AppInventaireIndexRouteImport
+    '/app/inventory/': {
+      id: '/app/inventory/'
+      path: '/inventory'
+      fullPath: '/app/inventory/'
+      preLoaderRoute: typeof AppInventoryIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/inventaire/$itemId': {
-      id: '/app/inventaire/$itemId'
-      path: '/inventaire/$itemId'
-      fullPath: '/app/inventaire/$itemId'
-      preLoaderRoute: typeof AppInventaireItemIdRouteImport
+    '/app/inventory/$itemId': {
+      id: '/app/inventory/$itemId'
+      path: '/inventory/$itemId'
+      fullPath: '/app/inventory/$itemId'
+      preLoaderRoute: typeof AppInventoryItemIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/inventaire/lieux': {
-      id: '/app/inventaire/lieux'
-      path: '/inventaire/lieux'
-      fullPath: '/app/inventaire/lieux'
-      preLoaderRoute: typeof AppInventaireLieuxRouteImport
+    '/app/inventory/locations': {
+      id: '/app/inventory/locations'
+      path: '/inventory/locations'
+      fullPath: '/app/inventory/locations'
+      preLoaderRoute: typeof AppInventoryLocationsRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/inventaire/nouveau': {
-      id: '/app/inventaire/nouveau'
-      path: '/inventaire/nouveau'
-      fullPath: '/app/inventaire/nouveau'
-      preLoaderRoute: typeof AppInventaireNouveauRouteImport
+    '/app/inventory/new': {
+      id: '/app/inventory/new'
+      path: '/inventory/new'
+      fullPath: '/app/inventory/new'
+      preLoaderRoute: typeof AppInventoryNewRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/membres/': {
-      id: '/app/membres/'
-      path: '/membres'
-      fullPath: '/app/membres/'
-      preLoaderRoute: typeof AppMembresIndexRouteImport
+    '/app/members/': {
+      id: '/app/members/'
+      path: '/members'
+      fullPath: '/app/members/'
+      preLoaderRoute: typeof AppMembersIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/membres/$memberId': {
-      id: '/app/membres/$memberId'
-      path: '/membres/$memberId'
-      fullPath: '/app/membres/$memberId'
-      preLoaderRoute: typeof AppMembresMemberIdRouteImport
+    '/app/members/$memberId': {
+      id: '/app/members/$memberId'
+      path: '/members/$memberId'
+      fullPath: '/app/members/$memberId'
+      preLoaderRoute: typeof AppMembersMemberIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/membres/nouveau': {
-      id: '/app/membres/nouveau'
-      path: '/membres/nouveau'
-      fullPath: '/app/membres/nouveau'
-      preLoaderRoute: typeof AppMembresNouveauRouteImport
+    '/app/members/new': {
+      id: '/app/members/new'
+      path: '/members/new'
+      fullPath: '/app/members/new'
+      preLoaderRoute: typeof AppMembersNewRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/projets/': {
-      id: '/app/projets/'
-      path: '/projets'
-      fullPath: '/app/projets/'
-      preLoaderRoute: typeof AppProjetsIndexRouteImport
+    '/app/projects/': {
+      id: '/app/projects/'
+      path: '/projects'
+      fullPath: '/app/projects/'
+      preLoaderRoute: typeof AppProjectsIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/projets/$projectId': {
-      id: '/app/projets/$projectId'
-      path: '/projets/$projectId'
-      fullPath: '/app/projets/$projectId'
-      preLoaderRoute: typeof AppProjetsProjectIdRouteImport
+    '/app/projects/$projectId': {
+      id: '/app/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/app/projects/$projectId'
+      preLoaderRoute: typeof AppProjectsProjectIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/projets/nouveau': {
-      id: '/app/projets/nouveau'
-      path: '/projets/nouveau'
-      fullPath: '/app/projets/nouveau'
-      preLoaderRoute: typeof AppProjetsNouveauRouteImport
+    '/app/projects/new': {
+      id: '/app/projects/new'
+      path: '/projects/new'
+      fullPath: '/app/projects/new'
+      preLoaderRoute: typeof AppProjectsNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/q/$code': {
@@ -1192,362 +1176,363 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FinanceBankCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/app/administration/roles/': {
-      id: '/app/administration/roles/'
+    '/app/admin/roles/': {
+      id: '/app/admin/roles/'
       path: '/roles'
-      fullPath: '/app/administration/roles/'
-      preLoaderRoute: typeof AppAdministrationRolesIndexRouteImport
-      parentRoute: typeof AppAdministrationRoute
+      fullPath: '/app/admin/roles/'
+      preLoaderRoute: typeof AppAdminRolesIndexRouteImport
+      parentRoute: typeof AppAdminRoute
     }
-    '/app/administration/roles/$roleId': {
-      id: '/app/administration/roles/$roleId'
+    '/app/admin/roles/$roleId': {
+      id: '/app/admin/roles/$roleId'
       path: '/roles/$roleId'
-      fullPath: '/app/administration/roles/$roleId'
-      preLoaderRoute: typeof AppAdministrationRolesRoleIdRouteImport
-      parentRoute: typeof AppAdministrationRoute
+      fullPath: '/app/admin/roles/$roleId'
+      preLoaderRoute: typeof AppAdminRolesRoleIdRouteImport
+      parentRoute: typeof AppAdminRoute
     }
-    '/app/emprunts/personnes/': {
-      id: '/app/emprunts/personnes/'
-      path: '/emprunts/personnes'
-      fullPath: '/app/emprunts/personnes/'
-      preLoaderRoute: typeof AppEmpruntsPersonnesIndexRouteImport
+    '/app/borrowing/people/': {
+      id: '/app/borrowing/people/'
+      path: '/borrowing/people'
+      fullPath: '/app/borrowing/people/'
+      preLoaderRoute: typeof AppBorrowingPeopleIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/emprunts/personnes/$personId': {
-      id: '/app/emprunts/personnes/$personId'
-      path: '/emprunts/personnes/$personId'
-      fullPath: '/app/emprunts/personnes/$personId'
-      preLoaderRoute: typeof AppEmpruntsPersonnesPersonIdRouteImport
+    '/app/borrowing/people/$personId': {
+      id: '/app/borrowing/people/$personId'
+      path: '/borrowing/people/$personId'
+      fullPath: '/app/borrowing/people/$personId'
+      preLoaderRoute: typeof AppBorrowingPeoplePersonIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/evenements/$eventId_/modifier': {
-      id: '/app/evenements/$eventId_/modifier'
-      path: '/evenements/$eventId/modifier'
-      fullPath: '/app/evenements/$eventId/modifier'
-      preLoaderRoute: typeof AppEvenementsEventIdModifierRouteImport
+    '/app/events/$eventId_/edit': {
+      id: '/app/events/$eventId_/edit'
+      path: '/events/$eventId/edit'
+      fullPath: '/app/events/$eventId/edit'
+      preLoaderRoute: typeof AppEventsEventIdEditRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/finances/achats/': {
-      id: '/app/finances/achats/'
-      path: '/achats'
-      fullPath: '/app/finances/achats/'
-      preLoaderRoute: typeof AppFinancesAchatsIndexRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/bank/': {
+      id: '/app/finance/bank/'
+      path: '/bank'
+      fullPath: '/app/finance/bank/'
+      preLoaderRoute: typeof AppFinanceBankIndexRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/achats/$purchaseId': {
-      id: '/app/finances/achats/$purchaseId'
-      path: '/achats/$purchaseId'
-      fullPath: '/app/finances/achats/$purchaseId'
-      preLoaderRoute: typeof AppFinancesAchatsPurchaseIdRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/bank/callback': {
+      id: '/app/finance/bank/callback'
+      path: '/bank/callback'
+      fullPath: '/app/finance/bank/callback'
+      preLoaderRoute: typeof AppFinanceBankCallbackRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/achats/nouveau': {
-      id: '/app/finances/achats/nouveau'
-      path: '/achats/nouveau'
-      fullPath: '/app/finances/achats/nouveau'
-      preLoaderRoute: typeof AppFinancesAchatsNouveauRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/customers/': {
+      id: '/app/finance/customers/'
+      path: '/customers'
+      fullPath: '/app/finance/customers/'
+      preLoaderRoute: typeof AppFinanceCustomersIndexRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/banque/': {
-      id: '/app/finances/banque/'
-      path: '/banque'
-      fullPath: '/app/finances/banque/'
-      preLoaderRoute: typeof AppFinancesBanqueIndexRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/customers/$partyId': {
+      id: '/app/finance/customers/$partyId'
+      path: '/customers/$partyId'
+      fullPath: '/app/finance/customers/$partyId'
+      preLoaderRoute: typeof AppFinanceCustomersPartyIdRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/banque/retour': {
-      id: '/app/finances/banque/retour'
-      path: '/banque/retour'
-      fullPath: '/app/finances/banque/retour'
-      preLoaderRoute: typeof AppFinancesBanqueRetourRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/customers/new': {
+      id: '/app/finance/customers/new'
+      path: '/customers/new'
+      fullPath: '/app/finance/customers/new'
+      preLoaderRoute: typeof AppFinanceCustomersNewRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/clients/': {
-      id: '/app/finances/clients/'
-      path: '/clients'
-      fullPath: '/app/finances/clients/'
-      preLoaderRoute: typeof AppFinancesClientsIndexRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/expenses/': {
+      id: '/app/finance/expenses/'
+      path: '/expenses'
+      fullPath: '/app/finance/expenses/'
+      preLoaderRoute: typeof AppFinanceExpensesIndexRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/clients/$partyId': {
-      id: '/app/finances/clients/$partyId'
-      path: '/clients/$partyId'
-      fullPath: '/app/finances/clients/$partyId'
-      preLoaderRoute: typeof AppFinancesClientsPartyIdRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/expenses/$expenseId': {
+      id: '/app/finance/expenses/$expenseId'
+      path: '/expenses/$expenseId'
+      fullPath: '/app/finance/expenses/$expenseId'
+      preLoaderRoute: typeof AppFinanceExpensesExpenseIdRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/clients/nouveau': {
-      id: '/app/finances/clients/nouveau'
-      path: '/clients/nouveau'
-      fullPath: '/app/finances/clients/nouveau'
-      preLoaderRoute: typeof AppFinancesClientsNouveauRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/expenses/new': {
+      id: '/app/finance/expenses/new'
+      path: '/expenses/new'
+      fullPath: '/app/finance/expenses/new'
+      preLoaderRoute: typeof AppFinanceExpensesNewRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/devis/': {
-      id: '/app/finances/devis/'
-      path: '/devis'
-      fullPath: '/app/finances/devis/'
-      preLoaderRoute: typeof AppFinancesDevisIndexRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/invoices/': {
+      id: '/app/finance/invoices/'
+      path: '/invoices'
+      fullPath: '/app/finance/invoices/'
+      preLoaderRoute: typeof AppFinanceInvoicesIndexRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/devis/$quoteId': {
-      id: '/app/finances/devis/$quoteId'
-      path: '/devis/$quoteId'
-      fullPath: '/app/finances/devis/$quoteId'
-      preLoaderRoute: typeof AppFinancesDevisQuoteIdRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/invoices/$invoiceId': {
+      id: '/app/finance/invoices/$invoiceId'
+      path: '/invoices/$invoiceId'
+      fullPath: '/app/finance/invoices/$invoiceId'
+      preLoaderRoute: typeof AppFinanceInvoicesInvoiceIdRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/devis/nouveau': {
-      id: '/app/finances/devis/nouveau'
-      path: '/devis/nouveau'
-      fullPath: '/app/finances/devis/nouveau'
-      preLoaderRoute: typeof AppFinancesDevisNouveauRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/invoices/new': {
+      id: '/app/finance/invoices/new'
+      path: '/invoices/new'
+      fullPath: '/app/finance/invoices/new'
+      preLoaderRoute: typeof AppFinanceInvoicesNewRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/factures/': {
-      id: '/app/finances/factures/'
-      path: '/factures'
-      fullPath: '/app/finances/factures/'
-      preLoaderRoute: typeof AppFinancesFacturesIndexRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/purchases/': {
+      id: '/app/finance/purchases/'
+      path: '/purchases'
+      fullPath: '/app/finance/purchases/'
+      preLoaderRoute: typeof AppFinancePurchasesIndexRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/factures/$invoiceId': {
-      id: '/app/finances/factures/$invoiceId'
-      path: '/factures/$invoiceId'
-      fullPath: '/app/finances/factures/$invoiceId'
-      preLoaderRoute: typeof AppFinancesFacturesInvoiceIdRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/purchases/$purchaseId': {
+      id: '/app/finance/purchases/$purchaseId'
+      path: '/purchases/$purchaseId'
+      fullPath: '/app/finance/purchases/$purchaseId'
+      preLoaderRoute: typeof AppFinancePurchasesPurchaseIdRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/factures/nouvelle': {
-      id: '/app/finances/factures/nouvelle'
-      path: '/factures/nouvelle'
-      fullPath: '/app/finances/factures/nouvelle'
-      preLoaderRoute: typeof AppFinancesFacturesNouvelleRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/purchases/new': {
+      id: '/app/finance/purchases/new'
+      path: '/purchases/new'
+      fullPath: '/app/finance/purchases/new'
+      preLoaderRoute: typeof AppFinancePurchasesNewRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/fournisseurs/': {
-      id: '/app/finances/fournisseurs/'
-      path: '/fournisseurs'
-      fullPath: '/app/finances/fournisseurs/'
-      preLoaderRoute: typeof AppFinancesFournisseursIndexRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/quotes/': {
+      id: '/app/finance/quotes/'
+      path: '/quotes'
+      fullPath: '/app/finance/quotes/'
+      preLoaderRoute: typeof AppFinanceQuotesIndexRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/fournisseurs/$partyId': {
-      id: '/app/finances/fournisseurs/$partyId'
-      path: '/fournisseurs/$partyId'
-      fullPath: '/app/finances/fournisseurs/$partyId'
-      preLoaderRoute: typeof AppFinancesFournisseursPartyIdRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/quotes/$quoteId': {
+      id: '/app/finance/quotes/$quoteId'
+      path: '/quotes/$quoteId'
+      fullPath: '/app/finance/quotes/$quoteId'
+      preLoaderRoute: typeof AppFinanceQuotesQuoteIdRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/fournisseurs/nouveau': {
-      id: '/app/finances/fournisseurs/nouveau'
-      path: '/fournisseurs/nouveau'
-      fullPath: '/app/finances/fournisseurs/nouveau'
-      preLoaderRoute: typeof AppFinancesFournisseursNouveauRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/quotes/new': {
+      id: '/app/finance/quotes/new'
+      path: '/quotes/new'
+      fullPath: '/app/finance/quotes/new'
+      preLoaderRoute: typeof AppFinanceQuotesNewRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/notes-de-frais/': {
-      id: '/app/finances/notes-de-frais/'
-      path: '/notes-de-frais'
-      fullPath: '/app/finances/notes-de-frais/'
-      preLoaderRoute: typeof AppFinancesNotesDeFraisIndexRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/suppliers/': {
+      id: '/app/finance/suppliers/'
+      path: '/suppliers'
+      fullPath: '/app/finance/suppliers/'
+      preLoaderRoute: typeof AppFinanceSuppliersIndexRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/notes-de-frais/$expenseId': {
-      id: '/app/finances/notes-de-frais/$expenseId'
-      path: '/notes-de-frais/$expenseId'
-      fullPath: '/app/finances/notes-de-frais/$expenseId'
-      preLoaderRoute: typeof AppFinancesNotesDeFraisExpenseIdRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/suppliers/$partyId': {
+      id: '/app/finance/suppliers/$partyId'
+      path: '/suppliers/$partyId'
+      fullPath: '/app/finance/suppliers/$partyId'
+      preLoaderRoute: typeof AppFinanceSuppliersPartyIdRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/finances/notes-de-frais/nouvelle': {
-      id: '/app/finances/notes-de-frais/nouvelle'
-      path: '/notes-de-frais/nouvelle'
-      fullPath: '/app/finances/notes-de-frais/nouvelle'
-      preLoaderRoute: typeof AppFinancesNotesDeFraisNouvelleRouteImport
-      parentRoute: typeof AppFinancesRoute
+    '/app/finance/suppliers/new': {
+      id: '/app/finance/suppliers/new'
+      path: '/suppliers/new'
+      fullPath: '/app/finance/suppliers/new'
+      preLoaderRoute: typeof AppFinanceSuppliersNewRouteImport
+      parentRoute: typeof AppFinanceRoute
     }
-    '/app/inventaire/$itemId_/modifier': {
-      id: '/app/inventaire/$itemId_/modifier'
-      path: '/inventaire/$itemId/modifier'
-      fullPath: '/app/inventaire/$itemId/modifier'
-      preLoaderRoute: typeof AppInventaireItemIdModifierRouteImport
+    '/app/inventory/$itemId_/edit': {
+      id: '/app/inventory/$itemId_/edit'
+      path: '/inventory/$itemId/edit'
+      fullPath: '/app/inventory/$itemId/edit'
+      preLoaderRoute: typeof AppInventoryItemIdEditRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/projets/$projectId_/modifier': {
-      id: '/app/projets/$projectId_/modifier'
-      path: '/projets/$projectId/modifier'
-      fullPath: '/app/projets/$projectId/modifier'
-      preLoaderRoute: typeof AppProjetsProjectIdModifierRouteImport
+    '/app/projects/$projectId_/edit': {
+      id: '/app/projects/$projectId_/edit'
+      path: '/projects/$projectId/edit'
+      fullPath: '/app/projects/$projectId/edit'
+      preLoaderRoute: typeof AppProjectsProjectIdEditRouteImport
       parentRoute: typeof AppRoute
     }
   }
 }
 
 interface PublicRouteChildren {
-  PublicConfidentialiteRoute: typeof PublicConfidentialiteRoute
-  PublicConnexionRoute: typeof PublicConnexionRoute
-  PublicEvenementsRoute: typeof PublicEvenementsRoute
-  PublicMentionsLegalesRoute: typeof PublicMentionsLegalesRoute
+  PublicEventsRoute: typeof PublicEventsRoute
+  PublicLegalNoticeRoute: typeof PublicLegalNoticeRoute
+  PublicLoginRoute: typeof PublicLoginRoute
+  PublicPrivacyRoute: typeof PublicPrivacyRoute
   PublicIndexRoute: typeof PublicIndexRoute
 }
 
 const PublicRouteChildren: PublicRouteChildren = {
-  PublicConfidentialiteRoute: PublicConfidentialiteRoute,
-  PublicConnexionRoute: PublicConnexionRoute,
-  PublicEvenementsRoute: PublicEvenementsRoute,
-  PublicMentionsLegalesRoute: PublicMentionsLegalesRoute,
+  PublicEventsRoute: PublicEventsRoute,
+  PublicLegalNoticeRoute: PublicLegalNoticeRoute,
+  PublicLoginRoute: PublicLoginRoute,
+  PublicPrivacyRoute: PublicPrivacyRoute,
   PublicIndexRoute: PublicIndexRoute,
 }
 
 const PublicRouteWithChildren =
   PublicRoute._addFileChildren(PublicRouteChildren)
 
-interface AppAdministrationRouteChildren {
-  AppAdministrationAffectationsRoute: typeof AppAdministrationAffectationsRoute
-  AppAdministrationClesApiRoute: typeof AppAdministrationClesApiRoute
-  AppAdministrationFormationsRoute: typeof AppAdministrationFormationsRoute
-  AppAdministrationJournalRoute: typeof AppAdministrationJournalRoute
-  AppAdministrationOrganisationRoute: typeof AppAdministrationOrganisationRoute
-  AppAdministrationStatutsRoute: typeof AppAdministrationStatutsRoute
-  AppAdministrationIndexRoute: typeof AppAdministrationIndexRoute
-  AppAdministrationRolesRoleIdRoute: typeof AppAdministrationRolesRoleIdRoute
-  AppAdministrationRolesIndexRoute: typeof AppAdministrationRolesIndexRoute
+interface AppAdminRouteChildren {
+  AppAdminApiKeysRoute: typeof AppAdminApiKeysRoute
+  AppAdminAssignmentsRoute: typeof AppAdminAssignmentsRoute
+  AppAdminAuditLogRoute: typeof AppAdminAuditLogRoute
+  AppAdminOrganizationRoute: typeof AppAdminOrganizationRoute
+  AppAdminStatusesRoute: typeof AppAdminStatusesRoute
+  AppAdminTrainingsRoute: typeof AppAdminTrainingsRoute
+  AppAdminIndexRoute: typeof AppAdminIndexRoute
+  AppAdminRolesRoleIdRoute: typeof AppAdminRolesRoleIdRoute
+  AppAdminRolesIndexRoute: typeof AppAdminRolesIndexRoute
 }
 
-const AppAdministrationRouteChildren: AppAdministrationRouteChildren = {
-  AppAdministrationAffectationsRoute: AppAdministrationAffectationsRoute,
-  AppAdministrationClesApiRoute: AppAdministrationClesApiRoute,
-  AppAdministrationFormationsRoute: AppAdministrationFormationsRoute,
-  AppAdministrationJournalRoute: AppAdministrationJournalRoute,
-  AppAdministrationOrganisationRoute: AppAdministrationOrganisationRoute,
-  AppAdministrationStatutsRoute: AppAdministrationStatutsRoute,
-  AppAdministrationIndexRoute: AppAdministrationIndexRoute,
-  AppAdministrationRolesRoleIdRoute: AppAdministrationRolesRoleIdRoute,
-  AppAdministrationRolesIndexRoute: AppAdministrationRolesIndexRoute,
+const AppAdminRouteChildren: AppAdminRouteChildren = {
+  AppAdminApiKeysRoute: AppAdminApiKeysRoute,
+  AppAdminAssignmentsRoute: AppAdminAssignmentsRoute,
+  AppAdminAuditLogRoute: AppAdminAuditLogRoute,
+  AppAdminOrganizationRoute: AppAdminOrganizationRoute,
+  AppAdminStatusesRoute: AppAdminStatusesRoute,
+  AppAdminTrainingsRoute: AppAdminTrainingsRoute,
+  AppAdminIndexRoute: AppAdminIndexRoute,
+  AppAdminRolesRoleIdRoute: AppAdminRolesRoleIdRoute,
+  AppAdminRolesIndexRoute: AppAdminRolesIndexRoute,
 }
 
-const AppAdministrationRouteWithChildren =
-  AppAdministrationRoute._addFileChildren(AppAdministrationRouteChildren)
+const AppAdminRouteWithChildren = AppAdminRoute._addFileChildren(
+  AppAdminRouteChildren,
+)
 
-interface AppFinancesRouteChildren {
-  AppFinancesBudgetsRoute: typeof AppFinancesBudgetsRoute
-  AppFinancesComptabiliteRoute: typeof AppFinancesComptabiliteRoute
-  AppFinancesPaiementsRoute: typeof AppFinancesPaiementsRoute
-  AppFinancesParametresRoute: typeof AppFinancesParametresRoute
-  AppFinancesIndexRoute: typeof AppFinancesIndexRoute
-  AppFinancesAchatsPurchaseIdRoute: typeof AppFinancesAchatsPurchaseIdRoute
-  AppFinancesAchatsNouveauRoute: typeof AppFinancesAchatsNouveauRoute
-  AppFinancesBanqueRetourRoute: typeof AppFinancesBanqueRetourRoute
-  AppFinancesClientsPartyIdRoute: typeof AppFinancesClientsPartyIdRoute
-  AppFinancesClientsNouveauRoute: typeof AppFinancesClientsNouveauRoute
-  AppFinancesDevisQuoteIdRoute: typeof AppFinancesDevisQuoteIdRoute
-  AppFinancesDevisNouveauRoute: typeof AppFinancesDevisNouveauRoute
-  AppFinancesFacturesInvoiceIdRoute: typeof AppFinancesFacturesInvoiceIdRoute
-  AppFinancesFacturesNouvelleRoute: typeof AppFinancesFacturesNouvelleRoute
-  AppFinancesFournisseursPartyIdRoute: typeof AppFinancesFournisseursPartyIdRoute
-  AppFinancesFournisseursNouveauRoute: typeof AppFinancesFournisseursNouveauRoute
-  AppFinancesNotesDeFraisExpenseIdRoute: typeof AppFinancesNotesDeFraisExpenseIdRoute
-  AppFinancesNotesDeFraisNouvelleRoute: typeof AppFinancesNotesDeFraisNouvelleRoute
-  AppFinancesAchatsIndexRoute: typeof AppFinancesAchatsIndexRoute
-  AppFinancesBanqueIndexRoute: typeof AppFinancesBanqueIndexRoute
-  AppFinancesClientsIndexRoute: typeof AppFinancesClientsIndexRoute
-  AppFinancesDevisIndexRoute: typeof AppFinancesDevisIndexRoute
-  AppFinancesFacturesIndexRoute: typeof AppFinancesFacturesIndexRoute
-  AppFinancesFournisseursIndexRoute: typeof AppFinancesFournisseursIndexRoute
-  AppFinancesNotesDeFraisIndexRoute: typeof AppFinancesNotesDeFraisIndexRoute
+interface AppFinanceRouteChildren {
+  AppFinanceAccountingRoute: typeof AppFinanceAccountingRoute
+  AppFinanceBudgetsRoute: typeof AppFinanceBudgetsRoute
+  AppFinancePaymentsRoute: typeof AppFinancePaymentsRoute
+  AppFinanceSettingsRoute: typeof AppFinanceSettingsRoute
+  AppFinanceIndexRoute: typeof AppFinanceIndexRoute
+  AppFinanceBankCallbackRoute: typeof AppFinanceBankCallbackRoute
+  AppFinanceCustomersPartyIdRoute: typeof AppFinanceCustomersPartyIdRoute
+  AppFinanceCustomersNewRoute: typeof AppFinanceCustomersNewRoute
+  AppFinanceExpensesExpenseIdRoute: typeof AppFinanceExpensesExpenseIdRoute
+  AppFinanceExpensesNewRoute: typeof AppFinanceExpensesNewRoute
+  AppFinanceInvoicesInvoiceIdRoute: typeof AppFinanceInvoicesInvoiceIdRoute
+  AppFinanceInvoicesNewRoute: typeof AppFinanceInvoicesNewRoute
+  AppFinancePurchasesPurchaseIdRoute: typeof AppFinancePurchasesPurchaseIdRoute
+  AppFinancePurchasesNewRoute: typeof AppFinancePurchasesNewRoute
+  AppFinanceQuotesQuoteIdRoute: typeof AppFinanceQuotesQuoteIdRoute
+  AppFinanceQuotesNewRoute: typeof AppFinanceQuotesNewRoute
+  AppFinanceSuppliersPartyIdRoute: typeof AppFinanceSuppliersPartyIdRoute
+  AppFinanceSuppliersNewRoute: typeof AppFinanceSuppliersNewRoute
+  AppFinanceBankIndexRoute: typeof AppFinanceBankIndexRoute
+  AppFinanceCustomersIndexRoute: typeof AppFinanceCustomersIndexRoute
+  AppFinanceExpensesIndexRoute: typeof AppFinanceExpensesIndexRoute
+  AppFinanceInvoicesIndexRoute: typeof AppFinanceInvoicesIndexRoute
+  AppFinancePurchasesIndexRoute: typeof AppFinancePurchasesIndexRoute
+  AppFinanceQuotesIndexRoute: typeof AppFinanceQuotesIndexRoute
+  AppFinanceSuppliersIndexRoute: typeof AppFinanceSuppliersIndexRoute
 }
 
-const AppFinancesRouteChildren: AppFinancesRouteChildren = {
-  AppFinancesBudgetsRoute: AppFinancesBudgetsRoute,
-  AppFinancesComptabiliteRoute: AppFinancesComptabiliteRoute,
-  AppFinancesPaiementsRoute: AppFinancesPaiementsRoute,
-  AppFinancesParametresRoute: AppFinancesParametresRoute,
-  AppFinancesIndexRoute: AppFinancesIndexRoute,
-  AppFinancesAchatsPurchaseIdRoute: AppFinancesAchatsPurchaseIdRoute,
-  AppFinancesAchatsNouveauRoute: AppFinancesAchatsNouveauRoute,
-  AppFinancesBanqueRetourRoute: AppFinancesBanqueRetourRoute,
-  AppFinancesClientsPartyIdRoute: AppFinancesClientsPartyIdRoute,
-  AppFinancesClientsNouveauRoute: AppFinancesClientsNouveauRoute,
-  AppFinancesDevisQuoteIdRoute: AppFinancesDevisQuoteIdRoute,
-  AppFinancesDevisNouveauRoute: AppFinancesDevisNouveauRoute,
-  AppFinancesFacturesInvoiceIdRoute: AppFinancesFacturesInvoiceIdRoute,
-  AppFinancesFacturesNouvelleRoute: AppFinancesFacturesNouvelleRoute,
-  AppFinancesFournisseursPartyIdRoute: AppFinancesFournisseursPartyIdRoute,
-  AppFinancesFournisseursNouveauRoute: AppFinancesFournisseursNouveauRoute,
-  AppFinancesNotesDeFraisExpenseIdRoute: AppFinancesNotesDeFraisExpenseIdRoute,
-  AppFinancesNotesDeFraisNouvelleRoute: AppFinancesNotesDeFraisNouvelleRoute,
-  AppFinancesAchatsIndexRoute: AppFinancesAchatsIndexRoute,
-  AppFinancesBanqueIndexRoute: AppFinancesBanqueIndexRoute,
-  AppFinancesClientsIndexRoute: AppFinancesClientsIndexRoute,
-  AppFinancesDevisIndexRoute: AppFinancesDevisIndexRoute,
-  AppFinancesFacturesIndexRoute: AppFinancesFacturesIndexRoute,
-  AppFinancesFournisseursIndexRoute: AppFinancesFournisseursIndexRoute,
-  AppFinancesNotesDeFraisIndexRoute: AppFinancesNotesDeFraisIndexRoute,
+const AppFinanceRouteChildren: AppFinanceRouteChildren = {
+  AppFinanceAccountingRoute: AppFinanceAccountingRoute,
+  AppFinanceBudgetsRoute: AppFinanceBudgetsRoute,
+  AppFinancePaymentsRoute: AppFinancePaymentsRoute,
+  AppFinanceSettingsRoute: AppFinanceSettingsRoute,
+  AppFinanceIndexRoute: AppFinanceIndexRoute,
+  AppFinanceBankCallbackRoute: AppFinanceBankCallbackRoute,
+  AppFinanceCustomersPartyIdRoute: AppFinanceCustomersPartyIdRoute,
+  AppFinanceCustomersNewRoute: AppFinanceCustomersNewRoute,
+  AppFinanceExpensesExpenseIdRoute: AppFinanceExpensesExpenseIdRoute,
+  AppFinanceExpensesNewRoute: AppFinanceExpensesNewRoute,
+  AppFinanceInvoicesInvoiceIdRoute: AppFinanceInvoicesInvoiceIdRoute,
+  AppFinanceInvoicesNewRoute: AppFinanceInvoicesNewRoute,
+  AppFinancePurchasesPurchaseIdRoute: AppFinancePurchasesPurchaseIdRoute,
+  AppFinancePurchasesNewRoute: AppFinancePurchasesNewRoute,
+  AppFinanceQuotesQuoteIdRoute: AppFinanceQuotesQuoteIdRoute,
+  AppFinanceQuotesNewRoute: AppFinanceQuotesNewRoute,
+  AppFinanceSuppliersPartyIdRoute: AppFinanceSuppliersPartyIdRoute,
+  AppFinanceSuppliersNewRoute: AppFinanceSuppliersNewRoute,
+  AppFinanceBankIndexRoute: AppFinanceBankIndexRoute,
+  AppFinanceCustomersIndexRoute: AppFinanceCustomersIndexRoute,
+  AppFinanceExpensesIndexRoute: AppFinanceExpensesIndexRoute,
+  AppFinanceInvoicesIndexRoute: AppFinanceInvoicesIndexRoute,
+  AppFinancePurchasesIndexRoute: AppFinancePurchasesIndexRoute,
+  AppFinanceQuotesIndexRoute: AppFinanceQuotesIndexRoute,
+  AppFinanceSuppliersIndexRoute: AppFinanceSuppliersIndexRoute,
 }
 
-const AppFinancesRouteWithChildren = AppFinancesRoute._addFileChildren(
-  AppFinancesRouteChildren,
+const AppFinanceRouteWithChildren = AppFinanceRoute._addFileChildren(
+  AppFinanceRouteChildren,
 )
 
 interface AppRouteChildren {
-  AppAdministrationRoute: typeof AppAdministrationRouteWithChildren
-  AppFinancesRoute: typeof AppFinancesRouteWithChildren
-  AppMachinesRoute: typeof AppMachinesRoute
-  AppProfilRoute: typeof AppProfilRoute
+  AppAdminRoute: typeof AppAdminRouteWithChildren
+  AppDevicesRoute: typeof AppDevicesRoute
+  AppFinanceRoute: typeof AppFinanceRouteWithChildren
+  AppProfileRoute: typeof AppProfileRoute
   AppIndexRoute: typeof AppIndexRoute
-  AppEmpruntsSheetIdRoute: typeof AppEmpruntsSheetIdRoute
-  AppEmpruntsNouveauRoute: typeof AppEmpruntsNouveauRoute
-  AppEvenementsEventIdRoute: typeof AppEvenementsEventIdRoute
-  AppEvenementsNouveauRoute: typeof AppEvenementsNouveauRoute
-  AppInventaireItemIdRoute: typeof AppInventaireItemIdRoute
-  AppInventaireLieuxRoute: typeof AppInventaireLieuxRoute
-  AppInventaireNouveauRoute: typeof AppInventaireNouveauRoute
-  AppMembresMemberIdRoute: typeof AppMembresMemberIdRoute
-  AppMembresNouveauRoute: typeof AppMembresNouveauRoute
-  AppProjetsProjectIdRoute: typeof AppProjetsProjectIdRoute
-  AppProjetsNouveauRoute: typeof AppProjetsNouveauRoute
+  AppBorrowingSheetIdRoute: typeof AppBorrowingSheetIdRoute
+  AppBorrowingNewRoute: typeof AppBorrowingNewRoute
+  AppEventsEventIdRoute: typeof AppEventsEventIdRoute
+  AppEventsNewRoute: typeof AppEventsNewRoute
+  AppInventoryItemIdRoute: typeof AppInventoryItemIdRoute
+  AppInventoryLocationsRoute: typeof AppInventoryLocationsRoute
+  AppInventoryNewRoute: typeof AppInventoryNewRoute
+  AppMembersMemberIdRoute: typeof AppMembersMemberIdRoute
+  AppMembersNewRoute: typeof AppMembersNewRoute
+  AppProjectsProjectIdRoute: typeof AppProjectsProjectIdRoute
+  AppProjectsNewRoute: typeof AppProjectsNewRoute
   AppQCodeRoute: typeof AppQCodeRoute
-  AppEmpruntsIndexRoute: typeof AppEmpruntsIndexRoute
-  AppEvenementsIndexRoute: typeof AppEvenementsIndexRoute
-  AppInventaireIndexRoute: typeof AppInventaireIndexRoute
-  AppMembresIndexRoute: typeof AppMembresIndexRoute
-  AppProjetsIndexRoute: typeof AppProjetsIndexRoute
-  AppEmpruntsPersonnesPersonIdRoute: typeof AppEmpruntsPersonnesPersonIdRoute
-  AppEvenementsEventIdModifierRoute: typeof AppEvenementsEventIdModifierRoute
-  AppInventaireItemIdModifierRoute: typeof AppInventaireItemIdModifierRoute
-  AppProjetsProjectIdModifierRoute: typeof AppProjetsProjectIdModifierRoute
-  AppEmpruntsPersonnesIndexRoute: typeof AppEmpruntsPersonnesIndexRoute
+  AppBorrowingIndexRoute: typeof AppBorrowingIndexRoute
+  AppEventsIndexRoute: typeof AppEventsIndexRoute
+  AppInventoryIndexRoute: typeof AppInventoryIndexRoute
+  AppMembersIndexRoute: typeof AppMembersIndexRoute
+  AppProjectsIndexRoute: typeof AppProjectsIndexRoute
+  AppBorrowingPeoplePersonIdRoute: typeof AppBorrowingPeoplePersonIdRoute
+  AppEventsEventIdEditRoute: typeof AppEventsEventIdEditRoute
+  AppInventoryItemIdEditRoute: typeof AppInventoryItemIdEditRoute
+  AppProjectsProjectIdEditRoute: typeof AppProjectsProjectIdEditRoute
+  AppBorrowingPeopleIndexRoute: typeof AppBorrowingPeopleIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
-  AppAdministrationRoute: AppAdministrationRouteWithChildren,
-  AppFinancesRoute: AppFinancesRouteWithChildren,
-  AppMachinesRoute: AppMachinesRoute,
-  AppProfilRoute: AppProfilRoute,
+  AppAdminRoute: AppAdminRouteWithChildren,
+  AppDevicesRoute: AppDevicesRoute,
+  AppFinanceRoute: AppFinanceRouteWithChildren,
+  AppProfileRoute: AppProfileRoute,
   AppIndexRoute: AppIndexRoute,
-  AppEmpruntsSheetIdRoute: AppEmpruntsSheetIdRoute,
-  AppEmpruntsNouveauRoute: AppEmpruntsNouveauRoute,
-  AppEvenementsEventIdRoute: AppEvenementsEventIdRoute,
-  AppEvenementsNouveauRoute: AppEvenementsNouveauRoute,
-  AppInventaireItemIdRoute: AppInventaireItemIdRoute,
-  AppInventaireLieuxRoute: AppInventaireLieuxRoute,
-  AppInventaireNouveauRoute: AppInventaireNouveauRoute,
-  AppMembresMemberIdRoute: AppMembresMemberIdRoute,
-  AppMembresNouveauRoute: AppMembresNouveauRoute,
-  AppProjetsProjectIdRoute: AppProjetsProjectIdRoute,
-  AppProjetsNouveauRoute: AppProjetsNouveauRoute,
+  AppBorrowingSheetIdRoute: AppBorrowingSheetIdRoute,
+  AppBorrowingNewRoute: AppBorrowingNewRoute,
+  AppEventsEventIdRoute: AppEventsEventIdRoute,
+  AppEventsNewRoute: AppEventsNewRoute,
+  AppInventoryItemIdRoute: AppInventoryItemIdRoute,
+  AppInventoryLocationsRoute: AppInventoryLocationsRoute,
+  AppInventoryNewRoute: AppInventoryNewRoute,
+  AppMembersMemberIdRoute: AppMembersMemberIdRoute,
+  AppMembersNewRoute: AppMembersNewRoute,
+  AppProjectsProjectIdRoute: AppProjectsProjectIdRoute,
+  AppProjectsNewRoute: AppProjectsNewRoute,
   AppQCodeRoute: AppQCodeRoute,
-  AppEmpruntsIndexRoute: AppEmpruntsIndexRoute,
-  AppEvenementsIndexRoute: AppEvenementsIndexRoute,
-  AppInventaireIndexRoute: AppInventaireIndexRoute,
-  AppMembresIndexRoute: AppMembresIndexRoute,
-  AppProjetsIndexRoute: AppProjetsIndexRoute,
-  AppEmpruntsPersonnesPersonIdRoute: AppEmpruntsPersonnesPersonIdRoute,
-  AppEvenementsEventIdModifierRoute: AppEvenementsEventIdModifierRoute,
-  AppInventaireItemIdModifierRoute: AppInventaireItemIdModifierRoute,
-  AppProjetsProjectIdModifierRoute: AppProjetsProjectIdModifierRoute,
-  AppEmpruntsPersonnesIndexRoute: AppEmpruntsPersonnesIndexRoute,
+  AppBorrowingIndexRoute: AppBorrowingIndexRoute,
+  AppEventsIndexRoute: AppEventsIndexRoute,
+  AppInventoryIndexRoute: AppInventoryIndexRoute,
+  AppMembersIndexRoute: AppMembersIndexRoute,
+  AppProjectsIndexRoute: AppProjectsIndexRoute,
+  AppBorrowingPeoplePersonIdRoute: AppBorrowingPeoplePersonIdRoute,
+  AppEventsEventIdEditRoute: AppEventsEventIdEditRoute,
+  AppInventoryItemIdEditRoute: AppInventoryItemIdEditRoute,
+  AppProjectsProjectIdEditRoute: AppProjectsProjectIdEditRoute,
+  AppBorrowingPeopleIndexRoute: AppBorrowingPeopleIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

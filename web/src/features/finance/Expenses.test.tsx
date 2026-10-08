@@ -88,7 +88,7 @@ describe('ExpenseFormPage', () => {
       receipt_file_ids: ['F1'],
     });
     expect(routerMock.navigate).toHaveBeenCalledWith({
-      to: '/app/finances/notes-de-frais/$expenseId',
+      to: '/app/finance/expenses/$expenseId',
       params: { expenseId: 'E1' },
     });
   });

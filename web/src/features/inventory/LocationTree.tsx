@@ -73,7 +73,7 @@ function Node({ node }: { node: Location }) {
           <span aria-hidden="true">{open ? '−' : '+'}</span>
         </button>
         <strong>{node.name}</strong> <span className="badge">{typeName}</span>
-        <Link to="/app/inventaire" search={{ site: node.site_id, location: node.id }}>
+        <Link to="/app/inventory" search={{ site: node.site_id, location: node.id }}>
           {t('inventory.locations.items')}
         </Link>
         <span className="actions">

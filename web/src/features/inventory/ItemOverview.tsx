@@ -65,7 +65,7 @@ export function ItemOverview({ item }: { item: Item }) {
       {item.custody?.sheet_id && (
         <p className="warning" role="status">
           {t('inventory.custody', { date: formatDateTime(item.custody.since, lang) })}{' '}
-          <Link to="/app/emprunts/$sheetId" params={{ sheetId: item.custody.sheet_id }}>
+          <Link to="/app/borrowing/$sheetId" params={{ sheetId: item.custody.sheet_id }}>
             {t('inventory.custodyLink')}
           </Link>
         </p>

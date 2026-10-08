@@ -60,7 +60,7 @@ export function ProjectCreatePage() {
     <section aria-labelledby="project-form-title">
       <div className="page-header">
         <h1 id="project-form-title">{t('projects.createTitle')}</h1>
-        <Link to="/app/projets">{t('projects.backToList')}</Link>
+        <Link to="/app/projects">{t('projects.backToList')}</Link>
       </div>
       <ProjectForm initial={EMPTY_PROJECT} />
     </section>
@@ -78,7 +78,7 @@ export function ProjectEditPage({ projectId }: { projectId: string }) {
     <section aria-labelledby="project-form-title">
       <div className="page-header">
         <h1 id="project-form-title">{t('projects.editTitle')}</h1>
-        <Link to="/app/projets/$projectId" params={{ projectId }}>
+        <Link to="/app/projects/$projectId" params={{ projectId }}>
           {t('projects.backToProject')}
         </Link>
       </div>
@@ -121,7 +121,7 @@ function ProjectForm({ initial, project }: { initial: ProjectValues; project?: P
     onSuccess: (saved) => {
       client.setQueryData(projectKeys.detail(saved.id), saved);
       void client.invalidateQueries({ queryKey: projectKeys.lists() });
-      void navigate({ to: '/app/projets/$projectId', params: { projectId: saved.id } });
+      void navigate({ to: '/app/projects/$projectId', params: { projectId: saved.id } });
     },
     onError: (err) => setErrors(serverFieldErrors(err)),
   });

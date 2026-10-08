@@ -33,7 +33,7 @@ export function InvoicesPage() {
       <div className="page-header">
         <h2 id="invoices-title">{t('finance.sections.invoices')}</h2>
         {can(Permissions.invoiceCreate) && (
-          <Link to="/app/finances/factures/nouvelle" className="button button-primary">
+          <Link to="/app/finance/invoices/new" className="button button-primary">
             {t('finance.invoices.new')}
           </Link>
         )}
@@ -102,7 +102,7 @@ export function InvoiceTable({ invoices }: { invoices: readonly Invoice[] }) {
           {invoices.map((inv) => (
             <tr key={inv.id}>
               <td>
-                <Link to="/app/finances/factures/$invoiceId" params={{ invoiceId: inv.id }}>
+                <Link to="/app/finance/invoices/$invoiceId" params={{ invoiceId: inv.id }}>
                   {inv.number || t('finance.invoices.draftNumber')}
                 </Link>
                 {inv.kind === 'avoir' && (

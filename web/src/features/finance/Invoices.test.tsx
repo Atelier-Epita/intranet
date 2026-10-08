@@ -141,7 +141,7 @@ describe('InvoiceDetailPage', () => {
     await user.click(screen.getByRole('button', { name: 'Supprimer' }));
     await user.click(screen.getByRole('button', { name: 'Confirmer : Supprimer' }));
     await waitFor(() =>
-      expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/finances/factures' }),
+      expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/finance/invoices' }),
     );
   });
 
@@ -193,7 +193,7 @@ describe('InvoiceDetailPage', () => {
     );
     await waitFor(() =>
       expect(routerMock.navigate).toHaveBeenCalledWith({
-        to: '/app/finances/factures/$invoiceId',
+        to: '/app/finance/invoices/$invoiceId',
         params: { invoiceId: 'A1' },
       }),
     );

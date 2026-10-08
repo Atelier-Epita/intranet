@@ -32,7 +32,7 @@ export function QuotesPage() {
       <div className="page-header">
         <h2 id="quotes-title">{t('finance.sections.quotes')}</h2>
         {can(Permissions.quoteCreate) && (
-          <Link to="/app/finances/devis/nouveau" className="button button-primary">
+          <Link to="/app/finance/quotes/new" className="button button-primary">
             {t('finance.quotes.new')}
           </Link>
         )}
@@ -70,7 +70,7 @@ export function QuoteTable({ quotes }: { quotes: readonly Quote[] }) {
           {quotes.map((q) => (
             <tr key={q.id}>
               <td>
-                <Link to="/app/finances/devis/$quoteId" params={{ quoteId: q.id }}>
+                <Link to="/app/finance/quotes/$quoteId" params={{ quoteId: q.id }}>
                   {q.number || t('finance.quotes.draftNumber')}
                 </Link>
               </td>

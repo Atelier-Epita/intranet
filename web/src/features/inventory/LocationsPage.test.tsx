@@ -184,7 +184,7 @@ describe('QrResolvePage', () => {
     renderApp(<QrResolvePage code="A-1" />);
     await waitFor(() =>
       expect(routerMock.navigate).toHaveBeenCalledWith({
-        to: '/app/inventaire/$itemId',
+        to: '/app/inventory/$itemId',
         params: { itemId: 'i1' },
         replace: true,
       }),
@@ -193,12 +193,12 @@ describe('QrResolvePage', () => {
 
   it('returns to the ongoing borrowing action of the tab', async () => {
     stubObjectUrls();
-    setBorrowingContext('/app/emprunts/s1');
+    setBorrowingContext('/app/borrowing/s1');
     mockApi({ [`GET ${B}/resolve/A-1`]: item() });
     renderApp(<QrResolvePage code="A-1" />);
     await waitFor(() =>
       expect(routerMock.navigate).toHaveBeenCalledWith({
-        href: '/app/emprunts/s1?ajout=i1',
+        href: '/app/borrowing/s1?add=i1',
         replace: true,
       }),
     );

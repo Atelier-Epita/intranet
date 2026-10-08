@@ -50,7 +50,7 @@ export function ReturnSection({ sheet, added, onAdded }: ReturnSectionProps) {
   });
 
   useEffect(() => {
-    setBorrowingContext(`/app/emprunts/${sheet.id}`);
+    setBorrowingContext(`/app/borrowing/${sheet.id}`);
   }, [sheet.id]);
 
   const tick = (itemId: string, on = true) =>

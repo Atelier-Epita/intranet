@@ -443,11 +443,11 @@
     },
     "tabs": {
       "label": "Profile sections",
-      "profil": "Profile",
-      "historique": "History",
-      "mandats": "Mandates",
-      "formations": "Trainings",
-      "adhesions": "Memberships"
+      "profile": "Profile",
+      "history": "History",
+      "mandates": "Mandates",
+      "trainings": "Trainings",
+      "memberships": "Memberships"
     },
     "private": {
       "title": "Private information"
@@ -906,11 +906,11 @@
     },
     "tabs": {
       "label": "Item sections",
-      "apercu": "Overview",
+      "overview": "Overview",
       "stock": "Stock",
       "maintenance": "Maintenance",
-      "incidents": "Issues",
-      "historique": "History"
+      "issues": "Issues",
+      "history": "History"
     },
     "trainings": {
       "title": "Required trainings",
@@ -1357,8 +1357,8 @@
     "today": "Today",
     "views": {
       "label": "View",
-      "agenda": "Agenda (5 days)",
-      "semaine": "Week"
+      "list": "Agenda (5 days)",
+      "week": "Week"
     },
     "filters": {
       "allSites": "All sites",

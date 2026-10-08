@@ -28,7 +28,7 @@ export function InventoryTab({ project }: { project: Project }) {
       <div className="page-header">
         <h2 id="project-items-title">{t('projects.tabs.inventory')}</h2>
         {can(Permissions.inventoryCreate) && (
-          <Link to="/app/inventaire/nouveau" className="button">
+          <Link to="/app/inventory/new" className="button">
             {t('projects.inventory.add')}
           </Link>
         )}
@@ -43,7 +43,7 @@ export function InventoryTab({ project }: { project: Project }) {
                 {page.items.map((item) => (
                   <li key={item.id}>
                     <span>
-                      <Link to="/app/inventaire/$itemId" params={{ itemId: item.id }}>
+                      <Link to="/app/inventory/$itemId" params={{ itemId: item.id }}>
                         {item.name}
                       </Link>{' '}
                       {item.short_code && <code className="muted">{item.short_code}</code>}

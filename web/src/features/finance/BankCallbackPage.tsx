@@ -42,7 +42,7 @@ export function BankCallbackPage({ params }: { params: BankCallbackParams }) {
     started.current = true;
     void completeConsent(params).then(async (search) => {
       await queryClient.invalidateQueries({ queryKey: bankKeys.all });
-      await navigate({ to: '/app/finances/banque', search, replace: true });
+      await navigate({ to: '/app/finance/bank', search, replace: true });
     });
   }, [params, navigate, queryClient]);
   return (

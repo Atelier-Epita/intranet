@@ -82,7 +82,7 @@ describe('ItemCreatePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Nouvel objet' }));
     await waitFor(() =>
       expect(routerMock.navigate).toHaveBeenCalledWith({
-        to: '/app/inventaire/$itemId',
+        to: '/app/inventory/$itemId',
         params: { itemId: 'i9' },
       }),
     );

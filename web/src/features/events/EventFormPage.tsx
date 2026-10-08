@@ -26,7 +26,7 @@ export function EventCreatePage({ initial }: { initial?: Partial<EventValues> })
     <section aria-labelledby="event-form-title">
       <div className="page-header">
         <h1 id="event-form-title">{t('eventsApp.createTitle')}</h1>
-        <Link to="/app/evenements">{t('eventsApp.backToPlanning')}</Link>
+        <Link to="/app/events">{t('eventsApp.backToPlanning')}</Link>
       </div>
       <EventForm initial={{ ...EMPTY_EVENT, ...initial }} />
     </section>
@@ -45,7 +45,7 @@ export function EventEditPage({ eventId }: { eventId: string }) {
     <section aria-labelledby="event-form-title">
       <div className="page-header">
         <h1 id="event-form-title">{t('eventsApp.editTitle')}</h1>
-        <Link to="/app/evenements/$eventId" params={{ eventId }}>
+        <Link to="/app/events/$eventId" params={{ eventId }}>
           {t('eventsApp.backToEvent')}
         </Link>
       </div>
@@ -89,7 +89,7 @@ function EventForm({ initial, event, onConflict }: EventFormProps) {
     onSuccess: (saved) => {
       client.setQueryData(eventKeys.detail(saved.id), saved);
       void client.invalidateQueries({ queryKey: eventKeys.occurrences() });
-      void navigate({ to: '/app/evenements/$eventId', params: { eventId: saved.id } });
+      void navigate({ to: '/app/events/$eventId', params: { eventId: saved.id } });
     },
     onError: (err) => {
       if (event && refetchOnConflict(client, event.id, err)) {

@@ -8,7 +8,7 @@ import { BankAccounts, BankTransactions } from './BankTransactions';
 import { SensitiveHint, SiteSelect } from './common';
 
 export interface BankPageProps {
-  /** Outcome of a consent flow (`/app/finances/banque/retour`). */
+  /** Outcome of a consent flow (`/app/finance/bank/callback`). */
   consent?: 'ok' | 'error';
   /** Error code of a failed consent. */
   reason?: string;

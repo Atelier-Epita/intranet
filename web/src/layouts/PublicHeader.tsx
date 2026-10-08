@@ -20,7 +20,7 @@ export function PublicHeader() {
               </Link>
             </li>
             <li>
-              <Link to="/evenements" activeProps={{ 'aria-current': 'page' }}>
+              <Link to="/events" activeProps={{ 'aria-current': 'page' }}>
                 {t('nav.events')}
               </Link>
             </li>
@@ -34,7 +34,7 @@ export function PublicHeader() {
         <div className={styles.tools}>
           <LanguageSwitcher />
           <ThemeToggle />
-          <Link to="/connexion" className={`button button-primary ${styles.login}`}>
+          <Link to="/login" className={`button button-primary ${styles.login}`}>
             {t('nav.login')}
           </Link>
         </div>

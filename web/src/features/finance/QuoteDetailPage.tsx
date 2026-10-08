@@ -37,7 +37,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
   return (
     <section aria-labelledby="quote-title">
       <p>
-        <Link to="/app/finances/devis">{t('finance.backToList')}</Link>
+        <Link to="/app/finance/quotes">{t('finance.backToList')}</Link>
       </p>
       <QueryState query={query} lines={8}>
         {(q) => <QuoteView key={q.version} quote={q} />}
@@ -69,7 +69,7 @@ function QuoteView({ quote }: { quote: Quote }) {
     onSuccess: async (res) => {
       refresh(res.quote);
       await navigate({
-        to: '/app/finances/factures/$invoiceId',
+        to: '/app/finance/invoices/$invoiceId',
         params: { invoiceId: res.invoice.id },
       });
     },
@@ -78,7 +78,7 @@ function QuoteView({ quote }: { quote: Quote }) {
     mutationFn: () => deleteQuote(quote.id),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: financeKeys.list('quotes') });
-      await navigate({ to: '/app/finances/devis' });
+      await navigate({ to: '/app/finance/quotes' });
     },
   });
   const editable = capable(
@@ -132,7 +132,7 @@ function QuoteView({ quote }: { quote: Quote }) {
           </button>
         )}
         {quote.invoice_id && (
-          <Link to="/app/finances/factures/$invoiceId" params={{ invoiceId: quote.invoice_id }}>
+          <Link to="/app/finance/invoices/$invoiceId" params={{ invoiceId: quote.invoice_id }}>
             {t('finance.quotes.seeInvoice')}
           </Link>
         )}

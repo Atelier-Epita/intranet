@@ -449,11 +449,11 @@
     },
     "tabs": {
       "label": "Sections de la fiche",
-      "profil": "Profil",
-      "historique": "Historique",
-      "mandats": "Mandats",
-      "formations": "Formations",
-      "adhesions": "Adhésions"
+      "profile": "Profil",
+      "history": "Historique",
+      "mandates": "Mandats",
+      "trainings": "Formations",
+      "memberships": "Adhésions"
     },
     "private": {
       "title": "Informations privées"
@@ -915,11 +915,11 @@
     },
     "tabs": {
       "label": "Sections de l'objet",
-      "apercu": "Aperçu",
+      "overview": "Aperçu",
       "stock": "Stock",
       "maintenance": "Maintenance",
-      "incidents": "Incidents",
-      "historique": "Historique"
+      "issues": "Incidents",
+      "history": "Historique"
     },
     "trainings": {
       "title": "Formations requises",
@@ -1366,8 +1366,8 @@
     "today": "Aujourd'hui",
     "views": {
       "label": "Affichage",
-      "agenda": "Agenda (5 jours)",
-      "semaine": "Semaine"
+      "list": "Agenda (5 jours)",
+      "week": "Semaine"
     },
     "filters": {
       "allSites": "Tous les sites",

@@ -46,7 +46,7 @@ export function ExpenseFormPage() {
     onSuccess: async (e) => {
       await client.invalidateQueries({ queryKey: financeKeys.list('expenses') });
       await navigate({
-        to: '/app/finances/notes-de-frais/$expenseId',
+        to: '/app/finance/expenses/$expenseId',
         params: { expenseId: e.id },
       });
     },
@@ -54,7 +54,7 @@ export function ExpenseFormPage() {
   return (
     <section aria-labelledby="expense-new-title">
       <p>
-        <Link to="/app/finances/notes-de-frais">{t('finance.backToList')}</Link>
+        <Link to="/app/finance/expenses">{t('finance.backToList')}</Link>
       </p>
       <h2 id="expense-new-title">{t('finance.expenses.new')}</h2>
       <ExpenseForm

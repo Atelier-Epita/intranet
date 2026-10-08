@@ -26,7 +26,7 @@ export function CreditNoteForm({ invoice }: { invoice: Invoice }) {
       createCreditNote(invoice.id, input),
     onSuccess: async (cn) => {
       await client.invalidateQueries({ queryKey: financeKeys.list('invoices') });
-      await navigate({ to: '/app/finances/factures/$invoiceId', params: { invoiceId: cn.id } });
+      await navigate({ to: '/app/finance/invoices/$invoiceId', params: { invoiceId: cn.id } });
     },
     onError: (err) => setErrors(serverFieldErrors(err)),
   });

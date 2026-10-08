@@ -69,7 +69,7 @@ export function MembersPage() {
         <div className="actions">
           {can(Permissions.membersCreate) && (
             <>
-              <Link to="/app/membres/nouveau" className="button button-primary">
+              <Link to="/app/members/new" className="button button-primary">
                 {t('members.create')}
               </Link>
               <button

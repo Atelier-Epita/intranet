@@ -132,7 +132,7 @@ describe('QuoteDetailPage', () => {
     await user.click(screen.getByRole('button', { name: 'Convertir en facture' }));
     await waitFor(() =>
       expect(routerMock.navigate).toHaveBeenCalledWith({
-        to: '/app/finances/factures/$invoiceId',
+        to: '/app/finance/invoices/$invoiceId',
         params: { invoiceId: 'I1' },
       }),
     );
@@ -150,7 +150,7 @@ describe('QuoteDetailPage', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmer : Supprimer' }));
     await waitFor(() => expect(api.find('DELETE /v1/finance/quotes/Q1')).toHaveLength(1));
     await waitFor(() =>
-      expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/finances/devis' }),
+      expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/finance/quotes' }),
     );
   });
 

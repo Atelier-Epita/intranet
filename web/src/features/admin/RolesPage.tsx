@@ -53,7 +53,7 @@ export function RolesPage() {
                   {page.items.map((r) => (
                     <tr key={r.id}>
                       <td>
-                        <Link to="/app/administration/roles/$roleId" params={{ roleId: r.id }}>
+                        <Link to="/app/admin/roles/$roleId" params={{ roleId: r.id }}>
                           {r.name}
                         </Link>{' '}
                         {r.system && <span className="badge">{t('roles.system')}</span>}
@@ -84,7 +84,7 @@ function CreateRole({ onCancel }: { onCancel: () => void }) {
     mutationFn: createRole,
     onSuccess: async (role) => {
       await client.invalidateQueries({ queryKey: authzKeys.roles });
-      await navigate({ to: '/app/administration/roles/$roleId', params: { roleId: role.id } });
+      await navigate({ to: '/app/admin/roles/$roleId', params: { roleId: role.id } });
     },
     onError: (err) => setErrors(serverFieldErrors(err)),
   });

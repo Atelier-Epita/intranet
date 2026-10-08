@@ -45,8 +45,8 @@ export function CalendarTokenSection() {
 
   const info = query.data;
   return (
-    <section className="section" aria-labelledby="agenda">
-      <h2 id="agenda" tabIndex={-1}>
+    <section className="section" aria-labelledby="calendar">
+      <h2 id="calendar" tabIndex={-1}>
         {t('calendarToken.title')}
       </h2>
       <p className="muted">{t('calendarToken.lead')}</p>

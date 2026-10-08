@@ -106,7 +106,7 @@ describe('SheetDetailPage draft', () => {
     expect(
       await screen.findByRole('heading', { name: 'Emprunt de Ada Lovelace' }),
     ).toBeInTheDocument();
-    expect(getBorrowingContext()).toBe('/app/emprunts/s1');
+    expect(getBorrowingContext()).toBe('/app/borrowing/s1');
 
     const photos = screen
       .getByRole('heading', { name: 'Photos de sortie' })

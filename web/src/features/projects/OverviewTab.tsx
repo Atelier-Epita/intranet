@@ -151,7 +151,7 @@ function Admin({ project }: { project: Project }) {
     mutationFn: () => deleteProject(project.id),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: projectKeys.lists() });
-      void navigate({ to: '/app/projets' });
+      void navigate({ to: '/app/projects' });
     },
   });
   if (!capable(project, 'update') && !capable(project, 'delete')) return null;
@@ -159,7 +159,7 @@ function Admin({ project }: { project: Project }) {
     <div className="actions section">
       {capable(project, 'update') && (
         <Link
-          to="/app/projets/$projectId/modifier"
+          to="/app/projects/$projectId/edit"
           params={{ projectId: project.id }}
           className="button"
         >
