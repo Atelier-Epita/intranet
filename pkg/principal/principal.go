@@ -31,6 +31,8 @@ type OwnerKind string
 const (
 	OwnerUser    OwnerKind = "user"
 	OwnerProject OwnerKind = "project"
+	// OwnerDevice keys authenticate device agents; they are issued by the devices service only.
+	OwnerDevice OwnerKind = "device"
 )
 
 // Principal is the authenticated caller of a request.
