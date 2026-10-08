@@ -172,7 +172,7 @@
     "retry": "Retry the stock movement",
     "errors": {
       "forbidden": "missing stock movement permission",
-      "insufficient_stock": "insufficient stock",
+      "rejected": "rejected (insufficient stock or not a consumable)",
       "not_found": "item not found",
       "invalid": "invalid movement"
     }

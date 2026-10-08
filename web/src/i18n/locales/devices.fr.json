@@ -172,7 +172,7 @@
     "retry": "Relancer le déstockage",
     "errors": {
       "forbidden": "droit de mouvement de stock manquant",
-      "insufficient_stock": "stock insuffisant",
+      "rejected": "refusé (stock insuffisant ou pas un consommable)",
       "not_found": "article introuvable",
       "invalid": "mouvement invalide"
     }

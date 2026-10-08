@@ -487,7 +487,7 @@ components:
         unit: {type: string}
         reference: {type: string}
         status: {type: string, enum: [pending, done, failed]}
-        error: {type: string, description: 'Error code: forbidden, insufficient_stock, not_found, invalid'}
+        error: {type: string, description: 'Error code: forbidden, rejected (insufficient stock, not a consumable), not_found'}
     JobInput:
       type: object
       required: [payload]

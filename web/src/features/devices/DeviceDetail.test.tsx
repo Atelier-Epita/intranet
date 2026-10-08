@@ -114,7 +114,7 @@ describe('DeviceDetailPage', () => {
             unit: 'g',
             reference: 'devices:print:P2',
             status: 'failed',
-            error: 'insufficient_stock',
+            error: 'rejected',
           },
         }),
       ]),
