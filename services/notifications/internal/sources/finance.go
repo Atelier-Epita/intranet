@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"regexp"
-	"slices"
 	"strconv"
 	"time"
 
@@ -82,8 +81,7 @@ func invoiceCreated(ctx context.Context, h *Handler, ev cloudevent.Event) error 
 
 func invoicePaid(ctx context.Context, h *Handler, ev cloudevent.Event) error {
 	var d financeData
-	if !h.decode(ctx, ev, &d) || !validID(d.InvoiceID) || !slices.Contains([]string{"paid", "payee"}, d.Status) ||
-		!slices.Contains([]string{"invoice", "facture"}, d.Kind) {
+	if !h.decode(ctx, ev, &d) || !validID(d.InvoiceID) || d.Status != "paid" || d.Kind != "invoice" {
 		return nil
 	}
 	creator, err := h.Creators.Creator(ctx, d.InvoiceID)
