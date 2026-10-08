@@ -27,7 +27,7 @@ func TestTop(t *testing.T) {
 	member := testenv.As(testenv.Member)
 	for _, b := range []budget.Budget{small, large, zero} {
 		x, err := e.Expenses.Prepare(member, expense.Input{SiteID: "paris", BudgetID: b.ID, Title: "Taxi", Date: "2026-10-05",
-			Category: "transport", AmountCents: 2400})
+			Category: "travel", AmountCents: 2400})
 		if err == nil {
 			x, err = e.Expenses.Create(member, x)
 		}

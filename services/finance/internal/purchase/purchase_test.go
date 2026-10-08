@@ -112,7 +112,7 @@ func TestWorkflow(t *testing.T) {
 	if !p.Committed() || p.Status != purchase.StatusInvoiced || p.SupplierCode != sup.AccountCode {
 		t.Fatalf("invoiced %+v", p)
 	}
-	pay := payment.Input{SiteID: "paris", Date: "2026-10-08", Method: "virement", AmountCents: p.GrossCents,
+	pay := payment.Input{SiteID: "paris", Date: "2026-10-08", Method: "transfer", AmountCents: p.GrossCents,
 		Allocations: []payment.Allocation{{Kind: payment.KindPurchase, ID: p.ID, AmountCents: p.GrossCents}}}
 	if _, err := e.Payments.Record(ctx, pay); err != nil {
 		t.Fatal(err)

@@ -17,9 +17,9 @@ func TestSettings(t *testing.T) {
 		t.Fatalf("seeded %+v %v", got, err)
 	}
 	in := settings.Settings{VATNumber: "FR1", PaymentTermsDays: 45, FiscalYearStartMonth: 9,
-		Accounts: settings.Accounts{Sales: "706100", Expenses: map[string]string{"repas": "625700"}}, Journals: settings.Journals{Sales: "VT"}}
+		Accounts: settings.Accounts{Sales: "706100", Expenses: map[string]string{"meals": "625700"}}, Journals: settings.Journals{Sales: "VT"}}
 	saved, err := e.Settings.Put(ctx, in)
-	if err != nil || saved.Accounts.Sales != "706100" || saved.Accounts.Expenses["repas"] != "625700" || saved.Accounts.Bank == "" {
+	if err != nil || saved.Accounts.Sales != "706100" || saved.Accounts.Expenses["meals"] != "625700" || saved.Accounts.Bank == "" {
 		t.Fatalf("put %+v %v", saved, err)
 	}
 	if got, _ := e.Settings.Get(ctx); got.FiscalYearStartMonth != 9 || got.PaymentTermsDays != 45 || got.Journals.Sales != "VT" {

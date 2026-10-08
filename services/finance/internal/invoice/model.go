@@ -18,20 +18,20 @@ import (
 
 // Kinds.
 const (
-	KindInvoice    = "facture"
-	KindCreditNote = "avoir"
+	KindInvoice    = "invoice"
+	KindCreditNote = "credit_note"
 )
 
-// Statuses (French slugs). "payee" means settled (payments and credit notes).
+// Statuses. "paid" means settled (payments and credit notes).
 const (
-	StatusDraft         = "brouillon"
-	StatusIssued        = "emise"
-	StatusPartiallyPaid = "partiellement_payee"
-	StatusPaid          = "payee"
+	StatusDraft         = "draft"
+	StatusIssued        = "issued"
+	StatusPartiallyPaid = "partially_paid"
+	StatusPaid          = "paid"
 )
 
 // OperationCategories lists the operation natures (mandatory mention of the 2026 e-invoicing reform).
-var OperationCategories = []string{"biens", "services", "mixte"}
+var OperationCategories = []string{"goods", "services", "mixed"}
 
 // PDF archiving states.
 const (

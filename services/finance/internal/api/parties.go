@@ -13,7 +13,7 @@ import (
 
 type partyQuery struct {
 	Query string `form:"q" binding:"max=200"`
-	Kind  string `form:"kind" binding:"omitempty,oneof=entreprise particulier administration"`
+	Kind  string `form:"kind" binding:"omitempty,oneof=company individual public_body"`
 	User  string `form:"user_id" binding:"max=64"`
 }
 

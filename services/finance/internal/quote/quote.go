@@ -21,13 +21,13 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 )
 
-// Statuses (French slugs).
+// Statuses.
 const (
-	StatusDraft    = "brouillon"
-	StatusSent     = "envoye"
-	StatusAccepted = "accepte"
-	StatusRefused  = "refuse"
-	StatusExpired  = "expire"
+	StatusDraft    = "draft"
+	StatusSent     = "sent"
+	StatusAccepted = "accepted"
+	StatusRefused  = "rejected"
+	StatusExpired  = "expired"
 )
 
 var transitions = map[string][]string{

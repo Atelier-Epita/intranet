@@ -57,7 +57,7 @@ type Settings struct {
 }
 
 // ExpenseCategories lists the expense claim categories.
-var ExpenseCategories = []string{"fournitures", "materiel", "transport", "repas", "hebergement", "autre"}
+var ExpenseCategories = []string{"supplies", "equipment", "travel", "meals", "accommodation", "other"}
 
 // Defaults returns the default settings.
 func Defaults() Settings {
@@ -67,8 +67,8 @@ func Defaults() Settings {
 			Customers: "411000", Suppliers: "401000", Members: "467000", Bank: "512000", Sales: "706000",
 			Purchases: "606000", BankFees: "627000", VATCollected: "445710", VATDeductible: "445660",
 			Expenses: map[string]string{
-				"fournitures": "606400", "materiel": "606300", "transport": "625100", "repas": "625700",
-				"hebergement": "625600", "autre": "628000",
+				"supplies": "606400", "equipment": "606300", "travel": "625100", "meals": "625700",
+				"accommodation": "625600", "other": "628000",
 			},
 		},
 		Journals: Journals{Sales: "VE", Purchases: "AC", Bank: "BQ", Misc: "OD"},

@@ -41,7 +41,7 @@ func TestBuilders(t *testing.T) {
 		{"credit note", Sale(piece(), cust, tot, true), map[string][2]int64{"411000": {0, 20376}, "706000": {18200, 0}, "445710": {2176, 0}}},
 		{"purchase", Purchase(piece(), Aux{Code: "F1"}, tot, ""), map[string][2]int64{"606000": {18200, 0}, "445660": {2176, 0}, "401000": {0, 20376}}},
 		{"purchase account", Purchase(piece(), Aux{Code: "F1"}, tot, "601000"), map[string][2]int64{"601000": {18200, 0}}},
-		{"expense", Expense(piece(), Aux{Code: "M1"}, "transport", 2400, 400), map[string][2]int64{"625100": {2000, 0}, "445660": {400, 0}, "467000": {0, 2400}}},
+		{"expense", Expense(piece(), Aux{Code: "M1"}, "travel", 2400, 400), map[string][2]int64{"625100": {2000, 0}, "445660": {400, 0}, "467000": {0, 2400}}},
 		{"expense unknown category", Expense(piece(), Aux{}, "zzz", 1000, 0), map[string][2]int64{"606000": {1000, 0}, "467000": {0, 1000}}},
 		{"bank in with fees", Bank(piece(), 9800, 200, true, []Settlement{{Account: "411000", AmountCents: 6000}, {Account: "411000", AmountCents: 4000}}),
 			map[string][2]int64{"512000": {9800, 0}, "627000": {200, 0}, "411000": {0, 10000}}},

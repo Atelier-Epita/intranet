@@ -88,11 +88,11 @@ func (s *Service) count(ctx context.Context, c *mongo.Collection, filter bson.D)
 
 // PendingPurchases counts the purchase requests awaiting a decision within the approver scope.
 func (s *Service) PendingPurchases(ctx context.Context, scope authzclient.Scope, site string) (int64, error) {
-	return s.count(ctx, s.Store.Purchases, match(scope, site, bson.E{Key: "status", Value: "demande"}))
+	return s.count(ctx, s.Store.Purchases, match(scope, site, bson.E{Key: "status", Value: "requested"}))
 }
 
 // PendingExpenses counts the submitted claims the user may decide (own claims excluded).
 func (s *Service) PendingExpenses(ctx context.Context, scope authzclient.Scope, site, userID string) (int64, error) {
-	return s.count(ctx, s.Store.Expenses, match(scope, site, bson.E{Key: "status", Value: "soumise"},
+	return s.count(ctx, s.Store.Expenses, match(scope, site, bson.E{Key: "status", Value: "submitted"},
 		bson.E{Key: "requester_id", Value: bson.D{{Key: "$ne", Value: userID}}}))
 }

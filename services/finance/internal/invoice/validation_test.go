@@ -56,7 +56,7 @@ func TestFacturXValidation(t *testing.T) {
 	samples := map[string]invoice.Invoice{
 		"standard":    standard,
 		"credit-note": credit,
-		"multi-rate": issue(company.ID, invoice.Input{Subject: "Fournitures et formation", OperationCategory: "mixte",
+		"multi-rate": issue(company.ID, invoice.Input{Subject: "Fournitures et formation", OperationCategory: "mixed",
 			VATExemptionReason: "Exonération article 261-4-4° du CGI", Notes: "Merci pour votre confiance.",
 			Lines: []money.Line{
 				{Description: "Plaque PMMA 600×400", Quantity: 3000, Unit: "piece", UnitPriceCents: 1890, VATRateBP: 2000, DiscountBP: 1000},
@@ -65,7 +65,7 @@ func TestFacturXValidation(t *testing.T) {
 				{Description: "Revue", Quantity: 2000, UnitPriceCents: 650, VATRateBP: 210},
 				{Description: "Formation (exonérée)", Quantity: 1000, UnitPriceCents: 15000, VATRateBP: 0},
 			}}),
-		"b2c": issue(e.Individual(t).ID, invoice.Input{Subject: "Impression 3D", OperationCategory: "biens",
+		"b2c": issue(e.Individual(t).ID, invoice.Input{Subject: "Impression 3D", OperationCategory: "goods",
 			Lines: []money.Line{testenv.Line("Impression 3D PLA", 3, 1250, 2000)}}),
 		"eu-b2b": issue(foreign.ID, invoice.Input{Subject: "Prestation atelier", ServiceDate: "2026-10-02", OperationCategory: "services",
 			Lines: []money.Line{testenv.Line("Fraisage CNC", 4, 6000, 2000)}}),

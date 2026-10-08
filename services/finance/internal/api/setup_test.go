@@ -126,7 +126,7 @@ func lines() []map[string]any {
 // customer creates a company customer through the API.
 func (x *harness) customer() string {
 	x.t.Helper()
-	out := x.do(http.MethodPost, "/v1/finance/customers", treasurer, map[string]any{"kind": "entreprise", "name": "ACME",
+	out := x.do(http.MethodPost, "/v1/finance/customers", treasurer, map[string]any{"kind": "company", "name": "ACME",
 		"siret": "98765432100018", "address": map[string]any{"line1": "1 rue", "postal_code": "75001", "city": "Paris"}}, http.StatusCreated)
 	return out["id"].(string)
 }

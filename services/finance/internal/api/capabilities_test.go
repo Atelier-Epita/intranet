@@ -65,8 +65,8 @@ func TestInvoiceAndQuoteCapabilities(t *testing.T) {
 	qbase := "/v1/finance/quotes/" + q["id"].(string)
 	expectCaps(t, "member quote", caps(t, x.do(http.MethodGet, qbase, member, nil, http.StatusOK)),
 		map[string]bool{"edit": false, "change_status": false})
-	x.do(http.MethodPost, qbase+"/status", treasurer, map[string]any{"status": "envoye"}, http.StatusOK)
-	acc := x.do(http.MethodPost, qbase+"/status", treasurer, map[string]any{"status": "accepte"}, http.StatusOK)
+	x.do(http.MethodPost, qbase+"/status", treasurer, map[string]any{"status": "sent"}, http.StatusOK)
+	acc := x.do(http.MethodPost, qbase+"/status", treasurer, map[string]any{"status": "accepted"}, http.StatusOK)
 	expectCaps(t, "accepted", caps(t, acc), map[string]bool{"edit": false, "change_status": false, "convert": true})
 	conv := x.do(http.MethodPost, qbase+"/convert", treasurer, nil, http.StatusCreated)
 	expectCaps(t, "converted quote", caps(t, conv["quote"].(map[string]any)), map[string]bool{"convert": false})
@@ -91,7 +91,7 @@ func TestWorkflowCapabilities(t *testing.T) {
 	x.expect(x.call(http.MethodGet, "/v1/finance/purchases", treasurer, nil), http.StatusOK, &page)
 	expectCaps(t, "listed purchase", caps(t, page.Items[0]), map[string]bool{"attach_invoice": true})
 
-	exp := map[string]any{"site_id": "paris", "title": "Taxi", "date": "2026-10-06", "category": "transport", "amount_cents": 2500}
+	exp := map[string]any{"site_id": "paris", "title": "Taxi", "date": "2026-10-06", "category": "travel", "amount_cents": 2500}
 	e := x.do(http.MethodPost, "/v1/finance/expenses", member, exp, http.StatusCreated)
 	expectCaps(t, "own draft", caps(t, e), map[string]bool{"edit": true, "delete": true, "submit": true, "approve": false})
 	ebase := "/v1/finance/expenses/" + e["id"].(string)

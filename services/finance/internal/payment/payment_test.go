@@ -23,12 +23,12 @@ func TestValidation(t *testing.T) {
 	ctx := testenv.As(testenv.Treasurer)
 	id := "01J9ZQ3V5W6X7Y8Z9A0B1C2D3E"
 	cases := map[string]payment.Input{
-		"site_id":      {SiteID: "Paris!", Date: "2026-10-07", Method: "virement", AmountCents: 1, Allocations: []payment.Allocation{{Kind: "invoice", ID: id, AmountCents: 1}}},
-		"date":         {SiteID: "paris", Date: "07/10/2026", Method: "virement", AmountCents: 1, Allocations: []payment.Allocation{{Kind: "invoice", ID: id, AmountCents: 1}}},
+		"site_id":      {SiteID: "Paris!", Date: "2026-10-07", Method: "transfer", AmountCents: 1, Allocations: []payment.Allocation{{Kind: "invoice", ID: id, AmountCents: 1}}},
+		"date":         {SiteID: "paris", Date: "07/10/2026", Method: "transfer", AmountCents: 1, Allocations: []payment.Allocation{{Kind: "invoice", ID: id, AmountCents: 1}}},
 		"method":       {SiteID: "paris", Date: "2026-10-07", Method: "bitcoin", AmountCents: 1, Allocations: []payment.Allocation{{Kind: "invoice", ID: id, AmountCents: 1}}},
-		"amount_cents": {SiteID: "paris", Date: "2026-10-07", Method: "virement", Allocations: []payment.Allocation{{Kind: "invoice", ID: id, AmountCents: 1}}},
-		"fees_cents":   {SiteID: "paris", Date: "2026-10-07", Method: "virement", AmountCents: 1, FeesCents: 1, Allocations: []payment.Allocation{{Kind: "purchase", ID: id, AmountCents: 1}}},
-		"allocations":  {SiteID: "paris", Date: "2026-10-07", Method: "virement", AmountCents: 5, Incoming: true, Allocations: []payment.Allocation{{Kind: "invoice", ID: id, AmountCents: 4}}},
+		"amount_cents": {SiteID: "paris", Date: "2026-10-07", Method: "transfer", Allocations: []payment.Allocation{{Kind: "invoice", ID: id, AmountCents: 1}}},
+		"fees_cents":   {SiteID: "paris", Date: "2026-10-07", Method: "transfer", AmountCents: 1, FeesCents: 1, Allocations: []payment.Allocation{{Kind: "purchase", ID: id, AmountCents: 1}}},
+		"allocations":  {SiteID: "paris", Date: "2026-10-07", Method: "transfer", AmountCents: 5, Incoming: true, Allocations: []payment.Allocation{{Kind: "invoice", ID: id, AmountCents: 4}}},
 	}
 	for field, in := range cases {
 		if _, err := e.Payments.Record(ctx, in); problem.From(err).Fields[field] == "" {
@@ -73,7 +73,7 @@ func TestSumUpGroupedPayout(t *testing.T) {
 	}
 	// Mismatches roll everything back.
 	other := e.Issued(t, c.ID)
-	_, err = e.Payments.Record(ctx, payment.Input{SiteID: "lyon", Date: "2026-10-08", Method: "virement", Incoming: true, AmountCents: 100,
+	_, err = e.Payments.Record(ctx, payment.Input{SiteID: "lyon", Date: "2026-10-08", Method: "transfer", Incoming: true, AmountCents: 100,
 		Allocations: []payment.Allocation{{Kind: payment.KindInvoice, ID: other.ID, AmountCents: 100}}})
 	if code(err) != "allocation_mismatch" {
 		t.Fatalf("site mismatch: %v", err)
@@ -87,7 +87,7 @@ func TestReimburseExpense(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.As(testenv.Treasurer)
 	x, err := e.Expenses.Prepare(testenv.As(testenv.Member), expense.Input{SiteID: "paris", Title: "Train", Date: "2026-10-01",
-		Category: "transport", AmountCents: 4800, VATCents: 436})
+		Category: "travel", AmountCents: 4800, VATCents: 436})
 	if err == nil {
 		x, err = e.Expenses.Create(ctx, x)
 	}
@@ -101,7 +101,7 @@ func TestReimburseExpense(t *testing.T) {
 		t.Fatal(err)
 	}
 	pay := func(amount int64) error {
-		_, err := e.Payments.Record(ctx, payment.Input{SiteID: "paris", Date: "2026-10-09", Method: "virement", AmountCents: amount,
+		_, err := e.Payments.Record(ctx, payment.Input{SiteID: "paris", Date: "2026-10-09", Method: "transfer", AmountCents: amount,
 			Allocations: []payment.Allocation{{Kind: payment.KindExpense, ID: x.ID, AmountCents: amount}}})
 		return err
 	}

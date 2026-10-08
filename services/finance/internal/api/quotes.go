@@ -16,7 +16,7 @@ type docQuery struct {
 	Project   string `form:"project" binding:"max=32"`
 	Customer  string `form:"customer" binding:"max=32"`
 	Status    string `form:"status" binding:"max=200"`
-	Kind      string `form:"kind" binding:"omitempty,oneof=facture avoir"`
+	Kind      string `form:"kind" binding:"omitempty,oneof=invoice credit_note"`
 	Q         string `form:"q" binding:"max=100"`
 	Overdue   bool   `form:"overdue"`
 	DueBefore string `form:"due_before" binding:"omitempty,len=10"`

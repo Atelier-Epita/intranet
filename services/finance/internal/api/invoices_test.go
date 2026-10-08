@@ -32,15 +32,15 @@ func TestSettingsAndParties(t *testing.T) {
 	id := x.customer()
 	x.do(http.MethodGet, "/v1/finance/customers/"+id, member, nil, http.StatusForbidden)
 	var page listPage[map[string]any]
-	x.expect(x.call(http.MethodGet, "/v1/finance/customers?q=acm&kind=entreprise", treasurer, nil), http.StatusOK, &page)
+	x.expect(x.call(http.MethodGet, "/v1/finance/customers?q=acm&kind=company", treasurer, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("search %v", page.Items)
 	}
-	x.do(http.MethodPut, "/v1/finance/customers/"+id, treasurer, map[string]any{"kind": "administration", "name": "Mairie"}, http.StatusOK)
+	x.do(http.MethodPut, "/v1/finance/customers/"+id, treasurer, map[string]any{"kind": "public_body", "name": "Mairie"}, http.StatusOK)
 	x.do(http.MethodDelete, "/v1/finance/customers/"+id, treasurer, nil, http.StatusNoContent)
 	x.do(http.MethodGet, "/v1/finance/customers/"+id, treasurer, nil, http.StatusNotFound)
-	x.do(http.MethodPost, "/v1/finance/suppliers", treasurer, map[string]any{"kind": "entreprise", "name": "Bois"}, http.StatusCreated)
-	x.do(http.MethodPost, "/v1/finance/suppliers", member, map[string]any{"kind": "entreprise", "name": "Bois"}, http.StatusForbidden)
+	x.do(http.MethodPost, "/v1/finance/suppliers", treasurer, map[string]any{"kind": "company", "name": "Bois"}, http.StatusCreated)
+	x.do(http.MethodPost, "/v1/finance/suppliers", member, map[string]any{"kind": "company", "name": "Bois"}, http.StatusForbidden)
 }
 
 func TestInvoiceAPI(t *testing.T) {
@@ -61,12 +61,12 @@ func TestInvoiceAPI(t *testing.T) {
 	x.do(http.MethodPatch, "/v1/finance/invoices/"+id, treasurer, map[string]any{"customer_id": cust, "project_id": project,
 		"lines": lines(), "notes": "Merci"}, http.StatusOK)
 	inv = x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/issue", treasurer, nil, http.StatusOK)
-	if inv["number"] != "F-PARIS-2026-0001" || inv["status"] != "emise" {
+	if inv["number"] != "F-PARIS-2026-0001" || inv["status"] != "issued" {
 		t.Fatalf("issued %v", inv)
 	}
 	x.do(http.MethodDelete, "/v1/finance/invoices/"+id, treasurer, nil, http.StatusConflict)
 	var page listPage[map[string]any] // filters
-	x.expect(x.call(http.MethodGet, "/v1/finance/invoices?status=brouillon,emise&q=acme&due_after=2026-01-01", member, nil), http.StatusOK, &page)
+	x.expect(x.call(http.MethodGet, "/v1/finance/invoices?status=draft,issued&q=acme&due_after=2026-01-01", member, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("filtered %v", page.Items)
 	}
@@ -88,7 +88,7 @@ func TestInvoiceAPI(t *testing.T) {
 	cn := x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/credit-notes", treasurer, map[string]any{"reason": "Erreur"}, http.StatusCreated)
 	x.do(http.MethodPost, "/v1/finance/invoices/"+cn["id"].(string)+"/issue", treasurer, nil, http.StatusOK)
 	page = listPage[map[string]any]{}
-	x.expect(x.call(http.MethodGet, "/v1/finance/invoices?kind=avoir", member, nil), http.StatusOK, &page)
+	x.expect(x.call(http.MethodGet, "/v1/finance/invoices?kind=credit_note", member, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 || page.Items[0]["number"] != "A-PARIS-2026-0001" {
 		t.Fatalf("member list %v", page.Items)
 	}
@@ -115,7 +115,7 @@ func TestQuoteAPI(t *testing.T) {
 	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "application/pdf" {
 		t.Fatalf("pdf %d", w.Code)
 	}
-	for _, s := range []string{"envoye", "accepte"} {
+	for _, s := range []string{"sent", "accepted"} {
 		x.do(http.MethodPost, "/v1/finance/quotes/"+id+"/status", treasurer, map[string]any{"status": s}, http.StatusOK)
 	}
 	out := x.do(http.MethodPost, "/v1/finance/quotes/"+id+"/convert", treasurer, nil, http.StatusCreated)
@@ -123,7 +123,7 @@ func TestQuoteAPI(t *testing.T) {
 		t.Fatalf("convert %v", out)
 	}
 	var page listPage[map[string]any]
-	x.expect(x.call(http.MethodGet, "/v1/finance/quotes?status=accepte", member, nil), http.StatusOK, &page)
+	x.expect(x.call(http.MethodGet, "/v1/finance/quotes?status=accepted", member, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("list %v", page.Items)
 	}

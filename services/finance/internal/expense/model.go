@@ -16,13 +16,13 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
 )
 
-// Statuses (French slugs).
+// Statuses.
 const (
-	StatusDraft      = "brouillon"
-	StatusSubmitted  = "soumise"
-	StatusApproved   = "approuvee"
-	StatusRefused    = "refusee"
-	StatusReimbursed = "remboursee"
+	StatusDraft      = "draft"
+	StatusSubmitted  = "submitted"
+	StatusApproved   = "approved"
+	StatusRefused    = "rejected"
+	StatusReimbursed = "reimbursed"
 )
 
 // Event types published on finance.expense.v1.

@@ -108,7 +108,7 @@ func TestOutgoingSuggestions(t *testing.T) {
 	if err != nil || len(sg) != 1 || sg[0].Kind != payment.KindPurchase {
 		t.Fatalf("outgoing %+v %v", sg, err)
 	}
-	out := payment.Input{SiteID: "paris", Date: "2026-10-09", Method: "virement", AmountCents: 1200,
+	out := payment.Input{SiteID: "paris", Date: "2026-10-09", Method: "transfer", AmountCents: 1200,
 		Allocations: []payment.Allocation{{Kind: payment.KindPurchase, ID: p.ID, AmountCents: 1200}}}
 	in := out
 	in.Incoming = true

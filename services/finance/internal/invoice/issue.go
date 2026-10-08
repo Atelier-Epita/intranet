@@ -223,7 +223,7 @@ func mentions(inv Invoice, cfg settings.Settings, termDays int) []Mention {
 		out = append(out, Mention{"PMT", "Indemnité forfaitaire pour frais de recouvrement en cas de retard de paiement : " +
 			"40 € (articles L441-10 et D441-5 du Code de commerce)."})
 	}
-	nature := map[string]string{"biens": "livraison de biens", "services": "prestation de services", "mixte": "opération mixte (biens et services)"}
+	nature := map[string]string{"goods": "livraison de biens", "services": "prestation de services", "mixed": "opération mixte (biens et services)"}
 	out = append(out, Mention{"ABL", "Nature de l'opération : " + nature[inv.OperationCategory] + "."})
 	if cfg.VATOnDebits {
 		out = append(out, Mention{"ABL", "Option pour le paiement de la TVA d'après les débits."})

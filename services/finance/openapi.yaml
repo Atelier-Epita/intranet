@@ -12,7 +12,7 @@ info:
     on the sum of its line nets (`totals.breakdown`), the document VAT is the sum of the per-rate VAT. The VAT
     shown on each line is informative.
 
-    Invoices: `brouillon → emise → partiellement_payee → payee` (`payee` = settled by payments and credit
+    Invoices: `draft → issued → partially_paid → paid` (`paid` = settled by payments and credit
     notes). Issuing (`finance.invoice.issue`, sensitive) assigns in one MongoDB transaction the next number
     of the gap-free sequence of the site and civil year (Europe/Paris) — `F-<SITE>-<YYYY>-<NNNN>`, credit
     notes `A-…` — freezes the seller (authz organisation settings + finance settings) and buyer identities,
@@ -238,7 +238,7 @@ paths:
     post:
       tags: [quotes]
       operationId: changeQuoteStatus
-      summary: Move a quote (brouillon → envoye → accepte | refuse | expire)
+      summary: Move a quote (draft → sent → accepted | rejected | expired)
       x-permission: finance.quote.update
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [status], properties: {status: {$ref: '#/components/schemas/QuoteStatus'}}}}}}
       responses:
@@ -271,9 +271,9 @@ paths:
       summary: Invoices and credit notes visible to the caller
       x-permission: finance.invoice.read (scope)
       parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/customer'},
-        {name: status, in: query, description: 'One or several statuses, comma separated (OR), e.g. `emise,partiellement_payee`', schema: {type: string, maxLength: 200}},
-        {name: kind, in: query, schema: {type: string, enum: [facture, avoir]}},
-        {name: overdue, in: query, description: 'Only unpaid invoices (emise, partiellement_payee) whose due date is before today (Europe/Paris)', schema: {type: boolean}},
+        {name: status, in: query, description: 'One or several statuses, comma separated (OR), e.g. `issued,partially_paid`', schema: {type: string, maxLength: 200}},
+        {name: kind, in: query, schema: {type: string, enum: [invoice, credit_note]}},
+        {name: overdue, in: query, description: 'Only unpaid invoices (issued, partially_paid) whose due date is before today (Europe/Paris)', schema: {type: boolean}},
         {name: due_before, in: query, description: Due date on or before (inclusive), schema: {type: string, format: date}},
         {name: due_after, in: query, description: Due date on or after (inclusive), schema: {type: string, format: date}},
         {$ref: '#/components/parameters/q'}, {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
@@ -405,7 +405,7 @@ paths:
       operationId: listBankTransactions
       summary: Bank transactions imported from bank-sync, with match suggestions
       x-permission: finance.payment.confirm (site, sensitive)
-      parameters: [{$ref: '#/components/parameters/siteRequired'}, {name: status, in: query, schema: {type: string, enum: [nouveau, suggere, rapproche, ignore]}},
+      parameters: [{$ref: '#/components/parameters/siteRequired'}, {name: status, in: query, schema: {type: string, enum: [new, suggested, matched, ignored]}},
         {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
       responses:
         '200': {description: Page of transactions, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/BankTransaction'}}, next_cursor: {type: string}}}}}}
@@ -816,7 +816,7 @@ components:
           type: object
           properties: {sales: {type: string}, purchases: {type: string}, bank: {type: string}, misc: {type: string}}
         updated_at: {type: string, format: date-time}
-    PartyKind: {type: string, enum: [entreprise, particulier, administration]}
+    PartyKind: {type: string, enum: [company, individual, public_body]}
     Address:
       type: object
       properties: {line1: {type: string}, line2: {type: string}, postal_code: {type: string}, city: {type: string}, country: {type: string, description: ISO 3166 alpha-2, default FR}}
@@ -869,7 +869,7 @@ components:
         vat_cents: {type: integer}
         gross_cents: {type: integer}
         breakdown: {type: array, items: {type: object, properties: {rate_bp: {type: integer}, base_cents: {type: integer}, vat_cents: {type: integer}}}}
-    QuoteStatus: {type: string, enum: [brouillon, envoye, accepte, refuse, expire]}
+    QuoteStatus: {type: string, enum: [draft, sent, accepted, rejected, expired]}
     QuoteInput:
       type: object
       required: [site_id, valid_until]
@@ -897,7 +897,7 @@ components:
             totals: {$ref: '#/components/schemas/Totals'}
             invoice_id: {type: string}
             created_at: {type: string, format: date-time}
-    InvoiceStatus: {type: string, enum: [brouillon, emise, partiellement_payee, payee]}
+    InvoiceStatus: {type: string, enum: [draft, issued, partially_paid, paid]}
     InvoiceInput:
       type: object
       required: [site_id]
@@ -909,7 +909,7 @@ components:
         lines: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/Line'}}
         notes: {type: string}
         service_date: {type: string, format: date}
-        operation_category: {type: string, enum: [biens, services, mixte], default: services}
+        operation_category: {type: string, enum: [goods, services, mixed], default: services}
         vat_exemption_reason: {type: string, description: Required when a line uses the 0 % rate}
         payment_terms_days: {type: integer, minimum: 0, maximum: 60}
     Invoice:
@@ -923,7 +923,7 @@ components:
               properties: {edit: {type: boolean}, delete: {type: boolean}, issue: {type: boolean}, archive: {type: boolean}, credit: {type: boolean}, record_payment: {type: boolean}}
             id: {type: string}
             version: {type: integer}
-            kind: {type: string, enum: [facture, avoir]}
+            kind: {type: string, enum: [invoice, credit_note]}
             status: {$ref: '#/components/schemas/InvoiceStatus'}
             number: {type: string}
             quote_id: {type: string}
@@ -958,7 +958,7 @@ components:
       properties:
         site_id: {type: string}
         date: {type: string, format: date}
-        method: {type: string, enum: [virement, cheque, especes, carte, sumup, prelevement, autre]}
+        method: {type: string, enum: [transfer, cheque, cash, card, sumup, direct_debit, other]}
         incoming: {type: boolean}
         amount_cents: {type: integer, minimum: 1, description: Bank movement (net of fees)}
         fees_cents: {type: integer, minimum: 0}
@@ -981,12 +981,12 @@ components:
         booking_date: {type: string, format: date}
         counterparty: {type: string}
         remittance: {type: string}
-        status: {type: string, enum: [nouveau, suggere, rapproche, ignore]}
+        status: {type: string, enum: [new, suggested, matched, ignored]}
         suggestions:
           type: array
-          items: {type: object, properties: {kind: {type: string}, id: {type: string}, reference: {type: string}, amount_cents: {type: integer}, score: {type: integer}, reason: {type: string}}}
+          items: {type: object, properties: {kind: {type: string}, id: {type: string}, reference: {type: string}, amount_cents: {type: integer}, score: {type: integer}, reason: {type: string, description: "Matching criteria: amount, number or amount+number"}}}
         payment_id: {type: string}
-    PurchaseStatus: {type: string, enum: [demande, approuvee, refusee, commandee, recue, facturee, payee, annulee]}
+    PurchaseStatus: {type: string, enum: [requested, approved, rejected, ordered, partially_received, received, invoiced, paid, cancelled]}
     PurchaseInput:
       type: object
       required: [site_id, title, lines]
@@ -1026,7 +1026,7 @@ components:
             supplier_invoice_ref: {type: string}
             supplier_invoice_date: {type: string, format: date}
             paid_cents: {type: integer}
-    ExpenseStatus: {type: string, enum: [brouillon, soumise, approuvee, refusee, remboursee]}
+    ExpenseStatus: {type: string, enum: [draft, submitted, approved, rejected, reimbursed]}
     ExpenseInput:
       type: object
       required: [site_id, title, date, category, amount_cents]
@@ -1036,7 +1036,7 @@ components:
         budget_id: {type: string}
         title: {type: string, maxLength: 200}
         date: {type: string, format: date}
-        category: {type: string, enum: [fournitures, materiel, transport, repas, hebergement, autre]}
+        category: {type: string, enum: [supplies, equipment, travel, meals, accommodation, other]}
         amount_cents: {type: integer, minimum: 1, description: Amount including VAT}
         vat_cents: {type: integer, minimum: 0}
         receipt_file_ids: {type: array, maxItems: 10, items: {type: string}, description: 'Files owned by atl:finance:<site>:expense/<id>'}
