@@ -74,7 +74,7 @@ function PersonView({ person }: { person: Person }) {
           </div>
         )}
       </dl>
-      {can(Permissions.identityRead) && person.status !== 'efface' && (
+      {can(Permissions.identityRead) && person.status !== 'erased' && (
         <section className="section" aria-labelledby="person-identity">
           <h2 id="person-identity">{t('borrowing.identity.title')}</h2>
           <p className="muted hint">{t('borrowing.identity.notice')}</p>

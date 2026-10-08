@@ -44,7 +44,7 @@ export function paymentValues(
   const a = options.allocation;
   return {
     date: today(),
-    method: options.method ?? 'virement',
+    method: options.method ?? 'transfer',
     incoming: options.incoming ?? (a ? a.kind === 'invoice' : true),
     amount: a ? centsToInput(a.amount_cents, lang) : '',
     fees: '',

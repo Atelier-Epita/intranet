@@ -76,7 +76,7 @@ describe('SheetCreatePage', () => {
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'perc' } });
     await userEvent.click(await screen.findByRole('button', { name: 'Ajouter' }));
     expect(screen.getByText('Perceuse ajouté.')).toBeInTheDocument();
-    expect(api.find(`GET ${I}/items`)[0]?.query.get('status')).toBe('disponible');
+    expect(api.find(`GET ${I}/items`)[0]?.query.get('status')).toBe('available');
 
     await userEvent.click(screen.getByRole('button', { name: 'Scanner des étiquettes' }));
     expect(await screen.findByText('Scie ajouté.', {}, { timeout: 2000 })).toBeInTheDocument();

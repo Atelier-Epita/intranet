@@ -98,7 +98,7 @@ describe('ProfileTab', () => {
   });
 
   it('changes the status', async () => {
-    const { api } = setup({ 'PUT /v1/members/m1/status': member({ status: 'bureau' }) }, [
+    const { api } = setup({ 'PUT /v1/members/m1/status': member({ status: 'board' }) }, [
       Permissions.membersRead,
       Permissions.membersUpdate,
     ]);
@@ -106,11 +106,11 @@ describe('ProfileTab', () => {
     expect(submit).toBeDisabled();
     await screen.findAllByRole('option', { name: 'Bureau' });
     fireEvent.change(screen.getAllByLabelText('Statut')[0] as HTMLElement, {
-      target: { value: 'bureau' },
+      target: { value: 'board' },
     });
     await userEvent.click(submit);
     await waitFor(() => expect(api.find('PUT /v1/members/m1/status')).toHaveLength(1));
-    expect(api.find('PUT /v1/members/m1/status')[0]?.body).toEqual({ status: 'bureau' });
+    expect(api.find('PUT /v1/members/m1/status')[0]?.body).toEqual({ status: 'board' });
   });
 
   it('reports status change errors', async () => {
@@ -120,7 +120,7 @@ describe('ProfileTab', () => {
     ]);
     await screen.findAllByRole('option', { name: 'Bureau' });
     fireEvent.change(screen.getAllByLabelText('Statut')[0] as HTMLElement, {
-      target: { value: 'bureau' },
+      target: { value: 'board' },
     });
     await userEvent.click(screen.getByRole('button', { name: 'Changer le statut' }));
     expect(await screen.findByText(/pas la permission/)).toBeInTheDocument();
@@ -140,7 +140,7 @@ describe('ProfileTab', () => {
     await waitFor(() => expect(api.find('PATCH /v1/members/m1')).toHaveLength(1));
     expect(api.find('PATCH /v1/members/m1')[0]?.body).toEqual({
       pronouns: 'elle',
-      poles: ['tech', 'velo'],
+      poles: ['tech', 'bike'],
     });
     expect(await screen.findByRole('button', { name: 'Modifier' })).toBeInTheDocument();
   });

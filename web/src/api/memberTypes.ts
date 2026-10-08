@@ -1,10 +1,10 @@
 /** Poles of the association (fixed list on the server). */
 export const POLES = [
   'tech',
-  'velo',
+  'bike',
   'textile',
-  'mecanique',
-  'impression_3d',
+  'mechanics',
+  'printing_3d',
   'communication',
 ] as const;
 

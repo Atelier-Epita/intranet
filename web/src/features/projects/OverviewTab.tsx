@@ -117,11 +117,11 @@ function StatusActions({ project }: { project: Project }) {
       <h2 id="project-status-title">{t('projects.statusTitle')}</h2>
       <div className="actions">
         {next.map((s) =>
-          s === 'annule' ? (
+          s === 'cancelled' ? (
             <ConfirmAction
               key={s}
               danger
-              label={t('projects.transitions.annule')}
+              label={t('projects.transitions.cancelled')}
               message={t('projects.cancelConfirm')}
               onConfirm={() => change.mutateAsync(s)}
             />

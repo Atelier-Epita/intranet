@@ -46,7 +46,7 @@ export function PurchaseActions({
   const due = (purchase.totals?.gross_cents ?? 0) - (purchase.paid_cents ?? 0);
   return (
     <div className="section">
-      {may('approve', s === 'demande' && approver) && (
+      {may('approve', s === 'requested' && approver) && (
         <fieldset>
           <legend>{t('finance.purchases.decision')}</legend>
           <SensitiveHint />
@@ -80,7 +80,7 @@ export function PurchaseActions({
         </fieldset>
       )}
       <div className="actions">
-        {may('order', s === 'approuvee' && actor) && (
+        {may('order', s === 'approved' && actor) && (
           <button
             type="button"
             className="button"
@@ -92,14 +92,14 @@ export function PurchaseActions({
         )}
         {may(
           'receive',
-          (s === 'approuvee' || s === 'commandee' || s === 'partiellement_recue') && actor,
+          (s === 'approved' || s === 'ordered' || s === 'partially_received') && actor,
         ) &&
           !receiving && (
             <button type="button" className="button" onClick={() => setReceiving(true)}>
               {t('finance.purchases.receive')}
             </button>
           )}
-        {may('cancel', (s === 'demande' || s === 'approuvee' || s === 'commandee') && actor) && (
+        {may('cancel', (s === 'requested' || s === 'approved' || s === 'ordered') && actor) && (
           <ConfirmAction
             danger
             label={t('finance.purchases.cancel')}
@@ -121,13 +121,13 @@ export function PurchaseActions({
           )}
         </p>
       )}
-      {may('attach_invoice', s === 'recue' && approver) && (
+      {may('attach_invoice', s === 'received' && approver) && (
         <SupplierInvoiceForm
           purchaseId={purchase.id}
           owner={financeArn(purchase.site_id, 'purchase', purchase.id)}
         />
       )}
-      {may('record_payment', s === 'facturee' && paymentAccess(can).record && due > 0) && (
+      {may('record_payment', s === 'invoiced' && paymentAccess(can).record && due > 0) && (
         <>
           {!paying && (
             <button type="button" className="button" onClick={() => setPaying(true)}>

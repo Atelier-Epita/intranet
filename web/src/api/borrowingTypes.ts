@@ -1,25 +1,25 @@
 /** Types of the borrowing API (`services/borrowing/openapi.yaml`). */
 
 export const SHEET_STATUSES = [
-  'brouillon',
-  'en_attente_validation',
-  'en_cours',
-  'partiellement_rendu',
-  'rendu',
-  'annule',
+  'draft',
+  'pending_approval',
+  'checked_out',
+  'partially_returned',
+  'returned',
+  'cancelled',
 ] as const;
 export type SheetStatus = (typeof SHEET_STATUSES)[number];
 
-export const PERSON_STATUSES = ['actif', 'archive', 'efface'] as const;
+export const PERSON_STATUSES = ['active', 'archived', 'erased'] as const;
 export type PersonStatus = (typeof PERSON_STATUSES)[number];
 
-export const DOCUMENT_TYPES = ['cni', 'epita_card', 'autre'] as const;
+export const DOCUMENT_TYPES = ['fr_id_card', 'epita_card', 'other'] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 
 export type BorrowerKind = 'member' | 'external';
 
 export interface ExtractedIdentity {
-  document_type: 'cni' | 'epita_card' | 'unknown';
+  document_type: 'fr_id_card' | 'epita_card' | 'unknown';
   first_name: string;
   last_name: string;
   birth_date: string | null;

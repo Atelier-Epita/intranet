@@ -21,36 +21,36 @@ import { financeKeys } from './queries';
 import { TotalsView } from './TotalsView';
 
 const STEPS: PurchaseStatus[] = [
-  'demande',
-  'approuvee',
-  'commandee',
-  'partiellement_recue',
-  'recue',
-  'facturee',
-  'payee',
+  'requested',
+  'approved',
+  'ordered',
+  'partially_received',
+  'received',
+  'invoiced',
+  'paid',
 ];
 
 /** Steps of the purchase workflow with their dates (refused / cancelled end the flow). */
 export function purchaseTimeline(p: Purchase): { status: PurchaseStatus; at?: string }[] {
   const dates: Partial<Record<PurchaseStatus, string | undefined>> = {
-    demande: p.created_at,
-    approuvee: p.approved_at,
-    commandee: p.ordered_at,
-    recue: p.received_at,
-    facturee: p.supplier_invoice_date,
+    requested: p.created_at,
+    approved: p.approved_at,
+    ordered: p.ordered_at,
+    received: p.received_at,
+    invoiced: p.supplier_invoice_date,
   };
-  const partial = p.status === 'partiellement_recue' || (p.receipts?.length ?? 0) > 1;
-  const steps = STEPS.filter((s) => s !== 'partiellement_recue' || partial).map((status) => ({
+  const partial = p.status === 'partially_received' || (p.receipts?.length ?? 0) > 1;
+  const steps = STEPS.filter((s) => s !== 'partially_received' || partial).map((status) => ({
     status,
-    at: status === 'partiellement_recue' ? p.receipts?.[0]?.received_at : dates[status],
+    at: status === 'partially_received' ? p.receipts?.[0]?.received_at : dates[status],
   }));
-  if (p.status === 'refusee') {
+  if (p.status === 'rejected') {
     return [
-      { status: 'demande', at: p.created_at },
-      { status: 'refusee', at: p.approved_at },
+      { status: 'requested', at: p.created_at },
+      { status: 'rejected', at: p.approved_at },
     ];
   }
-  if (p.status === 'annulee') return [...steps.filter((s) => s.at), { status: 'annulee' }];
+  if (p.status === 'cancelled') return [...steps.filter((s) => s.at), { status: 'cancelled' }];
   return steps;
 }
 
@@ -90,7 +90,7 @@ function PurchaseView({ purchase }: { purchase: Purchase }) {
   const editable = capable(
     purchase,
     'edit',
-    purchase.status === 'demande' && (requester || can(Permissions.purchaseApprove)),
+    purchase.status === 'requested' && (requester || can(Permissions.purchaseApprove)),
   );
   const lang = i18n.language;
   const steps = purchaseTimeline(purchase);

@@ -51,7 +51,7 @@ describe('MemberCreatePage', () => {
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Vélo' }));
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Paris' }));
     await screen.findByRole('option', { name: 'Bureau' });
-    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'bureau' } });
+    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'board' } });
     fireEvent.change(screen.getByLabelText('Langue'), { target: { value: 'en' } });
     await userEvent.click(screen.getByRole('button', { name: 'Nouveau membre' }));
     expect(await screen.findByText(/grace.hopper@atelier.example/)).toBeInTheDocument();
@@ -59,9 +59,9 @@ describe('MemberCreatePage', () => {
       first_name: 'Grace',
       last_name: 'Hopper',
       locale: 'en',
-      poles: ['velo'],
+      poles: ['bike'],
       site_ids: ['paris'],
-      status: 'bureau',
+      status: 'board',
     });
     expect(screen.queryByText('S3cret!pw')).not.toBeInTheDocument();
     expect(screen.getByText(/ne sera plus jamais affichée/)).toBeInTheDocument();

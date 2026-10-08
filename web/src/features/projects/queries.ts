@@ -12,13 +12,13 @@ export const projectKeys = {
 
 /** Allowed status transitions (see services/projects/openapi.yaml). */
 export const TRANSITIONS: Record<ProjectStatus, readonly ProjectStatus[]> = {
-  brouillon: ['devis', 'en_cours', 'annule'],
-  devis: ['brouillon', 'en_cours', 'annule'],
-  en_cours: ['livre', 'annule'],
-  livre: ['facture', 'clos', 'annule'],
-  facture: ['clos', 'annule'],
-  clos: [],
-  annule: [],
+  draft: ['quoted', 'in_progress', 'cancelled'],
+  quoted: ['draft', 'in_progress', 'cancelled'],
+  in_progress: ['delivered', 'cancelled'],
+  delivered: ['invoiced', 'closed', 'cancelled'],
+  invoiced: ['closed', 'cancelled'],
+  closed: [],
+  cancelled: [],
 };
 
 /** Statuses reachable from a project status. */
@@ -28,8 +28,8 @@ export function nextStatuses(status: ProjectStatus): readonly ProjectStatus[] {
 
 /** Badge class of a project status. */
 export function projectStatusClass(status: ProjectStatus): string {
-  if (status === 'annule') return 'badge badge-danger';
-  if (status === 'en_cours' || status === 'devis') return 'badge badge-accent';
+  if (status === 'cancelled') return 'badge badge-danger';
+  if (status === 'in_progress' || status === 'quoted') return 'badge badge-accent';
   return 'badge';
 }
 

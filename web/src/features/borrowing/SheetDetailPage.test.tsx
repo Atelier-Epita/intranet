@@ -38,7 +38,7 @@ const detection = {
       image_index: 0,
       item_id: 'i2',
       name: 'Scie',
-      status: 'disponible',
+      status: 'available',
       available: true,
       on_sheet: false,
       returned: false,
@@ -48,7 +48,7 @@ const detection = {
       image_index: 0,
       item_id: 'i1',
       name: 'Perceuse',
-      status: 'disponible',
+      status: 'available',
       available: true,
       on_sheet: true,
       returned: false,
@@ -87,14 +87,14 @@ function sheetApi(initial: Sheet, extra: Record<string, unknown> = {}) {
     [`POST ${B}/sheets/s1/detect-items`]: detection,
     [`POST ${B}/sheets/s1/submit`]: () =>
       set({
-        status: 'en_attente_validation',
+        status: 'pending_approval',
         submitted_at: '2026-10-07T09:00:00Z',
         signature: { file_id: 'sig', signer_name: 'Ada', signed_at: '' },
       }),
     [`POST ${B}/sheets/s1/approve`]: () =>
-      set({ status: 'en_cours', approved_at: '2026-10-07T09:30:00Z' }),
+      set({ status: 'checked_out', approved_at: '2026-10-07T09:30:00Z' }),
     [`POST ${B}/sheets/s1/cancel`]: () =>
-      set({ status: 'annule', cancelled_at: '2026-10-07T10:00:00Z' }),
+      set({ status: 'cancelled', cancelled_at: '2026-10-07T10:00:00Z' }),
     ...extra,
   });
 }
@@ -213,7 +213,7 @@ describe('SheetDetailPage draft', () => {
 
 describe('SheetDetailPage approval', () => {
   it('lets a member approve their own sheet', async () => {
-    sheetApi(sheet({ status: 'en_attente_validation', checkout_photo_ids: ['f1'] }));
+    sheetApi(sheet({ status: 'pending_approval', checkout_photo_ids: ['f1'] }));
     renderApp(<SheetDetailPage sheetId="s1" />, {
       permissions: [Permissions.borrowingRead, Permissions.borrowingApprove],
     });
@@ -226,7 +226,7 @@ describe('SheetDetailPage approval', () => {
   it('shows approval errors', async () => {
     sheetApi(
       sheet({
-        status: 'en_attente_validation',
+        status: 'pending_approval',
         borrower: { kind: 'external', person_id: 'p1', display_name: 'Jean' },
       }),
       {
@@ -244,7 +244,7 @@ describe('SheetDetailPage approval', () => {
 
 describe('SheetDetailPage return', () => {
   const checkedOut = sheet({
-    status: 'partiellement_rendu',
+    status: 'partially_returned',
     overdue: true,
     lines: [
       { item_id: 'i1', name: 'Perceuse', short_code: 'A-7K3QZ0MD' },
@@ -269,7 +269,7 @@ describe('SheetDetailPage return', () => {
     const api = sheetApi(checkedOut, {
       [`POST ${B}/sheets/s1/returns`]: {
         ...checkedOut,
-        status: 'rendu',
+        status: 'returned',
         returned_at: '2026-10-09T10:00:00Z',
       },
       [`POST ${B}/sheets/s1/detect-items`]: {

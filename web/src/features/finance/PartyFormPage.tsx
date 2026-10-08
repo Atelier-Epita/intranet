@@ -132,9 +132,9 @@ function PartyForm({ partyRole: role, party }: { partyRole: PartyRole; party?: P
             />
           )}
         </Field>
-        {v.kind !== 'particulier' && text('siren', { inputMode: 'numeric' })}
-        {v.kind !== 'particulier' && text('siret', { inputMode: 'numeric' })}
-        {v.kind !== 'particulier' && text('vat_number')}
+        {v.kind !== 'individual' && text('siren', { inputMode: 'numeric' })}
+        {v.kind !== 'individual' && text('siret', { inputMode: 'numeric' })}
+        {v.kind !== 'individual' && text('vat_number')}
         {text('emails', { type: 'text', autoComplete: 'off' })}
         {text('phone', { type: 'tel' })}
         {text('payment_terms_days', { inputMode: 'numeric' })}

@@ -3,7 +3,7 @@ import type { Totals } from '../lib/money';
 
 export type { Totals } from '../lib/money';
 
-export const PARTY_KINDS = ['entreprise', 'particulier', 'administration'] as const;
+export const PARTY_KINDS = ['company', 'individual', 'public_body'] as const;
 export type PartyKind = (typeof PARTY_KINDS)[number];
 
 /** Customers or suppliers. */
@@ -52,7 +52,7 @@ export interface Line {
   vat_cents?: number;
 }
 
-export const QUOTE_STATUSES = ['brouillon', 'envoye', 'accepte', 'refuse', 'expire'] as const;
+export const QUOTE_STATUSES = ['draft', 'sent', 'accepted', 'rejected', 'expired'] as const;
 export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
 
 export interface QuoteInput {
@@ -76,9 +76,9 @@ export interface Quote extends QuoteInput {
   created_at: string;
 }
 
-export const INVOICE_STATUSES = ['brouillon', 'emise', 'partiellement_payee', 'payee'] as const;
+export const INVOICE_STATUSES = ['draft', 'issued', 'partially_paid', 'paid'] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
-export const OPERATION_CATEGORIES = ['services', 'biens', 'mixte'] as const;
+export const OPERATION_CATEGORIES = ['services', 'goods', 'mixed'] as const;
 export type OperationCategory = (typeof OPERATION_CATEGORIES)[number];
 
 export interface InvoiceInput {
@@ -108,7 +108,7 @@ export interface Invoice extends InvoiceInput {
   capabilities?: Capabilities;
   id: string;
   version: number;
-  kind: 'facture' | 'avoir';
+  kind: 'invoice' | 'credit_note';
   status: InvoiceStatus;
   number?: string;
   quote_id?: string;
@@ -134,7 +134,7 @@ export interface DocumentFilters {
   customer?: string;
   /** One or several statuses, comma separated. */
   status?: string;
-  kind?: 'facture' | 'avoir';
+  kind?: 'invoice' | 'credit_note';
   /** Search: number, subject, customer name. */
   q?: string;
   /** Invoices only: unpaid and past due (Europe/Paris). */

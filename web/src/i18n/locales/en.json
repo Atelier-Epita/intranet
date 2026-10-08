@@ -52,7 +52,7 @@
         "name": "Tech",
         "description": "Runs the association IT infrastructure: accounts, hosting and services."
       },
-      "velo": {
+      "bike": {
         "name": "Bike",
         "description": "Maintenance and repair of bikes and scooters, electric ones included."
       },
@@ -60,11 +60,11 @@
         "name": "Textile",
         "description": "Embroidery and flocking on clothing, from design to production."
       },
-      "mecanique": {
+      "mechanics": {
         "name": "Mechanics",
         "description": "Woodworking, CNC machining and laser cutting with a wide range of tools."
       },
-      "impression3d": {
+      "printing_3d": {
         "name": "3D printing",
         "description": "A 3D printer farm to prototype your ideas quickly."
       },
@@ -369,10 +369,10 @@
     },
     "poles": {
       "tech": "Tech",
-      "velo": "Bike",
+      "bike": "Bike",
       "textile": "Textile",
-      "mecanique": "Mechanics",
-      "impression_3d": "3D printing",
+      "mechanics": "Mechanics",
+      "printing_3d": "3D printing",
       "communication": "Communication"
     },
     "filters": {
@@ -805,11 +805,11 @@
       "machine": "Machine"
     },
     "statuses": {
-      "disponible": "Available",
-      "emprunte": "Borrowed",
-      "en_maintenance": "Under maintenance",
-      "hors_service": "Out of service",
-      "perdu": "Lost"
+      "available": "Available",
+      "borrowed": "Borrowed",
+      "in_maintenance": "Under maintenance",
+      "out_of_service": "Out of service",
+      "lost": "Lost"
     },
     "units": {
       "piece": "piece(s)",
@@ -818,7 +818,7 @@
       "kg": "kg",
       "ml": "ml",
       "l": "l",
-      "feuille": "sheet(s)"
+      "sheet": "sheet(s)"
     },
     "fields": {
       "name": "Name",
@@ -994,14 +994,14 @@
       "photoAlt": "Issue photo",
       "resolution": "Resolution",
       "statuses": {
-        "ouvert": "Open",
-        "en_cours": "In progress",
-        "resolu": "Resolved"
+        "open": "Open",
+        "in_progress": "In progress",
+        "resolved": "Resolved"
       },
       "to": {
-        "ouvert": "Reopen",
-        "en_cours": "Take charge",
-        "resolu": "Mark as resolved"
+        "open": "Reopen",
+        "in_progress": "Take charge",
+        "resolved": "Mark as resolved"
       }
     },
     "history": {
@@ -1101,12 +1101,12 @@
       "overdue": "Overdue only"
     },
     "statuses": {
-      "brouillon": "Draft",
-      "en_attente_validation": "Awaiting approval",
-      "en_cours": "Checked out",
-      "partiellement_rendu": "Partially returned",
-      "rendu": "Returned",
-      "annule": "Cancelled"
+      "draft": "Draft",
+      "pending_approval": "Awaiting approval",
+      "checked_out": "Checked out",
+      "partially_returned": "Partially returned",
+      "returned": "Returned",
+      "cancelled": "Cancelled"
     },
     "kinds": {
       "member": "member",
@@ -1166,14 +1166,14 @@
       "consent": "The person has been informed and accepts this processing.",
       "documentType": "Document shown",
       "documents": {
-        "cni": "French ID card (2021+ model)",
+        "fr_id_card": "French ID card (2021+ model)",
         "epita_card": "EPITA student card",
-        "autre": "Other document"
+        "other": "Other document"
       },
       "documentHints": {
-        "cni": "Automatic reading of the MRZ on the back of the card.",
+        "fr_id_card": "Automatic reading of the MRZ on the back of the card.",
         "epita_card": "Automatic reading of the name and birth date.",
-        "autre": "Photo only: fill in the fields by hand."
+        "other": "Photo only: fill in the fields by hand."
       },
       "pickPhoto": "Pick a photo of the document",
       "photoRequired": "The document photo is required.",
@@ -1285,9 +1285,9 @@
       "back": "← Back to persons",
       "empty": "No person.",
       "statuses": {
-        "actif": "Active",
-        "archive": "Archived",
-        "efface": "Erased"
+        "active": "Active",
+        "archived": "Archived",
+        "erased": "Erased"
       },
       "channels": "Reminder contacts",
       "channel": {
@@ -1517,22 +1517,22 @@
       "statusChangedAt": "Status changed"
     },
     "statuses": {
-      "brouillon": "Draft",
-      "devis": "Quote",
-      "en_cours": "In progress",
-      "livre": "Delivered",
-      "facture": "Invoiced",
-      "clos": "Closed",
-      "annule": "Cancelled"
+      "draft": "Draft",
+      "quoted": "Quote",
+      "in_progress": "In progress",
+      "delivered": "Delivered",
+      "invoiced": "Invoiced",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
     },
     "transitions": {
-      "brouillon": "Back to draft",
-      "devis": "Move to quote",
-      "en_cours": "Start",
-      "livre": "Mark delivered",
-      "facture": "Mark invoiced",
-      "clos": "Close",
-      "annule": "Cancel project"
+      "draft": "Back to draft",
+      "quoted": "Move to quote",
+      "in_progress": "Start",
+      "delivered": "Mark delivered",
+      "invoiced": "Mark invoiced",
+      "closed": "Close",
+      "cancelled": "Cancel project"
     },
     "provisioning": {
       "pending": "The project roles are being created (authorization service unavailable). A retry happens automatically.",
@@ -1552,16 +1552,16 @@
       "keys": "API keys"
     },
     "needKinds": {
-      "materiau": "Material",
-      "outil": "Tool",
-      "consommable": "Consumable",
-      "produit": "Product"
+      "material": "Material",
+      "tool": "Tool",
+      "consumable": "Consumable",
+      "product": "Product"
     },
     "needStatuses": {
-      "a_prevoir": "To plan",
-      "demande": "Requested",
-      "commande": "Ordered",
-      "disponible": "Available"
+      "planned": "To plan",
+      "requested": "Requested",
+      "ordered": "Ordered",
+      "available": "Available"
     },
     "needs": {
       "add": "Add a need",

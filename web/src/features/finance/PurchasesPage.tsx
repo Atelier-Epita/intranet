@@ -35,7 +35,7 @@ export function PurchasesPage() {
   const [q, setQ] = useState<string | undefined>();
   const filters = {
     mine: scope === 'mine' || undefined,
-    status: scope === 'queue' ? 'demande' : status || undefined,
+    status: scope === 'queue' ? 'requested' : status || undefined,
     site: site || undefined,
     q,
   };

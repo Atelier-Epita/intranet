@@ -146,7 +146,7 @@ export function updateIssue(
   return request(`${BASE}/issues/${enc(id)}`, { method: 'PATCH', body: patch });
 }
 
-/** Moves an issue through ouvert → en_cours → resolu. */
+/** Moves an issue through open → in_progress → resolved. */
 export function setIssueStatus(id: string, status: IssueStatus, resolution?: string) {
   return request<Issue>(`${BASE}/issues/${enc(id)}/status`, {
     method: 'PUT',

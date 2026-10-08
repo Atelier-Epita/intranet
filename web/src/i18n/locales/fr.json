@@ -52,7 +52,7 @@
         "name": "Tech",
         "description": "Gère l'infrastructure informatique de l'association : comptes, hébergement et services."
       },
-      "velo": {
+      "bike": {
         "name": "Vélo",
         "description": "Entretien et réparation de vélos et trottinettes, y compris électriques."
       },
@@ -60,11 +60,11 @@
         "name": "Textile",
         "description": "Broderie et flocage de vêtements, de la conception du motif à la réalisation."
       },
-      "mecanique": {
+      "mechanics": {
         "name": "Mécanique",
         "description": "Travail du bois, usinage CNC et découpe laser avec un large parc d'outils."
       },
-      "impression3d": {
+      "printing_3d": {
         "name": "Impression 3D",
         "description": "Une ferme d'imprimantes 3D pour prototyper rapidement vos idées."
       },
@@ -370,10 +370,10 @@
     },
     "poles": {
       "tech": "Tech",
-      "velo": "Vélo",
+      "bike": "Vélo",
       "textile": "Textile",
-      "mecanique": "Mécanique",
-      "impression_3d": "Impression 3D",
+      "mechanics": "Mécanique",
+      "printing_3d": "Impression 3D",
       "communication": "Communication"
     },
     "filters": {
@@ -814,11 +814,11 @@
       "machine": "Machine"
     },
     "statuses": {
-      "disponible": "Disponible",
-      "emprunte": "Emprunté",
-      "en_maintenance": "En maintenance",
-      "hors_service": "Hors service",
-      "perdu": "Perdu"
+      "available": "Disponible",
+      "borrowed": "Emprunté",
+      "in_maintenance": "En maintenance",
+      "out_of_service": "Hors service",
+      "lost": "Perdu"
     },
     "units": {
       "piece": "pièce(s)",
@@ -827,7 +827,7 @@
       "kg": "kg",
       "ml": "ml",
       "l": "l",
-      "feuille": "feuille(s)"
+      "sheet": "feuille(s)"
     },
     "fields": {
       "name": "Nom",
@@ -1003,14 +1003,14 @@
       "photoAlt": "Photo d'incident",
       "resolution": "Résolution",
       "statuses": {
-        "ouvert": "Ouvert",
-        "en_cours": "En cours",
-        "resolu": "Résolu"
+        "open": "Ouvert",
+        "in_progress": "En cours",
+        "resolved": "Résolu"
       },
       "to": {
-        "ouvert": "Rouvrir",
-        "en_cours": "Prendre en charge",
-        "resolu": "Marquer comme résolu"
+        "open": "Rouvrir",
+        "in_progress": "Prendre en charge",
+        "resolved": "Marquer comme résolu"
       }
     },
     "history": {
@@ -1110,12 +1110,12 @@
       "overdue": "En retard uniquement"
     },
     "statuses": {
-      "brouillon": "Brouillon",
-      "en_attente_validation": "En attente de validation",
-      "en_cours": "En cours",
-      "partiellement_rendu": "Partiellement rendu",
-      "rendu": "Rendu",
-      "annule": "Annulé"
+      "draft": "Brouillon",
+      "pending_approval": "En attente de validation",
+      "checked_out": "En cours",
+      "partially_returned": "Partiellement rendu",
+      "returned": "Rendu",
+      "cancelled": "Annulé"
     },
     "kinds": {
       "member": "membre",
@@ -1175,14 +1175,14 @@
       "consent": "La personne a été informée et accepte ce traitement.",
       "documentType": "Pièce présentée",
       "documents": {
-        "cni": "Carte nationale d'identité (modèle 2021+)",
+        "fr_id_card": "Carte nationale d'identité (modèle 2021+)",
         "epita_card": "Carte étudiant EPITA",
-        "autre": "Autre document"
+        "other": "Autre document"
       },
       "documentHints": {
-        "cni": "Lecture automatique de la bande MRZ au dos de la carte.",
+        "fr_id_card": "Lecture automatique de la bande MRZ au dos de la carte.",
         "epita_card": "Lecture automatique du nom et de la date de naissance.",
-        "autre": "Photo seulement : saisissez les champs à la main."
+        "other": "Photo seulement : saisissez les champs à la main."
       },
       "pickPhoto": "Choisir une photo de la pièce",
       "photoRequired": "La photo de la pièce est obligatoire.",
@@ -1294,9 +1294,9 @@
       "back": "← Retour aux personnes",
       "empty": "Aucune personne.",
       "statuses": {
-        "actif": "Active",
-        "archive": "Archivée",
-        "efface": "Effacée"
+        "active": "Active",
+        "archived": "Archivée",
+        "erased": "Effacée"
       },
       "channels": "Contacts pour les rappels",
       "channel": {
@@ -1526,22 +1526,22 @@
       "statusChangedAt": "Statut modifié le"
     },
     "statuses": {
-      "brouillon": "Brouillon",
-      "devis": "Devis",
-      "en_cours": "En cours",
-      "livre": "Livré",
-      "facture": "Facturé",
-      "clos": "Clos",
-      "annule": "Annulé"
+      "draft": "Brouillon",
+      "quoted": "Devis",
+      "in_progress": "En cours",
+      "delivered": "Livré",
+      "invoiced": "Facturé",
+      "closed": "Clos",
+      "cancelled": "Annulé"
     },
     "transitions": {
-      "brouillon": "Repasser en brouillon",
-      "devis": "Passer au devis",
-      "en_cours": "Démarrer",
-      "livre": "Marquer livré",
-      "facture": "Marquer facturé",
-      "clos": "Clore",
-      "annule": "Annuler le projet"
+      "draft": "Repasser en brouillon",
+      "quoted": "Passer au devis",
+      "in_progress": "Démarrer",
+      "delivered": "Marquer livré",
+      "invoiced": "Marquer facturé",
+      "closed": "Clore",
+      "cancelled": "Annuler le projet"
     },
     "provisioning": {
       "pending": "Les rôles du projet sont en cours de création (service d'autorisation indisponible). Une nouvelle tentative est faite automatiquement.",
@@ -1561,16 +1561,16 @@
       "keys": "Clés d'API"
     },
     "needKinds": {
-      "materiau": "Matériau",
-      "outil": "Outil",
-      "consommable": "Consommable",
-      "produit": "Produit"
+      "material": "Matériau",
+      "tool": "Outil",
+      "consumable": "Consommable",
+      "product": "Produit"
     },
     "needStatuses": {
-      "a_prevoir": "À prévoir",
-      "demande": "Demandé",
-      "commande": "Commandé",
-      "disponible": "Disponible"
+      "planned": "À prévoir",
+      "requested": "Demandé",
+      "ordered": "Commandé",
+      "available": "Disponible"
     },
     "needs": {
       "add": "Ajouter un besoin",

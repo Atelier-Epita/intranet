@@ -28,7 +28,7 @@ export function ExpensesPage() {
   const [site, setSite] = useState('');
   const filters = {
     mine: scope === 'mine' || undefined,
-    status: scope === 'queue' ? 'soumise' : status || undefined,
+    status: scope === 'queue' ? 'submitted' : status || undefined,
     site: site || undefined,
   };
   const pager = useCursorPagination(JSON.stringify(filters));

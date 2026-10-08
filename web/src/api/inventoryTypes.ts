@@ -4,18 +4,18 @@ export const ITEM_KINDS = ['tool', 'consumable', 'machine'] as const;
 export type Kind = (typeof ITEM_KINDS)[number];
 
 export const ITEM_STATUSES = [
-  'disponible',
-  'emprunte',
-  'en_maintenance',
-  'hors_service',
-  'perdu',
+  'available',
+  'borrowed',
+  'in_maintenance',
+  'out_of_service',
+  'lost',
 ] as const;
 export type ItemStatus = (typeof ITEM_STATUSES)[number];
 
-export const UNITS = ['piece', 'm', 'g', 'kg', 'ml', 'l', 'feuille'] as const;
+export const UNITS = ['piece', 'm', 'g', 'kg', 'ml', 'l', 'sheet'] as const;
 export type Unit = (typeof UNITS)[number];
 
-export const ISSUE_STATUSES = ['ouvert', 'en_cours', 'resolu'] as const;
+export const ISSUE_STATUSES = ['open', 'in_progress', 'resolved'] as const;
 export type IssueStatus = (typeof ISSUE_STATUSES)[number];
 
 export interface Purchase {
@@ -232,7 +232,7 @@ export interface Task {
   title: string;
   assignee_id?: string;
   due_at?: string;
-  reason?: 'jours' | 'utilisations';
+  reason?: 'days' | 'uses';
 }
 
 export interface IssueInput {

@@ -19,24 +19,24 @@ export const PAGE_SIZE = 25;
 
 /** Quote statuses reachable through the status endpoint (services/finance quote.go). */
 export const QUOTE_TRANSITIONS: Record<QuoteStatus, readonly QuoteStatus[]> = {
-  brouillon: ['envoye'],
-  envoye: ['brouillon', 'accepte', 'refuse', 'expire'],
-  expire: ['brouillon'],
-  refuse: ['brouillon'],
-  accepte: [],
+  draft: ['sent'],
+  sent: ['draft', 'accepted', 'rejected', 'expired'],
+  expired: ['draft'],
+  rejected: ['draft'],
+  accepted: [],
 };
 
 type Status = QuoteStatus | InvoiceStatus | PurchaseStatus | ExpenseStatus;
 
-const DANGER = new Set<string>(['refuse', 'refusee', 'annulee', 'expire']);
+const DANGER = new Set<string>(['rejected', 'cancelled', 'expired']);
 const ACCENT = new Set<string>([
-  'envoye',
-  'emise',
-  'partiellement_payee',
-  'demande',
-  'soumise',
-  'approuvee',
-  'commandee',
+  'sent',
+  'issued',
+  'partially_paid',
+  'requested',
+  'submitted',
+  'approved',
+  'ordered',
 ]);
 
 /** Badge class of a document status. */
@@ -57,8 +57,8 @@ export function amountDue(inv: Pick<Invoice, 'totals' | 'paid_cents' | 'credited
 /** True for an issued, unsettled invoice past its due date. */
 export function isOverdue(inv: Invoice, today = isoDay(new Date())): boolean {
   return (
-    inv.kind !== 'avoir' &&
-    (inv.status === 'emise' || inv.status === 'partiellement_payee') &&
+    inv.kind !== 'credit_note' &&
+    (inv.status === 'issued' || inv.status === 'partially_paid') &&
     Boolean(inv.due_date) &&
     (inv.due_date ?? '') < today
   );

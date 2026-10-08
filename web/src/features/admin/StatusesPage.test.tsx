@@ -17,8 +17,8 @@ describe('StatusesPage', () => {
     mockApi({ 'GET /v1/members/statuses': page(statuses) });
     renderApp(<StatusesPage />, { lang: 'en' });
     expect(await screen.findByText('Active')).toBeInTheDocument();
-    const keys = screen.getAllByText(/^(actif|bureau)$/).map((e) => e.textContent);
-    expect(keys).toEqual(['actif', 'bureau']);
+    const keys = screen.getAllByText(/^(active|board)$/).map((e) => e.textContent);
+    expect(keys).toEqual(['active', 'board']);
   });
 
   it('creates a status with client validation', async () => {

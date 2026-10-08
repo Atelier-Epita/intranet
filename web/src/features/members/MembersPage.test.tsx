@@ -76,16 +76,12 @@ describe('MembersPage', () => {
     fireEvent.change(search, { target: { value: 'gra' } });
     await waitFor(() => expect(api.find('GET /v1/members').at(-1)?.query.get('q')).toBe('gra'));
     await screen.findByRole('option', { name: 'Bureau' });
-    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'bureau' } });
-    fireEvent.change(screen.getByLabelText('Pôle'), { target: { value: 'velo' } });
+    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'board' } });
+    fireEvent.change(screen.getByLabelText('Pôle'), { target: { value: 'bike' } });
     fireEvent.change(screen.getByLabelText('Site'), { target: { value: 'lyon' } });
     await waitFor(() => {
       const q = api.find('GET /v1/members').at(-1)?.query;
-      expect([q?.get('status'), q?.get('pole'), q?.get('site')]).toEqual([
-        'bureau',
-        'velo',
-        'lyon',
-      ]);
+      expect([q?.get('status'), q?.get('pole'), q?.get('site')]).toEqual(['board', 'bike', 'lyon']);
     });
     fireEvent.change(screen.getByLabelText('Statut'), { target: { value: '' } });
     await waitFor(() =>
@@ -152,13 +148,13 @@ describe('selection and bulk actions', () => {
     const bar = screen.getByRole('form', { name: 'Actions groupées' });
     expect(within(bar).getByText('2 membres sélectionnés')).toBeInTheDocument();
     await screen.findAllByRole('option', { name: 'Bureau' });
-    fireEvent.change(within(bar).getByLabelText('Statut'), { target: { value: 'bureau' } });
+    fireEvent.change(within(bar).getByLabelText('Statut'), { target: { value: 'board' } });
     await userEvent.click(within(bar).getByRole('button', { name: 'Appliquer' }));
     expect(await within(bar).findByText(/m2 : Vous n'avez pas la permission/)).toBeInTheDocument();
     expect(api.find('POST /v1/members/bulk')[0]?.body).toEqual({
       ids: ['m1', 'm2'],
       action: 'update',
-      status: 'bureau',
+      status: 'board',
     });
   });
 
@@ -190,7 +186,7 @@ describe('selection and bulk actions', () => {
     expect(api.find('POST /v1/members/bulk')[0]?.body).toEqual({
       ids: ['m1'],
       action: 'update',
-      poles: ['velo'],
+      poles: ['bike'],
     });
 
     await userEvent.click(boxes()[0] as HTMLElement);
@@ -236,9 +232,9 @@ describe('selection and bulk actions', () => {
 
 describe('statusLabel', () => {
   it('uses the language and falls back to the key', () => {
-    expect(statusLabel(statuses, 'actif', 'en')).toBe('Active');
-    expect(statusLabel(statuses, 'actif', 'fr')).toBe('Actif');
+    expect(statusLabel(statuses, 'active', 'en')).toBe('Active');
+    expect(statusLabel(statuses, 'active', 'fr')).toBe('Actif');
     expect(statusLabel(statuses, 'zzz', 'fr')).toBe('zzz');
-    expect(statusLabel(undefined, 'actif', 'fr')).toBe('actif');
+    expect(statusLabel(undefined, 'active', 'fr')).toBe('active');
   });
 });

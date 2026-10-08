@@ -17,7 +17,7 @@ export function PersonsPage() {
   const { t } = useTranslation();
   const id = useId();
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<PersonStatus | ''>('actif');
+  const [status, setStatus] = useState<PersonStatus | ''>('active');
   const debounced = useDebouncedValue(search.trim(), 300);
   const filters = { q: debounced.length >= 3 ? debounced : undefined, status: status || undefined };
   const pager = useCursorPagination(JSON.stringify(filters));

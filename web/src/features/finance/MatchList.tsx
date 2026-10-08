@@ -27,7 +27,7 @@ export function confidence(score: number): 'high' | 'medium' | 'low' {
 export function MatchList({ site }: { site: string }) {
   const { t } = useTranslation();
   const id = useId();
-  const [status, setStatus] = useState<MatchStatus | ''>('suggere');
+  const [status, setStatus] = useState<MatchStatus | ''>('suggested');
   const pager = useCursorPagination(`${site}-${status}`);
   const query = useQuery({
     queryKey: [...financeKeys.list('matches'), site, status, pager.cursor],
@@ -91,7 +91,7 @@ function MatchItem({ tx }: { tx: MatchTransaction }) {
     onSuccess: done,
   });
   const ignore = useMutation({ mutationFn: () => ignoreMatch(tx.id), onSuccess: done });
-  const open = tx.status === 'nouveau' || tx.status === 'suggere';
+  const open = tx.status === 'new' || tx.status === 'suggested';
   const pending = confirm.isPending || ignore.isPending;
   return (
     <li>

@@ -47,11 +47,11 @@ export interface NeedValues {
 }
 
 const valuesOf = (n?: Need): NeedValues => ({
-  kind: n?.kind ?? 'materiau',
+  kind: n?.kind ?? 'material',
   description: n?.description ?? '',
   quantity: n ? String(n.quantity) : '1',
   unit: n?.unit ?? '',
-  status: n?.status ?? 'a_prevoir',
+  status: n?.status ?? 'planned',
 });
 
 /** Needs of a project (materials, tools, consumables, products) with their procurement status. */

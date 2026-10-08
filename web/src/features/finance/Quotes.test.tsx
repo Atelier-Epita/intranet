@@ -32,17 +32,15 @@ describe('QuotesPage', () => {
       ...financeBase,
       'GET /v1/finance/quotes': page([
         quote(),
-        quote({ id: 'Q2', number: undefined, status: 'accepte' }),
+        quote({ id: 'Q2', number: undefined, status: 'accepted' }),
       ]),
     });
     renderApp(<QuotesPage />, { permissions: Q });
     expect(await screen.findByRole('link', { name: 'D-PARIS-2026-0001' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '(brouillon)' })).toBeInTheDocument();
     expect(screen.getAllByText('Accepté')).toHaveLength(2);
-    await user.selectOptions(screen.getByLabelText('Statut'), 'envoye');
-    await waitFor(() =>
-      expect(api.calls.some((c) => c.query.get('status') === 'envoye')).toBe(true),
-    );
+    await user.selectOptions(screen.getByLabelText('Statut'), 'sent');
+    await waitFor(() => expect(api.calls.some((c) => c.query.get('status') === 'sent')).toBe(true));
   });
 });
 
@@ -87,7 +85,7 @@ describe('QuoteDetailPage', () => {
       'GET /v1/finance/customers/C1': party(),
       'GET /v1/finance/quotes/Q1': quote(),
       'PATCH /v1/finance/quotes/Q1': quote({ version: 2, subject: 'Nouveau' }),
-      'POST /v1/finance/quotes/Q1/status': quote({ version: 3, status: 'envoye' }),
+      'POST /v1/finance/quotes/Q1/status': quote({ version: 3, status: 'sent' }),
       'GET /v1/finance/quotes/Q1/pdf': () => new Response('pdf'),
       'DELETE /v1/finance/quotes/Q1': noContent(),
     });
@@ -118,11 +116,11 @@ describe('QuoteDetailPage', () => {
     let fail = true;
     mockApi({
       ...financeBase,
-      'GET /v1/finance/quotes/Q1': quote({ status: 'accepte', customer_id: undefined }),
+      'GET /v1/finance/quotes/Q1': quote({ status: 'accepted', customer_id: undefined }),
       'POST /v1/finance/quotes/Q1/convert': () =>
         fail
           ? problem(409, 'quote_converted')
-          : { quote: quote({ status: 'accepte', invoice_id: 'I1' }), invoice: invoice() },
+          : { quote: quote({ status: 'accepted', invoice_id: 'I1' }), invoice: invoice() },
     });
     renderApp(<QuoteDetailPage id="Q1" />, { permissions: [...Q, Permissions.invoiceCreate] });
     await user.click(await screen.findByRole('button', { name: 'Convertir en facture' }));

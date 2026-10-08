@@ -3,8 +3,8 @@ import type { Member, Status } from '../api/memberTypes';
 import type { Site } from '../api/types';
 
 export const statuses: Status[] = [
-  { id: 's2', key: 'bureau', label: 'Bureau', label_en: 'Board', auto_renew: true, position: 2 },
-  { id: 's1', key: 'actif', label: 'Actif', label_en: 'Active', auto_renew: true, position: 1 },
+  { id: 's2', key: 'board', label: 'Bureau', label_en: 'Board', auto_renew: true, position: 2 },
+  { id: 's1', key: 'active', label: 'Actif', label_en: 'Active', auto_renew: true, position: 1 },
 ];
 
 export const sites: Site[] = [
@@ -21,7 +21,7 @@ export function member(overrides: Partial<Member> = {}): Member {
     workspace_email: 'grace.hopper@atelier.example',
     poles: ['tech'],
     site_ids: ['paris'],
-    status: 'actif',
+    status: 'active',
     ...overrides,
   };
 }

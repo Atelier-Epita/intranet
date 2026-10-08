@@ -2,13 +2,13 @@
 import type { Capabilities, Line, Totals } from './financeTypes';
 
 export const PAYMENT_METHODS = [
-  'virement',
+  'transfer',
   'cheque',
-  'especes',
-  'carte',
+  'cash',
+  'card',
   'sumup',
-  'prelevement',
-  'autre',
+  'direct_debit',
+  'other',
 ] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export type AllocationKind = 'invoice' | 'purchase' | 'expense';
@@ -37,7 +37,7 @@ export interface Payment extends PaymentInput {
   created_at: string;
 }
 
-export const MATCH_STATUSES = ['nouveau', 'suggere', 'rapproche', 'ignore'] as const;
+export const MATCH_STATUSES = ['new', 'suggested', 'matched', 'ignored'] as const;
 export type MatchStatus = (typeof MATCH_STATUSES)[number];
 
 export interface MatchSuggestion {
@@ -64,15 +64,15 @@ export interface MatchTransaction {
 }
 
 export const PURCHASE_STATUSES = [
-  'demande',
-  'approuvee',
-  'refusee',
-  'commandee',
-  'partiellement_recue',
-  'recue',
-  'facturee',
-  'payee',
-  'annulee',
+  'requested',
+  'approved',
+  'rejected',
+  'ordered',
+  'partially_received',
+  'received',
+  'invoiced',
+  'paid',
+  'cancelled',
 ] as const;
 export type PurchaseStatus = (typeof PURCHASE_STATUSES)[number];
 
@@ -130,20 +130,20 @@ export interface Purchase extends PurchaseInput {
 }
 
 export const EXPENSE_STATUSES = [
-  'brouillon',
-  'soumise',
-  'approuvee',
-  'refusee',
-  'remboursee',
+  'draft',
+  'submitted',
+  'approved',
+  'rejected',
+  'reimbursed',
 ] as const;
 export type ExpenseStatus = (typeof EXPENSE_STATUSES)[number];
 export const EXPENSE_CATEGORIES = [
-  'fournitures',
-  'materiel',
-  'transport',
-  'repas',
-  'hebergement',
-  'autre',
+  'supplies',
+  'equipment',
+  'travel',
+  'meals',
+  'accommodation',
+  'other',
 ] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 

@@ -25,14 +25,14 @@ afterEach(() => {
 const candidates = {
   'GET /v1/finance/invoices': (c: { query: URLSearchParams }) =>
     page(
-      c.query.get('status') === 'emise,partiellement_payee' && c.query.get('q') !== 'zzz'
+      c.query.get('status') === 'issued,partially_paid' && c.query.get('q') !== 'zzz'
         ? [issued(), issued({ id: 'I2', number: 'F-2' })]
         : [],
     ),
   'GET /v1/finance/purchases': page([
-    purchase({ status: 'facturee', supplier_invoice_ref: 'FA-9' }),
+    purchase({ status: 'invoiced', supplier_invoice_ref: 'FA-9' }),
   ]),
-  'GET /v1/finance/expenses': page([expense({ status: 'approuvee' })]),
+  'GET /v1/finance/expenses': page([expense({ status: 'approved' })]),
 };
 
 describe('PaymentsPage', () => {
@@ -129,7 +129,7 @@ describe('PaymentsPage', () => {
       'GET /v1/finance/payments': page([]),
       'GET /v1/finance/bank-transactions': page([
         matchTx(),
-        matchTx({ id: 'T2', status: 'nouveau', suggestions: [], remittance: undefined }),
+        matchTx({ id: 'T2', status: 'new', suggestions: [], remittance: undefined }),
       ]),
       'POST /v1/finance/bank-transactions/T1/confirm': payment(),
       'POST /v1/finance/bank-transactions/T2/ignore': noContent(),
@@ -139,7 +139,7 @@ describe('PaymentsPage', () => {
     });
     await user.click(await screen.findByRole('tab', { name: 'Rapprochement bancaire' }));
     expect(await screen.findByText('Confiance élevée (100)')).toBeInTheDocument();
-    expect(api.find('GET /v1/finance/bank-transactions')[0]?.query.get('status')).toBe('suggere');
+    expect(api.find('GET /v1/finance/bank-transactions')[0]?.query.get('status')).toBe('suggested');
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
     await waitFor(() =>
       expect(api.find('POST /v1/finance/bank-transactions/T1/confirm')[0]?.body).toEqual({

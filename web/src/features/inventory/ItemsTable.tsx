@@ -14,9 +14,9 @@ export interface ItemsTableProps {
 export function ItemStatusBadge({ status }: { status: Item['status'] }) {
   const { t } = useTranslation();
   const cls =
-    status === 'disponible'
+    status === 'available'
       ? 'badge badge-accent'
-      : status === 'hors_service' || status === 'perdu'
+      : status === 'out_of_service' || status === 'lost'
         ? 'badge badge-danger'
         : 'badge';
   return <span className={cls}>{t(`inventory.statuses.${status}`)}</span>;

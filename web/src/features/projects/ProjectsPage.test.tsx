@@ -28,11 +28,11 @@ afterEach(() => {
 
 describe('project helpers', () => {
   it('computes transitions, badges, money and tags', () => {
-    expect(nextStatuses('brouillon')).toEqual(['devis', 'en_cours', 'annule']);
-    expect(nextStatuses('clos')).toEqual([]);
-    expect(projectStatusClass('annule')).toContain('danger');
-    expect(projectStatusClass('en_cours')).toContain('accent');
-    expect(projectStatusClass('clos')).toBe('badge');
+    expect(nextStatuses('draft')).toEqual(['quoted', 'in_progress', 'cancelled']);
+    expect(nextStatuses('closed')).toEqual([]);
+    expect(projectStatusClass('cancelled')).toContain('danger');
+    expect(projectStatusClass('in_progress')).toContain('accent');
+    expect(projectStatusClass('closed')).toBe('badge');
     expect(parseEuros('12,5')).toBe(1250);
     expect(parseEuros('-3')).toBe(-300);
     expect(parseEuros('1.234')).toBeUndefined();
@@ -64,7 +64,7 @@ describe('ProjectsPage', () => {
       'GET /v1/authz/settings/sites': page(sites),
       'GET /v1/projects': (c: { query: URLSearchParams }) =>
         c.query.get('mine')
-          ? page([project({ status: 'en_cours' })], 'n2')
+          ? page([project({ status: 'in_progress' })], 'n2')
           : page([project({ id: 'X', name: 'Fresque', tags: [] })]),
     });
     renderApp(<ProjectsPage />, {
@@ -75,7 +75,7 @@ describe('ProjectsPage', () => {
     expect(screen.getByRole('link', { name: 'Nouveau projet' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Tous' }));
     expect(await screen.findByRole('link', { name: 'Fresque' })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'devis' } });
+    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'quoted' } });
     await screen.findByRole('option', { name: 'Lyon' });
     fireEvent.change(screen.getByLabelText('Site'), { target: { value: 'lyon' } });
     fireEvent.change(screen.getByLabelText('Étiquette'), { target: { value: 'bois' } });
@@ -83,7 +83,7 @@ describe('ProjectsPage', () => {
     await waitFor(() => {
       const q = api.find('GET /v1/projects').at(-1)?.query;
       expect(Object.fromEntries(q ?? [])).toEqual({
-        status: 'devis',
+        status: 'quoted',
         site: 'lyon',
         tag: 'bois',
         q: 'fre',

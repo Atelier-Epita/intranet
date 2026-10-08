@@ -34,7 +34,7 @@ export function DocFilters({ kind, statuses, value, onChange, hideProject }: Doc
           <option value="">{t('finance.all')}</option>
           {statuses.map((s) => (
             <option key={s} value={s}>
-              {t(`finance.statuses.${kind}.${s}` as 'finance.statuses.quote.brouillon')}
+              {t(`finance.statuses.${kind}.${s}` as 'finance.statuses.quote.draft')}
             </option>
           ))}
         </select>

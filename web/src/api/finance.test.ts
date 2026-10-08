@@ -39,24 +39,24 @@ describe('finance API', () => {
     });
     await fin.getFinanceSettings();
     await fin.putFinanceSettings({ vat_number: 'FR1' });
-    await fin.listParties('customers', { q: 'ep', kind: 'entreprise', limit: 5 });
+    await fin.listParties('customers', { q: 'ep', kind: 'company', limit: 5 });
     expect(api.calls[2]?.query.get('q')).toBe('ep');
     expect(api.calls[2]?.query.get('limit')).toBe('5');
     await fin.getParty('suppliers', 'S1');
-    await fin.createParty('customers', { kind: 'entreprise', name: 'A' });
-    await fin.updateParty('customers', 'C1', { kind: 'entreprise', name: 'B' });
+    await fin.createParty('customers', { kind: 'company', name: 'A' });
+    await fin.updateParty('customers', 'C1', { kind: 'company', name: 'B' });
     await fin.deleteParty('customers', 'C1');
-    await fin.listQuotes({ status: 'brouillon', site: 'paris' });
-    expect(api.find('GET /v1/finance/quotes')[0]?.query.get('status')).toBe('brouillon');
+    await fin.listQuotes({ status: 'draft', site: 'paris' });
+    expect(api.find('GET /v1/finance/quotes')[0]?.query.get('status')).toBe('draft');
     await fin.getQuote('Q1');
     await fin.createQuote({ site_id: 'paris', valid_until: '2026-11-01' });
     await fin.updateQuote('Q1', { site_id: 'paris', valid_until: '2026-11-01' });
     await fin.deleteQuote('Q1');
-    await fin.changeQuoteStatus('Q1', 'envoye');
-    expect(api.find('POST /v1/finance/quotes/Q1/status')[0]?.body).toEqual({ status: 'envoye' });
+    await fin.changeQuoteStatus('Q1', 'sent');
+    expect(api.find('POST /v1/finance/quotes/Q1/status')[0]?.body).toEqual({ status: 'sent' });
     await fin.convertQuote('Q1');
     expect((await fin.quotePdf('Q1')).filename).toBe('a.pdf');
-    await fin.listInvoices({ kind: 'avoir' });
+    await fin.listInvoices({ kind: 'credit_note' });
     await fin.getInvoice('I1');
     await fin.createInvoice({ site_id: 'paris' });
     await fin.updateInvoice('I1', { site_id: 'paris' });
@@ -106,11 +106,11 @@ describe('finance API', () => {
       amount_cents: 1,
       allocations: [],
     });
-    await ops.listMatchTransactions({ site: 'paris', status: 'suggere' });
+    await ops.listMatchTransactions({ site: 'paris', status: 'suggested' });
     await ops.confirmMatch('T1');
     expect(api.find('POST /v1/finance/bank-transactions/T1/confirm')[0]?.body).toEqual({});
     await ops.ignoreMatch('T1');
-    await ops.listPurchases({ mine: false, status: 'demande' });
+    await ops.listPurchases({ mine: false, status: 'requested' });
     expect(api.find('GET /v1/finance/purchases')[0]?.query.has('mine')).toBe(false);
     await ops.getPurchase('PU1');
     await ops.requestPurchase({ site_id: 'paris', title: 't', lines: [] });
@@ -131,7 +131,7 @@ describe('finance API', () => {
       site_id: 'paris',
       title: 't',
       date: '2026-10-01',
-      category: 'repas' as const,
+      category: 'meals' as const,
       amount_cents: 1,
     };
     await ops.createExpense(input);

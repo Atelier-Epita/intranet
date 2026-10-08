@@ -26,9 +26,9 @@ describe('borrowing helpers', () => {
     expect(defaultDue(new Date(2026, 9, 7, 9, 0))).toBe('2026-10-14T18:00');
     expect(localToIso('nope')).toBeUndefined();
     expect(isoToLocal(localToIso('2026-10-14T18:00') ?? '')).toBe('2026-10-14T18:00');
-    expect(statusClass({ status: 'en_cours', overdue: true })).toContain('danger');
-    expect(statusClass({ status: 'en_attente_validation', overdue: false })).toContain('accent');
-    expect(statusClass({ status: 'rendu', overdue: false })).toBe('badge');
+    expect(statusClass({ status: 'checked_out', overdue: true })).toContain('danger');
+    expect(statusClass({ status: 'pending_approval', overdue: false })).toContain('accent');
+    expect(statusClass({ status: 'returned', overdue: false })).toBe('badge');
     const s = sheet({
       lines: [
         { item_id: 'a', name: 'A', returned_at: '2026-10-08T00:00:00Z' },
@@ -45,11 +45,11 @@ describe('SheetsPage', () => {
       'GET /v1/authz/settings/sites': page(sites),
       [`GET ${B}/sheets`]: (c: { query: URLSearchParams }) =>
         c.query.get('mine')
-          ? page([sheet({ status: 'en_cours', overdue: true })], 'n2')
+          ? page([sheet({ status: 'checked_out', overdue: true })], 'n2')
           : page([
               sheet({
                 id: 's2',
-                status: 'en_attente_validation',
+                status: 'pending_approval',
                 borrower: { kind: 'external', display_name: 'Jean Dupont' },
               }),
             ]),
@@ -71,11 +71,11 @@ describe('SheetsPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'À valider' }));
     expect(await screen.findByRole('link', { name: 'Jean Dupont' })).toBeInTheDocument();
-    expect(api.find(`GET ${B}/sheets`).at(-1)?.query.get('status')).toBe('en_attente_validation');
+    expect(api.find(`GET ${B}/sheets`).at(-1)?.query.get('status')).toBe('pending_approval');
     expect(screen.queryByLabelText('Statut')).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Tous' }));
-    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'rendu' } });
+    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'returned' } });
     await screen.findByRole('option', { name: 'Lyon' });
     fireEvent.change(screen.getByLabelText('Site'), { target: { value: 'lyon' } });
     await userEvent.click(screen.getByLabelText('En retard uniquement'));
@@ -83,7 +83,7 @@ describe('SheetsPage', () => {
     await waitFor(() => {
       const q = api.find(`GET ${B}/sheets`).at(-1)?.query;
       expect(Object.fromEntries(q ?? [])).toEqual({
-        status: 'rendu',
+        status: 'returned',
         site: 'lyon',
         overdue: 'true',
         q: 'dup',

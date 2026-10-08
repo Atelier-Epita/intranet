@@ -81,15 +81,11 @@ function QuoteView({ quote }: { quote: Quote }) {
       await navigate({ to: '/app/finance/quotes' });
     },
   });
-  const editable = capable(
-    quote,
-    'edit',
-    quote.status === 'brouillon' && can(Permissions.quoteUpdate),
-  );
+  const editable = capable(quote, 'edit', quote.status === 'draft' && can(Permissions.quoteUpdate));
   const canConvert = capable(
     quote,
     'convert',
-    quote.status === 'accepte' &&
+    quote.status === 'accepted' &&
       !quote.invoice_id &&
       can(Permissions.quoteUpdate) &&
       can(Permissions.invoiceCreate),
@@ -136,7 +132,7 @@ function QuoteView({ quote }: { quote: Quote }) {
             {t('finance.quotes.seeInvoice')}
           </Link>
         )}
-        {capable(quote, 'delete', quote.status === 'brouillon' && can(Permissions.quoteDelete)) && (
+        {capable(quote, 'delete', quote.status === 'draft' && can(Permissions.quoteDelete)) && (
           <ConfirmAction
             danger
             label={t('common.delete')}

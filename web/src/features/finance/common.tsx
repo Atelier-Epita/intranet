@@ -21,7 +21,7 @@ export function StatusBadge({ kind, status }: { kind: StatusKind; status: string
   const { t } = useTranslation();
   return (
     <span className={statusClass(status)}>
-      {t(`finance.statuses.${kind}.${status}` as 'finance.statuses.quote.brouillon', {
+      {t(`finance.statuses.${kind}.${status}` as 'finance.statuses.quote.draft', {
         defaultValue: status,
       })}
     </span>

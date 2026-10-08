@@ -30,7 +30,7 @@ export function expenseValues(e?: Expense, lang = 'fr'): ExpenseValues {
     project_id: e?.project_id ?? '',
     title: e?.title ?? '',
     date: e?.date ?? today(),
-    category: e?.category ?? 'fournitures',
+    category: e?.category ?? 'supplies',
     amount: centsToInput(e?.amount_cents, lang),
     vat: e?.vat_cents ? centsToInput(e.vat_cents, lang) : '',
   };

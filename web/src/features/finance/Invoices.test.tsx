@@ -38,7 +38,7 @@ describe('InvoicesPage', () => {
             : [
                 issued({ due_date: '2020-01-01' }),
                 issued({ id: 'I2', number: 'F-PARIS-2026-0002', due_date: '2999-01-01' }),
-                invoice({ id: 'A1', kind: 'avoir', number: 'A-PARIS-2026-0001' }),
+                invoice({ id: 'A1', kind: 'credit_note', number: 'A-PARIS-2026-0001' }),
               ],
         ),
     });
@@ -50,8 +50,10 @@ describe('InvoicesPage', () => {
       expect(screen.queryByRole('link', { name: 'F-PARIS-2026-0002' })).not.toBeInTheDocument(),
     );
     expect(screen.getByRole('link', { name: 'F-PARIS-2026-0001' })).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Type'), 'avoir');
-    await waitFor(() => expect(api.calls.some((c) => c.query.get('kind') === 'avoir')).toBe(true));
+    await user.selectOptions(screen.getByLabelText('Type'), 'credit_note');
+    await waitFor(() =>
+      expect(api.calls.some((c) => c.query.get('kind') === 'credit_note')).toBe(true),
+    );
     await user.type(screen.getByLabelText('Rechercher'), 'acme');
     await waitFor(() =>
       expect(
@@ -124,7 +126,7 @@ describe('InvoiceDetailPage', () => {
       ...financeBase,
       'GET /v1/finance/invoices/A1': invoice({
         id: 'A1',
-        kind: 'avoir',
+        kind: 'credit_note',
         credited_invoice_id: 'I1',
         credited_number: 'F-1',
         customer_id: undefined,
@@ -160,7 +162,7 @@ describe('InvoiceDetailPage', () => {
         payment({ amount_cents: 2000, fees_cents: 50, reference: 'VIR' }),
       ]),
       'POST /v1/finance/payments': payment(),
-      'POST /v1/finance/invoices/I1/credit-notes': invoice({ id: 'A1', kind: 'avoir' }),
+      'POST /v1/finance/invoices/I1/credit-notes': invoice({ id: 'A1', kind: 'credit_note' }),
       'GET /v1/finance/invoices': page([]),
     });
     renderApp(<InvoiceDetailPage id="I1" />, { permissions: [...I, Permissions.paymentRecord] });
@@ -207,7 +209,7 @@ describe('InvoiceDetailPage', () => {
     const api = mockApi({
       ...financeBase,
       'GET /v1/finance/invoices/I1': issued({ customer_id: undefined }),
-      'POST /v1/finance/invoices/I1/credit-notes': invoice({ id: 'A2', kind: 'avoir' }),
+      'POST /v1/finance/invoices/I1/credit-notes': invoice({ id: 'A2', kind: 'credit_note' }),
     });
     renderApp(<InvoiceDetailPage id="I1" />, {
       permissions: [Permissions.invoiceRead, Permissions.invoiceCreate],

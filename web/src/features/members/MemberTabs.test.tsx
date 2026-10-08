@@ -27,7 +27,7 @@ describe('HistoryTab', () => {
                   id: 'h1',
                   kind: 'status_changed',
                   at: '2026-02-01T10:00:00Z',
-                  data: { from: 'actif', to: 'bureau', empty: '', nested: { a: 1 } },
+                  data: { from: 'active', to: 'board', empty: '', nested: { a: 1 } },
                 },
               ],
               'n',
@@ -35,7 +35,7 @@ describe('HistoryTab', () => {
     });
     renderApp(<HistoryTab memberId="m1" />);
     expect(await screen.findByText('Statut modifié')).toBeInTheDocument();
-    expect(screen.getByText(/from : actif · to : bureau/)).toBeInTheDocument();
+    expect(screen.getByText(/from : active · to : board/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Page suivante/ }));
     expect(await screen.findByText('unknown_kind')).toBeInTheDocument();
     expect(api.find('GET /v1/members/m1/history').at(-1)?.query.get('cursor')).toBe('n');
@@ -59,7 +59,7 @@ describe('TermsTab', () => {
           year: 2025,
           starts_at: '2025-09-01T00:00:00Z',
           ends_at: '2026-08-31T00:00:00Z',
-          status: 'actif',
+          status: 'active',
           source: 'renewal',
         },
       ]),

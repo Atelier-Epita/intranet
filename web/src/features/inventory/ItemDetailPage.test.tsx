@@ -95,7 +95,7 @@ describe('ItemDetailPage overview', () => {
           version: 4,
           photos: c.body.photos,
         }),
-        [`PUT ${B}/items/i1/status`]: { ...full, status: 'en_maintenance' },
+        [`PUT ${B}/items/i1/status`]: { ...full, status: 'in_maintenance' },
         [`POST ${B}/items/i1/move`]: full,
         [`POST ${B}/items/i1/print-label`]: { item_id: 'i1', short_code: 'A', copies: 2 },
       }),
@@ -121,13 +121,13 @@ describe('ItemDetailPage overview', () => {
 
     const statusForm = screen.getByRole('form', { name: 'Changer le statut' });
     fireEvent.change(within(statusForm).getByLabelText('Statut'), {
-      target: { value: 'en_maintenance' },
+      target: { value: 'in_maintenance' },
     });
     await userEvent.type(within(statusForm).getByLabelText('Motif (facultatif)'), 'courroie');
     await userEvent.click(within(statusForm).getByRole('button', { name: 'Changer le statut' }));
     await waitFor(() =>
       expect(api.find(`PUT ${B}/items/i1/status`)[0]?.body).toEqual({
-        status: 'en_maintenance',
+        status: 'in_maintenance',
         reason: 'courroie',
       }),
     );

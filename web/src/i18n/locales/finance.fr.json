@@ -41,41 +41,41 @@
   },
   "statuses": {
     "quote": {
-      "brouillon": "Brouillon",
-      "envoye": "Envoyé",
-      "accepte": "Accepté",
-      "refuse": "Refusé",
-      "expire": "Expiré"
+      "draft": "Brouillon",
+      "sent": "Envoyé",
+      "accepted": "Accepté",
+      "rejected": "Refusé",
+      "expired": "Expiré"
     },
     "invoice": {
-      "brouillon": "Brouillon",
-      "emise": "Émise",
-      "partiellement_payee": "Partiellement payée",
-      "payee": "Payée"
+      "draft": "Brouillon",
+      "issued": "Émise",
+      "partially_paid": "Partiellement payée",
+      "paid": "Payée"
     },
     "purchase": {
-      "demande": "Demandé",
-      "approuvee": "Approuvé",
-      "refusee": "Refusé",
-      "commandee": "Commandé",
-      "partiellement_recue": "Partiellement reçu",
-      "recue": "Reçu",
-      "facturee": "Facturé",
-      "payee": "Payé",
-      "annulee": "Annulé"
+      "requested": "Demandé",
+      "approved": "Approuvé",
+      "rejected": "Refusé",
+      "ordered": "Commandé",
+      "partially_received": "Partiellement reçu",
+      "received": "Reçu",
+      "invoiced": "Facturé",
+      "paid": "Payé",
+      "cancelled": "Annulé"
     },
     "expense": {
-      "brouillon": "Brouillon",
-      "soumise": "Soumise",
-      "approuvee": "Approuvée",
-      "refusee": "Refusée",
-      "remboursee": "Remboursée"
+      "draft": "Brouillon",
+      "submitted": "Soumise",
+      "approved": "Approuvée",
+      "rejected": "Refusée",
+      "reimbursed": "Remboursée"
     },
     "match": {
-      "nouveau": "Nouveau",
-      "suggere": "Suggestion",
-      "rapproche": "Rapproché",
-      "ignore": "Ignoré"
+      "new": "Nouveau",
+      "suggested": "Suggestion",
+      "matched": "Rapproché",
+      "ignored": "Ignoré"
     },
     "connection": {
       "pending": "En attente de consentement",
@@ -123,9 +123,9 @@
       "clear": "Retirer la sélection"
     },
     "kinds": {
-      "entreprise": "Entreprise",
-      "particulier": "Particulier",
-      "administration": "Administration"
+      "company": "Entreprise",
+      "individual": "Particulier",
+      "public_body": "Administration"
     },
     "fields": {
       "kind": "Type",
@@ -180,11 +180,11 @@
     "seeInvoice": "Voir la facture",
     "deleteConfirm": "Supprimer ce brouillon de devis ?",
     "moveTo": {
-      "brouillon": "Repasser en brouillon",
-      "envoye": "Marquer comme envoyé",
-      "accepte": "Marquer comme accepté",
-      "refuse": "Marquer comme refusé",
-      "expire": "Marquer comme expiré"
+      "draft": "Repasser en brouillon",
+      "sent": "Marquer comme envoyé",
+      "accepted": "Marquer comme accepté",
+      "rejected": "Marquer comme refusé",
+      "expired": "Marquer comme expiré"
     }
   },
   "invoices": {
@@ -197,14 +197,14 @@
     "category": "Catégorie d'opération",
     "categories": {
       "services": "Prestations de services",
-      "biens": "Livraison de biens",
-      "mixte": "Mixte"
+      "goods": "Livraison de biens",
+      "mixed": "Mixte"
     },
     "exemption": "Motif d'exonération de TVA (obligatoire avec un taux de 0 %)",
     "kind": "Type",
     "kinds": {
-      "facture": "Facture",
-      "avoir": "Avoir"
+      "invoice": "Facture",
+      "credit_note": "Avoir"
     },
     "overdue": "En retard uniquement",
     "overdueBadge": "En retard",
@@ -244,13 +244,13 @@
     "recorded": "Paiement enregistré.",
     "method": "Moyen de paiement",
     "methods": {
-      "virement": "Virement",
+      "transfer": "Virement",
       "cheque": "Chèque",
-      "especes": "Espèces",
-      "carte": "Carte bancaire",
+      "cash": "Espèces",
+      "card": "Carte bancaire",
       "sumup": "SumUp",
-      "prelevement": "Prélèvement",
-      "autre": "Autre"
+      "direct_debit": "Prélèvement",
+      "other": "Autre"
     },
     "amount": "Montant du mouvement bancaire",
     "amountHint": "Net des frais, en euros (ex. 120,50)",
@@ -353,12 +353,12 @@
     "yours": "(la vôtre)",
     "category": "Catégorie",
     "categories": {
-      "fournitures": "Fournitures",
-      "materiel": "Matériel",
-      "transport": "Transport",
-      "repas": "Repas",
-      "hebergement": "Hébergement",
-      "autre": "Autre"
+      "supplies": "Fournitures",
+      "equipment": "Matériel",
+      "travel": "Transport",
+      "meals": "Repas",
+      "accommodation": "Hébergement",
+      "other": "Autre"
     },
     "amount": "Montant TTC",
     "vat": "Dont TVA (facultatif)",

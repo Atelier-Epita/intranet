@@ -118,7 +118,7 @@ function PersonSearch({ onChoose }: { onChoose: (b: Borrower) => void }) {
   const q = useDebouncedValue(search.trim(), 300);
   const query = useQuery({
     queryKey: ['borrowing', 'persons', 'search', q],
-    queryFn: ({ signal }) => listPersons({ q, status: 'actif', limit: 10 }, signal),
+    queryFn: ({ signal }) => listPersons({ q, status: 'active', limit: 10 }, signal),
     enabled: q.length >= 3,
   });
   const results = q.length >= 3 ? (query.data?.items ?? []) : [];

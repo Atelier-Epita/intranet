@@ -4,7 +4,7 @@ import type { PublicEvent } from '../api/types';
 import { EventList } from '../components/EventList';
 import styles from './HomePage.module.css';
 
-const POLES = ['tech', 'velo', 'textile', 'mecanique', 'impression3d', 'communication'] as const;
+const POLES = ['tech', 'bike', 'textile', 'mechanics', 'printing_3d', 'communication'] as const;
 
 const publicRoute = getRouteApi('/_public');
 

@@ -16,11 +16,11 @@ const P = `/v1/projects/${PROJECT_ID}`;
 describe('form helpers', () => {
   it('validates needs, products and costs', () => {
     const n = {
-      kind: 'outil' as const,
+      kind: 'tool' as const,
       description: '',
       quantity: '0',
       unit: 'x'.repeat(17),
-      status: 'demande' as const,
+      status: 'requested' as const,
     };
     expect(needInput(n).errors).toEqual({
       description: 'required',
@@ -28,11 +28,11 @@ describe('form helpers', () => {
       unit: 'max',
     });
     expect(needInput({ ...n, description: ' Scie ', quantity: '1,5', unit: '' }).input).toEqual({
-      kind: 'outil',
+      kind: 'tool',
       description: 'Scie',
       quantity: 1.5,
       unit: undefined,
-      status: 'demande',
+      status: 'requested',
     });
     expect(productInput({ name: '', quantity: '0', done_quantity: '2', notes: '' }).errors).toEqual(
       {
@@ -60,27 +60,27 @@ describe('NeedsTab', () => {
     const api = mockApi({
       [`GET ${P}/needs`]: page([need()]),
       [`POST ${P}/needs`]: need({ id: 'N2' }),
-      [`PATCH ${P}/needs/N1`]: need({ status: 'commande' }),
+      [`PATCH ${P}/needs/N1`]: need({ status: 'ordered' }),
       [`DELETE ${P}/needs/N1`]: noContent(),
     });
     renderApp(<NeedsTab project={project()} />);
     expect(await screen.findByText('Contreplaqué 5 mm')).toBeInTheDocument();
     fireEvent.change(screen.getAllByLabelText('Statut')[0] as HTMLElement, {
-      target: { value: 'commande' },
+      target: { value: 'ordered' },
     });
     await waitFor(() =>
-      expect(api.find(`GET ${P}/needs`).at(-1)?.query.get('status')).toBe('commande'),
+      expect(api.find(`GET ${P}/needs`).at(-1)?.query.get('status')).toBe('ordered'),
     );
 
     await userEvent.click(screen.getByRole('button', { name: 'Ajouter un besoin' }));
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(screen.getByText('Ce champ est obligatoire.')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/^Description/), 'Vis M3');
-    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'consommable' } });
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'consumable' } });
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(api.find(`POST ${P}/needs`)).toHaveLength(1));
     expect(api.find(`POST ${P}/needs`)[0]?.body).toMatchObject({
-      kind: 'consommable',
+      kind: 'consumable',
       quantity: 1,
     });
 

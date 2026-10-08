@@ -43,7 +43,7 @@ export function SheetsPage() {
 
   const filters: SheetFilters = {
     mine: scope === 'mine' || undefined,
-    status: scope === 'approval' ? 'en_attente_validation' : status || undefined,
+    status: scope === 'approval' ? 'pending_approval' : status || undefined,
     site: site || undefined,
     overdue: overdue || undefined,
     q: debounced.length >= 2 ? debounced : undefined,

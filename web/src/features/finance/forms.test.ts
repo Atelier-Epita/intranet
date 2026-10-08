@@ -41,9 +41,9 @@ describe('access', () => {
 
 describe('document helpers', () => {
   it('computes badges, amounts due and overdue invoices', () => {
-    expect(statusClass('refusee')).toContain('danger');
-    expect(statusClass('emise')).toContain('accent');
-    expect(statusClass('payee')).toBe('badge');
+    expect(statusClass('rejected')).toContain('danger');
+    expect(statusClass('issued')).toContain('accent');
+    expect(statusClass('paid')).toBe('badge');
     expect(
       amountDue({
         totals: { net_cents: 0, vat_cents: 0, gross_cents: 1000, breakdown: [] },
@@ -52,11 +52,11 @@ describe('document helpers', () => {
       }),
     ).toBe(500);
     expect(amountDue({})).toBe(0);
-    const late = invoice({ status: 'emise', due_date: '2026-01-01' });
+    const late = invoice({ status: 'issued', due_date: '2026-01-01' });
     expect(isOverdue(late, '2026-02-01')).toBe(true);
     expect(isOverdue(late, '2025-12-01')).toBe(false);
-    expect(isOverdue({ ...late, kind: 'avoir' }, '2026-02-01')).toBe(false);
-    expect(isOverdue({ ...late, status: 'payee' }, '2026-02-01')).toBe(false);
+    expect(isOverdue({ ...late, kind: 'credit_note' }, '2026-02-01')).toBe(false);
+    expect(isOverdue({ ...late, status: 'paid' }, '2026-02-01')).toBe(false);
   });
 
   it('round-trips lines and validates rows', () => {

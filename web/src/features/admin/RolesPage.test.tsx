@@ -23,7 +23,7 @@ const roles = [
     id: 'r2',
     name: 'Bureau',
     system: true,
-    keycloak_role: 'bureau',
+    keycloak_role: 'board',
     grants: [],
     description: '',
   }),
@@ -49,7 +49,7 @@ describe('RolesPage', () => {
     renderApp(<RolesPage />, { permissions: [Permissions.rolesRead] });
     expect(await screen.findByRole('link', { name: 'Coordinateur' })).toBeInTheDocument();
     expect(screen.getByText('Système')).toBeInTheDocument();
-    expect(screen.getByText('bureau')).toBeInTheDocument();
+    expect(screen.getByText('board')).toBeInTheDocument();
     expect(api.calls[0]?.query.get('scope')).toBe('global');
     expect(screen.queryByRole('button', { name: 'Nouveau rôle' })).not.toBeInTheDocument();
   });

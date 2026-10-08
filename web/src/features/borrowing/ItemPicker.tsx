@@ -27,7 +27,7 @@ export function ItemPicker({ items, onChange, site, onPhoto, disabled }: ItemPic
   const q = useDebouncedValue(search.trim(), 300);
   const results = useQuery({
     queryKey: ['inventory', 'list', 'picker', q, site],
-    queryFn: ({ signal }) => listItems({ q, site, status: 'disponible', limit: 10 }, signal),
+    queryFn: ({ signal }) => listItems({ q, site, status: 'available', limit: 10 }, signal),
     enabled: q.length >= 2,
   });
   const ids = new Set(items.map((i) => i.id));
@@ -46,7 +46,7 @@ export function ItemPicker({ items, onChange, site, onPhoto, disabled }: ItemPic
     setScanError(null);
     try {
       const item = await resolveCode(code);
-      if (item.status !== 'disponible') {
+      if (item.status !== 'available') {
         setNotice(
           t('borrowing.items.unavailable', {
             name: item.name,

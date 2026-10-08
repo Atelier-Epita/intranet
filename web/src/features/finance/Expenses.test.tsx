@@ -35,14 +35,14 @@ describe('ExpensesPage', () => {
     await user.click(screen.getByRole('button', { name: 'À approuver' }));
     await waitFor(() =>
       expect(
-        api.find('GET /v1/finance/expenses').some((c) => c.query.get('status') === 'soumise'),
+        api.find('GET /v1/finance/expenses').some((c) => c.query.get('status') === 'submitted'),
       ).toBe(true),
     );
     await user.click(screen.getByRole('button', { name: 'Toutes' }));
-    await user.selectOptions(screen.getByLabelText('Statut'), 'remboursee');
+    await user.selectOptions(screen.getByLabelText('Statut'), 'reimbursed');
     await waitFor(() =>
       expect(
-        api.find('GET /v1/finance/expenses').some((c) => c.query.get('status') === 'remboursee'),
+        api.find('GET /v1/finance/expenses').some((c) => c.query.get('status') === 'reimbursed'),
       ).toBe(true),
     );
   });
@@ -59,19 +59,19 @@ describe('ExpenseFormPage', () => {
   it('creates the claim, uploads the receipt photo, attaches it and submits', async () => {
     removeCamera();
     const user = userEvent.setup();
-    const created = expense({ status: 'brouillon', requester_id: 'kc-1' });
+    const created = expense({ status: 'draft', requester_id: 'kc-1' });
     const api = mockApi({
       ...financeBase,
       'POST /v1/finance/expenses': created,
       'POST /v1/files': { id: 'F1' },
       'PATCH /v1/finance/expenses/E1': { ...created, receipt_file_ids: ['F1'] },
-      'POST /v1/finance/expenses/E1/submit': { ...created, status: 'soumise' },
+      'POST /v1/finance/expenses/E1/submit': { ...created, status: 'submitted' },
     });
     renderApp(<ExpenseFormPage />, { permissions: [Permissions.expenseSubmit] });
     await screen.findByRole('option', { name: 'Paris' });
     await user.selectOptions(screen.getByLabelText(/^Site/), 'paris');
     await user.type(screen.getByLabelText(/^Titre/), 'Train Lyon');
-    await user.selectOptions(screen.getByLabelText('Catégorie'), 'transport');
+    await user.selectOptions(screen.getByLabelText('Catégorie'), 'travel');
     await user.type(screen.getByLabelText(/Montant TTC/), '45');
     await user.upload(
       screen.getByLabelText('Photo du justificatif (facultative)'),
@@ -81,7 +81,7 @@ describe('ExpenseFormPage', () => {
     await user.click(screen.getByRole('button', { name: 'Soumettre aux trésoriers' }));
     await waitFor(() => expect(api.find('POST /v1/finance/expenses/E1/submit')).toHaveLength(1));
     expect(api.find('POST /v1/finance/expenses')[0]?.body).toMatchObject({
-      category: 'transport',
+      category: 'travel',
       amount_cents: 4500,
     });
     expect(api.find('PATCH /v1/finance/expenses/E1')[0]?.body).toMatchObject({
@@ -98,7 +98,7 @@ describe('ExpenseFormPage', () => {
     const user = userEvent.setup();
     const api = mockApi({
       ...financeBase,
-      'POST /v1/finance/expenses': expense({ status: 'brouillon' }),
+      'POST /v1/finance/expenses': expense({ status: 'draft' }),
     });
     renderApp(<ExpenseFormPage />, { permissions: [Permissions.expenseSubmit] });
     await screen.findByRole('option', { name: 'Paris' });
@@ -133,7 +133,7 @@ describe('ExpenseDetailPage', () => {
     const user = userEvent.setup();
     const api = mockApi({
       ...financeBase,
-      'GET /v1/finance/expenses/E1': expense({ requester_id: 'kc-1', status: 'brouillon' }),
+      'GET /v1/finance/expenses/E1': expense({ requester_id: 'kc-1', status: 'draft' }),
       'POST /v1/finance/expenses/E1/submit': expense({ requester_id: 'kc-1', version: 2 }),
       'DELETE /v1/finance/expenses/E1': noContent(),
     });
@@ -152,7 +152,7 @@ describe('ExpenseDetailPage', () => {
     const user = userEvent.setup();
     mockApi({
       ...financeBase,
-      'GET /v1/finance/expenses/E1': expense({ requester_id: 'kc-1', status: 'brouillon' }),
+      'GET /v1/finance/expenses/E1': expense({ requester_id: 'kc-1', status: 'draft' }),
       'POST /v1/finance/expenses/E1/submit': expense({ requester_id: 'kc-1', version: 2 }),
     });
     renderApp(<ExpenseDetailPage id="E1" />, {
@@ -169,7 +169,7 @@ describe('ExpenseDetailPage', () => {
     const user = userEvent.setup();
     const api = mockApi({
       ...financeBase,
-      'GET /v1/finance/expenses/E1': expense({ status: 'approuvee', decision_comment: 'Validé' }),
+      'GET /v1/finance/expenses/E1': expense({ status: 'approved', decision_comment: 'Validé' }),
       'POST /v1/finance/payments': payment(),
     });
     renderApp(<ExpenseDetailPage id="E1" />, { permissions: [Permissions.paymentRecord] });

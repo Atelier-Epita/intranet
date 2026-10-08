@@ -37,11 +37,11 @@ export function SheetDetailPage({ sheetId, added, onAdded }: SheetDetailPageProp
         {(sheet) => (
           <>
             <SheetHeader sheet={sheet} />
-            {sheet.status === 'brouillon' && (
+            {sheet.status === 'draft' && (
               <DraftSection sheet={sheet} added={added} onAdded={onAdded} />
             )}
-            {sheet.status === 'en_attente_validation' && <ApprovalSection sheet={sheet} />}
-            {(sheet.status === 'en_cours' || sheet.status === 'partiellement_rendu') && (
+            {sheet.status === 'pending_approval' && <ApprovalSection sheet={sheet} />}
+            {(sheet.status === 'checked_out' || sheet.status === 'partially_returned') && (
               <ReturnSection sheet={sheet} added={added} onAdded={onAdded} />
             )}
             <SheetTimeline sheet={sheet} />

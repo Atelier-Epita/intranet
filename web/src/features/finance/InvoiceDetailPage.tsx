@@ -46,7 +46,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
 
 function InvoiceView({ invoice }: { invoice: Invoice }) {
   const { t } = useTranslation();
-  const credit = invoice.kind === 'avoir';
+  const credit = invoice.kind === 'credit_note';
   const number = invoice.number || t('finance.invoices.draftNumber');
   return (
     <>
@@ -76,7 +76,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
         </p>
       )}
       <DocHeader doc={invoice} />
-      {invoice.status === 'brouillon' ? (
+      {invoice.status === 'draft' ? (
         <DraftInvoice invoice={invoice} />
       ) : (
         <IssuedInvoice invoice={invoice} />
@@ -107,7 +107,7 @@ function DraftInvoice({ invoice }: { invoice: Invoice }) {
       await navigate({ to: '/app/finance/invoices' });
     },
   });
-  const credit = invoice.kind === 'avoir';
+  const credit = invoice.kind === 'credit_note';
   return (
     <>
       <div className="actions">

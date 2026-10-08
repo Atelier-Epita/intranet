@@ -16,10 +16,10 @@ describe('members api', () => {
       [`GET ${B}/m1`]: { id: 'm1' },
       [`GET ${B}/me`]: {},
     });
-    await api.listMembers({ q: 'gr', status: 'actif', limit: 10, cursor: 'c1' });
+    await api.listMembers({ q: 'gr', status: 'active', limit: 10, cursor: 'c1' });
     expect(Object.fromEntries(m.calls[0]?.query ?? [])).toEqual({
       q: 'gr',
-      status: 'actif',
+      status: 'active',
       limit: '10',
       cursor: 'c1',
     });
@@ -51,7 +51,7 @@ describe('members api', () => {
     });
     await api.createMember({ first_name: 'A', last_name: 'B' });
     await api.updateMember('m1', { pronouns: 'elle' });
-    await api.setMemberStatus('m1', 'bureau');
+    await api.setMemberStatus('m1', 'board');
     await api.deleteMember('m1');
     await api.deleteMember('m1', true);
     await api.restoreMember('m1');
@@ -68,7 +68,7 @@ describe('members api', () => {
       `POST ${B}/bulk`,
     ]);
     expect(m.calls[0]?.body).toEqual({ first_name: 'A', last_name: 'B' });
-    expect(m.calls[2]?.body).toEqual({ status: 'bureau' });
+    expect(m.calls[2]?.body).toEqual({ status: 'board' });
     expect(m.calls[3]?.query.has('force')).toBe(false);
     expect(m.calls[4]?.query.get('force')).toBe('true');
     expect(m.calls[7]?.body).toEqual({ ids: ['m1'], action: 'delete' });

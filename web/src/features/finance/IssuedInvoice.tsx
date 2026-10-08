@@ -31,7 +31,7 @@ export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
   });
   const lang = i18n.language;
   const due = amountDue(invoice);
-  const credit = invoice.kind === 'avoir';
+  const credit = invoice.kind === 'credit_note';
   return (
     <>
       <p className="warning">{t('finance.invoices.immutable')}</p>

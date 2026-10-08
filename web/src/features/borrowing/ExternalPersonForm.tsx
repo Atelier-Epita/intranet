@@ -32,7 +32,7 @@ export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => vo
   const { t } = useTranslation();
   const sites = useSites();
   const id = useId();
-  const [docType, setDocType] = useState<DocumentType>('cni');
+  const [docType, setDocType] = useState<DocumentType>('fr_id_card');
   const [photo, setPhoto] = useState<File | null>(null);
   const preview = useObjectUrl(photo ?? undefined);
   const [values, setValues] = useState<Values>(EMPTY);
@@ -42,7 +42,7 @@ export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => vo
   const siteId = site || sites.data?.[0]?.id || '';
 
   const extract = useMutation({
-    mutationFn: (file: File) => extractIdentity(file, docType === 'autre' ? 'auto' : docType),
+    mutationFn: (file: File) => extractIdentity(file, docType === 'other' ? 'auto' : docType),
     onSuccess: (res) =>
       setValues((v) => ({
         ...v,
@@ -75,7 +75,7 @@ export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => vo
   function onPhoto(file: File) {
     setPhoto(file);
     extract.reset();
-    if (docType !== 'autre') extract.mutate(file);
+    if (docType !== 'other') extract.mutate(file);
   }
 
   function onSubmit(e: FormEvent) {
