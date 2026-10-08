@@ -2,42 +2,57 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '../components/Logo';
 import { LanguageSwitcher, ThemeToggle } from '../components/PrefsControls';
-import styles from './Public.module.css';
 
+const navLink =
+  'inline-flex min-h-10 items-center whitespace-nowrap border-transparent border-b-2 px-1 font-semibold text-neutral-200 text-sm outline-brand-500 hover:border-brand-500 hover:text-white focus-visible:outline-2 aria-[current=page]:border-brand-500 aria-[current=page]:text-white';
+
+/** Public header (SSR): logo, navigation, language, theme and login. Wraps on narrow screens. */
 export function PublicHeader() {
   const { t } = useTranslation();
   return (
-    <header className={styles.header}>
-      <div className={`container ${styles.headerInner}`}>
-        <Link to="/" className={styles.brand} aria-label={t('nav.home')}>
-          <Logo className={styles.logo} title={t('common.logoAlt')} />
+    <header className="border-brand-500 border-b-4 bg-neutral-950 text-white" data-ui>
+      <div className="mx-auto flex max-w-container flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
+        <Link
+          to="/"
+          className="inline-flex shrink-0 text-brand-500 outline-brand-500 focus-visible:outline-2"
+          aria-label={t('nav.home')}
+        >
+          <Logo className="h-9 w-auto" title={t('common.logoAlt')} />
         </Link>
-        <nav aria-label={t('nav.label')} className={styles.nav}>
-          <ul>
+        <div className="ml-auto flex items-center gap-2 sm:order-last">
+          <LanguageSwitcher />
+          <ThemeToggle />
+          <Link
+            to="/login"
+            className="inline-flex h-9 items-center rounded-lg bg-brand-500 px-3.5 font-semibold text-black text-sm shadow-xs outline-brand-500 outline-offset-2 hover:bg-brand-400 focus-visible:outline-2"
+          >
+            {t('nav.login')}
+          </Link>
+        </div>
+        <nav aria-label={t('nav.label')} className="w-full overflow-x-auto sm:w-auto">
+          <ul className="flex gap-4">
             <li>
-              <Link to="/" activeOptions={{ exact: true }} activeProps={{ 'aria-current': 'page' }}>
+              <Link
+                to="/"
+                activeOptions={{ exact: true }}
+                activeProps={{ 'aria-current': 'page' }}
+                className={navLink}
+              >
                 {t('nav.home')}
               </Link>
             </li>
             <li>
-              <Link to="/events" activeProps={{ 'aria-current': 'page' }}>
+              <Link to="/events" activeProps={{ 'aria-current': 'page' }} className={navLink}>
                 {t('nav.events')}
               </Link>
             </li>
             <li>
-              <Link to="/" hash="contact">
+              <Link to="/" hash="contact" className={navLink}>
                 {t('nav.contact')}
               </Link>
             </li>
           </ul>
         </nav>
-        <div className={styles.tools}>
-          <LanguageSwitcher />
-          <ThemeToggle />
-          <Link to="/login" className={`button button-primary ${styles.login}`}>
-            {t('nav.login')}
-          </Link>
-        </div>
       </div>
     </header>
   );

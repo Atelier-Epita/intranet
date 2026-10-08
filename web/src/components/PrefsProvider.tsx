@@ -49,6 +49,11 @@ export function PrefsProvider({
   return <PrefsContext.Provider value={value}>{children}</PrefsContext.Provider>;
 }
 
+/** Current theme, `light` outside a provider (isolated component tests). */
+export function usePrefsTheme(): Theme {
+  return useContext(PrefsContext)?.theme ?? 'light';
+}
+
 export function usePrefs(): PrefsValue {
   const value = useContext(PrefsContext);
   if (!value) throw new Error('usePrefs must be used inside PrefsProvider');

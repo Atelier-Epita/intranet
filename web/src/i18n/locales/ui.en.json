@@ -1,0 +1,77 @@
+{
+  "shell": {
+    "closeMenu": "Close menu"
+  },
+  "toast": {
+    "region": "Application notifications",
+    "dismiss": "Dismiss notification"
+  },
+  "modal": {
+    "close": "Close",
+    "cancel": "Cancel"
+  },
+  "confirm": {
+    "title": "Confirm action",
+    "confirm": "Confirm",
+    "cancel": "Cancel"
+  },
+  "form": {
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "optional": "optional",
+    "fixErrors": "Fix the highlighted fields and try again."
+  },
+  "table": {
+    "loading": "Loading…",
+    "empty": "Nothing to show.",
+    "selectAll": "Select all",
+    "selectRow": "Select row",
+    "selected_one": "{{count}} item selected",
+    "selected_other": "{{count}} items selected",
+    "clearSelection": "Clear selection",
+    "rowActions": "Actions",
+    "loadMore": "Show more",
+    "previous": "Previous page",
+    "next": "Next page",
+    "pagination": "Pagination"
+  },
+  "filters": {
+    "label": "Filters",
+    "reset": "Reset filters",
+    "all": "All"
+  },
+  "picker": {
+    "noResults": "No results",
+    "loading": "Searching…",
+    "typeToSearch": "Type at least {{count}} characters",
+    "clear": "Clear"
+  },
+  "upload": {
+    "drop": "Drag and drop a file here",
+    "browse": "or click to browse",
+    "selected": "Selected file: {{name}}",
+    "remove": "Remove file"
+  },
+  "date": {
+    "apply": "Apply",
+    "cancel": "Cancel",
+    "today": "Today"
+  },
+  "status": {
+    "error": "Loading failed.",
+    "empty": "Nothing to show yet."
+  },
+  "calendar": {
+    "label": "Events calendar",
+    "busy": "Reserved",
+    "views": {
+      "month": "Month",
+      "week": "Week",
+      "day": "Day",
+      "list": "List"
+    },
+    "newEvent": "New event",
+    "loadError": "Could not load the events."
+  }
+}

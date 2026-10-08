@@ -1,3 +1,15 @@
+import {
+  Calendar,
+  CurrencyEuro,
+  Folder,
+  HomeLine,
+  Package,
+  Printer,
+  Settings01,
+  SwitchHorizontal01,
+  Users01,
+} from '@untitledui/icons';
+import type { FC, SVGProps } from 'react';
 import { ADMIN_PERMISSIONS } from '../features/admin/sections';
 import { FINANCE_PERMISSIONS } from '../features/finance/access';
 import { type Permission, Permissions } from '../lib/permissions';
@@ -41,6 +53,19 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'devices', to: '/app/devices', permission: Permissions.devicesRead },
   { key: 'admin', to: '/app/admin', anyOf: ADMIN_PERMISSIONS },
 ];
+
+/** Icon of each module in the side navigation. */
+export const NAV_ICONS: Record<ModuleKey, FC<SVGProps<SVGSVGElement>>> = {
+  dashboard: HomeLine,
+  events: Calendar,
+  projects: Folder,
+  inventory: Package,
+  borrowing: SwitchHorizontal01,
+  members: Users01,
+  finance: CurrencyEuro,
+  devices: Printer,
+  admin: Settings01,
+};
 
 /** Returns the navigation entries visible with the given `can` helper. */
 export function visibleNavItems(can: (permission?: string) => boolean): NavItem[] {

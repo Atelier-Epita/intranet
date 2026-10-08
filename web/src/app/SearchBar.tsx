@@ -1,11 +1,14 @@
 import { useNavigate } from '@tanstack/react-router';
+import { SearchLg } from '@untitledui/icons';
 import { type KeyboardEvent, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SEARCH_MIN_CHARS, search } from '../api/search';
 import { ResultLabel } from '../features/search/ResultLabel';
 import { groupResults, resultsHref, typeLabelKey } from '../features/search/results';
 import { useDebouncedSearch } from '../lib/useDebouncedSearch';
-import styles from './SearchBar.module.css';
+
+const OPTION =
+  'flex cursor-pointer items-start gap-2 border-transparent border-l-4 px-3 py-2 text-sm text-secondary hover:bg-primary_hover aria-selected:border-brand-500 aria-selected:bg-primary_hover';
 
 /** Results shown under the bar; the full page lists more. */
 const MENU_LIMIT = 10;
@@ -66,15 +69,19 @@ export function SearchBar() {
   const optionId = (i: number) => `${listId}-${i}`;
 
   return (
-    <search className={styles.search}>
+    <search className="relative w-full max-w-xl">
       <label htmlFor={id} className="visually-hidden">
         {t('search.label')}
       </label>
+      <SearchLg
+        className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-fg-quaternary"
+        aria-hidden="true"
+      />
       <input
         id={id}
         type="search"
         role="combobox"
-        className={styles.input}
+        className="h-10 w-full min-w-0 rounded-lg bg-primary py-2 pr-3 pl-10 text-md text-primary shadow-xs outline-hidden ring-1 ring-primary ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand sm:text-sm"
         placeholder={t('search.placeholder')}
         autoComplete="off"
         aria-expanded={expanded}
@@ -91,12 +98,19 @@ export function SearchBar() {
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
       />
-      <div className={styles.panel} hidden={!expanded}>
-        <div id={listId} role="listbox" aria-label={t('search.results')} className={styles.list}>
+      <div
+        className="fixed inset-x-2 top-[calc(var(--spacing-topbar)-0.25rem)] z-40 max-h-[70dvh] overflow-y-auto rounded-xl bg-primary py-1 shadow-lg ring-1 ring-secondary sm:absolute sm:inset-x-0 sm:top-[calc(100%+0.375rem)]"
+        hidden={!expanded}
+      >
+        <div id={listId} role="listbox" aria-label={t('search.results')}>
           {groups.map((g) => (
             // biome-ignore lint/a11y/useSemanticElements: an option group of a listbox (fieldset is for form controls).
             <div key={g.type} role="group" aria-labelledby={`${listId}-${g.type}`}>
-              <div role="presentation" id={`${listId}-${g.type}`} className={styles.group}>
+              <div
+                role="presentation"
+                id={`${listId}-${g.type}`}
+                className="px-3 pt-2 pb-1 font-semibold text-tertiary text-xs uppercase tracking-wide"
+              >
                 {t(typeLabelKey(g.type))}
               </div>
               {g.results.map(({ item, index }) => (
@@ -107,7 +121,7 @@ export function SearchBar() {
                   role="option"
                   tabIndex={-1}
                   aria-selected={index === active}
-                  className={styles.option}
+                  className={OPTION}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => select(index)}
                 >
@@ -123,7 +137,7 @@ export function SearchBar() {
               role="option"
               tabIndex={-1}
               aria-selected={active === seeAll}
-              className={`${styles.option} ${styles.seeAll}`}
+              className={`${OPTION} border-secondary border-t font-semibold text-brand-secondary`}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => select(seeAll)}
             >
@@ -131,7 +145,7 @@ export function SearchBar() {
             </div>
           )}
         </div>
-        <p className={styles.status} role="status">
+        <p className="px-3 text-sm text-tertiary empty:hidden [&:not(:empty)]:py-2" role="status">
           {expanded && loading && t('search.loading')}
           {expanded && !loading && error ? t('search.error') : null}
           {expanded && !loading && !error && results.length === 0 ? t('search.noResults') : null}

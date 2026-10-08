@@ -1,22 +1,23 @@
+import { Moon01, Sun } from '@untitledui/icons';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LANGS, type Lang } from '../lib/cookies';
-import styles from './PrefsControls.module.css';
 import { usePrefs } from './PrefsProvider';
+import { cx } from './ui/utils/cx';
 
-/** Language selector (native select: accessible and keyboard friendly). */
+/** Language selector (native select: accessible, keyboard friendly and SSR safe). */
 export function LanguageSwitcher({ className }: { className?: string }) {
   const { t } = useTranslation();
   const { lang, setLang } = usePrefs();
   const id = useId();
   return (
-    <div className={`${styles.lang} ${className ?? ''}`}>
-      <label htmlFor={id} className="visually-hidden">
+    <div className={className}>
+      <label htmlFor={id} className="sr-only">
         {t('prefs.language')}
       </label>
       <select
         id={id}
-        className={styles.select}
+        className="h-9 cursor-pointer rounded-lg bg-primary px-2.5 text-primary text-sm shadow-xs outline-focus-ring ring-1 ring-primary ring-inset focus-visible:outline-2"
         value={lang}
         onChange={(e) => setLang(e.target.value as Lang)}
       >
@@ -35,15 +36,19 @@ export function ThemeToggle({ className }: { className?: string }) {
   const { t } = useTranslation();
   const { theme, setTheme } = usePrefs();
   const dark = theme === 'dark';
+  const Icon = dark ? Moon01 : Sun;
   return (
     <button
       type="button"
-      className={`${styles.toggle} ${className ?? ''}`}
+      className={cx(
+        'inline-flex size-9 cursor-pointer items-center justify-center rounded-lg bg-primary text-fg-secondary shadow-xs outline-focus-ring ring-1 ring-primary ring-inset hover:bg-primary_hover focus-visible:outline-2',
+        className,
+      )}
       aria-pressed={dark}
       onClick={() => setTheme(dark ? 'light' : 'dark')}
     >
-      <span aria-hidden="true">{dark ? '☾' : '☀'}</span>
-      <span className="visually-hidden">{t('prefs.darkTheme')}</span>
+      <Icon className="size-5" aria-hidden="true" />
+      <span className="sr-only">{t('prefs.darkTheme')}</span>
     </button>
   );
 }

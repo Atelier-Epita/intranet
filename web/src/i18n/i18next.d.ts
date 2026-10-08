@@ -3,6 +3,7 @@ import type devicesFr from './locales/devices.fr.json';
 import type financeFr from './locales/finance.fr.json';
 import type fr from './locales/fr.json';
 import type notificationsFr from './locales/notifications.fr.json';
+import type uiFr from './locales/ui.fr.json';
 
 declare module 'i18next' {
   interface CustomTypeOptions {
@@ -12,6 +13,7 @@ declare module 'i18next' {
         finance: typeof financeFr;
         notifications: typeof notificationsFr;
         devices: typeof devicesFr;
+        ui: typeof uiFr;
       };
     };
   }

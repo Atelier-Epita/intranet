@@ -1,23 +1,22 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useId } from 'react';
+import { Bell01 } from '@untitledui/icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listNotifications } from '../api/notifications';
 import { NotificationItem } from '../features/notifications/NotificationItem';
-import local from '../features/notifications/Notifications.module.css';
 import { notificationKeys } from '../features/notifications/queries';
 import { useReadActions, useUnreadCount } from '../features/notifications/useNotifications';
-import styles from './AppShell.module.css';
+import { HeaderPopover } from './HeaderPopover';
 import { ProblemAlert } from './ProblemAlert';
-import { usePopover } from './usePopover';
+import { iconButton } from './styles';
 
 const RECENT = 5;
 
 /** In-app notification centre entry point: unread count and latest notifications (no browser push). */
 export function NotificationBell() {
   const { t, i18n } = useTranslation();
-  const { open, setOpen, toggle, ref } = usePopover<HTMLDivElement>();
-  const panelId = useId();
+  const [open, setOpen] = useState(false);
   const count = useUnreadCount();
   const params = { unread: false, locale: i18n.language, limit: RECENT };
   const recent = useQuery({
@@ -30,69 +29,78 @@ export function NotificationBell() {
   const items = recent.data?.items ?? [];
 
   return (
-    <div className={styles.popover} ref={ref}>
-      <button
-        type="button"
-        className={`${styles.iconButton} ${local.bellButton}`}
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={toggle}
-      >
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          aria-hidden="true"
-        >
-          <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" />
-        </svg>
-        <span className="visually-hidden">{t('notifications.label')}</span>
-        {unread > 0 && (
-          <span className={local.count}>
-            <span aria-hidden="true">{unread > 99 ? '99+' : unread}</span>
-            <span className="visually-hidden">{t('notifications.unread', { count: unread })}</span>
-          </span>
-        )}
-      </button>
-      <div id={panelId} className={styles.panel} hidden={!open}>
-        <div className={styles.panelRow}>
-          <h2 className={styles.panelTitle}>{t('notifications.label')}</h2>
+    <HeaderPopover
+      label={t('notifications.label')}
+      isOpen={open}
+      onOpenChange={setOpen}
+      triggerClassName={`${iconButton} relative outline-focus-ring focus-visible:outline-2`}
+      trigger={
+        <>
+          <Bell01 className="size-5" aria-hidden="true" />
+          <span className="sr-only">{t('notifications.label')}</span>
           {unread > 0 && (
-            <button
-              type="button"
-              className="button button-small"
-              disabled={markAllRead.isPending}
-              onClick={() => markAllRead.mutate()}
-            >
-              {t('notifications.markAllRead')}
-            </button>
+            <span className="absolute top-0.5 right-0.5 min-w-[1.125rem] rounded-full bg-brand-500 px-1 font-bold text-[0.6875rem] text-black leading-[1.125rem]">
+              <span aria-hidden="true">{unread > 99 ? '99+' : unread}</span>
+              <span className="sr-only">{t('notifications.unread', { count: unread })}</span>
+            </span>
           )}
-        </div>
-        {recent.isError && <ProblemAlert error={recent.error} onRetry={() => recent.refetch()} />}
-        {recent.isSuccess && items.length === 0 && (
-          <p className="muted">{t('notifications.empty')}</p>
-        )}
-        {items.length > 0 && (
-          <ul className={`${local.list} ${local.panelList}`}>
-            {items.map((n) => (
-              <NotificationItem
-                key={n.id}
-                notification={n}
-                compact
-                onRead={(id) => markRead.mutate(id)}
-              />
-            ))}
-          </ul>
-        )}
-        <p>
-          <Link to="/app/notifications" onClick={() => setOpen(false)}>
+        </>
+      }
+    >
+      {(close) => (
+        <div className="flex flex-col">
+          <div className="flex items-center justify-between gap-2 border-secondary border-b px-4 py-3">
+            <h2 className="font-semibold text-md text-primary">{t('notifications.label')}</h2>
+            {unread > 0 && (
+              <button
+                type="button"
+                className="cursor-pointer rounded-md px-2 py-1 font-semibold text-brand-secondary text-sm hover:bg-primary_hover disabled:opacity-50"
+                disabled={markAllRead.isPending}
+                onClick={() => markAllRead.mutate()}
+              >
+                {t('notifications.markAllRead')}
+              </button>
+            )}
+          </div>
+          {/* Following a notification link navigates away: close the panel. */}
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: delegated from the links (keyboard activation fires click). */}
+          {/* biome-ignore lint/a11y/useKeyWithClickEvents: delegated from the links (keyboard activation fires click). */}
+          <div
+            className="px-4"
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest('a')) close();
+            }}
+          >
+            {recent.isError && (
+              <div className="py-3">
+                <ProblemAlert error={recent.error} onRetry={() => recent.refetch()} />
+              </div>
+            )}
+            {recent.isSuccess && items.length === 0 && (
+              <p className="py-6 text-center text-sm text-tertiary">{t('notifications.empty')}</p>
+            )}
+            {items.length > 0 && (
+              <ul className="max-h-[22rem] overflow-y-auto">
+                {items.map((n) => (
+                  <NotificationItem
+                    key={n.id}
+                    notification={n}
+                    compact
+                    onRead={(id) => markRead.mutate(id)}
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
+          <Link
+            to="/app/notifications"
+            onClick={close}
+            className="border-secondary border-t px-4 py-3 text-center font-semibold text-brand-secondary text-sm hover:bg-primary_hover"
+          >
             {t('notifications.seeAll')}
           </Link>
-        </p>
-      </div>
-    </div>
+        </div>
+      )}
+    </HeaderPopover>
   );
 }

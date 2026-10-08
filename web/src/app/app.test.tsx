@@ -100,8 +100,11 @@ describe('SearchBar', () => {
 
 describe('SideNav', () => {
   it('hides modules the user cannot access', () => {
-    renderWithI18n(<SideNav can={createCan(me.permissions)} id="nav" open onNavigate={vi.fn()} />);
-    const links = screen.getAllByRole('link').map((l) => l.textContent);
+    renderWithI18n(<SideNav can={createCan(me.permissions)} id="nav" onNavigate={vi.fn()} />);
+    const nav = screen.getByRole('navigation', { name: 'Modules' });
+    const links = within(nav)
+      .getAllByRole('link')
+      .map((l) => l.textContent);
     expect(links).toEqual(['Tableau de bord', 'Membres']);
   });
 });

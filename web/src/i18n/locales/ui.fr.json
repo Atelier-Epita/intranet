@@ -1,0 +1,78 @@
+{
+  "shell": {
+    "closeMenu": "Fermer le menu"
+  },
+  "toast": {
+    "region": "Notifications de l'application",
+    "dismiss": "Fermer la notification"
+  },
+  "modal": {
+    "close": "Fermer",
+    "cancel": "Annuler"
+  },
+  "confirm": {
+    "title": "Confirmer l'action",
+    "confirm": "Confirmer",
+    "cancel": "Annuler"
+  },
+  "form": {
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "cancel": "Annuler",
+    "optional": "facultatif",
+    "fixErrors": "Corrigez les champs signalés puis réessayez."
+  },
+  "table": {
+    "loading": "Chargement…",
+    "empty": "Aucun élément à afficher.",
+    "selectAll": "Tout sélectionner",
+    "selectRow": "Sélectionner la ligne",
+    "selected_one": "{{count}} élément sélectionné",
+    "selected_many": "{{count}} éléments sélectionnés",
+    "selected_other": "{{count}} éléments sélectionnés",
+    "clearSelection": "Désélectionner",
+    "rowActions": "Actions",
+    "loadMore": "Afficher plus",
+    "previous": "Page précédente",
+    "next": "Page suivante",
+    "pagination": "Pagination"
+  },
+  "filters": {
+    "label": "Filtres",
+    "reset": "Réinitialiser les filtres",
+    "all": "Tous"
+  },
+  "picker": {
+    "noResults": "Aucun résultat",
+    "loading": "Recherche…",
+    "typeToSearch": "Saisissez au moins {{count}} caractères",
+    "clear": "Effacer"
+  },
+  "upload": {
+    "drop": "Glissez-déposez un fichier ici",
+    "browse": "ou cliquez pour parcourir",
+    "selected": "Fichier sélectionné : {{name}}",
+    "remove": "Retirer le fichier"
+  },
+  "date": {
+    "apply": "Appliquer",
+    "cancel": "Annuler",
+    "today": "Aujourd'hui"
+  },
+  "status": {
+    "error": "Le chargement a échoué.",
+    "empty": "Rien à afficher pour le moment."
+  },
+  "calendar": {
+    "label": "Calendrier des événements",
+    "busy": "Réservé",
+    "views": {
+      "month": "Mois",
+      "week": "Semaine",
+      "day": "Jour",
+      "list": "Liste"
+    },
+    "newEvent": "Nouvel événement",
+    "loadError": "Impossible de charger les événements."
+  }
+}

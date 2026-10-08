@@ -146,13 +146,14 @@ describe('session, guards and navigation', () => {
     expect(keys([Permissions.statusesManage])).toContain('admin');
   });
 
-  it('links the profile from the user menu', () => {
+  it('links the profile from the user menu', async () => {
     renderApp(
       <PrefsProvider initialTheme="light">
         <UserMenu me={testMe} />
       </PrefsProvider>,
     );
-    expect(screen.getByRole('link', { name: 'Mon profil', hidden: true })).toHaveAttribute(
+    await userEvent.click(screen.getByRole('button', { name: /Menu utilisateur/ }));
+    expect(screen.getByRole('link', { name: 'Mon profil' })).toHaveAttribute(
       'href',
       '/app/profile',
     );

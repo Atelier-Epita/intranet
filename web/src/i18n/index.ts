@@ -9,14 +9,31 @@ import financeFr from './locales/finance.fr.json';
 import fr from './locales/fr.json';
 import notificationsEn from './locales/notifications.en.json';
 import notificationsFr from './locales/notifications.fr.json';
+import uiEn from './locales/ui.en.json';
+import uiFr from './locales/ui.fr.json';
 
-/** Translations; the finance, notifications and devices modules keep their strings in dedicated files. */
+/**
+ * Translations; the finance, notifications and devices modules and the shared UI components (`ui`)
+ * keep their strings in dedicated files.
+ */
 export const resources = {
   fr: {
-    translation: { ...fr, finance: financeFr, notifications: notificationsFr, devices: devicesFr },
+    translation: {
+      ...fr,
+      finance: financeFr,
+      notifications: notificationsFr,
+      devices: devicesFr,
+      ui: uiFr,
+    },
   },
   en: {
-    translation: { ...en, finance: financeEn, notifications: notificationsEn, devices: devicesEn },
+    translation: {
+      ...en,
+      finance: financeEn,
+      notifications: notificationsEn,
+      devices: devicesEn,
+      ui: uiEn,
+    },
   },
 } as const;
 
