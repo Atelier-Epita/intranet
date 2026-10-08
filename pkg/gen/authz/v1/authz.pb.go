@@ -839,6 +839,125 @@ func (x *SubjectRolesResponse) GetProjectRoleIds() []string {
 	return nil
 }
 
+type LookupSubjectsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Signed principal token of the calling service (KindService).
+	PrincipalToken string    `protobuf:"bytes,1,opt,name=principal_token,json=principalToken,proto3" json:"principal_token,omitempty"`
+	Permission     string    `protobuf:"bytes,2,opt,name=permission,proto3" json:"permission,omitempty"`
+	Resource       *Resource `protobuf:"bytes,3,opt,name=resource,proto3" json:"resource,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *LookupSubjectsRequest) Reset() {
+	*x = LookupSubjectsRequest{}
+	mi := &file_authz_v1_authz_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LookupSubjectsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LookupSubjectsRequest) ProtoMessage() {}
+
+func (x *LookupSubjectsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_authz_v1_authz_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LookupSubjectsRequest.ProtoReflect.Descriptor instead.
+func (*LookupSubjectsRequest) Descriptor() ([]byte, []int) {
+	return file_authz_v1_authz_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *LookupSubjectsRequest) GetPrincipalToken() string {
+	if x != nil {
+		return x.PrincipalToken
+	}
+	return ""
+}
+
+func (x *LookupSubjectsRequest) GetPermission() string {
+	if x != nil {
+		return x.Permission
+	}
+	return ""
+}
+
+func (x *LookupSubjectsRequest) GetResource() *Resource {
+	if x != nil {
+		return x.Resource
+	}
+	return nil
+}
+
+type LookupSubjectsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Keycloak IDs of the users actively assigned (manually or through Keycloak sync) to a global or
+	// project role whose grants cover the resource, sorted. API keys are never returned.
+	// Admin mode and step-up requirements are ignored: holders are listed even if they must
+	// switch to admin mode or validate a passkey to use the permission.
+	UserIds []string `protobuf:"bytes,1,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	// True when the default user role grants the permission on the resource: every user holds it,
+	// and user_ids only lists the explicit holders.
+	DefaultRole   bool `protobuf:"varint,2,opt,name=default_role,json=defaultRole,proto3" json:"default_role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LookupSubjectsResponse) Reset() {
+	*x = LookupSubjectsResponse{}
+	mi := &file_authz_v1_authz_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LookupSubjectsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LookupSubjectsResponse) ProtoMessage() {}
+
+func (x *LookupSubjectsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_authz_v1_authz_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LookupSubjectsResponse.ProtoReflect.Descriptor instead.
+func (*LookupSubjectsResponse) Descriptor() ([]byte, []int) {
+	return file_authz_v1_authz_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *LookupSubjectsResponse) GetUserIds() []string {
+	if x != nil {
+		return x.UserIds
+	}
+	return nil
+}
+
+func (x *LookupSubjectsResponse) GetDefaultRole() bool {
+	if x != nil {
+		return x.DefaultRole
+	}
+	return false
+}
+
 var File_authz_v1_authz_proto protoreflect.FileDescriptor
 
 const file_authz_v1_authz_proto_rawDesc = "" +
@@ -895,21 +1014,31 @@ const file_authz_v1_authz_proto_rawDesc = "" +
 	"\x0fprincipal_token\x18\x01 \x01(\tR\x0eprincipalToken\"[\n" +
 	"\x14SubjectRolesResponse\x12\x19\n" +
 	"\brole_ids\x18\x01 \x03(\tR\aroleIds\x12(\n" +
-	"\x10project_role_ids\x18\x02 \x03(\tR\x0eprojectRoleIds*\xa3\x01\n" +
+	"\x10project_role_ids\x18\x02 \x03(\tR\x0eprojectRoleIds\"\x90\x01\n" +
+	"\x15LookupSubjectsRequest\x12'\n" +
+	"\x0fprincipal_token\x18\x01 \x01(\tR\x0eprincipalToken\x12\x1e\n" +
+	"\n" +
+	"permission\x18\x02 \x01(\tR\n" +
+	"permission\x12.\n" +
+	"\bresource\x18\x03 \x01(\v2\x12.authz.v1.ResourceR\bresource\"V\n" +
+	"\x16LookupSubjectsResponse\x12\x19\n" +
+	"\buser_ids\x18\x01 \x03(\tR\auserIds\x12!\n" +
+	"\fdefault_role\x18\x02 \x01(\bR\vdefaultRole*\xa3\x01\n" +
 	"\x06Reason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eREASON_ALLOWED\x10\x01\x12\x11\n" +
 	"\rREASON_DENIED\x10\x02\x12\x1b\n" +
 	"\x17REASON_STEP_UP_REQUIRED\x10\x03\x12\x1e\n" +
 	"\x1aREASON_ADMIN_MODE_REQUIRED\x10\x04\x12\x1d\n" +
-	"\x19REASON_UNKNOWN_PERMISSION\x10\x052\xfd\x03\n" +
+	"\x19REASON_UNKNOWN_PERMISSION\x10\x052\xd2\x04\n" +
 	"\fAuthzService\x128\n" +
 	"\x05Check\x12\x16.authz.v1.CheckRequest\x1a\x17.authz.v1.CheckResponse\x12D\n" +
 	"\tCheckMany\x12\x1a.authz.v1.CheckManyRequest\x1a\x1b.authz.v1.CheckManyResponse\x12V\n" +
 	"\x0fLookupResources\x12 .authz.v1.LookupResourcesRequest\x1a!.authz.v1.LookupResourcesResponse\x12e\n" +
 	"\x14EffectivePermissions\x12%.authz.v1.EffectivePermissionsRequest\x1a&.authz.v1.EffectivePermissionsResponse\x12_\n" +
 	"\x12AuthenticateAPIKey\x12#.authz.v1.AuthenticateAPIKeyRequest\x1a$.authz.v1.AuthenticateAPIKeyResponse\x12M\n" +
-	"\fSubjectRoles\x12\x1d.authz.v1.SubjectRolesRequest\x1a\x1e.authz.v1.SubjectRolesResponseB\x97\x01\n" +
+	"\fSubjectRoles\x12\x1d.authz.v1.SubjectRolesRequest\x1a\x1e.authz.v1.SubjectRolesResponse\x12S\n" +
+	"\x0eLookupSubjects\x12\x1f.authz.v1.LookupSubjectsRequest\x1a .authz.v1.LookupSubjectsResponseB\x97\x01\n" +
 	"\fcom.authz.v1B\n" +
 	"AuthzProtoP\x01Z:github.com/Atelier-Epita/intranet/pkg/gen/authz/v1;authzv1\xa2\x02\x03AXX\xaa\x02\bAuthz.V1\xca\x02\bAuthz\\V1\xe2\x02\x14Authz\\V1\\GPBMetadata\xea\x02\tAuthz::V1b\x06proto3"
 
@@ -926,7 +1055,7 @@ func file_authz_v1_authz_proto_rawDescGZIP() []byte {
 }
 
 var file_authz_v1_authz_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_authz_v1_authz_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_authz_v1_authz_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_authz_v1_authz_proto_goTypes = []any{
 	(Reason)(0),                          // 0: authz.v1.Reason
 	(*Resource)(nil),                     // 1: authz.v1.Resource
@@ -943,6 +1072,8 @@ var file_authz_v1_authz_proto_goTypes = []any{
 	(*AuthenticateAPIKeyResponse)(nil),   // 12: authz.v1.AuthenticateAPIKeyResponse
 	(*SubjectRolesRequest)(nil),          // 13: authz.v1.SubjectRolesRequest
 	(*SubjectRolesResponse)(nil),         // 14: authz.v1.SubjectRolesResponse
+	(*LookupSubjectsRequest)(nil),        // 15: authz.v1.LookupSubjectsRequest
+	(*LookupSubjectsResponse)(nil),       // 16: authz.v1.LookupSubjectsResponse
 }
 var file_authz_v1_authz_proto_depIdxs = []int32{
 	1,  // 0: authz.v1.CheckRequest.resource:type_name -> authz.v1.Resource
@@ -950,23 +1081,26 @@ var file_authz_v1_authz_proto_depIdxs = []int32{
 	5,  // 2: authz.v1.CheckManyRequest.items:type_name -> authz.v1.CheckItem
 	1,  // 3: authz.v1.CheckItem.resource:type_name -> authz.v1.Resource
 	3,  // 4: authz.v1.CheckManyResponse.results:type_name -> authz.v1.CheckResponse
-	2,  // 5: authz.v1.AuthzService.Check:input_type -> authz.v1.CheckRequest
-	4,  // 6: authz.v1.AuthzService.CheckMany:input_type -> authz.v1.CheckManyRequest
-	7,  // 7: authz.v1.AuthzService.LookupResources:input_type -> authz.v1.LookupResourcesRequest
-	9,  // 8: authz.v1.AuthzService.EffectivePermissions:input_type -> authz.v1.EffectivePermissionsRequest
-	11, // 9: authz.v1.AuthzService.AuthenticateAPIKey:input_type -> authz.v1.AuthenticateAPIKeyRequest
-	13, // 10: authz.v1.AuthzService.SubjectRoles:input_type -> authz.v1.SubjectRolesRequest
-	3,  // 11: authz.v1.AuthzService.Check:output_type -> authz.v1.CheckResponse
-	6,  // 12: authz.v1.AuthzService.CheckMany:output_type -> authz.v1.CheckManyResponse
-	8,  // 13: authz.v1.AuthzService.LookupResources:output_type -> authz.v1.LookupResourcesResponse
-	10, // 14: authz.v1.AuthzService.EffectivePermissions:output_type -> authz.v1.EffectivePermissionsResponse
-	12, // 15: authz.v1.AuthzService.AuthenticateAPIKey:output_type -> authz.v1.AuthenticateAPIKeyResponse
-	14, // 16: authz.v1.AuthzService.SubjectRoles:output_type -> authz.v1.SubjectRolesResponse
-	11, // [11:17] is the sub-list for method output_type
-	5,  // [5:11] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	1,  // 5: authz.v1.LookupSubjectsRequest.resource:type_name -> authz.v1.Resource
+	2,  // 6: authz.v1.AuthzService.Check:input_type -> authz.v1.CheckRequest
+	4,  // 7: authz.v1.AuthzService.CheckMany:input_type -> authz.v1.CheckManyRequest
+	7,  // 8: authz.v1.AuthzService.LookupResources:input_type -> authz.v1.LookupResourcesRequest
+	9,  // 9: authz.v1.AuthzService.EffectivePermissions:input_type -> authz.v1.EffectivePermissionsRequest
+	11, // 10: authz.v1.AuthzService.AuthenticateAPIKey:input_type -> authz.v1.AuthenticateAPIKeyRequest
+	13, // 11: authz.v1.AuthzService.SubjectRoles:input_type -> authz.v1.SubjectRolesRequest
+	15, // 12: authz.v1.AuthzService.LookupSubjects:input_type -> authz.v1.LookupSubjectsRequest
+	3,  // 13: authz.v1.AuthzService.Check:output_type -> authz.v1.CheckResponse
+	6,  // 14: authz.v1.AuthzService.CheckMany:output_type -> authz.v1.CheckManyResponse
+	8,  // 15: authz.v1.AuthzService.LookupResources:output_type -> authz.v1.LookupResourcesResponse
+	10, // 16: authz.v1.AuthzService.EffectivePermissions:output_type -> authz.v1.EffectivePermissionsResponse
+	12, // 17: authz.v1.AuthzService.AuthenticateAPIKey:output_type -> authz.v1.AuthenticateAPIKeyResponse
+	14, // 18: authz.v1.AuthzService.SubjectRoles:output_type -> authz.v1.SubjectRolesResponse
+	16, // 19: authz.v1.AuthzService.LookupSubjects:output_type -> authz.v1.LookupSubjectsResponse
+	13, // [13:20] is the sub-list for method output_type
+	6,  // [6:13] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_authz_v1_authz_proto_init() }
@@ -980,7 +1114,7 @@ func file_authz_v1_authz_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_authz_v1_authz_proto_rawDesc), len(file_authz_v1_authz_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   14,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

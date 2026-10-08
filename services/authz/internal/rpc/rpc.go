@@ -13,6 +13,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/authz/internal/apikeys"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/authorizer"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/schema"
 )
 
 // MaxItems bounds CheckMany requests.
@@ -24,6 +25,7 @@ type Decider interface {
 	Lookup(ctx context.Context, p principal.Principal, permission string) (authorizer.Scope, error)
 	Effective(ctx context.Context, p principal.Principal) ([]string, bool, error)
 	Roles(ctx context.Context, p principal.Principal) (global, project []string, err error)
+	Subjects(ctx context.Context, permission, target string, parents []string) (authorizer.Holders, error)
 }
 
 // Authenticator validates raw API keys.
@@ -137,6 +139,26 @@ func (h *Handler) SubjectRoles(ctx context.Context, req *connect.Request[authzv1
 		return nil, unavailable(err)
 	}
 	return connect.NewResponse(&authzv1.SubjectRolesResponse{RoleIds: global, ProjectRoleIds: project}), nil
+}
+
+// LookupSubjects implements AuthzService.LookupSubjects (service principals only).
+func (h *Handler) LookupSubjects(ctx context.Context, req *connect.Request[authzv1.LookupSubjectsRequest]) (*connect.Response[authzv1.LookupSubjectsResponse], error) {
+	p, ctx, err := h.principal(ctx, req.Msg.GetPrincipalToken())
+	if err != nil {
+		return nil, err
+	}
+	if p.Kind != principal.KindService || p.ID == "" {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("service principal required"))
+	}
+	r := req.Msg.GetResource()
+	hs, err := h.Decider.Subjects(ctx, req.Msg.GetPermission(), r.GetArn(), r.GetParents())
+	switch {
+	case errors.Is(err, authorizer.ErrUnknownPermission), errors.Is(err, schema.ErrTarget):
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	case err != nil:
+		return nil, unavailable(err)
+	}
+	return connect.NewResponse(&authzv1.LookupSubjectsResponse{UserIds: hs.UserIDs, DefaultRole: hs.DefaultRole}), nil
 }
 
 // AuthenticateAPIKey implements AuthzService.AuthenticateAPIKey.

@@ -49,6 +49,9 @@ const (
 	// AuthzServiceSubjectRolesProcedure is the fully-qualified name of the AuthzService's SubjectRoles
 	// RPC.
 	AuthzServiceSubjectRolesProcedure = "/authz.v1.AuthzService/SubjectRoles"
+	// AuthzServiceLookupSubjectsProcedure is the fully-qualified name of the AuthzService's
+	// LookupSubjects RPC.
+	AuthzServiceLookupSubjectsProcedure = "/authz.v1.AuthzService/LookupSubjects"
 )
 
 // AuthzServiceClient is a client for the authz.v1.AuthzService service.
@@ -67,6 +70,9 @@ type AuthzServiceClient interface {
 	// SubjectRoles returns the global and project roles the principal belongs to
 	// (used to evaluate role-based invitations).
 	SubjectRoles(context.Context, *connect.Request[v1.SubjectRolesRequest]) (*connect.Response[v1.SubjectRolesResponse], error)
+	// LookupSubjects returns the users holding a permission on a resource
+	// (used to resolve notification recipients). Service principals only.
+	LookupSubjects(context.Context, *connect.Request[v1.LookupSubjectsRequest]) (*connect.Response[v1.LookupSubjectsResponse], error)
 }
 
 // NewAuthzServiceClient constructs a client for the authz.v1.AuthzService service. By default, it
@@ -116,6 +122,12 @@ func NewAuthzServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(authzServiceMethods.ByName("SubjectRoles")),
 			connect.WithClientOptions(opts...),
 		),
+		lookupSubjects: connect.NewClient[v1.LookupSubjectsRequest, v1.LookupSubjectsResponse](
+			httpClient,
+			baseURL+AuthzServiceLookupSubjectsProcedure,
+			connect.WithSchema(authzServiceMethods.ByName("LookupSubjects")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -127,6 +139,7 @@ type authzServiceClient struct {
 	effectivePermissions *connect.Client[v1.EffectivePermissionsRequest, v1.EffectivePermissionsResponse]
 	authenticateAPIKey   *connect.Client[v1.AuthenticateAPIKeyRequest, v1.AuthenticateAPIKeyResponse]
 	subjectRoles         *connect.Client[v1.SubjectRolesRequest, v1.SubjectRolesResponse]
+	lookupSubjects       *connect.Client[v1.LookupSubjectsRequest, v1.LookupSubjectsResponse]
 }
 
 // Check calls authz.v1.AuthzService.Check.
@@ -159,6 +172,11 @@ func (c *authzServiceClient) SubjectRoles(ctx context.Context, req *connect.Requ
 	return c.subjectRoles.CallUnary(ctx, req)
 }
 
+// LookupSubjects calls authz.v1.AuthzService.LookupSubjects.
+func (c *authzServiceClient) LookupSubjects(ctx context.Context, req *connect.Request[v1.LookupSubjectsRequest]) (*connect.Response[v1.LookupSubjectsResponse], error) {
+	return c.lookupSubjects.CallUnary(ctx, req)
+}
+
 // AuthzServiceHandler is an implementation of the authz.v1.AuthzService service.
 type AuthzServiceHandler interface {
 	// Check reports whether the principal may use a permission on a resource.
@@ -175,6 +193,9 @@ type AuthzServiceHandler interface {
 	// SubjectRoles returns the global and project roles the principal belongs to
 	// (used to evaluate role-based invitations).
 	SubjectRoles(context.Context, *connect.Request[v1.SubjectRolesRequest]) (*connect.Response[v1.SubjectRolesResponse], error)
+	// LookupSubjects returns the users holding a permission on a resource
+	// (used to resolve notification recipients). Service principals only.
+	LookupSubjects(context.Context, *connect.Request[v1.LookupSubjectsRequest]) (*connect.Response[v1.LookupSubjectsResponse], error)
 }
 
 // NewAuthzServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -220,6 +241,12 @@ func NewAuthzServiceHandler(svc AuthzServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(authzServiceMethods.ByName("SubjectRoles")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authzServiceLookupSubjectsHandler := connect.NewUnaryHandler(
+		AuthzServiceLookupSubjectsProcedure,
+		svc.LookupSubjects,
+		connect.WithSchema(authzServiceMethods.ByName("LookupSubjects")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/authz.v1.AuthzService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AuthzServiceCheckProcedure:
@@ -234,6 +261,8 @@ func NewAuthzServiceHandler(svc AuthzServiceHandler, opts ...connect.HandlerOpti
 			authzServiceAuthenticateAPIKeyHandler.ServeHTTP(w, r)
 		case AuthzServiceSubjectRolesProcedure:
 			authzServiceSubjectRolesHandler.ServeHTTP(w, r)
+		case AuthzServiceLookupSubjectsProcedure:
+			authzServiceLookupSubjectsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -265,4 +294,8 @@ func (UnimplementedAuthzServiceHandler) AuthenticateAPIKey(context.Context, *con
 
 func (UnimplementedAuthzServiceHandler) SubjectRoles(context.Context, *connect.Request[v1.SubjectRolesRequest]) (*connect.Response[v1.SubjectRolesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("authz.v1.AuthzService.SubjectRoles is not implemented"))
+}
+
+func (UnimplementedAuthzServiceHandler) LookupSubjects(context.Context, *connect.Request[v1.LookupSubjectsRequest]) (*connect.Response[v1.LookupSubjectsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("authz.v1.AuthzService.LookupSubjects is not implemented"))
 }

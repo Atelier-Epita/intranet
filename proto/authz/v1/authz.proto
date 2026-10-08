@@ -18,6 +18,9 @@ service AuthzService {
   // SubjectRoles returns the global and project roles the principal belongs to
   // (used to evaluate role-based invitations).
   rpc SubjectRoles(SubjectRolesRequest) returns (SubjectRolesResponse);
+  // LookupSubjects returns the users holding a permission on a resource
+  // (used to resolve notification recipients). Service principals only.
+  rpc LookupSubjects(LookupSubjectsRequest) returns (LookupSubjectsResponse);
 }
 
 // Resource identifies the target of a check.
@@ -115,4 +118,22 @@ message SubjectRolesResponse {
   repeated string role_ids = 1;
   // Project-scoped roles.
   repeated string project_role_ids = 2;
+}
+
+message LookupSubjectsRequest {
+  // Signed principal token of the calling service (KindService).
+  string principal_token = 1;
+  string permission = 2;
+  Resource resource = 3;
+}
+
+message LookupSubjectsResponse {
+  // Keycloak IDs of the users actively assigned (manually or through Keycloak sync) to a global or
+  // project role whose grants cover the resource, sorted. API keys are never returned.
+  // Admin mode and step-up requirements are ignored: holders are listed even if they must
+  // switch to admin mode or validate a passkey to use the permission.
+  repeated string user_ids = 1;
+  // True when the default user role grants the permission on the resource: every user holds it,
+  // and user_ids only lists the explicit holders.
+  bool default_role = 2;
 }
