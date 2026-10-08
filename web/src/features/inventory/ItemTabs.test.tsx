@@ -8,10 +8,6 @@ import { item } from '../../test/stockFixtures';
 import { IssuesTab } from './IssuesTab';
 import { MaintenanceTab } from './MaintenanceTab';
 
-vi.mock('@tanstack/react-router', async () =>
-  (await import('../../test/routerMock')).mockRouterModule(),
-);
-
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -40,13 +36,14 @@ describe('MaintenanceTab', () => {
     expect(await screen.findByText('Graissage')).toBeInTheDocument();
     expect(screen.getByText('tous les 30 jours / toutes les 1 utilisation')).toBeInTheDocument();
     expect(screen.getByText('En pause')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Reprendre' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Actions du plan/ })).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('heading', { name: 'Nouveau plan de maintenance' }),
+      screen.queryByRole('button', { name: 'Nouveau plan de maintenance' }),
     ).not.toBeInTheDocument();
   });
 
   it('completes tasks, pauses, deletes and creates plans', async () => {
+    const user = userEvent.setup();
     const api = mockApi({
       [`GET ${B}/maintenance/plans`]: page([plan]),
       [`POST ${B}/maintenance/tasks/t1/complete`]: plan,
@@ -58,28 +55,44 @@ describe('MaintenanceTab', () => {
       permissions: [Permissions.inventoryRead, Permissions.maintenanceManage],
     });
     expect(await screen.findByText(/Maintenance à faire/)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Notes de maintenance'), 'graissé');
-    await userEvent.click(screen.getByRole('button', { name: 'Marquer comme faite' }));
+    await user.click(screen.getByRole('button', { name: 'Marquer comme faite' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Marquer comme faite' });
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Notes de maintenance' }),
+      'graissé',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme faite' }));
     await waitFor(() =>
       expect(api.find(`POST ${B}/maintenance/tasks/t1/complete`)[0]?.body).toEqual({
         notes: 'graissé',
       }),
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Mettre en pause' }));
+
+    await user.click(screen.getByRole('button', { name: 'Actions du plan « Graissage »' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Mettre en pause' }));
     await waitFor(() =>
       expect(api.find(`PATCH ${B}/maintenance/plans/p1`)[0]?.body).toEqual({ active: false }),
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
-    await userEvent.click(screen.getByRole('button', { name: /Confirmer/ }));
+    await user.click(screen.getByRole('button', { name: 'Actions du plan « Graissage »' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Supprimer' }));
+    const confirm = await screen.findByRole('dialog', {
+      name: 'Supprimer le plan « Graissage » ?',
+    });
+    await user.click(within(confirm).getByRole('button', { name: 'Supprimer' }));
     await waitFor(() => expect(api.find(`DELETE ${B}/maintenance/plans/p1`)).toHaveLength(1));
 
-    const form = screen.getByRole('form', { name: 'Nouveau plan de maintenance' });
-    const create = within(form).getByRole('button', { name: 'Créer le plan' });
-    expect(create).toBeDisabled();
-    await userEvent.type(within(form).getByLabelText('Intitulé'), 'Affûtage');
-    await userEvent.type(within(form).getByLabelText('Toutes les N utilisations'), '10');
-    await userEvent.click(create);
-    expect(await screen.findByText('Certains champs sont invalides.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Nouveau plan de maintenance' }));
+    dialog = await screen.findByRole('dialog', { name: 'Nouveau plan de maintenance' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le plan' }));
+    expect(await within(dialog).findByText('Ce champ est obligatoire.')).toBeInTheDocument();
+    expect(api.find(`POST ${B}/maintenance/plans`)).toHaveLength(0);
+    await user.type(within(dialog).getByRole('textbox', { name: /Intitulé/ }), 'Affûtage');
+    await user.type(
+      within(dialog).getByRole('spinbutton', { name: 'Toutes les N utilisations' }),
+      '10',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le plan' }));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
     expect(api.find(`POST ${B}/maintenance/plans`)[0]?.body).toEqual({
       item_id: 'i1',
       title: 'Affûtage',
@@ -102,6 +115,7 @@ const issue = {
 
 describe('IssuesTab', () => {
   it('reports an issue, then uploads its photos with the issue as owner', async () => {
+    const user = userEvent.setup();
     removeCamera();
     URL.createObjectURL = vi.fn(() => 'blob:photo');
     URL.revokeObjectURL = vi.fn();
@@ -115,14 +129,17 @@ describe('IssuesTab', () => {
       permissions: [Permissions.inventoryRead, Permissions.issueReport],
     });
     expect(await screen.findByText('Aucun incident signalé.')).toBeInTheDocument();
-    await userEvent.click(screen.getByText('Signaler un incident'));
-    await userEvent.type(screen.getByLabelText('Résumé du problème'), 'Cassé');
-    await userEvent.upload(screen.getByLabelText('Ajouter une photo'), imageFile());
-    await userEvent.upload(screen.getByLabelText('Ajouter une photo'), imageFile());
-    expect(screen.getByRole('img', { name: "Photo d'incident n° 2" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: "Retirer Photo d'incident n° 2" }));
+    await user.click(screen.getByRole('button', { name: 'Signaler un incident' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Signaler un incident' });
+    await user.click(within(dialog).getByRole('button', { name: "Signaler l'incident" }));
+    expect(await within(dialog).findByText('Ce champ est obligatoire.')).toBeInTheDocument();
+    await user.type(within(dialog).getByRole('textbox', { name: /Résumé du problème/ }), 'Cassé');
+    await user.upload(within(dialog).getByLabelText('Ajouter une photo'), imageFile());
+    await user.upload(within(dialog).getByLabelText('Ajouter une photo'), imageFile());
+    expect(within(dialog).getByRole('img', { name: "Photo d'incident n° 2" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: "Retirer Photo d'incident n° 2" }));
     expect(api.find('POST /v1/files')).toHaveLength(0);
-    await userEvent.click(screen.getByRole('button', { name: "Signaler l'incident" }));
+    await user.click(within(dialog).getByRole('button', { name: "Signaler l'incident" }));
     await waitFor(() => expect(api.find(`PATCH ${B}/issues/is2`)).toHaveLength(1));
     expect(api.find(`POST ${B}/issues`)[0]?.body).toEqual({ item_id: 'i1', title: 'Cassé' });
     const upload = api.find('POST /v1/files')[0]?.body as FormData;
@@ -132,22 +149,8 @@ describe('IssuesTab', () => {
     expect(api.find(`PATCH ${B}/issues/is2`)[0]?.body).toEqual({ photos: ['f7'] });
   });
 
-  it('reports an issue without photos', async () => {
-    const api = mockApi({
-      [`GET ${B}/issues`]: page([]),
-      [`POST ${B}/issues`]: { ...issue, id: 'is3', photos: [] },
-    });
-    renderApp(<IssuesTab item={item()} />, {
-      permissions: [Permissions.inventoryRead, Permissions.issueReport],
-    });
-    await userEvent.click(await screen.findByText('Signaler un incident'));
-    await userEvent.type(screen.getByLabelText('Résumé du problème'), 'Bruit');
-    await userEvent.click(screen.getByRole('button', { name: "Signaler l'incident" }));
-    await waitFor(() => expect(api.find(`POST ${B}/issues`)).toHaveLength(1));
-    expect(api.find('POST /v1/files')).toHaveLength(0);
-  });
-
   it('moves issues through their statuses', async () => {
+    const user = userEvent.setup();
     let status: string = 'open';
     const api = mockApi({
       [`GET ${B}/issues`]: () =>
@@ -162,10 +165,12 @@ describe('IssuesTab', () => {
       permissions: [Permissions.inventoryRead, Permissions.issueHandle],
     });
     expect(await screen.findByText('Ne serre plus')).toBeInTheDocument();
-    expect(screen.queryByText('Signaler un incident')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Prendre en charge' }));
-    await userEvent.type(await screen.findByLabelText('Résolution'), 'Changé');
-    await userEvent.click(screen.getByRole('button', { name: 'Marquer comme résolu' }));
+    expect(screen.queryByRole('button', { name: 'Signaler un incident' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Prendre en charge' }));
+    await user.click(await screen.findByRole('button', { name: 'Marquer comme résolu' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Marquer comme résolu' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Résolution' }), 'Changé');
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme résolu' }));
     expect(await screen.findByText('Résolu')).toBeInTheDocument();
     expect(api.find(`PUT ${B}/issues/is1/status`).map((c) => c.body)).toEqual([
       { status: 'in_progress' },

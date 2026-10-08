@@ -93,7 +93,10 @@
     "deleteWarning": "The items will be deleted after the purge delay.",
     "force": "Delete permanently (immediately)",
     "apply": "Apply",
-    "done": "{{ok}} item(s) processed."
+    "done": "{{ok}} item(s) processed.",
+    "restoreLead": "The selected deleted items will be restored.",
+    "failed_one": "{{count}} failure:",
+    "failed_other": "{{count}} failures:"
   },
   "import": {
     "open": "Import (CSV)",
@@ -124,15 +127,22 @@
     "dryRunOk_one": "{{count}} valid line, ready to import.",
     "dryRunOk_other": "{{count}} valid lines, ready to import.",
     "done_one": "{{count}} created, {{existing}} already existing.",
-    "done_other": "{{count}} created, {{existing}} already existing."
+    "done_other": "{{count}} created, {{existing}} already existing.",
+    "imported": "Import complete.",
+    "fileHint": ".csv file, 5 MB maximum.",
+    "errorsTable": "File errors",
+    "line": "Line",
+    "column": "Column",
+    "message": "Error"
   },
   "tabs": {
-    "label": "Item sections",
+    "label": "Label",
     "overview": "Overview",
     "stock": "Stock",
     "maintenance": "Maintenance",
     "issues": "Issues",
-    "history": "History"
+    "history": "History",
+    "list": "Item sections"
   },
   "trainings": {
     "title": "Required trainings",
@@ -154,7 +164,8 @@
     "title": "Move the item",
     "site": "Destination site",
     "location": "New location",
-    "apply": "Move"
+    "apply": "Move",
+    "open": "Move"
   },
   "label": {
     "title": "Label",
@@ -183,7 +194,8 @@
       "in": "In",
       "out": "Out",
       "adjust": "Adjustment"
-    }
+    },
+    "saved": "Movement recorded."
   },
   "maintenance": {
     "empty": "No maintenance plan.",
@@ -204,7 +216,10 @@
     "every_days": "Every N days",
     "every_uses": "Every N uses",
     "periodHint": "Give at least one period.",
-    "create": "Create the plan"
+    "create": "Create the plan",
+    "actions": "Actions of plan “{{title}}”",
+    "completed": "Maintenance recorded.",
+    "created": "Maintenance plan created."
   },
   "issues": {
     "title": "Issues",
@@ -224,7 +239,9 @@
       "open": "Reopen",
       "in_progress": "Take charge",
       "resolved": "Mark as resolved"
-    }
+    },
+    "reported": "Issue reported.",
+    "resolved": "Issue resolved."
   },
   "history": {
     "empty": "No event.",
@@ -283,7 +300,16 @@
     "name": "Name",
     "type": "Node type",
     "noSlash": "The name cannot contain \"/\".",
-    "deleteConfirm": "Delete \"{{name}}\"? Only empty locations can be deleted."
+    "deleteConfirm": "Delete \"{{name}}\"? Only empty locations can be deleted.",
+    "lead": "Location tree per site, node types and stock alerts.",
+    "treeHint": "Select a location to show its items; the “⋮” menu gives the actions.",
+    "actions": "Actions of “{{name}}”",
+    "addIn": "Add inside “{{name}}”",
+    "editTitle": "Edit location",
+    "moveTitle": "Move “{{name}}”",
+    "created": "Location added.",
+    "moved": "“{{name}}” moved.",
+    "deleted": "Location deleted."
   },
   "locationTypes": {
     "title": "Node types",
@@ -292,7 +318,8 @@
     "name": "Name",
     "order": "Order",
     "add": "Add the type",
-    "deleteConfirm": "Delete the type \"{{name}}\"?"
+    "deleteConfirm": "Delete the type \"{{name}}\"?",
+    "created": "Node type added."
   },
   "settings": {
     "lowStock": "Low-stock alerts on this site",
@@ -301,5 +328,13 @@
   "qr": {
     "title": "Label {{code}}",
     "redirecting": "Redirecting…"
-  }
+  },
+  "open": "Open",
+  "itemTitle": "Item",
+  "created": "Item “{{name}}” created.",
+  "deleteTitle": "Delete “{{name}}”?",
+  "deleted_toast": "Item deleted.",
+  "purged": "Item permanently deleted.",
+  "restored": "Item restored.",
+  "moreActions": "More actions"
 }

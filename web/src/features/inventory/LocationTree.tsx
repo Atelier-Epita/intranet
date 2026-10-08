@@ -1,161 +1,189 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { cx } from '@ui/utils/cx';
+import { ChevronRight } from '@untitledui/icons';
+import { createContext, useContext, useState } from 'react';
+import {
+  Button as AriaButton,
+  type Key,
+  Tree,
+  TreeItem,
+  TreeItemContent,
+} from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
-import { deleteLocation, moveLocation } from '../../api/inventoryOps';
 import type { Location } from '../../api/inventoryTypes';
-import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
-import { ConfirmAction } from '../../components/ConfirmAction';
+import { type RowAction, RowActionsMenu } from '../../components/data-table/RowActionsMenu';
+import { EmptyState } from '../../components/EmptyState';
+import { StatusBadge } from '../../components/StatusBadge';
 import { Permissions } from '../../lib/permissions';
-import { LocationForm } from './LocationForm';
-import { LocationSelect } from './LocationSelect';
-import styles from './LocationTree.module.css';
-import { inventoryKeys, useLocationChildren, useLocationTypes } from './queries';
+import { useLocationChildren, useLocationTypes } from './queries';
 
-/** Lazily expanded location tree of a site. */
-export function LocationTree({ site }: { site: string }) {
+/** Command chosen in the menu of a node. */
+export type NodeCommand = 'add' | 'edit' | 'move' | 'delete';
+
+interface TreeCtx {
+  expanded: Set<Key>;
+  onCommand: (command: NodeCommand, node: Location) => void;
+}
+
+const Ctx = createContext<TreeCtx>({ expanded: new Set(), onCommand: () => {} });
+
+/**
+ * Lazily expanded location tree of a site (React Aria Tree: arrow keys expand / collapse,
+ * Enter opens the items of a node). Children load when their parent is expanded.
+ */
+export function LocationTree({
+  site,
+  onCommand,
+}: {
+  site: string;
+  onCommand: (command: NodeCommand, node: Location) => void;
+}) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const roots = useLocationChildren(site, 'root');
+  const [expanded, setExpanded] = useState<Set<Key>>(new Set());
   return (
     <QueryState query={roots}>
       {(nodes) =>
         nodes.length === 0 ? (
-          <p className="muted">{t('inventory.locations.empty')}</p>
+          <EmptyState compact title={t('inventory.locations.empty')} />
         ) : (
-          <ul className={styles.tree}>
-            {nodes.map((n) => (
-              <Node key={n.id} node={n} />
-            ))}
-          </ul>
+          <Ctx.Provider value={{ expanded, onCommand }}>
+            <Tree
+              aria-label={t('inventory.locations.tree')}
+              expandedKeys={expanded}
+              onExpandedChange={setExpanded}
+              onAction={(key) =>
+                void navigate({ to: '/app/inventory', search: { site, location: String(key) } })
+              }
+              className="flex flex-col gap-0.5 rounded-xl bg-primary p-1.5 outline-focus-ring ring-1 ring-secondary focus-visible:outline-2"
+            >
+              {nodes.map((node) => (
+                <Node key={node.id} node={node} />
+              ))}
+            </Tree>
+          </Ctx.Provider>
         )
       }
     </QueryState>
   );
 }
 
-type Mode = 'none' | 'add' | 'edit' | 'move';
-
 function Node({ node }: { node: Location }) {
+  const { expanded } = useContext(Ctx);
+  const isOpen = expanded.has(node.id);
+  const children = useLocationChildren(node.site_id, node.id, isOpen);
+  return (
+    <TreeItem
+      id={node.id}
+      textValue={node.name}
+      hasChildItems={!children.isSuccess || children.data.length > 0}
+      className={({ isFocusVisible }) =>
+        cx('rounded-lg outline-none', isFocusVisible && 'ring-2 ring-brand ring-inset')
+      }
+    >
+      <TreeItemContent>
+        {({ level, isExpanded, hasChildItems }) => (
+          <NodeRow
+            node={node}
+            level={level}
+            isExpanded={isExpanded}
+            hasChildItems={hasChildItems}
+          />
+        )}
+      </TreeItemContent>
+      {isOpen && children.isPending && (
+        <TreeItem id={`${node.id}:loading`} textValue="…" isDisabled>
+          <TreeItemContent>{({ level }) => <Loading level={level} />}</TreeItemContent>
+        </TreeItem>
+      )}
+      {(children.data ?? []).map((child) => (
+        <Node key={child.id} node={child} />
+      ))}
+    </TreeItem>
+  );
+}
+
+function Loading({ level }: { level: number }) {
+  const { t } = useTranslation();
+  return (
+    <div
+      className="py-2 text-sm text-tertiary"
+      style={{ paddingInlineStart: `${level * 1.25 + 0.5}rem` }}
+    >
+      {t('common.loading')}
+    </div>
+  );
+}
+
+function NodeRow(props: {
+  node: Location;
+  level: number;
+  isExpanded: boolean;
+  hasChildItems: boolean;
+}) {
+  const { node, level, isExpanded, hasChildItems } = props;
   const { t } = useTranslation();
   const { can } = useSession();
-  const client = useQueryClient();
+  const { onCommand } = useContext(Ctx);
   const types = useLocationTypes(node.site_id);
-  const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<Mode>('none');
-  const [target, setTarget] = useState('');
-  const children = useLocationChildren(open ? node.site_id : undefined, node.id);
-  const refresh = () => client.invalidateQueries({ queryKey: inventoryKeys.locations() });
-  const remove = useMutation({ mutationFn: () => deleteLocation(node.id), onSuccess: refresh });
-  const move = useMutation({
-    mutationFn: () => moveLocation(node.id, target),
-    onSuccess: () => {
-      setMode('none');
-      return refresh();
-    },
-  });
   const typeName = types.data?.find((ty) => ty.key === node.type)?.name ?? node.type;
-  const toggleMode = (m: Mode) => setMode(mode === m ? 'none' : m);
-
+  const actions: RowAction[] = [];
+  if (can(Permissions.locationCreate)) {
+    actions.push({
+      id: 'add',
+      label: t('inventory.locations.addChild'),
+      onAction: () => onCommand('add', node),
+    });
+  }
+  if (can(Permissions.locationUpdate)) {
+    actions.push(
+      { id: 'edit', label: t('common.edit'), onAction: () => onCommand('edit', node) },
+      { id: 'move', label: t('inventory.locations.move'), onAction: () => onCommand('move', node) },
+    );
+  }
+  if (can(Permissions.locationDelete)) {
+    actions.push({
+      id: 'delete',
+      label: t('common.delete'),
+      destructive: true,
+      onAction: () => onCommand('delete', node),
+    });
+  }
   return (
-    <li>
-      <div className={styles.row}>
-        <button
-          type="button"
-          className="button button-small"
-          aria-expanded={open}
-          aria-label={t(open ? 'inventory.locations.collapse' : 'inventory.locations.expand', {
-            name: node.name,
-          })}
-          onClick={() => setOpen((o) => !o)}
+    <div
+      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg pr-1 hover:bg-primary_hover"
+      style={{ paddingInlineStart: `${(level - 1) * 1.25}rem` }}
+    >
+      {hasChildItems ? (
+        <AriaButton
+          slot="chevron"
+          aria-label={t(
+            isExpanded ? 'inventory.locations.collapse' : 'inventory.locations.expand',
+            {
+              name: node.name,
+            },
+          )}
+          className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-quaternary hover:bg-secondary"
         >
-          <span aria-hidden="true">{open ? '−' : '+'}</span>
-        </button>
-        <strong>{node.name}</strong> <span className="badge">{typeName}</span>
-        <Link to="/app/inventory" search={{ site: node.site_id, location: node.id }}>
-          {t('inventory.locations.items')}
-        </Link>
-        <span className="actions">
-          {can(Permissions.locationCreate) && (
-            <button type="button" className="button button-small" onClick={() => toggleMode('add')}>
-              {t('inventory.locations.addChild')}
-            </button>
-          )}
-          {can(Permissions.locationUpdate) && (
-            <>
-              <button
-                type="button"
-                className="button button-small"
-                onClick={() => toggleMode('edit')}
-              >
-                {t('common.edit')}
-              </button>
-              <button
-                type="button"
-                className="button button-small"
-                onClick={() => toggleMode('move')}
-              >
-                {t('inventory.locations.move')}
-              </button>
-            </>
-          )}
-          {can(Permissions.locationDelete) && (
-            <ConfirmAction
-              danger
-              label={t('common.delete')}
-              message={t('inventory.locations.deleteConfirm', { name: node.name })}
-              onConfirm={() => remove.mutateAsync()}
-            />
-          )}
-        </span>
-      </div>
-      {mode === 'add' && (
-        <LocationForm site={node.site_id} parent={node.id} onDone={() => setOpen(true)} />
-      )}
-      {mode === 'edit' && (
-        <LocationForm
-          site={node.site_id}
-          parent={node.parent_id ?? ''}
-          location={node}
-          onDone={() => setMode('none')}
-        />
-      )}
-      {mode === 'move' && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            move.mutate();
-          }}
-        >
-          <LocationSelect
-            site={node.site_id}
-            value=""
-            exclude={node.id}
-            label={t('inventory.locations.newParent')}
-            onChange={setTarget}
+          <ChevronRight
+            className={cx('size-4 transition-transform', isExpanded && 'rotate-90')}
+            aria-hidden="true"
           />
-          <button type="submit" className="button" disabled={move.isPending}>
-            {t('inventory.locations.moveApply')}
-          </button>
-        </form>
+        </AriaButton>
+      ) : (
+        <span className="size-8 shrink-0" aria-hidden="true" />
       )}
-      {(remove.error || move.error) && <ProblemAlert error={remove.error ?? move.error} />}
-      {open && (
-        <QueryState query={children}>
-          {(nodes) =>
-            nodes.length === 0 ? (
-              <p className="muted hint">{t('inventory.locations.noChildren')}</p>
-            ) : (
-              <ul className={styles.tree}>
-                {nodes.map((n) => (
-                  <Node key={n.id} node={n} />
-                ))}
-              </ul>
-            )
-          }
-        </QueryState>
-      )}
-    </li>
+      <span className="min-w-0 flex-1 truncate font-medium text-primary text-sm">{node.name}</span>
+      <StatusBadge dot={false} className="max-sm:hidden">
+        {typeName}
+      </StatusBadge>
+      <RowActionsMenu
+        actions={actions}
+        label={t('inventory.locations.actions', { name: node.name })}
+      />
+    </div>
   );
 }

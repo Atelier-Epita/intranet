@@ -38,7 +38,11 @@ export function InventoryWidget() {
             <WidgetRow
               key={`low-${item.id}`}
               title={
-                <Link to="/app/inventory/$itemId" params={{ itemId: item.id }} className={rowLink}>
+                <Link
+                  to="/app/inventory"
+                  search={{ panel: 'item', id: item.id }}
+                  className={rowLink}
+                >
                   {item.name}
                 </Link>
               }
@@ -50,9 +54,8 @@ export function InventoryWidget() {
               key={`issue-${issue.id}`}
               title={
                 <Link
-                  to="/app/inventory/$itemId"
-                  params={{ itemId: issue.item_id }}
-                  search={{ tab: 'issues' }}
+                  to="/app/inventory"
+                  search={{ panel: 'item', id: issue.item_id, tab: 'issues' }}
                   className={rowLink}
                 >
                   {issue.title}

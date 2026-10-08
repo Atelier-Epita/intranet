@@ -1,28 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { updateItem } from '../../api/inventory';
 import type { Item } from '../../api/inventoryTypes';
 import { listMemberTrainings } from '../../api/members';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
+import { DetailList, type DetailRow } from '../../components/DetailList';
+import { Notice } from '../../components/Notice';
 import { PhotoGallery } from '../../components/PhotoGallery';
 import { PhotoUpload } from '../../components/PhotoUpload';
+import { StatusBadge } from '../../components/StatusBadge';
 import { formatDate, formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
 import { useTrainingTypes } from '../members/queries';
-import { ItemActions } from './ItemActions';
-import { LabelSection } from './LabelSection';
 import { LocationBreadcrumb } from './LocationSelect';
 import { formatQuantity, inventoryKeys, itemArn, itemParents } from './queries';
 
-/** Overview tab: properties, location, trainings, photos, actions and label. */
+const MAX_PHOTOS = 20;
+
+/** Overview tab: properties, location, custody, trainings and photos. */
 export function ItemOverview({ item }: { item: Item }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const unit = t(`inventory.units.${item.unit ?? 'piece'}`);
-  const rows: [string, ReactNode][] = [
+  const p = item.purchase;
+  const rows: DetailRow[] = [
     [t('inventory.fields.category'), item.category],
     [t('inventory.fields.brand'), item.brand],
     [t('inventory.fields.model'), item.model],
@@ -48,8 +51,7 @@ export function ItemOverview({ item }: { item: Item }) {
       ],
     );
   }
-  if (item.purchase?.price !== undefined || item.purchase?.date || item.purchase?.supplier) {
-    const p = item.purchase;
+  if (p?.price !== undefined || p?.date || p?.supplier) {
     rows.push([
       t('inventory.fields.purchase'),
       [p.supplier, p.price !== undefined ? `${p.price} €` : '', formatDate(p.date, lang)]
@@ -60,31 +62,24 @@ export function ItemOverview({ item }: { item: Item }) {
   for (const [key, value] of Object.entries(item.custom_fields ?? {})) rows.push([key, value]);
 
   return (
-    <>
-      {item.description && <p>{item.description}</p>}
+    <div className="flex flex-col gap-6">
+      {item.description && <p className="whitespace-pre-line text-secondary">{item.description}</p>}
       {item.custody?.sheet_id && (
-        <p className="warning" role="status">
+        <Notice tone="warning" role="status">
           {t('inventory.custody', { date: formatDateTime(item.custody.since, lang) })}{' '}
-          <Link to="/app/borrowing/$sheetId" params={{ sheetId: item.custody.sheet_id }}>
+          <Link
+            to="/app/borrowing"
+            search={{ panel: 'sheet', id: item.custody.sheet_id }}
+            className="font-semibold underline"
+          >
             {t('inventory.custodyLink')}
           </Link>
-        </p>
+        </Notice>
       )}
-      <dl className="dl">
-        {rows
-          .filter(([, v]) => v !== undefined && v !== '' && v !== null)
-          .map(([k, v]) => (
-            <div key={k} className="dl-row">
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-      </dl>
+      <DetailList rows={rows} />
       <RequiredTrainings ids={item.required_training_type_ids ?? []} />
       <ItemPhotos item={item} />
-      <ItemActions item={item} />
-      <LabelSection item={item} />
-    </>
+    </div>
   );
 }
 
@@ -106,24 +101,26 @@ function RequiredTrainings({ ids }: { ids: string[] }) {
   const name = (id: string) => types.data?.find((ty) => ty.id === id)?.name ?? id;
   const missing = mine.isSuccess ? ids.filter((id) => !active.has(id)) : [];
   return (
-    <section className="section" aria-labelledby="item-trainings">
-      <h2 id="item-trainings">{t('inventory.trainings.title')}</h2>
-      <ul>
+    <section aria-labelledby="item-trainings" className="flex flex-col gap-3">
+      <h3 id="item-trainings" className="font-semibold text-md text-primary">
+        {t('inventory.trainings.title')}
+      </h3>
+      <ul className="flex flex-col gap-2">
         {ids.map((id) => (
-          <li key={id}>
-            {name(id)}{' '}
+          <li key={id} className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="min-w-0">{name(id)}</span>
             {mine.isSuccess && (
-              <span className={active.has(id) ? 'badge badge-accent' : 'badge badge-danger'}>
+              <StatusBadge tone={active.has(id) ? 'success' : 'error'}>
                 {active.has(id) ? t('inventory.trainings.ok') : t('inventory.trainings.missing')}
-              </span>
+              </StatusBadge>
             )}
           </li>
         ))}
       </ul>
       {missing.length > 0 && (
-        <p className="warning" role="note">
+        <Notice tone="warning" role="note">
           {t('inventory.trainings.warning')}
-        </p>
+        </Notice>
       )}
     </section>
   );
@@ -148,13 +145,15 @@ function ItemPhotos({ item }: { item: Item }) {
   });
   const photos = item.photos ?? [];
   return (
-    <section className="section" aria-labelledby="item-photos">
-      <h2 id="item-photos">{t('inventory.photos.title')}</h2>
+    <section aria-labelledby="item-photos" className="flex flex-col gap-3">
+      <h3 id="item-photos" className="font-semibold text-md text-primary">
+        {t('inventory.photos.title')}
+      </h3>
       <PhotoGallery
         fileIds={photos}
         alt={t('inventory.photos.alt', { name: item.name })}
         onRemove={
-          editable ? (id) => mutation.mutate((list) => list.filter((p) => p !== id)) : undefined
+          editable ? (id) => mutation.mutate((list) => list.filter((x) => x !== id)) : undefined
         }
       />
       {editable && (
@@ -163,7 +162,7 @@ function ItemPhotos({ item }: { item: Item }) {
           owner={itemArn(item)}
           parents={itemParents(item)}
           purpose="photo"
-          disabled={mutation.isPending || photos.length >= 20}
+          disabled={mutation.isPending || photos.length >= MAX_PHOTOS}
           onUploaded={(file) => mutation.mutate((list) => [...list, file.id])}
         />
       )}

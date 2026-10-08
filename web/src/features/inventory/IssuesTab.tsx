@@ -1,23 +1,43 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { AlertTriangle } from '@untitledui/icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listIssues, setIssueStatus } from '../../api/inventoryOps';
-import type { Issue, Item } from '../../api/inventoryTypes';
-import { ProblemAlert } from '../../app/ProblemAlert';
+import type { Issue, IssueStatus, Item } from '../../api/inventoryTypes';
+import { useProblemMessage } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
+import { EmptyState } from '../../components/EmptyState';
+import { FormModal } from '../../components/form/FormModal';
+import { TextAreaField } from '../../components/form/fields';
 import { Pagination } from '../../components/Pagination';
 import { PhotoGallery } from '../../components/PhotoGallery';
+import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
+import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
 import { useCursorPagination } from '../../lib/useCursorPagination';
-import { IssueReportForm } from './IssueReportForm';
+import { IssueReportModal } from './IssueReportModal';
 import { inventoryKeys } from './queries';
 
-/** Issues of an item: report (with photos) and handling (any member with the permission). */
+const NEXT: Record<IssueStatus, IssueStatus | undefined> = {
+  open: 'in_progress',
+  in_progress: 'resolved',
+  resolved: undefined,
+};
+
+const TONES: Record<IssueStatus, StatusTone> = {
+  open: 'error',
+  in_progress: 'warning',
+  resolved: 'success',
+};
+
+/** Issues of an item: report (with photos) and handling (members with the permission). */
 export function IssuesTab({ item }: { item: Item }) {
   const { t } = useTranslation();
   const { can } = useSession();
+  const [reporting, setReporting] = useState(false);
   const pager = useCursorPagination(item.id);
   const query = useQuery({
     queryKey: [...inventoryKeys.sub(item.id, 'issues'), pager.cursor],
@@ -25,18 +45,26 @@ export function IssuesTab({ item }: { item: Item }) {
     placeholderData: keepPreviousData,
   });
   return (
-    <>
-      {can(Permissions.issueReport) && !item.deleted_at && <IssueReportForm item={item} />}
-      <h2>{t('inventory.issues.title')}</h2>
+    <div className="flex flex-col gap-4">
+      {can(Permissions.issueReport) && !item.deleted_at && (
+        <Button
+          size="sm"
+          iconLeading={AlertTriangle}
+          className="self-end"
+          onPress={() => setReporting(true)}
+        >
+          {t('inventory.issues.report')}
+        </Button>
+      )}
       <QueryState query={query}>
         {(page) =>
           page.items.length === 0 ? (
-            <p className="muted">{t('inventory.issues.empty')}</p>
+            <EmptyState compact title={t('inventory.issues.empty')} />
           ) : (
             <>
-              <ul className="list-plain">
+              <ul className="flex flex-col gap-3" aria-label={t('inventory.issues.title')}>
                 {page.items.map((issue) => (
-                  <IssueRow key={issue.id} issue={issue} handle={can(Permissions.issueHandle)} />
+                  <IssueCard key={issue.id} issue={issue} handle={can(Permissions.issueHandle)} />
                 ))}
               </ul>
               <Pagination {...pager.props(page.next_cursor)} />
@@ -44,73 +72,92 @@ export function IssuesTab({ item }: { item: Item }) {
           )
         }
       </QueryState>
-    </>
+      {reporting && <IssueReportModal item={item} onClose={() => setReporting(false)} />}
+    </div>
   );
 }
 
-const NEXT: Record<Issue['status'], Issue['status'] | undefined> = {
-  open: 'in_progress',
-  in_progress: 'resolved',
-  resolved: undefined,
-};
-
-function IssueRow({ issue, handle }: { issue: Issue; handle: boolean }) {
+function IssueCard({ issue, handle }: { issue: Issue; handle: boolean }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
-  const id = useId();
-  const [resolution, setResolution] = useState('');
+  const problem = useProblemMessage();
+  const [resolving, setResolving] = useState(false);
   const next = NEXT[issue.status];
-  const mutation = useMutation({
-    mutationFn: (status: Issue['status']) => setIssueStatus(issue.id, status, resolution),
-    onSuccess: () =>
-      client.invalidateQueries({ queryKey: inventoryKeys.sub(issue.item_id, 'issues') }),
+  const refresh = () =>
+    client.invalidateQueries({ queryKey: inventoryKeys.sub(issue.item_id, 'issues') });
+  const start = useMutation({
+    mutationFn: () => setIssueStatus(issue.id, 'in_progress'),
+    onSuccess: refresh,
+    onError: (err) => toast.error(problem(err)),
   });
   return (
-    <li>
-      <div>
-        <strong>{issue.title}</strong>{' '}
-        <span className={issue.status === 'resolved' ? 'badge' : 'badge badge-danger'}>
-          {t(`inventory.issues.statuses.${issue.status}`)}
-        </span>
-        <p className="muted hint">{formatDateTime(issue.created_at, i18n.language)}</p>
-        {issue.description && <p>{issue.description}</p>}
-        {issue.resolution && (
-          <p>
-            <strong>{t('inventory.issues.resolution')} :</strong> {issue.resolution}
-          </p>
-        )}
-        {(issue.photos?.length ?? 0) > 0 && (
-          <PhotoGallery fileIds={issue.photos ?? []} alt={t('inventory.issues.photoAlt')} />
-        )}
-      </div>
-      {handle && next && (
-        <div className="actions">
-          {next === 'resolved' && (
-            <>
-              <label htmlFor={`${id}-res`} className="visually-hidden">
-                {t('inventory.issues.resolution')}
-              </label>
-              <input
-                id={`${id}-res`}
-                className="input"
-                placeholder={t('inventory.issues.resolution')}
-                maxLength={4000}
-                value={resolution}
-                onChange={(e) => setResolution(e.target.value)}
-              />
-            </>
-          )}
-          <button
-            type="button"
-            className="button"
-            disabled={mutation.isPending}
-            onClick={() => mutation.mutate(next)}
-          >
-            {t(`inventory.issues.to.${next}`)}
-          </button>
+    <li className="flex flex-col gap-2 rounded-xl bg-primary p-4 shadow-xs ring-1 ring-secondary">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-semibold text-primary">{issue.title}</p>
+          <p className="text-tertiary text-xs">{formatDateTime(issue.created_at, i18n.language)}</p>
         </div>
+        <StatusBadge tone={TONES[issue.status]}>
+          {t(`inventory.issues.statuses.${issue.status}`)}
+        </StatusBadge>
+      </div>
+      {issue.description && <p className="whitespace-pre-line text-sm">{issue.description}</p>}
+      {issue.resolution && (
+        <p className="text-sm">
+          <strong>{t('inventory.issues.resolution')} :</strong> {issue.resolution}
+        </p>
       )}
-      {mutation.isError && <ProblemAlert error={mutation.error} />}
+      {(issue.photos?.length ?? 0) > 0 && (
+        <PhotoGallery fileIds={issue.photos ?? []} alt={t('inventory.issues.photoAlt')} />
+      )}
+      {handle && next && (
+        <Button
+          size="sm"
+          color="secondary"
+          className="self-start"
+          isLoading={start.isPending}
+          onPress={() => (next === 'resolved' ? setResolving(true) : start.mutate())}
+        >
+          {t(`inventory.issues.to.${next}`)}
+        </Button>
+      )}
+      {resolving && (
+        <ResolveModal issue={issue} onDone={refresh} onClose={() => setResolving(false)} />
+      )}
     </li>
+  );
+}
+
+function ResolveModal(props: { issue: Issue; onDone: () => unknown; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [resolution, setResolution] = useState('');
+  const mutation = useMutation({
+    mutationFn: () => setIssueStatus(props.issue.id, 'resolved', resolution.trim()),
+    onSuccess: () => {
+      toast.success(t('inventory.issues.resolved'));
+      props.onClose();
+      return props.onDone();
+    },
+  });
+  return (
+    <FormModal
+      isOpen
+      onOpenChange={(open) => !open && props.onClose()}
+      title={t('inventory.issues.to.resolved')}
+      description={props.issue.title}
+      onSubmit={() => mutation.mutate()}
+      isSubmitting={mutation.isPending}
+      error={mutation.error}
+      submitLabel={t('inventory.issues.to.resolved')}
+      size="sm"
+    >
+      <TextAreaField
+        label={t('inventory.issues.resolution')}
+        maxLength={4000}
+        rows={4}
+        value={resolution}
+        onChange={setResolution}
+      />
+    </FormModal>
   );
 }

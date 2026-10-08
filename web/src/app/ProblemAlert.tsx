@@ -96,6 +96,12 @@ function messageKey(err: unknown): string {
   return 'generic';
 }
 
+/** Translated one-line message of an API error (toasts, inline notices). */
+export function useProblemMessage(): (err: unknown) => string {
+  const { t } = useTranslation();
+  return (err) => t(`problem.${messageKey(err)}` as 'problem.generic');
+}
+
 const BUTTON =
   'inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-1.5 font-semibold text-sm shadow-xs outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2';
 const PRIMARY = `${BUTTON} bg-brand-solid text-black hover:bg-brand-solid_hover`;

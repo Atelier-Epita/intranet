@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ITEM_KINDS, UNITS } from '../../api/inventoryTypes';
-import { Field } from '../../components/Field';
-import { useSites, useTrainingTypes } from '../members/queries';
-import { ProjectPicker } from '../projects/ProjectPicker';
+import { DateField } from '../../components/form/DateField';
+import { CheckboxField, SelectField, TextAreaField, TextInput } from '../../components/form/fields';
+import { ProjectField } from '../common/ProjectField';
+import { SiteField } from '../common/SiteField';
+import { useTrainingTypes } from '../members/queries';
 import type { ItemValues } from './itemForm';
 import { LocationSelect } from './LocationSelect';
 
@@ -15,104 +18,84 @@ export interface ItemFormFieldsProps {
 }
 
 type TextKey = 'name' | 'category' | 'brand' | 'model' | 'serial' | 'tags' | 'supplier';
+type DecimalKey = 'price' | 'quantity' | 'low_stock_threshold' | 'unit_cost';
+
+function Group({ legend, children }: { legend: string; children: ReactNode }) {
+  return (
+    <fieldset className="flex flex-col gap-4 border-secondary border-t pt-4">
+      <legend className="pr-2 font-semibold text-primary text-sm">{legend}</legend>
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+}
 
 /** Fields of the item create / edit form. */
 export function ItemFormFields({ values, onChange, errors, create }: ItemFormFieldsProps) {
   const { t } = useTranslation();
-  const sites = useSites();
   const trainings = useTrainingTypes();
-  const set = <K extends keyof ItemValues>(key: K, value: ItemValues[K]) =>
-    onChange({ ...values, [key]: value });
+  const set =
+    <K extends keyof ItemValues>(key: K) =>
+    (value: ItemValues[K]) =>
+      onChange({ ...values, [key]: value });
   const consumable = values.kind === 'consumable';
 
   const text = (key: TextKey, required = false, hint?: string) => (
-    <Field
+    <TextInput
       key={key}
       name={key}
       label={t(`inventory.form.${key}`)}
-      error={errors[key]}
-      required={required}
+      isRequired={required}
       hint={hint}
-    >
-      {(a11y) => (
-        <input
-          {...a11y}
-          className="input"
-          value={values[key]}
-          onChange={(e) => set(key, e.target.value)}
-        />
-      )}
-    </Field>
+      error={errors[key]}
+      value={values[key]}
+      onChange={set(key)}
+    />
   );
-  const decimal = (key: 'price' | 'quantity' | 'low_stock_threshold' | 'unit_cost') => (
-    <Field key={key} name={key} label={t(`inventory.form.${key}`)} error={errors[key]}>
-      {(a11y) => (
-        <input
-          {...a11y}
-          className="input"
-          inputMode="decimal"
-          value={values[key]}
-          onChange={(e) => set(key, e.target.value)}
-        />
-      )}
-    </Field>
+  const decimal = (key: DecimalKey) => (
+    <TextInput
+      key={key}
+      name={key}
+      label={t(`inventory.form.${key}`)}
+      inputMode="decimal"
+      error={errors[key]}
+      value={values[key]}
+      onChange={set(key)}
+    />
   );
 
   return (
     <>
-      <div className="form-grid">
+      <div className="grid gap-4 sm:grid-cols-2">
         {create && (
-          <Field name="kind" label={t('inventory.fields.kind')} required>
-            {(a11y) => (
-              <select
-                {...a11y}
-                className="input"
-                value={values.kind}
-                onChange={(e) => set('kind', e.target.value as ItemValues['kind'])}
-              >
-                {ITEM_KINDS.map((k) => (
-                  <option key={k} value={k}>
-                    {t(`inventory.kinds.${k}`)}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+          <SelectField
+            label={t('inventory.fields.kind')}
+            isRequired
+            options={ITEM_KINDS.map((k) => ({ id: k, label: t(`inventory.kinds.${k}`) }))}
+            value={values.kind}
+            onChange={(kind) => set('kind')(kind as ItemValues['kind'])}
+          />
         )}
         {text('name', true)}
         {create && (
-          <Field name="site_id" label={t('inventory.fields.site')} error={errors.site_id} required>
-            {(a11y) => (
-              <select
-                {...a11y}
-                className="input"
-                value={values.site_id}
-                onChange={(e) => onChange({ ...values, site_id: e.target.value, location_id: '' })}
-              >
-                <option value="">{t('inventory.bulk.choose')}</option>
-                {sites.data?.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+          <SiteField
+            label={t('inventory.fields.site')}
+            isRequired
+            error={errors.site_id}
+            value={values.site_id}
+            onChange={(site_id) => onChange({ ...values, site_id, location_id: '' })}
+          />
         )}
         {text('category')}
         {text('brand')}
         {text('model')}
         {text('serial')}
-        <Field name="project_id" label={t('inventory.form.project_id')} error={errors.project_id}>
-          {(a11y) => (
-            <ProjectPicker
-              {...a11y}
-              value={values.project_id}
-              site={values.site_id || undefined}
-              onChange={(id) => set('project_id', id)}
-            />
-          )}
-        </Field>
+        <ProjectField
+          label={t('inventory.form.project_id')}
+          value={values.project_id}
+          site={values.site_id || undefined}
+          error={errors.project_id}
+          onChange={set('project_id')}
+        />
         {text('tags', false, t('inventory.form.tagsHint'))}
       </div>
       {create && (
@@ -121,103 +104,70 @@ export function ItemFormFields({ values, onChange, errors, create }: ItemFormFie
           site={values.site_id || undefined}
           value={values.location_id}
           label={t('inventory.fields.location')}
-          onChange={(id) => set('location_id', id)}
+          onChange={set('location_id')}
         />
       )}
-      <Field name="description" label={t('inventory.fields.description')}>
-        {(a11y) => (
-          <textarea
-            {...a11y}
-            className="input"
-            maxLength={4000}
-            value={values.description}
-            onChange={(e) => set('description', e.target.value)}
-          />
-        )}
-      </Field>
+      <TextAreaField
+        label={t('inventory.fields.description')}
+        maxLength={4000}
+        rows={3}
+        value={values.description}
+        onChange={set('description')}
+      />
       {consumable && (
-        <fieldset>
-          <legend>{t('inventory.form.stock')}</legend>
-          <div className="form-grid">
-            {create && (
-              <Field name="unit" label={t('inventory.form.unit')} required>
-                {(a11y) => (
-                  <select
-                    {...a11y}
-                    className="input"
-                    value={values.unit}
-                    onChange={(e) => set('unit', e.target.value as ItemValues['unit'])}
-                  >
-                    {UNITS.map((u) => (
-                      <option key={u} value={u}>
-                        {t(`inventory.units.${u}`)}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </Field>
-            )}
-            {create && decimal('quantity')}
-            {decimal('low_stock_threshold')}
-            {decimal('unit_cost')}
-          </div>
-        </fieldset>
+        <Group legend={t('inventory.form.stock')}>
+          {create && (
+            <SelectField
+              label={t('inventory.form.unit')}
+              isRequired
+              options={UNITS.map((u) => ({ id: u, label: t(`inventory.units.${u}`) }))}
+              value={values.unit}
+              onChange={(unit) => set('unit')(unit as ItemValues['unit'])}
+            />
+          )}
+          {create && decimal('quantity')}
+          {decimal('low_stock_threshold')}
+          {decimal('unit_cost')}
+        </Group>
       )}
-      <fieldset>
-        <legend>{t('inventory.form.purchase')}</legend>
-        <div className="form-grid">
-          {text('supplier')}
-          {decimal('price')}
-          <Field name="purchase_date" label={t('inventory.form.purchase_date')}>
-            {(a11y) => (
-              <input
-                {...a11y}
-                type="date"
-                className="input"
-                value={values.purchase_date}
-                onChange={(e) => set('purchase_date', e.target.value)}
-              />
-            )}
-          </Field>
-        </div>
-      </fieldset>
+      <Group legend={t('inventory.form.purchase')}>
+        {text('supplier')}
+        {decimal('price')}
+        <DateField
+          label={t('inventory.form.purchase_date')}
+          value={values.purchase_date}
+          onChange={set('purchase_date')}
+        />
+      </Group>
       {!consumable && (trainings.data?.length ?? 0) > 0 && (
-        <fieldset className="checks">
-          <legend>{t('inventory.form.trainings')}</legend>
+        <fieldset className="flex flex-col gap-3 border-secondary border-t pt-4">
+          <legend className="pr-2 font-semibold text-primary text-sm">
+            {t('inventory.form.trainings')}
+          </legend>
           {trainings.data?.map((tr) => (
-            <label key={tr.id}>
-              <input
-                type="checkbox"
-                checked={values.required_training_type_ids.includes(tr.id)}
-                onChange={(e) =>
-                  set(
-                    'required_training_type_ids',
-                    e.target.checked
-                      ? [...values.required_training_type_ids, tr.id]
-                      : values.required_training_type_ids.filter((x) => x !== tr.id),
-                  )
-                }
-              />
-              {tr.name}
-            </label>
+            <CheckboxField
+              key={tr.id}
+              label={tr.name}
+              checked={values.required_training_type_ids.includes(tr.id)}
+              onChange={(checked) =>
+                set('required_training_type_ids')(
+                  checked
+                    ? [...values.required_training_type_ids, tr.id]
+                    : values.required_training_type_ids.filter((x) => x !== tr.id),
+                )
+              }
+            />
           ))}
         </fieldset>
       )}
-      <Field
-        name="custom_fields"
+      <TextAreaField
         label={t('inventory.form.custom_fields')}
         hint={t('inventory.form.customHint')}
         error={errors.custom_fields}
-      >
-        {(a11y) => (
-          <textarea
-            {...a11y}
-            className="input"
-            value={values.custom_fields}
-            onChange={(e) => set('custom_fields', e.target.value)}
-          />
-        )}
-      </Field>
+        rows={3}
+        value={values.custom_fields}
+        onChange={set('custom_fields')}
+      />
     </>
   );
 }

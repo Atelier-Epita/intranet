@@ -93,7 +93,10 @@
     "deleteWarning": "Les objets seront supprimés après le délai de purge.",
     "force": "Supprimer définitivement (immédiat)",
     "apply": "Appliquer",
-    "done": "{{ok}} objet(s) traité(s)."
+    "done": "{{ok}} objet(s) traité(s).",
+    "restoreLead": "Les objets supprimés sélectionnés seront restaurés.",
+    "failed_one": "{{count}} échec :",
+    "failed_other": "{{count}} échecs :"
   },
   "import": {
     "open": "Importer (CSV)",
@@ -124,15 +127,22 @@
     "dryRunOk_one": "{{count}} ligne valide, prête à être importée.",
     "dryRunOk_other": "{{count}} lignes valides, prêtes à être importées.",
     "done_one": "{{count}} création, {{existing}} déjà existant(s).",
-    "done_other": "{{count}} créations, {{existing}} déjà existant(s)."
+    "done_other": "{{count}} créations, {{existing}} déjà existant(s).",
+    "imported": "Import terminé.",
+    "fileHint": "Fichier .csv, 5 Mo maximum.",
+    "errorsTable": "Erreurs du fichier",
+    "line": "Ligne",
+    "column": "Colonne",
+    "message": "Erreur"
   },
   "tabs": {
-    "label": "Sections de l'objet",
+    "label": "Étiquette",
     "overview": "Aperçu",
     "stock": "Stock",
     "maintenance": "Maintenance",
     "issues": "Incidents",
-    "history": "Historique"
+    "history": "Historique",
+    "list": "Sections de l'objet"
   },
   "trainings": {
     "title": "Formations requises",
@@ -154,7 +164,8 @@
     "title": "Déplacer l'objet",
     "site": "Site de destination",
     "location": "Nouvel emplacement",
-    "apply": "Déplacer"
+    "apply": "Déplacer",
+    "open": "Déplacer"
   },
   "label": {
     "title": "Étiquette",
@@ -183,7 +194,8 @@
       "in": "Entrée",
       "out": "Sortie",
       "adjust": "Ajustement"
-    }
+    },
+    "saved": "Mouvement enregistré."
   },
   "maintenance": {
     "empty": "Aucun plan de maintenance.",
@@ -204,7 +216,10 @@
     "every_days": "Tous les N jours",
     "every_uses": "Toutes les N utilisations",
     "periodHint": "Indiquez au moins une périodicité.",
-    "create": "Créer le plan"
+    "create": "Créer le plan",
+    "actions": "Actions du plan « {{title}} »",
+    "completed": "Maintenance enregistrée.",
+    "created": "Plan de maintenance créé."
   },
   "issues": {
     "title": "Incidents",
@@ -224,7 +239,9 @@
       "open": "Rouvrir",
       "in_progress": "Prendre en charge",
       "resolved": "Marquer comme résolu"
-    }
+    },
+    "reported": "Incident signalé.",
+    "resolved": "Incident résolu."
   },
   "history": {
     "empty": "Aucun événement.",
@@ -283,7 +300,16 @@
     "name": "Nom",
     "type": "Type de nœud",
     "noSlash": "Le nom ne peut pas contenir « / ».",
-    "deleteConfirm": "Supprimer « {{name}} » ? Seuls les emplacements vides peuvent être supprimés."
+    "deleteConfirm": "Supprimer « {{name}} » ? Seuls les emplacements vides peuvent être supprimés.",
+    "lead": "Arborescence des emplacements par site, types de nœuds et alertes de stock.",
+    "treeHint": "Sélectionnez un emplacement pour afficher ses objets ; le menu « ⋮ » donne les actions.",
+    "actions": "Actions de « {{name}} »",
+    "addIn": "Ajouter dans « {{name}} »",
+    "editTitle": "Modifier l'emplacement",
+    "moveTitle": "Déplacer « {{name}} »",
+    "created": "Emplacement ajouté.",
+    "moved": "« {{name}} » déplacé.",
+    "deleted": "Emplacement supprimé."
   },
   "locationTypes": {
     "title": "Types de nœuds",
@@ -292,7 +318,8 @@
     "name": "Nom",
     "order": "Ordre",
     "add": "Ajouter le type",
-    "deleteConfirm": "Supprimer le type « {{name}} » ?"
+    "deleteConfirm": "Supprimer le type « {{name}} » ?",
+    "created": "Type de nœud ajouté."
   },
   "settings": {
     "lowStock": "Alertes de stock bas sur ce site",
@@ -301,5 +328,13 @@
   "qr": {
     "title": "Étiquette {{code}}",
     "redirecting": "Redirection…"
-  }
+  },
+  "open": "Ouvrir",
+  "itemTitle": "Objet",
+  "created": "Objet « {{name}} » créé.",
+  "deleteTitle": "Supprimer « {{name}} » ?",
+  "deleted_toast": "Objet supprimé.",
+  "purged": "Objet supprimé définitivement.",
+  "restored": "Objet restauré.",
+  "moreActions": "Plus d'actions"
 }

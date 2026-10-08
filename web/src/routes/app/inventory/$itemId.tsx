@@ -1,29 +1,20 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { guard } from '../../../app/guard';
-import {
-  ITEM_TABS,
-  ItemDetailPage,
-  type ItemTab,
-} from '../../../features/inventory/ItemDetailPage';
 import { Permissions } from '../../../lib/permissions';
 
+/** Retired item page: the item now opens in a slide-out of the inventory list. */
 export const Route = createFileRoute('/app/inventory/$itemId')({
-  beforeLoad: guard(Permissions.inventoryRead),
-  validateSearch: (search: Record<string, unknown>): { tab?: ItemTab } => ({
-    tab: ITEM_TABS.find((tab) => tab === search.tab),
-  }),
-  component: ItemRoute,
+  beforeLoad: (ctx) => {
+    guard(Permissions.inventoryRead)(ctx);
+    const tab = (ctx.search as { tab?: unknown }).tab;
+    throw redirect({
+      to: '/app/inventory',
+      search: {
+        panel: 'item',
+        id: ctx.params.itemId,
+        tab: typeof tab === 'string' ? tab : undefined,
+      },
+      replace: true,
+    });
+  },
 });
-
-function ItemRoute() {
-  const { itemId } = Route.useParams();
-  const { tab } = Route.useSearch();
-  const navigate = Route.useNavigate();
-  return (
-    <ItemDetailPage
-      itemId={itemId}
-      tab={tab ?? 'overview'}
-      onTab={(next) => navigate({ search: { tab: next }, replace: true })}
-    />
-  );
-}
