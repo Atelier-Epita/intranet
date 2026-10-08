@@ -28,10 +28,11 @@ export function useDirectoryRoles(projectId?: string, enabled = true) {
   });
 }
 
-export function useEvent(id: string) {
+export function useEvent(id: string, enabled = true) {
   return useQuery({
     queryKey: eventKeys.detail(id),
     queryFn: ({ signal }) => getEvent(id, signal),
+    enabled: enabled && id !== '',
   });
 }
 

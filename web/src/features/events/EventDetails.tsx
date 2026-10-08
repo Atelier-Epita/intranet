@@ -1,10 +1,16 @@
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CalEvent } from '../../api/eventTypes';
+import { getProject } from '../../api/projects';
+import { useSession } from '../../app/SessionContext';
+import { StatusBadge } from '../../components/StatusBadge';
 import { addDays, formatDate, formatDateTime } from '../../lib/dates';
+import { Permissions } from '../../lib/permissions';
 import { isoToZoned } from '../../lib/zonedTime';
 import { useSites } from '../members/queries';
-import styles from './Events.module.css';
+import { projectKeys } from '../projects/queries';
 import { ItemName, MemberName, RoleName } from './labels';
 import { parseRecurrence, recurrenceSummary } from './rrule';
 
@@ -22,6 +28,36 @@ export function eventPeriod(
   return `${formatDateTime(e.starts_at, locale, e.timezone)} – ${formatDateTime(e.ends_at, locale, e.timezone)}`;
 }
 
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
+      <dt className="font-medium text-sm text-tertiary">{label}</dt>
+      <dd className="min-w-0 break-words text-primary text-sm">{children}</dd>
+    </div>
+  );
+}
+
+/** Name of the linked project (link to its panel), falling back to its ID. */
+function ProjectLink({ id }: { id: string }) {
+  const { can } = useSession();
+  const query = useQuery({
+    queryKey: projectKeys.detail(id),
+    queryFn: ({ signal }) => getProject(id, signal),
+    enabled: can(Permissions.projectsRead) || can(Permissions.projectsCreate),
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+  return (
+    <Link
+      to="/app/projects"
+      search={{ panel: 'project', id }}
+      className="font-medium text-brand-secondary underline-offset-4 hover:underline"
+    >
+      {query.data?.name ?? <code>{id}</code>}
+    </Link>
+  );
+}
+
 /** Description list of an event; busy (redacted) events only show the slot. */
 export function EventDetails({ event: e }: { event: CalEvent }) {
   const { t, i18n } = useTranslation();
@@ -37,37 +73,28 @@ export function EventDetails({ event: e }: { event: CalEvent }) {
     0;
 
   return (
-    <dl className="dl">
-      <dt>{t('eventsApp.fields.when')}</dt>
-      <dd>
-        {eventPeriod(e, locale)} <span className="muted">({e.timezone})</span>
-      </dd>
+    <dl className="divide-y divide-secondary" data-ui>
+      <Row label={t('eventsApp.fields.when')}>
+        {eventPeriod(e, locale)} <span className="text-tertiary">({e.timezone})</span>
+      </Row>
       {recurrence.freq !== 'none' && (
-        <>
-          <dt>{t('eventsApp.recurrence.title')}</dt>
-          <dd>
-            {recurrenceSummary(recurrence, t, locale)}
-            {recurrence.exdates.length > 0 && (
-              <>
-                {' '}
-                <span className="muted">
-                  {t('eventsApp.recurrence.exceptionsCount', { count: recurrence.exdates.length })}
-                </span>
-              </>
-            )}
-          </dd>
-        </>
+        <Row label={t('eventsApp.recurrence.title')}>
+          {recurrenceSummary(recurrence, t, locale)}
+          {recurrence.exdates.length > 0 && (
+            <span className="text-tertiary">
+              {' '}
+              {t('eventsApp.recurrence.exceptionsCount', { count: recurrence.exdates.length })}
+            </span>
+          )}
+        </Row>
       )}
-      <dt>{t('eventsApp.fields.site')}</dt>
-      <dd>{site}</dd>
-      <dt>{t('eventsApp.fields.location')}</dt>
-      <dd>{e.location || '—'}</dd>
-      <dt>{t('eventsApp.fields.items')}</dt>
-      <dd>
+      <Row label={t('eventsApp.fields.site')}>{site}</Row>
+      <Row label={t('eventsApp.fields.location')}>{e.location || '—'}</Row>
+      <Row label={t('eventsApp.fields.items')}>
         {e.item_ids.length === 0 ? (
           '—'
         ) : (
-          <ul className="list-plain">
+          <ul className="flex flex-col gap-1">
             {e.item_ids.map((id) => (
               <li key={id}>
                 <ItemName id={id} />
@@ -75,43 +102,39 @@ export function EventDetails({ event: e }: { event: CalEvent }) {
             ))}
           </ul>
         )}
-      </dd>
+      </Row>
       {!e.busy && (
         <>
-          <dt>{t('eventsApp.fields.description')}</dt>
-          <dd className={styles.prewrap}>{e.description || '—'}</dd>
-          <dt>{t('eventsApp.fields.project')}</dt>
-          <dd>
-            {e.project_id ? (
-              <Link to="/app/projects">
-                <code>{e.project_id}</code>
-              </Link>
-            ) : (
-              '—'
-            )}
-          </dd>
-          <dt>{t('eventsApp.fields.externalGuests')}</dt>
-          <dd>{e.external_guests_allowed ? t('eventsApp.yes') : t('eventsApp.no')}</dd>
-          <dt>{t('eventsApp.fields.visibility')}</dt>
-          <dd>{t(`eventsApp.visibility.${e.visibility}`)}</dd>
+          <Row label={t('eventsApp.fields.description')}>
+            <span className="whitespace-pre-wrap">{e.description || '—'}</span>
+          </Row>
+          <Row label={t('eventsApp.fields.project')}>
+            {e.project_id ? <ProjectLink id={e.project_id} /> : '—'}
+          </Row>
+          <Row label={t('eventsApp.fields.externalGuests')}>
+            {e.external_guests_allowed ? t('eventsApp.yes') : t('eventsApp.no')}
+          </Row>
+          <Row label={t('eventsApp.fields.visibility')}>
+            <StatusBadge tone={e.visibility === 'public' ? 'success' : 'gray'}>
+              {t(`eventsApp.visibility.${e.visibility}`)}
+            </StatusBadge>
+          </Row>
           {e.visibility === 'private' && (
-            <>
-              <dt>{t('eventsApp.invitees.title')}</dt>
-              <dd>
-                {!hasInvitees && !e.invite_read_private_holders && t('eventsApp.invitees.none')}
-                <InviteeList ids={invitees.user_ids} kind="member" />
-                <InviteeList ids={invitees.role_ids} kind="role" />
-                <InviteeList ids={invitees.project_role_ids} kind="role" projectId={e.project_id} />
-                {e.invite_read_private_holders && <p>{t('eventsApp.fields.inviteHolders')}</p>}
-                {e.show_as_busy && <p className="muted">{t('eventsApp.fields.showAsBusy')}</p>}
-              </dd>
-            </>
+            <Row label={t('eventsApp.invitees.title')}>
+              {!hasInvitees && !e.invite_read_private_holders && t('eventsApp.invitees.none')}
+              <InviteeList ids={invitees.user_ids} kind="member" />
+              <InviteeList ids={invitees.role_ids} kind="role" />
+              <InviteeList ids={invitees.project_role_ids} kind="role" projectId={e.project_id} />
+              {e.invite_read_private_holders && <p>{t('eventsApp.fields.inviteHolders')}</p>}
+              {e.show_as_busy && (
+                <p className="text-tertiary">{t('eventsApp.fields.showAsBusy')}</p>
+              )}
+            </Row>
           )}
-          <dt>{t('eventsApp.fields.createdBy')}</dt>
-          <dd>
+          <Row label={t('eventsApp.fields.createdBy')}>
             <MemberName id={e.created_by} /> ·{' '}
-            <span className="muted">{formatDateTime(e.created_at, locale)}</span>
-          </dd>
+            <span className="text-tertiary">{formatDateTime(e.created_at, locale)}</span>
+          </Row>
         </>
       )}
     </dl>
@@ -128,10 +151,16 @@ interface InviteeListProps {
 function InviteeList({ ids, kind, projectId }: InviteeListProps) {
   if (!ids?.length) return null;
   return (
-    <ul className="list-plain">
+    <ul className="mb-1 flex flex-wrap gap-1.5">
       {ids.map((id) => (
         <li key={id}>
-          {kind === 'member' ? <MemberName id={id} /> : <RoleName id={id} projectId={projectId} />}
+          <StatusBadge dot={false} tone={kind === 'member' ? 'blue' : 'brand'}>
+            {kind === 'member' ? (
+              <MemberName id={id} />
+            ) : (
+              <RoleName id={id} projectId={projectId} />
+            )}
+          </StatusBadge>
         </li>
       ))}
     </ul>

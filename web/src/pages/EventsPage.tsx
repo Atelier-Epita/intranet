@@ -1,4 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
+import { Button } from '@ui/base/buttons/button';
+import { ArrowLeft, ArrowRight } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import { publicCalendarUrl } from '../api/events';
 import type { PublicEvent } from '../api/types';
@@ -8,7 +10,6 @@ import { Pagination } from '../components/Pagination';
 import styles from '../layouts/Public.module.css';
 import { type CursorState, hasPreviousPage, nextPage, previousPage } from '../lib/cursorTrail';
 import { addDays, formatDay } from '../lib/dates';
-import pageStyles from './EventsPage.module.css';
 
 const publicRoute = getRouteApi('/_public');
 
@@ -34,27 +35,32 @@ export function EventsPage(props: EventsPageProps) {
     <div className={`container ${styles.page}`}>
       <h1>{t('events.title')}</h1>
       <p className="muted">{t('events.lead')}</p>
-      <div className={pageStyles.toolbar}>
-        <button
-          type="button"
-          className="button"
-          onClick={() => onPeriod(addDays(from, -days.length))}
+      <div
+        className="my-5 flex flex-wrap items-center justify-between gap-3 border-secondary border-y py-3"
+        data-ui
+      >
+        <Button
+          color="secondary"
+          size="md"
+          iconLeading={ArrowLeft}
+          onPress={() => onPeriod(addDays(from, -days.length))}
         >
-          <span aria-hidden="true">←</span> {t('events.previousPeriod')}
-        </button>
-        <p className={pageStyles.period} aria-live="polite">
+          {t('events.previousPeriod')}
+        </Button>
+        <p className="m-0 font-semibold text-primary" aria-live="polite">
           {t('events.period', {
             from: formatDay(from, i18n.language),
             to: formatDay(last, i18n.language),
           })}
         </p>
-        <button
-          type="button"
-          className="button"
-          onClick={() => onPeriod(addDays(from, days.length))}
+        <Button
+          color="secondary"
+          size="md"
+          iconTrailing={ArrowRight}
+          onPress={() => onPeriod(addDays(from, days.length))}
         >
-          {t('events.nextPeriod')} <span aria-hidden="true">→</span>
-        </button>
+          {t('events.nextPeriod')}
+        </Button>
       </div>
       {error ? (
         <p className="alert">{t('events.loadError')}</p>
@@ -73,7 +79,7 @@ export function EventsPage(props: EventsPageProps) {
         onPrevious={() => onCursor(previousPage(cursor))}
         onNext={() => nextCursor && onCursor(nextPage(cursor, nextCursor))}
       />
-      <section className={pageStyles.subscribe} aria-labelledby="subscribe-title">
+      <section className="mt-10 border-secondary border-t pt-4" aria-labelledby="subscribe-title">
         <h2 id="subscribe-title">{t('events.subscribeTitle')}</h2>
         <p className="muted">{t('events.subscribeLead')}</p>
         <CalendarSubscribe url={publicCalendarUrl()} />

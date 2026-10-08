@@ -1,9 +1,13 @@
+import { Checkbox } from '@ui/base/checkbox/checkbox';
+import { RadioButton, RadioGroup } from '@ui/base/radio-buttons/radio-buttons';
+import { Label as AriaLabel } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
-import { VISIBILITIES } from '../../api/eventTypes';
-import { Field } from '../../components/Field';
+import { VISIBILITIES, type Visibility } from '../../api/eventTypes';
+import { SelectField, TextAreaField, TextInput, ToggleField } from '../../components/form/fields';
 import { timeZones } from '../../lib/zonedTime';
 import { useSites } from '../members/queries';
 import { ProjectPicker } from '../projects/ProjectPicker';
+import { DateTimeField } from './DateTimeField';
 import { EventItemsPicker } from './EventItemsPicker';
 import { type EventValues, ULID, withAllDay } from './eventForm';
 import { InviteesPicker } from './InviteesPicker';
@@ -17,149 +21,97 @@ export interface EventFormFieldsProps {
 
 const ZONES = timeZones();
 
-/** Fields of the event form. */
+/** Fields of the event form, laid out in two columns from tablet width. */
 export function EventFormFields({ values: v, onChange, errors }: EventFormFieldsProps) {
   const { t } = useTranslation();
   const sites = useSites();
   const set = <K extends keyof EventValues>(key: K, value: EventValues[K]) =>
     onChange({ ...v, [key]: value });
-  const dateType = v.all_day ? 'date' : 'datetime-local';
   const recurrenceErrors = Object.fromEntries(
     Object.entries(errors)
       .filter(([k]) => k.startsWith('recurrence.'))
       .map(([k, e]) => [k.slice('recurrence.'.length), e]),
   );
+  const zones = ZONES.includes(v.timezone) ? ZONES : [v.timezone, ...ZONES];
 
   return (
-    <div className="form-grid">
-      <Field name="title" label={t('eventsApp.fields.title')} error={errors.title} required>
-        {(a11y) => (
-          <input
-            {...a11y}
-            className="input"
-            maxLength={200}
-            value={v.title}
-            onChange={(e) => set('title', e.target.value)}
-          />
-        )}
-      </Field>
-      <Field
-        name="description"
+    <div className="flex flex-col gap-5">
+      <TextInput
+        label={t('eventsApp.fields.title')}
+        value={v.title}
+        onChange={(title) => set('title', title)}
+        maxLength={200}
+        error={errors.title}
+        isRequired
+      />
+      <TextAreaField
         label={t('eventsApp.fields.description')}
+        value={v.description}
+        onChange={(description) => set('description', description)}
+        rows={4}
         error={errors.description}
-      >
-        {(a11y) => (
-          <textarea
-            {...a11y}
-            className="input"
-            rows={4}
-            value={v.description}
-            onChange={(e) => set('description', e.target.value)}
-          />
-        )}
-      </Field>
-      <label>
-        <input
-          type="checkbox"
-          checked={v.all_day}
-          onChange={(e) => onChange(withAllDay(v, e.target.checked))}
-        />{' '}
-        {t('eventsApp.fields.allDay')}
-      </label>
-      <Field name="start" label={t('eventsApp.fields.start')} error={errors.start} required>
-        {(a11y) => (
-          <input
-            {...a11y}
-            type={dateType}
-            className="input"
-            value={v.start}
-            onChange={(e) => set('start', e.target.value)}
-          />
-        )}
-      </Field>
-      <Field
-        name="end"
-        label={v.all_day ? t('eventsApp.fields.lastDay') : t('eventsApp.fields.end')}
-        error={errors.end}
-        required
-      >
-        {(a11y) => (
-          <input
-            {...a11y}
-            type={dateType}
-            className="input"
-            value={v.end}
-            onChange={(e) => set('end', e.target.value)}
-          />
-        )}
-      </Field>
-      <Field name="timezone" label={t('eventsApp.fields.timezone')} error={errors.timezone}>
-        {(a11y) => (
-          <select
-            {...a11y}
-            className="input"
-            value={v.timezone}
-            onChange={(e) => set('timezone', e.target.value)}
-          >
-            {(ZONES.includes(v.timezone) ? ZONES : [v.timezone, ...ZONES]).map((z) => (
-              <option key={z} value={z}>
-                {z}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      <Field name="site_id" label={t('eventsApp.fields.site')} error={errors.site_id} required>
-        {(a11y) => (
-          <select
-            {...a11y}
-            className="input"
-            value={v.site_id}
-            onChange={(e) => set('site_id', e.target.value)}
-          >
-            <option value="">{t('eventsApp.fields.chooseSite')}</option>
-            {sites.data?.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      <Field name="location" label={t('eventsApp.fields.location')} error={errors.location}>
-        {(a11y) => (
-          <input
-            {...a11y}
-            className="input"
-            maxLength={200}
-            value={v.location}
-            onChange={(e) => set('location', e.target.value)}
-          />
-        )}
-      </Field>
-      <Field
-        name="project_id"
-        label={t('eventsApp.fields.project')}
-        hint={t('eventsApp.fields.projectHint')}
-        error={errors.project_id}
-      >
-        {(a11y) => (
-          <ProjectPicker
-            {...a11y}
-            value={v.project_id}
-            site={v.site_id || undefined}
-            onChange={(project) => set('project_id', project)}
-          />
-        )}
-      </Field>
-      <label>
-        <input
-          type="checkbox"
-          checked={v.external_guests_allowed}
-          onChange={(e) => set('external_guests_allowed', e.target.checked)}
-        />{' '}
-        {t('eventsApp.fields.externalGuests')}
-      </label>
+      />
+      <ToggleField
+        label={t('eventsApp.fields.allDay')}
+        checked={v.all_day}
+        onChange={(allDay) => onChange(withAllDay(v, allDay))}
+      />
+      <div className="grid gap-4 md:grid-cols-2">
+        <DateTimeField
+          label={t('eventsApp.fields.start')}
+          value={v.start}
+          onChange={(start) => set('start', start)}
+          dateOnly={v.all_day}
+          error={errors.start}
+          isRequired
+        />
+        <DateTimeField
+          label={v.all_day ? t('eventsApp.fields.lastDay') : t('eventsApp.fields.end')}
+          value={v.end}
+          onChange={(end) => set('end', end)}
+          dateOnly={v.all_day}
+          error={errors.end}
+          isRequired
+        />
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <SelectField
+          label={t('eventsApp.fields.site')}
+          placeholder={t('eventsApp.fields.chooseSite')}
+          value={v.site_id}
+          onChange={(site) => set('site_id', site)}
+          options={(sites.data ?? []).map((s) => ({ id: s.id, label: s.name }))}
+          error={errors.site_id}
+          isRequired
+        />
+        <SelectField
+          label={t('eventsApp.fields.timezone')}
+          value={v.timezone}
+          onChange={(zone) => set('timezone', zone || v.timezone)}
+          options={zones.map((z) => ({ id: z, label: z }))}
+          error={errors.timezone}
+        />
+        <TextInput
+          label={t('eventsApp.fields.location')}
+          value={v.location}
+          onChange={(location) => set('location', location)}
+          maxLength={200}
+          error={errors.location}
+        />
+        <ProjectPicker
+          label={t('eventsApp.fields.project')}
+          hint={t('eventsApp.fields.projectHint')}
+          value={v.project_id}
+          site={v.site_id || undefined}
+          onChange={(project) => set('project_id', project)}
+          error={errors.project_id}
+        />
+      </div>
+      <Checkbox
+        label={t('eventsApp.fields.externalGuests')}
+        isSelected={v.external_guests_allowed}
+        onChange={(on) => set('external_guests_allowed', on)}
+      />
       <EventItemsPicker
         value={v.item_ids}
         onChange={(ids) => set('item_ids', ids)}
@@ -181,21 +133,24 @@ export function EventFormFields({ values: v, onChange, errors }: EventFormFields
 function VisibilityFields({ values: v, onChange }: Omit<EventFormFieldsProps, 'errors'>) {
   const { t } = useTranslation();
   return (
-    <fieldset className="checks">
-      <legend>{t('eventsApp.fields.visibility')}</legend>
-      {VISIBILITIES.map((vis) => (
-        <label key={vis}>
-          <input
-            type="radio"
-            name="visibility"
+    <div className="flex flex-col gap-4 rounded-xl p-4 ring-1 ring-secondary">
+      <RadioGroup
+        value={v.visibility}
+        onChange={(vis) => onChange({ ...v, visibility: vis as Visibility })}
+        className="gap-3"
+      >
+        <AriaLabel className="font-semibold text-primary text-sm">
+          {t('eventsApp.fields.visibility')}
+        </AriaLabel>
+        {VISIBILITIES.map((vis) => (
+          <RadioButton
+            key={vis}
             value={vis}
-            checked={v.visibility === vis}
-            onChange={() => onChange({ ...v, visibility: vis })}
-          />{' '}
-          {t(`eventsApp.visibility.${vis}`)}{' '}
-          <span className="muted hint">{t(`eventsApp.visibility.${vis}Hint`)}</span>
-        </label>
-      ))}
+            label={t(`eventsApp.visibility.${vis}`)}
+            hint={t(`eventsApp.visibility.${vis}Hint`)}
+          />
+        ))}
+      </RadioGroup>
       {v.visibility === 'private' && (
         <>
           <InviteesPicker
@@ -203,25 +158,19 @@ function VisibilityFields({ values: v, onChange }: Omit<EventFormFieldsProps, 'e
             onChange={(patch) => onChange({ ...v, ...patch })}
             projectId={ULID.test(v.project_id.trim()) ? v.project_id.trim() : undefined}
           />
-          <label>
-            <input
-              type="checkbox"
-              checked={v.invite_read_private_holders}
-              onChange={(e) => onChange({ ...v, invite_read_private_holders: e.target.checked })}
-            />{' '}
-            {t('eventsApp.fields.inviteHolders')}
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={v.show_as_busy}
-              onChange={(e) => onChange({ ...v, show_as_busy: e.target.checked })}
-            />{' '}
-            {t('eventsApp.fields.showAsBusy')}{' '}
-            <span className="muted hint">{t('eventsApp.fields.showAsBusyHint')}</span>
-          </label>
+          <Checkbox
+            label={t('eventsApp.fields.inviteHolders')}
+            isSelected={v.invite_read_private_holders}
+            onChange={(on) => onChange({ ...v, invite_read_private_holders: on })}
+          />
+          <Checkbox
+            label={t('eventsApp.fields.showAsBusy')}
+            hint={t('eventsApp.fields.showAsBusyHint')}
+            isSelected={v.show_as_busy}
+            onChange={(on) => onChange({ ...v, show_as_busy: on })}
+          />
         </>
       )}
-    </fieldset>
+    </div>
   );
 }

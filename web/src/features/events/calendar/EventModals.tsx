@@ -1,64 +1,58 @@
-import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { QueryState } from '../../../app/QueryState';
-import { RouteModal } from '../../../components/overlay/RouteModal';
-import { EventDetails } from '../EventDetails';
-import { EventForm } from '../EventFormPage';
-import { EMPTY_EVENT } from '../eventForm';
-import { useEvent } from '../queries';
+import { AppModal } from '../../../components/overlay/AppModal';
+import { useRouteOverlay } from '../../../components/overlay/useRouteOverlay';
+import { CalendarTokenSection } from '../CalendarTokenSection';
+import { EventDetailsModal } from '../EventDetailsModal';
+import { EventEditor } from '../EventEditor';
 
-function EventPreview({ id, at }: { id: string; at?: string }) {
-  const { t } = useTranslation();
-  const query = useEvent(id);
-  return (
-    <QueryState query={query} lines={6}>
-      {(event) => (
-        <div className="legacy-flow">
-          {event.busy ? <p>{t('eventsApp.busyNotice')}</p> : <EventDetails event={event} />}
-          <Link
-            to="/app/events/$eventId"
-            params={{ eventId: id }}
-            search={at ? { at } : {}}
-            className="font-semibold"
-          >
-            {t('ui.calendar.openEvent')}
-          </Link>
-        </div>
-      )}
-    </QueryState>
-  );
-}
+/** Modal names of the planning (`?modal=<name>`). */
+export const EVENT_MODALS = ['event', 'event-new', 'event-edit', 'calendar-feed'] as const;
+export type EventModalName = (typeof EVENT_MODALS)[number];
 
 /**
- * Event modals of the planning, driven by the URL: `?modal=event&id=…&at=…` (details) and
- * `?modal=event-new&start=…&end=…` (creation prefilled with the clicked slot). The events module
- * replaces the legacy form / details inside with the final modal content.
+ * Event modals of the planning, driven by the URL: `?modal=event&id=…&at=…` (details),
+ * `?modal=event-new&start=…&end=…` (creation prefilled with the clicked slot),
+ * `?modal=event-edit&id=…` (edition) and `?modal=calendar-feed` (personal ICS feed).
  */
 export function EventModals({ canCreate }: { canCreate: boolean }) {
   const { t } = useTranslation();
+  const details = useRouteOverlay('event', { keys: ['at'] });
+  const create = useRouteOverlay('event-new', { keys: ['start', 'end'] });
+  const edit = useRouteOverlay('event-edit');
+  const feed = useRouteOverlay('calendar-feed');
+  const showDetails = (id: string) =>
+    details.open({ id, at: undefined, start: undefined, end: undefined }, { replace: true });
+
+  const start = create.get('start') ?? '';
   return (
     <>
-      <RouteModal name="event" title={t('ui.calendar.eventTitle')} size="lg" keys={['at']}>
-        {({ id, get }) => (id ? <EventPreview id={id} at={get('at')} /> : null)}
-      </RouteModal>
-      {canCreate && (
-        <RouteModal
-          name="event-new"
-          title={t('eventsApp.createTitle')}
-          size="lg"
-          keys={['start', 'end']}
-          isDismissable={false}
-          bodyClassName="legacy-flow"
-        >
-          {({ get }) => {
-            const start = get('start') ?? '';
-            const end = get('end') ?? start;
-            return (
-              <EventForm initial={{ ...EMPTY_EVENT, start, end, all_day: start.length === 10 }} />
-            );
-          }}
-        </RouteModal>
+      {details.isOpen && details.id && (
+        <EventDetailsModal
+          key={details.id}
+          eventId={details.id}
+          at={details.get('at')}
+          onClose={details.close}
+          onEdit={() => edit.open({ id: details.id, at: undefined })}
+        />
       )}
+      {canCreate && create.isOpen && (
+        <EventEditor
+          initial={{ start, end: create.get('end') ?? start, all_day: start.length === 10 }}
+          onClose={create.close}
+          onSaved={(saved) => showDetails(saved.id)}
+        />
+      )}
+      {edit.isOpen && edit.id && (
+        <EventEditor key={edit.id} eventId={edit.id} onClose={edit.close} onSaved={edit.close} />
+      )}
+      <AppModal
+        isOpen={feed.isOpen}
+        onOpenChange={feed.onOpenChange}
+        title={t('calendarToken.title')}
+        size="md"
+      >
+        <CalendarTokenSection withHeading={false} />
+      </AppModal>
     </>
   );
 }

@@ -29,6 +29,21 @@ function Harness({ initial = '', onPick }: { initial?: string; onPick: (id: stri
 }
 
 describe('ProjectPicker', () => {
+  it('renders a visible label, a hint and an error', () => {
+    mockApi({});
+    renderApp(
+      <ProjectPicker
+        label="Projet lié"
+        hint="Facultatif"
+        error="invalid"
+        value=""
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('combobox', { name: 'Projet lié' })).toBeInTheDocument();
+    expect(screen.getByText('Valeur invalide.')).toBeInTheDocument();
+  });
+
   it('searches, navigates with the keyboard, picks and clears', async () => {
     const api = mockApi({
       'GET /v1/projects': page([
@@ -42,10 +57,11 @@ describe('ProjectPicker', () => {
     await userEvent.type(input, 'rob');
     expect(await screen.findByRole('option', { name: /Robe/ })).toBeInTheDocument();
     expect(api.find('GET /v1/projects')[0]?.query.get('site')).toBe('paris');
+    expect(api.find('GET /v1/projects')[0]?.query.get('q')).toBe('rob');
     expect(input).toHaveAttribute('aria-expanded', 'true');
-    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     expect(onPick).toHaveBeenLastCalledWith('B');
-    expect(input).toHaveValue('Robe');
+    await waitFor(() => expect(input).toHaveValue('Robe'));
 
     await userEvent.click(screen.getByRole('button', { name: 'Retirer le projet' }));
     expect(onPick).toHaveBeenLastCalledWith('');
@@ -54,8 +70,7 @@ describe('ProjectPicker', () => {
     await userEvent.type(input, 'ro');
     await userEvent.click(await screen.findByRole('option', { name: /Robot/ }));
     expect(onPick).toHaveBeenLastCalledWith('A');
-    await userEvent.type(input, 'x{Escape}');
-    expect(input).toHaveValue('Robot');
+    await waitFor(() => expect(input).toHaveValue('Robot'));
   });
 
   it('resolves an initial project, falls back to its ID and reports no result', async () => {
@@ -69,7 +84,8 @@ describe('ProjectPicker', () => {
     unmount();
     renderApp(<Harness initial="P8" onPick={vi.fn()} />);
     expect(screen.getByRole('combobox')).toHaveValue('P8');
+    await userEvent.clear(screen.getByRole('combobox'));
     await userEvent.type(screen.getByRole('combobox'), 'zz');
-    expect(await screen.findByText('Aucun projet trouvé.')).toBeInTheDocument();
+    expect(await screen.findByText('Aucun résultat')).toBeInTheDocument();
   });
 });

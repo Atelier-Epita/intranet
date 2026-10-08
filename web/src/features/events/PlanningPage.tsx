@@ -1,7 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { Button } from '@ui/base/buttons/button';
-import { Plus } from '@untitledui/icons';
+import { CalendarPlus01, Plus } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listOccurrences } from '../../api/events';
@@ -13,7 +12,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { Permissions } from '../../lib/permissions';
 import { useSites } from '../members/queries';
 import { EventCalendar } from './calendar/EventCalendar';
-import { EventModals } from './calendar/EventModals';
+import { type EventModalName, EventModals } from './calendar/EventModals';
 import type { IsoRange } from './calendar/sxEvents';
 import { PlanningFilters } from './PlanningFilters';
 import { eventKeys, type PlanningView } from './queries';
@@ -25,9 +24,9 @@ export interface PlanningSearch {
   site?: string;
   project?: string;
   mine?: boolean;
-  /** Event modal (`event`) or creation modal (`event-new`), see EventModals. */
-  modal?: 'event' | 'event-new';
-  /** Event id of the `event` modal. */
+  /** Open modal, see EventModals. */
+  modal?: EventModalName;
+  /** Event id of the `event` and `event-edit` modals. */
   id?: string;
   /** Occurrence start of a recurring event (`event` modal). */
   at?: string;
@@ -50,6 +49,7 @@ export function PlanningPage({ search, onSearch }: PlanningPageProps) {
   const canCreate = can(Permissions.eventsCreate);
   const eventModal = useRouteOverlay('event', { keys: ['at'] });
   const createModal = useRouteOverlay('event-new', { keys: ['start', 'end'] });
+  const feedModal = useRouteOverlay('calendar-feed');
   const [range, setRange] = useState<IsoRange | null>(null);
   const filters = { site: search.site, project: search.project, mine: search.mine };
   const query = useQuery({
@@ -69,13 +69,14 @@ export function PlanningPage({ search, onSearch }: PlanningPageProps) {
         description={canCreate ? t('ui.calendar.hint') : undefined}
         actions={
           <>
-            <Link
-              to="/app/profile"
-              hash="calendar"
-              className="font-semibold text-brand-secondary text-sm underline-offset-4 hover:underline"
+            <Button
+              color="secondary"
+              size="md"
+              iconLeading={CalendarPlus01}
+              onPress={() => feedModal.open()}
             >
               {t('eventsApp.myFeed')}
-            </Link>
+            </Button>
             {canCreate && (
               <Button iconLeading={Plus} size="md" onPress={() => createModal.open()}>
                 {t('eventsApp.create')}
@@ -84,9 +85,7 @@ export function PlanningPage({ search, onSearch }: PlanningPageProps) {
           </>
         }
       />
-      <div className="legacy-flow">
-        <PlanningFilters search={search} onChange={go} sites={sites.data} />
-      </div>
+      <PlanningFilters search={search} onChange={go} sites={sites.data} />
       {query.isError && (
         <div className="mb-4">
           <ProblemAlert error={query.error} onRetry={() => query.refetch()} />

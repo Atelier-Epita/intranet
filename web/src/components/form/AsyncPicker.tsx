@@ -7,7 +7,11 @@ import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { useErrorMessage } from './errors';
 
 export interface AsyncPickerProps<T> {
-  label: string;
+  /** Visible label; omit it only when `aria-label` names the picker. */
+  label?: string;
+  'aria-label'?: string;
+  /** Input id (lets an external `<label htmlFor>` point at the picker). */
+  id?: string;
   /** Selected id ('' when none). */
   value: string;
   onChange: (id: string, item?: T) => void;
@@ -35,6 +39,8 @@ export interface AsyncPickerProps<T> {
  */
 export function AsyncPicker<T>({
   label,
+  'aria-label': ariaLabel,
+  id,
   value,
   onChange,
   search,
@@ -83,6 +89,8 @@ export function AsyncPicker<T>({
   return (
     <ComboBox
       label={label}
+      aria-label={ariaLabel}
+      id={id}
       className={className}
       placeholder={placeholder}
       shortcut={false}

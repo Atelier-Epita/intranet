@@ -5,7 +5,7 @@ import { type RouteOverlay, type RouteOverlayOptions, useRouteOverlay } from './
 
 type Content = ReactNode | ((overlay: RouteOverlay) => ReactNode);
 
-interface RouteOverlayProps extends Pick<RouteOverlayOptions, 'keys'> {
+interface RouteOverlayProps extends Pick<RouteOverlayOptions, 'keys' | 'idKey'> {
   /** Overlay name in the URL (`?modal=<name>` / `?panel=<name>`). */
   name: string;
   /** Rendered only while open, so queries inside start when the overlay opens. */
@@ -25,8 +25,8 @@ export type RouteModalProps = RouteOverlayProps &
  * Modal whose open state lives in the URL: `?modal=<name>&id=<id>`. Open it with
  * `useRouteOverlay(name).open({ id })` or a `<Link search>`; Back and Escape close it.
  */
-export function RouteModal({ name, keys, children, footer, ...props }: RouteModalProps) {
-  const overlay = useRouteOverlay(name, { param: 'modal', keys });
+export function RouteModal({ name, keys, idKey, children, footer, ...props }: RouteModalProps) {
+  const overlay = useRouteOverlay(name, { param: 'modal', keys, idKey });
   return (
     <AppModal
       {...props}
@@ -45,8 +45,15 @@ export type RouteSlideoutProps = RouteOverlayProps &
   };
 
 /** Slide-out panel whose open state lives in the URL: `?panel=<name>&id=<id>`. */
-export function RouteSlideout({ name, keys, children, footer, ...props }: RouteSlideoutProps) {
-  const overlay = useRouteOverlay(name, { param: 'panel', keys });
+export function RouteSlideout({
+  name,
+  keys,
+  idKey,
+  children,
+  footer,
+  ...props
+}: RouteSlideoutProps) {
+  const overlay = useRouteOverlay(name, { param: 'panel', keys, idKey });
   return (
     <AppSlideout
       {...props}

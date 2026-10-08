@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { guard } from '../../../app/guard';
+import { EVENT_MODALS } from '../../../features/events/calendar/EventModals';
 import { PlanningPage, type PlanningSearch } from '../../../features/events/PlanningPage';
 import { VIEWS } from '../../../features/events/queries';
 import { isIsoDay } from '../../../lib/dates';
@@ -15,7 +16,7 @@ export const Route = createFileRoute('/app/events/')({
     site: str(search.site),
     project: str(search.project),
     mine: search.mine === true || search.mine === 'true' ? true : undefined,
-    modal: search.modal === 'event' || search.modal === 'event-new' ? search.modal : undefined,
+    modal: EVENT_MODALS.find((m) => m === search.modal),
     id: str(search.id),
     at: str(search.at),
     start: str(search.start),

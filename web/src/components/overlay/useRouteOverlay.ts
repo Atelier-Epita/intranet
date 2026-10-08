@@ -7,19 +7,27 @@ export type OverlayParam = 'modal' | 'panel';
 export interface RouteOverlayOptions {
   /** Search parameter naming the overlay (default `modal`). */
   param?: OverlayParam;
-  /** Extra search keys owned by the overlay, removed on close (`id` always is). */
+  /** Extra search keys owned by the overlay, removed on close (`idKey` always is). */
   keys?: readonly string[];
+  /**
+   * Search key holding the id (default `id`). Nested overlays use another key so closing them
+   * keeps the `id` of the overlay underneath (e.g. a form modal over a slide-out).
+   */
+  idKey?: string;
 }
 
 export interface RouteOverlay {
   /** True when `?<param>=<name>` is in the URL. */
   isOpen: boolean;
-  /** Value of the `id` search parameter, if any. */
+  /** Value of the id search parameter (`idKey`), if any. */
   id: string | undefined;
   /** Reads another search parameter as a string. */
   get: (key: string) => string | undefined;
-  /** Opens the overlay (pushes a history entry so Back closes it). */
-  open: (params?: Record<string, string | undefined>) => void;
+  /**
+   * Opens the overlay (pushes a history entry so Back closes it). `replace` swaps the current
+   * entry instead, e.g. to turn a creation modal into the details of the created resource.
+   */
+  open: (params?: Record<string, string | undefined>, options?: { replace?: boolean }) => void;
   /** Closes the overlay: goes back when opened in-app, otherwise removes the parameters. */
   close: () => void;
   /** Convenience for React Aria `onOpenChange`. */
@@ -46,6 +54,7 @@ function asString(value: unknown): string | undefined {
 export function useRouteOverlay(name: string, options: RouteOverlayOptions = {}): RouteOverlay {
   const param = options.param ?? 'modal';
   const keys = options.keys;
+  const idKey = options.idKey ?? 'id';
   const router = useRouter();
   const navigate = useNavigate();
   const location = useRouterState({ select: (s) => s.location });
@@ -61,9 +70,9 @@ export function useRouteOverlay(name: string, options: RouteOverlayOptions = {})
   );
 
   const open = useCallback(
-    (params: Record<string, string | undefined> = {}) => {
-      pushedAt.set(param, historyIndex(router.history.location.state) + 1);
-      void navigate({ href: hrefWith({ ...search, [param]: name, ...params }) });
+    (params: Record<string, string | undefined> = {}, { replace = false } = {}) => {
+      if (!replace) pushedAt.set(param, historyIndex(router.history.location.state) + 1);
+      void navigate({ href: hrefWith({ ...search, [param]: name, ...params }), replace });
     },
     [param, name, router, navigate, hrefWith, search],
   );
@@ -75,14 +84,14 @@ export function useRouteOverlay(name: string, options: RouteOverlayOptions = {})
       return;
     }
     const next = { ...search };
-    for (const key of [param, 'id', ...(keys ?? [])]) delete next[key];
+    for (const key of [param, idKey, ...(keys ?? [])]) delete next[key];
     void navigate({ href: hrefWith(next), replace: true });
-  }, [param, keys, router, navigate, hrefWith, search]);
+  }, [param, idKey, keys, router, navigate, hrefWith, search]);
 
   return useMemo(
     () => ({
       isOpen,
-      id: isOpen ? asString(search.id) : undefined,
+      id: isOpen ? asString(search[idKey]) : undefined,
       get: (key: string) => asString(search[key]),
       open,
       close,
@@ -90,6 +99,6 @@ export function useRouteOverlay(name: string, options: RouteOverlayOptions = {})
         if (!next && isOpen) close();
       },
     }),
-    [isOpen, search, open, close],
+    [isOpen, search, idKey, open, close],
   );
 }

@@ -1,11 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { BadgeWithButton } from '@ui/base/badges/badges';
 import { useTranslation } from 'react-i18next';
 import { listItems } from '../../api/inventory';
+import type { Item } from '../../api/inventoryTypes';
 import { useSession } from '../../app/SessionContext';
-import { NarrowSearch } from '../../components/NarrowSearch';
+import { AsyncPicker } from '../../components/form/AsyncPicker';
 import { Permissions } from '../../lib/permissions';
-import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { ItemName } from './labels';
 
 const MAX_ITEMS = 50;
@@ -22,63 +21,47 @@ export function EventItemsPicker({ value, onChange, site }: EventItemsPickerProp
   const { t } = useTranslation();
   const { can } = useSession();
   const readable = can(Permissions.inventoryRead);
-  const [search, setSearch] = useState('');
-  const q = useDebouncedValue(search.trim(), 300);
-  const results = useQuery({
-    queryKey: ['inventory', 'list', 'event-picker', q, site],
-    queryFn: ({ signal }) => listItems({ q, site, limit: 10 }, signal),
-    enabled: readable && q.length >= 2,
-  });
-  const found = q.length >= 2 ? (results.data?.items ?? []) : [];
   const full = value.length >= MAX_ITEMS;
 
   return (
-    <fieldset className="checks">
-      <legend>{t('eventsApp.fields.items')}</legend>
+    <fieldset className="flex min-w-0 flex-col gap-3">
+      <legend className="mb-2 font-medium text-secondary text-sm">
+        {t('eventsApp.fields.items')}
+      </legend>
       {readable && (
-        <NarrowSearch
-          value={search}
-          onChange={setSearch}
+        <AsyncPicker<Item>
+          // Remounted after each pick so the search field empties.
+          key={value.length}
           label={t('eventsApp.items.search')}
           placeholder={t('eventsApp.items.searchPlaceholder')}
-          count={q.length >= 2 ? found.length : undefined}
+          value=""
+          isDisabled={full}
+          onChange={(id) => onChange([...new Set([...value, id])])}
+          search={async (q, signal) =>
+            (await listItems({ q, site, limit: 10 }, signal)).items.filter(
+              (item) => !value.includes(item.id),
+            )
+          }
+          queryKey={['inventory', 'list', 'event-picker', site, value.join()]}
+          getId={(item) => item.id}
+          getLabel={(item) => item.name}
+          getDescription={(item) => item.short_code}
         />
       )}
-      {found.length > 0 && (
-        <ul className="list-plain" aria-label={t('eventsApp.items.results')}>
-          {found.map((item) => (
-            <li key={item.id}>
-              <span>
-                {item.name} <code className="muted">{item.short_code}</code>
-              </span>
-              <button
-                type="button"
-                className="button button-small"
-                disabled={full || value.includes(item.id)}
-                onClick={() => onChange([...value, item.id])}
-              >
-                {t('eventsApp.items.add')}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
       {value.length === 0 ? (
-        <p className="muted">{t('eventsApp.items.none')}</p>
+        <p className="text-sm text-tertiary">{t('eventsApp.items.none')}</p>
       ) : (
-        <ul className="list-plain" aria-label={t('eventsApp.items.selected')}>
+        <ul aria-label={t('eventsApp.items.selected')} className="flex flex-wrap gap-2">
           {value.map((id) => (
             <li key={id}>
-              <span>
-                <ItemName id={id} />
-              </span>
-              <button
-                type="button"
-                className="button button-small"
-                onClick={() => onChange(value.filter((x) => x !== id))}
+              <BadgeWithButton
+                color="gray"
+                size="md"
+                buttonLabel={t('eventsApp.items.remove')}
+                onButtonClick={() => onChange(value.filter((x) => x !== id))}
               >
-                {t('common.remove')}
-              </button>
+                <ItemName id={id} />
+              </BadgeWithButton>
             </li>
           ))}
         </ul>

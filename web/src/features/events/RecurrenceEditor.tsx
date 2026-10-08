@@ -1,9 +1,12 @@
+import { BadgeWithButton } from '@ui/base/badges/badges';
+import { Button } from '@ui/base/buttons/button';
+import { Checkbox } from '@ui/base/checkbox/checkbox';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Field } from '../../components/Field';
+import { DateField } from '../../components/form/DateField';
+import { SelectField, TextInput } from '../../components/form/fields';
 import { formatDate, formatDateTime } from '../../lib/dates';
 import { zonedToIso } from '../../lib/zonedTime';
-import styles from './Events.module.css';
 import {
   FREQS,
   type Freq,
@@ -29,193 +32,157 @@ const ENDS: readonly RecurrenceEnd[] = ['never', 'until', 'count'];
 
 /** Recurrence editor: frequency, interval, weekdays, end (date or count) and exceptions. */
 export function RecurrenceEditor(props: RecurrenceEditorProps) {
-  const { value: v, onChange, start, allDay, timeZone, errors = {} } = props;
+  const { value: v, onChange, errors = {} } = props;
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
+  const set = (patch: Partial<RecurrenceValues>) => onChange({ ...v, ...patch });
+  const repeats = v.freq !== 'none';
+  const simple = repeats && v.freq !== 'custom';
+
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-4 rounded-xl p-4 ring-1 ring-secondary">
+      <legend className="px-1 font-semibold text-primary text-sm">
+        {t('eventsApp.recurrence.title')}
+      </legend>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SelectField
+          label={t('eventsApp.recurrence.freq')}
+          value={v.freq}
+          onChange={(freq) => set({ freq: (freq || 'none') as Freq })}
+          options={FREQS.map((f) => ({ id: f, label: t(`eventsApp.recurrence.freqs.${f}`) }))}
+        />
+        {simple && (
+          <TextInput
+            label={t(`eventsApp.recurrence.interval.${v.freq as 'daily' | 'weekly' | 'monthly'}`)}
+            type="number"
+            inputMode="numeric"
+            value={v.interval}
+            onChange={(interval) => set({ interval })}
+            error={errors.interval}
+          />
+        )}
+      </div>
+      {v.freq === 'custom' && (
+        <TextInput
+          label={t('eventsApp.recurrence.custom')}
+          hint={t('eventsApp.recurrence.customHint')}
+          value={v.custom}
+          onChange={(custom) => set({ custom })}
+          error={errors.custom}
+        />
+      )}
+      {v.freq === 'weekly' && (
+        <fieldset className="min-w-0">
+          <legend className="mb-2 font-medium text-secondary text-sm">
+            {t('eventsApp.recurrence.weekdays')}
+          </legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {WEEKDAYS.map((d) => (
+              <Checkbox
+                key={d}
+                label={weekdayName(d, locale)}
+                isSelected={v.byDay.includes(d)}
+                onChange={(on) =>
+                  set({ byDay: on ? [...v.byDay, d] : v.byDay.filter((x) => x !== d) })
+                }
+              />
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {simple && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectField
+            label={t('eventsApp.recurrence.end')}
+            value={v.end}
+            onChange={(end) => set({ end: (end || 'never') as RecurrenceEnd })}
+            options={ENDS.map((e) => ({ id: e, label: t(`eventsApp.recurrence.ends.${e}`) }))}
+          />
+          {v.end === 'until' && (
+            <DateField
+              label={t('eventsApp.recurrence.until')}
+              value={v.until}
+              onChange={(until) => set({ until })}
+              error={errors.until}
+            />
+          )}
+          {v.end === 'count' && (
+            <TextInput
+              label={t('eventsApp.recurrence.count')}
+              type="number"
+              inputMode="numeric"
+              value={v.count}
+              onChange={(count) => set({ count })}
+              error={errors.count}
+            />
+          )}
+        </div>
+      )}
+      <p role="status" className="text-sm text-tertiary">
+        {recurrenceSummary(v, t, locale)}
+      </p>
+      {repeats && <Exceptions {...props} />}
+    </fieldset>
+  );
+}
+
+/** Excluded occurrences of the series. */
+function Exceptions({ value: v, onChange, start, allDay, timeZone }: RecurrenceEditorProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const [exception, setException] = useState('');
-  const set = (patch: Partial<RecurrenceValues>) => onChange({ ...v, ...patch });
   const time = allDay ? '' : start.slice(10);
 
   function addException() {
     const iso = zonedToIso(`${exception}${time}`, timeZone);
     if (!iso || v.exdates.some((d) => Date.parse(d) === Date.parse(iso))) return;
-    set({ exdates: [...v.exdates, iso].sort((a, b) => Date.parse(a) - Date.parse(b)) });
+    const exdates = [...v.exdates, iso].sort((a, b) => Date.parse(a) - Date.parse(b));
+    onChange({ ...v, exdates });
     setException('');
   }
 
-  const repeats = v.freq !== 'none';
   return (
-    <fieldset className={styles.recurrence}>
-      <legend>{t('eventsApp.recurrence.title')}</legend>
-      <Field name="freq" label={t('eventsApp.recurrence.freq')}>
-        {(a11y) => (
-          <select
-            {...a11y}
-            className="input"
-            value={v.freq}
-            onChange={(e) => set({ freq: e.target.value as Freq })}
-          >
-            {FREQS.map((f) => (
-              <option key={f} value={f}>
-                {t(`eventsApp.recurrence.freqs.${f}`)}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      {v.freq === 'custom' && (
-        <Field
-          name="custom"
-          label={t('eventsApp.recurrence.custom')}
-          hint={t('eventsApp.recurrence.customHint')}
-          error={errors.custom}
+    <div className="flex flex-col gap-3">
+      <h3 className="font-semibold text-primary text-sm">{t('eventsApp.recurrence.exceptions')}</h3>
+      {v.exdates.length === 0 ? (
+        <p className="text-sm text-tertiary">{t('eventsApp.recurrence.noExceptions')}</p>
+      ) : (
+        <ul className="flex flex-wrap gap-2">
+          {v.exdates.map((d) => {
+            const label = allDay ? formatDate(d, locale) : formatDateTime(d, locale, timeZone);
+            return (
+              <li key={d}>
+                <BadgeWithButton
+                  color="gray"
+                  size="md"
+                  buttonLabel={t('eventsApp.recurrence.removeException', { date: label })}
+                  onButtonClick={() =>
+                    onChange({ ...v, exdates: v.exdates.filter((x) => x !== d) })
+                  }
+                >
+                  {label}
+                </BadgeWithButton>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-end gap-3">
+        <DateField
+          label={t('eventsApp.recurrence.addException')}
+          className="min-w-0 flex-1 basis-48"
+          value={exception}
+          onChange={setException}
+        />
+        <Button
+          color="secondary"
+          size="md"
+          isDisabled={!exception || (!allDay && !time)}
+          onPress={addException}
         >
-          {(a11y) => (
-            <input
-              {...a11y}
-              className="input"
-              spellCheck={false}
-              value={v.custom}
-              onChange={(e) => set({ custom: e.target.value })}
-            />
-          )}
-        </Field>
-      )}
-      {repeats && v.freq !== 'custom' && (
-        <>
-          <Field
-            name="interval"
-            label={t(`eventsApp.recurrence.interval.${v.freq as 'daily' | 'weekly' | 'monthly'}`)}
-            error={errors.interval}
-          >
-            {(a11y) => (
-              <input
-                {...a11y}
-                type="number"
-                min={1}
-                max={365}
-                className="input"
-                value={v.interval}
-                onChange={(e) => set({ interval: e.target.value })}
-              />
-            )}
-          </Field>
-          {v.freq === 'weekly' && (
-            <fieldset className={styles.weekdays}>
-              <legend>{t('eventsApp.recurrence.weekdays')}</legend>
-              {WEEKDAYS.map((d) => (
-                <label key={d}>
-                  <input
-                    type="checkbox"
-                    checked={v.byDay.includes(d)}
-                    onChange={(e) =>
-                      set({
-                        byDay: e.target.checked ? [...v.byDay, d] : v.byDay.filter((x) => x !== d),
-                      })
-                    }
-                  />{' '}
-                  {weekdayName(d, locale)}
-                </label>
-              ))}
-            </fieldset>
-          )}
-          <Field name="end" label={t('eventsApp.recurrence.end')}>
-            {(a11y) => (
-              <select
-                {...a11y}
-                className="input"
-                value={v.end}
-                onChange={(e) => set({ end: e.target.value as RecurrenceEnd })}
-              >
-                {ENDS.map((end) => (
-                  <option key={end} value={end}>
-                    {t(`eventsApp.recurrence.ends.${end}`)}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          {v.end === 'until' && (
-            <Field name="until" label={t('eventsApp.recurrence.until')} error={errors.until}>
-              {(a11y) => (
-                <input
-                  {...a11y}
-                  type="date"
-                  className="input"
-                  value={v.until}
-                  onChange={(e) => set({ until: e.target.value })}
-                />
-              )}
-            </Field>
-          )}
-          {v.end === 'count' && (
-            <Field name="count" label={t('eventsApp.recurrence.count')} error={errors.count}>
-              {(a11y) => (
-                <input
-                  {...a11y}
-                  type="number"
-                  min={1}
-                  max={1000}
-                  className="input"
-                  value={v.count}
-                  onChange={(e) => set({ count: e.target.value })}
-                />
-              )}
-            </Field>
-          )}
-        </>
-      )}
-      <p role="status" className="muted">
-        {recurrenceSummary(v, t, locale)}
-      </p>
-      {repeats && (
-        <div>
-          <h3>{t('eventsApp.recurrence.exceptions')}</h3>
-          {v.exdates.length === 0 ? (
-            <p className="muted">{t('eventsApp.recurrence.noExceptions')}</p>
-          ) : (
-            <ul className={styles.exdates}>
-              {v.exdates.map((d) => {
-                const label = allDay ? formatDate(d, locale) : formatDateTime(d, locale, timeZone);
-                return (
-                  <li key={d}>
-                    <span>{label}</span>
-                    <button
-                      type="button"
-                      className="button button-small"
-                      aria-label={t('eventsApp.recurrence.removeException', { date: label })}
-                      onClick={() => set({ exdates: v.exdates.filter((x) => x !== d) })}
-                    >
-                      {t('common.remove')}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <div className="actions">
-            <Field name="exception" label={t('eventsApp.recurrence.addException')}>
-              {(a11y) => (
-                <input
-                  {...a11y}
-                  type="date"
-                  className="input"
-                  value={exception}
-                  onChange={(e) => setException(e.target.value)}
-                />
-              )}
-            </Field>
-            <button
-              type="button"
-              className="button"
-              disabled={!exception || (!allDay && !time)}
-              onClick={addException}
-            >
-              {t('eventsApp.recurrence.exclude')}
-            </button>
-          </div>
-        </div>
-      )}
-    </fieldset>
+          {t('eventsApp.recurrence.exclude')}
+        </Button>
+      </div>
+    </div>
   );
 }

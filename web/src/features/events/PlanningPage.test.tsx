@@ -1,9 +1,10 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, page } from '../../test/app';
 import { calEvent, occurrence } from '../../test/eventFixtures';
+import { chooseOption } from '../../test/fields';
 import { sites } from '../../test/fixtures';
 import { project } from '../../test/projectFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
@@ -28,7 +29,7 @@ const routes = {
     occurrence({ title: 'Atelier soudure', recurring: true }),
     occurrence({ id: 'busy', title: 'x', busy: true }),
   ]),
-  [`GET /v1/events/${ID}`]: calEvent(),
+  [`GET /v1/events/${ID}`]: calEvent({ created_by: 'kc-2' }),
 };
 
 function renderPlanning(search: PlanningSearch, permissions: string[], url = '/app/events') {
@@ -59,12 +60,11 @@ describe('PlanningPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Réservé' }));
     expect(currentSearch(router)).toBe('');
     await user.click(screen.getByRole('button', { name: 'Atelier soudure' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Événement' });
-    expect(
-      await screen.findByRole('link', { name: "Ouvrir la fiche de l'événement" }),
-    ).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Atelier soudure' });
+    expect(within(dialog).getByText('Salle A')).toBeInTheDocument();
     expect(currentSearch(router)).toContain('modal=event');
-    expect(dialog).toBeInTheDocument();
+    // Read-only users get no edit action.
+    expect(within(dialog).queryByRole('button', { name: 'Modifier' })).not.toBeInTheDocument();
     // No create rights: neither the button nor slot clicks create anything.
     expect(screen.queryByRole('button', { name: /Nouvel événement/ })).not.toBeInTheDocument();
   });
@@ -96,8 +96,27 @@ describe('PlanningPage', () => {
     await waitFor(() =>
       expect(api.find('GET /v1/events/occurrences')[0]?.query.get('mine')).toBe('true'),
     );
-    await user.click(screen.getByLabelText('Mes événements'));
+    await user.click(screen.getByRole('switch', { name: 'Mes événements' }));
     expect(onSearch).toHaveBeenLastCalledWith(expect.objectContaining({ mine: undefined }));
+    await user.click(screen.getByRole('button', { name: 'Réinitialiser les filtres' }));
+    expect(onSearch).toHaveBeenLastCalledWith(
+      expect.objectContaining({ mine: undefined, site: undefined, project: undefined }),
+    );
+  });
+
+  it('filters by site and opens the personal feed modal', async () => {
+    const user = userEvent.setup();
+    mockApi({
+      ...routes,
+      'GET /v1/events/me/calendar-token': { created_at: '2026-10-01T10:00:00Z' },
+    });
+    const { onSearch, router } = renderPlanning({}, [Permissions.eventsRead]);
+    await chooseOption(user, 'Site', 'Paris');
+    expect(onSearch).toHaveBeenLastCalledWith(expect.objectContaining({ site: 'paris' }));
+    await user.click(screen.getByRole('button', { name: 'Mon agenda (ICS)' }));
+    expect(await screen.findByRole('dialog', { name: 'Mon agenda personnel' })).toBeInTheDocument();
+    expect(await screen.findByText(/Flux actif depuis/)).toBeInTheDocument();
+    expect(currentSearch(router)).toBe('?modal=calendar-feed');
   });
 
   it('computes helpers', () => {

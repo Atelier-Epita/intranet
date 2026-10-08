@@ -1,46 +1,56 @@
 import { useQuery } from '@tanstack/react-query';
-import { type KeyboardEvent, useId, useState } from 'react';
+import { ButtonUtility } from '@ui/base/buttons/button-utility';
+import { cx } from '@ui/utils/cx';
+import { XClose } from '@untitledui/icons';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getProject, listProjects } from '../../api/projects';
 import type { Project } from '../../api/projectTypes';
-import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { AsyncPicker } from '../../components/form/AsyncPicker';
 import { projectKeys } from './queries';
 
 export interface ProjectPickerProps {
   /** Selected project ID ('' when none). */
   value: string;
   onChange: (id: string, project?: Project) => void;
-  /** Input id, so that an external `<label htmlFor>` names the picker. */
+  /** Visible label. Without it the picker is named "Projet" (legacy external `<label>`). */
+  label?: string;
+  hint?: ReactNode;
+  /** Validation code shown under the picker. */
+  error?: string;
+  isRequired?: boolean;
+  /** Input id, so that an external `<label htmlFor>` points at the picker. */
   id?: string;
+  /** Kept for compatibility with the legacy `Field` wrapper (unused). */
   name?: string;
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;
   /** Restricts the search to a site. */
   site?: string;
   disabled?: boolean;
+  className?: string;
 }
 
 /**
- * Project combobox: type at least two characters to search projects by name or tag, pick one
- * with the mouse or the keyboard (arrows, Enter, Escape). The selected project's name is shown,
- * falling back to its ID when it cannot be read.
+ * Project search-as-you-type picker (AsyncPicker): type at least two characters to search
+ * projects by name or tag. The selected project's name is shown, falling back to its ID when it
+ * cannot be read; a clear button removes the selection.
  */
-export function ProjectPicker({ value, onChange, site, disabled, ...input }: ProjectPickerProps) {
+export function ProjectPicker({
+  value,
+  onChange,
+  label,
+  hint,
+  error,
+  isRequired,
+  id,
+  site,
+  disabled,
+  className,
+  'aria-invalid': ariaInvalid,
+}: ProjectPickerProps) {
   const { t } = useTranslation();
-  const generated = useId();
-  const inputId = input.id ?? generated;
-  const listId = `${inputId}-list`;
-  const [text, setText] = useState('');
-  const [editing, setEditing] = useState(false);
-  const [active, setActive] = useState(0);
   const [picked, setPicked] = useState<Pick<Project, 'id' | 'name'> | null>(null);
-  const q = useDebouncedValue(text.trim(), 250);
-  const searching = editing && q.length >= 2;
-  const results = useQuery({
-    queryKey: [...projectKeys.lists(), 'picker', q, site],
-    queryFn: ({ signal }) => listProjects({ q, site, limit: 10 }, signal),
-    enabled: searching,
-  });
   const known = picked?.id === value ? picked : null;
   const resolved = useQuery({
     queryKey: projectKeys.detail(value),
@@ -49,100 +59,45 @@ export function ProjectPicker({ value, onChange, site, disabled, ...input }: Pro
     retry: false,
     staleTime: 5 * 60_000,
   });
-  const selectedName = known?.name ?? resolved.data?.name ?? value;
-  const options = searching ? (results.data?.items ?? []) : [];
-  const open = editing && options.length > 0;
-
-  function choose(p: Project) {
-    setPicked({ id: p.id, name: p.name });
-    setEditing(false);
-    setText('');
-    onChange(p.id, p);
-  }
-
-  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Escape') {
-      setEditing(false);
-      setText('');
-      return;
-    }
-    if (!open) return;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      const delta = e.key === 'ArrowDown' ? 1 : -1;
-      setActive((a) => (a + delta + options.length) % options.length);
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      const option = options[active];
-      if (option) choose(option);
-    }
-  }
+  const selectedLabel = value ? (known?.name ?? resolved.data?.name ?? value) : undefined;
 
   return (
-    <div className="project-picker">
-      <div className="actions">
-        <input
-          {...input}
-          id={inputId}
-          className="input"
-          type="text"
-          role="combobox"
-          autoComplete="off"
-          aria-autocomplete="list"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-activedescendant={open ? `${listId}-${active}` : undefined}
-          placeholder={t('projects.picker.placeholder')}
-          disabled={disabled}
-          value={editing ? text : value ? selectedName : ''}
-          onFocus={() => {
-            setEditing(true);
-            setText('');
-            setActive(0);
+    <div className={cx('flex min-w-0 items-end gap-1', className)}>
+      <AsyncPicker<Project>
+        id={id}
+        className="min-w-0 flex-1"
+        label={label}
+        aria-label={label ? undefined : t('projects.picker.label')}
+        hint={hint}
+        error={error ?? (ariaInvalid ? 'invalid' : undefined)}
+        isRequired={isRequired}
+        isDisabled={disabled}
+        placeholder={t('projects.picker.placeholder')}
+        value={value}
+        selectedLabel={selectedLabel}
+        onChange={(next, project) => {
+          if (project) setPicked({ id: project.id, name: project.name });
+          onChange(next, project);
+        }}
+        search={async (q, signal) => (await listProjects({ q, site, limit: 10 }, signal)).items}
+        queryKey={[...projectKeys.lists(), 'picker', site]}
+        getId={(p) => p.id}
+        getLabel={(p) => p.name}
+        getDescription={(p) => p.site_id}
+      />
+      {value && !disabled && (
+        <ButtonUtility
+          className={cx('mb-1.5', (hint || error) && 'mb-8')}
+          color="tertiary"
+          size="xs"
+          icon={XClose}
+          tooltip={t('projects.picker.clear')}
+          aria-label={t('projects.picker.clear')}
+          onPress={() => {
+            setPicked(null);
+            onChange('');
           }}
-          onBlur={() => setEditing(false)}
-          onChange={(e) => {
-            setText(e.target.value);
-            setActive(0);
-          }}
-          onKeyDown={onKeyDown}
         />
-        {value && !disabled && (
-          <button
-            type="button"
-            className="button button-small"
-            aria-label={t('projects.picker.clear')}
-            onClick={() => {
-              setPicked(null);
-              onChange('');
-            }}
-          >
-            ×
-          </button>
-        )}
-      </div>
-      <div id={listId} role="listbox" className="list-plain" hidden={!open}>
-        {options.map((p, i) => (
-          <div
-            key={p.id}
-            id={`${listId}-${i}`}
-            role="option"
-            tabIndex={-1}
-            aria-selected={i === active}
-            className={i === active ? 'badge-accent' : undefined}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              choose(p);
-            }}
-          >
-            {p.name} <span className="muted hint">{p.site_id}</span>
-          </div>
-        ))}
-      </div>
-      {searching && results.isSuccess && options.length === 0 && (
-        <p className="muted hint" role="status">
-          {t('projects.picker.none')}
-        </p>
       )}
     </div>
   );

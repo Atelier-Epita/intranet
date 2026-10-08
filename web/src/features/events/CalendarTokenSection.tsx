@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button } from '@ui/base/buttons/button';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
@@ -6,16 +7,23 @@ import { getCalendarToken, issueCalendarToken, revokeCalendarToken } from '../..
 import type { IssuedCalendarToken } from '../../api/eventTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { CalendarSubscribe } from '../../components/CalendarSubscribe';
-import { ConfirmAction } from '../../components/ConfirmAction';
+import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { SecretReveal } from '../../components/SecretReveal';
 import { Skeleton } from '../../components/Skeleton';
-import { Spoiler } from '../../components/Spoiler';
+import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { eventKeys } from './queries';
 
+export interface CalendarTokenSectionProps {
+  /** Renders the section title (profile page); the planning modal has its own title. */
+  withHeading?: boolean;
+}
+
 /** Personal tokenised ICS feed: issue, rotate (URL shown once) and revoke. */
-export function CalendarTokenSection() {
+export function CalendarTokenSection({ withHeading = true }: CalendarTokenSectionProps) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
+  const confirm = useConfirm();
   const [issued, setIssued] = useState<IssuedCalendarToken>();
   const query = useQuery({
     queryKey: eventKeys.token(),
@@ -40,60 +48,76 @@ export function CalendarTokenSection() {
     onSuccess: () => {
       setIssued(undefined);
       client.setQueryData(eventKeys.token(), null);
+      toast.success(t('calendarToken.revoked'));
     },
   });
 
+  async function rotate() {
+    if (
+      await confirm({
+        title: t('calendarToken.rotate'),
+        description: t('calendarToken.rotateConfirm'),
+      })
+    )
+      issue.mutate();
+  }
+
+  async function revokeFeed() {
+    const ok = await confirm({
+      title: t('calendarToken.revoke'),
+      description: t('calendarToken.revokeConfirm'),
+      destructive: true,
+    });
+    if (ok) revoke.mutate();
+  }
+
   const info = query.data;
   return (
-    <section className="section" aria-labelledby="calendar">
-      <h2 id="calendar" tabIndex={-1}>
-        {t('calendarToken.title')}
-      </h2>
-      <p className="muted">{t('calendarToken.lead')}</p>
+    <section
+      className="flex flex-col gap-4"
+      aria-labelledby={withHeading ? 'calendar' : undefined}
+      data-ui
+    >
+      {withHeading && (
+        <h2 id="calendar" tabIndex={-1} className="font-semibold text-lg text-primary">
+          {t('calendarToken.title')}
+        </h2>
+      )}
+      <p className="text-sm text-tertiary">{t('calendarToken.lead')}</p>
       {query.isPending && <Skeleton lines={2} />}
       {query.isError && <ProblemAlert error={query.error} onRetry={() => query.refetch()} />}
       {query.isSuccess && (
         <>
-          <p role="status">
+          <p role="status" className="font-medium text-primary text-sm">
             {info
               ? t('calendarToken.active', { date: formatDateTime(info.created_at, i18n.language) })
               : t('calendarToken.none')}
           </p>
           {issued && (
-            <div className="secret">
-              <p className="warning" role="note">
-                {t('calendarToken.once')}
-              </p>
-              <Spoiler label={t('calendarToken.url')}>
-                <code>{issued.url}</code>
-              </Spoiler>
+            <div className="flex flex-col gap-3 rounded-xl p-4 ring-1 ring-secondary">
+              <SecretReveal label={t('calendarToken.url')} value={issued.url} />
               <CalendarSubscribe url={issued.url} hideUrl />
             </div>
           )}
-          <div className="actions">
+          <div className="flex flex-wrap gap-3">
             {info ? (
               <>
-                <ConfirmAction
-                  label={t('calendarToken.rotate')}
-                  message={t('calendarToken.rotateConfirm')}
-                  onConfirm={() => issue.mutateAsync()}
-                />
-                <ConfirmAction
-                  danger
-                  label={t('calendarToken.revoke')}
-                  message={t('calendarToken.revokeConfirm')}
-                  onConfirm={() => revoke.mutateAsync()}
-                />
+                <Button color="secondary" size="md" isLoading={issue.isPending} onPress={rotate}>
+                  {t('calendarToken.rotate')}
+                </Button>
+                <Button
+                  color="secondary-destructive"
+                  size="md"
+                  isLoading={revoke.isPending}
+                  onPress={revokeFeed}
+                >
+                  {t('calendarToken.revoke')}
+                </Button>
               </>
             ) : (
-              <button
-                type="button"
-                className="button button-primary"
-                disabled={issue.isPending}
-                onClick={() => issue.mutate()}
-              >
+              <Button size="md" isLoading={issue.isPending} onPress={() => issue.mutate()}>
                 {t('calendarToken.create')}
-              </button>
+              </Button>
             )}
           </div>
           {issue.isError && <ProblemAlert error={issue.error} />}
