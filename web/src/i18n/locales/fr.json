@@ -805,7 +805,9 @@
     "open": "Ouvrir l'original",
     "removeOne": "Retirer {{label}}",
     "uploading": "Envoi de la photo…",
-    "unavailable": "Photo indisponible."
+    "unavailable": "Photo indisponible.",
+    "drop": "Vous pouvez aussi glisser-déposer des photos ici.",
+    "dropZone": "Zone de dépôt de photos"
   },
   "calendar": {
     "feedUrl": "Adresse du flux ICS",

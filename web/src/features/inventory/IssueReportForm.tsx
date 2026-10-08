@@ -5,7 +5,6 @@ import { uploadFile } from '../../api/files';
 import { reportIssue, updateIssue } from '../../api/inventoryOps';
 import type { Issue, Item } from '../../api/inventoryTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
-import styles from '../../components/Camera.module.css';
 import { CameraCapture } from '../../components/CameraCapture';
 import { useObjectUrl } from '../../lib/useObjectUrl';
 import { inventoryKeys, itemParents } from './queries';
@@ -128,7 +127,7 @@ function PendingPhoto(props: { photo: File; alt: string; onRemove: () => void })
   const url = useObjectUrl(props.photo);
   return (
     <li>
-      {url && <img className={styles.thumb} src={url} alt={props.alt} />}
+      {url && <img className="block aspect-square w-28 rounded-lg object-cover" src={url} alt={props.alt} />}
       <button type="button" className="button button-small" onClick={props.onRemove}>
         {t('photos.removeOne', { label: props.alt })}
       </button>

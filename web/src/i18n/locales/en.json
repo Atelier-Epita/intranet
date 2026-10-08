@@ -796,7 +796,9 @@
     "open": "Open the original",
     "removeOne": "Remove {{label}}",
     "uploading": "Uploading the photo…",
-    "unavailable": "Photo unavailable."
+    "unavailable": "Photo unavailable.",
+    "drop": "You can also drag and drop photos here.",
+    "dropZone": "Photo drop zone"
   },
   "calendar": {
     "feedUrl": "ICS feed address",
