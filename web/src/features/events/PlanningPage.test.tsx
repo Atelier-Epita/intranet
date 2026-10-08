@@ -90,7 +90,7 @@ describe('PlanningPage', () => {
     expect(onSearch).toHaveBeenLastCalledWith(expect.objectContaining({ mine: undefined }));
     const picker = screen.getByLabelText('Projet');
     await userEvent.type(picker, 'rob');
-    await screen.findByRole('option', { name: /Robot/ }, { timeout: 4000 });
+    await screen.findByRole('option', { name: /Robot/ });
     await userEvent.keyboard('{ArrowDown}{ArrowUp}{Enter}');
     expect(onSearch).toHaveBeenLastCalledWith(expect.objectContaining({ project: 'P1' }));
     await waitFor(() => expect(api.find('GET /v1/events/occurrences').length).toBeGreaterThan(0));
