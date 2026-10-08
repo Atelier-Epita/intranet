@@ -1,0 +1,20 @@
+{
+  "title": "Mon profil",
+  "export": {
+    "title": "Mes données",
+    "lead": "Téléchargez toutes les données vous concernant (RGPD) au format JSON.",
+    "button": "Télécharger mes données"
+  },
+  "logins": {
+    "title": "Historique de connexion",
+    "empty": "Aucune connexion enregistrée.",
+    "time": "Date",
+    "outcome": "Résultat",
+    "ip": "Adresse IP",
+    "device": "Navigateur",
+    "outcomes": {
+      "success": "Réussie",
+      "failure": "Échouée"
+    }
+  }
+}

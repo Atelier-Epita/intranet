@@ -52,7 +52,7 @@ describe('ProfilePage', () => {
     const api = mockApi({ ...base, 'PATCH /v1/members/kc-1': member({ id: 'kc-1' }) });
     renderApp(<ProfilePage />);
     await user.click(await screen.findByRole('button', { name: 'Modifier' }));
-    const pronouns = screen.getByLabelText('Pronoms');
+    const pronouns = await screen.findByRole('textbox', { name: 'Pronoms' });
     await user.clear(pronouns);
     await user.type(pronouns, 'iel');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));

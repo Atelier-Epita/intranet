@@ -1,0 +1,212 @@
+{
+  "title": "Members",
+  "searchLabel": "Search members",
+  "searchPlaceholder": "Name or e-mail address…",
+  "empty": "No member matches these criteria.",
+  "create": "New member",
+  "creating": "Creating…",
+  "createTitle": "New member",
+  "createLead": "A Google Workspace account and a login account are created for every member.",
+  "created": "Member created. Workspace address: {{email}}",
+  "openProfile": "Open the profile",
+  "initialPassword": "Initial Workspace password",
+  "export": "Export (CSV)",
+  "exporting": "Exporting…",
+  "departed": "Leaving",
+  "changeStatus": "Change status",
+  "fields": {
+    "name": "Name",
+    "first_name": "First name",
+    "last_name": "Last name",
+    "display_name": "Display name",
+    "pronouns": "Pronouns",
+    "locale": "Language",
+    "personal_email": "Personal e-mail",
+    "phone": "Phone",
+    "birth_date": "Birth date",
+    "workspaceEmail": "Workspace address",
+    "status": "Status",
+    "pole": "Pole",
+    "poles": "Poles",
+    "site": "Site",
+    "sites": "Sites"
+  },
+  "poles": {
+    "tech": "Tech",
+    "bike": "Bike",
+    "textile": "Textile",
+    "mechanics": "Mechanics",
+    "printing_3d": "3D printing",
+    "communication": "Communication"
+  },
+  "filters": {
+    "all": "All",
+    "default": "Default",
+    "includeDeleted": "Include departures"
+  },
+  "bulk": {
+    "label": "Bulk actions",
+    "selected_one": "{{count}} member selected",
+    "selected_other": "{{count}} members selected",
+    "action": "Action",
+    "choose": "Choose…",
+    "apply": "Apply",
+    "deleteWarning": "Accounts will be suspended and data erased after 15 days unless restored.",
+    "done": "Done: {{ok}} member(s) updated.",
+    "actions": {
+      "status": "Change status",
+      "poles": "Set poles",
+      "sites": "Set sites",
+      "delete": "Start departure",
+      "restore": "Restore"
+    },
+    "restoreConfirm_one": "Restore {{count}} member?",
+    "restoreConfirm_other": "Restore {{count}} members?",
+    "failures_one": "{{count}} member could not be updated:",
+    "failures_other": "{{count}} members could not be updated:"
+  },
+  "import": {
+    "open": "Import (CSV)",
+    "title": "CSV import",
+    "formatLabel": "Expected file format",
+    "formatIntro": "UTF-8 CSV file (1 MiB and 500 rows at most), “,” or “;” separator, with a header row. Columns may be in any order.",
+    "formatOutro": "The whole file is checked first: if anything is wrong, nothing is created.",
+    "column": "Column",
+    "required": "Required",
+    "format": "Format",
+    "yes": "Yes",
+    "no": "No",
+    "columns": {
+      "first_name": "Text, 64 characters at most",
+      "last_name": "Text, 64 characters at most",
+      "personal_email": "E-mail address",
+      "phone": "Digits, spaces and + . - ( ), 6 to 24 characters",
+      "poles": "List separated by | among tech, velo, textile, mecanique, impression_3d, communication",
+      "site": "Site identifier (lowercase, digits, - and _)",
+      "status": "Key of an existing status (actif by default)"
+    },
+    "file": "CSV file",
+    "tooLarge": "The file exceeds 1 MiB.",
+    "validate": "Check the file",
+    "run_one": "Import {{count}} member",
+    "run_other": "Import {{count}} members",
+    "invalid_one": "{{count}} error: no member was created.",
+    "invalid_other": "{{count}} errors: no member was created.",
+    "lineError": "Line {{line}}, column {{column}}:",
+    "dryRunOk_one": "Valid file: {{count}} member ready to import.",
+    "dryRunOk_other": "Valid file: {{count}} members ready to import.",
+    "done_one": "{{count}} member imported.",
+    "done_other": "{{count}} members imported.",
+    "lineFailed": "Line {{line}}: failed ({{error}}).",
+    "lead": "Create several members from a CSV file checked beforehand.",
+    "steps": "Import steps",
+    "stepNames": {
+      "file": "File",
+      "check": "Check",
+      "import": "Import"
+    },
+    "fileHint": "CSV, 1 MiB and 500 lines at most."
+  },
+  "provisioning": {
+    "pending": "Accounts are being created. Retry in a moment if it does not complete.",
+    "failed": "Account creation failed ({{step}}). Completed steps will not be repeated.",
+    "retry": "Retry the creation",
+    "errors": {
+      "workspace_failed": "Google Workspace account",
+      "keycloak_failed": "login account",
+      "keycloak_link_failed": "login account link",
+      "store_failed": "member record"
+    },
+    "title": "Account creation"
+  },
+  "tabs": {
+    "label": "Profile sections",
+    "profile": "Profile",
+    "history": "History",
+    "mandates": "Mandates",
+    "trainings": "Trainings",
+    "memberships": "Memberships"
+  },
+  "private": {
+    "title": "Private information"
+  },
+  "edit": {
+    "title": "Edit the profile",
+    "open": "Edit",
+    "privateHint": "Show the private information first to edit it."
+  },
+  "history": {
+    "empty": "No event.",
+    "kinds": {
+      "member_created": "Member created",
+      "profile_updated": "Profile updated",
+      "status_changed": "Status changed",
+      "member_deleted": "Departure started",
+      "member_restored": "Member restored",
+      "member_erased": "Member erased",
+      "membership_term": "Membership",
+      "mandate": "Mandate",
+      "training_validated": "Training validated",
+      "training_revoked": "Training revoked",
+      "role_assigned": "Role assigned",
+      "role_unassigned": "Role removed"
+    }
+  },
+  "mandates": {
+    "empty": "No mandate.",
+    "add": "Add a mandate",
+    "position": "Position",
+    "starts_on": "Start",
+    "ends_on": "End",
+    "since": "since {{from}}",
+    "deleteConfirm": "Delete the “{{position}}” mandate?",
+    "added": "Mandate added.",
+    "deleted": "Mandate deleted.",
+    "deleteTitle": "Delete the mandate"
+  },
+  "terms": {
+    "empty": "No membership.",
+    "year": "Year",
+    "period": "Period",
+    "source": "Origin",
+    "range": "from {{from}} to {{to}}",
+    "sources": {
+      "join": "Joined",
+      "renewal": "Renewal"
+    }
+  },
+  "trainings": {
+    "indicative": "Trainings are indicative only: no machine is locked, everyone remains responsible for their own safety.",
+    "empty": "No validated training.",
+    "active": "Valid",
+    "inactive": "Expired or revoked",
+    "validatedOn": "validated on {{date}}",
+    "expiresOn": "expires on {{date}}",
+    "revoke": "Revoke",
+    "revokeConfirm": "Revoke the “{{name}}” training?",
+    "validate": "Validate a training",
+    "type": "Training",
+    "date": "Validation date",
+    "dateHint": "Today when empty; cannot be in the future.",
+    "state": "State",
+    "expires": "Expiry",
+    "validated": "Training validated.",
+    "revoked": "Training revoked."
+  },
+  "departure": {
+    "title": "Departure",
+    "start": "Start departure",
+    "startMessage": "The Workspace account will be suspended and login disabled. Data will be erased in 15 days unless restored.",
+    "restore": "Cancel departure",
+    "force": "Erase now",
+    "forceMessage": "Immediate and permanent erasure: personal data and the login account are deleted. This cannot be undone.",
+    "scheduled": "Leaving: erasure scheduled on {{date}}.",
+    "started": "Departure started.",
+    "restored": "Departure cancelled.",
+    "erased": "Member erased."
+  },
+  "detailTitle": "Member record",
+  "passwordDone": "I have noted the password",
+  "statusChanged": "Status changed.",
+  "applyStatus": "Apply"
+}

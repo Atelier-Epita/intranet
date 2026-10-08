@@ -11,7 +11,7 @@ import { formatDate } from '../../lib/dates';
 import { saveDownload } from '../../lib/download';
 import { Permissions } from '../../lib/permissions';
 import { CalendarTokenSection } from '../events/CalendarTokenSection';
-import { EditForm } from '../members/ProfileTab';
+import { MemberEditForm } from '../members/MemberEditModal';
 import { memberKeys } from '../members/queries';
 import { NotificationSettings } from '../notifications/NotificationSettings';
 import { ApiKeysSection } from './ApiKeysSection';
@@ -43,11 +43,16 @@ export function ProfilePage() {
 function MyProfile({ member }: { member: Member }) {
   const { t, i18n } = useTranslation();
   const [editing, setEditing] = useState(false);
-  if (editing) {
-    return <EditForm member={member} privateLoaded mode="self" onDone={() => setEditing(false)} />;
-  }
   return (
     <div>
+      {editing && (
+        <MemberEditForm
+          member={member}
+          privateLoaded
+          mode="self"
+          onClose={() => setEditing(false)}
+        />
+      )}
       <dl className="dl">
         <dt>{t('members.fields.name')}</dt>
         <dd>
