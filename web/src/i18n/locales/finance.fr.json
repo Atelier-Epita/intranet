@@ -279,6 +279,10 @@
       "medium": "Confiance moyenne ({{score}})",
       "low": "Confiance faible ({{score}})"
     },
+    "reasons": {
+      "amount": "montant",
+      "number": "numéro"
+    },
     "confirm": "Confirmer",
     "ignore": "Ignorer",
     "searchDocument": "Rechercher un document",

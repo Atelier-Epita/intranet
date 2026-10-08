@@ -97,7 +97,7 @@ export function convertQuote(id: string): Promise<{ quote: Quote; invoice: Invoi
 }
 
 export function quotePdf(id: string): Promise<Download> {
-  return download(`${BASE}/quotes/${enc(id)}/pdf`, `devis-${id}.pdf`, { cache: 'no-store' });
+  return download(`${BASE}/quotes/${enc(id)}/pdf`, `quote-${id}.pdf`, { cache: 'no-store' });
 }
 
 // Invoices and credit notes.
@@ -141,11 +141,11 @@ export function createCreditNote(
 }
 
 export function invoicePdf(id: string): Promise<Download> {
-  return download(`${BASE}/invoices/${enc(id)}/pdf`, `facture-${id}.pdf`, { cache: 'no-store' });
+  return download(`${BASE}/invoices/${enc(id)}/pdf`, `invoice-${id}.pdf`, { cache: 'no-store' });
 }
 
 export function invoiceFacturX(id: string): Promise<Download> {
-  return download(`${BASE}/invoices/${enc(id)}/facturx.xml`, `facture-${id}.xml`, {
+  return download(`${BASE}/invoices/${enc(id)}/facturx.xml`, `invoice-${id}.xml`, {
     cache: 'no-store',
   });
 }

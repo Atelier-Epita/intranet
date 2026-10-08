@@ -123,7 +123,7 @@ export function matchTx(o: Partial<MatchTransaction> = {}): MatchTransaction {
         reference: 'F-PARIS-2026-0001',
         amount_cents: 12000,
         score: 100,
-        reason: 'montant+numero',
+        reason: 'amount+number',
       },
     ],
     ...o,

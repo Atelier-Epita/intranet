@@ -87,7 +87,7 @@ describe('members api', () => {
     expect(m.calls[0]?.query.get('pole')).toBe('tech');
     expect(m.calls[0]?.query.has('include_deleted')).toBe(false);
     const mine = await api.exportMyData();
-    expect(mine.filename).toBe('mes-donnees.json');
+    expect(mine.filename).toBe('my-data.json');
   });
 
   it('imports CSV as multipart and resolves validation reports', async () => {

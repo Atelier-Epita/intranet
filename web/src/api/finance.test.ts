@@ -65,7 +65,7 @@ describe('finance API', () => {
     await fin.archiveInvoice('I1');
     await fin.createCreditNote('I1', { reason: 'erreur' });
     await fin.invoicePdf('I1');
-    expect((await fin.invoiceFacturX('I1')).filename).toBe('facture-I1.xml');
+    expect((await fin.invoiceFacturX('I1')).filename).toBe('invoice-I1.xml');
     expect(fin.financeArn('paris', 'expense', 'E1')).toBe('atl:finance:paris:expense/E1');
   });
 

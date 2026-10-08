@@ -279,6 +279,10 @@
       "medium": "Medium confidence ({{score}})",
       "low": "Low confidence ({{score}})"
     },
+    "reasons": {
+      "amount": "amount",
+      "number": "reference number"
+    },
     "confirm": "Confirm",
     "ignore": "Ignore",
     "searchDocument": "Search a document",

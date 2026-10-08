@@ -139,6 +139,7 @@ describe('PaymentsPage', () => {
     });
     await user.click(await screen.findByRole('tab', { name: 'Rapprochement bancaire' }));
     expect(await screen.findByText('Confiance élevée (100)')).toBeInTheDocument();
+    expect(screen.getByText('montant + numéro')).toBeInTheDocument();
     expect(api.find('GET /v1/finance/bank-transactions')[0]?.query.get('status')).toBe('suggested');
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
     await waitFor(() =>

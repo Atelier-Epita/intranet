@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { confirmMatch, ignoreMatch, listMatchTransactions } from '../../api/financeOps';
@@ -15,6 +16,16 @@ import { formatDate } from '../../lib/dates';
 import { useCursorPagination } from '../../lib/useCursorPagination';
 import { Money, SensitiveHint, StatusBadge } from './common';
 import { financeKeys, PAGE_SIZE } from './queries';
+
+/** Readable matching criteria of a suggestion (`amount+number` → "amount + reference number"). */
+function reasonLabel(reason: string, t: TFunction): string {
+  return reason
+    .split('+')
+    .map((p) =>
+      t(`finance.payments.reasons.${p}` as 'finance.payments.reasons.amount', { defaultValue: p }),
+    )
+    .join(' + ');
+}
 
 /** Confidence label of a suggestion score (0–100). */
 export function confidence(score: number): 'high' | 'medium' | 'low' {
@@ -113,7 +124,7 @@ function MatchItem({ tx }: { tx: MatchTransaction }) {
                 <span className="badge">
                   {t(`finance.payments.confidence.${confidence(s.score)}`, { score: s.score })}
                 </span>{' '}
-                {s.reason && <span className="muted hint">{s.reason}</span>}{' '}
+                {s.reason && <span className="muted hint">{reasonLabel(s.reason, t)}</span>}{' '}
                 <button
                   type="button"
                   className="button button-small button-primary"

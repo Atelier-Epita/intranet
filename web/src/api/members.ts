@@ -85,7 +85,7 @@ export function bulkMembers(input: BulkInput): Promise<BulkResult> {
 
 export function exportMembersCsv(filters: MemberFilters): Promise<Download> {
   const { q, status, pole, site } = filters;
-  return download(`${BASE}/export.csv`, 'membres.csv', { query: { q, status, pole, site } });
+  return download(`${BASE}/export.csv`, 'members.csv', { query: { q, status, pole, site } });
 }
 
 /** Imports a CSV; validation failures (422) resolve with the per-line report. */
@@ -107,7 +107,7 @@ export async function importMembersCsv(file: File, dryRun: boolean): Promise<Imp
 }
 
 export function exportMyData(): Promise<Download> {
-  return download(`${BASE}/me/export`, 'mes-donnees.json');
+  return download(`${BASE}/me/export`, 'my-data.json');
 }
 
 export function listHistory(id: string, page: PageParams, signal?: Signal) {

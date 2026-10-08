@@ -64,7 +64,7 @@ describe('inventory api', () => {
     await api.getSiteSettings('paris');
     await api.putSiteSettings('paris', true);
     const label = await api.itemLabel('i1');
-    expect(label.filename).toBe('etiquette.svg');
+    expect(label.filename).toBe('label.svg');
     expect(m.find(`PUT ${B}/items/i1/status`)[0]?.body).toEqual({ status: 'lost' });
     expect(m.find(`POST ${B}/items/i1/move`)[0]?.body).toEqual({
       site_id: 'paris',

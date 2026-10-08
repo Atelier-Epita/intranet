@@ -72,7 +72,7 @@ export function detectItems(id: string, fileIds: string[]): Promise<Detection> {
 }
 
 export function exportSheetsCsv(filters: SheetFilters): Promise<Download> {
-  return download(`${BASE}/sheets/export.csv`, 'emprunts.csv', { query: { ...filters } });
+  return download(`${BASE}/sheets/export.csv`, 'borrowing-sheets.csv', { query: { ...filters } });
 }
 
 /** Reads the identity fields of an ID document photo; nothing is stored. */
