@@ -66,3 +66,8 @@
 .event-calendar .sx__date-input {
   border-radius: 0.5rem;
 }
+
+/* Keep Schedule-X sticky headers (z-index) inside the calendar, below modals and slide-outs. */
+.event-calendar {
+  isolation: isolate;
+}

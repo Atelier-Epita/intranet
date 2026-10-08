@@ -73,7 +73,7 @@ export function ProjectsPage() {
       id: 'name',
       header: t('projects.fields.name'),
       isRowHeader: true,
-      cell: (p) => <span className="block max-w-72 truncate">{p.name}</span>,
+      cell: (p) => <span className="block max-w-36 truncate sm:max-w-72">{p.name}</span>,
     },
     {
       id: 'status',
@@ -118,11 +118,14 @@ export function ProjectsPage() {
         titleId="projects-title"
         title={t('projects.title')}
         actions={
-          canCreate && (
-            <Button iconLeading={Plus} size="md" onPress={() => create.open()}>
-              {t('projects.create')}
-            </Button>
-          )
+          <>
+            <ScopeToggle mine={mine} onChange={setMine} />
+            {canCreate && (
+              <Button iconLeading={Plus} size="md" onPress={() => create.open()}>
+                {t('projects.create')}
+              </Button>
+            )}
+          </>
         }
       />
       <FilterBar
@@ -143,7 +146,6 @@ export function ProjectsPage() {
               }
             : undefined
         }
-        end={<ScopeToggle mine={mine} onChange={setMine} />}
       >
         <SelectField
           label={t('projects.fields.status')}
