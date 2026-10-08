@@ -1,16 +1,9 @@
 /*
- * Design tokens. This is the only file allowed to contain raw colour values.
- * Brand: black #000000, yellow #fab60a (main), dark blue #222838.
- * Yellow never carries text on a light background (1.8:1); it is used for accents
- * and backgrounds with black text (11.8:1). Yellow text is fine on dark blue (8.2:1).
+ * Legacy design tokens, kept for the CSS modules not yet migrated to Tailwind.
+ * Every colour maps to an Untitled UI semantic token (untitled-theme.css + brand.css), so legacy
+ * pages follow the light / dark theme. New code uses Tailwind utilities instead.
  */
 :root {
-  --brand-black: #000000;
-  --brand-yellow: #fab60a;
-  --brand-blue: #222838;
-  --brand-white: #ffffff;
-
-  --font-sans: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;
   --font-size-lg: 1.25rem;
@@ -27,50 +20,36 @@
   --space-7: 3rem;
   --space-8: 4.5rem;
 
-  --radius: 2px;
+  --radius: 0.5rem;
   --border-width: 1px;
-  --focus-width: 3px;
-  --content-width: 72rem;
-  --header-height: 3.75rem;
-  --sidebar-width: 15rem;
+  --focus-width: 2px;
+  --content-width: 80rem;
+  --header-height: 4rem;
+  --sidebar-width: 16rem;
 
   color-scheme: light;
-  --color-bg: #ffffff;
-  --color-surface: #f4f4f1;
-  --color-surface-raised: #ffffff;
-  --color-text: #000000;
-  --color-text-muted: #4a4f5c;
-  --color-border: #6b7080;
-  --color-border-subtle: #d6d7db;
-  --color-link: #222838;
-  --color-accent: #fab60a;
+  --color-bg: var(--color-bg-primary);
+  --color-surface: var(--color-bg-secondary);
+  --color-surface-raised: var(--color-bg-primary);
+  --color-text: var(--color-text-primary);
+  --color-text-muted: var(--color-text-tertiary);
+  --color-border: var(--color-border-primary);
+  --color-border-subtle: var(--color-border-secondary);
+  --color-link: var(--color-text-brand-secondary);
+  --color-accent: var(--color-brand-500);
   --color-on-accent: #000000;
-  --color-header-bg: #222838;
-  --color-header-text: #ffffff;
-  --color-header-accent: #fab60a;
-  --color-focus: #222838;
-  --color-danger: #a4161a;
-  --color-danger-bg: #fdecec;
-  --color-overlay: rgb(0 0 0 / 0.15);
+  --color-header-bg: var(--color-neutral-950);
+  --color-header-text: var(--color-white);
+  --color-header-accent: var(--color-brand-500);
+  --color-focus: var(--color-focus-ring);
+  --color-danger: var(--color-text-error-primary);
+  --color-danger-bg: var(--color-bg-error-primary);
+  --color-overlay: rgb(0 0 0 / 0.3);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #222838;
-  --color-surface: #2b3245;
-  --color-surface-raised: #323a50;
-  --color-text: #f5f5f2;
-  --color-text-muted: #c5c8d1;
-  --color-border: #9399a8;
-  --color-border-subtle: #41495f;
-  --color-link: #fab60a;
-  --color-accent: #fab60a;
-  --color-on-accent: #000000;
-  --color-header-bg: #151923;
-  --color-header-text: #f5f5f2;
-  --color-header-accent: #fab60a;
-  --color-focus: #fab60a;
-  --color-danger: #ff9b9b;
-  --color-danger-bg: #3d2228;
-  --color-overlay: rgb(0 0 0 / 0.5);
+  --color-surface: var(--color-bg-secondary);
+  --color-header-bg: var(--color-neutral-950);
+  --color-overlay: rgb(0 0 0 / 0.6);
 }

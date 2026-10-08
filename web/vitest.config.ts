@@ -1,8 +1,10 @@
+import { fileURLToPath } from 'node:url';
 import viteReact from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [viteReact()],
+  resolve: { alias: { '@ui': fileURLToPath(new URL('./src/components/ui', import.meta.url)) } },
   test: {
     environment: 'jsdom',
     globals: true,
@@ -21,7 +23,8 @@ export default defineConfig({
         'src/app/**',
         'src/features/**',
       ],
-      exclude: ['**/*.test.*', '**/*.css'],
+      // Vendored Untitled UI sources are exercised through the components wrapping them.
+      exclude: ['**/*.test.*', '**/*.css', 'src/components/ui/**'],
     },
   },
 });
