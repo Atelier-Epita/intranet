@@ -6,7 +6,7 @@ description: Créer, rechercher, modifier, importer, exporter et faire partir de
 
 # Membres : tâches courantes
 
-Tout se passe dans le menu **Membres** (`/app/membres`). Les boutons n'apparaissent que si vous avez la
+Tout se passe dans le menu **Membres** (`/app/members`). Les boutons n'apparaissent que si vous avez la
 permission correspondante (voir [détails](./details.md#permissions)). Les noms d'opérations de
 l'[API Members](/dev/api/members) sont indiqués entre parenthèses pour les scripts.
 
@@ -14,10 +14,10 @@ l'[API Members](/dev/api/members) sont indiqués entre parenthèses pour les scr
 
 Permission : `members.member.create`.
 
-1. Dans **Membres**, cliquez sur **Nouveau membre** (`/app/membres/nouveau`).
+1. Dans **Membres**, cliquez sur **Nouveau membre** (`/app/members/new`).
 2. Remplissez au minimum **Prénom** et **Nom** ; éventuellement **Nom d'usage**, **Pronoms**,
    **E-mail personnel**, **Téléphone**, **Date de naissance**, **Langue**, **Statut** (« Par défaut » =
-   `actif`), **Pôles** et **Sites**.
+   `active`), **Pôles** et **Sites**.
 3. Cliquez sur **Nouveau membre** en bas du formulaire (*createMember*). L'intranet crée l'adresse
    `prenom.nom@<domaine>` (accents retirés ; `prenom.nom2`… si elle existe déjà), le compte Google Workspace,
    puis le compte de connexion (Keycloak) relié à Google.
@@ -56,7 +56,7 @@ l'API (permission `members.member.delete`) mais pas encore à l'écran.
 
 ## Consulter une fiche
 
-Cliquez sur le nom d'un membre (`/app/membres/<identifiant>`). La fiche affiche le nom, le statut et
+Cliquez sur le nom d'un membre (`/app/members/<identifiant>`). La fiche affiche le nom, le statut et
 cinq onglets : **Profil**, **Historique**, **Mandats**, **Formations**, **Adhésions**. Le lien
 **Retour à la liste des membres** ramène à la liste.
 
@@ -114,7 +114,7 @@ la liste des échecs. **Définir les pôles** et **Définir les sites** remplace
   S'il n'y a aucune erreur, cliquez sur **Importer N membres**. Sinon, chaque erreur est listée
   (« Ligne …, colonne … »). Format détaillé : [import CSV](../import-csv.md#membres).
 - **Export** (*exportMembersCSV*) : bouton **Exporter (CSV)**, permission sensible `members.member.export`
-  (passkey requise). Le fichier `membres.csv` reprend la recherche et les filtres en cours. Chaque export
+  (passkey requise). Le fichier `members.csv` reprend la recherche et les filtres en cours. Chaque export
   est enregistré dans l'audit.
 
 ## Faire partir un membre

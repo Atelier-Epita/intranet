@@ -29,6 +29,10 @@ image; web (3000), gateway (8080), S3 (3900) and Keycloak (8180) are then reacha
 Local login: `admin` / `admin` (dev login, development only). Keycloak and OpenSearch: `make up-full`.
 Monitoring (Grafana on http://localhost:3001, `admin` / `admin`): `make up-monitoring`.
 
+API identifiers (enum values, routes) are English since the
+[English identifiers](docs/dev/english-identifiers.md) change; data stored with the old French values is not
+migrated: reset the local stack with `docker compose down -v` after upgrading.
+
 ## Common tasks
 
 `make help` lists every target: `lint`, `test`, `test-short`, `cover`, `build`, `images`, `generate`, `security`.

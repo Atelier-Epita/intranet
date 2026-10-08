@@ -16,7 +16,7 @@ sequenceDiagram
   participant V as Valkey
   participant K as Keycloak (Google IdP)
   participant Ka as Kafka
-  U->>W: /connexion → "Se connecter avec Google"
+  U->>W: /login → "Se connecter avec Google"
   U->>G: GET /v1/auth/login?redirect=/app
   G->>V: store flow (state, nonce, PKCE verifier), TTL 10 min
   G-->>U: 302 to Keycloak authorize URL
@@ -33,7 +33,7 @@ sequenceDiagram
   G-->>U: profile + effective permissions + can_admin_mode
 ```
 
-Failures redirect to `/connexion?error=login_failed` and emit `gateway.session.failed`. In development the
+Failures redirect to `/login?error=login_failed` and emit `gateway.session.failed`. In development the
 web app may call `POST /v1/auth/dev-login` instead (no IdP).
 
 ## Authenticated request and permission check
@@ -136,7 +136,7 @@ sequenceDiagram
   participant K as Kafka
   U->>B: POST /v1/borrowing/sheets (borrower, site, item_ids, due_at)
   B->>I: GET /v1/inventory/items/:id (forwarded principal)
-  B->>DB: sheet brouillon + borrowing.sheet.created + outbox
+  B->>DB: sheet draft + borrowing.sheet.created + outbox
   U->>F: upload checkout photos and signature (owner atl:borrowing:site:sheet/id)
   U->>B: POST /sheets/:id/detect-items (file_ids)
   B->>F: download photos
@@ -145,16 +145,16 @@ sequenceDiagram
   B-->>U: suggested items (editable)
   U->>B: PATCH /sheets/:id (items, checkout_photo_ids)
   U->>B: POST /sheets/:id/submit (signature_file_id, signer_name)
-  B->>DB: en_attente_validation + borrowing.sheet.submitted
+  B->>DB: pending_approval + borrowing.sheet.submitted
   U->>B: POST /sheets/:id/approve (approver or member borrower)
-  B->>I: re-check items (disponible, same site)
-  B->>DB: en_cours + approved + checked_out + outbox
+  B->>I: re-check items (available, same site)
+  B->>DB: checked_out + approved + checked_out + outbox
   DB-->>K: relay publishes borrowing.sheet.v1 checked_out
   K->>I: custody consumer: items → emprunté (sheet ID kept)
   U->>B: POST /sheets/:id/returns (item_ids, photo_ids, condition_note)
-  B->>DB: partiellement_rendu or rendu + items_returned (+ returned)
+  B->>DB: partially_returned or returned + items_returned (+ returned)
   DB-->>K: relay publishes borrowing.sheet.v1 items_returned
-  K->>I: custody consumer: items back to disponible
+  K->>I: custody consumer: items back to available
   Note over B,DB: external borrower: once no sheet is unresolved, leased jobs<br/>delete ID photo and contact (24h), then crypto-shred the identity (5 years)
 ```
 

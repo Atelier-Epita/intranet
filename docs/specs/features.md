@@ -44,7 +44,7 @@ Frontend for Keycloak and Google Workspace accounts, managed by association admi
   Google identity (Keycloak only logs in through Google). The Keycloak ID is the member primary key.
 - No membership dues.
 - Membership terms: renewed every year automatically; history of terms kept.
-- Member statuses are customisable in the UI (seed: actif, alumni, honoraire, bureau, ...).
+- Member statuses are customisable in the UI (seed: active, alumni, honorary, board, ...).
 - Member history: membership terms, roles over time, poles, mandates (bureau positions), participation in projects and events.
 - Trainings (formations):
   - Training types are configurable (name, related tools, validity duration, ...).
@@ -71,7 +71,7 @@ See [security](./security.md).
 Most interactions are oriented around projects (e.g. an order → a project centralising everything).
 
 - Everyone can create their own project.
-- Lifecycle: `brouillon → devis → en cours → livré → facturé → clos`.
+- Lifecycle: `draft → quoted → in_progress → delivered → invoiced → closed`.
 - Needs: materials, tools, consumables, list of products to make.
 - Cost tracking (consumables used, purchases, linked invoices).
 - File storage (S3).

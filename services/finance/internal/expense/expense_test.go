@@ -17,7 +17,7 @@ import (
 
 func code(err error) string { return problem.From(err).Code }
 
-var input = expense.Input{SiteID: "paris", Title: "Courses atelier", Date: "2026-10-05", Category: "fournitures",
+var input = expense.Input{SiteID: "paris", Title: "Courses atelier", Date: "2026-10-05", Category: "supplies",
 	AmountCents: 2400, VATCents: 400, ReceiptFileIDs: []string{"01J9ZQ3V5W6X7Y8Z9A0B1C2D3E"}}
 
 func TestClaimWorkflow(t *testing.T) {
@@ -55,7 +55,7 @@ func TestClaimWorkflow(t *testing.T) {
 	if err := e.Expenses.Delete(member, x); code(err) != "expense_locked" {
 		t.Fatal("deleted after approval")
 	}
-	pay := payment.Input{SiteID: "paris", Date: "2026-10-08", Method: "virement", AmountCents: 3000,
+	pay := payment.Input{SiteID: "paris", Date: "2026-10-08", Method: "transfer", AmountCents: 3000,
 		Allocations: []payment.Allocation{{Kind: payment.KindExpense, ID: x.ID, AmountCents: 3000}}}
 	bad := pay
 	bad.Allocations = []payment.Allocation{{Kind: payment.KindExpense, ID: x.ID, AmountCents: 4000}}

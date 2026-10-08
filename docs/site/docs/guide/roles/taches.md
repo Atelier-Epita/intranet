@@ -6,8 +6,8 @@ description: Créer un rôle, lui donner des autorisations, l'attribuer, le reli
 
 # Rôles : tâches courantes
 
-Les rôles se gèrent dans **Administration** → **Rôles** (`/app/administration/roles`) et
-**Attributions** (`/app/administration/affectations`). Ces écrans n'ont pas besoin du mode administrateur.
+Les rôles se gèrent dans **Administration** → **Rôles** (`/app/admin/roles`) et
+**Attributions** (`/app/admin/assignments`). Ces écrans n'ont pas besoin du mode administrateur.
 Les noms d'opérations de l'[API Authz](/dev/api/authz) sont indiqués entre parenthèses.
 
 ## Consulter les rôles et le catalogue

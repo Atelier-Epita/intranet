@@ -15,15 +15,15 @@ les projets et la trésorerie de l'association, pour tous ses sites (Paris – K
 | Module | Où le trouver | État |
 |---|---|---|
 | [Connexion, langue, thème, mode administrateur](./demarrage-rapide.md) | Page **Connexion**, menu utilisateur | Disponible |
-| [Membres](./membres/index.md) | Menu **Membres** (`/app/membres`) | Disponible |
-| [Mon profil et clés d'API](./profil/index.md) | Menu utilisateur → **Mon profil** (`/app/profil`) | Disponible |
+| [Membres](./membres/index.md) | Menu **Membres** (`/app/members`) | Disponible |
+| [Mon profil et clés d'API](./profil/index.md) | Menu utilisateur → **Mon profil** (`/app/profile`) | Disponible |
 | [Rôles et permissions](./roles/index.md) | **Administration** → **Rôles**, **Attributions** | Disponible |
-| [Statuts, formations, organisation, sites](./administration.md) | Menu **Administration** (`/app/administration`) | Disponible |
+| [Statuts, formations, organisation, sites](./administration.md) | Menu **Administration** (`/app/admin`) | Disponible |
 | [Journal d'audit](./audit.md) | **Administration** → **Journal d'audit** | Disponible |
 | Tableau de bord, recherche, notifications | Page d'accueil de l'intranet, barre du haut | Bientôt |
 | [Inventaire](./bientot/inventaire.md), [événements](./bientot/evenements.md) | Menus correspondants | Service disponible (API), écrans à venir ; la page publique « Événements » affiche les événements publics |
 | [Emprunts](./bientot/emprunts.md) | Menu **Emprunts** | En cours de développement |
-| [Projets](./projets.md) | Menu **Projets** (`/app/projets`) | Disponible |
+| [Projets](./projets.md) | Menu **Projets** (`/app/projects`) | Disponible |
 | [Finances](./finances.md) | — | Service disponible (API), écrans à venir |
 | [Machines](./bientot/machines.md) | Menu correspondant | Bientôt |
 

@@ -90,7 +90,7 @@ func (v *Vision) fail(err error) error {
 }
 
 // ExtractIdentity reads first name, last name and birth date from an ID document photo.
-// kind is auto, cni or epita_card.
+// kind is auto, fr_id_card or epita_card.
 func (v *Vision) ExtractIdentity(ctx context.Context, img Image, kind string) (Identity, error) {
 	var out Identity
 	err := v.post(ctx, "/v1/extract/identity", map[string]string{"kind": kind}, "image", []Image{img}, &out)

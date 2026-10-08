@@ -1,5 +1,5 @@
 // Package party implements customers and suppliers. The identity of individuals (kind
-// particulier: name, address, emails, phone) is encrypted with a per-party key, in the stored
+// individual: name, address, emails, phone) is encrypted with a per-party key, in the stored
 // document and in events; names are searchable through a keyed blind index.
 package party
 
@@ -20,9 +20,9 @@ const (
 
 // Kinds.
 const (
-	KindCompany        = "entreprise"
-	KindIndividual     = "particulier"
-	KindAdministration = "administration"
+	KindCompany        = "company"
+	KindIndividual     = "individual"
+	KindAdministration = "public_body"
 )
 
 // Address is a postal address.
@@ -73,7 +73,7 @@ type Party struct {
 	DeletedAt        *time.Time `bson:"deleted_at" json:"-"`
 }
 
-// Professional reports whether the party is a company or an administration (B2B mentions).
+// Professional reports whether the party is a company or a public body (B2B mentions).
 func (p Party) Professional() bool { return p.Kind != KindIndividual }
 
 // Input holds the editable fields of a party.

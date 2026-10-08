@@ -15,18 +15,18 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 )
 
-// Statuses (French slugs).
+// Statuses.
 const (
-	StatusRequested = "demande"
-	StatusApproved  = "approuvee"
-	StatusRefused   = "refusee"
-	StatusOrdered   = "commandee"
+	StatusRequested = "requested"
+	StatusApproved  = "approved"
+	StatusRefused   = "rejected"
+	StatusOrdered   = "ordered"
 	// StatusPartiallyReceived: some lines (or quantities) are still awaited.
-	StatusPartiallyReceived = "partiellement_recue"
-	StatusReceived          = "recue"
-	StatusInvoiced          = "facturee"
-	StatusPaid              = "payee"
-	StatusCancelled         = "annulee"
+	StatusPartiallyReceived = "partially_received"
+	StatusReceived          = "received"
+	StatusInvoiced          = "invoiced"
+	StatusPaid              = "paid"
+	StatusCancelled         = "cancelled"
 )
 
 // Event types published on finance.purchase.v1.

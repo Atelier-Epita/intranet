@@ -36,7 +36,7 @@ func TestPaymentAPI(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	x.expect(x.call(http.MethodGet, "/v1/finance/bank-transactions?site=paris&status=suggere", treasurer, nil), http.StatusOK, &page)
+	x.expect(x.call(http.MethodGet, "/v1/finance/bank-transactions?site=paris&status=suggested", treasurer, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("transactions %v", page.Items)
 	}
@@ -46,7 +46,7 @@ func TestPaymentAPI(t *testing.T) {
 	x.do(http.MethodPost, "/v1/finance/bank-transactions/t2/ignore", treasurer, nil, http.StatusNoContent)
 	x.do(http.MethodGet, "/v1/finance/bank-transactions/nope", treasurer, nil, http.StatusNotFound)
 	got := x.do(http.MethodGet, "/v1/finance/invoices/"+id, treasurer, nil, http.StatusOK)
-	if got["status"] != "payee" {
+	if got["status"] != "paid" {
 		t.Fatalf("invoice %v", got["status"])
 	}
 	x.expect(x.call(http.MethodGet, "/v1/finance/payments?site=paris", member, nil), http.StatusOK, &page)
@@ -62,7 +62,7 @@ func TestProjectPayments(t *testing.T) {
 		"customer_id": cust, "lines": lines()}, http.StatusCreated)
 	id := inv["id"].(string)
 	x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/issue", treasurer, nil, http.StatusOK)
-	pay := map[string]any{"site_id": "paris", "date": "2026-10-08", "method": "virement", "incoming": true, "amount_cents": 1000,
+	pay := map[string]any{"site_id": "paris", "date": "2026-10-08", "method": "transfer", "incoming": true, "amount_cents": 1000,
 		"allocations": []map[string]any{{"kind": "invoice", "id": id, "amount_cents": 1000}}}
 	p := x.do(http.MethodPost, "/v1/finance/payments", treasurer, pay, http.StatusCreated)
 	if p["project_id"] != project {
@@ -82,7 +82,7 @@ func TestProjectPayments(t *testing.T) {
 
 func TestPurchaseAPI(t *testing.T) {
 	x := newHarness(t)
-	sup := x.do(http.MethodPost, "/v1/finance/suppliers", treasurer, map[string]any{"kind": "entreprise", "name": "Bois"}, http.StatusCreated)
+	sup := x.do(http.MethodPost, "/v1/finance/suppliers", treasurer, map[string]any{"kind": "company", "name": "Bois"}, http.StatusCreated)
 	body := map[string]any{"site_id": "paris", "project_id": project, "supplier_id": sup["id"], "title": "Planches",
 		"lines": []map[string]any{{"description": "Planche", "quantity": 4000, "unit_price_cents": 1200, "vat_rate_bp": 2000, "item_id": project}}}
 	x.do(http.MethodPost, "/v1/finance/purchases", stranger, body, http.StatusForbidden)
@@ -96,7 +96,7 @@ func TestPurchaseAPI(t *testing.T) {
 	x.do(http.MethodPost, base+"/order", member, nil, http.StatusOK)
 	x.do(http.MethodPost, base+"/receive", member, map[string]any{"lines": "x"}, http.StatusBadRequest)
 	r := x.do(http.MethodPost, base+"/receive", member, map[string]any{"lines": []map[string]any{{"line_id": "1", "quantity_milli": 1500}}}, http.StatusOK)
-	if r["status"] != "partiellement_recue" {
+	if r["status"] != "partially_received" {
 		t.Fatalf("partial %v", r["status"])
 	}
 	x.do(http.MethodPost, base+"/receive", member, nil, http.StatusOK)
@@ -107,7 +107,7 @@ func TestPurchaseAPI(t *testing.T) {
 	if len(page.Items) != 1 {
 		t.Fatalf("mine %v", page.Items)
 	}
-	x.expect(x.call(http.MethodGet, "/v1/finance/purchases?status=facturee", treasurer, nil), http.StatusOK, &page)
+	x.expect(x.call(http.MethodGet, "/v1/finance/purchases?status=invoiced", treasurer, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("scoped %v", page.Items)
 	}
@@ -125,7 +125,7 @@ func TestPurchaseAPI(t *testing.T) {
 
 func TestExpenseAPI(t *testing.T) {
 	x := newHarness(t)
-	body := map[string]any{"site_id": "paris", "title": "Taxi", "date": "2026-10-06", "category": "transport", "amount_cents": 2500, "vat_cents": 227}
+	body := map[string]any{"site_id": "paris", "title": "Taxi", "date": "2026-10-06", "category": "travel", "amount_cents": 2500, "vat_cents": 227}
 	e := x.do(http.MethodPost, "/v1/finance/expenses", member, body, http.StatusCreated)
 	base := "/v1/finance/expenses/" + e["id"].(string)
 	owner := map[string]any{"owner": "atl:finance:paris:expense/" + e["id"].(string), "action": "write"}
@@ -143,7 +143,7 @@ func TestExpenseAPI(t *testing.T) {
 	if len(page.Items) != 1 {
 		t.Fatalf("own claims %v", page.Items)
 	}
-	x.expect(x.call(http.MethodGet, "/v1/finance/expenses?status=approuvee", treasurer, nil), http.StatusOK, &page)
+	x.expect(x.call(http.MethodGet, "/v1/finance/expenses?status=approved", treasurer, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("approver list %v", page.Items)
 	}

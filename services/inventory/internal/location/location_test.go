@@ -29,8 +29,8 @@ func create(t *testing.T, e *testenv.Env, parent, typ, name string) location.Loc
 }
 
 func TestValidate(t *testing.T) {
-	bad := []location.Input{{}, {SiteID: "paris", Type: "salle", Name: "a/b"}, {SiteID: "paris", Type: "Salle", Name: "a"},
-		{SiteID: "paris", Type: "salle", Name: "a", Description: strings.Repeat("x", 1001)}}
+	bad := []location.Input{{}, {SiteID: "paris", Type: "room", Name: "a/b"}, {SiteID: "paris", Type: "Salle", Name: "a"},
+		{SiteID: "paris", Type: "room", Name: "a", Description: strings.Repeat("x", 1001)}}
 	for i, in := range bad {
 		if in.Validate() == nil {
 			t.Errorf("input %d accepted", i)
@@ -49,19 +49,19 @@ func TestValidate(t *testing.T) {
 func TestTree(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.Ctx()
-	room := create(t, e, "", "salle", "Salle A")
-	cab := create(t, e, room.ID, "meuble", "Armoire 1")
-	shelf := create(t, e, cab.ID, "etagere", "Étagère haute")
+	room := create(t, e, "", "room", "Salle A")
+	cab := create(t, e, room.ID, "furniture", "Armoire 1")
+	shelf := create(t, e, cab.ID, "shelf", "Étagère haute")
 	if shelf.Path != room.Path+cab.ID+"/"+shelf.ID+"/" || shelf.Depth != 2 {
 		t.Fatalf("path %s depth %d", shelf.Path, shelf.Depth)
 	}
-	if _, err := e.Locations.Create(ctx, location.Input{SiteID: "paris", Type: "salle", Name: "salle a"}); code(err) != "location_exists" {
+	if _, err := e.Locations.Create(ctx, location.Input{SiteID: "paris", Type: "room", Name: "salle a"}); code(err) != "location_exists" {
 		t.Fatalf("duplicate: %v", err)
 	}
 	if _, err := e.Locations.Create(ctx, location.Input{SiteID: "paris", Type: "piece", Name: "x"}); err == nil {
 		t.Fatal("unknown type accepted")
 	}
-	if _, err := e.Locations.Create(ctx, location.Input{SiteID: "strasbourg", ParentID: room.ID, Type: "salle", Name: "x"}); err == nil {
+	if _, err := e.Locations.Create(ctx, location.Input{SiteID: "strasbourg", ParentID: room.ID, Type: "room", Name: "x"}); err == nil {
 		t.Fatal("parent of another site accepted")
 	}
 	v, err := e.Locations.View(ctx, shelf)
@@ -81,8 +81,8 @@ func TestTree(t *testing.T) {
 			t.Errorf("resolve %q succeeded", ref)
 		}
 	}
-	upd, err := e.Locations.Update(ctx, cab.ID, location.Patch{Name: ptr("Armoire bleue"), Type: ptr("bac"), Description: ptr("d")})
-	if err != nil || upd.Name != "Armoire bleue" || upd.Type != "bac" {
+	upd, err := e.Locations.Update(ctx, cab.ID, location.Patch{Name: ptr("Armoire bleue"), Type: ptr("bin"), Description: ptr("d")})
+	if err != nil || upd.Name != "Armoire bleue" || upd.Type != "bin" {
 		t.Fatalf("update %v", err)
 	}
 	if _, err := e.Locations.Update(ctx, cab.ID, location.Patch{Type: ptr("nope")}); err == nil {
@@ -98,7 +98,7 @@ func TestTree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other := create(t, e, "", "salle", "Salle B")
+	other := create(t, e, "", "room", "Salle B")
 	moved, err := e.Locations.Move(ctx, cab.ID, other.ID)
 	if err != nil || moved.Path != other.Path+cab.ID+"/" || moved.Depth != 1 {
 		t.Fatalf("move %+v %v", moved, err)
@@ -143,13 +143,13 @@ func TestDepth(t *testing.T) {
 	parent := ""
 	var chain []location.Location
 	for i := range location.MaxDepth {
-		l := create(t, e, parent, "bac", fmt.Sprint("n", i))
+		l := create(t, e, parent, "bin", fmt.Sprint("n", i))
 		chain, parent = append(chain, l), l.ID
 	}
-	if _, err := e.Locations.Create(testenv.Ctx(), location.Input{SiteID: "paris", ParentID: parent, Type: "bac", Name: "x"}); err == nil {
+	if _, err := e.Locations.Create(testenv.Ctx(), location.Input{SiteID: "paris", ParentID: parent, Type: "bin", Name: "x"}); err == nil {
 		t.Fatal("too deep accepted")
 	}
-	other := create(t, e, create(t, e, "", "salle", "other").ID, "bac", "deeper")
+	other := create(t, e, create(t, e, "", "room", "other").ID, "bin", "deeper")
 	if _, err := e.Locations.Move(testenv.Ctx(), chain[1].ID, other.ID); err == nil {
 		t.Fatal("deep move accepted")
 	}
@@ -158,9 +158,9 @@ func TestDepth(t *testing.T) {
 func TestListAndEach(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.Ctx()
-	a := create(t, e, "", "salle", "Atelier bois")
-	b := create(t, e, a.ID, "meuble", "Établi")
-	c, err := e.Locations.Create(ctx, location.Input{SiteID: "strasbourg", Type: "salle", Name: "Fablab"})
+	a := create(t, e, "", "room", "Atelier bois")
+	b := create(t, e, a.ID, "furniture", "Établi")
+	c, err := e.Locations.Create(ctx, location.Input{SiteID: "strasbourg", Type: "room", Name: "Fablab"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestTypes(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.Ctx()
 	ts, err := e.Locations.Types(ctx, "paris")
-	if err != nil || len(ts) != 4 || ts[0].Key != "salle" || ts[2].Name != "Étagère" {
+	if err != nil || len(ts) != 4 || ts[0].Key != "room" || ts[2].Name != "Étagère" {
 		t.Fatalf("defaults %+v %v", ts, err)
 	}
 	if err := e.Locations.Seed(ctx, []string{"paris"}); err != nil {

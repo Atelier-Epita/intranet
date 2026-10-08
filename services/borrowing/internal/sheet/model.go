@@ -1,5 +1,5 @@
 // Package sheet implements the borrowing sheet aggregate:
-// brouillon → en_attente_validation → en_cours → partiellement_rendu → rendu (+ annule).
+// draft → pending_approval → checked_out → partially_returned → returned (+ cancelled).
 //
 // Borrower and signer names are sealed with the borrower subject key (member ID or external
 // person ID) so that erasing a member or shredding a person turns them into pseudonyms.
@@ -15,14 +15,14 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
-// Statuses (French slugs).
+// Statuses.
 const (
-	StatusDraft     = "brouillon"
-	StatusPending   = "en_attente_validation"
-	StatusOngoing   = "en_cours"
-	StatusPartial   = "partiellement_rendu"
-	StatusReturned  = "rendu"
-	StatusCancelled = "annule"
+	StatusDraft     = "draft"
+	StatusPending   = "pending_approval"
+	StatusOngoing   = "checked_out"
+	StatusPartial   = "partially_returned"
+	StatusReturned  = "returned"
+	StatusCancelled = "cancelled"
 )
 
 // Borrower kinds.

@@ -32,16 +32,16 @@ student card.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `image` | file | yes | Document photo |
-| `kind` | string | no | `auto` (default), `cni`, `epita_card` |
+| `kind` | string | no | `auto` (default), `fr_id_card`, `epita_card` |
 
-With `auto`, the CNI pipeline runs first, then the EPITA card heuristics if no valid CNI was found. With `cni`
+With `auto`, the CNI pipeline runs first, then the EPITA card heuristics if no valid CNI was found. With `fr_id_card`
 the card pipeline never runs. With `epita_card` the CNI pipeline is skipped.
 
 **Response 200**:
 
 | Field | Type | Description |
 |---|---|---|
-| `document_type` | string | `cni`, `epita_card` or `unknown` |
+| `document_type` | string | `fr_id_card`, `epita_card` or `unknown` |
 | `first_name` | string or null | Given names (MRZ: space separated) |
 | `last_name` | string or null | Surname |
 | `birth_date` | string or null | `YYYY-MM-DD` |
@@ -58,8 +58,8 @@ returns `unknown`, but with the fields read from the MRZ.
 | `mrz_check_digit_mismatch` | At least one check digit failed (at least half passed) |
 | `document_expired` | MRZ expiry date in the past |
 | `mrz_not_found` | No usable TD1 MRZ |
-| `mrz_not_french_cni` | MRZ found but issuer is not `FRA` or code is not `ID` |
-| `cni_pre_2021_not_supported` | Old two-line CNI MRZ detected |
+| `mrz_not_fr_id_card` | MRZ found but issuer is not `FRA` or code is not `ID` |
+| `fr_id_card_pre_2021_not_supported` | Old two-line CNI MRZ detected |
 | `document_not_recognized` | Neither a CNI nor an EPITA card |
 | `epita_keywords_not_found` | `kind=epita_card` but no card keyword found |
 | `name_not_found`, `birth_date_not_found` | EPITA card field missing |
@@ -68,7 +68,7 @@ When the EPITA card pipeline runs, earlier CNI warnings are cleared.
 
 ```json
 {
-  "document_type": "cni",
+  "document_type": "fr_id_card",
   "first_name": "MARIE ANNE",
   "last_name": "DUPONT",
   "birth_date": "2001-04-12",

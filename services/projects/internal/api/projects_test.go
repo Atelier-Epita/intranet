@@ -58,11 +58,11 @@ func TestUpdateStatusDelete(t *testing.T) {
 	x.expect(x.call(http.MethodPatch, path, testenv.Member, map[string]any{"name": "x"}), http.StatusForbidden, nil)
 	x.expect(x.call(http.MethodPatch, path, testenv.Stranger, map[string]any{"name": "x"}), http.StatusNotFound, nil)
 	x.authz.Grant(testenv.Member, PermUpdate, authzclient.Scope{Projects: []string{p.ID}})
-	x.expect(x.call(http.MethodPost, path+"/status", testenv.Member, map[string]any{"status": "en_cours"}), http.StatusOK, &got)
+	x.expect(x.call(http.MethodPost, path+"/status", testenv.Member, map[string]any{"status": "in_progress"}), http.StatusOK, &got)
 	if got.Status != project.StatusOngoing {
 		t.Fatalf("status %s", got.Status)
 	}
-	x.expect(x.call(http.MethodPost, path+"/status", testenv.Member, map[string]any{"status": "brouillon"}), http.StatusConflict, nil)
+	x.expect(x.call(http.MethodPost, path+"/status", testenv.Member, map[string]any{"status": "draft"}), http.StatusConflict, nil)
 	x.expect(x.call(http.MethodPost, path+"/status", testenv.Member, map[string]any{}), http.StatusUnprocessableEntity, nil)
 	x.expect(x.call(http.MethodPost, path+"/provision", testenv.Member, nil), http.StatusOK, nil)
 	x.expect(x.call(http.MethodDelete, path, testenv.Member, nil), http.StatusForbidden, nil)
@@ -94,7 +94,7 @@ func TestList(t *testing.T) {
 	if len(page.Items) != 0 {
 		t.Fatalf("read_all without admin mode %+v", page.Items)
 	}
-	x.expect(x.call(http.MethodGet, "/v1/projects?q=rid&status=brouillon&site=paris", testenv.Stranger+"!", nil), http.StatusOK, &page)
+	x.expect(x.call(http.MethodGet, "/v1/projects?q=rid&status=draft&site=paris", testenv.Stranger+"!", nil), http.StatusOK, &page)
 	if len(page.Items) != 1 || page.Items[0].ID != c.ID {
 		t.Fatalf("admin search %+v", page.Items)
 	}

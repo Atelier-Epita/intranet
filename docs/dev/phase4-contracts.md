@@ -20,7 +20,7 @@ Internal endpoints (`/internal/v1/...`) are never routed by the gateway.
 Most interactions are oriented around projects (features.md "Project management").
 
 - Project aggregate (event sourced): name, description, site_id, owner_id (creator), status
-  `brouillon → devis → en_cours → livre → facture → clos` (transitions validated, `annule` from any non-final
+  `draft → quoted → in_progress → delivered → invoiced → closed` (transitions validated, `cancelled` from any non-final
   state), customer_id optional (finance, ID only), tags, created_at.
 - Membership and rights live in authz as project roles. On creation the projects service (service principal
   signed with `PRINCIPAL_SIGNING_KEY`) creates two project roles through the authz REST API:
@@ -28,8 +28,8 @@ Most interactions are oriented around projects (features.md "Project management"
   events create, issue report, purchase request), and assigns the owner to `Responsable`.
   The project document keeps a denormalised `member_ids` list (kept in sync on every assignment the projects
   service makes, and from `authz.assignment.v1` events for project roles) to list "my projects".
-- Needs: `{id, kind: materiau|outil|consommable|produit, description, quantity, unit, item_id?, status:
-  a_prevoir|demande|commande|disponible, purchase_request_id?}`.
+- Needs: `{id, kind: material|tool|consumable|product, description, quantity, unit, item_id?, status:
+  planned|requested|ordered|available, purchase_request_id?}`.
 - Products to make: `{id, name, quantity, done_quantity, notes}`.
 - Manual cost entries: `{id, label, amount_cents, currency EUR, date}`; costs endpoint aggregates manual
   entries + inventory consumption (`GET /v1/inventory/projects/:id/costs`, forwarded principal) + finance
@@ -48,13 +48,13 @@ Most interactions are oriented around projects (features.md "Project management"
 Replaces Abby (features.md "Money"). The association is **subject to VAT**; customers may or may not be.
 Amounts are integer cents (EUR); VAT rates in basis points (2000, 1000, 550, 210, 0).
 
-- **Customers / suppliers**: kind `entreprise|particulier|administration`, legal name, SIREN/SIRET, VAT number,
+- **Customers / suppliers**: kind `company|individual|public_body`, legal name, SIREN/SIRET, VAT number,
   billing address, emails, optional `user_id` link (customer), payment terms. Customer and supplier PII
   (individuals) encrypted with `cryptox.Keyring` in events; searchable by a normalised name token index.
 - **Quotes (devis)**: lines `{description, quantity (milli-units), unit, unit_price_cents (HT), vat_rate_bp,
-  discount_bp}`, totals computed server side, validity date, status `brouillon|envoye|accepte|refuse|expire`,
+  discount_bp}`, totals computed server side, validity date, status `draft|sent|accepted|rejected|expired`,
   optional project_id, PDF rendering, conversion to an invoice.
-- **Invoices**: `brouillon → emise → partiellement_payee → payee`, credit notes (`avoir`) for any correction
+- **Invoices**: `draft → issued → partially_paid → paid`, credit notes (`credit_note`) for any correction
   after issuance (issued invoices are immutable). Number assigned atomically at issuance from a gap-free
   sequence per site and year (`F-<SITE>-<YYYY>-<NNNN>`, credit notes `A-…`), stored in a dedicated counter
   collection updated in the issuing transaction. Mandatory French mentions (seller identity from authz
@@ -70,7 +70,7 @@ Amounts are integer cents (EUR); VAT rates in basis points (2000, 1000, 550, 210
   `finance.payment.confirm` (bank transaction matching), both global and sensitive.
 - **Purchases**: request (`finance.purchase.request`, project or site budget, lines with optional inventory
   item_id) → approval (`finance.purchase.approve`, sensitive) → ordered → received, possibly in several partial receipts
-  (`partiellement_recue`, optional body `{lines: [{line_id, quantity_milli}]}`); each receipt publishes
+  (`partially_received`, optional body `{lines: [{line_id, quantity_milli}]}`); each receipt publishes
   `finance.purchase.received` `{purchase_id, site_id, project_id?, receipt_seq, lines: [{item_id, quantity, unit_cost_cents}]}`
   with only the newly received quantities, consumed by inventory to add consumable stock and update unit cost; lines
   also carry `line_id` and `quantity_milli`; the idempotency key is purchase ID + line ID + receipt sequence

@@ -42,7 +42,7 @@ func (e *Env) Items(n int) []string {
 // PersonInput is a valid external person.
 func PersonInput() person.Input {
 	return person.Input{FirstName: "Élodie", LastName: "Martin", BirthDate: "1999-04-01", Email: "elodie@example.org",
-		Phone: "+33 6 12 34 56 78", DocumentType: "cni", SiteID: Site}
+		Phone: "+33 6 12 34 56 78", DocumentType: "fr_id_card", SiteID: Site}
 }
 
 // Person creates an external person with an ID photo.

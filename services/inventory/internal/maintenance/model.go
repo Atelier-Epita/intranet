@@ -21,8 +21,8 @@ const (
 
 // Task due reasons.
 const (
-	ReasonDays = "jours"
-	ReasonUses = "utilisations"
+	ReasonDays = "days"
+	ReasonUses = "uses"
 )
 
 // Task is the open task of a plan.

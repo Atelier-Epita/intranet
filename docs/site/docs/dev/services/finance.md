@@ -32,26 +32,26 @@ and the PDF is untagged (PDF/A-3B, not 3A/3U).
 
 ## Documents
 
-- **Customers / suppliers** (`customers`, `suppliers`): kind `entreprise | particulier | administration`, name,
+- **Customers / suppliers** (`customers`, `suppliers`): kind `company | individual | public_body`, name,
   SIREN/SIRET (SIREN derived from the SIRET), VAT number, address, up to 5 e-mails, phone, payment terms, optional
   `user_id` (customers), auxiliary account code (`C…` / `F…`). For individuals the name, address, e-mails and phone
   are sealed with `cryptox.Keyring` (subject = party ID) in the document and in events; search uses a keyed blind
   index (HMAC tokens and 3+ prefixes, `FINANCE_SEARCH_KEY`). ARN `atl:finance:*:customer/<id>`.
-- **Quotes**: numbered at creation `D-<SITE>-<YYYY>-<NNNN>`, `brouillon → envoye → accepte | refuse | expire`
-  (`envoye/refuse/expire → brouillon` to rework), editable only as drafts, `valid_until`; a lease job expires sent
+- **Quotes**: numbered at creation `D-<SITE>-<YYYY>-<NNNN>`, `draft → sent → accepted | rejected | expired`
+  (`sent/rejected/expired → draft` to rework), editable only as drafts, `valid_until`; a lease job expires sent
   quotes past their validity. `POST …/convert` creates a draft invoice (once) in the same transaction. PDF rendered
   on demand (watermarked while draft).
-- **Invoices and credit notes** (`kind: facture | avoir`): `brouillon → emise → partiellement_payee → payee`
-  (`payee` = settled by payments and credit notes). Drafts are editable and deletable; once issued nothing changes
+- **Invoices and credit notes** (`kind: invoice | credit_note`): `draft → issued → partially_paid → paid`
+  (`paid` = settled by payments and credit notes). Drafts are editable and deletable; once issued nothing changes
   except settlement and archiving fields, and nothing is ever deleted (10-year archive).
 - **Payments**: `{site, date, method, incoming, amount_cents, fees_cents, allocations[]}`; allocations settle
   invoices (incoming), credit notes (refunds), purchases and expense claims (outgoing). Incoming allocations sum to
   amount + fees (SumUp grouped payouts: gross sales settled, net received, commission in `fees_cents`).
-- **Purchases**: `demande → approuvee | refusee → commandee → [partiellement_recue →] recue → facturee → payee`
-  (`annulee` before reception); lines may reference an inventory `item_id`. `POST …/receive` takes an optional
+- **Purchases**: `requested → approved | rejected → ordered → [partially_received →] received → invoiced → paid`
+  (`cancelled` before reception); lines may reference an inventory `item_id`. `POST …/receive` takes an optional
   `{lines: [{line_id, quantity_milli}]}` (no body: everything remaining); each receipt is numbered
   (`receipts[].seq`), lines track `received_milli`, and the supplier invoice needs a fully received purchase.
-- **Expense claims**: `brouillon → soumise → approuvee | refusee → remboursee`; editing a submitted claim sends it
+- **Expense claims**: `draft → submitted → approved | rejected → reimbursed`; editing a submitted claim sends it
   back to draft; receipts are files owned by the claim.
 - **Budgets**: per site (and optionally project) and fiscal year; consumption is computed on read (amounts
   excluding VAT): committed purchases (approved and beyond) and approved expense claims linked by `budget_id`, or
@@ -216,7 +216,7 @@ OpenAPI: [API reference](/dev/api/finance) (`services/finance/openapi.yaml`). Li
 | POST | `/internal/v1/attachments/authorize` | files delegate, not routed by the gateway |
 
 **List filters.** `status` accepts several comma-separated values (OR). `overdue=true` keeps unpaid invoices
-(`emise`, `partiellement_payee`) whose `due_date` is before today in Europe/Paris; `due_before` / `due_after` bound
+(`issued`, `partially_paid`) whose `due_date` is before today in Europe/Paris; `due_before` / `due_after` bound
 the due date (inclusive). `q` searches quotes and invoices by number, subject (and credited number) or customer name,
 and purchases by title, supplier invoice reference or supplier name: documents store blind index `search_terms`
 (same keyed HMAC as parties, see `internal/search`), the party name is matched through the customers / suppliers

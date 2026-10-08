@@ -14,8 +14,8 @@ import (
 
 // Statuses counted as committed (see packages purchase, expense and invoice).
 var (
-	committedPurchases = bson.A{"approuvee", "commandee", "partiellement_recue", "recue", "facturee", "payee"}
-	committedExpenses  = bson.A{"approuvee", "remboursee"}
+	committedPurchases = bson.A{"approved", "ordered", "partially_received", "received", "invoiced", "paid"}
+	committedExpenses  = bson.A{"approved", "reimbursed"}
 )
 
 // share returns part × num / den (0 when den is 0).
@@ -80,13 +80,13 @@ func (s *Service) consume(ctx context.Context, b *Budget) error {
 			Totals money.Totals `bson:"totals"`
 		}
 		inf := bson.D{{Key: "deleted_at", Value: nil}, {Key: "project_id", Value: b.ProjectID},
-			{Key: "status", Value: bson.D{{Key: "$ne", Value: "brouillon"}}}, {Key: "issue_date", Value: dates}}
+			{Key: "status", Value: bson.D{{Key: "$ne", Value: "draft"}}}, {Key: "issue_date", Value: dates}}
 		is, err := store.Find[invoice](ctx, s.Store.Invoices, inf)
 		if err != nil {
 			return unavailable(err)
 		}
 		for _, inv := range is {
-			if inv.Kind == "avoir" {
+			if inv.Kind == "credit_note" {
 				c.RevenueCents -= inv.Totals.NetCents
 			} else {
 				c.RevenueCents += inv.Totals.NetCents

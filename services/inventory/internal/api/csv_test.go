@@ -46,9 +46,9 @@ func (e *apiEnv) records(path string) [][]string {
 func TestLocationsCSV(t *testing.T) {
 	e := newAPI(t)
 	const file = "site,path,type,description\n" +
-		"paris,Salle A,salle,\n" +
-		"paris,Salle A/Armoire,meuble,métal\n" +
-		"paris,Salle A/Armoire/Bac 1,bac,\n"
+		"paris,Salle A,room,\n" +
+		"paris,Salle A/Armoire,furniture,métal\n" +
+		"paris,Salle A/Armoire/Bac 1,bin,\n"
 	rep := e.importCSV("/v1/inventory/locations/import?dry_run=true", file, http.StatusOK)
 	if !rep.DryRun || rep.Valid != 3 || len(rep.Lines) != 0 {
 		t.Fatalf("dry run %+v", rep)
@@ -57,11 +57,11 @@ func TestLocationsCSV(t *testing.T) {
 	if len(rep.Lines) != 3 || rep.Lines[2].Status != "created" || rep.Lines[2].ID == "" {
 		t.Fatalf("import %+v", rep)
 	}
-	rep = e.importCSV("/v1/inventory/locations/import", file+"paris,salle a/Étagère,etagere,\n", http.StatusOK)
+	rep = e.importCSV("/v1/inventory/locations/import", file+"paris,salle a/Étagère,shelf,\n", http.StatusOK)
 	if rep.Lines[0].Status != "exists" || rep.Lines[3].Status != "created" {
 		t.Fatalf("reimport %+v", rep)
 	}
-	rep = e.importCSV("/v1/inventory/locations/import", "site;path;type\nparis;X/Y;bac\nparis;Z;zz\nparis;;salle\n",
+	rep = e.importCSV("/v1/inventory/locations/import", "site;path;type\nparis;X/Y;bin\nparis;Z;zz\nparis;;room\n",
 		http.StatusUnprocessableEntity)
 	if len(rep.Errors) != 3 || rep.Errors[0].Message != "parent_not_found" || rep.Errors[1].Column != "type" {
 		t.Fatalf("errors %+v", rep)
@@ -72,7 +72,7 @@ func TestLocationsCSV(t *testing.T) {
 		t.Fatalf("export %v", recs)
 	}
 	e.authz.Set(PermLocationRead)
-	rep = e.importCSV("/v1/inventory/locations/import", "site,path,type\nparis,New,salle\n", http.StatusUnprocessableEntity)
+	rep = e.importCSV("/v1/inventory/locations/import", "site,path,type\nparis,New,room\n", http.StatusUnprocessableEntity)
 	if rep.Errors[0].Message != "forbidden" {
 		t.Fatalf("forbidden %+v", rep)
 	}
@@ -82,7 +82,7 @@ func TestLocationsCSV(t *testing.T) {
 
 func TestItemsCSV(t *testing.T) {
 	e := newAPI(t)
-	e.importCSV("/v1/inventory/locations/import", "site,path,type\nparis,Salle A,salle\n", http.StatusOK)
+	e.importCSV("/v1/inventory/locations/import", "site,path,type\nparis,Salle A,room\n", http.StatusOK)
 	const items = "name,site,location,kind,tags,purchase_price,purchase_date,supplier,custom_fields,required_training_type_ids\n" +
 		"Perceuse,paris,Salle A,tool,bois|métal,\"12,5\",2026-01-02,Brico,voltage=18V,t1\n" +
 		"=cmd,paris,,machine,,,,,,\n"

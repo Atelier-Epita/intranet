@@ -35,7 +35,7 @@ func TestConsumption(t *testing.T) {
 		Lines: []purchase.Line{{Line: testenv.Line("x", 1, 99999, 2000)}}})
 	_, _ = e.Purchases.Create(ctx, pending)
 	x, _ := e.Expenses.Prepare(testenv.As(testenv.Member), expense.Input{SiteID: "paris", BudgetID: b.ID, Title: "Vis", Date: "2026-10-01",
-		Category: "materiel", AmountCents: 2400, VATCents: 400})
+		Category: "equipment", AmountCents: 2400, VATCents: 400})
 	x, _ = e.Expenses.Create(ctx, x)
 	x, _ = e.Expenses.Submit(ctx, x)
 	if _, err := e.Expenses.Decide(ctx, x, true, ""); err != nil {

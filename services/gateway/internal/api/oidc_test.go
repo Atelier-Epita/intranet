@@ -45,7 +45,7 @@ func TestOIDCLogin(t *testing.T) {
 		t.Fatalf("me: %+v", me)
 	}
 	// A new login rotates the session.
-	if loc := e.oidcLogin("/v1/auth/login?redirect=/app/projets"); loc != webOrigin+"/app/projets" {
+	if loc := e.oidcLogin("/v1/auth/login?redirect=/app/projects"); loc != webOrigin+"/app/projects" {
 		t.Fatalf("redirect: %s", loc)
 	}
 	second := e.cookie
@@ -56,7 +56,7 @@ func TestOIDCLogin(t *testing.T) {
 	e.cookie = second
 
 	// Step-up re-authenticates with acr_values and refreshes ACR / auth_time.
-	if loc := e.oidcLogin("/v1/auth/step-up?redirect=/app/finances"); loc != webOrigin+"/app/finances" {
+	if loc := e.oidcLogin("/v1/auth/step-up?redirect=/app/finance"); loc != webOrigin+"/app/finance" {
 		t.Fatalf("step-up redirect: %s", loc)
 	}
 	e.do(http.MethodGet, "/v1/members", "", nil)
@@ -77,7 +77,7 @@ func TestOIDCLogin(t *testing.T) {
 
 func TestOIDCFailures(t *testing.T) {
 	e := newEnv(t, nil)
-	failed := webOrigin + "/connexion?error=login_failed"
+	failed := webOrigin + "/login?error=login_failed"
 	if w := e.do(http.MethodGet, "/v1/auth/callback?state=forged&code=x", "", nil); w.Header().Get("Location") != failed {
 		t.Fatalf("forged state: %d %s", w.Code, w.Header().Get("Location"))
 	}

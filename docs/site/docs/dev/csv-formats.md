@@ -78,9 +78,9 @@ grant is not enough). Limits: **1 MiB** request body (`400 invalid_file` above),
 | `last_name` | yes | text, 1–64 characters |
 | `personal_email` | no | bare e-mail address (no display name), ≤ 254 characters |
 | `phone` | no | optional `+`, then 6–24 characters among digits, space, `( ) . -` |
-| `poles` | no | `\|` list among `tech`, `velo`, `textile`, `mecanique`, `impression_3d`, `communication` |
+| `poles` | no | `\|` list among `tech`, `bike`, `textile`, `mechanics`, `printing_3d`, `communication` |
 | `site` | no | **one** site ID matching `^[a-z0-9][a-z0-9_-]{0,63}$` |
-| `status` | no | key of an existing status; default `MEMBER_DEFAULT_STATUS` (`actif`) |
+| `status` | no | key of an existing status; default `MEMBER_DEFAULT_STATUS` (`active`) |
 
 Not importable: display name (defaults to `first_name last_name`), birth date, pronouns, locale (`fr`).
 Parser messages: `unknown pole (allowed: …)`, `invalid site identifier`, `unknown status`.
@@ -105,8 +105,8 @@ blank line or a quoted cell spanning several lines, validation errors and outcom
 
 ```csv
 first_name;last_name;personal_email;phone;poles;site;status
-Ada;Lovelace;ada@example.org;+33 6 12 34 56 78;tech|impression_3d;paris;actif
-Jean;Dupont;;;velo;strasbourg;
+Ada;Lovelace;ada@example.org;+33 6 12 34 56 78;tech|printing_3d;paris;active
+Jean;Dupont;;;bike;strasbourg;
 ```
 
 ### Export
@@ -128,7 +128,7 @@ audited as `members.member.export`. Filters: `q`, `status`, `pole`, `site`, `inc
 
 ```csv
 id,first_name,last_name,display_name,workspace_email,personal_email,phone,poles,site,status
-6f1c…,Ada,Lovelace,Ada Lovelace,ada.lovelace@atelier-maker.fr,ada@example.org,'+33 6 12 34 56 78,tech|impression_3d,paris,actif
+6f1c…,Ada,Lovelace,Ada Lovelace,ada.lovelace@atelier-maker.fr,ada@example.org,'+33 6 12 34 56 78,tech|printing_3d,paris,active
 ```
 
 ## Inventory
@@ -163,14 +163,14 @@ Items only:
 | Column | Required | Format |
 |---|---|---|
 | `kind` | no | `tool` (default) or `machine` |
-| `status` | no | `disponible` (default), `emprunte`, `en_maintenance`, `hors_service`, `perdu` |
+| `status` | no | `available` (default), `borrowed`, `in_maintenance`, `out_of_service`, `lost` |
 | `required_training_type_ids` | no | `\|` list of up to 20 training type IDs |
 
-Consumables only (`kind` is always `consumable`, status `disponible`):
+Consumables only (`kind` is always `consumable`, status `available`):
 
 | Column | Required | Format |
 |---|---|---|
-| `unit` | yes | `piece`, `m`, `g`, `kg`, `ml`, `l`, `feuille` |
+| `unit` | yes | `piece`, `m`, `g`, `kg`, `ml`, `l`, `sheet` |
 | `quantity` | no | decimal ≥ 0, default 0 |
 | `low_stock_threshold` | no | decimal ≥ 0 |
 | `unit_cost` | no | decimal ≥ 0 |
@@ -183,7 +183,7 @@ Laser Epilog;paris;Salle B;machine;découpe;;12000;2024-01-15;
 
 ```csv
 name,site,unit,quantity,low_stock_threshold,unit_cost
-Contreplaqué 3 mm,paris,feuille,40,10,"4,50"
+Contreplaqué 3 mm,paris,sheet,40,10,"4,50"
 Filament PLA noir,paris,kg,12,2,22
 ```
 
@@ -209,7 +209,7 @@ columns (`id`, `short_code`, `location_id`…), so an export can be re-imported 
 |---|---|---|
 | `site` | yes | site ID |
 | `path` | yes | names from the site root separated by `/` (`Salle A/Armoire 1`); each name 1–100 characters |
-| `type` | yes | key of a location type of the site (defaults: `salle`, `meuble`, `etagere`, `bac`); else `type` / `unknown` |
+| `type` | yes | key of a location type of the site (defaults: `room`, `furniture`, `shelf`, `bin`); else `type` / `unknown` |
 | `description` | no | ≤ 1000 characters |
 
 Lines are processed in order: the parent of a path must exist or be created by an earlier line (otherwise
@@ -218,9 +218,9 @@ left unchanged.
 
 ```csv
 site,path,type,description
-paris,Salle A,salle,Atelier bois
-paris,Salle A/Armoire 1,meuble,
-paris,Salle A/Armoire 1/Étagère haute,etagere,Visserie
+paris,Salle A,room,Atelier bois
+paris,Salle A/Armoire 1,furniture,
+paris,Salle A/Armoire 1/Étagère haute,shelf,Visserie
 ```
 
 ### Locations export
@@ -231,6 +231,6 @@ so the file can be re-imported as is. Columns: `id`, `site`, `path`, `type`, `de
 
 ```csv
 id,site,path,type,description,parent_id
-01J…A,paris,Salle A,salle,Atelier bois,
-01J…B,paris,Salle A/Armoire 1,meuble,,01J…A
+01J…A,paris,Salle A,room,Atelier bois,
+01J…B,paris,Salle A/Armoire 1,furniture,,01J…A
 ```

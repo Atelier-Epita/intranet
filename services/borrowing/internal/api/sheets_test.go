@@ -142,7 +142,7 @@ func TestListAndExport(t *testing.T) {
 	if next := x.list(admin, "?limit=2&cursor="+p.NextCursor); len(next.Items) != 1 {
 		t.Fatal("next page")
 	}
-	if got := x.list(admin, "?status=brouillon&site=paris&borrower_kind=member&q=ada&overdue=false"); len(got.Items) != 3 {
+	if got := x.list(admin, "?status=draft&site=paris&borrower_kind=member&q=ada&overdue=false"); len(got.Items) != 3 {
 		t.Fatalf("filters %d", len(got.Items))
 	}
 	x.authz.Grant(testenv.Other, PermReadAll, authzclient.Scope{All: true})
@@ -154,7 +154,7 @@ func TestListAndExport(t *testing.T) {
 	x.expect(x.call(http.MethodGet, "/v1/borrowing/sheets?limit=x", admin, nil), http.StatusBadRequest, nil)
 
 	x.expect(x.call(http.MethodGet, "/v1/borrowing/sheets/export.csv", admin, nil), http.StatusForbidden, nil)
-	w = x.call(http.MethodGet, "/v1/borrowing/sheets/export.csv?status=brouillon", admin+"!", nil)
+	w = x.call(http.MethodGet, "/v1/borrowing/sheets/export.csv?status=draft", admin+"!", nil)
 	x.expect(w, http.StatusOK, nil)
 	lines := strings.Split(strings.TrimSpace(w.Body.String()), "\n")
 	if len(lines) != 4 || !strings.Contains(lines[0], "borrower_name") || !strings.Contains(lines[1], "Ada Lovelace") {

@@ -1,4 +1,4 @@
-// Package issue implements item issues reported by members (status ouvert → en_cours → resolu).
+// Package issue implements item issues reported by members (status open → in_progress → resolved).
 package issue
 
 import (
@@ -17,11 +17,11 @@ import (
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/store"
 )
 
-// Statuses (French slugs).
+// Statuses.
 const (
-	StatusOpen       = "ouvert"
-	StatusInProgress = "en_cours"
-	StatusResolved   = "resolu"
+	StatusOpen       = "open"
+	StatusInProgress = "in_progress"
+	StatusResolved   = "resolved"
 )
 
 // Statuses lists the issue statuses.

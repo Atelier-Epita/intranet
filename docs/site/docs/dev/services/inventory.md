@@ -6,7 +6,7 @@ description: Items, consumables, locations, stock, maintenance, issues, labels a
 # inventory
 
 :::note Not implemented yet
-- No web screens: `/app/inventaire` is still a placeholder page in `web/`.
+- No web screens: `/app/inventory` is still a placeholder page in `web/`.
 - Label printing only publishes `inventory.label.print_requested`; no service consumes it yet (the devices
   service does not exist).
 :::
@@ -26,9 +26,9 @@ only published as events until the devices service exists). Training requirement
 
 - **Item** (`kind` = `tool` | `consumable` | `machine`): name, description, category, brand, model, serial,
   `site_id`, `location_id`, `project_id`, required training type IDs, photos (file IDs), tags, purchase info
-  (price, date, supplier), custom fields. Status: `disponible`, `emprunte`, `en_maintenance`, `hors_service`,
-  `perdu`. Event sourced (aggregate `item`).
-- **Consumable** extras: unit (`piece`, `m`, `g`, `kg`, `ml`, `l`, `feuille`), quantity, `low_stock_threshold`,
+  (price, date, supplier), custom fields. Status: `available`, `borrowed`, `in_maintenance`, `out_of_service`,
+  `lost`. Event sourced (aggregate `item`).
+- **Consumable** extras: unit (`piece`, `m`, `g`, `kg`, `ml`, `l`, `sheet`), quantity, `low_stock_threshold`,
   `unit_cost`. Stock movements `in` | `out` | `adjust` (reason, project, reference); a movement making the stock
   negative is refused (except `adjust`). Project cost = sum of `out` movements × unit cost.
 - **Low stock**: emitted once per downward crossing of the threshold, only when the site setting
@@ -39,7 +39,7 @@ only published as events until the devices service exists). Training requirement
   site. Items attach to any node. Moving a node rewrites the paths of its subtree in the same transaction.
 - **Maintenance plans**: on one item, every N days and/or every N uses (use count is incremented on each
   checkout), optional assignee. A job opens one task per due plan; completing it resets the counters.
-- **Issues**: reported on an item (title, description, photos), status `ouvert` → `en_cours` → `resolu`. The
+- **Issues**: reported on an item (title, description, photos), status `open` → `in_progress` → `resolved`. The
   reporter may edit their own issue (not the assignee). Photos are [files](./files.md) owned by the issue ARN
   `atl:inventory:<site>:issue/<id>` (purpose `issue`): report the issue, upload the photos, then `PATCH` its
   `photos`.
@@ -59,7 +59,7 @@ IDs) as MongoDB filters; an empty scope returns 403.
 issue photo checks to `POST /internal/v1/attachments/authorize` (`{owner, parents, action}`, caller
 `X-Atl-Principal` required; 204 allowed, 403 denied, 404 unknown owner). Read: the reporter or
 `inventory.item.read` on the issue item. Write: the reporter or `inventory.issue.handle`, or
-`inventory.issue.report` while the issue is `ouvert`. `/internal/...` routes are not routed by the gateway.
+`inventory.issue.report` while the issue is `open`. `/internal/...` routes are not routed by the gateway.
 
 ## Dependencies
 
@@ -126,7 +126,7 @@ each item separately and answer `200` with one `{id, ok, error}` result per item
 | Kafka out | `inventory.label.v1` | `print_requested` (item, short code, QR URL, copies, printer) |
 | Kafka out | `audit.records.v1` | `inventory.item.create/update/status_change/move/delete/restore/custody/purge`, `inventory.stock.in/out/adjust`, `inventory.label.print`, `inventory.location.create/update/delete/move/type_create/type_update/type_delete`, `inventory.settings.update`, `inventory.maintenance.plan_create/plan_update/plan_delete/task_due/task_complete`, `inventory.issue.report/update/status_change`, exports `inventory.item.export`, `inventory.location.export` |
 | Kafka in | `finance.purchase.v1` (`INVENTORY_PURCHASE_TOPIC`), group `inventory-purchases` | `finance.purchase.received`: one stock `in` movement per received line with an item (reference `purchase:<purchase>:<line>:<receipt_seq>`, legacy events without `receipt_seq` keep `purchase:<purchase>:<line>`; idempotent on redelivery; quantity in item units, `quantity_milli` preferred), weighted average `unit_cost` (euros, from `unit_cost_cents`); unknown, deleted or non-consumable items are skipped |
-| Kafka in | `borrowing.sheet.v1` (`INVENTORY_CUSTODY_TOPIC`), group `inventory-custody` | `checked_out` → `emprunte` (+1 use), `items_returned` → `disponible`; idempotent per sheet, unknown or deleted items and malformed events (or more than 500 items) are skipped |
+| Kafka in | `borrowing.sheet.v1` (`INVENTORY_CUSTODY_TOPIC`), group `inventory-custody` | `checked_out` → `borrowed` (+1 use), `items_returned` → `available`; idempotent per sheet, unknown or deleted items and malformed events (or more than 500 items) are skipped |
 
 Location and site settings changes are audited but publish no domain event. Background jobs (purge of soft
 deleted items every `INVENTORY_PURGE_INTERVAL`, maintenance task generation every
@@ -161,7 +161,7 @@ on `_id` with cursor pagination.
 | `KAFKA_BROKERS` | `localhost:19092` | Outbox relay and custody consumer |
 | `MONGO_URI`, `MONGO_DATABASE` | `mongodb://localhost:27017/?directConnection=true`, `inventory` | MongoDB |
 | `INVENTORY_PUBLIC_URL` | `https://atelier-maker.fr` | Base of QR code URLs (`/q/<code>`); compose: `http://localhost:3000` |
-| `INVENTORY_SITES` | `paris,strasbourg` | Sites whose default location types (`salle`, `meuble`, `etagere`, `bac`) are seeded at startup |
+| `INVENTORY_SITES` | `paris,strasbourg` | Sites whose default location types (`room`, `furniture`, `shelf`, `bin`) are seeded at startup |
 | `INVENTORY_PURGE_DELAY` | `24h` | Soft delete → purge delay |
 | `INVENTORY_PURGE_INTERVAL` | `1h` | Purge job period |
 | `INVENTORY_MAINTENANCE_INTERVAL` | `15m` | Maintenance task generation period |

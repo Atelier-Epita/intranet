@@ -42,7 +42,7 @@ func mustCreate(t *testing.T, e *testenv.Env, in item.Input) item.Item {
 
 func mustLocation(t *testing.T, e *testenv.Env, parent, name string) location.Location {
 	t.Helper()
-	l, err := e.Locations.Create(testenv.Ctx(), location.Input{SiteID: "paris", ParentID: parent, Type: "salle", Name: name})
+	l, err := e.Locations.Create(testenv.Ctx(), location.Input{SiteID: "paris", ParentID: parent, Type: "room", Name: name})
 	if err != nil {
 		t.Fatal(err)
 	}

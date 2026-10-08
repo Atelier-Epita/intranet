@@ -15,8 +15,8 @@ import (
 
 // Need kinds and statuses.
 var (
-	NeedKinds    = []string{"materiau", "outil", "consommable", "produit"}
-	NeedStatuses = []string{"a_prevoir", "demande", "commande", "disponible"}
+	NeedKinds    = []string{"material", "tool", "consumable", "product"}
+	NeedStatuses = []string{"planned", "requested", "ordered", "available"}
 )
 
 // Need is something the project requires.

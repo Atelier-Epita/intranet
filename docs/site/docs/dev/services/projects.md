@@ -7,7 +7,7 @@ description: Projects lifecycle, project roles bootstrap in authz, members sync,
 
 **Status**: implemented (`services/projects`, contract: `docs/dev/phase4-contracts.md`, Projects service; specs:
 `features.md` "Project management"). Runs in the `apps` profile of `docker-compose.yml` on port 8088 and is
-reached through the gateway route `/v1/projects`. Web screens: `/app/projets`.
+reached through the gateway route `/v1/projects`. Web screens: `/app/projects`.
 
 **Role**: most activity is organised around projects (an order becomes a project). The service owns the project
 aggregate (lifecycle, details, members list), its needs, products to make and manual cost entries, and aggregates
@@ -25,20 +25,20 @@ services and only reference the project ID. Finance purchases are an extension p
   fixed after creation), `owner_id` (Keycloak ID of the creator), `owner_erased`, `status`, `customer_id`
   (optional finance customer ULID, ID only), `tags` (≤ 20, ≤ 32 chars each), `member_ids`, `roles`
   (provisioning state), `created_at`, `updated_at`, `status_changed_at`, soft delete `deleted_at` / `purge_at`.
-- **Lifecycle**: `brouillon → devis → en_cours → livre → facture → clos`, plus `annule` from any non-final state.
+- **Lifecycle**: `draft → quoted → in_progress → delivered → invoiced → closed`, plus `cancelled` from any non-final state.
 
 | From | Allowed targets |
 |---|---|
-| `brouillon` | `devis`, `en_cours`, `annule` |
-| `devis` | `brouillon`, `en_cours`, `annule` |
-| `en_cours` | `livre`, `annule` |
-| `livre` | `facture`, `clos`, `annule` |
-| `facture` | `clos`, `annule` |
-| `clos`, `annule` | final |
+| `draft` | `quoted`, `in_progress`, `cancelled` |
+| `quoted` | `draft`, `in_progress`, `cancelled` |
+| `in_progress` | `delivered`, `cancelled` |
+| `delivered` | `invoiced`, `closed`, `cancelled` |
+| `invoiced` | `closed`, `cancelled` |
+| `closed`, `cancelled` | final |
 
-- **Need**: `kind` (`materiau` \| `outil` \| `consommable` \| `produit`), `description`, `quantity` (> 0), `unit`
-  (default `piece`), optional `item_id` (inventory) and `purchase_request_id`, `status` (`a_prevoir` \| `demande`
-  \| `commande` \| `disponible`).
+- **Need**: `kind` (`material` \| `tool` \| `consumable` \| `product`), `description`, `quantity` (> 0), `unit`
+  (default `piece`), optional `item_id` (inventory) and `purchase_request_id`, `status` (`planned` \| `requested`
+  \| `ordered` \| `available`).
 - **Product to make**: `name`, `quantity` (≥ 1), `done_quantity` (≤ quantity), `notes`.
 - **Manual cost entry**: `label`, `amount_cents` (non-zero, negative for refunds), `currency` (`EUR` only),
   `date`, `created_by`.
@@ -63,7 +63,7 @@ authz REST API for the project (`?site=<site>`):
 While authz is unreachable the project is saved anyway with `roles.state = pending` (`attempts`, `last_error`,
 `next_attempt_at` with exponential backoff); the lease job `projects-provision` retries every
 `PROJECTS_PROVISION_INTERVAL`, and `POST /v1/projects/{id}/provision` retries immediately. Once done,
-`roles.state = ready` with `responsable_role_id` / `participant_role_id`. The owner keeps every project permission
+`roles.state = ready` with `manager_role_id` / `participant_role_id`. The owner keeps every project permission
 on their project in the meantime (checked locally).
 
 `member_ids` = the owner (unless erased) plus every user holding an active assignment on a role of the project. It is
@@ -101,7 +101,7 @@ OpenAPI: [API reference](/dev/api/projects) (`services/projects/openapi.yaml`). 
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/v1/projects?site&status&mine&q&tag&customer` | visible projects |
-| POST | `/v1/projects` | creates (`brouillon`) and provisions roles |
+| POST | `/v1/projects` | creates (`draft`) and provisions roles |
 | GET, PATCH, DELETE | `/v1/projects/{id}` | detail with `capabilities`; patch name, description, customer, tags; soft delete |
 | POST | `/v1/projects/{id}/status` | validated transition |
 | POST | `/v1/projects/{id}/provision` | retry role provisioning |

@@ -29,7 +29,7 @@ func TestBulk(t *testing.T) {
 	e := newAPI(t)
 	a := e.id("/v1/inventory/items", map[string]any{"kind": "tool", "name": "A", "site_id": "paris"})
 	b := e.id("/v1/inventory/items", map[string]any{"kind": "tool", "name": "B", "site_id": "paris"})
-	loc := e.id("/v1/inventory/locations", map[string]any{"site_id": "strasbourg", "type": "salle", "name": "Fablab"})
+	loc := e.id("/v1/inventory/locations", map[string]any{"site_id": "strasbourg", "type": "room", "name": "Fablab"})
 	ids := []string{a, b, "missing"}
 
 	rs := e.bulk(map[string]any{"ids": ids, "action": "update", "patch": map[string]any{"category": "coupe", "project_id": "p1"}})
@@ -40,7 +40,7 @@ func TestBulk(t *testing.T) {
 	if errorsOf(rs) != "," {
 		t.Fatalf("move %+v", rs)
 	}
-	rs = e.bulk(map[string]any{"ids": ids[:2], "action": "status", "status": "perdu", "reason": "inventaire"})
+	rs = e.bulk(map[string]any{"ids": ids[:2], "action": "status", "status": "lost", "reason": "inventaire"})
 	if errorsOf(rs) != "," {
 		t.Fatalf("status %+v", rs)
 	}
@@ -59,7 +59,7 @@ func TestBulk(t *testing.T) {
 		t.Fatalf("force delete %+v", rs)
 	}
 	got := e.expect(http.StatusOK, http.MethodGet, "/v1/inventory/items/"+a, nil).m()
-	if got["category"] != "coupe" || got["status"] != "perdu" || got["location_id"] != loc {
+	if got["category"] != "coupe" || got["status"] != "lost" || got["location_id"] != loc {
 		t.Fatalf("item %v", got)
 	}
 

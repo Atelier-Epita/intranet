@@ -66,6 +66,11 @@ and borrowing have their own defaults (HTTP 8084–8087, metrics 9184–9187). T
 Every port is bound to `127.0.0.1`. Kafka is reachable from the host on `127.0.0.1:19092`.
 Development secrets (Ed25519 principal key pair, KEK) are defaults in `docker-compose.yml`; never reuse them.
 
+:::caution Resetting local data
+Enum values and identifiers are English (`draft`, `available`, `fr_id_card`…). Data created before that change
+still holds French values and is not migrated: wipe the volumes with `docker compose down -v` and start again.
+:::
+
 ## Make targets
 
 | Target | Purpose |

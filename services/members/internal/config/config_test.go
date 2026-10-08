@@ -14,7 +14,7 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.HTTPAddr != ":8082" || c.PurgeDelay != time.Hour || c.TermStartMonth != 9 || c.DefaultStatus != "actif" ||
+	if c.HTTPAddr != ":8082" || c.PurgeDelay != time.Hour || c.TermStartMonth != 9 || c.DefaultStatus != "active" ||
 		c.Google.Enabled() || c.Keycloak.Enabled() || c.Keycloak.GoogleIDP != "google" || c.MongoDatabase != "members" {
 		t.Fatalf("defaults: %+v", c)
 	}

@@ -118,9 +118,9 @@ func TestIdentityAccess(t *testing.T) {
 func TestExtract(t *testing.T) {
 	x := newHarness(t)
 	birth := "1999-04-01"
-	x.env.Upstream.Identity = clients.Identity{DocumentType: "cni", FirstName: "Élodie", LastName: "Martin", BirthDate: &birth}
+	x.env.Upstream.Identity = clients.Identity{DocumentType: "fr_id_card", FirstName: "Élodie", LastName: "Martin", BirthDate: &birth}
 	path := "/v1/borrowing/identity/extract"
-	ct, body := form(map[string]string{"kind": "cni"}, "image", testenv.JPEG)
+	ct, body := form(map[string]string{"kind": "fr_id_card"}, "image", testenv.JPEG)
 	var id clients.Identity
 	w := x.do(http.MethodPost, path, admin, ct, body)
 	x.expect(w, http.StatusOK, &id)

@@ -91,7 +91,7 @@ func TestIssues(t *testing.T) {
 	e.expect(http.StatusBadRequest, http.MethodPost, base, "{")
 
 	got := e.expect(http.StatusOK, http.MethodGet, base+"/"+id, nil).m()
-	if got["status"] != "ouvert" || got["reported_by"] == nil {
+	if got["status"] != "open" || got["reported_by"] == nil {
 		t.Fatalf("get %v", got)
 	}
 	e.expect(http.StatusNotFound, http.MethodGet, base+"/missing", nil)
@@ -99,7 +99,7 @@ func TestIssues(t *testing.T) {
 	var page struct {
 		Items []map[string]any `json:"items"`
 	}
-	e.expect(http.StatusOK, http.MethodGet, base+"?site=paris&status=ouvert&item="+it+"&project=p1", nil).json(&page)
+	e.expect(http.StatusOK, http.MethodGet, base+"?site=paris&status=open&item="+it+"&project=p1", nil).json(&page)
 	if len(page.Items) != 1 {
 		t.Fatalf("list %+v", page)
 	}
@@ -110,7 +110,7 @@ func TestIssues(t *testing.T) {
 	e.authz.Set(PermRead, PermIssueReport)
 	e.expect(http.StatusOK, http.MethodPatch, base+"/"+id, map[string]any{"description": "trois dents"})
 	e.expect(http.StatusForbidden, http.MethodPatch, base+"/"+id, map[string]any{"assignee_id": "u3"})
-	e.expect(http.StatusForbidden, http.MethodPut, base+"/"+id+"/status", map[string]any{"status": "en_cours"})
+	e.expect(http.StatusForbidden, http.MethodPut, base+"/"+id+"/status", map[string]any{"status": "in_progress"})
 	e.user.ID = "00000000-0000-4000-8000-000000000009"
 	e.expect(http.StatusForbidden, http.MethodPatch, base+"/"+id, map[string]any{"description": "x"})
 
@@ -118,12 +118,12 @@ func TestIssues(t *testing.T) {
 	e.expect(http.StatusOK, http.MethodPatch, base+"/"+id, map[string]any{"assignee_id": "u3"})
 	e.expect(http.StatusBadRequest, http.MethodPatch, base+"/"+id, "[")
 	e.expect(http.StatusNotFound, http.MethodPatch, base+"/missing", map[string]any{"title": "x"})
-	st := e.expect(http.StatusOK, http.MethodPut, base+"/"+id+"/status", map[string]any{"status": "resolu", "resolution": "lame changée"}).m()
-	if st["status"] != "resolu" || st["resolution"] != "lame changée" {
+	st := e.expect(http.StatusOK, http.MethodPut, base+"/"+id+"/status", map[string]any{"status": "resolved", "resolution": "lame changée"}).m()
+	if st["status"] != "resolved" || st["resolution"] != "lame changée" {
 		t.Fatal(st)
 	}
 	e.expect(http.StatusUnprocessableEntity, http.MethodPut, base+"/"+id+"/status", map[string]any{"status": "x"})
-	e.expect(http.StatusNotFound, http.MethodPut, base+"/missing/status", map[string]any{"status": "resolu"})
+	e.expect(http.StatusNotFound, http.MethodPut, base+"/missing/status", map[string]any{"status": "resolved"})
 
 	e.authz.Set()
 	e.expect(http.StatusForbidden, http.MethodGet, base, nil)

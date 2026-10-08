@@ -24,7 +24,7 @@ def _extractor() -> IdentityExtractor:
 def test_synthetic_cni_mrz():
     img = render_lines(td1_lines(), header=["REPUBLIQUE FRANCAISE", "CARTE NATIONALE D IDENTITE"])
     out = _extractor().extract(img, Kind.AUTO, today=dt.date(2026, 10, 6))
-    assert out.document_type == "cni"
+    assert out.document_type == "fr_id_card"
     assert out.last_name == "DUPONT"
     assert out.first_name == "JEANNE MARIE"
     assert out.birth_date == "1995-04-12"
@@ -45,7 +45,7 @@ def test_http_round_trip(make_client):
     resp = client.post(
         "/v1/extract/identity",
         files={"image": ("cni.jpg", encode(img, "JPEG"), "image/jpeg")},
-        data={"kind": "cni"},
+        data={"kind": "fr_id_card"},
         headers=auth_headers(kind="service"),
     )
     assert resp.status_code == 200

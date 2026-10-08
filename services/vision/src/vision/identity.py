@@ -18,7 +18,7 @@ class Kind(StrEnum):
     """Requested document kind."""
 
     AUTO = "auto"
-    CNI = "cni"
+    FR_ID_CARD = "fr_id_card"
     EPITA_CARD = "epita_card"
 
 
@@ -78,17 +78,17 @@ class IdentityExtractor:
             The extraction; unrecognised documents yield document_type "unknown".
         """
         out = Extraction()
-        if kind in (Kind.AUTO, Kind.CNI):
-            if self._cni(img, out, today):
+        if kind in (Kind.AUTO, Kind.FR_ID_CARD):
+            if self._fr_id_card(img, out, today):
                 return out
-            if kind is Kind.CNI:
+            if kind is Kind.FR_ID_CARD:
                 return out
         lines = self.tess.lines(images.for_ocr(img), self.text_lang, psm=3)
         if kind is Kind.EPITA_CARD or epita.is_epita_card(lines, self.layout):
             self._epita(lines, out, today)
             if not epita.is_epita_card(lines, self.layout):
                 out.warnings.append("epita_keywords_not_found")
-        elif "cni_pre_2021_not_supported" not in out.warnings:
+        elif "fr_id_card_pre_2021_not_supported" not in out.warnings:
             out.warnings.append("document_not_recognized")
         return out
 
@@ -108,17 +108,17 @@ class IdentityExtractor:
                 break
         return best, legacy
 
-    def _cni(self, img: Image.Image, out: Extraction, today: dt.date | None) -> bool:
+    def _fr_id_card(self, img: Image.Image, out: Extraction, today: dt.date | None) -> bool:
         best, legacy = self._find_mrz(img, today)
         if best is None or best.td1.check_ratio < 0.5:
-            out.warnings.append("cni_pre_2021_not_supported" if legacy else "mrz_not_found")
+            out.warnings.append("fr_id_card_pre_2021_not_supported" if legacy else "mrz_not_found")
             return False
         td1 = best.td1
         out.document_type = (
-            "cni" if td1.issuer == "FRA" and td1.document_code == "ID" else "unknown"
+            "fr_id_card" if td1.issuer == "FRA" and td1.document_code == "ID" else "unknown"
         )
         if out.document_type == "unknown":
-            out.warnings.append("mrz_not_french_cni")
+            out.warnings.append("mrz_not_fr_id_card")
         out.first_name = td1.first_names or None
         out.last_name = td1.last_name or None
         out.birth_date = td1.birth_date.isoformat() if td1.birth_date else None
@@ -135,7 +135,7 @@ class IdentityExtractor:
         if td1.expiry_date and td1.expiry_date < (today or dt.date.today()):
             out.warnings.append("document_expired")
         out.warnings.append("names_not_checksummed")
-        return out.document_type == "cni"
+        return out.document_type == "fr_id_card"
 
     def _epita(self, lines: list[Line], out: Extraction, today: dt.date | None) -> None:
         res = epita.extract(lines, self.layout, today=today)

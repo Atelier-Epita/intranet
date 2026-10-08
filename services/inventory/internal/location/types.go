@@ -32,10 +32,10 @@ type TypeInput struct {
 
 // DefaultTypes are seeded for every site (French labels).
 var DefaultTypes = []TypeInput{
-	{Key: "salle", Name: "Salle", Order: 10},
-	{Key: "meuble", Name: "Meuble", Order: 20},
-	{Key: "etagere", Name: "Étagère", Order: 30},
-	{Key: "bac", Name: "Bac", Order: 40},
+	{Key: "room", Name: "Salle", Order: 10},
+	{Key: "furniture", Name: "Meuble", Order: 20},
+	{Key: "shelf", Name: "Étagère", Order: 30},
+	{Key: "bin", Name: "Bac", Order: 40},
 }
 
 var (

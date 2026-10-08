@@ -21,7 +21,7 @@ func (h *Handler) registerIssues(g *gin.RouterGroup) {
 type issueQuery struct {
 	Site    string `form:"site" binding:"max=64"`
 	Item    string `form:"item" binding:"max=64"`
-	Status  string `form:"status" binding:"omitempty,oneof=ouvert en_cours resolu"`
+	Status  string `form:"status" binding:"omitempty,oneof=open in_progress resolved"`
 	Project string `form:"project" binding:"max=64"`
 }
 
@@ -90,7 +90,7 @@ func (h *Handler) updateIssue(c *gin.Context) {
 }
 
 type issueStatusBody struct {
-	Status     string `json:"status" binding:"required,oneof=ouvert en_cours resolu"`
+	Status     string `json:"status" binding:"required,oneof=open in_progress resolved"`
 	Resolution string `json:"resolution" binding:"max=4000"`
 }
 

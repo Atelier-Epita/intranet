@@ -52,11 +52,11 @@ func StatusARN(id string) arn.ARN { return arn.New("members", arn.Wildcard, "sta
 
 // Seeds are the default statuses (French labels).
 var Seeds = []StatusInput{
-	{Key: "actif", Label: "Actif", LabelEn: "Active", AutoRenew: true, Position: 0},
-	{Key: "bureau", Label: "Bureau", LabelEn: "Board", AutoRenew: true, Position: 1},
-	{Key: "honoraire", Label: "Membre honoraire", LabelEn: "Honorary member", AutoRenew: true, Position: 2},
+	{Key: "active", Label: "Actif", LabelEn: "Active", AutoRenew: true, Position: 0},
+	{Key: "board", Label: "Bureau", LabelEn: "Board", AutoRenew: true, Position: 1},
+	{Key: "honorary", Label: "Membre honoraire", LabelEn: "Honorary member", AutoRenew: true, Position: 2},
 	{Key: "alumni", Label: "Alumni", LabelEn: "Alumni", Position: 3},
-	{Key: "inactif", Label: "Inactif", LabelEn: "Inactive", Position: 4},
+	{Key: "inactive", Label: "Inactif", LabelEn: "Inactive", Position: 4},
 }
 
 // Seed inserts the default statuses that do not exist yet.

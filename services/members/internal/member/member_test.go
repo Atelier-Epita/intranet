@@ -39,7 +39,7 @@ func TestCreate(t *testing.T) {
 	ctx := testenv.As(admin)
 	v := create(t, e, member.Input{FirstName: "Élodie", LastName: "Dupont-Martin", PersonalEmail: "elo@perso.fr",
 		Phone: "+33 6 12 34 56 78", BirthDate: "2001-02-03", Poles: []string{"tech"}, SiteIDs: []string{"paris"}})
-	if v.WorkspaceEmail != "elodie.dupont-martin@"+testenv.Domain || v.Status != "actif" || v.Locale != "fr" ||
+	if v.WorkspaceEmail != "elodie.dupont-martin@"+testenv.Domain || v.Status != "active" || v.Locale != "fr" ||
 		v.DisplayName != "Élodie Dupont-Martin" || v.Private == nil || v.Private.Phone != "+33 6 12 34 56 78" {
 		t.Fatalf("view: %+v %+v", v, v.Private)
 	}
@@ -64,8 +64,8 @@ func TestCreate(t *testing.T) {
 	}
 	// Homonym gets a numbered address; a taken Workspace address is skipped.
 	e.Workspace.Taken["elodie.dupont-martin2@"+testenv.Domain] = true
-	v2 := create(t, e, member.Input{FirstName: "Elodie", LastName: "Dupont Martin", Status: "bureau", Locale: "en"})
-	if v2.WorkspaceEmail != "elodie.dupont-martin3@"+testenv.Domain || v2.Status != "bureau" {
+	v2 := create(t, e, member.Input{FirstName: "Elodie", LastName: "Dupont Martin", Status: "board", Locale: "en"})
+	if v2.WorkspaceEmail != "elodie.dupont-martin3@"+testenv.Domain || v2.Status != "board" {
 		t.Fatalf("homonym: %s", v2.WorkspaceEmail)
 	}
 	if _, err := e.Members.Create(ctx, member.Input{FirstName: "", LastName: "x", Poles: []string{"cuisine"}}); code(err) != "validation_failed" {
@@ -129,7 +129,7 @@ func TestUpdateAndStatus(t *testing.T) {
 	ctx := testenv.As(admin)
 	v := create(t, e, member.Input{FirstName: "Ana", LastName: "Lopez", Phone: "0612345678"})
 	s := func(x string) *string { return &x }
-	poles := []string{"velo", "textile"}
+	poles := []string{"bike", "textile"}
 	u, err := e.Members.Update(ctx, v.ID, member.Patch{DisplayName: s("Ana L."), Phone: s("0700000000"),
 		Pronouns: s("elle"), Locale: s("en"), AvatarKey: s("avatars/a.webp"), Poles: &poles, FirstName: s("Anna")})
 	if err != nil || u.DisplayName != "Ana L." || u.Private.Phone != "0700000000" || u.FirstName != "Anna" || len(u.Poles) != 2 {
@@ -222,7 +222,7 @@ func TestDepartureAndErasure(t *testing.T) {
 	if _, err := e.Members.Restore(ctx, v.ID); code(err) != "member_erased" {
 		t.Fatalf("restore erased: %v", err)
 	}
-	if _, err := e.Members.ChangeStatus(ctx, v.ID, "actif"); code(err) != "member_erased" {
+	if _, err := e.Members.ChangeStatus(ctx, v.ID, "active"); code(err) != "member_erased" {
 		t.Fatalf("status erased: %v", err)
 	}
 	// Force delete of an active member.
@@ -284,7 +284,7 @@ func TestList(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.As(admin)
 	a := create(t, e, member.Input{FirstName: "Hélène", LastName: "Garçon", Poles: []string{"tech"}, SiteIDs: []string{"paris"}})
-	b := create(t, e, member.Input{FirstName: "Bruno", LastName: "Helman", Poles: []string{"velo"}, SiteIDs: []string{"lyon"}, Status: "bureau"})
+	b := create(t, e, member.Input{FirstName: "Bruno", LastName: "Helman", Poles: []string{"bike"}, SiteIDs: []string{"lyon"}, Status: "board"})
 	all := authzclient.Scope{All: true}
 	cases := []struct {
 		f    member.Filter
@@ -294,7 +294,7 @@ func TestList(t *testing.T) {
 		{member.Filter{Scope: all, Query: "hel"}, 2},
 		{member.Filter{Scope: all, Query: "HELENE gar"}, 1},
 		{member.Filter{Scope: all, Query: "helene.garcon"}, 1},
-		{member.Filter{Scope: all, Status: "bureau"}, 1},
+		{member.Filter{Scope: all, Status: "board"}, 1},
 		{member.Filter{Scope: all, Pole: "tech"}, 1},
 		{member.Filter{Scope: all, Site: "lyon"}, 1},
 		{member.Filter{Scope: authzclient.Scope{Sites: []string{"paris"}}}, 1},

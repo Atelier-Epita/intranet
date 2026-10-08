@@ -134,9 +134,9 @@ paths:
         | last_name | yes | text, max 64 |
         | personal_email | no | e-mail address |
         | phone | no | digits, spaces, `+ . - ( )`, 6 to 24 characters |
-        | poles | no | list separated by a vertical bar (e.g. `tech&#124;velo`) of tech, velo, textile, mecanique, impression_3d, communication |
+        | poles | no | list separated by a vertical bar (e.g. `tech&#124;bike`) of tech, bike, textile, mechanics, printing_3d, communication |
         | site | no | site identifier (lowercase letters, digits, `-`, `_`) |
-        | status | no | existing status key (default `actif`) |
+        | status | no | existing status key (default `active`) |
 
         The whole file is validated first: any error returns 422 with per-line errors and nothing is created.
         With `dry_run=true` only the validation runs. Otherwise each line is provisioned like `POST /v1/members`
@@ -228,7 +228,7 @@ paths:
   /v1/members/statuses:
     get:
       operationId: listStatuses
-      summary: Membership statuses (seeded actif, bureau, honoraire, alumni, inactif)
+      summary: Membership statuses (seeded active, board, honorary, alumni, inactive)
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/cursor'
@@ -618,7 +618,7 @@ components:
         detail: {type: string}
         instance: {type: string}
         fields: {type: object, additionalProperties: {type: string}}
-    Pole: {type: string, enum: [tech, velo, textile, mecanique, impression_3d, communication]}
+    Pole: {type: string, enum: [tech, bike, textile, mechanics, printing_3d, communication]}
     MemberInput:
       type: object
       required: [first_name, last_name]
@@ -633,7 +633,7 @@ components:
         locale: {type: string, enum: [fr, en]}
         poles: {type: array, items: {$ref: '#/components/schemas/Pole'}}
         site_ids: {type: array, items: {type: string}}
-        status: {type: string, description: Status key, default actif}
+        status: {type: string, description: Status key, default active}
     MemberPatch:
       type: object
       properties:

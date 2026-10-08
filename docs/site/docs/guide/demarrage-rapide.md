@@ -7,7 +7,7 @@ description: Se connecter, naviguer, changer de langue et de thème, activer le 
 
 ## Se connecter
 
-1. Cliquez sur **Se connecter** en haut des pages publiques (ou ouvrez `/connexion`).
+1. Cliquez sur **Se connecter** en haut des pages publiques (ou ouvrez `/login`).
    La page **Connexion à l'intranet** s'affiche.
 2. Cliquez sur **Se connecter avec Google** et choisissez votre compte de l'association
    (`prenom.nom@…`, créé lors de votre inscription).

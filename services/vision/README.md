@@ -26,15 +26,15 @@ docker build -t atl-vision services/vision   # from the repository root
 
 | Method | Path                    | Description                                                         |
 |--------|-------------------------|---------------------------------------------------------------------|
-| POST   | `/v1/extract/identity`  | multipart `image` (jpeg/png/webp/heic) + `kind` = `auto\|cni\|epita_card` |
+| POST   | `/v1/extract/identity`  | multipart `image` (jpeg/png/webp/heic) + `kind` = `auto\|fr_id_card\|epita_card` |
 | POST   | `/v1/detect/qr`         | multipart `images` (repeated) → `{codes: [{image_index, text, format}]}` |
 | GET    | `/healthz`, `/readyz`   | liveness / readiness (Tesseract runnable)                           |
 | GET    | `/metrics`              | Prometheus                                                          |
 
-Identity response: `{document_type: cni|epita_card|unknown, first_name, last_name,
+Identity response: `{document_type: fr_id_card|epita_card|unknown, first_name, last_name,
 birth_date (YYYY-MM-DD|null), confidence, fields_confidence, warnings}`. Warning codes:
 `names_not_checksummed`, `mrz_check_digit_mismatch`, `document_expired`, `mrz_not_found`,
-`mrz_not_french_cni`, `cni_pre_2021_not_supported`, `document_not_recognized`,
+`mrz_not_fr_id_card`, `fr_id_card_pre_2021_not_supported`, `document_not_recognized`,
 `epita_keywords_not_found`, `name_not_found`, `birth_date_not_found`.
 
 ## Configuration (env)

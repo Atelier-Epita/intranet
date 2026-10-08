@@ -14,18 +14,18 @@ import (
 	"github.com/Atelier-Epita/intranet/services/projects/internal/text"
 )
 
-// Statuses (French slugs).
+// Statuses.
 const (
-	StatusDraft     = "brouillon"
-	StatusQuote     = "devis"
-	StatusOngoing   = "en_cours"
-	StatusDelivered = "livre"
-	StatusInvoiced  = "facture"
-	StatusClosed    = "clos"
-	StatusCancelled = "annule"
+	StatusDraft     = "draft"
+	StatusQuote     = "quoted"
+	StatusOngoing   = "in_progress"
+	StatusDelivered = "delivered"
+	StatusInvoiced  = "invoiced"
+	StatusClosed    = "closed"
+	StatusCancelled = "cancelled"
 )
 
-// transitions lists the statuses reachable from each status (annule from any non-final one).
+// transitions lists the statuses reachable from each status (cancelled from any non-final one).
 var transitions = map[string][]string{
 	StatusDraft:     {StatusQuote, StatusOngoing, StatusCancelled},
 	StatusQuote:     {StatusDraft, StatusOngoing, StatusCancelled},
@@ -66,7 +66,7 @@ const (
 // Roles is the provisioning state of the default project roles.
 type Roles struct {
 	State         string     `bson:"state" json:"state"`
-	ManagerID     string     `bson:"responsable_role_id,omitempty" json:"responsable_role_id,omitempty"` //nolint:misspell // French role name
+	ManagerID     string     `bson:"manager_role_id,omitempty" json:"manager_role_id,omitempty"`
 	ParticipantID string     `bson:"participant_role_id,omitempty" json:"participant_role_id,omitempty"`
 	Attempts      int        `bson:"attempts" json:"attempts"`
 	LastError     string     `bson:"last_error,omitempty" json:"last_error,omitempty"`

@@ -223,7 +223,7 @@ func TestDegraded(t *testing.T) {
 
 func TestSafeRedirect(t *testing.T) {
 	for in, want := range map[string]string{
-		"/app": "/app", "/app/projets?x=1": "/app/projets?x=1", "/app?a": "/app?a", "/app#x": "/app#x",
+		"/app": "/app", "/app/projects?x=1": "/app/projects?x=1", "/app?a": "/app?a", "/app#x": "/app#x",
 		"": "/app", "https://evil.example/app": "/app", "//evil.example": "/app", "/application": "/app",
 		"/app//evil.example": "/app", "/app/\\evil": "/app", "/app/\r\nx": "/app", "/public": "/app",
 	} {

@@ -114,8 +114,8 @@ OpenAPI: [API reference](/dev/api/events) (`services/events/openapi.yaml`).
 | Kafka in | `members.member.v1` | `members.member.erased` (subject = member ID, else `data.id`; other fields ignored) → token revocation and invitee removal (group `events-erasure`) |
 | Kafka out | `events.event.v1.dlq` | Google sync failures after 5 attempts |
 
-The public web pages (main page planning, `/evenements`) read `GET /v1/public/events`; no web screen uses the
-authenticated API yet (`/app/evenements` is a "coming soon" placeholder).
+The public web pages (main page planning, `/events`) read `GET /v1/public/events`; no web screen uses the
+authenticated API yet (`/app/events` is a "coming soon" placeholder).
 
 See [CQRS](../architecture/cqrs.md) and [Kafka](../architecture/kafka.md) for the outbox and event envelope.
 
@@ -135,7 +135,7 @@ See [CQRS](../architecture/cqrs.md) and [Kafka](../architecture/kafka.md) for th
   machine does not change its inventory status.
 - Soft-deleted events (awaiting purge) and the event log keep an erased member's ID in `invitees.user_ids`
   and `created_by` (opaque IDs, no PII).
-- `events.event.read` is declared in the catalogue (and gates the `/app/evenements` menu in the web app) but the
+- `events.event.read` is declared in the catalogue (and gates the `/app/events` menu in the web app) but the
   service never checks it: public events are readable anonymously, private ones through the visibility rule.
 - No compose gateway route for the public ICS feed `/v1/public/calendar.ics` (see the status above).
 - No internal web screens (create / edit events, calendar token management).

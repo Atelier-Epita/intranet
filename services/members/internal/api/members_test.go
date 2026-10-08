@@ -88,8 +88,8 @@ func TestMembersAPI(t *testing.T) {
 	h.expect(h.req(http.MethodPatch, "/v1/members/"+jean.ID, jean.ID, map[string]any{"poles": []string{"tech"}}), http.StatusForbidden, nil)
 	h.expect(h.req(http.MethodPatch, "/v1/members/"+jean.ID, admin, map[string]any{"poles": []string{"tech"}}), http.StatusOK, nil)
 	h.expect(h.req(http.MethodPatch, "/v1/members/"+jean.ID, admin, []byte("[")), http.StatusBadRequest, nil)
-	h.expect(h.req(http.MethodPut, "/v1/members/"+jean.ID+"/status", admin, map[string]string{"status": "bureau"}), http.StatusOK, &v)
-	if v.Status != "bureau" {
+	h.expect(h.req(http.MethodPut, "/v1/members/"+jean.ID+"/status", admin, map[string]string{"status": "board"}), http.StatusOK, &v)
+	if v.Status != "board" {
 		t.Fatal("status")
 	}
 	h.expect(h.req(http.MethodPut, "/v1/members/"+jean.ID+"/status", admin, map[string]string{}), http.StatusUnprocessableEntity, nil)

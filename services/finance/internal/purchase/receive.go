@@ -82,8 +82,8 @@ func (p Purchase) lineIndex(id string) int {
 	return -1
 }
 
-// Receive records a (partial) delivery: the status becomes partiellement_recue until every line
-// is fully received, then recue. The finance.purchase.received event carries only the quantities
+// Receive records a (partial) delivery: the status becomes partially_received until every line
+// is fully received, then received. The finance.purchase.received event carries only the quantities
 // of this receipt and its sequence (inventory idempotency per line and receipt).
 func (s *Service) Receive(ctx context.Context, p Purchase, in ReceiveInput) (Purchase, error) {
 	if !p.Receivable() {

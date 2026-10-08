@@ -27,7 +27,7 @@ func TestUnpaid(t *testing.T) {
 	a := e.Issued(t, c.ID, testenv.Line("Stickers", 1, 1000, 2000)) // 12.00, due 2026-11-06
 	e.Issued(t, c.ID, testenv.Line("Affiches", 2, 1000, 2000))      // 24.00
 	e.Draft(t, c.ID, "")
-	if _, err := e.Payments.Record(ctx, payment.Input{SiteID: "paris", Date: "2026-10-08", Method: "virement", Incoming: true,
+	if _, err := e.Payments.Record(ctx, payment.Input{SiteID: "paris", Date: "2026-10-08", Method: "transfer", Incoming: true,
 		AmountCents: 500, Allocations: []payment.Allocation{{Kind: payment.KindInvoice, ID: a.ID, AmountCents: 500}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestPendingAndTopBudgets(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	in := expense.Input{SiteID: "paris", Title: "Taxi", Date: "2026-10-05", Category: "transport", AmountCents: 2400}
+	in := expense.Input{SiteID: "paris", Title: "Taxi", Date: "2026-10-05", Category: "travel", AmountCents: 2400}
 	for _, ctx := range []context.Context{member, treasurer} {
 		x, err := e.Expenses.Prepare(ctx, in)
 		if err == nil {

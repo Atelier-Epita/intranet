@@ -32,7 +32,7 @@ const (
 )
 
 // Methods lists the payment methods.
-var Methods = []string{"virement", "cheque", "especes", "carte", "sumup", "prelevement", "autre"}
+var Methods = []string{"transfer", "cheque", "cash", "card", "sumup", "direct_debit", "other"}
 
 // EventRecorded is published on finance.payment.v1.
 const EventRecorded = "finance.payment.recorded"

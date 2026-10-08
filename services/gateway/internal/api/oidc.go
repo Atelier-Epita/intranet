@@ -15,7 +15,7 @@ import (
 )
 
 // loginFailedPath is the web page shown after a failed login.
-const loginFailedPath = "/connexion?error=login_failed"
+const loginFailedPath = "/login?error=login_failed"
 
 func oidcDisabled() *problem.Problem {
 	return problem.NotFound("oidc_disabled", "OIDC login is not configured")

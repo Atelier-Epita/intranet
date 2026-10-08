@@ -19,16 +19,16 @@ import (
 
 // Bank transaction statuses.
 const (
-	TxNew        = "nouveau"
-	TxSuggested  = "suggere"
-	TxReconciled = "rapproche"
-	TxIgnored    = "ignore"
+	TxNew        = "new"
+	TxSuggested  = "suggested"
+	TxReconciled = "matched"
+	TxIgnored    = "ignored"
 )
 
 // Statuses of the documents settled by outgoing payments (see packages purchase and expense).
 const (
-	purchaseInvoiced = "facturee"
-	expenseApproved  = "approuvee"
+	purchaseInvoiced = "invoiced"
+	expenseApproved  = "approved"
 )
 
 // Suggestion is a candidate document for a bank transaction.
@@ -97,11 +97,11 @@ func (s *Service) Suggest(ctx context.Context, t Transaction) ([]Suggestion, err
 	for _, inv := range invs {
 		sg := Suggestion{Kind: KindInvoice, ID: inv.ID, Reference: inv.Number, AmountCents: min(inv.DueCents(), t.AmountCents)}
 		if inv.DueCents() == t.AmountCents {
-			sg.Score, sg.Reason = 50, "montant"
+			sg.Score, sg.Reason = 50, "amount"
 		}
 		for _, n := range nums {
 			if n == inv.Number {
-				sg.Score, sg.Reason = sg.Score+50, strings.TrimPrefix(sg.Reason+"+numero", "+")
+				sg.Score, sg.Reason = sg.Score+50, strings.TrimPrefix(sg.Reason+"+number", "+")
 			}
 		}
 		if sg.Score > 0 && sg.AmountCents > 0 {
@@ -131,7 +131,7 @@ func (s *Service) suggestOutgoing(ctx context.Context, t Transaction, amount int
 			return nil, err
 		}
 		for _, d := range docs {
-			out = append(out, Suggestion{Kind: q.kind, ID: d.ID, Reference: d.Title, AmountCents: amount, Score: 50, Reason: "montant"})
+			out = append(out, Suggestion{Kind: q.kind, ID: d.ID, Reference: d.Title, AmountCents: amount, Score: 50, Reason: "amount"})
 		}
 	}
 	return out, nil
@@ -202,7 +202,7 @@ func (s *Service) Confirm(ctx context.Context, t Transaction, allocations []Allo
 		allocations = []Allocation{{Kind: best.Kind, ID: best.ID, AmountCents: best.AmountCents}}
 	}
 	if method == "" {
-		method = "virement"
+		method = "transfer"
 	}
 	amount := t.AmountCents
 	if amount < 0 {

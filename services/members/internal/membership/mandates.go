@@ -13,7 +13,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/members/internal/store"
 )
 
-// Mandate is a bureau position held by a member (dates are YYYY-MM-DD).
+// Mandate is a board position held by a member (dates are YYYY-MM-DD).
 type Mandate struct {
 	ID        string    `bson:"_id" json:"id"`
 	MemberID  string    `bson:"member_id" json:"member_id"`

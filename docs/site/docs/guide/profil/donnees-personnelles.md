@@ -20,7 +20,7 @@ l'onglet du navigateur.
 ## Exporter mes données
 
 Sur la page **Mon profil**, section **Mes données**, cliquez sur **Télécharger mes données** (*exportMyData*) :
-vous obtenez un fichier `mes-donnees.json` avec votre profil, vos adhésions, mandats, formations et
+vous obtenez un fichier `my-data.json` avec votre profil, vos adhésions, mandats, formations et
 historique. Il ne contient **que** des données vous concernant, jamais celles d'autres personnes.
 
 ## Effacement

@@ -8,7 +8,7 @@ import (
 
 func TestInputValidate(t *testing.T) {
 	ok := Input{FirstName: "Ada", LastName: "Lovelace", BirthDate: "1990-01-02", Email: "ada@example.org",
-		Phone: "+33 6 00 00 00 00", DocumentType: "cni", SiteID: "paris", MemberID: "00000000-0000-4000-8000-000000000001"}
+		Phone: "+33 6 00 00 00 00", DocumentType: "fr_id_card", SiteID: "paris", MemberID: "00000000-0000-4000-8000-000000000001"}
 	if err := ok.Validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +22,7 @@ func TestInputValidate(t *testing.T) {
 			t.Fatalf("missing %s in %v", f, problem.From(err).Fields)
 		}
 	}
-	if (Input{FirstName: "A", LastName: "B", BirthDate: "2999-01-01", DocumentType: "autre", SiteID: "paris"}).Validate() == nil {
+	if (Input{FirstName: "A", LastName: "B", BirthDate: "2999-01-01", DocumentType: "other", SiteID: "paris"}).Validate() == nil {
 		t.Fatal("future birth date accepted")
 	}
 }
