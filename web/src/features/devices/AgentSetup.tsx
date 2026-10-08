@@ -17,31 +17,39 @@ export function agentEnv(apiKey: string, apiUrl = publicApiUrl()): string {
 export const AGENT_BUILD =
   'GOOS=linux GOARCH=arm64 go build -o devices-agent ./services/devices/cmd/devices-agent';
 
+function Code({ children }: { children: string }) {
+  return (
+    <pre className="mt-2 overflow-x-auto rounded-lg bg-secondary p-3 font-mono text-secondary text-xs ring-1 ring-secondary">
+      <code>{children}</code>
+    </pre>
+  );
+}
+
 /** New device API key (shown once) with the agent setup instructions. */
 export function AgentSetup({ device, apiKey }: { device: Device; apiKey: string }) {
   const { t } = useTranslation();
   const agent = AGENT_KINDS.includes(device.kind);
   return (
-    <section aria-labelledby="agent-setup-title" className="section">
-      <h3 id="agent-setup-title">{t('devices.setup.title', { name: device.name })}</h3>
+    <section aria-labelledby="agent-setup-title" className="flex flex-col gap-4" data-ui>
+      <h3 id="agent-setup-title" className="font-semibold text-md text-primary">
+        {t('devices.setup.title', { name: device.name })}
+      </h3>
       <SecretReveal label={t('devices.setup.key')} value={apiKey} />
-      <p>{agent ? t('devices.setup.agentIntro') : t('devices.setup.optionalIntro')}</p>
-      <ol>
+      <p className="text-secondary text-sm">
+        {agent ? t('devices.setup.agentIntro') : t('devices.setup.optionalIntro')}
+      </p>
+      <ol className="flex list-decimal flex-col gap-3 pl-5 text-secondary text-sm">
         <li>
           {t('devices.setup.build')}
-          <pre>
-            <code>{AGENT_BUILD}</code>
-          </pre>
+          <Code>{AGENT_BUILD}</Code>
         </li>
         <li>
           {t('devices.setup.env')}
-          <pre>
-            <code>{agentEnv(t('devices.setup.keyPlaceholder'))}</code>
-          </pre>
+          <Code>{agentEnv(t('devices.setup.keyPlaceholder'))}</Code>
         </li>
         <li>{t('devices.setup.run')}</li>
       </ol>
-      <p className="muted hint">{t('devices.setup.service')}</p>
+      <p className="text-sm text-tertiary">{t('devices.setup.service')}</p>
     </section>
   );
 }

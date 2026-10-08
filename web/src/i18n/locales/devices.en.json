@@ -2,13 +2,14 @@
   "navLabel": "Device sections",
   "sections": {
     "list": "Devices",
-    "labels": "Label queue",
-    "new": "Register a device"
+    "labels": "Label queue"
   },
   "empty": "No device matches these filters.",
   "lastSeen": "Seen {{date}}",
   "neverSeen": "Never seen",
-  "filters": { "all": "All" },
+  "filters": {
+    "all": "All"
+  },
   "fields": {
     "kind": "Kind",
     "name": "Name",
@@ -76,13 +77,17 @@
     "env": "Set its environment variables:",
     "keyPlaceholder": "<key shown above>",
     "run": "Run ./devices-agent: it sends heartbeats and fetches the device jobs.",
-    "service": "The “Devices” guide of the documentation explains the systemd service setup."
+    "service": "The “Devices” guide of the documentation explains the systemd service setup.",
+    "modalTitle": "Device API key",
+    "done": "I saved the key"
   },
   "settings": {
     "title": "Settings",
     "disabled": "Device disabled (the agent is rejected)",
     "saved": "Settings saved.",
-    "deleteConfirm": "Delete “{{name}}”? Its API key is revoked and its pending jobs are cancelled."
+    "deleteConfirm": "Delete “{{name}}”? Its API key is revoked and its pending jobs are cancelled.",
+    "deleteTitle": "Delete the device",
+    "deleted": "\"{{name}}\" deleted."
   },
   "credentials": {
     "title": "API key",
@@ -100,7 +105,14 @@
     "attempts_one": "{{count}} delivery",
     "attempts_other": "{{count}} deliveries",
     "cancel": "Cancel",
-    "retry": "Retry"
+    "retry": "Retry",
+    "job": "Job",
+    "created": "Created",
+    "openDevice": "Open the device",
+    "cancelConfirm": "Cancel this job?",
+    "cancelled": "Job cancelled.",
+    "retried": "Job queued again.",
+    "cancelJob": "Cancel the job"
   },
   "labels": {
     "title": "Label print queue",
@@ -147,7 +159,8 @@
     "filament": "Filament spool",
     "filamentHint": "Inventory consumable (m, g or kg) consumed when prints are attributed.",
     "gramsPerMeter": "Grams per metre",
-    "saved": "Moonraker settings saved."
+    "saved": "Moonraker settings saved.",
+    "open": "Moonraker settings"
   },
   "prints": {
     "title": "Prints",
@@ -159,13 +172,11 @@
     "attribute": "Attribute",
     "attributeTitle": "Attribute the print {{file}}",
     "member": "Member",
-    "noMember": "No member.",
-    "clearMember": "Remove",
-    "searchMember": "Search a member",
-    "memberResults": "Members found",
-    "pick": "Choose",
-    "noResult": "No member found.",
-    "consume": "Consume the filament used ({{mm}} mm)"
+    "consume": "Consume the filament used ({{mm}} mm)",
+    "file": "File",
+    "attribution": "Attribution",
+    "started": "Started",
+    "attributed": "Print attributed."
   },
   "stock": {
     "line": "{{quantity}} {{unit}}",
@@ -175,7 +186,8 @@
       "rejected": "rejected (insufficient stock or not a consumable)",
       "not_found": "item not found",
       "invalid": "invalid movement"
-    }
+    },
+    "retried": "Stock movement retried."
   },
   "library": {
     "title": "Design library",
@@ -185,7 +197,11 @@
     "upload": "Add a design",
     "hint": "SVG, PDF, DST, EXP, PES, JEF or image.",
     "empty": "No file.",
-    "deleteConfirm": "Delete “{{name}}”?"
+    "deleteConfirm": "Delete “{{name}}”?",
+    "name": "Name",
+    "size": "Size",
+    "added": "Added",
+    "uploaded": "\"{{name}}\" added."
   },
   "log": {
     "title": "Log a job",
@@ -193,11 +209,11 @@
     "notes": "Notes",
     "consumables": "Consumables used",
     "quantity": "Quantity of line {{n}}",
-    "quantityPlaceholder": "Quantity",
     "addConsumable": "Add a consumable",
     "consumablesInvalid": "Each consumable needs an item and a positive quantity.",
     "saved": "Job logged.",
-    "submit": "Log the job"
+    "submit": "Log the job",
+    "item": "Consumable of line {{n}}"
   },
   "generic": {
     "title": "Send a job",
@@ -205,5 +221,26 @@
     "hint": "JSON object forwarded as is to the agent (16 KiB max).",
     "queued": "Job queued.",
     "submit": "Send"
+  },
+  "detailTitle": "Device",
+  "searchLabel": "Search a device",
+  "searchPlaceholder": "Name or model",
+  "tabs": {
+    "label": "Device sections",
+    "status": "Status",
+    "prints": "Prints",
+    "jobs": "Jobs",
+    "logs": "Logged jobs",
+    "library": "Library"
+  },
+  "pickers": {
+    "item": "Search a consumable",
+    "member": "Search a member",
+    "clear": "Clear"
+  },
+  "location": {
+    "level": "Level {{level}}",
+    "none": "No location",
+    "here": "Here"
   }
 }

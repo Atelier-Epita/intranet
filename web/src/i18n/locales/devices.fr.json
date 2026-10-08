@@ -2,13 +2,14 @@
   "navLabel": "Sections des machines",
   "sections": {
     "list": "Machines",
-    "labels": "File d'étiquettes",
-    "new": "Enregistrer une machine"
+    "labels": "File d'étiquettes"
   },
   "empty": "Aucune machine ne correspond à ces critères.",
   "lastSeen": "Vue le {{date}}",
   "neverSeen": "Jamais vue",
-  "filters": { "all": "Tous" },
+  "filters": {
+    "all": "Tous"
+  },
   "fields": {
     "kind": "Type",
     "name": "Nom",
@@ -76,13 +77,17 @@
     "env": "Configurez ses variables d'environnement :",
     "keyPlaceholder": "<clé affichée ci-dessus>",
     "run": "Lancez ./devices-agent : il envoie un battement de cœur et récupère les tâches de la machine.",
-    "service": "Le guide « Machines » de la documentation décrit l'installation en service systemd."
+    "service": "Le guide « Machines » de la documentation décrit l'installation en service systemd.",
+    "modalTitle": "Clé d'API de la machine",
+    "done": "J'ai noté la clé"
   },
   "settings": {
     "title": "Réglages",
     "disabled": "Machine désactivée (l'agent est refusé)",
     "saved": "Réglages enregistrés.",
-    "deleteConfirm": "Supprimer « {{name}} » ? Sa clé d'API est révoquée et ses tâches en attente sont annulées."
+    "deleteConfirm": "Supprimer « {{name}} » ? Sa clé d'API est révoquée et ses tâches en attente sont annulées.",
+    "deleteTitle": "Supprimer la machine",
+    "deleted": "« {{name}} » supprimée."
   },
   "credentials": {
     "title": "Clé d'API",
@@ -100,7 +105,14 @@
     "attempts_one": "{{count}} envoi",
     "attempts_other": "{{count}} envois",
     "cancel": "Annuler",
-    "retry": "Relancer"
+    "retry": "Relancer",
+    "job": "Tâche",
+    "created": "Créée le",
+    "openDevice": "Voir la machine",
+    "cancelConfirm": "Annuler cette tâche ?",
+    "cancelled": "Tâche annulée.",
+    "retried": "Tâche relancée.",
+    "cancelJob": "Annuler la tâche"
   },
   "labels": {
     "title": "File d'impression des étiquettes",
@@ -147,7 +159,8 @@
     "filament": "Bobine de filament",
     "filamentHint": "Consommable de l'inventaire (m, g ou kg) déstocké lors de l'attribution des impressions.",
     "gramsPerMeter": "Grammes par mètre",
-    "saved": "Réglages Moonraker enregistrés."
+    "saved": "Réglages Moonraker enregistrés.",
+    "open": "Réglages Moonraker"
   },
   "prints": {
     "title": "Impressions",
@@ -159,13 +172,11 @@
     "attribute": "Attribuer",
     "attributeTitle": "Attribuer l'impression {{file}}",
     "member": "Membre",
-    "noMember": "Aucun membre.",
-    "clearMember": "Retirer",
-    "searchMember": "Rechercher un membre",
-    "memberResults": "Membres trouvés",
-    "pick": "Choisir",
-    "noResult": "Aucun membre trouvé.",
-    "consume": "Déstocker le filament utilisé ({{mm}} mm)"
+    "consume": "Déstocker le filament utilisé ({{mm}} mm)",
+    "file": "Fichier",
+    "attribution": "Attribution",
+    "started": "Démarrée le",
+    "attributed": "Impression attribuée."
   },
   "stock": {
     "line": "{{quantity}} {{unit}}",
@@ -175,7 +186,8 @@
       "rejected": "refusé (stock insuffisant ou pas un consommable)",
       "not_found": "article introuvable",
       "invalid": "mouvement invalide"
-    }
+    },
+    "retried": "Déstockage relancé."
   },
   "library": {
     "title": "Bibliothèque de motifs",
@@ -185,7 +197,11 @@
     "upload": "Ajouter un motif",
     "hint": "SVG, PDF, DST, EXP, PES, JEF ou image.",
     "empty": "Aucun fichier.",
-    "deleteConfirm": "Supprimer « {{name}} » ?"
+    "deleteConfirm": "Supprimer « {{name}} » ?",
+    "name": "Nom",
+    "size": "Taille",
+    "added": "Ajouté le",
+    "uploaded": "« {{name}} » ajouté."
   },
   "log": {
     "title": "Saisir un travail",
@@ -193,11 +209,11 @@
     "notes": "Notes",
     "consumables": "Consommables utilisés",
     "quantity": "Quantité de la ligne {{n}}",
-    "quantityPlaceholder": "Quantité",
     "addConsumable": "Ajouter un consommable",
     "consumablesInvalid": "Chaque consommable doit avoir un article et une quantité positive.",
     "saved": "Travail enregistré.",
-    "submit": "Enregistrer le travail"
+    "submit": "Enregistrer le travail",
+    "item": "Consommable de la ligne {{n}}"
   },
   "generic": {
     "title": "Envoyer une tâche",
@@ -205,5 +221,26 @@
     "hint": "Objet JSON transmis tel quel à l'agent (16 Kio au plus).",
     "queued": "Tâche mise en file.",
     "submit": "Envoyer"
+  },
+  "detailTitle": "Machine",
+  "searchLabel": "Rechercher une machine",
+  "searchPlaceholder": "Nom ou modèle",
+  "tabs": {
+    "label": "Sections de la machine",
+    "status": "État",
+    "prints": "Impressions",
+    "jobs": "Tâches",
+    "logs": "Travaux saisis",
+    "library": "Bibliothèque"
+  },
+  "pickers": {
+    "item": "Rechercher un consommable",
+    "member": "Rechercher un membre",
+    "clear": "Effacer"
+  },
+  "location": {
+    "level": "Niveau {{level}}",
+    "none": "Aucun emplacement",
+    "here": "Ici"
   }
 }
