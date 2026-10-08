@@ -17,11 +17,11 @@ const (
 
 // Statuses (French slugs).
 const (
-	StatusAvailable   = "disponible"
-	StatusBorrowed    = "emprunte"
-	StatusMaintenance = "en_maintenance"
-	StatusBroken      = "hors_service"
-	StatusLost        = "perdu"
+	StatusAvailable   = "available"
+	StatusBorrowed    = "borrowed"
+	StatusMaintenance = "in_maintenance"
+	StatusBroken      = "out_of_service"
+	StatusLost        = "lost"
 )
 
 var (
@@ -30,7 +30,7 @@ var (
 	// Statuses lists the item statuses.
 	Statuses = []string{StatusAvailable, StatusBorrowed, StatusMaintenance, StatusBroken, StatusLost}
 	// Units lists the consumable units.
-	Units = []string{"piece", "m", "g", "kg", "ml", "l", "feuille"}
+	Units = []string{"piece", "m", "g", "kg", "ml", "l", "sheet"}
 )
 
 // Purchase holds purchase information.

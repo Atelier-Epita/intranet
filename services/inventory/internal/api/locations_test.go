@@ -17,16 +17,16 @@ type locationPage struct {
 func TestLocationsTree(t *testing.T) {
 	e := newAPI(t)
 	const base = "/v1/inventory/locations"
-	salle := e.id(base, map[string]any{"site_id": "paris", "type": "salle", "name": "Salle A"})
-	meuble := e.id(base, map[string]any{"site_id": "paris", "type": "meuble", "name": "Armoire", "parent_id": salle})
-	bac := e.id(base, map[string]any{"site_id": "paris", "type": "bac", "name": "Bac vis", "parent_id": meuble})
-	other := e.id(base, map[string]any{"site_id": "paris", "type": "salle", "name": "Salle B"})
-	e.expect(http.StatusConflict, http.MethodPost, base, map[string]any{"site_id": "paris", "type": "salle", "name": "salle a"})
-	e.expect(http.StatusUnprocessableEntity, http.MethodPost, base, map[string]any{"site_id": "Paris!", "type": "salle", "name": "x"})
+	roomID := e.id(base, map[string]any{"site_id": "paris", "type": "room", "name": "Salle A"})
+	furnitureID := e.id(base, map[string]any{"site_id": "paris", "type": "furniture", "name": "Armoire", "parent_id": roomID})
+	binID := e.id(base, map[string]any{"site_id": "paris", "type": "bin", "name": "Bac vis", "parent_id": furnitureID})
+	other := e.id(base, map[string]any{"site_id": "paris", "type": "room", "name": "Salle B"})
+	e.expect(http.StatusConflict, http.MethodPost, base, map[string]any{"site_id": "paris", "type": "room", "name": "salle a"})
+	e.expect(http.StatusUnprocessableEntity, http.MethodPost, base, map[string]any{"site_id": "Paris!", "type": "room", "name": "x"})
 	e.expect(http.StatusUnprocessableEntity, http.MethodPost, base, map[string]any{"site_id": "paris", "type": "zz", "name": "x"})
 	e.expect(http.StatusBadRequest, http.MethodPost, base, "{")
 
-	v := e.expect(http.StatusOK, http.MethodGet, base+"/"+bac, nil).m()
+	v := e.expect(http.StatusOK, http.MethodGet, base+"/"+binID, nil).m()
 	if anc := v["ancestors"].([]any); len(anc) != 2 {
 		t.Fatalf("view %v", v)
 	}
@@ -37,35 +37,35 @@ func TestLocationsTree(t *testing.T) {
 	if len(page.Items) != 2 {
 		t.Fatalf("roots %+v", page)
 	}
-	e.expect(http.StatusOK, http.MethodGet, base+"?under="+salle, nil).json(&page)
+	e.expect(http.StatusOK, http.MethodGet, base+"?under="+roomID, nil).json(&page)
 	if len(page.Items) != 2 {
 		t.Fatalf("subtree %+v", page)
 	}
 	e.expect(http.StatusOK, http.MethodGet, base+"?q=armoire&limit=1", nil).json(&page)
-	if len(page.Items) != 1 || page.Items[0].ID != meuble {
+	if len(page.Items) != 1 || page.Items[0].ID != furnitureID {
 		t.Fatalf("search %+v", page)
 	}
 	e.expect(http.StatusBadRequest, http.MethodGet, base+"?limit=0", nil)
 
-	up := e.expect(http.StatusOK, http.MethodPatch, base+"/"+meuble, map[string]any{"name": "Armoire 1", "description": "métal"}).m()
+	up := e.expect(http.StatusOK, http.MethodPatch, base+"/"+furnitureID, map[string]any{"name": "Armoire 1", "description": "métal"}).m()
 	if up["name"] != "Armoire 1" {
 		t.Fatal(up)
 	}
-	e.expect(http.StatusBadRequest, http.MethodPatch, base+"/"+meuble, "[")
-	mv := e.expect(http.StatusOK, http.MethodPost, base+"/"+meuble+"/move", map[string]any{"parent_id": other}).m()
+	e.expect(http.StatusBadRequest, http.MethodPatch, base+"/"+furnitureID, "[")
+	mv := e.expect(http.StatusOK, http.MethodPost, base+"/"+furnitureID+"/move", map[string]any{"parent_id": other}).m()
 	if mv["parent_id"] != other {
 		t.Fatal(mv)
 	}
-	e.expect(http.StatusUnprocessableEntity, http.MethodPost, base+"/"+meuble+"/move", map[string]any{"parent_id": bac})
-	e.expect(http.StatusBadRequest, http.MethodPost, base+"/"+meuble+"/move", "x")
+	e.expect(http.StatusUnprocessableEntity, http.MethodPost, base+"/"+furnitureID+"/move", map[string]any{"parent_id": binID})
+	e.expect(http.StatusBadRequest, http.MethodPost, base+"/"+furnitureID+"/move", "x")
 
-	e.expect(http.StatusConflict, http.MethodDelete, base+"/"+meuble, nil)
-	e.expect(http.StatusNoContent, http.MethodDelete, base+"/"+bac, nil)
-	e.expect(http.StatusNotFound, http.MethodDelete, base+"/"+bac, nil)
+	e.expect(http.StatusConflict, http.MethodDelete, base+"/"+furnitureID, nil)
+	e.expect(http.StatusNoContent, http.MethodDelete, base+"/"+binID, nil)
+	e.expect(http.StatusNotFound, http.MethodDelete, base+"/"+binID, nil)
 
 	e.authz.Set(PermLocationRead)
-	e.expect(http.StatusForbidden, http.MethodPatch, base+"/"+meuble, map[string]any{"name": "x"})
-	e.expect(http.StatusForbidden, http.MethodPost, base, map[string]any{"site_id": "paris", "type": "salle", "name": "C"})
+	e.expect(http.StatusForbidden, http.MethodPatch, base+"/"+furnitureID, map[string]any{"name": "x"})
+	e.expect(http.StatusForbidden, http.MethodPost, base, map[string]any{"site_id": "paris", "type": "room", "name": "C"})
 	e.authz.Scopes[PermLocationRead] = authzclient.Scope{Sites: []string{"strasbourg"}}
 	e.expect(http.StatusOK, http.MethodGet, base, nil).json(&page)
 	if len(page.Items) != 0 {
@@ -87,15 +87,15 @@ func TestLocationTypes(t *testing.T) {
 		t.Fatalf("types %+v", types)
 	}
 	e.expect(http.StatusUnprocessableEntity, http.MethodGet, "/v1/inventory/sites/Bad!/location-types", nil)
-	id := e.id("/v1/inventory/sites/paris/location-types", map[string]any{"key": "tiroir", "name": "Tiroir", "order": 50})
-	e.expect(http.StatusConflict, http.MethodPost, "/v1/inventory/sites/paris/location-types", map[string]any{"key": "tiroir", "name": "Tiroir"})
+	id := e.id("/v1/inventory/sites/paris/location-types", map[string]any{"key": "drawer", "name": "Tiroir", "order": 50})
+	e.expect(http.StatusConflict, http.MethodPost, "/v1/inventory/sites/paris/location-types", map[string]any{"key": "drawer", "name": "Tiroir"})
 	e.expect(http.StatusUnprocessableEntity, http.MethodPost, "/v1/inventory/sites/paris/location-types", map[string]any{"key": ""})
 	up := e.expect(http.StatusOK, http.MethodPatch, "/v1/inventory/location-types/"+id, map[string]any{"name": "Tiroirs", "order": 60}).m()
-	if up["name"] != "Tiroirs" || up["key"] != "tiroir" {
+	if up["name"] != "Tiroirs" || up["key"] != "drawer" {
 		t.Fatal(up)
 	}
 	e.expect(http.StatusNotFound, http.MethodPatch, "/v1/inventory/location-types/missing", map[string]any{"name": "x"})
-	loc := e.id("/v1/inventory/locations", map[string]any{"site_id": "paris", "type": "tiroir", "name": "T1"})
+	loc := e.id("/v1/inventory/locations", map[string]any{"site_id": "paris", "type": "drawer", "name": "T1"})
 	e.expect(http.StatusConflict, http.MethodDelete, "/v1/inventory/location-types/"+id, nil)
 	e.expect(http.StatusNoContent, http.MethodDelete, "/v1/inventory/locations/"+loc, nil)
 	e.authz.Set(PermLocationRead)

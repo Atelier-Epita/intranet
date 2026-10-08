@@ -12,7 +12,7 @@ import (
 
 func TestItemsLifecycle(t *testing.T) {
 	e := newAPI(t)
-	loc := e.id("/v1/inventory/locations", map[string]any{"site_id": "paris", "type": "salle", "name": "Salle A"})
+	loc := e.id("/v1/inventory/locations", map[string]any{"site_id": "paris", "type": "room", "name": "Salle A"})
 	body := map[string]any{"kind": "tool", "name": "Perceuse", "site_id": "paris", "location_id": loc, "project_id": "p1",
 		"tags": []string{"bois"}, "custom_fields": map[string]string{"voltage": "18V"}}
 	created := e.expect(http.StatusCreated, http.MethodPost, "/v1/inventory/items", body).m()
@@ -55,8 +55,8 @@ func TestItemsLifecycle(t *testing.T) {
 		t.Fatalf("project change check %+v", last)
 	}
 	e.expect(http.StatusBadRequest, http.MethodPatch, "/v1/inventory/items/"+id, "[")
-	st := e.expect(http.StatusOK, http.MethodPut, "/v1/inventory/items/"+id+"/status", map[string]any{"status": "hors_service", "reason": "moteur"}).m()
-	if st["status"] != "hors_service" {
+	st := e.expect(http.StatusOK, http.MethodPut, "/v1/inventory/items/"+id+"/status", map[string]any{"status": "out_of_service", "reason": "moteur"}).m()
+	if st["status"] != "out_of_service" {
 		t.Fatal(st)
 	}
 	e.expect(http.StatusUnprocessableEntity, http.MethodPut, "/v1/inventory/items/"+id+"/status", map[string]any{})

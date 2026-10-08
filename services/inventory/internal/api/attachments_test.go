@@ -47,7 +47,7 @@ func TestAttachmentAuthorize(t *testing.T) {
 	}
 	e.user.ID = reporterID
 	e.authz.Set(allPerms...)
-	e.expect(http.StatusOK, http.MethodPut, "/v1/inventory/issues/"+id+"/status", map[string]any{"status": "en_cours"})
+	e.expect(http.StatusOK, http.MethodPut, "/v1/inventory/issues/"+id+"/status", map[string]any{"status": "in_progress"})
 	e.user.ID = "00000000-0000-4000-8000-000000000009"
 	e.authz.Set(PermRead, PermIssueReport)
 	e.wantAuthorize(owner, ok, no)

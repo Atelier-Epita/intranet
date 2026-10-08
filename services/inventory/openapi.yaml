@@ -65,7 +65,7 @@ paths:
         is forwarded in `X-Atl-Principal` (required). Owner: `atl:inventory:<site>:issue/<id>`.
 
         - `read`: the reporter, or `inventory.item.read` on the issue's item.
-        - `write`: the reporter or `inventory.issue.handle`, or `inventory.issue.report` while the issue is `ouvert`.
+        - `write`: the reporter or `inventory.issue.handle`, or `inventory.issue.report` while the issue is `open`.
       security: []
       parameters:
         - {name: X-Atl-Principal, in: header, required: true, schema: {type: string}, description: Caller principal token}
@@ -410,7 +410,7 @@ paths:
       summary: Import consumables
       description: |
         Columns: the item columns without `kind`, `status` and `required_training_type_ids`, plus `unit`*
-        (piece|m|g|kg|ml|l|feuille), `quantity`, `low_stock_threshold`, `unit_cost`.
+        (piece|m|g|kg|ml|l|sheet), `quantity`, `low_stock_threshold`, `unit_cost`.
       x-permission: inventory.item.create on every row
       parameters: [$ref: '#/components/parameters/dryRun']
       requestBody: {$ref: '#/components/requestBodies/CSV'}
@@ -554,7 +554,7 @@ paths:
     get:
       tags: [locations]
       operationId: listLocationTypes
-      summary: Node types of a site (defaults salle, meuble, etagere, bac), by order
+      summary: Node types of a site (defaults room, furniture, shelf, bin), by order
       x-permission: inventory.location.read on the site
       responses:
         '200':
@@ -775,7 +775,7 @@ paths:
     put:
       tags: [issues]
       operationId: setIssueStatus
-      summary: Move through ouvert → en_cours (self-assigned when unassigned) → resolu
+      summary: Move through open → in_progress (self-assigned when unassigned) → resolved
       x-permission: inventory.issue.handle
       requestBody:
         required: true
@@ -861,9 +861,9 @@ components:
         detail: {type: string}
         fields: {type: object, additionalProperties: {type: string}}
     Kind: {type: string, enum: [tool, consumable, machine]}
-    Status: {type: string, enum: [disponible, emprunte, en_maintenance, hors_service, perdu]}
-    Unit: {type: string, enum: [piece, m, g, kg, ml, l, feuille]}
-    IssueStatus: {type: string, enum: [ouvert, en_cours, resolu]}
+    Status: {type: string, enum: [available, borrowed, in_maintenance, out_of_service, lost]}
+    Unit: {type: string, enum: [piece, m, g, kg, ml, l, sheet]}
+    IssueStatus: {type: string, enum: [open, in_progress, resolved]}
     Purchase:
       type: object
       properties:
@@ -1012,7 +1012,7 @@ components:
         title: {type: string}
         assignee_id: {type: string}
         due_at: {type: string, format: date-time}
-        reason: {type: string, enum: [jours, utilisations]}
+        reason: {type: string, enum: [days, uses]}
         created_at: {type: string, format: date-time}
     Plan:
       type: object
