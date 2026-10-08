@@ -63,7 +63,7 @@ func (h *Handler) gdprExport(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	c.Header("Content-Disposition", `attachment; filename="mes-donnees.json"`)
+	c.Header("Content-Disposition", `attachment; filename="my-data.json"`)
 	c.JSON(http.StatusOK, exp)
 }
 

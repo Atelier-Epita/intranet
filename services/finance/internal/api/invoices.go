@@ -158,7 +158,7 @@ func (h *Handler) invoicePDF(c *gin.Context) {
 	ctx := c.Request.Context()
 	var b []byte
 	var err error
-	name := "brouillon-" + inv.ID
+	name := "draft-" + inv.ID
 	if inv.Issued() {
 		b, _, err = h.Invoices.FacturX(ctx, inv)
 		name = inv.Number
