@@ -1,14 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { guard } from '../../../../app/guard';
-import { RoleDetailPage } from '../../../../features/admin/RoleDetailPage';
-import { Permissions } from '../../../../lib/permissions';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** Legacy role page: redirects to the role slide-out of the roles list. */
 export const Route = createFileRoute('/app/admin/roles/$roleId')({
-  beforeLoad: guard(Permissions.rolesRead),
-  component: RoleRoute,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/app/admin/roles',
+      search: { panel: 'role', id: params.roleId },
+      replace: true,
+    });
+  },
 });
-
-function RoleRoute() {
-  const { roleId } = Route.useParams();
-  return <RoleDetailPage roleId={roleId} />;
-}

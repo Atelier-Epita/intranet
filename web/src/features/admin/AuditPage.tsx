@@ -1,209 +1,150 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getAuditRecord, listAuditRecords } from '../../api/audit';
+import { listAuditRecords } from '../../api/audit';
 import type { AuditFilters, AuditRecord } from '../../api/authzTypes';
-import { ApiError } from '../../api/client';
-import { QueryState } from '../../app/QueryState';
-import { Field } from '../../components/Field';
-import { Pagination } from '../../components/Pagination';
+import { type Column, DataTable } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { FilterBar } from '../../components/FilterBar';
+import { type DateRange, DateRangeField } from '../../components/form/DateField';
+import { TextInput } from '../../components/form/fields';
+import { RouteModal } from '../../components/overlay/RouteModal';
+import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
+import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
 import { formatDateTime } from '../../lib/dates';
 import { compact } from '../../lib/forms';
 import { useCursorPagination } from '../../lib/useCursorPagination';
+import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { AdminHeader } from './AdminLayout';
+import { AuditRecordDetail } from './AuditRecordDetail';
 
-const TEXT_FILTERS = ['actor_id', 'resource', 'action'] as const;
+export const OUTCOME_TONES: Record<AuditRecord['outcome'], StatusTone> = {
+  success: 'success',
+  denied: 'warning',
+  failure: 'error',
+};
 
-/** Converts a `datetime-local` value to an ISO instant. */
-function toIso(local: string): string | undefined {
-  if (!local) return undefined;
-  const d = new Date(local);
-  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+/** Local day bounds of a date range as ISO instants (`to` is exclusive: the next midnight). */
+export function rangeToIso(range: DateRange | null): { from?: string; to?: string } {
+  if (!range) return {};
+  const to = new Date(`${range.end}T00:00:00`);
+  to.setDate(to.getDate() + 1);
+  return { from: new Date(`${range.start}T00:00:00`).toISOString(), to: to.toISOString() };
 }
 
-/** Audit log viewer (sensitive: may require a passkey step-up). */
+/** Audit log viewer (sensitive: may require a passkey step-up); records open in a modal. */
 export function AuditPage() {
   const { t, i18n } = useTranslation();
-  const [draft, setDraft] = useState<Record<string, string>>({});
-  const [filters, setFilters] = useState<AuditFilters>({});
-  const [openId, setOpenId] = useState<string | null>(null);
+  const details = useRouteOverlay('audit-record');
+  const [text, setText] = useState({ actor_id: '', resource: '', action: '' });
+  const [range, setRange] = useState<DateRange | null>(null);
+  const debounced = useDebouncedValue(text, 400);
+  const filters: AuditFilters = compact({
+    actor_id: debounced.actor_id.trim() || undefined,
+    resource: debounced.resource.trim() || undefined,
+    action: debounced.action.trim() || undefined,
+    ...rangeToIso(range),
+  });
   const pager = useCursorPagination(JSON.stringify(filters));
   const query = useQuery({
     queryKey: ['audit', 'records', filters, pager.cursor],
     queryFn: ({ signal }) => listAuditRecords({ ...filters, cursor: pager.cursor }, signal),
     placeholderData: keepPreviousData,
   });
+  const filtered = Boolean(text.actor_id || text.resource || text.action || range);
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    setFilters(
-      compact({
-        actor_id: draft.actor_id?.trim() || undefined,
-        resource: draft.resource?.trim() || undefined,
-        action: draft.action?.trim() || undefined,
-        from: toIso(draft.from ?? ''),
-        to: toIso(draft.to ?? ''),
-      }),
-    );
-  }
-
-  return (
-    <section aria-labelledby="audit-title">
-      <h2 id="audit-title">{t('admin.sections.audit')}</h2>
-      <form className="toolbar" onSubmit={onSubmit} aria-label={t('audit.filters')}>
-        {TEXT_FILTERS.map((name) => (
-          <Field key={name} name={name} label={t(`audit.fields.${name}`)}>
-            {(a11y) => (
-              <input
-                {...a11y}
-                className="input"
-                maxLength={name === 'resource' ? 256 : 96}
-                value={draft[name] ?? ''}
-                onChange={(e) => setDraft({ ...draft, [name]: e.target.value })}
-              />
-            )}
-          </Field>
-        ))}
-        {(['from', 'to'] as const).map((name) => (
-          <Field key={name} name={name} label={t(`audit.fields.${name}`)}>
-            {(a11y) => (
-              <input
-                {...a11y}
-                className="input"
-                type="datetime-local"
-                value={draft[name] ?? ''}
-                onChange={(e) => setDraft({ ...draft, [name]: e.target.value })}
-              />
-            )}
-          </Field>
-        ))}
-        <button type="submit" className="button">
-          {t('audit.apply')}
-        </button>
-      </form>
-      <QueryState query={query} lines={8}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <p className="muted">{t('audit.empty')}</p>
-          ) : (
-            <>
-              <div className="table-wrap">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('audit.fields.time')}</th>
-                      <th scope="col">{t('audit.fields.action')}</th>
-                      <th scope="col">{t('audit.fields.outcome')}</th>
-                      <th scope="col">{t('audit.fields.actor_id')}</th>
-                      <th scope="col">{t('audit.fields.resource')}</th>
-                      <th scope="col">{t('common.actions')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {page.items.map((r) => (
-                      <tr key={r.id}>
-                        <td>{formatDateTime(r.time, i18n.language)}</td>
-                        <td>
-                          <code>{r.action}</code>
-                        </td>
-                        <td>
-                          <span
-                            className={r.outcome === 'success' ? 'badge' : 'badge badge-danger'}
-                          >
-                            {t(`audit.outcomes.${r.outcome}`)}
-                          </span>
-                        </td>
-                        <td>
-                          {t(`audit.actors.${r.actor_kind}`)}{' '}
-                          {r.actor_id && <code>{r.actor_id}</code>}{' '}
-                          {r.admin_mode && <span className="badge">{t('audit.adminMode')}</span>}
-                        </td>
-                        <td>{r.resource ? <code>{r.resource}</code> : '—'}</td>
-                        <td>
-                          <button
-                            type="button"
-                            className="button button-small"
-                            aria-expanded={openId === r.id}
-                            onClick={() => setOpenId(openId === r.id ? null : r.id)}
-                          >
-                            {t('audit.details')}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <Pagination {...pager.props(page.next_cursor)} />
-            </>
-          )
-        }
-      </QueryState>
-      {openId && <AuditRecordDetail id={openId} />}
-    </section>
+  const columns: Column<AuditRecord>[] = [
+    {
+      id: 'time',
+      header: t('audit.fields.time'),
+      cell: (r) => (
+        <span className="whitespace-nowrap">{formatDateTime(r.time, i18n.language)}</span>
+      ),
+    },
+    {
+      id: 'action',
+      header: t('audit.fields.action'),
+      isRowHeader: true,
+      cell: (r) => <code>{r.action}</code>,
+    },
+    {
+      id: 'outcome',
+      header: t('audit.fields.outcome'),
+      cell: (r) => (
+        <StatusBadge tone={OUTCOME_TONES[r.outcome]}>
+          {t(`audit.outcomes.${r.outcome}`)}
+        </StatusBadge>
+      ),
+    },
+    {
+      id: 'actor',
+      header: t('audit.fields.actor_id'),
+      hideBelow: 'md',
+      cell: (r) => (
+        <span className="flex flex-wrap items-center gap-1">
+          {t(`audit.actors.${r.actor_kind}`)}
+          {r.actor_id && <code className="text-tertiary text-xs">{r.actor_id}</code>}
+          {r.admin_mode && <StatusBadge tone="warning">{t('audit.adminMode')}</StatusBadge>}
+        </span>
+      ),
+    },
+    {
+      id: 'resource',
+      header: t('audit.fields.resource'),
+      hideBelow: 'lg',
+      cell: (r) => (r.resource ? <code className="break-all">{r.resource}</code> : '—'),
+    },
+  ];
+  const field = (name: keyof typeof text, max: number) => (
+    <TextInput
+      label={t(`audit.fields.${name}`)}
+      value={text[name]}
+      onChange={(v) => setText({ ...text, [name]: v })}
+      maxLength={max}
+    />
   );
-}
 
-/** One record, verified against the immudb state. */
-export function AuditRecordDetail({ id }: { id: string }) {
-  const { t, i18n } = useTranslation();
-  const query = useQuery({
-    queryKey: ['audit', 'record', id],
-    queryFn: ({ signal }) => getAuditRecord(id, signal),
-    retry: false,
-  });
-  if (query.isError && query.error instanceof ApiError && query.error.status === 409) {
-    return (
-      <p className="alert" role="alert">
-        <span className="badge badge-danger">{t('audit.notVerified')}</span> {t('audit.tampered')}
-      </p>
-    );
-  }
   return (
-    <section className="section" aria-label={t('audit.details')}>
-      <QueryState query={query}>
-        {(r: AuditRecord) => (
-          <>
-            <p>
-              <span className={r.verified ? 'badge badge-accent' : 'badge badge-danger'}>
-                {r.verified ? t('audit.verified') : t('audit.notVerified')}
-              </span>
-            </p>
-            <dl className="dl">
-              <dt>{t('audit.fields.time')}</dt>
-              <dd>{formatDateTime(r.time, i18n.language)}</dd>
-              {(
-                [
-                  'id',
-                  'service',
-                  'action',
-                  'outcome',
-                  'actor_kind',
-                  'actor_id',
-                  'owner_kind',
-                  'owner_id',
-                  'resource',
-                  'ip',
-                  'request_id',
-                  'trace_id',
-                ] as const
-              )
-                .filter((k) => r[k])
-                .map((k) => [
-                  <dt key={`${k}-t`}>{t(`audit.fields.${k}`)}</dt>,
-                  <dd key={`${k}-d`}>
-                    <code>{String(r[k])}</code>
-                  </dd>,
-                ])}
-              {Object.entries(r.refs ?? {}).map(([k, v]) => [
-                <dt key={`ref-${k}-t`}>{k}</dt>,
-                <dd key={`ref-${k}-d`}>
-                  <code>{v}</code>
-                </dd>,
-              ])}
-            </dl>
-          </>
-        )}
-      </QueryState>
+    <section aria-labelledby="admin-audit-title" data-ui>
+      <AdminHeader section="audit" />
+      <FilterBar
+        onReset={
+          filtered
+            ? () => {
+                setText({ actor_id: '', resource: '', action: '' });
+                setRange(null);
+              }
+            : undefined
+        }
+      >
+        {field('actor_id', 96)}
+        {field('resource', 256)}
+        {field('action', 96)}
+        <DateRangeField
+          className="sm:!w-72"
+          label={t('audit.period')}
+          value={range}
+          onChange={setRange}
+        />
+      </FilterBar>
+      <DataTable
+        label={t('admin.sections.audit')}
+        columns={columns}
+        rows={query.data?.items}
+        getRowId={(r) => r.id}
+        isLoading={query.isPending}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        empty={<EmptyState compact title={t('audit.empty')} />}
+        onRowAction={(r) => details.open({ id: r.id })}
+        rowActions={(r) => [
+          { id: 'details', label: t('audit.details'), onAction: () => details.open({ id: r.id }) },
+        ]}
+        pagination={pager.props(query.data?.next_cursor)}
+      />
+      <RouteModal name="audit-record" title={t('audit.recordTitle')} size="lg">
+        {({ id }) => (id ? <AuditRecordDetail id={id} /> : null)}
+      </RouteModal>
     </section>
   );
 }

@@ -1,55 +1,67 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Grant } from '../../api/authzTypes';
+import { renderApp } from '../../test/app';
 import { apiKey, catalog, sites } from '../../test/fixtures';
-import { renderWithI18n } from '../../test/render';
-import { ApiKeyTable, keyState } from './ApiKeyTable';
+import { ApiKeysTable } from './ApiKeysTable';
+import { keyState, parseCidrs } from './apiKeys';
 import { GrantsEditor } from './GrantsEditor';
 import { groupByService } from './queries';
 
-describe('groupByService', () => {
-  it('keeps the catalogue order within each service', () => {
+describe('authz helpers', () => {
+  it('groups permissions by service in catalogue order', () => {
     expect(groupByService(catalog).map(([s, p]) => [s, p.map((x) => x.name)])).toEqual([
       ['members', ['members.member.read', 'members.member.read_private']],
       ['authz', ['authz.apikey.read']],
       ['inventory', ['inventory.item.read']],
     ]);
   });
-});
 
-describe('keyState', () => {
-  it('derives the lifecycle state', () => {
+  it('derives the key lifecycle state', () => {
     const now = Date.parse('2026-06-01T00:00:00Z');
     expect(keyState(apiKey(), now)).toBe('active');
     expect(keyState(apiKey({ expires_at: '2026-07-01T00:00:00Z' }), now)).toBe('active');
     expect(keyState(apiKey({ expires_at: '2026-05-01T00:00:00Z' }), now)).toBe('expired');
     expect(keyState(apiKey({ revoked_at: '2026-05-01T00:00:00Z' }), now)).toBe('revoked');
   });
+
+  it('parses CIDR allow-lists', () => {
+    expect(parseCidrs(' 192.0.2.0/24,\n2001:db8::/32\n')).toEqual({
+      cidrs: ['192.0.2.0/24', '2001:db8::/32'],
+    });
+    expect(parseCidrs('nope').error).toBe('invalid_cidr');
+    expect(parseCidrs(Array(51).fill('10.0.0.0/8').join('\n')).error).toBe('max');
+  });
 });
 
-describe('ApiKeyTable', () => {
-  it('renders keys and actions only for active ones', () => {
-    renderWithI18n(
-      <ApiKeyTable
-        keys={[
+describe('ApiKeysTable', () => {
+  it('renders keys, states and actions for active keys only', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    renderApp(
+      <ApiKeysTable
+        showOwner
+        rows={[
           apiKey({ expires_at: '2099-01-01T00:00:00Z' }),
           apiKey({ id: 'k2', name: 'Expired', expires_at: '2000-01-01T00:00:00Z' }),
         ]}
-        actions={(k) => <button type="button">act {k.id}</button>}
+        rowActions={() => [{ id: 'x', label: 'Act', onAction }]}
       />,
     );
-    expect(screen.getAllByText('atl_abcd1234_…', { exact: false })).toHaveLength(2);
+    expect(screen.getAllByText('atl_abcd1234_…')).toHaveLength(2);
     expect(screen.getAllByText('Aucune')).toHaveLength(2);
     expect(screen.getAllByText('Toutes')).toHaveLength(2);
     expect(screen.getByText('Expirée')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'act k1' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'act k2' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Propriétaire')).not.toBeInTheDocument();
+    const menus = screen.getAllByRole('button', { name: 'Actions' });
+    expect(menus).toHaveLength(1);
+    await user.click(menus[0] as HTMLElement);
+    await user.click(await screen.findByRole('menuitem', { name: 'Act' }));
+    expect(onAction).toHaveBeenCalled();
   });
 
   it('shows an empty state', () => {
-    renderWithI18n(<ApiKeyTable keys={[]} />);
+    renderApp(<ApiKeysTable rows={[]} />);
     expect(screen.getByText("Aucune clé d'API.")).toBeInTheDocument();
   });
 });
@@ -57,25 +69,28 @@ describe('ApiKeyTable', () => {
 describe('GrantsEditor', () => {
   const grants: Grant[] = [
     { permission: 'members.member.read_private', resource: 'atl:members:paris:member/*' },
+    { permission: 'authz.apikey.read', resource: 'atl:authz:*:apikey/*' },
     { permission: 'custom.thing.read', resource: 'weird' },
   ];
 
   it('renders read-only grants with flags, unknown services and server errors', () => {
-    renderWithI18n(
+    renderApp(
       <GrantsEditor
         value={grants}
         onChange={vi.fn()}
         permissions={catalog}
         sites={sites}
-        errors={{ 'grants.1': 'unknown_permission' }}
+        errors={{ 'grants.2': 'unknown_permission' }}
         readOnly
       />,
     );
     expect(screen.getByText('Sensible')).toBeInTheDocument();
-    expect(screen.getByText(/site paris/)).toBeInTheDocument();
-    expect(screen.getByText(/ressource weird/)).toBeInTheDocument();
-    expect(screen.getByText('custom')).toBeInTheDocument();
-    expect(screen.getByText(/Permission inconnue/)).toBeInTheDocument();
+    expect(screen.getByText('Mode admin')).toBeInTheDocument();
+    expect(screen.getByText('site Paris')).toBeInTheDocument();
+    expect(screen.getByText('ressource weird')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'custom' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Membres' })).toBeInTheDocument();
+    expect(screen.getByText('Permission inconnue.')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
@@ -86,20 +101,30 @@ describe('GrantsEditor', () => {
       permission: 'inventory.item.read',
       resource: 'atl:inventory:*:item/*',
     };
-    renderWithI18n(
+    renderApp(
       <GrantsEditor value={[existing]} onChange={onChange} permissions={catalog} sites={sites} />,
     );
-    await user.selectOptions(screen.getByLabelText('Permission'), 'inventory.item.read');
-    await user.click(screen.getByRole('button', { name: 'Ajouter' }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter une permission' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Ajouter une permission' });
+    await user.click(within(dialog).getByRole('button', { name: /Permission/ }));
+    await user.click(await screen.findByRole('option', { name: /inventory.item.read/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
     expect(onChange).not.toHaveBeenCalled();
 
-    await user.selectOptions(screen.getByLabelText('Permission'), 'inventory.item.read');
-    await user.selectOptions(screen.getByLabelText('Portée'), 'resource');
-    expect(screen.getByRole('option', { name: 'Tous les sites' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Ajouter' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Ressource invalide');
-    await user.type(screen.getByLabelText('Identifiant de la ressource'), ' drill ');
-    await user.click(screen.getByRole('button', { name: 'Ajouter' }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter une permission' }));
+    dialog = await screen.findByRole('dialog', { name: 'Ajouter une permission' });
+    await user.click(within(dialog).getByRole('button', { name: /Permission/ }));
+    await user.click(await screen.findByRole('option', { name: /inventory.item.read/ }));
+    await user.click(within(dialog).getByRole('button', { name: /Portée/ }));
+    await user.click(await screen.findByRole('option', { name: 'Une ressource' }));
+    expect(within(dialog).getByRole('button', { name: /Tous les sites/ })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
+    expect(within(dialog).getByText('Ressource invalide pour cette permission.')).toBeVisible();
+    await user.type(
+      within(dialog).getByRole('textbox', { name: /Identifiant de la ressource/ }),
+      ' drill ',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
     expect(onChange).toHaveBeenCalledWith([
       existing,
       { permission: 'inventory.item.read', resource: 'atl:inventory:*:item/drill' },

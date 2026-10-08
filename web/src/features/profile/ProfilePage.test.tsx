@@ -3,12 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockApi, page, problem, renderApp } from '../../test/app';
 import { member } from '../../test/fixtures';
+import { renderWithRouter } from '../../test/router';
 import { LoginHistory } from './LoginHistory';
 import { ProfilePage } from './ProfilePage';
 
-vi.mock('@tanstack/react-router', async () =>
-  (await import('../../test/routerMock')).mockRouterModule(),
-);
 
 configure({ asyncUtilTimeout: 3000 });
 afterEach(() => {
@@ -37,8 +35,9 @@ describe('ProfilePage', () => {
   it('shows the profile with private fields behind a spoiler', async () => {
     const user = userEvent.setup();
     mockApi(base);
-    renderApp(<ProfilePage />);
+    renderWithRouter(<ProfilePage />);
     expect(await screen.findByText('grace.hopper@atelier.example')).toBeInTheDocument();
+    expect(await screen.findByText('Aucune connexion enregistrée.')).toBeInTheDocument();
     expect(screen.getByText('elle')).toBeInTheDocument();
     expect(screen.queryByText('grace@example.org')).toBeNull();
     await user.click(screen.getByRole('button', { name: /Afficher/ }));
@@ -50,7 +49,7 @@ describe('ProfilePage', () => {
   it('edits the own profile and sends only changed fields', async () => {
     const user = userEvent.setup();
     const api = mockApi({ ...base, 'PATCH /v1/members/kc-1': member({ id: 'kc-1' }) });
-    renderApp(<ProfilePage />);
+    renderWithRouter(<ProfilePage />);
     await user.click(await screen.findByRole('button', { name: 'Modifier' }));
     const pronouns = await screen.findByRole('textbox', { name: 'Pronoms' });
     await user.clear(pronouns);
@@ -74,7 +73,7 @@ describe('ProfilePage', () => {
       'GET /v1/members/me/export': () =>
         fail ? problem(500, 'internal') : new Response('{}', { status: 200 }),
     });
-    renderApp(<ProfilePage />);
+    renderWithRouter(<ProfilePage />);
     const button = await screen.findByRole('button', { name: 'Télécharger mes données' });
     await user.click(button);
     await waitFor(() => expect(click).toHaveBeenCalled());
@@ -85,7 +84,7 @@ describe('ProfilePage', () => {
 
   it('shows an error with retry when the profile fails to load', async () => {
     mockApi({ ...base, 'GET /v1/members/me': problem(500, 'internal') });
-    renderApp(<ProfilePage />);
+    renderWithRouter(<ProfilePage />);
     expect(await screen.findByRole('button', { name: /Réessayer/ })).toBeInTheDocument();
   });
 });

@@ -1,16 +1,14 @@
-import { type FormEvent, useId, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { ButtonUtility } from '@ui/base/buttons/button-utility';
+import { Plus, Trash01 } from '@untitledui/icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CatalogPermission, Grant } from '../../api/authzTypes';
 import type { Site } from '../../api/types';
-import {
-  type GrantLevel,
-  type GrantScope,
-  grantResource,
-  parseGrantResource,
-  permissionParts,
-  validateScope,
-} from '../../lib/arn';
-import { groupByService } from './queries';
+import { useErrorMessage } from '../../components/form/errors';
+import { StatusBadge } from '../../components/StatusBadge';
+import { parseGrantResource, permissionParts } from '../../lib/arn';
+import { AddGrantModal } from './AddGrantModal';
 
 export interface GrantsEditorProps {
   value: Grant[];
@@ -23,7 +21,10 @@ export interface GrantsEditorProps {
   readOnly?: boolean;
 }
 
-/** Edits a list of grants, grouped by service, each scoped to the organisation, a site or a resource. */
+/**
+ * Grants grouped by service, each scoped to the organisation, a site or one resource. New
+ * grants are picked in a modal (permission + scope selector).
+ */
 export function GrantsEditor({
   value,
   onChange,
@@ -33,24 +34,37 @@ export function GrantsEditor({
   readOnly,
 }: GrantsEditorProps) {
   const { t } = useTranslation();
+  const message = useErrorMessage();
+  const [adding, setAdding] = useState(false);
   const flags = new Map(permissions.map((p) => [p.name, p]));
   const indexed = value.map((grant, index) => ({ grant, index }));
   const services = [...new Set(value.map((g) => permissionParts(g.permission).service))].sort();
+  const siteName = (id?: string) => sites.find((s) => s.id === id)?.name ?? id;
 
   function scopeText(resource: string) {
     const scope = parseGrantResource(resource);
     if (scope.level === 'organization') return t('grants.levels.organization');
-    if (scope.level === 'site') return t('grants.onSite', { site: scope.site });
+    if (scope.level === 'site') return t('grants.onSite', { site: siteName(scope.site) });
     return t('grants.onResource', { id: scope.id });
   }
 
   return (
-    <div>
-      {value.length === 0 && <p className="muted">{t('grants.empty')}</p>}
+    <div className="flex flex-col gap-4" data-ui>
+      {value.length === 0 && <p className="text-sm text-tertiary">{t('grants.empty')}</p>}
       {services.map((service) => (
-        <fieldset key={service}>
-          <legend>{t(`grants.services.${service}`, { defaultValue: service })}</legend>
-          <ul>
+        <section
+          key={service}
+          aria-label={t(`grants.services.${service}` as 'grants.services.members', {
+            defaultValue: service,
+          })}
+          className="rounded-xl ring-1 ring-secondary"
+        >
+          <h4 className="border-secondary border-b px-4 py-2 font-semibold text-primary text-sm">
+            {t(`grants.services.${service}` as 'grants.services.members', {
+              defaultValue: service,
+            })}
+          </h4>
+          <ul className="divide-y divide-secondary">
             {indexed
               .filter(({ grant }) => permissionParts(grant.permission).service === service)
               .map(({ grant, index }) => {
@@ -58,156 +72,60 @@ export function GrantsEditor({
                   errors[`grants.${index}`] ??
                   errors[`grants.${index}.resource`] ??
                   errors[`grants.${index}.permission`];
+                const flag = flags.get(grant.permission);
                 return (
-                  <li key={`${grant.permission}|${grant.resource}`}>
-                    <code>{grant.permission}</code> — {scopeText(grant.resource)}{' '}
-                    {flags.get(grant.permission)?.elevated && (
-                      <span className="badge">{t('grants.elevated')}</span>
-                    )}{' '}
-                    {flags.get(grant.permission)?.sensitive && (
-                      <span className="badge">{t('grants.sensitive')}</span>
-                    )}{' '}
-                    {!readOnly && (
-                      <button
-                        type="button"
-                        className="button button-small"
-                        onClick={() => onChange(value.filter((_, i) => i !== index))}
-                      >
-                        {t('common.remove')}
-                        <span className="visually-hidden"> {grant.permission}</span>
-                      </button>
+                  <li
+                    key={`${grant.permission}|${grant.resource}`}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <code className="break-all text-primary text-sm">{grant.permission}</code>
+                      <p className="text-tertiary text-xs">{scopeText(grant.resource)}</p>
+                      {error && <p className="text-error-primary text-xs">{message(error)}</p>}
+                    </div>
+                    {flag?.elevated && (
+                      <StatusBadge tone="warning">{t('grants.elevated')}</StatusBadge>
                     )}
-                    {error && (
-                      <span className="field-error">
-                        {' '}
-                        {t(`validation.${error}`, { defaultValue: t('validation.invalid') })}
-                      </span>
+                    {flag?.sensitive && (
+                      <StatusBadge tone="error">{t('grants.sensitive')}</StatusBadge>
+                    )}
+                    {!readOnly && (
+                      <ButtonUtility
+                        size="xs"
+                        color="tertiary"
+                        icon={Trash01}
+                        tooltip={`${t('common.remove')} ${grant.permission}`}
+                        onPress={() => onChange(value.filter((_, i) => i !== index))}
+                      />
                     )}
                   </li>
                 );
               })}
           </ul>
-        </fieldset>
+        </section>
       ))}
       {!readOnly && (
-        <AddGrant permissions={permissions} sites={sites} value={value} onChange={onChange} />
+        <div>
+          <Button color="secondary" size="sm" iconLeading={Plus} onPress={() => setAdding(true)}>
+            {t('grants.add')}
+          </Button>
+        </div>
+      )}
+      {adding && (
+        <AddGrantModal
+          permissions={permissions}
+          sites={sites}
+          onClose={() => setAdding(false)}
+          onAdd={(grant) => {
+            if (
+              !value.some((g) => g.permission === grant.permission && g.resource === grant.resource)
+            ) {
+              onChange([...value, grant]);
+            }
+            setAdding(false);
+          }}
+        />
       )}
     </div>
-  );
-}
-
-function AddGrant({
-  permissions,
-  sites,
-  value,
-  onChange,
-}: Omit<GrantsEditorProps, 'errors' | 'readOnly'>) {
-  const { t } = useTranslation();
-  const id = useId();
-  const [permission, setPermission] = useState('');
-  const [scope, setScope] = useState<GrantScope>({ level: 'organization' });
-  const [error, setError] = useState<string | undefined>();
-
-  function add(e: FormEvent) {
-    e.preventDefault();
-    if (!permission) return setError('required');
-    const invalid = validateScope(scope);
-    if (invalid) return setError(invalid);
-    const grant = { permission, resource: grantResource(permission, scope) };
-    if (!value.some((g) => g.permission === grant.permission && g.resource === grant.resource)) {
-      onChange([...value, grant]);
-    }
-    setError(undefined);
-    setPermission('');
-  }
-
-  return (
-    <fieldset>
-      <legend>{t('grants.add')}</legend>
-      <div className="toolbar">
-        <div className="field">
-          <label htmlFor={`${id}-perm`}>{t('grants.permission')}</label>
-          <select
-            id={`${id}-perm`}
-            className="input"
-            value={permission}
-            onChange={(e) => setPermission(e.target.value)}
-          >
-            <option value="">{t('members.bulk.choose')}</option>
-            {groupByService(permissions).map(([service, perms]) => (
-              <optgroup
-                key={service}
-                label={t(`grants.services.${service}`, { defaultValue: service })}
-              >
-                {perms.map((p) => (
-                  <option key={p.name} value={p.name}>
-                    {p.name}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor={`${id}-level`}>{t('grants.scope')}</label>
-          <select
-            id={`${id}-level`}
-            className="input"
-            value={scope.level}
-            onChange={(e) => setScope({ ...scope, level: e.target.value as GrantLevel })}
-          >
-            {(['organization', 'site', 'resource'] as const).map((level) => (
-              <option key={level} value={level}>
-                {t(`grants.levels.${level}`)}
-              </option>
-            ))}
-          </select>
-        </div>
-        {scope.level !== 'organization' && (
-          <div className="field">
-            <label htmlFor={`${id}-site`}>{t('grants.site')}</label>
-            <select
-              id={`${id}-site`}
-              className="input"
-              value={scope.site ?? ''}
-              onChange={(e) => setScope({ ...scope, site: e.target.value || undefined })}
-            >
-              {scope.level === 'resource' && <option value="">{t('grants.anySite')}</option>}
-              {scope.level === 'site' && <option value="">{t('members.bulk.choose')}</option>}
-              {sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        {scope.level === 'resource' && (
-          <div className="field">
-            <label htmlFor={`${id}-res`}>{t('grants.resourceId')}</label>
-            <input
-              id={`${id}-res`}
-              className="input"
-              maxLength={128}
-              value={scope.id ?? ''}
-              onChange={(e) => setScope({ ...scope, id: e.target.value.trim() })}
-            />
-          </div>
-        )}
-        <button type="button" className="button" onClick={add}>
-          {t('grants.addButton')}
-        </button>
-      </div>
-      {permission && (
-        <p className="muted hint">
-          <code>{grantResource(permission, scope)}</code>
-        </p>
-      )}
-      {error && (
-        <p className="field-error" role="alert">
-          {t(`validation.${error}`, { defaultValue: t('validation.invalid') })}
-        </p>
-      )}
-    </fieldset>
   );
 }

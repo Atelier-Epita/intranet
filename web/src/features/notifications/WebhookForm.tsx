@@ -1,18 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createWebhook, getPreferences } from '../../api/notifications';
 import type { Webhook, WebhookKind, WebhookScope } from '../../api/notificationTypes';
-import { ProblemAlert } from '../../app/ProblemAlert';
-import { Field } from '../../components/Field';
-import { serverFieldErrors } from '../../lib/forms';
+import { CheckboxGroup } from '../../components/form/CheckboxGroup';
+import { mergeFieldErrors } from '../../components/form/errors';
+import { FormModal } from '../../components/form/FormModal';
+import { SelectField, TextInput } from '../../components/form/fields';
 import { notificationKeys, typeLabelKey } from './queries';
-
-export interface WebhookFormProps {
-  scope: WebhookScope;
-  onCreated: (w: Webhook) => void;
-  onCancel: () => void;
-}
 
 /** Validates a webhook URL for its kind; returns an error code or undefined. */
 export function webhookUrlError(kind: WebhookKind, url: string): string | undefined {
@@ -28,8 +23,14 @@ export function webhookUrlError(kind: WebhookKind, url: string): string | undefi
   return undefined;
 }
 
-/** Creation of a personal or organisation webhook. */
-export function WebhookForm({ scope, onCreated, onCancel }: WebhookFormProps) {
+export interface WebhookFormModalProps {
+  scope: WebhookScope;
+  onCreated: (w: Webhook) => void;
+  onClose: () => void;
+}
+
+/** Creation of a personal or organisation webhook in a modal. */
+export function WebhookFormModal({ scope, onCreated, onClose }: WebhookFormModalProps) {
   const { t } = useTranslation();
   const [kind, setKind] = useState<WebhookKind>('discord');
   const [name, setName] = useState('');
@@ -43,14 +44,10 @@ export function WebhookForm({ scope, onCreated, onCancel }: WebhookFormProps) {
     enabled: scope === 'organization',
   });
   const orgTypes = (prefs.data?.types ?? []).filter((p) => p.organization).map((p) => p.type);
-  const mutation = useMutation({
-    mutationFn: createWebhook,
-    onSuccess: onCreated,
-    onError: (err) => setErrors(serverFieldErrors(err)),
-  });
+  const mutation = useMutation({ mutationFn: createWebhook, onSuccess: onCreated });
+  const fieldErrors = mergeFieldErrors(errors, mutation.error);
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  function submit() {
     const found: Record<string, string> = {};
     if (!name.trim()) found.name = 'required';
     const urlError = webhookUrlError(kind, url);
@@ -68,102 +65,71 @@ export function WebhookForm({ scope, onCreated, onCancel }: WebhookFormProps) {
   }
 
   return (
-    <form
-      className="section"
-      noValidate
-      onSubmit={onSubmit}
-      aria-labelledby={`webhook-form-${scope}`}
+    <FormModal
+      isOpen
+      onOpenChange={(open) => !open && onClose()}
+      title={t('notifications.webhooks.create')}
+      size={scope === 'organization' ? 'lg' : 'md'}
+      onSubmit={submit}
+      isSubmitting={mutation.isPending}
+      error={mutation.error}
+      submitLabel={t('notifications.webhooks.submit')}
     >
-      <h3 id={`webhook-form-${scope}`}>{t('notifications.webhooks.create')}</h3>
-      <div className="form-grid">
-        <Field name="kind" label={t('notifications.webhooks.kind')}>
-          {(a11y) => (
-            <select
-              {...a11y}
-              className="input"
-              value={kind}
-              onChange={(e) => setKind(e.target.value as WebhookKind)}
-            >
-              <option value="discord">{t('notifications.webhooks.kinds.discord')}</option>
-              <option value="webhook">{t('notifications.webhooks.kinds.webhook')}</option>
-            </select>
-          )}
-        </Field>
-        <Field name="name" label={t('notifications.webhooks.name')} error={errors.name} required>
-          {(a11y) => (
-            <input
-              {...a11y}
-              className="input"
-              maxLength={100}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          )}
-        </Field>
-        <Field
-          name="url"
-          label={t('notifications.webhooks.url')}
-          hint={t('notifications.webhooks.urlHint')}
-          error={errors.url}
-          required
-        >
-          {(a11y) => (
-            <input
-              {...a11y}
-              className="input"
-              type="url"
-              maxLength={2048}
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-            />
-          )}
-        </Field>
-        <Field name="locale" label={t('notifications.webhooks.locale')}>
-          {(a11y) => (
-            <select
-              {...a11y}
-              className="input"
-              value={locale}
-              onChange={(e) => setLocale(e.target.value)}
-            >
-              <option value="fr">{t('prefs.fr')}</option>
-              <option value="en">{t('prefs.en')}</option>
-            </select>
-          )}
-        </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SelectField
+          label={t('notifications.webhooks.kind')}
+          value={kind}
+          onChange={(k) => setKind(k as WebhookKind)}
+          options={(['discord', 'webhook'] as const).map((k) => ({
+            id: k,
+            label: t(`notifications.webhooks.kinds.${k}`),
+          }))}
+        />
+        <TextInput
+          label={t('notifications.webhooks.name')}
+          value={name}
+          onChange={setName}
+          maxLength={100}
+          error={fieldErrors.name}
+          isRequired
+        />
       </div>
+      <TextInput
+        label={t('notifications.webhooks.url')}
+        hint={t('notifications.webhooks.urlHint')}
+        type="url"
+        value={url}
+        onChange={setUrl}
+        maxLength={2048}
+        error={fieldErrors.url}
+        isRequired
+      />
+      <SelectField
+        label={t('notifications.webhooks.locale')}
+        value={locale}
+        onChange={setLocale}
+        options={[
+          { id: 'fr', label: t('prefs.fr') },
+          { id: 'en', label: t('prefs.en') },
+        ]}
+      />
       {scope === 'organization' && (
-        <fieldset className="checks">
-          <legend>{t('notifications.webhooks.types')}</legend>
-          <p className="hint">{t('notifications.webhooks.typesHint')}</p>
-          {orgTypes.map((type) => (
-            <label key={type} className="choice">
-              <input
-                type="checkbox"
-                checked={types.includes(type)}
-                onChange={(e) =>
-                  setTypes((ts) =>
-                    e.target.checked ? [...ts, type] : ts.filter((x) => x !== type),
-                  )
-                }
-              />{' '}
-              {t(typeLabelKey(type), { defaultValue: type })}
-            </label>
-          ))}
-        </fieldset>
+        <div className="flex flex-col gap-1">
+          <CheckboxGroup
+            legend={t('notifications.webhooks.types')}
+            options={orgTypes.map((type) => ({
+              id: type,
+              label: t(typeLabelKey(type) as 'notifications.label', { defaultValue: type }),
+            }))}
+            value={types}
+            onChange={setTypes}
+          />
+          <p className="text-sm text-tertiary">{t('notifications.webhooks.typesHint')}</p>
+        </div>
       )}
-      {kind === 'webhook' && <p className="hint">{t('notifications.webhooks.signature')}</p>}
-      {mutation.error && Object.keys(errors).length === 0 ? (
-        <ProblemAlert error={mutation.error} />
-      ) : null}
-      <div className="actions">
-        <button type="submit" className="button button-primary" disabled={mutation.isPending}>
-          {t('notifications.webhooks.submit')}
-        </button>
-        <button type="button" className="button" onClick={onCancel}>
-          {t('notifications.webhooks.cancel')}
-        </button>
-      </div>
-    </form>
+      {kind === 'webhook' && (
+        <p className="text-sm text-tertiary">{t('notifications.webhooks.signature')}</p>
+      )}
+    </FormModal>
   );
 }

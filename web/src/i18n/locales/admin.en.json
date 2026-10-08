@@ -20,10 +20,10 @@
       "trainingTypes": "Training types and validity.",
       "audit": "Verifiable history of actions.",
       "notifications": "Organisation webhooks and announcements to every member"
-    }
+    },
+    "lead": "Organisation settings, roles, permissions and audit log."
   },
   "roles": {
-    "back": "Back to roles",
     "create": "New role",
     "createSubmit": "Create the role",
     "name": "Name",
@@ -37,7 +37,19 @@
     "saveGrants": "Save permissions",
     "resetGrants": "Discard changes",
     "delete": "Delete the role",
-    "deleteConfirm": "Delete the “{{name}}” role and all its assignments?"
+    "deleteConfirm": "Delete the “{{name}}” role and all its assignments?",
+    "edit": "Edit the role",
+    "created": "Role “{{name}}” created.",
+    "deleted": "Role deleted.",
+    "open": "Open",
+    "detailTitle": "Role",
+    "grantsSaved": "Permissions saved.",
+    "tabs": {
+      "label": "Role sections",
+      "overview": "General",
+      "grants": "Permissions",
+      "assignments": "Holders"
+    }
   },
   "assignments": {
     "role": "Role",
@@ -53,7 +65,18 @@
     "assign_one": "Assign to {{count}} member",
     "assign_other": "Assign to {{count}} members",
     "unassign_one": "Remove from {{count}} holder",
-    "unassign_other": "Remove from {{count}} holders"
+    "unassign_other": "Remove from {{count}} holders",
+    "pickRole": "Choose a role to see and change its holders.",
+    "subject": "Holder",
+    "kind": "Type",
+    "source": "Source",
+    "manual": "Manual",
+    "picked": "Selected members",
+    "unassignConfirm": "The selected holders immediately lose the permissions of this role.",
+    "assigned_one": "Role assigned to {{count}} member.",
+    "assigned_other": "Role assigned to {{count}} members.",
+    "removed_one": "{{count}} assignment removed.",
+    "removed_other": "{{count}} assignments removed."
   },
   "organization": {
     "association_name": "Association name",
@@ -72,7 +95,11 @@
     "siteId": "Identifier",
     "siteIdHint": "Lowercase, digits, - and _; cannot be changed later.",
     "siteName": "Name",
-    "deleteSiteConfirm": "Delete the “{{name}}” site?"
+    "deleteSiteConfirm": "Delete the “{{name}}” site?",
+    "legal": "Legal notice",
+    "editSite": "Edit the site",
+    "deleteSite": "Delete the site",
+    "siteDeleted": "Site deleted."
   },
   "statuses": {
     "add": "New status",
@@ -85,7 +112,10 @@
     "autoRenew": "Automatic renewal",
     "autoRenewHint": "Renew the membership automatically every year",
     "position": "Order",
-    "deleteConfirm": "Delete the “{{key}}” status?"
+    "deleteConfirm": "Delete the “{{key}}” status?",
+    "edit": "Edit the status",
+    "delete": "Delete the status",
+    "deleted": "Status deleted."
   },
   "trainingTypes": {
     "add": "New training",
@@ -99,11 +129,13 @@
     "validity_other": "valid for {{count}} days",
     "noExpiry": "never expires",
     "allSites": "Every site",
-    "deleteConfirm": "Delete the “{{name}}” training? Existing validations are kept."
+    "deleteConfirm": "Delete the “{{name}}” training? Existing validations are kept.",
+    "edit": "Edit the training",
+    "delete": "Delete the training",
+    "deleted": "Training deleted."
   },
   "audit": {
     "filters": "Audit log filters",
-    "apply": "Filter",
     "empty": "No record.",
     "details": "Details",
     "verified": "Verified",
@@ -137,7 +169,9 @@
       "user": "User",
       "api_key": "API key",
       "service": "Service"
-    }
+    },
+    "period": "Period",
+    "recordTitle": "Audit record"
   },
   "apiKeys": {
     "title": "My API keys",
@@ -175,8 +209,10 @@
     "revoke": "Revoke",
     "revokeConfirm": "Revoke the “{{name}}” key? This cannot be undone.",
     "secret": "API key",
-    "secretFor": "Key “{{name}}”:",
-    "secretDone": "I have copied the key"
+    "secretDone": "I have copied the key",
+    "created": "Key created.",
+    "rotated": "Key renewed.",
+    "revoked": "Key revoked."
   },
   "grants": {
     "empty": "No permission.",

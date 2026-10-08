@@ -20,10 +20,10 @@
       "trainingTypes": "Types de formation et durée de validité.",
       "audit": "Historique vérifiable des actions.",
       "notifications": "Webhooks de l'organisation et annonces à tous les membres"
-    }
+    },
+    "lead": "Paramètres de l'organisation, rôles, permissions et journal d'audit."
   },
   "roles": {
-    "back": "Retour aux rôles",
     "create": "Nouveau rôle",
     "createSubmit": "Créer le rôle",
     "name": "Nom",
@@ -37,7 +37,19 @@
     "saveGrants": "Enregistrer les permissions",
     "resetGrants": "Annuler les changements",
     "delete": "Supprimer le rôle",
-    "deleteConfirm": "Supprimer le rôle « {{name}} » et toutes ses attributions ?"
+    "deleteConfirm": "Supprimer le rôle « {{name}} » et toutes ses attributions ?",
+    "edit": "Modifier le rôle",
+    "created": "Rôle « {{name}} » créé.",
+    "deleted": "Rôle supprimé.",
+    "open": "Ouvrir",
+    "detailTitle": "Rôle",
+    "grantsSaved": "Permissions enregistrées.",
+    "tabs": {
+      "label": "Sections du rôle",
+      "overview": "Général",
+      "grants": "Permissions",
+      "assignments": "Titulaires"
+    }
   },
   "assignments": {
     "role": "Rôle",
@@ -55,7 +67,20 @@
     "assign_other": "Attribuer à {{count}} membres",
     "unassign_one": "Retirer à {{count}} titulaire",
     "unassign_many": "Retirer à {{count}} titulaires",
-    "unassign_other": "Retirer à {{count}} titulaires"
+    "unassign_other": "Retirer à {{count}} titulaires",
+    "pickRole": "Choisissez un rôle pour voir et modifier ses titulaires.",
+    "subject": "Titulaire",
+    "kind": "Type",
+    "source": "Origine",
+    "manual": "Manuelle",
+    "picked": "Membres choisis",
+    "unassignConfirm": "Les titulaires choisis perdront immédiatement les permissions de ce rôle.",
+    "assigned_one": "Rôle attribué à {{count}} membre.",
+    "assigned_many": "Rôle attribué à {{count}} membres.",
+    "assigned_other": "Rôle attribué à {{count}} membres.",
+    "removed_one": "{{count}} attribution retirée.",
+    "removed_many": "{{count}} attributions retirées.",
+    "removed_other": "{{count}} attributions retirées."
   },
   "organization": {
     "association_name": "Nom de l'association",
@@ -74,7 +99,11 @@
     "siteId": "Identifiant",
     "siteIdHint": "Minuscules, chiffres, - et _ ; non modifiable ensuite.",
     "siteName": "Nom",
-    "deleteSiteConfirm": "Supprimer le site « {{name}} » ?"
+    "deleteSiteConfirm": "Supprimer le site « {{name}} » ?",
+    "legal": "Mentions légales",
+    "editSite": "Modifier le site",
+    "deleteSite": "Supprimer le site",
+    "siteDeleted": "Site supprimé."
   },
   "statuses": {
     "add": "Nouveau statut",
@@ -87,7 +116,10 @@
     "autoRenew": "Renouvellement automatique",
     "autoRenewHint": "Renouveler automatiquement l'adhésion chaque année",
     "position": "Ordre",
-    "deleteConfirm": "Supprimer le statut « {{key}} » ?"
+    "deleteConfirm": "Supprimer le statut « {{key}} » ?",
+    "edit": "Modifier le statut",
+    "delete": "Supprimer le statut",
+    "deleted": "Statut supprimé."
   },
   "trainingTypes": {
     "add": "Nouvelle formation",
@@ -102,11 +134,13 @@
     "validity_other": "valable {{count}} jours",
     "noExpiry": "sans expiration",
     "allSites": "Tous les sites",
-    "deleteConfirm": "Supprimer la formation « {{name}} » ? Les validations existantes sont conservées."
+    "deleteConfirm": "Supprimer la formation « {{name}} » ? Les validations existantes sont conservées.",
+    "edit": "Modifier la formation",
+    "delete": "Supprimer la formation",
+    "deleted": "Formation supprimée."
   },
   "audit": {
     "filters": "Filtres du journal",
-    "apply": "Filtrer",
     "empty": "Aucun enregistrement.",
     "details": "Détails",
     "verified": "Vérifié",
@@ -140,7 +174,9 @@
       "user": "Utilisateur",
       "api_key": "Clé d'API",
       "service": "Service"
-    }
+    },
+    "period": "Période",
+    "recordTitle": "Enregistrement d'audit"
   },
   "apiKeys": {
     "title": "Mes clés d'API",
@@ -178,8 +214,10 @@
     "revoke": "Révoquer",
     "revokeConfirm": "Révoquer la clé « {{name}} » ? Cette action est irréversible.",
     "secret": "Clé d'API",
-    "secretFor": "Clé « {{name}} » :",
-    "secretDone": "J'ai copié la clé"
+    "secretDone": "J'ai copié la clé",
+    "created": "Clé créée.",
+    "rotated": "Clé renouvelée.",
+    "revoked": "Clé révoquée."
   },
   "grants": {
     "empty": "Aucune permission.",

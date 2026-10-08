@@ -108,7 +108,7 @@
     "rotateConfirm": "Générer un nouveau secret pour « {{name}} » ? L'ancien ne sera plus accepté.",
     "delete": "Supprimer",
     "deleteConfirm": "Supprimer le webhook « {{name}} » ?",
-    "secretFor": "Secret de signature de « {{name}} » :",
+    "secretFor": "Secret de signature de « {{name}} »",
     "secret": "Secret",
     "secretDone": "J'ai copié le secret",
     "signature": "Chaque requête est un CloudEvent JSON signé : en-tête X-Atl-Signature = sha256=<HMAC-SHA256 du corps avec le secret>.",
@@ -116,7 +116,9 @@
     "failures": "Échecs consécutifs",
     "never": "jamais",
     "empty": "Aucun webhook.",
-    "deliveries": "Historique des envois"
+    "deliveries": "Historique des envois",
+    "deleted": "Webhook supprimé.",
+    "created": "Webhook créé."
   },
   "deliveries": {
     "title": "Historique des envois",
@@ -142,7 +144,8 @@
     "send": "Envoyer l'annonce",
     "sent": "Annonce envoyée.",
     "history": "Annonces envoyées",
-    "empty": "Aucune annonce envoyée."
+    "empty": "Aucune annonce envoyée.",
+    "new": "Nouvelle annonce"
   },
   "admin": {
     "title": "Notifications"

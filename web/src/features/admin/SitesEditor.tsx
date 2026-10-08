@@ -1,173 +1,172 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { Plus } from '@untitledui/icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deleteSite, putSite } from '../../api/authz';
 import type { Site } from '../../api/types';
 import { ProblemAlert } from '../../app/ProblemAlert';
-import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
-import { ConfirmAction } from '../../components/ConfirmAction';
-import { Field } from '../../components/Field';
-import { PATTERNS, serverFieldErrors } from '../../lib/forms';
+import { type Column, DataTable } from '../../components/data-table/DataTable';
+import { mergeFieldErrors } from '../../components/form/errors';
+import { FormModal } from '../../components/form/FormModal';
+import { TextInput } from '../../components/form/fields';
+import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { toast } from '../../components/toast';
+import { PATTERNS } from '../../lib/forms';
 import { Permissions } from '../../lib/permissions';
 import { siteKeys, useSites } from '../members/queries';
+import { useItemModal } from './overlays';
 
 const EMPTY: Site = { id: '', name: '', address: '' };
 
-/** Sites list with create / edit / delete (settings.site.manage). */
+/** Sites list with create / edit (modal) and delete (settings.site.manage). */
 export function SitesEditor() {
   const { t } = useTranslation();
   const { can } = useSession();
   const client = useQueryClient();
+  const confirm = useConfirm();
   const sites = useSites();
-  const [editing, setEditing] = useState<{ site: Site; isNew: boolean } | null>(null);
+  const form = useItemModal('site');
   const remove = useMutation({
     mutationFn: deleteSite,
-    onSuccess: () => client.invalidateQueries({ queryKey: siteKeys.all }),
+    onSuccess: () => {
+      toast.success(t('organization.siteDeleted'));
+      return client.invalidateQueries({ queryKey: siteKeys.all });
+    },
   });
   const manage = can(Permissions.sitesManage);
+  const editing =
+    form.id && form.id !== 'new' ? sites.data?.find((s) => s.id === form.id) : undefined;
+
+  async function onDelete(s: Site) {
+    const ok = await confirm({
+      title: t('organization.deleteSite'),
+      description: t('organization.deleteSiteConfirm', { name: s.name }),
+      confirmLabel: t('common.delete'),
+      destructive: true,
+    });
+    if (ok) remove.mutate(s.id);
+  }
+
+  const columns: Column<Site>[] = [
+    { id: 'name', header: t('organization.siteName'), isRowHeader: true, cell: (s) => s.name },
+    { id: 'id', header: t('organization.siteId'), cell: (s) => <code>{s.id}</code> },
+    {
+      id: 'address',
+      header: t('organization.address'),
+      hideBelow: 'md',
+      cell: (s) => s.address || '—',
+    },
+  ];
 
   return (
-    <section className="section" aria-labelledby="sites-title">
-      <div className="page-header">
-        <h3 id="sites-title">{t('organization.sites')}</h3>
-        {manage && !editing && (
-          <button
-            type="button"
-            className="button"
-            onClick={() => setEditing({ site: EMPTY, isNew: true })}
-          >
+    <section aria-labelledby="sites-title" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="sites-title" className="font-semibold text-lg text-primary">
+          {t('organization.sites')}
+        </h2>
+        {manage && (
+          <Button size="sm" iconLeading={Plus} onPress={() => form.open({ item: 'new' })}>
             {t('organization.addSite')}
-          </button>
+          </Button>
         )}
       </div>
-      {editing && (
-        <SiteForm
-          key={editing.site.id}
-          initial={editing.site}
-          isNew={editing.isNew}
-          onDone={() => setEditing(null)}
-        />
-      )}
       {remove.isError && <ProblemAlert error={remove.error} />}
-      <QueryState query={sites}>
-        {(items) => (
-          <ul>
-            {items.map((s) => (
-              <li key={s.id}>
-                <strong>{s.name}</strong> <code>{s.id}</code> — {s.address}{' '}
-                {manage && (
-                  <span className="actions">
-                    <button
-                      type="button"
-                      className="button button-small"
-                      onClick={() => setEditing({ site: s, isNew: false })}
-                    >
-                      {t('common.edit')}
-                    </button>
-                    <ConfirmAction
-                      danger
-                      label={t('common.delete')}
-                      message={t('organization.deleteSiteConfirm', { name: s.name })}
-                      onConfirm={() => remove.mutateAsync(s.id).catch(() => undefined)}
-                    />
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </QueryState>
+      <DataTable
+        label={t('organization.sites')}
+        columns={columns}
+        rows={sites.data}
+        getRowId={(s) => s.id}
+        isLoading={sites.isPending}
+        error={sites.error}
+        onRetry={() => sites.refetch()}
+        rowActions={
+          manage
+            ? (s) => [
+                { id: 'edit', label: t('common.edit'), onAction: () => form.open({ item: s.id }) },
+                {
+                  id: 'delete',
+                  label: t('common.delete'),
+                  destructive: true,
+                  onAction: () => void onDelete(s),
+                },
+              ]
+            : undefined
+        }
+      />
+      {manage && form.isOpen && (form.id === 'new' || editing) && (
+        <SiteFormModal key={form.id} site={editing} onClose={form.close} />
+      )}
     </section>
   );
 }
 
-function SiteForm({
-  initial,
-  isNew,
-  onDone,
-}: {
-  initial: Site;
-  isNew: boolean;
-  onDone: () => void;
-}) {
+/** Client-side validation of a site. */
+export function validateSite(site: Site): Record<string, string> {
+  const found: Record<string, string> = {};
+  if (!PATTERNS.site.test(site.id)) found.id = 'site';
+  if (!site.name.trim()) found.name = 'required';
+  else if (site.name.length > 200) found.name = 'max';
+  if (site.address.length > 500) found.address = 'max';
+  return found;
+}
+
+function SiteFormModal({ site: initial, onClose }: { site?: Site; onClose: () => void }) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const [site, setSite] = useState(initial);
+  const [site, setSite] = useState(initial ?? EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const mutation = useMutation({
     mutationFn: () => putSite({ ...site, name: site.name.trim(), address: site.address.trim() }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: siteKeys.all });
-      onDone();
+      toast.success(t('common.saved'));
+      onClose();
     },
-    onError: (err) => setErrors(serverFieldErrors(err)),
   });
+  const fieldErrors = mergeFieldErrors(errors, mutation.error);
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    const found: Record<string, string> = {};
-    if (!PATTERNS.site.test(site.id)) found.id = 'site';
-    if (!site.name.trim()) found.name = 'required';
-    else if (site.name.length > 200) found.name = 'max';
-    if (site.address.length > 500) found.address = 'max';
+  function submit() {
+    const found = validateSite(site);
     setErrors(found);
     if (Object.keys(found).length === 0) mutation.mutate();
   }
 
   return (
-    <form noValidate onSubmit={onSubmit} aria-label={t('organization.siteForm')}>
-      <div className="form-grid">
-        <Field
-          name="id"
-          label={t('organization.siteId')}
-          hint={t('organization.siteIdHint')}
-          error={errors.id}
-          required
-        >
-          {(a11y) => (
-            <input
-              {...a11y}
-              className="input"
-              disabled={!isNew}
-              maxLength={64}
-              value={site.id}
-              onChange={(e) => setSite({ ...site, id: e.target.value })}
-            />
-          )}
-        </Field>
-        <Field name="name" label={t('organization.siteName')} error={errors.name} required>
-          {(a11y) => (
-            <input
-              {...a11y}
-              className="input"
-              maxLength={200}
-              value={site.name}
-              onChange={(e) => setSite({ ...site, name: e.target.value })}
-            />
-          )}
-        </Field>
-        <Field name="address" label={t('organization.address')} error={errors.address}>
-          {(a11y) => (
-            <input
-              {...a11y}
-              className="input"
-              maxLength={500}
-              value={site.address}
-              onChange={(e) => setSite({ ...site, address: e.target.value })}
-            />
-          )}
-        </Field>
-      </div>
-      {mutation.isError && <ProblemAlert error={mutation.error} />}
-      <div className="actions">
-        <button type="submit" className="button button-primary" disabled={mutation.isPending}>
-          {t('common.save')}
-        </button>
-        <button type="button" className="button" onClick={onDone}>
-          {t('confirm.cancel')}
-        </button>
-      </div>
-    </form>
+    <FormModal
+      isOpen
+      onOpenChange={(open) => !open && onClose()}
+      title={initial ? t('organization.editSite') : t('organization.addSite')}
+      onSubmit={submit}
+      isSubmitting={mutation.isPending}
+      error={mutation.error}
+    >
+      <TextInput
+        label={t('organization.siteId')}
+        hint={t('organization.siteIdHint')}
+        value={site.id}
+        onChange={(id) => setSite({ ...site, id })}
+        maxLength={64}
+        isDisabled={Boolean(initial)}
+        error={fieldErrors.id}
+        isRequired
+      />
+      <TextInput
+        label={t('organization.siteName')}
+        value={site.name}
+        onChange={(name) => setSite({ ...site, name })}
+        maxLength={200}
+        error={fieldErrors.name}
+        isRequired
+      />
+      <TextInput
+        label={t('organization.address')}
+        value={site.address}
+        onChange={(address) => setSite({ ...site, address })}
+        maxLength={500}
+        error={fieldErrors.address}
+      />
+    </FormModal>
   );
 }
