@@ -170,7 +170,30 @@
     "results": "Search results",
     "noResults": "No results",
     "error": "Search is currently unavailable.",
-    "loading": "Searching…"
+    "loading": "Searching…",
+    "seeAll": "See all results",
+    "untitled": "Untitled",
+    "types": {
+      "member": "Members",
+      "project": "Projects",
+      "item": "Items",
+      "location": "Locations",
+      "event": "Events",
+      "sheet": "Borrowing sheets",
+      "customer": "Customers",
+      "supplier": "Suppliers",
+      "quote": "Quotes",
+      "invoice": "Invoices",
+      "purchase": "Purchases",
+      "other": "Other"
+    },
+    "page": {
+      "title": "Search results",
+      "submit": "Search",
+      "types": "Result types",
+      "tooShort_one": "Type at least {{count}} character.",
+      "tooShort_other": "Type at least {{count}} characters."
+    }
   },
   "user": {
     "menu": "User menu",

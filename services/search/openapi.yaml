@@ -1,0 +1,132 @@
+openapi: 3.1.0
+info:
+  title: Search API
+  version: 1.0.0
+  description: |
+    Backend of the main search bar: typo-tolerant search across every resource the caller may read
+    (OpenSearch, French + ASCII-folding analyzers, search-as-you-type on titles).
+
+    Indexed types: `member`, `project`, `item`, `location`, `event`, `sheet`, `customer`, `supplier`, `quote`,
+    `invoice`, `purchase`. Documents are rebuilt from the owning services (service principal) on every domain event
+    (`members.member.v1`, `inventory.item.v1`, `inventory.location.v1`, `events.event.v1`, `projects.project.v1`,
+    `borrowing.sheet.v1`, `finance.customer.v1`, `finance.supplier.v1`, `finance.quote.v1`, `finance.invoice.v1`,
+    `finance.purchase.v1`), versioned by event time. No private PII is indexed: members only by display name,
+    external borrowers never by name, finance individuals only by their account code.
+
+    Access, per type (authz `LookupResources` scope of the read permission: all, sites, projects or IDs):
+    - `member`: any authenticated user (display names only); API keys and services need `members.member.read`.
+    - `item` / `location`: `inventory.item.read` / `inventory.location.read`.
+    - `event`: public events; private events for the creator, invited users and members of invited roles,
+      `events.event.update` holders (`events.event.manage_all` in admin mode) and, when the event invites them,
+      `events.event.read_private` holders. Busy (redacted) events are never returned.
+    - `project`: `projects.project.read` (+ `read_all` in admin mode) or project members.
+    - `sheet`: `borrowing.sheet.read` (+ `read_all` in admin mode), the member borrower or the creator.
+    - `customer`, `supplier`, `quote`, `invoice`: `finance.<type>.read`; `purchase`: `finance.purchase.read` or the
+      requester.
+
+    Erasure: `members.member.erased` deletes the member document and removes the ID from every ACL field.
+servers:
+  - url: https://api.atelier-maker.fr
+security:
+  - session: []
+  - apiKey: []
+tags:
+  - name: search
+  - name: admin
+paths:
+  /v1/search:
+    get:
+      tags: [search]
+      operationId: search
+      summary: Search the resources readable by the caller, best matches first
+      description: |
+        Fuzzy multi-field match: prefix on the last word, typo tolerance (Levenshtein, AUTO), accents and case
+        ignored, exact codes and numbers boosted (`A-7K3QZ0MD`, `F-PAR-2026-0001`). Results are ranked by
+        relevance (ties by type and ID); clients group them by type for display.
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string, minLength: 2, maxLength: 200}, description: Query text (whitespace collapsed)}
+        - name: types
+          in: query
+          description: Comma-separated types to search (all when absent)
+          schema: {type: string, examples: ['item,location']}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 20, default: 10}, description: Values above 20 are capped}
+        - {name: cursor, in: query, schema: {type: string}, description: '`next_cursor` of the previous page'}
+      responses:
+        '200':
+          description: A page of results
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Result'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/search/reindex:
+    get:
+      tags: [admin]
+      operationId: getReindex
+      summary: State of the reindex job (settings.organization.update)
+      responses:
+        '200': {$ref: '#/components/responses/Job'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [admin]
+      operationId: reindex
+      summary: Request a full reindex (settings.organization.update, audited)
+      description: |
+        Marks the job pending; one replica (lease) rebuilds every type from the list endpoints of the owning
+        services, then deletes the documents it did not see. Requests during a run start another run afterwards.
+      responses:
+        '202': {$ref: '#/components/responses/Job'}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+    apiKey: {type: http, scheme: bearer}
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Job:
+      description: Reindex job
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Job'}
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    Type:
+      type: string
+      enum: [member, project, item, location, event, sheet, customer, supplier, quote, invoice, purchase]
+    Result:
+      type: object
+      required: [type, id, title, url]
+      properties:
+        type: {$ref: '#/components/schemas/Type'}
+        id: {type: string}
+        title: {type: string, description: 'Display title; empty for untitled resources (e.g. sheets of external borrowers)'}
+        subtitle: {type: string}
+        url: {type: string, description: 'Web route, e.g. /app/inventory/01J…'}
+    Job:
+      type: object
+      required: [status, indexed]
+      properties:
+        status: {type: string, enum: [idle, pending, running, done, failed]}
+        requested_at: {type: string, format: date-time}
+        started_at: {type: string, format: date-time}
+        finished_at: {type: string, format: date-time}
+        indexed: {type: integer, description: Documents written by the last run}
+        failed_types: {type: array, items: {$ref: '#/components/schemas/Type'}}

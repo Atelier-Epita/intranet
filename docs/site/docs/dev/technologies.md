@@ -51,7 +51,7 @@ version is given). Library versions below come from the `go.mod`, `pyproject.tom
 | Valkey | 9.1.2 | Sessions, rate limits, caches |
 | immudb | 1.11.2 | Tamper-evident audit log |
 | S3 API | — | Ceph RADOS Gateway in production, Garage locally |
-| OpenSearch | 3.x | Search (not used yet) |
+| OpenSearch | 3.x | Search ([search](./services/search.md) service) |
 
 ## Deployment
 

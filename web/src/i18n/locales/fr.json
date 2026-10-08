@@ -170,7 +170,30 @@
     "results": "Résultats de recherche",
     "noResults": "Aucun résultat",
     "error": "La recherche est indisponible pour le moment.",
-    "loading": "Recherche…"
+    "loading": "Recherche…",
+    "seeAll": "Voir tous les résultats",
+    "untitled": "Sans titre",
+    "types": {
+      "member": "Membres",
+      "project": "Projets",
+      "item": "Objets",
+      "location": "Lieux",
+      "event": "Événements",
+      "sheet": "Fiches d'emprunt",
+      "customer": "Clients",
+      "supplier": "Fournisseurs",
+      "quote": "Devis",
+      "invoice": "Factures",
+      "purchase": "Achats",
+      "other": "Autres"
+    },
+    "page": {
+      "title": "Résultats de recherche",
+      "submit": "Rechercher",
+      "types": "Types de résultats",
+      "tooShort_one": "Saisissez au moins {{count}} caractère.",
+      "tooShort_other": "Saisissez au moins {{count}} caractères."
+    }
   },
   "user": {
     "menu": "Menu utilisateur",

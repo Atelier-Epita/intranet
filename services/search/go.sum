@@ -1,0 +1,4 @@
+github.com/opensearch-project/opensearch-go/v4 v4.8.0 h1:oQj8ksnKj+ouydzNm6kSidE6Mi4tusS+cpyaND8Lgsg=
+github.com/opensearch-project/opensearch-go/v4 v4.8.0/go.mod h1:ZTgMKfNVySn2ZT+Fa/Sw3FP8RYbwTQOGRzpEe4+Prks=
+golang.org/x/sync v0.23.0 h1:KameEIfc1IkluZyXWLn39Wd4tURc6GbCiISGiZm2bQk=
+golang.org/x/sync v0.23.0/go.mod h1:sUUOizhqBxiL6pEWpqNLUiaJn1ShEbZ6BBqskPbjZm0=

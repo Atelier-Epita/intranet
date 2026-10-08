@@ -24,19 +24,20 @@ func TestLoadDefaults(t *testing.T) {
 	if !c.DevLoginEnabled() || c.CookieSecure || c.OIDC.Enabled() || c.WebURL != "http://localhost:3000" {
 		t.Fatalf("unexpected config: %+v", c)
 	}
-	if len(c.Routes) != 15 || c.Routes[0].Prefix != "/v1/public/calendar.ics" {
+	if len(c.Routes) != 16 || c.Routes[0].Prefix != "/v1/public/calendar.ics" {
 		t.Fatalf("routes not sorted by length: %+v", c.Routes)
 	}
-	finance, notifications := false, false
+	finance, notifications, search := false, false, false
 	for _, r := range c.Routes {
 		finance = finance || r.Prefix == "/v1/finance" && r.Upstream.String() == "http://localhost:8091"
 		notifications = notifications || r.Prefix == "/v1/notifications" && r.Upstream.String() == "http://localhost:8089"
+		search = search || r.Prefix == "/v1/search" && r.Upstream.String() == "http://localhost:8093"
 		if strings.HasPrefix(r.Prefix, "/internal") {
 			t.Fatalf("internal route exposed: %+v", r)
 		}
 	}
-	if !finance || !notifications {
-		t.Fatalf("finance or notifications route missing: %+v", c.Routes)
+	if !finance || !notifications || !search {
+		t.Fatalf("finance, notifications or search route missing: %+v", c.Routes)
 	}
 	if c.SessionIdle != 2*time.Hour || c.RateLimits.Window != time.Minute || c.OIDC.PostLogoutRedirectURL != "http://localhost:3000/" {
 		t.Fatalf("defaults: %+v", c)

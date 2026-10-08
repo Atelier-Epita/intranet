@@ -36,6 +36,7 @@ const sidebars: SidebarsConfig = {
   guide: [
     'guide/index',
     'guide/demarrage-rapide',
+    'guide/recherche',
     'guide/organisation',
     {
       type: 'category',
@@ -111,6 +112,7 @@ const sidebars: SidebarsConfig = {
         'dev/services/finance',
         'dev/services/bank-sync',
         'dev/services/notifications',
+        'dev/services/search',
         'dev/services/planned',
       ],
     },

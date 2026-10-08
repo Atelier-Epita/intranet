@@ -60,7 +60,7 @@ and borrowing have their own defaults (HTTP 8084–8087, metrics 9184–9187). T
 |---|---|---|
 | *(default)* | mongo (single-node replica set `rs0`), kafka (KRaft), valkey, permify (memory engine), immudb, garage + garage-init (buckets `atelier-files`, `atelier-identity`, `atelier-public`) | `make up` |
 | `keycloak` | Keycloak 26.8 on `127.0.0.1:8180`, realm `atelier` imported from `dev/keycloak` | `make up-full` |
-| `search` | OpenSearch on `127.0.0.1:9200` | `make up-full` |
+| `search` | OpenSearch on `127.0.0.1:9200` (also started by the `apps` profile for the search service) | `make up-full` |
 | `apps` | authz, members, audit, files, inventory, events, vision, gateway, web (built from source; borrowing not yet) | `docker compose --profile apps up -d` |
 
 Every port is bound to `127.0.0.1`. Kafka is reachable from the host on `127.0.0.1:19092`.
