@@ -1,0 +1,150 @@
+{
+  "label": "Notifications",
+  "empty": "No notifications",
+  "unread_one": "{{count}} unread notification",
+  "unread_other": "{{count}} unread notifications",
+  "seeAll": "See all notifications",
+  "markAllRead": "Mark all as read",
+  "markRead": "Mark as read",
+  "onlyUnread": "Unread only",
+  "unreadBadge": "Unread",
+  "open": "Open",
+  "page": {
+    "title": "Notifications",
+    "lead": "Your intranet notifications. Choose what you receive and on which channel in your profile.",
+    "settings": "Manage my notifications"
+  },
+  "prefs": {
+    "title": "Notifications",
+    "lead": "For each notification type, choose the channels you receive it on. Discord and webhook use the personal webhooks below.",
+    "type": "Notification type",
+    "optIn": "opt-in",
+    "customised": "customised",
+    "reset": "Defaults",
+    "save": "Save preferences",
+    "saved": "Preferences saved."
+  },
+  "channels": {
+    "in_app": "Intranet",
+    "email": "E-mail",
+    "discord": "Discord",
+    "webhook": "Webhook"
+  },
+  "categories": {
+    "borrowing": "Borrowing",
+    "inventory": "Inventory",
+    "finance": "Finance",
+    "members": "Members",
+    "projects": "Projects",
+    "events": "Events",
+    "monitoring": "Monitoring",
+    "broadcast": "Announcements"
+  },
+  "types": {
+    "borrowing": {
+      "due_soon": "Borrowing due soon",
+      "overdue": "Borrowing overdue",
+      "approval_requested": "Borrowing awaiting approval"
+    },
+    "inventory": {
+      "stock_low": "Low stock",
+      "issue_reported": "Issue reported",
+      "maintenance_due": "Maintenance due"
+    },
+    "finance": {
+      "purchase_requested": "Purchase request to approve",
+      "purchase_decided": "Decision on my purchase request",
+      "expense_submitted": "Expense claim to approve",
+      "expense_decided": "Decision on my expense claim",
+      "invoice_paid": "Invoice paid"
+    },
+    "bank": {
+      "consent_expiring": "Bank access expiring",
+      "consent_expired": "Bank access expired"
+    },
+    "members": {
+      "training_expiring": "Training expiring"
+    },
+    "projects": {
+      "member_added": "Added to a project"
+    },
+    "events": {
+      "public_event_created": "New public event"
+    },
+    "monitoring": {
+      "alert": "Monitoring alert"
+    },
+    "notifications": {
+      "broadcast": "Announcement"
+    }
+  },
+  "webhooks": {
+    "title": "Personal webhooks",
+    "lead": "Receive your notifications in a Discord channel or on your own service (signed HTTPS request).",
+    "orgTitle": "Organisation webhooks",
+    "orgLead": "Relay the notifications without personal data (stock, issues, approvals, alerts, announcements) to a Discord channel or an external service.",
+    "create": "New webhook",
+    "kind": "Type",
+    "kinds": {
+      "discord": "Discord",
+      "webhook": "Signed webhook"
+    },
+    "name": "Name",
+    "url": "URL",
+    "urlHint": "HTTPS URL. Discord: https://discord.com/api/webhooks/…",
+    "locale": "Message language",
+    "types": "Relayed types",
+    "typesHint": "No type checked: every relayable type.",
+    "submit": "Create the webhook",
+    "cancel": "Cancel",
+    "active": "Active",
+    "inactive": "Disabled",
+    "enable": "Enable",
+    "disable": "Disable",
+    "test": "Test",
+    "testSent": "Test notification sent.",
+    "testFailed": "Delivery failed: {{error}}",
+    "rotate": "New secret",
+    "rotateConfirm": "Generate a new secret for \"{{name}}\"? The previous one will be rejected.",
+    "delete": "Delete",
+    "deleteConfirm": "Delete the webhook \"{{name}}\"?",
+    "secretFor": "Signing secret of \"{{name}}\":",
+    "secret": "Secret",
+    "secretDone": "I copied the secret",
+    "signature": "Each request is a signed JSON CloudEvent: header X-Atl-Signature = sha256=<HMAC-SHA256 of the body with the secret>.",
+    "lastStatus": "Last delivery",
+    "failures": "Consecutive failures",
+    "never": "never",
+    "empty": "No webhooks.",
+    "deliveries": "Delivery log"
+  },
+  "deliveries": {
+    "title": "Delivery log",
+    "empty": "No deliveries.",
+    "date": "Date",
+    "notification": "Notification",
+    "channel": "Channel",
+    "state": "Status",
+    "attempts": "Attempts",
+    "status": {
+      "pending": "Pending",
+      "sent": "Sent",
+      "failed": "Failed"
+    }
+  },
+  "broadcasts": {
+    "title": "Announcements",
+    "lead": "Sends a message to every active member, according to their notification preferences.",
+    "subject": "Title",
+    "body": "Message",
+    "link": "Link",
+    "linkHint": "Intranet path starting with /, for example /app/events.",
+    "send": "Send the announcement",
+    "sent": "Announcement sent.",
+    "history": "Sent announcements",
+    "empty": "No announcements sent."
+  },
+  "admin": {
+    "title": "Notifications"
+  }
+}

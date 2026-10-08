@@ -5,11 +5,13 @@ import en from './locales/en.json';
 import financeEn from './locales/finance.en.json';
 import financeFr from './locales/finance.fr.json';
 import fr from './locales/fr.json';
+import notificationsEn from './locales/notifications.en.json';
+import notificationsFr from './locales/notifications.fr.json';
 
-/** Translations; the finance module keeps its strings in dedicated files. */
+/** Translations; the finance and notifications modules keep their strings in dedicated files. */
 export const resources = {
-  fr: { translation: { ...fr, finance: financeFr } },
-  en: { translation: { ...en, finance: financeEn } },
+  fr: { translation: { ...fr, finance: financeFr, notifications: notificationsFr } },
+  en: { translation: { ...en, finance: financeEn, notifications: notificationsEn } },
 } as const;
 
 /** Creates an isolated i18next instance (one per SSR request, one in the browser). */

@@ -1,0 +1,150 @@
+{
+  "label": "Notifications",
+  "empty": "Aucune notification",
+  "unread_one": "{{count}} notification non lue",
+  "unread_other": "{{count}} notifications non lues",
+  "seeAll": "Voir toutes les notifications",
+  "markAllRead": "Tout marquer comme lu",
+  "markRead": "Marquer comme lu",
+  "onlyUnread": "Non lues uniquement",
+  "unreadBadge": "Non lue",
+  "open": "Ouvrir",
+  "page": {
+    "title": "Notifications",
+    "lead": "Les notifications de l'intranet. Choisissez ce que vous recevez et par quel canal dans votre profil.",
+    "settings": "Gérer mes notifications"
+  },
+  "prefs": {
+    "title": "Notifications",
+    "lead": "Choisissez, pour chaque type de notification, les canaux sur lesquels vous la recevez. Discord et webhook utilisent les webhooks personnels ci-dessous.",
+    "type": "Type de notification",
+    "optIn": "sur inscription",
+    "customised": "personnalisé",
+    "reset": "Valeurs par défaut",
+    "save": "Enregistrer les préférences",
+    "saved": "Préférences enregistrées."
+  },
+  "channels": {
+    "in_app": "Intranet",
+    "email": "E-mail",
+    "discord": "Discord",
+    "webhook": "Webhook"
+  },
+  "categories": {
+    "borrowing": "Emprunts",
+    "inventory": "Inventaire",
+    "finance": "Finances",
+    "members": "Membres",
+    "projects": "Projets",
+    "events": "Événements",
+    "monitoring": "Supervision",
+    "broadcast": "Annonces"
+  },
+  "types": {
+    "borrowing": {
+      "due_soon": "Emprunt à rendre bientôt",
+      "overdue": "Emprunt en retard",
+      "approval_requested": "Emprunt à valider"
+    },
+    "inventory": {
+      "stock_low": "Stock bas",
+      "issue_reported": "Problème signalé",
+      "maintenance_due": "Maintenance à faire"
+    },
+    "finance": {
+      "purchase_requested": "Demande d'achat à approuver",
+      "purchase_decided": "Décision sur ma demande d'achat",
+      "expense_submitted": "Note de frais à approuver",
+      "expense_decided": "Décision sur ma note de frais",
+      "invoice_paid": "Facture payée"
+    },
+    "bank": {
+      "consent_expiring": "Accès bancaire bientôt expiré",
+      "consent_expired": "Accès bancaire expiré"
+    },
+    "members": {
+      "training_expiring": "Formation bientôt expirée"
+    },
+    "projects": {
+      "member_added": "Ajout à un projet"
+    },
+    "events": {
+      "public_event_created": "Nouvel événement public"
+    },
+    "monitoring": {
+      "alert": "Alerte de supervision"
+    },
+    "notifications": {
+      "broadcast": "Annonce"
+    }
+  },
+  "webhooks": {
+    "title": "Webhooks personnels",
+    "lead": "Recevez vos notifications sur un salon Discord ou sur votre propre service (requête HTTPS signée).",
+    "orgTitle": "Webhooks de l'organisation",
+    "orgLead": "Diffusent les notifications sans donnée personnelle (stock, problèmes, approbations, alertes, annonces) à un salon Discord ou à un service externe.",
+    "create": "Nouveau webhook",
+    "kind": "Type",
+    "kinds": {
+      "discord": "Discord",
+      "webhook": "Webhook signé"
+    },
+    "name": "Nom",
+    "url": "Adresse",
+    "urlHint": "Adresse HTTPS. Discord : https://discord.com/api/webhooks/…",
+    "locale": "Langue des messages",
+    "types": "Types diffusés",
+    "typesHint": "Aucun type coché : tous les types diffusables.",
+    "submit": "Créer le webhook",
+    "cancel": "Annuler",
+    "active": "Actif",
+    "inactive": "Désactivé",
+    "enable": "Activer",
+    "disable": "Désactiver",
+    "test": "Tester",
+    "testSent": "Notification de test envoyée.",
+    "testFailed": "Échec de l'envoi : {{error}}",
+    "rotate": "Nouveau secret",
+    "rotateConfirm": "Générer un nouveau secret pour « {{name}} » ? L'ancien ne sera plus accepté.",
+    "delete": "Supprimer",
+    "deleteConfirm": "Supprimer le webhook « {{name}} » ?",
+    "secretFor": "Secret de signature de « {{name}} » :",
+    "secret": "Secret",
+    "secretDone": "J'ai copié le secret",
+    "signature": "Chaque requête est un CloudEvent JSON signé : en-tête X-Atl-Signature = sha256=<HMAC-SHA256 du corps avec le secret>.",
+    "lastStatus": "Dernier envoi",
+    "failures": "Échecs consécutifs",
+    "never": "jamais",
+    "empty": "Aucun webhook.",
+    "deliveries": "Historique des envois"
+  },
+  "deliveries": {
+    "title": "Historique des envois",
+    "empty": "Aucun envoi.",
+    "date": "Date",
+    "notification": "Notification",
+    "channel": "Canal",
+    "state": "État",
+    "attempts": "Tentatives",
+    "status": {
+      "pending": "En attente",
+      "sent": "Envoyé",
+      "failed": "Échec"
+    }
+  },
+  "broadcasts": {
+    "title": "Annonces",
+    "lead": "Envoie un message à tous les membres actifs, selon leurs préférences de notification.",
+    "subject": "Titre",
+    "body": "Message",
+    "link": "Lien",
+    "linkHint": "Chemin de l'intranet commençant par /, par exemple /app/evenements.",
+    "send": "Envoyer l'annonce",
+    "sent": "Annonce envoyée.",
+    "history": "Annonces envoyées",
+    "empty": "Aucune annonce envoyée."
+  },
+  "admin": {
+    "title": "Notifications"
+  }
+}

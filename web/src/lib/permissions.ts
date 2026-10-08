@@ -83,6 +83,8 @@ export const Permissions = {
   auditRead: 'audit.record.read',
   organizationUpdate: 'settings.organization.update',
   sitesManage: 'settings.site.manage',
+  webhookManage: 'notifications.webhook.manage',
+  broadcastSend: 'notifications.broadcast.send',
 } as const;
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions];
