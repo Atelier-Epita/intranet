@@ -40,10 +40,10 @@ def test_invalid_int(monkeypatch, value):
 def test_json_formatter():
     fmt = logs.JSONFormatter()
     rec = logging.LogRecord("vision", logging.INFO, "f", 1, "hello %s", ("x",), None)
-    rec.document_type = "cni"
+    rec.document_type = "fr_id_card"
     out = json.loads(fmt.format(rec))
     assert out["msg"] == "hello x"
-    assert out["document_type"] == "cni"
+    assert out["document_type"] == "fr_id_card"
     assert out["level"] == "INFO"
     try:
         raise RuntimeError("boom")

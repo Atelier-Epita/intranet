@@ -37,7 +37,7 @@ def test_readyz_fails_without_tesseract(make_client):
 def test_cni_extraction(make_client):
     tess = FakeTesseract(mrz=["NOISE", *td1_lines()], langs=["fra", "ocrb"])
     body = _identity(make_client(tess)).json()
-    assert body["document_type"] == "cni"
+    assert body["document_type"] == "fr_id_card"
     assert (body["first_name"], body["last_name"]) == ("JEANNE MARIE", "DUPONT")
     assert body["birth_date"] == "1995-04-12"
     assert body["confidence"] == pytest.approx(0.96)
@@ -51,8 +51,8 @@ def test_cni_with_bad_check_digit_and_expired(make_client):
     l1, l2, l3 = td1_lines(expiry="200101")
     l2 = "950413" + l2[6:]
     tess = FakeTesseract(mrz=[l1, l2, l3])
-    body = _identity(make_client(tess), "cni").json()
-    assert body["document_type"] == "cni"
+    body = _identity(make_client(tess), "fr_id_card").json()
+    assert body["document_type"] == "fr_id_card"
     assert body["fields_confidence"]["birth_date"] == 0.2
     assert "mrz_check_digit_mismatch" in body["warnings"]
     assert "document_expired" in body["warnings"]
@@ -61,14 +61,14 @@ def test_cni_with_bad_check_digit_and_expired(make_client):
 
 def test_foreign_td1_is_unknown(make_client):
     tess = FakeTesseract(mrz=td1_lines(issuer="D<<", code="ID"))
-    body = _identity(make_client(tess), "cni").json()
+    body = _identity(make_client(tess), "fr_id_card").json()
     assert body["document_type"] == "unknown"
     assert body["last_name"] == "DUPONT"
-    assert "mrz_not_french_cni" in body["warnings"]
+    assert "mrz_not_fr_id_card" in body["warnings"]
 
 
 def test_cni_kind_without_mrz(make_client):
-    body = _identity(make_client(FakeTesseract(text=EPITA_TEXT)), "cni").json()
+    body = _identity(make_client(FakeTesseract(text=EPITA_TEXT)), "fr_id_card").json()
     assert body["document_type"] == "unknown"
     assert body["warnings"] == ["mrz_not_found"]
 
@@ -77,7 +77,7 @@ def test_legacy_cni(make_client):
     legacy = ["IDFRADUPONT<<<<<<<<<<<<<<<<<<<<<<<<<", "8806923102858CORINNE<<<<<<<6512068F4"]
     body = _identity(make_client(FakeTesseract(mrz=legacy, text=["CARTE"]))).json()
     assert body["document_type"] == "unknown"
-    assert body["warnings"] == ["cni_pre_2021_not_supported"]
+    assert body["warnings"] == ["fr_id_card_pre_2021_not_supported"]
 
 
 def test_auto_falls_back_to_epita(make_client):
