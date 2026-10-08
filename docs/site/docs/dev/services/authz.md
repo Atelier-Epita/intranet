@@ -121,6 +121,10 @@ the caller holds `projects.project.read` on the project or is assigned one of it
 API keys have the form `atl_<prefix>_<secret>` (8-character prefix, 32 random bytes in base32); only the hash
 and the prefix are stored, the raw key is returned once at creation or rotation.
 
+Owner kinds: `user`, `project` and `device`. Device keys are issued, rotated and revoked only by the `devices`
+service principal through `/internal/v1/devices/{id}/api-keys` (never routed by the gateway) and cannot hold grants:
+they authenticate device agents, which the [devices](./devices.md) service authorizes by key owner.
+
 ### Permify schema
 
 Generated from the catalogue at startup (`internal/schema`):

@@ -180,7 +180,8 @@ External devices only use the HTTP API through the gateway; Kafka stays internal
 - **Agent API**: `POST /v1/devices/agent/heartbeat` (status, metadata), `GET /v1/devices/agent/jobs?wait=` (pending
   jobs for this device, long-poll ≤ 30 s), `POST /v1/devices/agent/jobs/{id}/ack|done|fail`.
 - **Label printing**: consumes `inventory.label.print_requested` → print job for an online label printer of the
-  item's site (round robin; queued when none online). Job payload: label SVG URL (presigned) + raw fields.
+  item's site (round robin; queued when none online). Job payload: label SVG URL + raw fields (the URL is the
+  device-authenticated agent endpoint `GET /v1/devices/agent/jobs/{id}/label.svg`, not a presigned URL).
   `mock` driver in the reference agent; no real printer protocol yet.
 - **3D printers (Moonraker)**: per device Moonraker URL + API key; a lease job polls `printer.objects.query`
   (state, progress, temperatures) and the job history (`server.history.list`), storing prints
