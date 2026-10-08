@@ -1,6 +1,8 @@
 import { createInstance, type i18n } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import type { Lang } from '../lib/cookies';
+import devicesEn from './locales/devices.en.json';
+import devicesFr from './locales/devices.fr.json';
 import en from './locales/en.json';
 import financeEn from './locales/finance.en.json';
 import financeFr from './locales/finance.fr.json';
@@ -8,10 +10,14 @@ import fr from './locales/fr.json';
 import notificationsEn from './locales/notifications.en.json';
 import notificationsFr from './locales/notifications.fr.json';
 
-/** Translations; the finance and notifications modules keep their strings in dedicated files. */
+/** Translations; the finance, notifications and devices modules keep their strings in dedicated files. */
 export const resources = {
-  fr: { translation: { ...fr, finance: financeFr, notifications: notificationsFr } },
-  en: { translation: { ...en, finance: financeEn, notifications: notificationsEn } },
+  fr: {
+    translation: { ...fr, finance: financeFr, notifications: notificationsFr, devices: devicesFr },
+  },
+  en: {
+    translation: { ...en, finance: financeEn, notifications: notificationsEn, devices: devicesEn },
+  },
 } as const;
 
 /** Creates an isolated i18next instance (one per SSR request, one in the browser). */

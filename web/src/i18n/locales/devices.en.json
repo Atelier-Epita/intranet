@@ -1,0 +1,209 @@
+{
+  "navLabel": "Device sections",
+  "sections": {
+    "list": "Devices",
+    "labels": "Label queue",
+    "new": "Register a device"
+  },
+  "empty": "No device matches these filters.",
+  "lastSeen": "Seen {{date}}",
+  "neverSeen": "Never seen",
+  "filters": { "all": "All" },
+  "fields": {
+    "kind": "Kind",
+    "name": "Name",
+    "site": "Site",
+    "location": "Location",
+    "model": "Model",
+    "status": "Status",
+    "project": "Project",
+    "lastSeen": "Last contact"
+  },
+  "kinds": {
+    "label_printer": "Label printer",
+    "printer_3d": "3D printer",
+    "cutter": "Cutter (Cricut)",
+    "embroidery": "Embroidery machine",
+    "raspberry_pi": "Raspberry Pi",
+    "other": "Other"
+  },
+  "statuses": {
+    "device": {
+      "online": "Online",
+      "offline": "Offline",
+      "error": "Error",
+      "disabled": "Disabled"
+    },
+    "job": {
+      "queued": "Queued",
+      "delivered": "Delivered",
+      "running": "Running",
+      "done": "Done",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "print": {
+      "in_progress": "In progress",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "error": "Error",
+      "interrupted": "Interrupted"
+    },
+    "stock": {
+      "pending": "Pending",
+      "done": "Consumed",
+      "failed": "Failed"
+    }
+  },
+  "jobTypes": {
+    "label": "Label",
+    "generic": "Job",
+    "manual": "Logged job"
+  },
+  "register": {
+    "action": "Register a device",
+    "title": "New device",
+    "submit": "Register",
+    "done": "Device registered.",
+    "open": "Open the device"
+  },
+  "setup": {
+    "title": "API key of “{{name}}”",
+    "key": "Show the API key",
+    "agentIntro": "Install the reference agent on the Raspberry Pi attached to the device:",
+    "optionalIntro": "This device needs no agent; you may still run one on a nearby Raspberry Pi:",
+    "build": "Build the agent (from the repository):",
+    "env": "Set its environment variables:",
+    "keyPlaceholder": "<key shown above>",
+    "run": "Run ./devices-agent: it sends heartbeats and fetches the device jobs.",
+    "service": "The “Devices” guide of the documentation explains the systemd service setup."
+  },
+  "settings": {
+    "title": "Settings",
+    "disabled": "Device disabled (the agent is rejected)",
+    "saved": "Settings saved.",
+    "deleteConfirm": "Delete “{{name}}”? Its API key is revoked and its pending jobs are cancelled."
+  },
+  "credentials": {
+    "title": "API key",
+    "prefix": "Active key: {{prefix}}…",
+    "none": "No active key.",
+    "rotate": "Rotate the key",
+    "rotateConfirm": "Rotate the key? The old one stops working immediately."
+  },
+  "jobs": {
+    "title": "Jobs",
+    "empty": "No job.",
+    "labelSummary": "{{code}} × {{copies}}",
+    "device": "Device",
+    "unassigned": "Waiting for an online label printer",
+    "attempts_one": "{{count}} delivery",
+    "attempts_other": "{{count}} deliveries",
+    "cancel": "Cancel",
+    "retry": "Retry"
+  },
+  "labels": {
+    "title": "Label print queue",
+    "hint": "Inventory print requests are spread across the online label printers of the site.",
+    "pending": "To print"
+  },
+  "printer": {
+    "title": "Printer state",
+    "state": "State",
+    "states": {
+      "standby": "Standby",
+      "printing": "Printing",
+      "paused": "Paused",
+      "complete": "Print complete",
+      "cancelled": "Print cancelled",
+      "error": "Error",
+      "unknown": "Unknown"
+    },
+    "file": "File",
+    "progress": "Progress",
+    "extruder": "Nozzle",
+    "bed": "Bed",
+    "noState": "No state received from Moonraker.",
+    "lastSync": "Synchronised {{date}}",
+    "neverSynced": "Never synchronised",
+    "errors": {
+      "unreachable": "Moonraker unreachable",
+      "unauthorized": "Moonraker API key rejected",
+      "invalid_answer": "invalid Moonraker answer"
+    },
+    "sync": "Synchronise",
+    "synced_one": "{{count}} print synchronised.",
+    "synced_other": "{{count}} prints synchronised."
+  },
+  "moonraker": {
+    "title": "Moonraker",
+    "sensitive": "Sensitive settings: the API key is encrypted and never shown again.",
+    "url": "Moonraker address",
+    "enabled": "Synchronisation enabled",
+    "apiKey": "Moonraker API key",
+    "keyStored": "A key is stored; leave empty to keep it.",
+    "noKey": "No key stored.",
+    "clearKey": "Remove the stored key",
+    "filament": "Filament spool",
+    "filamentHint": "Inventory consumable (m, g or kg) consumed when prints are attributed.",
+    "gramsPerMeter": "Grams per metre",
+    "saved": "Moonraker settings saved."
+  },
+  "prints": {
+    "title": "Prints",
+    "empty": "No print.",
+    "unattributed": "Unattributed only",
+    "notAttributed": "Not attributed",
+    "filament": "{{m}} m of filament",
+    "project": "Project",
+    "attribute": "Attribute",
+    "attributeTitle": "Attribute the print {{file}}",
+    "member": "Member",
+    "noMember": "No member.",
+    "clearMember": "Remove",
+    "searchMember": "Search a member",
+    "memberResults": "Members found",
+    "pick": "Choose",
+    "noResult": "No member found.",
+    "consume": "Consume the filament used ({{mm}} mm)"
+  },
+  "stock": {
+    "line": "{{quantity}} {{unit}}",
+    "retry": "Retry the stock movement",
+    "errors": {
+      "forbidden": "missing stock movement permission",
+      "insufficient_stock": "insufficient stock",
+      "not_found": "item not found",
+      "invalid": "invalid movement"
+    }
+  },
+  "library": {
+    "title": "Design library",
+    "device": "Device designs",
+    "project": "Designs of a project",
+    "projectFiles": "Project files",
+    "upload": "Add a design",
+    "hint": "SVG, PDF, DST, EXP, PES, JEF or image.",
+    "empty": "No file.",
+    "deleteConfirm": "Delete “{{name}}”?"
+  },
+  "log": {
+    "title": "Log a job",
+    "file": "Design used",
+    "notes": "Notes",
+    "consumables": "Consumables used",
+    "quantity": "Quantity of line {{n}}",
+    "quantityPlaceholder": "Quantity",
+    "addConsumable": "Add a consumable",
+    "consumablesInvalid": "Each consumable needs an item and a positive quantity.",
+    "saved": "Job logged.",
+    "submit": "Log the job"
+  },
+  "generic": {
+    "title": "Send a job",
+    "payload": "Payload (JSON)",
+    "hint": "JSON object forwarded as is to the agent (16 KiB max).",
+    "queued": "Job queued.",
+    "submit": "Send"
+  }
+}

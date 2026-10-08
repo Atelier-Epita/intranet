@@ -35,6 +35,10 @@ import { Route as AppAdminTrainingsRouteImport } from './routes/app/admin/traini
 import { Route as AppBorrowingIndexRouteImport } from './routes/app/borrowing/index'
 import { Route as AppBorrowingSheetIdRouteImport } from './routes/app/borrowing/$sheetId'
 import { Route as AppBorrowingNewRouteImport } from './routes/app/borrowing/new'
+import { Route as AppDevicesIndexRouteImport } from './routes/app/devices/index'
+import { Route as AppDevicesDeviceIdRouteImport } from './routes/app/devices/$deviceId'
+import { Route as AppDevicesLabelsRouteImport } from './routes/app/devices/labels'
+import { Route as AppDevicesNewRouteImport } from './routes/app/devices/new'
 import { Route as AppEventsIndexRouteImport } from './routes/app/events/index'
 import { Route as AppEventsEventIdRouteImport } from './routes/app/events/$eventId'
 import { Route as AppEventsNewRouteImport } from './routes/app/events/new'
@@ -211,6 +215,26 @@ const AppBorrowingNewRoute = AppBorrowingNewRouteImport.update({
   id: '/borrowing/new',
   path: '/borrowing/new',
   getParentRoute: () => AppRoute,
+} as any)
+const AppDevicesIndexRoute = AppDevicesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppDevicesRoute,
+} as any)
+const AppDevicesDeviceIdRoute = AppDevicesDeviceIdRouteImport.update({
+  id: '/$deviceId',
+  path: '/$deviceId',
+  getParentRoute: () => AppDevicesRoute,
+} as any)
+const AppDevicesLabelsRoute = AppDevicesLabelsRouteImport.update({
+  id: '/labels',
+  path: '/labels',
+  getParentRoute: () => AppDevicesRoute,
+} as any)
+const AppDevicesNewRoute = AppDevicesNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppDevicesRoute,
 } as any)
 const AppEventsIndexRoute = AppEventsIndexRouteImport.update({
   id: '/events/',
@@ -466,7 +490,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof PublicLoginRoute
   '/privacy': typeof PublicPrivacyRoute
   '/app/admin': typeof AppAdminRouteWithChildren
-  '/app/devices': typeof AppDevicesRoute
+  '/app/devices': typeof AppDevicesRouteWithChildren
   '/app/finance': typeof AppFinanceRouteWithChildren
   '/app/notifications': typeof AppNotificationsRoute
   '/app/profile': typeof AppProfileRoute
@@ -482,6 +506,9 @@ export interface FileRoutesByFullPath {
   '/app/admin/trainings': typeof AppAdminTrainingsRoute
   '/app/borrowing/$sheetId': typeof AppBorrowingSheetIdRoute
   '/app/borrowing/new': typeof AppBorrowingNewRoute
+  '/app/devices/$deviceId': typeof AppDevicesDeviceIdRoute
+  '/app/devices/labels': typeof AppDevicesLabelsRoute
+  '/app/devices/new': typeof AppDevicesNewRoute
   '/app/events/$eventId': typeof AppEventsEventIdRoute
   '/app/events/new': typeof AppEventsNewRoute
   '/app/finance/accounting': typeof AppFinanceAccountingRoute
@@ -499,6 +526,7 @@ export interface FileRoutesByFullPath {
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
   '/app/admin/': typeof AppAdminIndexRoute
   '/app/borrowing/': typeof AppBorrowingIndexRoute
+  '/app/devices/': typeof AppDevicesIndexRoute
   '/app/events/': typeof AppEventsIndexRoute
   '/app/finance/': typeof AppFinanceIndexRoute
   '/app/inventory/': typeof AppInventoryIndexRoute
@@ -537,7 +565,6 @@ export interface FileRoutesByTo {
   '/legal-notice': typeof PublicLegalNoticeRoute
   '/login': typeof PublicLoginRoute
   '/privacy': typeof PublicPrivacyRoute
-  '/app/devices': typeof AppDevicesRoute
   '/app/notifications': typeof AppNotificationsRoute
   '/app/profile': typeof AppProfileRoute
   '/app/search': typeof AppSearchRoute
@@ -553,6 +580,9 @@ export interface FileRoutesByTo {
   '/app/admin/trainings': typeof AppAdminTrainingsRoute
   '/app/borrowing/$sheetId': typeof AppBorrowingSheetIdRoute
   '/app/borrowing/new': typeof AppBorrowingNewRoute
+  '/app/devices/$deviceId': typeof AppDevicesDeviceIdRoute
+  '/app/devices/labels': typeof AppDevicesLabelsRoute
+  '/app/devices/new': typeof AppDevicesNewRoute
   '/app/events/$eventId': typeof AppEventsEventIdRoute
   '/app/events/new': typeof AppEventsNewRoute
   '/app/finance/accounting': typeof AppFinanceAccountingRoute
@@ -570,6 +600,7 @@ export interface FileRoutesByTo {
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
   '/app/admin': typeof AppAdminIndexRoute
   '/app/borrowing': typeof AppBorrowingIndexRoute
+  '/app/devices': typeof AppDevicesIndexRoute
   '/app/events': typeof AppEventsIndexRoute
   '/app/finance': typeof AppFinanceIndexRoute
   '/app/inventory': typeof AppInventoryIndexRoute
@@ -612,7 +643,7 @@ export interface FileRoutesById {
   '/_public/login': typeof PublicLoginRoute
   '/_public/privacy': typeof PublicPrivacyRoute
   '/app/admin': typeof AppAdminRouteWithChildren
-  '/app/devices': typeof AppDevicesRoute
+  '/app/devices': typeof AppDevicesRouteWithChildren
   '/app/finance': typeof AppFinanceRouteWithChildren
   '/app/notifications': typeof AppNotificationsRoute
   '/app/profile': typeof AppProfileRoute
@@ -629,6 +660,9 @@ export interface FileRoutesById {
   '/app/admin/trainings': typeof AppAdminTrainingsRoute
   '/app/borrowing/$sheetId': typeof AppBorrowingSheetIdRoute
   '/app/borrowing/new': typeof AppBorrowingNewRoute
+  '/app/devices/$deviceId': typeof AppDevicesDeviceIdRoute
+  '/app/devices/labels': typeof AppDevicesLabelsRoute
+  '/app/devices/new': typeof AppDevicesNewRoute
   '/app/events/$eventId': typeof AppEventsEventIdRoute
   '/app/events/new': typeof AppEventsNewRoute
   '/app/finance/accounting': typeof AppFinanceAccountingRoute
@@ -646,6 +680,7 @@ export interface FileRoutesById {
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
   '/app/admin/': typeof AppAdminIndexRoute
   '/app/borrowing/': typeof AppBorrowingIndexRoute
+  '/app/devices/': typeof AppDevicesIndexRoute
   '/app/events/': typeof AppEventsIndexRoute
   '/app/finance/': typeof AppFinanceIndexRoute
   '/app/inventory/': typeof AppInventoryIndexRoute
@@ -705,6 +740,9 @@ export interface FileRouteTypes {
     | '/app/admin/trainings'
     | '/app/borrowing/$sheetId'
     | '/app/borrowing/new'
+    | '/app/devices/$deviceId'
+    | '/app/devices/labels'
+    | '/app/devices/new'
     | '/app/events/$eventId'
     | '/app/events/new'
     | '/app/finance/accounting'
@@ -722,6 +760,7 @@ export interface FileRouteTypes {
     | '/finance/bank/callback'
     | '/app/admin/'
     | '/app/borrowing/'
+    | '/app/devices/'
     | '/app/events/'
     | '/app/finance/'
     | '/app/inventory/'
@@ -760,7 +799,6 @@ export interface FileRouteTypes {
     | '/legal-notice'
     | '/login'
     | '/privacy'
-    | '/app/devices'
     | '/app/notifications'
     | '/app/profile'
     | '/app/search'
@@ -776,6 +814,9 @@ export interface FileRouteTypes {
     | '/app/admin/trainings'
     | '/app/borrowing/$sheetId'
     | '/app/borrowing/new'
+    | '/app/devices/$deviceId'
+    | '/app/devices/labels'
+    | '/app/devices/new'
     | '/app/events/$eventId'
     | '/app/events/new'
     | '/app/finance/accounting'
@@ -793,6 +834,7 @@ export interface FileRouteTypes {
     | '/finance/bank/callback'
     | '/app/admin'
     | '/app/borrowing'
+    | '/app/devices'
     | '/app/events'
     | '/app/finance'
     | '/app/inventory'
@@ -851,6 +893,9 @@ export interface FileRouteTypes {
     | '/app/admin/trainings'
     | '/app/borrowing/$sheetId'
     | '/app/borrowing/new'
+    | '/app/devices/$deviceId'
+    | '/app/devices/labels'
+    | '/app/devices/new'
     | '/app/events/$eventId'
     | '/app/events/new'
     | '/app/finance/accounting'
@@ -868,6 +913,7 @@ export interface FileRouteTypes {
     | '/finance/bank/callback'
     | '/app/admin/'
     | '/app/borrowing/'
+    | '/app/devices/'
     | '/app/events/'
     | '/app/finance/'
     | '/app/inventory/'
@@ -1092,6 +1138,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/borrowing/new'
       preLoaderRoute: typeof AppBorrowingNewRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/app/devices/': {
+      id: '/app/devices/'
+      path: '/'
+      fullPath: '/app/devices/'
+      preLoaderRoute: typeof AppDevicesIndexRouteImport
+      parentRoute: typeof AppDevicesRoute
+    }
+    '/app/devices/$deviceId': {
+      id: '/app/devices/$deviceId'
+      path: '/$deviceId'
+      fullPath: '/app/devices/$deviceId'
+      preLoaderRoute: typeof AppDevicesDeviceIdRouteImport
+      parentRoute: typeof AppDevicesRoute
+    }
+    '/app/devices/labels': {
+      id: '/app/devices/labels'
+      path: '/labels'
+      fullPath: '/app/devices/labels'
+      preLoaderRoute: typeof AppDevicesLabelsRouteImport
+      parentRoute: typeof AppDevicesRoute
+    }
+    '/app/devices/new': {
+      id: '/app/devices/new'
+      path: '/new'
+      fullPath: '/app/devices/new'
+      preLoaderRoute: typeof AppDevicesNewRouteImport
+      parentRoute: typeof AppDevicesRoute
     }
     '/app/events/': {
       id: '/app/events/'
@@ -1474,6 +1548,24 @@ const AppAdminRouteWithChildren = AppAdminRoute._addFileChildren(
   AppAdminRouteChildren,
 )
 
+interface AppDevicesRouteChildren {
+  AppDevicesDeviceIdRoute: typeof AppDevicesDeviceIdRoute
+  AppDevicesLabelsRoute: typeof AppDevicesLabelsRoute
+  AppDevicesNewRoute: typeof AppDevicesNewRoute
+  AppDevicesIndexRoute: typeof AppDevicesIndexRoute
+}
+
+const AppDevicesRouteChildren: AppDevicesRouteChildren = {
+  AppDevicesDeviceIdRoute: AppDevicesDeviceIdRoute,
+  AppDevicesLabelsRoute: AppDevicesLabelsRoute,
+  AppDevicesNewRoute: AppDevicesNewRoute,
+  AppDevicesIndexRoute: AppDevicesIndexRoute,
+}
+
+const AppDevicesRouteWithChildren = AppDevicesRoute._addFileChildren(
+  AppDevicesRouteChildren,
+)
+
 interface AppFinanceRouteChildren {
   AppFinanceAccountingRoute: typeof AppFinanceAccountingRoute
   AppFinanceBudgetsRoute: typeof AppFinanceBudgetsRoute
@@ -1536,7 +1628,7 @@ const AppFinanceRouteWithChildren = AppFinanceRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRouteWithChildren
-  AppDevicesRoute: typeof AppDevicesRoute
+  AppDevicesRoute: typeof AppDevicesRouteWithChildren
   AppFinanceRoute: typeof AppFinanceRouteWithChildren
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppProfileRoute: typeof AppProfileRoute
@@ -1568,7 +1660,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRouteWithChildren,
-  AppDevicesRoute: AppDevicesRoute,
+  AppDevicesRoute: AppDevicesRouteWithChildren,
   AppFinanceRoute: AppFinanceRouteWithChildren,
   AppNotificationsRoute: AppNotificationsRoute,
   AppProfileRoute: AppProfileRoute,

@@ -1,0 +1,209 @@
+{
+  "navLabel": "Sections des machines",
+  "sections": {
+    "list": "Machines",
+    "labels": "File d'étiquettes",
+    "new": "Enregistrer une machine"
+  },
+  "empty": "Aucune machine ne correspond à ces critères.",
+  "lastSeen": "Vue le {{date}}",
+  "neverSeen": "Jamais vue",
+  "filters": { "all": "Tous" },
+  "fields": {
+    "kind": "Type",
+    "name": "Nom",
+    "site": "Site",
+    "location": "Emplacement",
+    "model": "Modèle",
+    "status": "Statut",
+    "project": "Projet",
+    "lastSeen": "Dernier contact"
+  },
+  "kinds": {
+    "label_printer": "Étiqueteuse",
+    "printer_3d": "Imprimante 3D",
+    "cutter": "Découpeuse (Cricut)",
+    "embroidery": "Brodeuse",
+    "raspberry_pi": "Raspberry Pi",
+    "other": "Autre"
+  },
+  "statuses": {
+    "device": {
+      "online": "En ligne",
+      "offline": "Hors ligne",
+      "error": "En erreur",
+      "disabled": "Désactivée"
+    },
+    "job": {
+      "queued": "En attente",
+      "delivered": "Transmise",
+      "running": "En cours",
+      "done": "Terminée",
+      "failed": "Échouée",
+      "cancelled": "Annulée"
+    },
+    "print": {
+      "in_progress": "En cours",
+      "completed": "Terminée",
+      "cancelled": "Annulée",
+      "error": "En erreur",
+      "interrupted": "Interrompue"
+    },
+    "stock": {
+      "pending": "En attente",
+      "done": "Déstocké",
+      "failed": "Échec"
+    }
+  },
+  "jobTypes": {
+    "label": "Étiquette",
+    "generic": "Tâche",
+    "manual": "Travail saisi"
+  },
+  "register": {
+    "action": "Enregistrer une machine",
+    "title": "Nouvelle machine",
+    "submit": "Enregistrer",
+    "done": "Machine enregistrée.",
+    "open": "Voir la machine"
+  },
+  "setup": {
+    "title": "Clé d'API de « {{name}} »",
+    "key": "Afficher la clé d'API",
+    "agentIntro": "Installez l'agent de référence sur le Raspberry Pi relié à la machine :",
+    "optionalIntro": "Cette machine n'a pas besoin d'agent ; vous pouvez tout de même en installer un sur un Raspberry Pi voisin :",
+    "build": "Compilez l'agent (depuis le dépôt) :",
+    "env": "Configurez ses variables d'environnement :",
+    "keyPlaceholder": "<clé affichée ci-dessus>",
+    "run": "Lancez ./devices-agent : il envoie un battement de cœur et récupère les tâches de la machine.",
+    "service": "Le guide « Machines » de la documentation décrit l'installation en service systemd."
+  },
+  "settings": {
+    "title": "Réglages",
+    "disabled": "Machine désactivée (l'agent est refusé)",
+    "saved": "Réglages enregistrés.",
+    "deleteConfirm": "Supprimer « {{name}} » ? Sa clé d'API est révoquée et ses tâches en attente sont annulées."
+  },
+  "credentials": {
+    "title": "Clé d'API",
+    "prefix": "Clé active : {{prefix}}…",
+    "none": "Aucune clé active.",
+    "rotate": "Renouveler la clé",
+    "rotateConfirm": "Renouveler la clé ? L'ancienne cesse immédiatement de fonctionner."
+  },
+  "jobs": {
+    "title": "Tâches",
+    "empty": "Aucune tâche.",
+    "labelSummary": "{{code}} × {{copies}}",
+    "device": "Machine",
+    "unassigned": "En attente d'une étiqueteuse en ligne",
+    "attempts_one": "{{count}} envoi",
+    "attempts_other": "{{count}} envois",
+    "cancel": "Annuler",
+    "retry": "Relancer"
+  },
+  "labels": {
+    "title": "File d'impression des étiquettes",
+    "hint": "Les demandes d'impression de l'inventaire sont réparties entre les étiqueteuses en ligne du site.",
+    "pending": "À imprimer"
+  },
+  "printer": {
+    "title": "État de l'imprimante",
+    "state": "État",
+    "states": {
+      "standby": "En veille",
+      "printing": "Impression en cours",
+      "paused": "En pause",
+      "complete": "Impression terminée",
+      "cancelled": "Impression annulée",
+      "error": "En erreur",
+      "unknown": "Inconnu"
+    },
+    "file": "Fichier",
+    "progress": "Progression",
+    "extruder": "Buse",
+    "bed": "Plateau",
+    "noState": "Aucun état reçu de Moonraker.",
+    "lastSync": "Synchronisée le {{date}}",
+    "neverSynced": "Jamais synchronisée",
+    "errors": {
+      "unreachable": "Moonraker injoignable",
+      "unauthorized": "clé d'API Moonraker refusée",
+      "invalid_answer": "réponse de Moonraker invalide"
+    },
+    "sync": "Synchroniser",
+    "synced_one": "{{count}} impression synchronisée.",
+    "synced_other": "{{count}} impressions synchronisées."
+  },
+  "moonraker": {
+    "title": "Moonraker",
+    "sensitive": "Réglages sensibles : la clé d'API est chiffrée et n'est jamais réaffichée.",
+    "url": "Adresse de Moonraker",
+    "enabled": "Synchronisation activée",
+    "apiKey": "Clé d'API Moonraker",
+    "keyStored": "Une clé est enregistrée ; laissez vide pour la conserver.",
+    "noKey": "Aucune clé enregistrée.",
+    "clearKey": "Supprimer la clé enregistrée",
+    "filament": "Bobine de filament",
+    "filamentHint": "Consommable de l'inventaire (m, g ou kg) déstocké lors de l'attribution des impressions.",
+    "gramsPerMeter": "Grammes par mètre",
+    "saved": "Réglages Moonraker enregistrés."
+  },
+  "prints": {
+    "title": "Impressions",
+    "empty": "Aucune impression.",
+    "unattributed": "Non attribuées seulement",
+    "notAttributed": "Non attribuée",
+    "filament": "{{m}} m de filament",
+    "project": "Projet",
+    "attribute": "Attribuer",
+    "attributeTitle": "Attribuer l'impression {{file}}",
+    "member": "Membre",
+    "noMember": "Aucun membre.",
+    "clearMember": "Retirer",
+    "searchMember": "Rechercher un membre",
+    "memberResults": "Membres trouvés",
+    "pick": "Choisir",
+    "noResult": "Aucun membre trouvé.",
+    "consume": "Déstocker le filament utilisé ({{mm}} mm)"
+  },
+  "stock": {
+    "line": "{{quantity}} {{unit}}",
+    "retry": "Relancer le déstockage",
+    "errors": {
+      "forbidden": "droit de mouvement de stock manquant",
+      "insufficient_stock": "stock insuffisant",
+      "not_found": "article introuvable",
+      "invalid": "mouvement invalide"
+    }
+  },
+  "library": {
+    "title": "Bibliothèque de motifs",
+    "device": "Motifs de la machine",
+    "project": "Motifs d'un projet",
+    "projectFiles": "Fichiers du projet",
+    "upload": "Ajouter un motif",
+    "hint": "SVG, PDF, DST, EXP, PES, JEF ou image.",
+    "empty": "Aucun fichier.",
+    "deleteConfirm": "Supprimer « {{name}} » ?"
+  },
+  "log": {
+    "title": "Saisir un travail",
+    "file": "Motif utilisé",
+    "notes": "Notes",
+    "consumables": "Consommables utilisés",
+    "quantity": "Quantité de la ligne {{n}}",
+    "quantityPlaceholder": "Quantité",
+    "addConsumable": "Ajouter un consommable",
+    "consumablesInvalid": "Chaque consommable doit avoir un article et une quantité positive.",
+    "saved": "Travail enregistré.",
+    "submit": "Enregistrer le travail"
+  },
+  "generic": {
+    "title": "Envoyer une tâche",
+    "payload": "Contenu (JSON)",
+    "hint": "Objet JSON transmis tel quel à l'agent (16 Kio au plus).",
+    "queued": "Tâche mise en file.",
+    "submit": "Envoyer"
+  }
+}
