@@ -153,6 +153,22 @@ func TestPublicCached(t *testing.T) {
 	}
 }
 
+func TestDeviceKeys(t *testing.T) {
+	e := newEnv(t, nil)
+	const key = "atl_dv12_s3cr3ts3cr3ts3cr3t"
+	e.authz.SetKey(key, &authzv1.AuthenticateAPIKeyResponse{KeyId: "01KEY", OwnerKind: "device", OwnerId: "01DEV"})
+	bearer := map[string]string{"Authorization": "Bearer " + key, "Origin": ""}
+	if w := e.do(http.MethodGet, "/v1/members/x", "", bearer); w.Code != http.StatusForbidden {
+		t.Fatalf("device key outside the agent API: %d", w.Code)
+	}
+	if w := e.do(http.MethodPost, "/v1/devices/agent/heartbeat", "{}", bearer); w.Code != http.StatusOK {
+		t.Fatalf("agent API: %d %s", w.Code, w.Body)
+	}
+	if p := e.upstreamPrincipal(); p.OwnerKind != principal.OwnerDevice || p.OwnerID != "01DEV" {
+		t.Fatalf("principal: %+v", p)
+	}
+}
+
 func TestAPIKeys(t *testing.T) {
 	e := newEnv(t, nil)
 	const key = "atl_ab12_s3cr3ts3cr3ts3cr3t"

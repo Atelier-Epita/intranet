@@ -87,7 +87,7 @@ func newEnvWith(t *testing.T, mutate func(*config.Config), store *kv.Client, pub
 	}))
 	t.Cleanup(up.Close)
 
-	routes, err := config.ParseRoutes("/v1/members=" + up.URL + ",/v1/public/settings=" + up.URL)
+	routes, err := config.ParseRoutes("/v1/members=" + up.URL + ",/v1/public/settings=" + up.URL + ",/v1/devices=" + up.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
