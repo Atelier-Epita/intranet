@@ -141,3 +141,27 @@ No browser push. All identifiers in English (see [english-identifiers](./english
 - Erasure: consume `members.member.erased` → delete the member's notifications, preferences and webhooks.
 - ARNs: `atl:notifications:*:webhook/<id>`, `atl:notifications:*:broadcast/<id>`.
 - Events: `notifications.delivery.v1` (`failed`).
+
+## Search service
+
+Main search bar backend (features.md "Search"): fuzzy search across every resource the caller may read.
+OpenSearch 3.x, port 8093 (metrics 9193). English identifiers only.
+
+- **Indexing**: consumes the domain topics (`members.member.v1`, `inventory.item.v1`, `inventory.location.v1`,
+  `events.event.v1`, `projects.project.v1`, `borrowing.sheet.v1`, `finance.customer.v1`, `finance.supplier.v1`,
+  `finance.quote.v1`, `finance.invoice.v1`, `finance.purchase.v1`). On each event it fetches the current resource from
+  the owning service REST API with a service principal (payloads may hold encrypted PII) and upserts or deletes the
+  search document. Backfill / reindex job (lease) pages through the list endpoints; admin trigger
+  `POST /v1/search/reindex` (`settings.organization.update`).
+- **Search document**: `{type, id, title, subtitle, keywords, site_id, project_id?, url, acl}` where `url` is the
+  English web route (`/app/inventory/<id>`, `/app/members/<id>`, `/app/events/<id>`, `/app/projects/<id>`,
+  `/app/borrowing/<id>`, `/app/finance/invoices/<id>`, …) and `acl` holds what filtering needs
+  (`visibility`, `invitee_ids`, `creator_id`, `member_ids`, `borrower_id`). No private PII is indexed: members only by
+  display name, external borrowers never by name, finance individuals only by their pseudonymous label.
+- **Query**: `GET /v1/search?q=&types=&limit=` (q ≥ 2 chars, limit ≤ 20) → `{items: [{type, id, title, subtitle, url}]}`
+  (shape already used by the web SearchBar). Fuzzy multi-match (typo tolerant, prefix on the last token, French + ASCII
+  folding analyzers), filtered per type with authz `LookupResources` scopes of the type's read permission
+  (`all` / `sites` / `projects` / `ids`) plus ACL rules (private events: invited or creator; own sheets).
+  Results grouped and ranked; per-request scope cache. Rate limiting stays in the gateway.
+- **Erasure**: `members.member.erased` → delete the member document and remove the ID from ACL fields.
+- Compose: `search` (apps profile, 127.0.0.1:8093) depends on `opensearch` (profiles search + apps).
