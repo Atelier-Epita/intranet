@@ -35,6 +35,7 @@ Devices and external integrations only use the HTTP API; Kafka is internal.
 | `/v1/audit/*` | audit | authenticated |
 | `/v1/files`, `/v1/inventory`, `/v1/events`, `/v1/public/events`, `/v1/public/calendar`, `/v1/borrowing` | phase 2–3 services | planned |
 | `/v1/search` | [search](../services/search.md) | authenticated |
+| `/v1/devices` | [devices](../services/devices.md) | authenticated (device API keys: `/v1/devices/agent/*` only) |
 
 Upstreams come from `GATEWAY_ROUTES` (`prefix=url,...`, longest prefix wins). An unrouted `/v1/*` path answers
 503; paths outside `/v1/` answer 404; `/v1/public/*` is the only anonymous area.

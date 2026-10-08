@@ -268,7 +268,7 @@ paths:
       operationId: listAPIKeys
       summary: Every API key (authz.apikey.read, elevated)
       parameters:
-        - {name: owner_kind, in: query, schema: {type: string, enum: [user, project]}}
+        - {name: owner_kind, in: query, schema: {type: string, enum: [user, project, device]}}
         - {name: owner_id, in: query, schema: {type: string}}
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/cursor'
@@ -332,6 +332,40 @@ paths:
       operationId: deleteSite
       summary: Delete a site (settings.site.manage)
       responses: {'204': {description: Deleted}, default: {$ref: '#/components/responses/Problem'}}
+  /internal/v1/devices/{id}/api-keys:
+    parameters: [{name: id, in: path, required: true, schema: {type: string}, description: Device ULID}]
+    get:
+      x-internal: true
+      operationId: listDeviceAPIKeys
+      summary: Keys of a device (devices service principal only; never routed by the gateway)
+      parameters: [{$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses: {'200': {$ref: '#/components/responses/APIKeyPage'}, default: {$ref: '#/components/responses/Problem'}}
+    post:
+      x-internal: true
+      operationId: createDeviceAPIKey
+      summary: Issue a device key (owner kind `device`, no grants allowed; devices service principal only)
+      description: |
+        Device keys hold no authz grant: the devices service authorizes `/v1/devices/agent/*` calls by key owner,
+        and the gateway rejects device keys on any other path.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/APIKeyInput'}}}}
+      responses: {'201': {$ref: '#/components/responses/CreatedAPIKey'}, default: {$ref: '#/components/responses/Problem'}}
+    delete:
+      x-internal: true
+      operationId: revokeDeviceAPIKeys
+      summary: Revoke every key of a device (device deletion)
+      responses: {'204': {description: Revoked}, default: {$ref: '#/components/responses/Problem'}}
+  /internal/v1/devices/{id}/api-keys/{key}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string}}, {$ref: '#/components/parameters/key'}]
+    delete:
+      x-internal: true
+      operationId: revokeDeviceAPIKey
+      responses: {'204': {description: Revoked}, default: {$ref: '#/components/responses/Problem'}}
+  /internal/v1/devices/{id}/api-keys/{key}/rotate:
+    parameters: [{name: id, in: path, required: true, schema: {type: string}}, {$ref: '#/components/parameters/key'}]
+    post:
+      x-internal: true
+      operationId: rotateDeviceAPIKey
+      responses: {'200': {$ref: '#/components/responses/CreatedAPIKey'}, default: {$ref: '#/components/responses/Problem'}}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: atl_session}
@@ -486,7 +520,7 @@ components:
       properties:
         id: {type: string}
         prefix: {type: string}
-        owner_kind: {type: string, enum: [user, project]}
+        owner_kind: {type: string, enum: [user, project, device]}
         owner_id: {type: string}
         name: {type: string}
         grants: {type: array, items: {$ref: '#/components/schemas/Grant'}}

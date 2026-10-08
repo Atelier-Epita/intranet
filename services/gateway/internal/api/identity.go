@@ -20,6 +20,9 @@ import (
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/session"
 )
 
+// DeviceAgentPrefix is the only path prefix device-owned API keys may call.
+const DeviceAgentPrefix = "/v1/devices/agent/"
+
 const (
 	ctxSession = "atl.session"
 	ctxAPIKey  = "atl.apikey"
@@ -79,6 +82,10 @@ func (g *Gateway) apiKeyPrincipal(c *gin.Context, header, ip string) (principal.
 		return principal.Principal{}, false
 	}
 	p, key, err := g.APIKeys.Authenticate(c.Request.Context(), strings.TrimSpace(raw), ip)
+	if err == nil && p.OwnerKind == principal.OwnerDevice && !strings.HasPrefix(c.Request.URL.Path, DeviceAgentPrefix) {
+		httpx.Fail(c, problem.Forbidden("device API keys may only call the device agent API"))
+		return p, false
+	}
 	if err == nil {
 		c.Set(ctxAPIKey, key)
 		return p, true

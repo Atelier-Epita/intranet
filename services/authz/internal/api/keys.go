@@ -41,6 +41,43 @@ func (h *Handler) registerKeys(g *gin.RouterGroup) {
 	g.DELETE("/api-keys/:key", h.revokeKey)
 }
 
+// registerDeviceKeys mounts the internal device key routes (devices service principal only).
+func (h *Handler) registerDeviceKeys(r gin.IRouter) {
+	device := func(c *gin.Context) (principal.OwnerKind, string, bool) {
+		if !apikeys.DeviceIssuerOnly(c.Request.Context()) {
+			httpx.Fail(c, problem.Forbidden("only the devices service manages device keys"))
+			return "", "", false
+		}
+		id := c.Param("id")
+		if !roles.ValidID(id) {
+			httpx.Fail(c, problem.NotFound("device_not_found", "device not found"))
+			return "", "", false
+		}
+		return principal.OwnerDevice, id, true
+	}
+	k := r.Group("/internal/v1/devices/:id/api-keys", principal.RequireAuth())
+	k.GET("", h.listOwnKeys(device))
+	k.POST("", h.createKey(device))
+	k.DELETE("", h.revokeOwner(device))
+	k.DELETE("/:key", h.revokeOwnKey(device))
+	k.POST("/:key/rotate", h.rotateKey(device))
+}
+
+// revokeOwner revokes every active key of the owner.
+func (h *Handler) revokeOwner(owner keyOwner) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		kind, id, ok := owner(c)
+		if !ok {
+			return
+		}
+		if err := h.Keys.RevokeOwner(c.Request.Context(), kind, id); err != nil {
+			httpx.Fail(c, problem.Unavailable("key store unavailable").Wrap(err))
+			return
+		}
+		c.Status(http.StatusNoContent)
+	}
+}
+
 // createdKey is returned once, with the raw secret.
 type createdKey struct {
 	model.APIKey

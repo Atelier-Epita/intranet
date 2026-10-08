@@ -21,6 +21,15 @@ import (
 // ErrInvalid is returned for unknown, revoked or expired keys.
 var ErrInvalid = errors.New("apikeys: invalid key")
 
+// DeviceIssuer is the only service principal allowed to manage device keys.
+const DeviceIssuer = "devices"
+
+// DeviceIssuerOnly reports whether the principal in ctx may manage device keys.
+func DeviceIssuerOnly(ctx context.Context) bool {
+	p := principal.FromContext(ctx)
+	return p.Kind == principal.KindService && p.ID == DeviceIssuer
+}
+
 // Unassigner removes the role assignments of a subject.
 type Unassigner interface {
 	RemoveSubject(ctx context.Context, kind model.SubjectKind, id string) error
@@ -88,8 +97,12 @@ func (s *Service) validate(owner principal.OwnerKind, ownerID string, in *Input)
 	if in.Name == "" {
 		fields["name"] = "required"
 	}
-	if !roles.ValidID(ownerID) || (owner != principal.OwnerUser && owner != principal.OwnerProject) {
+	if !roles.ValidID(ownerID) || (owner != principal.OwnerUser && owner != principal.OwnerProject && owner != principal.OwnerDevice) {
 		fields["owner"] = "invalid"
+	}
+	// Device keys hold no grant: the devices service authorizes agent calls by key owner.
+	if owner == principal.OwnerDevice && len(in.Grants) > 0 {
+		fields["grants"] = "not_allowed"
 	}
 	for i, c := range in.AllowedCIDRs {
 		p, err := netip.ParsePrefix(strings.TrimSpace(c))
@@ -114,6 +127,9 @@ func (s *Service) validate(owner principal.OwnerKind, ownerID string, in *Input)
 
 // Create creates a key and returns it with the raw secret, shown only once.
 func (s *Service) Create(ctx context.Context, owner principal.OwnerKind, ownerID string, in Input) (model.APIKey, string, error) {
+	if owner == principal.OwnerDevice && !DeviceIssuerOnly(ctx) {
+		return model.APIKey{}, "", problem.Forbidden("device keys are issued by the devices service only")
+	}
 	if err := s.validate(owner, ownerID, &in); err != nil {
 		return model.APIKey{}, "", err
 	}

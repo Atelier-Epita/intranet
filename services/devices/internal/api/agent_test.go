@@ -1,0 +1,87 @@
+package api
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/services/devices/internal/clients"
+	"github.com/Atelier-Epita/intranet/services/devices/internal/job"
+	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
+	"github.com/Atelier-Epita/intranet/services/devices/internal/testenv"
+)
+
+const itemID = "01J0000000000000000000TEMX"
+
+func TestAgentRoutes(t *testing.T) {
+	x := newHarness(t)
+	x.authz.Grant(manager, PermUpdate, all)
+	x.authz.Grant(manager, PermRead, all)
+	pr := x.env.Register(t, model.KindLabelPrinter, "paris")
+	other := x.env.Register(t, model.KindLabelPrinter, "paris")
+
+	x.expect(x.call(http.MethodPost, "/v1/devices/agent/heartbeat", manager, nil), http.StatusForbidden, nil)
+	x.expect(x.do(http.MethodPost, "/v1/devices/agent/heartbeat", map[string]string{"X-Test-Key": "k", "X-Test-Device": "01J0000000000000000000NNNN"}, nil), http.StatusUnauthorized, nil)
+	x.expect(x.do(http.MethodPost, "/v1/devices/agent/heartbeat", map[string]string{"X-Test-Key": "stale", "X-Test-Device": pr.ID}, nil), http.StatusUnauthorized, nil)
+	x.expect(x.agent(http.MethodGet, "/v1/devices", pr, nil), http.StatusForbidden, nil)
+	x.expect(x.agent(http.MethodPost, "/v1/devices/agent/heartbeat", pr, map[string]any{"status": "asleep"}), http.StatusUnprocessableEntity, nil)
+	var hb struct {
+		Device   map[string]string `json:"device"`
+		PollWait int               `json:"poll_wait_s"`
+	}
+	x.expect(x.agent(http.MethodPost, "/v1/devices/agent/heartbeat", pr, map[string]any{"metadata": map[string]string{"agent_version": "0.1"}}), http.StatusOK, &hb)
+	if hb.Device["id"] != pr.ID || hb.PollWait != 30 || x.env.Reload(t, pr.ID).Status != model.StatusOnline {
+		t.Fatalf("heartbeat %+v", hb)
+	}
+	x.expect(x.agent(http.MethodPost, "/v1/devices/agent/heartbeat", other, nil), http.StatusOK, nil)
+
+	x.env.Inventory.Add(clients.Item{ID: itemID, Kind: "tool"})
+	lj, err := x.env.Jobs.LabelRequested(testenv.Service(), "ev-1", job.LabelRequest{ItemID: itemID, SiteID: "paris", PrinterID: pr.ID})
+	if err != nil || lj.DeviceID != pr.ID {
+		t.Fatalf("label job %+v %v", lj, err)
+	}
+	x.expect(x.agent(http.MethodGet, "/v1/devices/agent/jobs?wait=99", pr, nil), http.StatusUnprocessableEntity, nil)
+	x.expect(x.agent(http.MethodGet, "/v1/devices/agent/jobs?limit=x", pr, nil), http.StatusUnprocessableEntity, nil)
+	var jobs listPage[model.Job]
+	x.expect(x.agent(http.MethodGet, "/v1/devices/agent/jobs?wait=1&limit=5", pr, nil), http.StatusOK, &jobs)
+	if len(jobs.Items) != 1 || jobs.Items[0].Payload["label_url"] != job.LabelURL(lj.ID) {
+		t.Fatalf("jobs %+v", jobs)
+	}
+	base := "/v1/devices/agent/jobs/" + lj.ID
+	x.expect(x.agent(http.MethodGet, base+"/label.svg", other, nil), http.StatusNotFound, nil)
+	if w := x.agent(http.MethodGet, base+"/label.svg", pr, nil); w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/svg+xml" {
+		t.Fatalf("label: %d %s", w.Code, w.Body)
+	}
+	x.expect(x.agent(http.MethodPost, base+"/ack", other, nil), http.StatusNotFound, nil)
+	x.expect(x.agent(http.MethodPost, base+"/ack", pr, nil), http.StatusOK, nil)
+	x.expect(x.agent(http.MethodPost, base+"/done", pr, map[string]any{"result": map[string]any{"copies": 2}}), http.StatusOK, nil)
+	x.expect(x.agent(http.MethodPost, base+"/fail", pr, map[string]any{"error": "late"}), http.StatusConflict, nil)
+
+	// Retry from the queue view, then the agent fails it.
+	x.expect(x.call(http.MethodPost, "/v1/devices/jobs/"+lj.ID+"/retry", manager, nil), http.StatusConflict, nil)
+	j2, _ := x.env.Jobs.LabelRequested(testenv.Service(), "ev-2", job.LabelRequest{ItemID: "01J0000000000000000000GNNE", SiteID: "paris", PrinterID: pr.ID})
+	x.expect(x.agent(http.MethodGet, "/v1/devices/agent/jobs", pr, nil), http.StatusOK, nil)
+	x.expect(x.agent(http.MethodGet, "/v1/devices/agent/jobs/"+j2.ID+"/label.svg", pr, nil), http.StatusNotFound, nil)
+	x.expect(x.agent(http.MethodPost, "/v1/devices/agent/jobs/"+j2.ID+"/fail", pr, map[string]any{"error": "paper out"}), http.StatusOK, nil)
+	var retried model.Job
+	x.expect(x.call(http.MethodPost, "/v1/devices/jobs/"+j2.ID+"/retry", manager, nil), http.StatusOK, &retried)
+	if retried.Status != model.JobQueued {
+		t.Fatalf("retried %+v", retried)
+	}
+	x.expect(x.call(http.MethodPost, "/v1/devices/jobs/"+j2.ID+"/cancel", manager, nil), http.StatusOK, nil)
+
+	var queue listPage[model.Job]
+	x.expect(x.call(http.MethodGet, "/v1/devices/jobs?type=label&status=done,cancelled&site=paris", manager, nil), http.StatusOK, &queue)
+	if len(queue.Items) != 2 {
+		t.Fatalf("queue %+v", queue)
+	}
+	x.expect(x.call(http.MethodGet, "/v1/devices/jobs?status=lost", manager, nil), http.StatusUnprocessableEntity, nil)
+	x.expect(x.call(http.MethodGet, "/v1/devices/jobs/"+lj.ID, manager, nil), http.StatusOK, nil)
+	x.expect(x.call(http.MethodGet, "/v1/devices/jobs/"+lj.ID, stranger, nil), http.StatusNotFound, nil)
+	x.authz.Grant(member, PermRead, authzclient.Scope{IDs: []string{other.ID}})
+	x.expect(x.call(http.MethodGet, "/v1/devices/jobs/"+lj.ID, member, nil), http.StatusNotFound, nil)
+	x.expect(x.call(http.MethodPost, "/v1/devices/jobs/"+lj.ID+"/cancel", member, nil), http.StatusNotFound, nil)
+
+	x.expect(x.call(http.MethodPatch, "/v1/devices/"+pr.ID, manager, map[string]any{"disabled": true}), http.StatusOK, nil)
+	x.expect(x.agent(http.MethodPost, "/v1/devices/agent/heartbeat", pr, nil), http.StatusForbidden, nil)
+}

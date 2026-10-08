@@ -55,6 +55,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	h.registerRoles(g.Group("/projects/:id/roles"), roleRoutes{h: h, project: true})
 	h.registerKeys(g)
 	h.registerSettings(g.Group("/settings"))
+	h.registerDeviceKeys(r)
 }
 
 // allow checks a permission and fails the request when denied.

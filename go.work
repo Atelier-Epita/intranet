@@ -6,6 +6,7 @@ use (
 	./services/authz
 	./services/bank-sync
 	./services/borrowing
+	./services/devices
 	./services/events
 	./services/files
 	./services/finance
