@@ -165,3 +165,32 @@ OpenSearch 3.x, port 8093 (metrics 9193). English identifiers only.
   Results grouped and ranked; per-request scope cache. Rate limiting stays in the gateway.
 - **Erasure**: `members.member.erased` → delete the member document and remove the ID from ACL fields.
 - Compose: `search` (apps profile, 127.0.0.1:8093) depends on `opensearch` (profiles search + apps).
+
+## Devices service
+
+Machine integrations (features.md "Integration with machines"). Port 8094 (metrics 9194). English identifiers.
+External devices only use the HTTP API through the gateway; Kafka stays internal.
+
+- **Registry**: device `{id, kind: label_printer|printer_3d|cutter|embroidery|raspberry_pi|other, name, site_id,
+  location_id?, model, status: online|offline|error|disabled, last_seen_at, config}` (`devices.device.*`).
+  Secrets inside `config` (Moonraker API key, …) encrypted with the keyring.
+- **Device credentials**: each device gets an authz API key owned by the device (new API key owner kind `device`,
+  created by the devices service with a service principal; grants limited to the device's own agent endpoints),
+  shown once at registration, rotatable, revoked on device deletion. Agents call `/v1/devices/agent/*` with it.
+- **Agent API**: `POST /v1/devices/agent/heartbeat` (status, metadata), `GET /v1/devices/agent/jobs?wait=` (pending
+  jobs for this device, long-poll ≤ 30 s), `POST /v1/devices/agent/jobs/{id}/ack|done|fail`.
+- **Label printing**: consumes `inventory.label.print_requested` → print job for an online label printer of the
+  item's site (round robin; queued when none online). Job payload: label SVG URL (presigned) + raw fields.
+  `mock` driver in the reference agent; no real printer protocol yet.
+- **3D printers (Moonraker)**: per device Moonraker URL + API key; a lease job polls `printer.objects.query`
+  (state, progress, temperatures) and the job history (`server.history.list`), storing prints
+  `{moonraker_job_id, filename, status, started_at, ended_at, filament_used_mm, user_id?, project_id?}`.
+  Mainsail has no user notion: prints are attributed manually (user/project) in the intranet; optional filament
+  spool mapping to an inventory consumable posts a stock `out` movement on attribution.
+- **Cricut and embroidery**: design file libraries per project (files service, owner
+  `atl:devices:<site>:device/<id>` or the project ARN) plus manual job logging with consumables used.
+  Embroidery machine remote storage (the machine browsing the current project's designs) stays **theoretical**:
+  documented design only, no implementation (features.md: "TODO later").
+- **Raspberry Pis**: generic devices using heartbeat + jobs with free-form payloads.
+- ARNs: `atl:devices:<site>:device/<id>`, `atl:devices:<site>:job/<id>`. Events: `devices.device.v1`,
+  `devices.job.v1` (`queued`, `done`, `failed`), `devices.print.v1` (3D prints).
