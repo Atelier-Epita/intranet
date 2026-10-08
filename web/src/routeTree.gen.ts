@@ -22,6 +22,7 @@ import { Route as AppDevicesRouteImport } from './routes/app/devices'
 import { Route as AppFinanceRouteImport } from './routes/app/finance'
 import { Route as AppNotificationsRouteImport } from './routes/app/notifications'
 import { Route as AppProfileRouteImport } from './routes/app/profile'
+import { Route as AppSearchRouteImport } from './routes/app/search'
 import { Route as QCodeRouteImport } from './routes/q.$code'
 import { Route as AppAdminIndexRouteImport } from './routes/app/admin/index'
 import { Route as AppAdminApiKeysRouteImport } from './routes/app/admin/api-keys'
@@ -144,6 +145,11 @@ const AppNotificationsRoute = AppNotificationsRouteImport.update({
 const AppProfileRoute = AppProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSearchRoute = AppSearchRouteImport.update({
+  id: '/search',
+  path: '/search',
   getParentRoute: () => AppRoute,
 } as any)
 const QCodeRoute = QCodeRouteImport.update({
@@ -464,6 +470,7 @@ export interface FileRoutesByFullPath {
   '/app/finance': typeof AppFinanceRouteWithChildren
   '/app/notifications': typeof AppNotificationsRoute
   '/app/profile': typeof AppProfileRoute
+  '/app/search': typeof AppSearchRoute
   '/q/$code': typeof QCodeRoute
   '/app/': typeof AppIndexRoute
   '/app/admin/api-keys': typeof AppAdminApiKeysRoute
@@ -533,6 +540,7 @@ export interface FileRoutesByTo {
   '/app/devices': typeof AppDevicesRoute
   '/app/notifications': typeof AppNotificationsRoute
   '/app/profile': typeof AppProfileRoute
+  '/app/search': typeof AppSearchRoute
   '/q/$code': typeof QCodeRoute
   '/': typeof PublicIndexRoute
   '/app': typeof AppIndexRoute
@@ -608,6 +616,7 @@ export interface FileRoutesById {
   '/app/finance': typeof AppFinanceRouteWithChildren
   '/app/notifications': typeof AppNotificationsRoute
   '/app/profile': typeof AppProfileRoute
+  '/app/search': typeof AppSearchRoute
   '/q/$code': typeof QCodeRoute
   '/_public/': typeof PublicIndexRoute
   '/app/': typeof AppIndexRoute
@@ -684,6 +693,7 @@ export interface FileRouteTypes {
     | '/app/finance'
     | '/app/notifications'
     | '/app/profile'
+    | '/app/search'
     | '/q/$code'
     | '/app/'
     | '/app/admin/api-keys'
@@ -753,6 +763,7 @@ export interface FileRouteTypes {
     | '/app/devices'
     | '/app/notifications'
     | '/app/profile'
+    | '/app/search'
     | '/q/$code'
     | '/'
     | '/app'
@@ -827,6 +838,7 @@ export interface FileRouteTypes {
     | '/app/finance'
     | '/app/notifications'
     | '/app/profile'
+    | '/app/search'
     | '/q/$code'
     | '/_public/'
     | '/app/'
@@ -988,6 +1000,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/app/profile'
       preLoaderRoute: typeof AppProfileRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/search': {
+      id: '/app/search'
+      path: '/search'
+      fullPath: '/app/search'
+      preLoaderRoute: typeof AppSearchRouteImport
       parentRoute: typeof AppRoute
     }
     '/q/$code': {
@@ -1521,6 +1540,7 @@ interface AppRouteChildren {
   AppFinanceRoute: typeof AppFinanceRouteWithChildren
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppProfileRoute: typeof AppProfileRoute
+  AppSearchRoute: typeof AppSearchRoute
   AppIndexRoute: typeof AppIndexRoute
   AppBorrowingSheetIdRoute: typeof AppBorrowingSheetIdRoute
   AppBorrowingNewRoute: typeof AppBorrowingNewRoute
@@ -1552,6 +1572,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppFinanceRoute: AppFinanceRouteWithChildren,
   AppNotificationsRoute: AppNotificationsRoute,
   AppProfileRoute: AppProfileRoute,
+  AppSearchRoute: AppSearchRoute,
   AppIndexRoute: AppIndexRoute,
   AppBorrowingSheetIdRoute: AppBorrowingSheetIdRoute,
   AppBorrowingNewRoute: AppBorrowingNewRoute,
