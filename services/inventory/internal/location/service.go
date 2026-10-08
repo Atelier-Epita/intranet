@@ -107,8 +107,12 @@ func (s *Service) Create(ctx context.Context, in Input) (Location, error) {
 	l.Path = parentPath + l.ID + "/"
 	terms(&l)
 	err := s.Store.Tx(ctx, []audit.Record{record(ctx, "create", l)}, func(ctx context.Context) error {
-		_, err := s.Store.Locations.InsertOne(ctx, l)
-		return err
+		if _, err := s.Store.Locations.InsertOne(ctx, l); err != nil {
+			return err
+		}
+		return s.publish(ctx, EventCreated, []Location{l}, func(l Location) any {
+			return CreatedData{ID: l.ID, SiteID: l.SiteID, ParentID: l.ParentID, Type: l.Type, Name: l.Name, Depth: l.Depth}
+		})
 	})
 	return l, writeErr(err)
 }
@@ -134,6 +138,7 @@ func (s *Service) Update(ctx context.Context, id string, p Patch) (Location, err
 	if err != nil {
 		return l, err
 	}
+	prev := l
 	if p.Type != nil && *p.Type != l.Type {
 		if err := s.requireType(ctx, l.SiteID, *p.Type); err != nil {
 			return l, err
@@ -149,8 +154,19 @@ func (s *Service) Update(ctx context.Context, id string, p Patch) (Location, err
 	l.UpdatedAt = s.now()
 	terms(&l)
 	err = s.Store.Tx(ctx, []audit.Record{record(ctx, "update", l)}, func(ctx context.Context) error {
-		_, err := s.Store.Locations.ReplaceOne(ctx, bson.D{{Key: "_id", Value: l.ID}}, l)
-		return err
+		if _, err := s.Store.Locations.ReplaceOne(ctx, bson.D{{Key: "_id", Value: l.ID}}, l); err != nil {
+			return err
+		}
+		changed := changes(prev, l)
+		if err := s.publish(ctx, EventUpdated, []Location{l}, updated(changed)); err != nil || prev.Name == l.Name {
+			return err
+		}
+		// Descendants denormalise the ancestor names (search): refresh each of them.
+		ds, err := s.descendants(ctx, l.Path)
+		if err != nil {
+			return err
+		}
+		return s.publish(ctx, EventUpdated, ds, updated([]string{ChangedAncestors}))
 	})
 	return l, writeErr(err)
 }
@@ -169,8 +185,12 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 		if n, err := s.Store.Items.CountDocuments(ctx, f, options.Count().SetLimit(1)); err != nil || n > 0 {
 			return orNotEmpty(err)
 		}
-		_, err := s.Store.Locations.DeleteOne(ctx, bson.D{{Key: "_id", Value: id}})
-		return err
+		if _, err := s.Store.Locations.DeleteOne(ctx, bson.D{{Key: "_id", Value: id}}); err != nil {
+			return err
+		}
+		return s.publish(ctx, EventDeleted, []Location{l}, func(l Location) any {
+			return DeletedData{ID: l.ID, SiteID: l.SiteID, ParentID: l.ParentID}
+		})
 	})
 	return writeErr(err)
 }
