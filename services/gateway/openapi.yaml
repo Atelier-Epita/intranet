@@ -41,7 +41,7 @@ paths:
       summary: OIDC redirection endpoint
       description: |
         Verifies state (single use), PKCE and nonce, rotates the session and redirects to the web app.
-        On failure redirects to `/connexion?error=login_failed`.
+        On failure redirects to `/login?error=login_failed`.
       security: []
       parameters:
         - {name: code, in: query, schema: {type: string}}
