@@ -3,15 +3,10 @@
   "create": "Nouvel objet",
   "createTitle": "Nouvel objet",
   "editTitle": "Modifier l'objet",
-  "backToList": "← Retour à l'inventaire",
-  "backToItem": "← Retour à l'objet",
   "export": "Exporter (CSV)",
-  "exporting": "Export en cours…",
   "empty": "Aucun objet ne correspond à ces critères.",
   "searchLabel": "Rechercher dans l'inventaire",
   "searchPlaceholder": "Nom, code, marque, modèle, n° de série, étiquette…",
-  "select": "Sélectionner {{name}}",
-  "selectPage": "Sélectionner tous les objets de la page",
   "deleted": "Supprimé",
   "deletedUntil": "Objet supprimé : suppression définitive le {{date}}.",
   "lowStock": "Stock bas",
@@ -63,7 +58,6 @@
     "description": "Description"
   },
   "filters": {
-    "all": "Tous",
     "more": "Plus de filtres",
     "category": "Catégorie",
     "tag": "Étiquette",
@@ -73,10 +67,8 @@
     "location": "Emplacement (avec ses sous-emplacements)"
   },
   "bulk": {
-    "label": "Actions groupées",
     "selected_one": "{{count}} objet sélectionné",
     "selected_other": "{{count}} objets sélectionnés",
-    "action": "Action",
     "actions": {
       "update": "Modifier",
       "move": "Déplacer",
@@ -89,7 +81,6 @@
       "project_id": "Nouveau projet",
       "tags": "Nouvelles étiquettes (séparées par des virgules)"
     },
-    "choose": "Choisir…",
     "deleteWarning": "Les objets seront supprimés après le délai de purge.",
     "force": "Supprimer définitivement (immédiat)",
     "apply": "Appliquer",
@@ -123,7 +114,6 @@
     "run_other": "Importer {{count}} lignes",
     "invalid_one": "{{count}} erreur : rien n'a été importé.",
     "invalid_other": "{{count}} erreurs : rien n'a été importé.",
-    "lineError": "Ligne {{line}}, colonne {{column}} :",
     "dryRunOk_one": "{{count}} ligne valide, prête à être importée.",
     "dryRunOk_other": "{{count}} lignes valides, prêtes à être importées.",
     "done_one": "{{count}} création, {{existing}} déjà existant(s).",
@@ -168,7 +158,6 @@
     "open": "Déplacer"
   },
   "label": {
-    "title": "Étiquette",
     "alt": "Étiquette {{code}} de {{name}} avec QR code",
     "copies": "Nombre d'exemplaires",
     "print": "Imprimer l'étiquette",
@@ -287,10 +276,8 @@
     "here": "(ici)",
     "breadcrumb": "Chemin de l'emplacement",
     "empty": "Aucun emplacement sur ce site.",
-    "noChildren": "Aucun sous-emplacement.",
     "expand": "Déplier {{name}}",
     "collapse": "Replier {{name}}",
-    "items": "Voir les objets",
     "addRoot": "Ajouter un emplacement racine",
     "addChild": "Ajouter dedans",
     "add": "Ajouter l'emplacement",

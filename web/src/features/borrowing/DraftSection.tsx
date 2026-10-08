@@ -1,15 +1,19 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useEffect, useId, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { type FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cancelSheet } from '../../api/borrowing';
 import type { Sheet } from '../../api/borrowingTypes';
 import { getItem } from '../../api/inventory';
 import { ProblemAlert } from '../../app/ProblemAlert';
-import { ConfirmAction } from '../../components/ConfirmAction';
+import { TextInput } from '../../components/form/fields';
+import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { toast } from '../../components/toast';
 import { clearBorrowingContext, setBorrowingContext } from '../../lib/borrowingContext';
 import { CheckoutPhotos, useCheckoutFlow } from './CheckoutPhotos';
 import { ItemPicker } from './ItemPicker';
-import { borrowingKeys, isoToLocal, localToIso, type PickedItem } from './queries';
+import { PanelSection } from './PanelSection';
+import { borrowingKeys, isoToLocal, localToIso, type PickedItem, sheetHref } from './queries';
 import { SignSubmit } from './SignSubmit';
 import { useAddedItem } from './useAddedItem';
 import { useSheetPatch } from './useSheetPatch';
@@ -20,10 +24,11 @@ export interface DraftSectionProps {
   onAdded?: () => void;
 }
 
-/** Draft completion: items, due date, checkout photos, signature and submission. */
+/** Draft completion: items, due date, checkout photos, signature, submission and cancel. */
 export function DraftSection({ sheet, added, onAdded }: DraftSectionProps) {
   const { t } = useTranslation();
   const client = useQueryClient();
+  const confirm = useConfirm();
   const patch = useSheetPatch(sheet);
   const flow = useCheckoutFlow(sheet);
   const [addError, setAddError] = useState<unknown>(null);
@@ -38,7 +43,7 @@ export function DraftSection({ sheet, added, onAdded }: DraftSectionProps) {
   });
 
   useEffect(() => {
-    setBorrowingContext(`/app/borrowing/${sheet.id}`);
+    setBorrowingContext(sheetHref(sheet.id));
   }, [sheet.id]);
 
   useAddedItem(
@@ -68,8 +73,7 @@ export function DraftSection({ sheet, added, onAdded }: DraftSectionProps) {
 
   return (
     <>
-      <section className="section" aria-labelledby="draft-items">
-        <h2 id="draft-items">{t('borrowing.draft.items')}</h2>
+      <PanelSection title={t('borrowing.draft.items')}>
         <ItemPicker
           items={items}
           onChange={setItems}
@@ -79,7 +83,7 @@ export function DraftSection({ sheet, added, onAdded }: DraftSectionProps) {
         />
         {items.length === 0 && (
           <p
-            className={missing ? 'field-error' : 'muted hint'}
+            className={missing ? 'text-error-primary text-sm' : 'text-sm text-tertiary'}
             role={missing ? 'alert' : undefined}
           >
             {t('borrowing.draft.itemsRequired')}
@@ -87,17 +91,28 @@ export function DraftSection({ sheet, added, onAdded }: DraftSectionProps) {
         )}
         {addError ? <ProblemAlert error={addError} /> : null}
         {patch.isError && <ProblemAlert error={patch.error} />}
-      </section>
+      </PanelSection>
       <DueForm sheet={sheet} />
       <CheckoutPhotos sheet={sheet} flow={flow} />
       <SignSubmit sheet={sheet} onItemsRequired={() => setItemsMissing(true)} />
-      <div className="section">
-        <ConfirmAction
-          danger
-          label={t('borrowing.cancel')}
-          message={t('borrowing.cancelConfirm')}
-          onConfirm={() => cancel.mutateAsync()}
-        />
+      <div className="flex flex-col gap-3 border-secondary border-t pt-5">
+        <Button
+          size="md"
+          color="secondary-destructive"
+          className="self-start"
+          isLoading={cancel.isPending}
+          onPress={async () => {
+            const ok = await confirm({
+              title: t('borrowing.cancel'),
+              description: t('borrowing.cancelConfirm'),
+              confirmLabel: t('borrowing.cancel'),
+              destructive: true,
+            });
+            if (ok) cancel.mutate();
+          }}
+        >
+          {t('borrowing.cancel')}
+        </Button>
         {cancel.isError && <ProblemAlert error={cancel.error} />}
       </div>
     </>
@@ -106,50 +121,49 @@ export function DraftSection({ sheet, added, onAdded }: DraftSectionProps) {
 
 function DueForm({ sheet }: { sheet: Sheet }) {
   const { t } = useTranslation();
-  const id = useId();
   const patch = useSheetPatch(sheet);
   const [due, setDue] = useState(isoToLocal(sheet.due_at));
   const [purpose, setPurpose] = useState(sheet.purpose ?? '');
   const iso = localToIso(due);
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (iso) patch.mutate(() => ({ due_at: iso, purpose }));
+    if (iso) {
+      patch.mutate(() => ({ due_at: iso, purpose }), {
+        onSuccess: () => toast.success(t('common.saved')),
+      });
+    }
   }
   return (
-    <form className="section" onSubmit={onSubmit} aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{t('borrowing.draft.due')}</h2>
-      <div className="form-grid">
-        <div className="field">
-          <label htmlFor={`${id}-due`}>{t('borrowing.fields.due')}</label>
-          <input
-            id={`${id}-due`}
+    <PanelSection title={t('borrowing.draft.due')}>
+      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextInput
+            label={t('borrowing.fields.due')}
             type="datetime-local"
-            className="input"
-            required
+            isRequired
             value={due}
-            onChange={(e) => setDue(e.target.value)}
+            error={iso ? undefined : 'datetime'}
+            onChange={setDue}
           />
-        </div>
-        <div className="field">
-          <label htmlFor={`${id}-purpose`}>{t('borrowing.fields.purpose')}</label>
-          <input
-            id={`${id}-purpose`}
-            className="input"
+          <TextInput
+            label={t('borrowing.fields.purpose')}
             maxLength={500}
             value={purpose}
-            onChange={(e) => setPurpose(e.target.value)}
+            onChange={setPurpose}
           />
         </div>
-      </div>
-      <button type="submit" className="button" disabled={patch.isPending || !iso}>
-        {t('common.save')}
-      </button>
-      {patch.isSuccess && (
-        <p role="status" className="success">
-          {t('common.saved')}
-        </p>
-      )}
-      {patch.isError && <ProblemAlert error={patch.error} />}
-    </form>
+        <Button
+          type="submit"
+          size="md"
+          color="secondary"
+          className="self-start"
+          isDisabled={!iso}
+          isLoading={patch.isPending}
+        >
+          {t('common.save')}
+        </Button>
+        {patch.isError && <ProblemAlert error={patch.error} />}
+      </form>
+    </PanelSection>
   );
 }

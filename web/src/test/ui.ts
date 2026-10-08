@@ -3,7 +3,7 @@ import type { UserEvent } from '@testing-library/user-event';
 
 /** Opens a React Aria select (SelectField) by its label and picks an option. */
 export async function chooseOption(
-  user: UserEvent,
+  user: Pick<UserEvent, 'click'>,
   field: string | RegExp,
   option: string | RegExp,
   container: HTMLElement = document.body,

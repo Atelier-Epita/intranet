@@ -3,15 +3,10 @@
   "create": "New item",
   "createTitle": "New item",
   "editTitle": "Edit item",
-  "backToList": "← Back to the inventory",
-  "backToItem": "← Back to the item",
   "export": "Export (CSV)",
-  "exporting": "Exporting…",
   "empty": "No item matches these criteria.",
   "searchLabel": "Search the inventory",
   "searchPlaceholder": "Name, code, brand, model, serial, tag…",
-  "select": "Select {{name}}",
-  "selectPage": "Select every item of the page",
   "deleted": "Deleted",
   "deletedUntil": "Deleted item: permanently removed on {{date}}.",
   "lowStock": "Low stock",
@@ -63,7 +58,6 @@
     "description": "Description"
   },
   "filters": {
-    "all": "All",
     "more": "More filters",
     "category": "Category",
     "tag": "Tag",
@@ -73,10 +67,8 @@
     "location": "Location (with its sub-locations)"
   },
   "bulk": {
-    "label": "Bulk actions",
     "selected_one": "{{count}} item selected",
     "selected_other": "{{count}} items selected",
-    "action": "Action",
     "actions": {
       "update": "Edit",
       "move": "Move",
@@ -89,7 +81,6 @@
       "project_id": "New project",
       "tags": "New tags (comma separated)"
     },
-    "choose": "Choose…",
     "deleteWarning": "The items will be deleted after the purge delay.",
     "force": "Delete permanently (immediately)",
     "apply": "Apply",
@@ -123,7 +114,6 @@
     "run_other": "Import {{count}} lines",
     "invalid_one": "{{count}} error: nothing was imported.",
     "invalid_other": "{{count}} errors: nothing was imported.",
-    "lineError": "Line {{line}}, column {{column}}:",
     "dryRunOk_one": "{{count}} valid line, ready to import.",
     "dryRunOk_other": "{{count}} valid lines, ready to import.",
     "done_one": "{{count}} created, {{existing}} already existing.",
@@ -168,7 +158,6 @@
     "open": "Move"
   },
   "label": {
-    "title": "Label",
     "alt": "Label {{code}} of {{name}} with QR code",
     "copies": "Number of copies",
     "print": "Print the label",
@@ -287,10 +276,8 @@
     "here": "(here)",
     "breadcrumb": "Location path",
     "empty": "No location on this site.",
-    "noChildren": "No sub-location.",
     "expand": "Expand {{name}}",
     "collapse": "Collapse {{name}}",
-    "items": "View items",
     "addRoot": "Add a root location",
     "addChild": "Add inside",
     "add": "Add the location",

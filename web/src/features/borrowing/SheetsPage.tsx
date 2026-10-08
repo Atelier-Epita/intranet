@@ -1,39 +1,55 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useId, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { Download01, Plus, Users01 } from '@untitledui/icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { exportSheetsCsv, listSheets } from '../../api/borrowing';
-import { SHEET_STATUSES, type SheetFilters, type SheetStatus } from '../../api/borrowingTypes';
-import { ProblemAlert } from '../../app/ProblemAlert';
-import { QueryState } from '../../app/QueryState';
+import {
+  SHEET_STATUSES,
+  type Sheet,
+  type SheetFilters,
+  type SheetStatus,
+} from '../../api/borrowingTypes';
+import { useProblemMessage } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { useAdminMode } from '../../app/useAdminMode';
-import { NarrowSearch } from '../../components/NarrowSearch';
-import { Pagination } from '../../components/Pagination';
+import { DataTable } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { FilterBar } from '../../components/FilterBar';
+import { CheckboxField } from '../../components/form/fields';
+import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
+import { PageHeader } from '../../components/PageHeader';
+import { Tabs, tabPanelProps } from '../../components/Tabs';
+import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { saveDownload } from '../../lib/download';
 import { Permissions } from '../../lib/permissions';
 import { useCursorPagination } from '../../lib/useCursorPagination';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
-import { useSites } from '../members/queries';
-import { borrowingKeys, statusClass } from './queries';
+import { FilterSelect } from '../common/FilterSelect';
+import { SiteField } from '../common/SiteField';
+import { BorrowingOverlays, borrowingKeys } from './queries';
+import { SheetCreateModal } from './SheetCreateModal';
+import { SheetSlideout } from './SheetSlideout';
+import { SheetStatusBadge } from './SheetStatusBadge';
 
 const PAGE_SIZE = 25;
 type Scope = 'mine' | 'all' | 'approval';
 
-/** Borrowing sheets: mine / all (scope) / to approve, filters, search, pagination. */
+/** Borrowing sheets: mine / all / to approve, filters, search, the create stepper and slide-out. */
 export function SheetsPage() {
   const { t, i18n } = useTranslation();
   const { can } = useSession();
   const [adminMode] = useAdminMode();
-  const sites = useSites();
-  const id = useId();
+  const problem = useProblemMessage();
+  const sheetPanel = useRouteOverlay(BorrowingOverlays.sheet, { param: 'panel' });
+  const createModal = useRouteOverlay(BorrowingOverlays.create, { keys: ['add'] });
   const [scope, setScope] = useState<Scope>('mine');
   const [status, setStatus] = useState<SheetStatus | ''>('');
   const [site, setSite] = useState('');
   const [overdue, setOverdue] = useState(false);
   const [search, setSearch] = useState('');
-  const [exportError, setExportError] = useState<unknown>(null);
   const debounced = useDebouncedValue(search.trim(), 300);
   const scopes: Scope[] = [
     'mine',
@@ -57,131 +73,140 @@ export function SheetsPage() {
   });
 
   async function onExport() {
-    setExportError(null);
     try {
       saveDownload(await exportSheetsCsv(filters));
     } catch (err) {
-      setExportError(err);
+      toast.error(problem(err));
     }
   }
 
+  const active = search !== '' || status !== '' || site !== '' || overdue;
   return (
-    <section aria-labelledby="sheets-title">
-      <div className="page-header">
-        <h1 id="sheets-title">{t('borrowing.title')}</h1>
-        <div className="actions">
-          {can(Permissions.borrowingCreate) && (
-            <Link to="/app/borrowing/new" className="button button-primary">
-              {t('borrowing.create.open')}
-            </Link>
-          )}
-          {can(Permissions.personManage) && (
-            <Link to="/app/borrowing/people" className="button">
-              {t('borrowing.persons.title')}
-            </Link>
-          )}
-          {adminMode && can(Permissions.borrowingReadAll) && (
-            <button type="button" className="button" onClick={onExport}>
-              {t('borrowing.export')}
-            </button>
-          )}
-        </div>
-      </div>
-      {exportError ? <ProblemAlert error={exportError} /> : null}
-      <fieldset className="tabs scope-toggle">
-        <legend className="visually-hidden">{t('borrowing.scope.label')}</legend>
-        {scopes.map((s) => (
-          <button
-            key={s}
-            type="button"
-            className="tab-link button-reset"
-            aria-pressed={scope === s}
-            onClick={() => setScope(s)}
-          >
-            {t(`borrowing.scope.${s}`)}
-          </button>
-        ))}
-      </fieldset>
-      <div className="toolbar">
-        <NarrowSearch
-          value={search}
-          onChange={setSearch}
-          label={t('borrowing.searchLabel')}
-          placeholder={t('borrowing.searchPlaceholder')}
-          count={query.data?.items.length}
-        />
-        {scope !== 'approval' && (
-          <div className="field">
-            <label htmlFor={`${id}-status`}>{t('borrowing.fields.status')}</label>
-            <select
-              id={`${id}-status`}
-              className="input"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as SheetStatus)}
-            >
-              <option value="">{t('inventory.filters.all')}</option>
-              {SHEET_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {t(`borrowing.statuses.${s}`)}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        <div className="field">
-          <label htmlFor={`${id}-site`}>{t('inventory.fields.site')}</label>
-          <select
-            id={`${id}-site`}
-            className="input"
-            value={site}
-            onChange={(e) => setSite(e.target.value)}
-          >
-            <option value="">{t('inventory.filters.all')}</option>
-            {sites.data?.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <label className="choice">
-          <input type="checkbox" checked={overdue} onChange={(e) => setOverdue(e.target.checked)} />
-          {t('borrowing.filters.overdue')}
-        </label>
-      </div>
-      <QueryState query={query} lines={6}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <p className="muted">{t('borrowing.empty')}</p>
-          ) : (
-            <>
-              <ul className="list-plain">
-                {page.items.map((sheet) => (
-                  <li key={sheet.id}>
-                    <span>
-                      <Link to="/app/borrowing/$sheetId" params={{ sheetId: sheet.id }}>
-                        {sheet.borrower.display_name}
-                      </Link>{' '}
-                      <span className="muted">
-                        {t('borrowing.list.items', { count: sheet.lines.length })} ·{' '}
-                        {t('borrowing.list.due', {
-                          date: formatDateTime(sheet.due_at, i18n.language),
-                        })}
-                      </span>
-                    </span>
-                    <span className={statusClass(sheet)}>
-                      {sheet.overdue
-                        ? t('borrowing.overdue')
-                        : t(`borrowing.statuses.${sheet.status}`)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <Pagination {...pager.props(page.next_cursor)} />
-            </>
-          )
+    <section aria-labelledby="sheets-title" data-ui>
+      <PageHeader
+        titleId="sheets-title"
+        title={t('borrowing.title')}
+        actions={
+          <>
+            {can(Permissions.personManage) && (
+              <Link
+                to="/app/borrowing/people"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 font-semibold text-secondary text-sm shadow-xs ring-1 ring-primary ring-inset hover:bg-primary_hover"
+              >
+                <Users01 className="size-5 text-fg-quaternary" aria-hidden="true" />
+                {t('borrowing.persons.title')}
+              </Link>
+            )}
+            {adminMode && can(Permissions.borrowingReadAll) && (
+              <Button color="secondary" size="md" iconLeading={Download01} onPress={onExport}>
+                {t('borrowing.export')}
+              </Button>
+            )}
+            {can(Permissions.borrowingCreate) && (
+              <Button size="md" iconLeading={Plus} onPress={() => createModal.open()}>
+                {t('borrowing.create.open')}
+              </Button>
+            )}
+          </>
         }
-      </QueryState>
+      />
+      <Tabs
+        label={t('borrowing.scope.label')}
+        tabs={scopes.map((s) => ({ key: s, label: t(`borrowing.scope.${s}`) }))}
+        value={scope}
+        onChange={setScope}
+        idPrefix="sheets"
+      />
+      <div {...tabPanelProps('sheets', scope)} className="outline-none">
+        <FilterBar
+          search={{
+            value: search,
+            onChange: setSearch,
+            count: query.data?.items.length,
+            label: t('borrowing.searchLabel'),
+            placeholder: t('borrowing.searchPlaceholder'),
+          }}
+          onReset={
+            active
+              ? () => {
+                  setSearch('');
+                  setStatus('');
+                  setSite('');
+                  setOverdue(false);
+                }
+              : undefined
+          }
+        >
+          {scope !== 'approval' && (
+            <FilterSelect
+              label={t('borrowing.fields.status')}
+              value={status}
+              options={SHEET_STATUSES.map((s) => ({ id: s, label: t(`borrowing.statuses.${s}`) }))}
+              onChange={(v) => setStatus(v as SheetStatus | '')}
+            />
+          )}
+          <SiteField allowAll label={t('inventory.fields.site')} value={site} onChange={setSite} />
+          <div className="flex min-h-10 items-center sm:mb-0.5">
+            <CheckboxField
+              label={t('borrowing.filters.overdue')}
+              checked={overdue}
+              onChange={setOverdue}
+            />
+          </div>
+        </FilterBar>
+        <DataTable<Sheet>
+          label={t('borrowing.title')}
+          rows={query.data?.items}
+          getRowId={(s) => s.id}
+          isLoading={query.isPending}
+          error={query.error}
+          onRetry={() => void query.refetch()}
+          empty={<EmptyState compact title={t('borrowing.empty')} />}
+          onRowAction={(s) => sheetPanel.open({ id: s.id })}
+          pagination={pager.props(query.data?.next_cursor)}
+          columns={[
+            {
+              id: 'borrower',
+              header: t('borrowing.fields.borrower'),
+              isRowHeader: true,
+              className: 'min-w-40',
+              cell: (s) => (
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate">{s.borrower.display_name}</span>
+                  <span className="font-normal text-tertiary text-xs sm:hidden">
+                    {t('borrowing.list.items', { count: s.lines.length })}
+                  </span>
+                </div>
+              ),
+            },
+            {
+              id: 'items',
+              header: t('borrowing.list.itemsHeader'),
+              hideBelow: 'sm',
+              cell: (s) => t('borrowing.list.items', { count: s.lines.length }),
+            },
+            {
+              id: 'due',
+              header: t('borrowing.fields.due'),
+              className: 'whitespace-nowrap',
+              cell: (s) => formatDateTime(s.due_at, i18n.language),
+            },
+            {
+              id: 'status',
+              header: t('borrowing.fields.status'),
+              cell: (s) => <SheetStatusBadge sheet={s} />,
+            },
+            {
+              id: 'site',
+              header: t('inventory.fields.site'),
+              hideBelow: 'lg',
+              cell: (s) => s.site_id,
+            },
+          ]}
+        />
+      </div>
+      <SheetSlideout />
+      {can(Permissions.borrowingCreate) && <SheetCreateModal />}
     </section>
   );
 }

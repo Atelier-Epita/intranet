@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Sheet } from '../../api/borrowingTypes';
 import { FileImage, PhotoGallery } from '../../components/PhotoGallery';
+import { Timeline } from '../../components/Timeline';
 import { formatDateTime } from '../../lib/dates';
 
 interface Entry {
@@ -24,7 +25,7 @@ export function SheetTimeline({ sheet }: { sheet: Sheet }) {
       key: 'submitted',
       label: t('borrowing.timeline.submitted', { name: sheet.signature?.signer_name ?? '' }),
       body: sheet.signature && (
-        <div className="signature-thumb">
+        <div className="w-48 max-w-full rounded-lg bg-primary text-primary">
           <FileImage
             fileId={sheet.signature.file_id}
             alt={t('borrowing.timeline.signatureAlt', { name: sheet.signature.signer_name })}
@@ -54,14 +55,15 @@ export function SheetTimeline({ sheet }: { sheet: Sheet }) {
       label: t('borrowing.timeline.returned', {
         items: r.item_ids.map((id) => names.get(id) ?? id).join(', '),
       }),
-      body: (
-        <>
-          {r.condition_note && <p>{r.condition_note}</p>}
-          {r.photo_ids.length > 0 && (
-            <PhotoGallery fileIds={r.photo_ids} alt={t('borrowing.photos.returnAlt')} />
-          )}
-        </>
-      ),
+      body:
+        r.condition_note || r.photo_ids.length > 0 ? (
+          <>
+            {r.condition_note && <p>{r.condition_note}</p>}
+            {r.photo_ids.length > 0 && (
+              <PhotoGallery fileIds={r.photo_ids} alt={t('borrowing.photos.returnAlt')} />
+            )}
+          </>
+        ) : undefined,
     });
   }
   if (sheet.returned_at) {
@@ -81,20 +83,15 @@ export function SheetTimeline({ sheet }: { sheet: Sheet }) {
   entries.sort((a, b) => a.at.localeCompare(b.at));
 
   return (
-    <section className="section" aria-labelledby="sheet-timeline">
-      <h2 id="sheet-timeline">{t('borrowing.timeline.title')}</h2>
-      <ol className="timeline">
-        {entries.map((e) => (
-          <li key={e.key}>
-            <time dateTime={e.at} className="muted">
-              {formatDateTime(e.at, i18n.language)}
-            </time>
-            <br />
-            <strong>{e.label}</strong>
-            {e.body}
-          </li>
-        ))}
-      </ol>
-    </section>
+    <Timeline
+      label={t('borrowing.timeline.title')}
+      entries={entries.map((e) => ({
+        key: e.key,
+        at: e.at,
+        date: formatDateTime(e.at, i18n.language),
+        title: e.label,
+        body: e.body,
+      }))}
+    />
   );
 }

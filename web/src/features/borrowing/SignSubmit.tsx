@@ -1,13 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useId, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sheetArn, submitSheet } from '../../api/borrowing';
 import type { Sheet } from '../../api/borrowingTypes';
 import { uploadFile } from '../../api/files';
 import { ProblemAlert } from '../../app/ProblemAlert';
+import { TextInput } from '../../components/form/fields';
 import { SignaturePad } from '../../components/SignaturePad';
+import { toast } from '../../components/toast';
 import { clearBorrowingContext } from '../../lib/borrowingContext';
 import { serverFieldErrors } from '../../lib/forms';
+import { PanelSection } from './PanelSection';
 import { borrowingKeys } from './queries';
 
 export interface SignSubmitProps {
@@ -20,7 +24,6 @@ export interface SignSubmitProps {
 export function SignSubmit({ sheet, onItemsRequired }: SignSubmitProps) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const id = useId();
   const [signer, setSigner] = useState(sheet.borrower.display_name);
   const [signature, setSignature] = useState<File | null>(null);
   const mutation = useMutation({
@@ -35,6 +38,7 @@ export function SignSubmit({ sheet, onItemsRequired }: SignSubmitProps) {
       clearBorrowingContext();
       client.setQueryData(borrowingKeys.sheet(sheet.id), next);
       void client.invalidateQueries({ queryKey: borrowingKeys.lists() });
+      toast.success(t('borrowing.sign.done'));
     },
     onError: (err) => {
       if (serverFieldErrors(err).item_ids) onItemsRequired?.();
@@ -48,35 +52,34 @@ export function SignSubmit({ sheet, onItemsRequired }: SignSubmitProps) {
   }
 
   return (
-    <form className="section" onSubmit={onSubmit} aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{t('borrowing.sign.title')}</h2>
-      <p>{t('borrowing.sign.lead', { count: sheet.lines.length })}</p>
-      <div className="field">
-        <label htmlFor={`${id}-signer`}>{t('borrowing.sign.signer')}</label>
-        <input
-          id={`${id}-signer`}
-          className="input"
-          required
+    <PanelSection title={t('borrowing.sign.title')}>
+      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+        <p className="text-sm">{t('borrowing.sign.lead', { count: sheet.lines.length })}</p>
+        <TextInput
+          label={t('borrowing.sign.signer')}
+          isRequired
           maxLength={128}
           autoComplete="off"
           value={signer}
-          onChange={(e) => setSigner(e.target.value)}
+          onChange={setSigner}
         />
-      </div>
-      <SignaturePad signerName={signer} onChange={setSignature} />
-      {itemsError && (
-        <p className="field-error" role="alert">
-          {t('borrowing.draft.itemsRequired')}
-        </p>
-      )}
-      {mutation.isError && !itemsError && <ProblemAlert error={mutation.error} />}
-      <button
-        type="submit"
-        className="button button-primary"
-        disabled={!signature || !signer.trim() || mutation.isPending}
-      >
-        {t('borrowing.sign.submit')}
-      </button>
-    </form>
+        <SignaturePad signerName={signer} onChange={setSignature} />
+        {itemsError && (
+          <p className="text-error-primary text-sm" role="alert">
+            {t('borrowing.draft.itemsRequired')}
+          </p>
+        )}
+        {mutation.isError && !itemsError && <ProblemAlert error={mutation.error} />}
+        <Button
+          type="submit"
+          size="lg"
+          className="max-sm:w-full sm:self-start"
+          isDisabled={!signature || !signer.trim()}
+          isLoading={mutation.isPending}
+        >
+          {t('borrowing.sign.submit')}
+        </Button>
+      </form>
+    </PanelSection>
   );
 }

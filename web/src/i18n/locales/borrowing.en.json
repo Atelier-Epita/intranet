@@ -1,6 +1,5 @@
 {
   "title": "Borrowings",
-  "backToList": "← Back to borrowings",
   "empty": "No sheet matches these criteria.",
   "export": "Export (CSV)",
   "overdue": "Overdue",
@@ -39,7 +38,7 @@
   "list": {
     "items_one": "{{count}} item",
     "items_other": "{{count}} items",
-    "due": "due {{date}}"
+    "itemsHeader": "Items"
   },
   "create": {
     "open": "New borrowing",
@@ -61,8 +60,9 @@
     "submit": "Create the sheet",
     "abandon": "Abandon this borrowing",
     "site": "Site",
-    "chooseSite": "Choose a site",
-    "noItemsHint": "No items yet: choose the site, then add the items on the sheet (scan or photo)."
+    "noItemsHint": "No items yet: choose the site, then add the items on the sheet (scan or photo).",
+    "changeBorrower": "Change",
+    "stepOf": "Step {{n}} of {{total}}"
   },
   "borrower": {
     "who": "Who borrows?",
@@ -73,7 +73,6 @@
     },
     "chooseMe": "Borrow in my name ({{name}})",
     "searchMember": "Search a member",
-    "choose": "Choose",
     "searchPerson": "Search an external person",
     "searchPersonPlaceholder": "Name (3 letters minimum)…"
   },
@@ -117,7 +116,8 @@
       "phone": "Phone"
     },
     "contactHint": "Optional, for return reminders.",
-    "register": "Register the person"
+    "register": "Register the person",
+    "created": "{{name}} registered."
   },
   "items": {
     "search": "Search an available item",
@@ -158,14 +158,16 @@
     "lead_one": "The borrower signs for {{count}} item; the sheet then goes to approval.",
     "lead_other": "The borrower signs for {{count}} items; the sheet then goes to approval.",
     "signer": "Signer name",
-    "submit": "Sign and send for approval"
+    "submit": "Sign and send for approval",
+    "done": "Sheet signed and sent for approval."
   },
   "approval": {
     "title": "Approval",
     "lead": "Check the items and photos before approving the checkout.",
     "approve": "Approve the checkout",
     "approveSelf": "Approve my own sheet",
-    "waiting": "Waiting for a member allowed to approve."
+    "waiting": "Waiting for a member allowed to approve.",
+    "done": "Checkout approved."
   },
   "return": {
     "title": "Return of items",
@@ -177,13 +179,15 @@
     "unknownCode": "Unknown code {{code}}.",
     "note": "Condition of the items (optional)",
     "submit_one": "Record the return of {{count}} item",
-    "submit_other": "Record the return of {{count}} items"
+    "submit_other": "Record the return of {{count}} items",
+    "done": "Return recorded."
   },
   "sheet": {
     "title": "Borrowing of {{name}}",
     "lines_one": "{{count}} item",
     "lines_other": "{{count}} items",
-    "returnedAt": "Returned on {{date}}"
+    "returnedAt": "Returned on {{date}}",
+    "loading": "Borrowing sheet"
   },
   "timeline": {
     "title": "History",
@@ -199,7 +203,6 @@
   },
   "persons": {
     "title": "External persons",
-    "back": "← Back to persons",
     "empty": "No person.",
     "statuses": {
       "active": "Active",
@@ -217,14 +220,16 @@
     "noPhoto": "No photo",
     "archiveAt": "Photo and contact deletion",
     "shredAt": "Identity erasure",
-    "sheets": "Sheets"
+    "sheets": "Sheets",
+    "created": "Created on",
+    "name": "Name"
   },
   "identity": {
     "title": "Identity",
     "notice": "Sensitive data: displaying it requires a passkey validation and every access is logged.",
     "showPhoto": "Show the document photo",
-    "edit": "Fix the contact or the photo",
     "replacePhoto": "Replace the document photo",
-    "photoReplaced": "Photo replaced."
+    "photoReplaced": "Photo replaced.",
+    "editContact": "Fix the contact details"
   }
 }

@@ -1,6 +1,5 @@
 {
   "title": "Emprunts",
-  "backToList": "← Retour aux emprunts",
   "empty": "Aucune fiche ne correspond à ces critères.",
   "export": "Exporter (CSV)",
   "overdue": "En retard",
@@ -39,7 +38,7 @@
   "list": {
     "items_one": "{{count}} objet",
     "items_other": "{{count}} objets",
-    "due": "retour le {{date}}"
+    "itemsHeader": "Objets"
   },
   "create": {
     "open": "Nouvel emprunt",
@@ -61,8 +60,9 @@
     "submit": "Créer la fiche",
     "abandon": "Abandonner cet emprunt",
     "site": "Site",
-    "chooseSite": "Choisir un site",
-    "noItemsHint": "Sans objet pour l'instant : choisissez le site, puis ajoutez les objets sur la fiche (scan ou photo)."
+    "noItemsHint": "Sans objet pour l'instant : choisissez le site, puis ajoutez les objets sur la fiche (scan ou photo).",
+    "changeBorrower": "Changer",
+    "stepOf": "Étape {{n}} sur {{total}}"
   },
   "borrower": {
     "who": "Qui emprunte ?",
@@ -73,7 +73,6 @@
     },
     "chooseMe": "Emprunter en mon nom ({{name}})",
     "searchMember": "Rechercher un membre",
-    "choose": "Choisir",
     "searchPerson": "Rechercher une personne externe",
     "searchPersonPlaceholder": "Nom (3 lettres minimum)…"
   },
@@ -117,7 +116,8 @@
       "phone": "Téléphone"
     },
     "contactHint": "Facultatif, pour les rappels de retour.",
-    "register": "Enregistrer la personne"
+    "register": "Enregistrer la personne",
+    "created": "{{name}} enregistrée."
   },
   "items": {
     "search": "Rechercher un objet disponible",
@@ -158,14 +158,16 @@
     "lead_one": "L'emprunteur signe pour {{count}} objet ; la fiche part ensuite en validation.",
     "lead_other": "L'emprunteur signe pour {{count}} objets ; la fiche part ensuite en validation.",
     "signer": "Nom du signataire",
-    "submit": "Signer et envoyer en validation"
+    "submit": "Signer et envoyer en validation",
+    "done": "Fiche signée et envoyée en validation."
   },
   "approval": {
     "title": "Validation",
     "lead": "Vérifiez les objets et les photos avant de valider la sortie.",
     "approve": "Valider la sortie",
     "approveSelf": "Valider ma propre fiche",
-    "waiting": "En attente d'un membre habilité à valider."
+    "waiting": "En attente d'un membre habilité à valider.",
+    "done": "Sortie validée."
   },
   "return": {
     "title": "Retour des objets",
@@ -177,13 +179,15 @@
     "unknownCode": "Code {{code}} inconnu.",
     "note": "État des objets (facultatif)",
     "submit_one": "Enregistrer le retour de {{count}} objet",
-    "submit_other": "Enregistrer le retour de {{count}} objets"
+    "submit_other": "Enregistrer le retour de {{count}} objets",
+    "done": "Retour enregistré."
   },
   "sheet": {
     "title": "Emprunt de {{name}}",
     "lines_one": "{{count}} objet",
     "lines_other": "{{count}} objets",
-    "returnedAt": "Rendu le {{date}}"
+    "returnedAt": "Rendu le {{date}}",
+    "loading": "Fiche d'emprunt"
   },
   "timeline": {
     "title": "Historique",
@@ -199,7 +203,6 @@
   },
   "persons": {
     "title": "Personnes externes",
-    "back": "← Retour aux personnes",
     "empty": "Aucune personne.",
     "statuses": {
       "active": "Active",
@@ -217,14 +220,16 @@
     "noPhoto": "Aucune photo",
     "archiveAt": "Suppression de la photo et du contact",
     "shredAt": "Effacement de l'identité",
-    "sheets": "Fiches"
+    "sheets": "Fiches",
+    "created": "Créée le",
+    "name": "Nom"
   },
   "identity": {
     "title": "Identité",
     "notice": "Donnée sensible : l'affichage demande une validation par clé d'accès et chaque consultation est journalisée.",
     "showPhoto": "Afficher la photo de la pièce",
-    "edit": "Corriger le contact ou la photo",
     "replacePhoto": "Remplacer la photo de la pièce",
-    "photoReplaced": "Photo remplacée."
+    "photoReplaced": "Photo remplacée.",
+    "editContact": "Corriger le contact"
   }
 }

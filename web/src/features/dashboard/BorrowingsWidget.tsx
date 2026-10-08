@@ -37,8 +37,8 @@ export function BorrowingsWidget() {
                 key={sheet.id}
                 title={
                   <Link
-                    to="/app/borrowing/$sheetId"
-                    params={{ sheetId: sheet.id }}
+                    to="/app/borrowing"
+                    search={{ panel: 'sheet', id: sheet.id }}
                     className={rowLink}
                   >
                     {sheet.purpose ||

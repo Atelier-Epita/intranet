@@ -1,21 +1,32 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useId, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { ArrowLeft, UserPlus01 } from '@untitledui/icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listPersons } from '../../api/borrowing';
-import { PERSON_STATUSES, type PersonStatus } from '../../api/borrowingTypes';
-import { QueryState } from '../../app/QueryState';
-import { NarrowSearch } from '../../components/NarrowSearch';
-import { Pagination } from '../../components/Pagination';
+import { PERSON_STATUSES, type Person, type PersonStatus } from '../../api/borrowingTypes';
+import { DataTable } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { FilterBar } from '../../components/FilterBar';
+import { RouteModal } from '../../components/overlay/RouteModal';
+import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
+import { PageHeader } from '../../components/PageHeader';
+import { StatusBadge } from '../../components/StatusBadge';
+import { toast } from '../../components/toast';
 import { useCursorPagination } from '../../lib/useCursorPagination';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { FilterSelect } from '../common/FilterSelect';
 import { ExternalPersonForm } from './ExternalPersonForm';
-import { borrowingKeys } from './queries';
+import { PersonSlideout } from './PersonSlideout';
+import { BorrowingOverlays, borrowingKeys } from './queries';
 
 /** External borrowers (display names only; identity behind the audited endpoints). */
 export function PersonsPage() {
   const { t } = useTranslation();
-  const id = useId();
+  const client = useQueryClient();
+  const panel = useRouteOverlay(BorrowingOverlays.person, { param: 'panel' });
+  const createModal = useRouteOverlay(BorrowingOverlays.personCreate);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<PersonStatus | ''>('active');
   const debounced = useDebouncedValue(search.trim(), 300);
@@ -28,61 +39,98 @@ export function PersonsPage() {
   });
 
   return (
-    <section aria-labelledby="persons-title">
-      <div className="page-header">
-        <h1 id="persons-title">{t('borrowing.persons.title')}</h1>
-        <Link to="/app/borrowing">{t('borrowing.backToList')}</Link>
-      </div>
-      <div className="toolbar">
-        <NarrowSearch
-          value={search}
-          onChange={setSearch}
-          label={t('borrowing.borrower.searchPerson')}
-          placeholder={t('borrowing.borrower.searchPersonPlaceholder')}
-          count={query.data?.items.length}
-        />
-        <div className="field">
-          <label htmlFor={`${id}-status`}>{t('borrowing.fields.status')}</label>
-          <select
-            id={`${id}-status`}
-            className="input"
-            value={status}
-            onChange={(e) => setStatus(e.target.value as PersonStatus)}
-          >
-            <option value="">{t('inventory.filters.all')}</option>
-            {PERSON_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {t(`borrowing.persons.statuses.${s}`)}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      <QueryState query={query}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <p className="muted">{t('borrowing.persons.empty')}</p>
-          ) : (
-            <>
-              <ul className="list-plain">
-                {page.items.map((p) => (
-                  <li key={p.id}>
-                    <Link to="/app/borrowing/people/$personId" params={{ personId: p.id }}>
-                      {p.display_name}
-                    </Link>
-                    <span className="badge">{t(`borrowing.persons.statuses.${p.status}`)}</span>
-                  </li>
-                ))}
-              </ul>
-              <Pagination {...pager.props(page.next_cursor)} />
-            </>
-          )
+    <section aria-labelledby="persons-title" data-ui>
+      <PageHeader
+        titleId="persons-title"
+        title={t('borrowing.persons.title')}
+        eyebrow={
+          <Link to="/app/borrowing" className="inline-flex items-center gap-1 hover:underline">
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            {t('borrowing.title')}
+          </Link>
         }
-      </QueryState>
-      <details className="filters-more section">
-        <summary>{t('borrowing.person.new')}</summary>
-        <ExternalPersonForm onCreated={() => query.refetch()} />
-      </details>
+        actions={
+          <Button size="md" iconLeading={UserPlus01} onPress={() => createModal.open()}>
+            {t('borrowing.person.new')}
+          </Button>
+        }
+      />
+      <FilterBar
+        search={{
+          value: search,
+          onChange: setSearch,
+          count: query.data?.items.length,
+          label: t('borrowing.borrower.searchPerson'),
+          placeholder: t('borrowing.borrower.searchPersonPlaceholder'),
+        }}
+      >
+        <FilterSelect
+          label={t('borrowing.fields.status')}
+          value={status}
+          options={PERSON_STATUSES.map((s) => ({
+            id: s,
+            label: t(`borrowing.persons.statuses.${s}`),
+          }))}
+          onChange={(v) => setStatus(v as PersonStatus | '')}
+        />
+      </FilterBar>
+      <DataTable<Person>
+        label={t('borrowing.persons.title')}
+        rows={query.data?.items}
+        getRowId={(p) => p.id}
+        isLoading={query.isPending}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        empty={<EmptyState compact title={t('borrowing.persons.empty')} />}
+        onRowAction={(p) => panel.open({ id: p.id })}
+        pagination={pager.props(query.data?.next_cursor)}
+        columns={[
+          {
+            id: 'name',
+            header: t('borrowing.persons.name'),
+            isRowHeader: true,
+            cell: (p) => p.display_name,
+          },
+          {
+            id: 'status',
+            header: t('borrowing.fields.status'),
+            cell: (p) => (
+              <StatusBadge tone={p.status === 'active' ? 'success' : 'gray'}>
+                {t(`borrowing.persons.statuses.${p.status}`)}
+              </StatusBadge>
+            ),
+          },
+          {
+            id: 'document',
+            header: t('borrowing.person.documentType'),
+            hideBelow: 'md',
+            cell: (p) => t(`borrowing.person.documents.${p.document_type}`),
+          },
+          {
+            id: 'sites',
+            header: t('inventory.fields.site'),
+            hideBelow: 'lg',
+            cell: (p) => p.site_ids.join(', '),
+          },
+        ]}
+      />
+      <PersonSlideout />
+      <RouteModal
+        name={BorrowingOverlays.personCreate}
+        title={t('borrowing.person.new')}
+        size="lg"
+        isDismissable={false}
+      >
+        {({ close }) => (
+          <ExternalPersonForm
+            onCreated={(p) => {
+              void client.invalidateQueries({ queryKey: borrowingKeys.persons() });
+              toast.success(t('borrowing.person.created', { name: p.display_name }));
+              close();
+            }}
+          />
+        )}
+      </RouteModal>
     </section>
   );
 }
