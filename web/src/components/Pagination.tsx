@@ -1,5 +1,7 @@
+import { Button } from '@ui/base/buttons/button';
+import { cx } from '@ui/utils/cx';
+import { ArrowLeft, ArrowRight } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
-import styles from './Pagination.module.css';
 
 export interface PaginationProps {
   hasPrevious: boolean;
@@ -8,25 +10,49 @@ export interface PaginationProps {
   onNext: () => void;
   /** Optional current page number shown between the buttons. */
   page?: number;
+  className?: string;
 }
 
-/** Cursor-based pagination (previous / next only, cursors are opaque). */
-export function Pagination({ hasPrevious, hasNext, onPrevious, onNext, page }: PaginationProps) {
+/** Cursor-based pagination (previous / next only, cursors are opaque). Untitled UI buttons. */
+export function Pagination({
+  hasPrevious,
+  hasNext,
+  onPrevious,
+  onNext,
+  page,
+  className,
+}: PaginationProps) {
   const { t } = useTranslation();
   if (!hasPrevious && !hasNext) return null;
   return (
-    <nav className={styles.pagination} aria-label={t('pagination.label')}>
-      <button type="button" className="button" disabled={!hasPrevious} onClick={onPrevious}>
-        <span aria-hidden="true">←</span> {t('pagination.previous')}
-      </button>
+    <nav
+      className={cx('flex items-center justify-between gap-3 py-3', className)}
+      aria-label={t('pagination.label')}
+      data-ui
+    >
+      <Button
+        color="secondary"
+        size="sm"
+        iconLeading={ArrowLeft}
+        isDisabled={!hasPrevious}
+        onPress={onPrevious}
+      >
+        <span className="max-sm:sr-only">{t('pagination.previous')}</span>
+      </Button>
       {page !== undefined && (
-        <span className={styles.page} aria-current="page">
+        <span className="font-semibold text-secondary text-sm" aria-current="page">
           {page}
         </span>
       )}
-      <button type="button" className="button" disabled={!hasNext} onClick={onNext}>
-        {t('pagination.next')} <span aria-hidden="true">→</span>
-      </button>
+      <Button
+        color="secondary"
+        size="sm"
+        iconTrailing={ArrowRight}
+        isDisabled={!hasNext}
+        onPress={onNext}
+      >
+        <span className="max-sm:sr-only">{t('pagination.next')}</span>
+      </Button>
     </nav>
   );
 }

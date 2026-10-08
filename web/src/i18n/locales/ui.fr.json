@@ -20,7 +20,8 @@
     "saving": "Enregistrement…",
     "cancel": "Annuler",
     "optional": "facultatif",
-    "fixErrors": "Corrigez les champs signalés puis réessayez."
+    "fixErrors": "Corrigez les champs signalés puis réessayez.",
+    "choose": "Choisir…"
   },
   "table": {
     "loading": "Chargement…",
@@ -49,15 +50,16 @@
     "clear": "Effacer"
   },
   "upload": {
-    "drop": "Glissez-déposez un fichier ici",
-    "browse": "ou cliquez pour parcourir",
+    "drop": "ou glissez-déposez un fichier ici",
+    "browse": "Choisir un fichier",
     "selected": "Fichier sélectionné : {{name}}",
     "remove": "Retirer le fichier"
   },
   "date": {
     "apply": "Appliquer",
     "cancel": "Annuler",
-    "today": "Aujourd'hui"
+    "today": "Aujourd'hui",
+    "open": "Ouvrir le calendrier"
   },
   "status": {
     "error": "Le chargement a échoué.",

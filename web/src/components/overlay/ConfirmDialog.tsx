@@ -20,6 +20,8 @@ interface ConfirmDialogProps extends ConfirmOptions {
   onCancel: () => void;
   /** May be async: the button shows a spinner until it settles. */
   onConfirm: () => unknown;
+  /** Error message shown in the dialog (e.g. after a failed attempt). */
+  error?: string;
 }
 
 /** Confirmation dialog (cancel / confirm), optionally guarded by a typed confirmation text. */
@@ -32,6 +34,7 @@ export function ConfirmDialog({
   confirmLabel,
   destructive,
   typeToConfirm,
+  error,
 }: ConfirmDialogProps) {
   const { t } = useTranslation();
   const [typed, setTyped] = useState('');
@@ -77,6 +80,11 @@ export function ConfirmDialog({
         </>
       }
     >
+      {error && (
+        <p role="alert" className="mb-3 text-error-primary text-sm">
+          {error}
+        </p>
+      )}
       {typeToConfirm !== undefined && (
         <Input
           label={t('confirm.typeToConfirm', { text: typeToConfirm })}

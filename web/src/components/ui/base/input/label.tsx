@@ -39,7 +39,9 @@ export const Label = ({
     >
       {props.children}
 
+      {/* Atelier: decorative, the field already exposes aria-required. */}
       <span
+        aria-hidden="true"
         className={cx(
           'hidden text-brand-tertiary',
           isRequired && 'block',

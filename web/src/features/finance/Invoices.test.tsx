@@ -113,7 +113,8 @@ describe('InvoiceDetailPage', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmer : Émettre la facture' }));
     expect(await screen.findByRole('link', { name: /clé d'accès/ })).toBeInTheDocument();
     stepUp = false;
-    await user.click(screen.getByRole('button', { name: 'Confirmer : Émettre la facture' }));
+    await user.click(screen.getByRole('button', { name: 'Émettre la facture' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirmer : Émettre la facture' }));
     expect(
       await screen.findByRole('heading', { name: 'Facture F-PARIS-2026-0001' }),
     ).toBeInTheDocument();

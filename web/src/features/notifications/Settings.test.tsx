@@ -120,12 +120,12 @@ describe('NotificationSettings', () => {
     expect(api.find('GET /v1/notifications/deliveries')[0]?.query.get('webhook')).toBe('w1');
 
     await user.click(within(first).getByRole('button', { name: 'Nouveau secret' }));
-    await user.click(within(first).getByRole('button', { name: /Confirmer.*Nouveau secret/ }));
+    await user.click(screen.getByRole('button', { name: /Confirmer.*Nouveau secret/ }));
     expect(await screen.findByText('Secret de signature de « Mon service » :')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: "J'ai copié le secret" }));
 
     await user.click(within(first).getByRole('button', { name: 'Supprimer' }));
-    await user.click(within(first).getByRole('button', { name: /Confirmer.*Supprimer/ }));
+    await user.click(screen.getByRole('button', { name: /Confirmer.*Supprimer/ }));
     await waitFor(() => expect(api.find('DELETE /v1/notifications/webhooks/w1')).toHaveLength(1));
 
     await user.click(screen.getByRole('button', { name: 'Nouveau webhook' }));

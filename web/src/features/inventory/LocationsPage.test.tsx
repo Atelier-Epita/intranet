@@ -160,7 +160,7 @@ describe('LocationsPage', () => {
     await userEvent.click(
       within(section).getAllByRole('button', { name: 'Supprimer' })[1] as HTMLElement,
     );
-    await userEvent.click(within(section).getByRole('button', { name: /Confirmer/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Confirmer/ }));
     await waitFor(() => expect(api.find(`DELETE ${B}/location-types/ty2`)).toHaveLength(1));
     const add = within(section).getByRole('form', { name: 'Ajouter le type' });
     await userEvent.type(within(add).getByLabelText('Clé'), 'Bac');

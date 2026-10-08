@@ -221,7 +221,8 @@ const DropdownDotsButton = (props: AriaButtonProps & RefAttributes<HTMLButtonEle
   return (
     <AriaButton
       {...props}
-      aria-label="Open menu"
+      // Atelier: let callers provide a translated label.
+      aria-label={props['aria-label'] ?? 'Open menu'}
       className={(state) =>
         cx(
           'cursor-pointer rounded-md text-fg-quaternary outline-focus-ring transition duration-100 ease-linear',

@@ -20,7 +20,8 @@
     "saving": "Saving…",
     "cancel": "Cancel",
     "optional": "optional",
-    "fixErrors": "Fix the highlighted fields and try again."
+    "fixErrors": "Fix the highlighted fields and try again.",
+    "choose": "Choose…"
   },
   "table": {
     "loading": "Loading…",
@@ -48,15 +49,16 @@
     "clear": "Clear"
   },
   "upload": {
-    "drop": "Drag and drop a file here",
-    "browse": "or click to browse",
+    "drop": "or drag and drop a file here",
+    "browse": "Choose a file",
     "selected": "Selected file: {{name}}",
     "remove": "Remove file"
   },
   "date": {
     "apply": "Apply",
     "cancel": "Cancel",
-    "today": "Today"
+    "today": "Today",
+    "open": "Open the calendar"
   },
   "status": {
     "error": "Loading failed.",

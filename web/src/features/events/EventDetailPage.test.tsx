@@ -132,8 +132,9 @@ describe('EventDetailPage', () => {
     expect(await screen.findByText(/dernière version vient d'être rechargée/)).toBeInTheDocument();
     await waitFor(() => expect(api.find(`GET ${E}`).length).toBeGreaterThan(1));
     expect(routerMock.navigate).not.toHaveBeenCalled();
-    // The confirmation stays open; the retry sends the reloaded version.
-    await userEvent.click(screen.getByRole('button', { name: /Confirmer/ }));
+    // The retry sends the reloaded version.
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer cette occurrence' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Confirmer/ }));
     await waitFor(() => expect(api.find(`PATCH ${E}`)).toHaveLength(2));
     expect(api.find(`PATCH ${E}`)[1]?.body).toMatchObject({ version: 3 });
   });
