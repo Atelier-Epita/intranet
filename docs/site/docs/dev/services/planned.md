@@ -1,13 +1,13 @@
 ---
 title: Planned services
 sidebar_label: Planned services
-description: Services described in the specs but not started yet - search, devices.
+description: Services described in the specs but not started yet - devices.
 ---
 
 # Planned services
 
 :::info Not started
-None of these services has code yet ([projects](./projects.md), [finance](./finance.md) and [bank-sync](./bank-sync.md) are implemented). This page summarises what the specs (`docs/specs/architecture.md`,
+None of these services has code yet ([projects](./projects.md), [finance](./finance.md), [bank-sync](./bank-sync.md) and [search](./search.md) are implemented). This page summarises what the specs (`docs/specs/architecture.md`,
 `features.md`, `security.md`, `project.md`) and the permission catalogue (`pkg/catalog`) already say about them.
 Phases follow the delivery order of `project.md`. Topics follow the `<service>.<aggregate>.v1` convention
 ([Kafka](../architecture/kafka.md)); exact topic names are not defined yet unless quoted below.
@@ -16,16 +16,7 @@ Phases follow the delivery order of `project.md`. Topics follow the `<service>.<
 | Service | Phase | Summary |
 |---|---|---|
 | [devices](#devices) | 6 | Device registry, label printing, Moonraker, Cricut / embroidery libraries |
-| [search](#search) | 7 | OpenSearch indexing from Kafka, permission-filtered fuzzy search |
 
-
-## search
-
-- **Role**: main search bar with fuzzy search across every resource the user may access (results menu), fed by
-  indexing Kafka events into OpenSearch; results filtered by permissions through authz. Narrowed search bars only filter
-  the list below them (inventory already does it with its `search_terms` index).
-- **Planned dependencies**: OpenSearch (already available locally with the `search` compose profile, see
-  [quick start](../quick-start.md)), Kafka (every domain topic), authz.
 
 ## devices
 

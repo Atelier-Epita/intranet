@@ -33,8 +33,7 @@ activé en production.
   avez la permission de le consulter ; **Administration** apparaît si vous avez accès à au moins une de ses
   sections. Sur téléphone, le menu s'ouvre avec le bouton ☰.
 - **Barre de recherche** (en haut, « Rechercher (projets, objets, membres…) ») : recherche à partir de
-  2 caractères dans tout ce que vous avez le droit de voir. Le moteur de recherche n'est pas encore en
-  service : la barre affiche « La recherche est indisponible pour le moment. »
+  2 caractères dans tout ce que vous avez le droit de voir (voir [Rechercher](./recherche.md)).
 - **Cloche** : centre de notifications. Il affiche pour l'instant « Aucune notification » (bientôt).
 - **Menu utilisateur** (votre nom, en haut à droite) : **Mon profil**, langue, thème, mode administrateur,
   déconnexion.
