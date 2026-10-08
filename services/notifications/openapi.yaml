@@ -1,0 +1,433 @@
+openapi: 3.1.0
+info:
+  title: Notifications API
+  version: 1.0.0
+  description: |
+    In-app notification centre, preferences, personal and organisation webhooks (Discord and signed
+    generic webhooks), broadcasts and the delivery log. No browser push.
+
+    Notifications are created from platform events (Kafka), monitoring alerts and broadcasts. Each
+    notification type has default channels (`in_app`, `email`, `discord`, `webhook`) that users override
+    in their preferences; opt-in types have none. Deliveries are idempotent per (source event, recipient,
+    channel), retried with exponential backoff and marked `failed` after `DELIVERY_MAX_ATTEMPTS`
+    (event `notifications.delivery.failed`).
+
+    Texts are rendered in French or English: `?locale=`, then `Accept-Language`, then French.
+
+    Generic webhooks receive a CloudEvent (`application/cloudevents+json`, type
+    `atl.notification.<type>`, `id` = delivery ID) signed with `X-Atl-Signature: sha256=<hex HMAC-SHA256 of
+    the raw body with the webhook secret>`, plus `X-Atl-Delivery`. Webhook URLs and secrets are encrypted
+    (keyring, subject = webhook ID); the secret is only returned at creation and rotation. Destinations
+    resolving to private, loopback or link-local addresses are refused and redirects are not followed.
+
+    Authorization: users manage their own notifications, preferences and personal webhooks (user
+    principals or user API keys). Organisation webhooks need `notifications.webhook.manage` on
+    `atl:notifications:*:webhook/<id|*>`; broadcasts need `notifications.broadcast.send` on
+    `atl:notifications:*:broadcast/*`. Writes are audited.
+servers:
+  - url: https://api.atelier-maker.fr
+security:
+  - session: []
+  - apiKey: []
+tags:
+  - name: inbox
+  - name: preferences
+  - name: webhooks
+  - name: broadcasts
+  - name: internal
+paths:
+  /v1/notifications:
+    get:
+      tags: [inbox]
+      operationId: listNotifications
+      summary: Notifications of the caller, newest first
+      parameters:
+        - {name: unread, in: query, schema: {type: boolean}}
+        - $ref: '#/components/parameters/locale'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: Page of notifications
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Notification'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/notifications/unread-count:
+    get:
+      tags: [inbox]
+      operationId: countUnreadNotifications
+      summary: Number of unread notifications (poll with backoff or on focus)
+      responses:
+        '200':
+          description: Count
+          content:
+            application/json:
+              schema: {type: object, required: [count], properties: {count: {type: integer}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/notifications/{id}/read:
+    post:
+      tags: [inbox]
+      operationId: readNotification
+      summary: Mark a notification as read (idempotent)
+      parameters: [$ref: '#/components/parameters/id']
+      responses:
+        '204': {description: Read}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/notifications/read-all:
+    post:
+      tags: [inbox]
+      operationId: readAllNotifications
+      summary: Mark every notification of the caller as read
+      responses:
+        '200':
+          description: Number of notifications marked
+          content:
+            application/json:
+              schema: {type: object, required: [updated], properties: {updated: {type: integer}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/notifications/preferences:
+    get:
+      tags: [preferences]
+      operationId: getNotificationPreferences
+      summary: Effective channels of every notification type for the caller
+      responses:
+        '200': {$ref: '#/components/responses/Preferences'}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [preferences]
+      operationId: updateNotificationPreferences
+      summary: Replace the channels of some types (null resets a type to its defaults)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [types]
+              properties:
+                types:
+                  type: object
+                  additionalProperties:
+                    oneOf: [{type: array, items: {$ref: '#/components/schemas/Channel'}}, {type: 'null'}]
+      responses:
+        '200': {$ref: '#/components/responses/Preferences'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/notifications/webhooks:
+    get:
+      tags: [webhooks]
+      operationId: listNotificationWebhooks
+      summary: Webhooks of the caller, or of the organisation (scope=organization)
+      x-permission: notifications.webhook.manage for scope=organization
+      parameters:
+        - {name: scope, in: query, schema: {type: string, enum: [user, organization], default: user}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: Page of webhooks
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Webhook'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [webhooks]
+      operationId: createNotificationWebhook
+      summary: Create a webhook (the response holds the signing secret, shown once)
+      x-permission: notifications.webhook.manage for organisation webhooks
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/WebhookInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Webhook'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/notifications/webhooks/{id}:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [webhooks]
+      operationId: getNotificationWebhook
+      summary: A webhook (other users' webhooks answer 404)
+      responses:
+        '200': {$ref: '#/components/responses/Webhook'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [webhooks]
+      operationId: updateNotificationWebhook
+      summary: Update a webhook; rotate_secret returns the new secret
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/WebhookPatch'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Webhook'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [webhooks]
+      operationId: deleteNotificationWebhook
+      summary: Delete a webhook and its pending deliveries (its key is shredded)
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/notifications/webhooks/{id}/test:
+    post:
+      tags: [webhooks]
+      operationId: testNotificationWebhook
+      summary: Send a test notification synchronously (logged in the delivery log)
+      parameters: [$ref: '#/components/parameters/id']
+      responses:
+        '200':
+          description: Outcome
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  delivery_id: {type: string}
+                  status: {type: string, enum: [sent, failed]}
+                  error: {type: string, description: Short error class (http_404, network_error, forbidden_address…)}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/notifications/deliveries:
+    get:
+      tags: [webhooks]
+      operationId: listNotificationDeliveries
+      summary: Delivery log (e-mail and webhooks) of the caller, or of one manageable webhook, newest first
+      parameters:
+        - {name: webhook, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string, enum: [pending, sent, failed]}}
+        - $ref: '#/components/parameters/locale'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: Page of deliveries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Delivery'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/notifications/broadcasts:
+    get:
+      tags: [broadcasts]
+      operationId: listBroadcasts
+      summary: Sent broadcasts, newest first
+      x-permission: notifications.broadcast.send
+      parameters: [$ref: '#/components/parameters/limit', $ref: '#/components/parameters/cursor']
+      responses:
+        '200':
+          description: Page of broadcasts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Broadcast'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [broadcasts]
+      operationId: sendBroadcast
+      summary: Send a message to every active member (dispatched asynchronously)
+      x-permission: notifications.broadcast.send
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, body]
+              properties:
+                title: {type: string, maxLength: 200}
+                body: {type: string, maxLength: 4000}
+                link: {type: string, description: Intranet path starting with /}
+      responses:
+        '202':
+          description: Accepted
+          content: {application/json: {schema: {$ref: '#/components/schemas/Broadcast'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /internal/v1/alerts:
+    post:
+      tags: [internal]
+      operationId: receiveAlerts
+      summary: Alertmanager webhook receiver (never routed by the gateway)
+      description: |
+        Each alert notifies the holders of notifications.broadcast.send and the ALERT_EMAIL list.
+        When ALERT_WEBHOOK_TOKEN is set, `Authorization: Bearer <token>` is required.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version: {type: string}
+                status: {type: string}
+                alerts:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      status: {type: string, enum: [firing, resolved]}
+                      labels: {type: object, additionalProperties: {type: string}}
+                      annotations: {type: object, additionalProperties: {type: string}}
+                      startsAt: {type: string, format: date-time}
+                      endsAt: {type: string, format: date-time}
+                      fingerprint: {type: string}
+      responses:
+        '200':
+          description: Processed alerts
+          content:
+            application/json:
+              schema: {type: object, properties: {processed: {type: integer}}}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+    apiKey: {type: http, scheme: bearer}
+  parameters:
+    id: {name: id, in: path, required: true, schema: {type: string}, description: ULID}
+    limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
+    cursor: {name: cursor, in: query, schema: {type: string}}
+    locale: {name: locale, in: query, schema: {type: string, enum: [fr, en]}}
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Preferences:
+      description: Preferences
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Preferences'}
+    Webhook:
+      description: The webhook
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Webhook'}
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    Channel:
+      type: string
+      enum: [in_app, email, discord, webhook]
+    Notification:
+      type: object
+      required: [id, type, title, body, params, created_at]
+      properties:
+        id: {type: string}
+        type: {type: string, example: borrowing.overdue}
+        title: {type: string}
+        body: {type: string}
+        params: {type: object, additionalProperties: {type: string}}
+        link: {type: string, description: Intranet path}
+        site_id: {type: string}
+        created_at: {type: string, format: date-time}
+        read_at: {type: string, format: date-time}
+    Preferences:
+      type: object
+      required: [types]
+      properties:
+        types:
+          type: array
+          items:
+            type: object
+            required: [type, category, channels, default_channels]
+            properties:
+              type: {type: string}
+              category: {type: string}
+              opt_in: {type: boolean}
+              organization: {type: boolean, description: May be delivered to organisation webhooks}
+              default_channels: {type: array, items: {$ref: '#/components/schemas/Channel'}}
+              channels: {type: array, items: {$ref: '#/components/schemas/Channel'}}
+              customised: {type: boolean}
+    WebhookInput:
+      type: object
+      required: [kind, name, url]
+      properties:
+        scope: {type: string, enum: [user, organization], default: user}
+        kind: {type: string, enum: [discord, webhook]}
+        name: {type: string, maxLength: 100}
+        url: {type: string, description: 'HTTPS URL (Discord: https://discord.com/api/webhooks/…)'}
+        types: {type: array, items: {type: string}, description: Organisation webhooks only; empty means every organisation type}
+        locale: {type: string, enum: [fr, en], default: fr}
+    WebhookPatch:
+      type: object
+      properties:
+        name: {type: string}
+        url: {type: string}
+        active: {type: boolean}
+        types: {type: array, items: {type: string}}
+        locale: {type: string, enum: [fr, en]}
+        rotate_secret: {type: boolean}
+    Webhook:
+      type: object
+      required: [id, scope, kind, name, url_hint, active, version]
+      properties:
+        id: {type: string}
+        scope: {type: string, enum: [user, organization]}
+        owner_id: {type: string}
+        kind: {type: string, enum: [discord, webhook]}
+        name: {type: string}
+        url_hint: {type: string, description: Scheme and host only}
+        types: {type: array, items: {type: string}}
+        locale: {type: string}
+        active: {type: boolean}
+        version: {type: integer}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        last_status: {type: string}
+        last_attempt_at: {type: string, format: date-time}
+        failure_count: {type: integer}
+        secret: {type: string, description: Signing secret, only after creation or rotation}
+    Delivery:
+      type: object
+      properties:
+        id: {type: string}
+        channel: {$ref: '#/components/schemas/Channel'}
+        user_id: {type: string}
+        webhook_id: {type: string}
+        target: {type: string, description: alert_list for the alert mailing list}
+        title: {type: string}
+        status: {type: string, enum: [pending, sent, failed]}
+        attempts: {type: integer}
+        next_attempt_at: {type: string, format: date-time}
+        last_error: {type: string}
+        created_at: {type: string, format: date-time}
+        sent_at: {type: string, format: date-time}
+        message:
+          type: object
+          properties:
+            event_id: {type: string}
+            type: {type: string}
+            params: {type: object, additionalProperties: {type: string}}
+            link: {type: string}
+            occurred_at: {type: string, format: date-time}
+    Broadcast:
+      type: object
+      properties:
+        id: {type: string}
+        title: {type: string}
+        body: {type: string}
+        link: {type: string}
+        sender_id: {type: string}
+        created_at: {type: string, format: date-time}

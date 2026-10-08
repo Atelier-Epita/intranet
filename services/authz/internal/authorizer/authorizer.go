@@ -22,6 +22,10 @@ type Directory interface {
 	RolesByIDs(ctx context.Context, ids []string) ([]model.Role, error)
 	RoleByName(ctx context.Context, name, projectID string) (model.Role, bool, error)
 	Key(ctx context.Context, id string) (model.APIKey, bool, error)
+	// RolesGranting returns the non-deleted roles with at least one grant of permission.
+	RolesGranting(ctx context.Context, permission string) ([]model.Role, error)
+	// RoleUserIDs returns the users actively assigned to any of the roles.
+	RoleUserIDs(ctx context.Context, roleIDs []string) ([]string, error)
 }
 
 // Engine evaluates relationship checks.

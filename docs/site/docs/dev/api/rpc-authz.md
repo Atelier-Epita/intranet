@@ -19,6 +19,7 @@ The gateway only routes `/v1/*` prefixes, so these paths are not reachable from 
 | `LookupResources` | Scopes on which the principal holds a permission, to filter list queries | required | as `Check` |
 | `EffectivePermissions` | Permission names granted anywhere, and whether admin mode is available | required | as `Check` |
 | `SubjectRoles` | Global and project roles the principal belongs to (event invitations) | required | as `Check` |
+| `LookupSubjects` | Users holding a permission on a resource (notification recipients) | service principal | as `Check`; `permission_denied` (not a service), `invalid_argument` (unknown permission, bad target) |
 | `AuthenticateAPIKey` | Validate a raw API key | none | `unauthenticated` (unknown, revoked, expired or malformed key), `unavailable` |
 
 A denial is **not** an error: `Check` answers `allowed=false` with a reason.
@@ -87,6 +88,22 @@ scope. For API keys the scope is the intersection of the key and owner scopes.
 API keys only report the roles assigned to the key itself (not their owner's); revoked, expired or unknown keys,
 anonymous and service principals have none. `authzclient.Client.Roles` wraps it.
 
+### LookupSubjects
+
+| Message | Field | Type | Description |
+|---|---|---|---|
+| `LookupSubjectsRequest` | `principal_token` | string | Token of a service principal (`kind=service`) |
+| | `permission` | string | Catalogue name |
+| | `resource` | `Resource` | Target node (resource with parents, project, site or organization) |
+| `LookupSubjectsResponse` | `user_ids` | repeated string | Sorted Keycloak IDs of the explicit holders |
+| | `default_role` | bool | The default user role grants the permission: every user holds it |
+
+Holders are users actively assigned (manually or through Keycloak sync) to a non-deleted global or project role
+with a grant of the permission whose node covers the target (organization ⊃ site ⊃ project ⊃ resource). API keys
+and service principals are never returned. The default role cannot be enumerated: it is reported with
+`default_role` and its members are not listed. Admin mode and step-up are ignored (they gate the use of a
+permission, not its possession). Computed from the MongoDB grants. `authzclient.Client.Subjects` wraps it.
+
 ### AuthenticateAPIKey
 
 | Message | Field | Type | Description |
@@ -129,6 +146,7 @@ sequenceDiagram
 |---|---|---|
 | gateway | `AuthenticateAPIKey` (results cached in Valkey), `EffectivePermissions` (`/v1/auth/me`) | raw client `authzclient.New(AUTHZ_URL).RPC()` |
 | members, audit, files, events | `Check`, `LookupResources` | `authzclient.Client` |
+| notifications | `LookupSubjects` (recipient resolution, service token) | `authzclient.Client.Subjects` |
 | inventory | `Check`, `LookupResources` (handler interfaces) | `authzclient.Scope`; not wired in a `main` yet |
 
 `CheckMany` has no caller yet.
@@ -141,6 +159,7 @@ sequenceDiagram
 | `Check(ctx, permission, target, parents...)` | `nil` when allowed; anonymous → 401 problem without calling authz; RPC error → 503 `authorization service unavailable`; step-up → 403 code `step_up_required`; admin mode → 403 code `admin_mode_required`; otherwise 403 `permission denied` |
 | `Allowed(...)` | `Check` as a boolean; 401 / 403 → `false`, other errors returned |
 | `Lookup(ctx, permission)` | `Scope` (`All`, `Sites`, `Projects`, `IDs`); anonymous → empty scope; RPC error → 503 |
+| `Subjects(ctx, permission, target, parents...)` | `Holders` (`UserIDs`, `DefaultRole`); non-service principal → 403 without calling authz; RPC error → 503 |
 | `NewWithRPC`, `RPC()` | wrap or expose the raw generated client |
 
 Inside authz, REST handlers call the authorizer in process instead of the RPC.

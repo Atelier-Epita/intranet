@@ -13,10 +13,11 @@ import { Permissions } from '../../lib/permissions';
 import { CalendarTokenSection } from '../events/CalendarTokenSection';
 import { EditForm } from '../members/ProfileTab';
 import { memberKeys } from '../members/queries';
+import { NotificationSettings } from '../notifications/NotificationSettings';
 import { ApiKeysSection } from './ApiKeysSection';
 import { LoginHistory } from './LoginHistory';
 
-/** The user's own profile, GDPR export, API keys and login history. */
+/** The user's own profile, GDPR export, notification settings, API keys and login history. */
 export function ProfilePage() {
   const { t } = useTranslation();
   const { can } = useSession();
@@ -32,6 +33,7 @@ export function ProfilePage() {
       </QueryState>
       <ExportSection />
       {can(Permissions.eventsRead) && <CalendarTokenSection />}
+      <NotificationSettings />
       <ApiKeysSection />
       <LoginHistory />
     </section>

@@ -179,10 +179,6 @@
     "logout": "Se déconnecter",
     "profile": "Mon profil"
   },
-  "notifications": {
-    "label": "Notifications",
-    "empty": "Aucune notification"
-  },
   "pagination": {
     "label": "Pagination",
     "previous": "Page précédente",
@@ -250,7 +246,8 @@
     "allocation_sum": "Le total affecté doit égaler le montant (plus la commission pour un encaissement).",
     "count": "Nombre d'éléments invalide.",
     "iban": "IBAN invalide.",
-    "account": "Numéro de compte invalide (chiffres)."
+    "account": "Numéro de compte invalide (chiffres).",
+    "url": "Adresse HTTPS invalide (Discord : https://discord.com/api/webhooks/…)."
   },
   "problem": {
     "generic": "L'opération a échoué. Merci de réessayer plus tard.",
@@ -624,7 +621,8 @@
       "organization": "Organisation",
       "statuses": "Statuts",
       "trainingTypes": "Formations",
-      "audit": "Journal d'audit"
+      "audit": "Journal d'audit",
+      "notifications": "Notifications"
     },
     "descriptions": {
       "roles": "Rôles, permissions et correspondance avec Keycloak.",
@@ -633,7 +631,8 @@
       "organization": "Mentions légales et sites.",
       "statuses": "Statuts d'adhésion personnalisables.",
       "trainingTypes": "Types de formation et durée de validité.",
-      "audit": "Historique vérifiable des actions."
+      "audit": "Historique vérifiable des actions.",
+      "notifications": "Webhooks de l'organisation et annonces à tous les membres"
     }
   },
   "roles": {

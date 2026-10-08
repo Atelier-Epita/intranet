@@ -21,6 +21,7 @@ scrape_configs:
           - projects:9090
           - finance:9090
           - bank-sync:9090
+          - notifications:9189
   - job_name: vision
     static_configs: [{targets: ["vision:8090"]}]
   - job_name: alloy

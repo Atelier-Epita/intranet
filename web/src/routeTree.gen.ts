@@ -20,12 +20,14 @@ import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as AppAdminRouteImport } from './routes/app/admin'
 import { Route as AppDevicesRouteImport } from './routes/app/devices'
 import { Route as AppFinanceRouteImport } from './routes/app/finance'
+import { Route as AppNotificationsRouteImport } from './routes/app/notifications'
 import { Route as AppProfileRouteImport } from './routes/app/profile'
 import { Route as QCodeRouteImport } from './routes/q.$code'
 import { Route as AppAdminIndexRouteImport } from './routes/app/admin/index'
 import { Route as AppAdminApiKeysRouteImport } from './routes/app/admin/api-keys'
 import { Route as AppAdminAssignmentsRouteImport } from './routes/app/admin/assignments'
 import { Route as AppAdminAuditLogRouteImport } from './routes/app/admin/audit-log'
+import { Route as AppAdminNotificationsRouteImport } from './routes/app/admin/notifications'
 import { Route as AppAdminOrganizationRouteImport } from './routes/app/admin/organization'
 import { Route as AppAdminStatusesRouteImport } from './routes/app/admin/statuses'
 import { Route as AppAdminTrainingsRouteImport } from './routes/app/admin/trainings'
@@ -134,6 +136,11 @@ const AppFinanceRoute = AppFinanceRouteImport.update({
   path: '/finance',
   getParentRoute: () => AppRoute,
 } as any)
+const AppNotificationsRoute = AppNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppProfileRoute = AppProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -162,6 +169,11 @@ const AppAdminAssignmentsRoute = AppAdminAssignmentsRouteImport.update({
 const AppAdminAuditLogRoute = AppAdminAuditLogRouteImport.update({
   id: '/audit-log',
   path: '/audit-log',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminNotificationsRoute = AppAdminNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => AppAdminRoute,
 } as any)
 const AppAdminOrganizationRoute = AppAdminOrganizationRouteImport.update({
@@ -450,12 +462,14 @@ export interface FileRoutesByFullPath {
   '/app/admin': typeof AppAdminRouteWithChildren
   '/app/devices': typeof AppDevicesRoute
   '/app/finance': typeof AppFinanceRouteWithChildren
+  '/app/notifications': typeof AppNotificationsRoute
   '/app/profile': typeof AppProfileRoute
   '/q/$code': typeof QCodeRoute
   '/app/': typeof AppIndexRoute
   '/app/admin/api-keys': typeof AppAdminApiKeysRoute
   '/app/admin/assignments': typeof AppAdminAssignmentsRoute
   '/app/admin/audit-log': typeof AppAdminAuditLogRoute
+  '/app/admin/notifications': typeof AppAdminNotificationsRoute
   '/app/admin/organization': typeof AppAdminOrganizationRoute
   '/app/admin/statuses': typeof AppAdminStatusesRoute
   '/app/admin/trainings': typeof AppAdminTrainingsRoute
@@ -517,6 +531,7 @@ export interface FileRoutesByTo {
   '/login': typeof PublicLoginRoute
   '/privacy': typeof PublicPrivacyRoute
   '/app/devices': typeof AppDevicesRoute
+  '/app/notifications': typeof AppNotificationsRoute
   '/app/profile': typeof AppProfileRoute
   '/q/$code': typeof QCodeRoute
   '/': typeof PublicIndexRoute
@@ -524,6 +539,7 @@ export interface FileRoutesByTo {
   '/app/admin/api-keys': typeof AppAdminApiKeysRoute
   '/app/admin/assignments': typeof AppAdminAssignmentsRoute
   '/app/admin/audit-log': typeof AppAdminAuditLogRoute
+  '/app/admin/notifications': typeof AppAdminNotificationsRoute
   '/app/admin/organization': typeof AppAdminOrganizationRoute
   '/app/admin/statuses': typeof AppAdminStatusesRoute
   '/app/admin/trainings': typeof AppAdminTrainingsRoute
@@ -590,6 +606,7 @@ export interface FileRoutesById {
   '/app/admin': typeof AppAdminRouteWithChildren
   '/app/devices': typeof AppDevicesRoute
   '/app/finance': typeof AppFinanceRouteWithChildren
+  '/app/notifications': typeof AppNotificationsRoute
   '/app/profile': typeof AppProfileRoute
   '/q/$code': typeof QCodeRoute
   '/_public/': typeof PublicIndexRoute
@@ -597,6 +614,7 @@ export interface FileRoutesById {
   '/app/admin/api-keys': typeof AppAdminApiKeysRoute
   '/app/admin/assignments': typeof AppAdminAssignmentsRoute
   '/app/admin/audit-log': typeof AppAdminAuditLogRoute
+  '/app/admin/notifications': typeof AppAdminNotificationsRoute
   '/app/admin/organization': typeof AppAdminOrganizationRoute
   '/app/admin/statuses': typeof AppAdminStatusesRoute
   '/app/admin/trainings': typeof AppAdminTrainingsRoute
@@ -664,12 +682,14 @@ export interface FileRouteTypes {
     | '/app/admin'
     | '/app/devices'
     | '/app/finance'
+    | '/app/notifications'
     | '/app/profile'
     | '/q/$code'
     | '/app/'
     | '/app/admin/api-keys'
     | '/app/admin/assignments'
     | '/app/admin/audit-log'
+    | '/app/admin/notifications'
     | '/app/admin/organization'
     | '/app/admin/statuses'
     | '/app/admin/trainings'
@@ -731,6 +751,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/privacy'
     | '/app/devices'
+    | '/app/notifications'
     | '/app/profile'
     | '/q/$code'
     | '/'
@@ -738,6 +759,7 @@ export interface FileRouteTypes {
     | '/app/admin/api-keys'
     | '/app/admin/assignments'
     | '/app/admin/audit-log'
+    | '/app/admin/notifications'
     | '/app/admin/organization'
     | '/app/admin/statuses'
     | '/app/admin/trainings'
@@ -803,6 +825,7 @@ export interface FileRouteTypes {
     | '/app/admin'
     | '/app/devices'
     | '/app/finance'
+    | '/app/notifications'
     | '/app/profile'
     | '/q/$code'
     | '/_public/'
@@ -810,6 +833,7 @@ export interface FileRouteTypes {
     | '/app/admin/api-keys'
     | '/app/admin/assignments'
     | '/app/admin/audit-log'
+    | '/app/admin/notifications'
     | '/app/admin/organization'
     | '/app/admin/statuses'
     | '/app/admin/trainings'
@@ -952,6 +976,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFinanceRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/notifications': {
+      id: '/app/notifications'
+      path: '/notifications'
+      fullPath: '/app/notifications'
+      preLoaderRoute: typeof AppNotificationsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/profile': {
       id: '/app/profile'
       path: '/profile'
@@ -992,6 +1023,13 @@ declare module '@tanstack/react-router' {
       path: '/audit-log'
       fullPath: '/app/admin/audit-log'
       preLoaderRoute: typeof AppAdminAuditLogRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/app/admin/notifications': {
+      id: '/app/admin/notifications'
+      path: '/notifications'
+      fullPath: '/app/admin/notifications'
+      preLoaderRoute: typeof AppAdminNotificationsRouteImport
       parentRoute: typeof AppAdminRoute
     }
     '/app/admin/organization': {
@@ -1391,6 +1429,7 @@ interface AppAdminRouteChildren {
   AppAdminApiKeysRoute: typeof AppAdminApiKeysRoute
   AppAdminAssignmentsRoute: typeof AppAdminAssignmentsRoute
   AppAdminAuditLogRoute: typeof AppAdminAuditLogRoute
+  AppAdminNotificationsRoute: typeof AppAdminNotificationsRoute
   AppAdminOrganizationRoute: typeof AppAdminOrganizationRoute
   AppAdminStatusesRoute: typeof AppAdminStatusesRoute
   AppAdminTrainingsRoute: typeof AppAdminTrainingsRoute
@@ -1403,6 +1442,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminApiKeysRoute: AppAdminApiKeysRoute,
   AppAdminAssignmentsRoute: AppAdminAssignmentsRoute,
   AppAdminAuditLogRoute: AppAdminAuditLogRoute,
+  AppAdminNotificationsRoute: AppAdminNotificationsRoute,
   AppAdminOrganizationRoute: AppAdminOrganizationRoute,
   AppAdminStatusesRoute: AppAdminStatusesRoute,
   AppAdminTrainingsRoute: AppAdminTrainingsRoute,
@@ -1479,6 +1519,7 @@ interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRouteWithChildren
   AppDevicesRoute: typeof AppDevicesRoute
   AppFinanceRoute: typeof AppFinanceRouteWithChildren
+  AppNotificationsRoute: typeof AppNotificationsRoute
   AppProfileRoute: typeof AppProfileRoute
   AppIndexRoute: typeof AppIndexRoute
   AppBorrowingSheetIdRoute: typeof AppBorrowingSheetIdRoute
@@ -1509,6 +1550,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRouteWithChildren,
   AppDevicesRoute: AppDevicesRoute,
   AppFinanceRoute: AppFinanceRouteWithChildren,
+  AppNotificationsRoute: AppNotificationsRoute,
   AppProfileRoute: AppProfileRoute,
   AppIndexRoute: AppIndexRoute,
   AppBorrowingSheetIdRoute: AppBorrowingSheetIdRoute,

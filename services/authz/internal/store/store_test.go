@@ -117,4 +117,27 @@ func TestStore(t *testing.T) {
 			t.Fatalf("mapped roles: %v", rs)
 		}
 	})
+
+	t.Run("subjects", func(t *testing.T) {
+		_, _ = s.Roles.InsertOne(ctx, model.Role{ID: "g", Name: "G", Scope: model.ScopeGlobal,
+			Grants: []model.Grant{{Permission: "inventory.issue.handle", Resource: "atl:inventory:*:issue/*"}}})
+		for i, sub := range []struct {
+			kind model.SubjectKind
+			id   string
+		}{{model.SubjectUser, "u7"}, {model.SubjectAPIKey, "k7"}, {model.SubjectUser, "u8"}} {
+			a := model.Assignment{ID: "s" + string(rune('0'+i)), RoleID: "g", SubjectKind: sub.kind, SubjectID: sub.id, Active: true}
+			if _, err := s.Assignments.InsertOne(ctx, a); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if rs, err := s.RolesGranting(ctx, "inventory.issue.handle"); err != nil || len(rs) != 1 || rs[0].ID != "g" {
+			t.Fatalf("roles granting: %v %v", rs, err)
+		}
+		if ids, err := s.RoleUserIDs(ctx, []string{"g", "r"}); err != nil || len(ids) != 3 {
+			t.Fatalf("role users: %v %v", ids, err)
+		}
+		if ids, _ := s.RoleUserIDs(ctx, nil); ids != nil {
+			t.Fatal("no roles")
+		}
+	})
 }

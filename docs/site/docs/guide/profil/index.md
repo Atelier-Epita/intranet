@@ -10,7 +10,7 @@ Votre profil est créé lors de votre inscription (ou automatiquement à votre p
 Il contient vos informations d'identité, vos coordonnées privées, vos pôles, vos sites et votre statut.
 
 Ouvrez-le depuis le menu utilisateur (votre nom, en haut à droite) → **Mon profil** (`/app/profile`).
-La page comporte quatre parties : votre profil, **Mes données**, **Mes clés d'API** et
+La page comporte cinq parties : votre profil, **Mes données**, **Notifications**, **Mes clés d'API** et
 **Historique de connexion**.
 
 ## Consulter et modifier son profil
@@ -55,5 +55,6 @@ accessible) n'a pas encore d'écran : elle est disponible via l'API.
 
 ## Aller plus loin
 
+- [Notifications](./notifications.md) : choisir ce que vous recevez et où (intranet, e-mail, Discord, webhook).
 - [Mes clés d'API](./cles-api.md) : accéder à l'intranet depuis un script ou une machine.
 - [Mes données personnelles](./donnees-personnelles.md) : export, durée de conservation, effacement.

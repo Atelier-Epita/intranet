@@ -7,7 +7,6 @@ import { PrefsProvider } from '../components/PrefsProvider';
 import { createCan, Permissions } from '../lib/permissions';
 import { jsonResponse, renderWithI18n } from '../test/render';
 import { routerMock } from '../test/routerMock';
-import { NotificationBell } from './NotificationBell';
 import { SearchBar } from './SearchBar';
 import { SideNav } from './SideNav';
 import { UserMenu } from './UserMenu';
@@ -146,16 +145,5 @@ describe('UserMenu', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/v1/auth/logout');
     expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/' });
-  });
-});
-
-describe('NotificationBell', () => {
-  it('opens an empty notification panel and closes on outside click', async () => {
-    renderWithI18n(<NotificationBell />);
-    const button = screen.getByRole('button', { name: 'Notifications' });
-    await userEvent.click(button);
-    expect(screen.getByText('Aucune notification')).toBeVisible();
-    fireEvent.pointerDown(document.body);
-    expect(button).toHaveAttribute('aria-expanded', 'false');
   });
 });

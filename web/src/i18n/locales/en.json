@@ -179,10 +179,6 @@
     "logout": "Log out",
     "profile": "My profile"
   },
-  "notifications": {
-    "label": "Notifications",
-    "empty": "No notifications"
-  },
   "pagination": {
     "label": "Pagination",
     "previous": "Previous page",
@@ -249,7 +245,8 @@
     "allocation_sum": "The allocated total must equal the amount (plus the fees for an incoming payment).",
     "count": "Invalid number of items.",
     "iban": "Invalid IBAN.",
-    "account": "Invalid account number (digits)."
+    "account": "Invalid account number (digits).",
+    "url": "Invalid HTTPS URL (Discord: https://discord.com/api/webhooks/…)."
   },
   "problem": {
     "generic": "The operation failed. Please try again later.",
@@ -618,7 +615,8 @@
       "organization": "Organisation",
       "statuses": "Statuses",
       "trainingTypes": "Trainings",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "notifications": "Notifications"
     },
     "descriptions": {
       "roles": "Roles, permissions and Keycloak mapping.",
@@ -627,7 +625,8 @@
       "organization": "Legal information and sites.",
       "statuses": "Customisable membership statuses.",
       "trainingTypes": "Training types and validity.",
-      "audit": "Verifiable history of actions."
+      "audit": "Verifiable history of actions.",
+      "notifications": "Organisation webhooks and announcements to every member"
     }
   },
   "roles": {

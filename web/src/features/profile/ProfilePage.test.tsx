@@ -29,6 +29,8 @@ const base = {
   'GET /v1/authz/me/logins': page([]),
   'GET /v1/members/statuses': page([]),
   'GET /v1/authz/settings/sites': page([]),
+  'GET /v1/notifications/preferences': { types: [] },
+  'GET /v1/notifications/webhooks': page([]),
 };
 
 describe('ProfilePage', () => {

@@ -1,7 +1,7 @@
 ---
 title: Planned services
 sidebar_label: Planned services
-description: Services described in the specs but not started yet - notifications, search, devices.
+description: Services described in the specs but not started yet - search, devices.
 ---
 
 # Planned services
@@ -17,20 +17,7 @@ Phases follow the delivery order of `project.md`. Topics follow the `<service>.<
 |---|---|---|
 | [devices](#devices) | 6 | Device registry, label printing, Moonraker, Cricut / embroidery libraries |
 | [search](#search) | 7 | OpenSearch indexing from Kafka, permission-filtered fuzzy search |
-| [notifications](#notifications) | 7 (enrichment) | In-app center, e-mail, Discord and signed webhooks, preferences |
 
-
-## notifications
-
-- **Role**: in-app notification center, e-mail, Discord webhooks and signed generic webhooks; users configure their
-  preferences and webhooks themselves. No browser push. Monitoring alerts (Alertmanager) follow the same scheme and
-  also go to an alert mailing list (env var).
-- **Planned inputs** (examples from the specs): borrowing due / overdue (`borrowing.reminder.v1`), low stock
-  (`inventory.stock.v1` `low`), new event (`events.event.v1`), maintenance due (`inventory.maintenance.v1`
-  `task_due`), issue reported (`inventory.issue.v1`), approvals requested / granted, invoice paid, bank consent
-  expiring, training expiring, alerts.
-- **Catalogue**: `notifications.webhook.manage`, `notifications.broadcast.send`.
-- **Planned dependencies**: Kafka, SMTP, Discord.
 
 ## search
 

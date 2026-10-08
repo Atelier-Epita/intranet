@@ -1,5 +1,5 @@
-# Local development only. Production routes alerts to the notifications service and the
-# alert mailing list (ALERT_EMAIL, see docs/specs/features.md "Notifications").
+# Local development only. Alerts go to the notifications service (holders of notifications.broadcast.send) and the
+# alert mailing list (ALERT_EMAIL). Production also sets http_config.authorization with ALERT_WEBHOOK_TOKEN.
 route:
   receiver: notifications
   group_by: [alertname, instance]

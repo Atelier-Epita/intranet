@@ -29,4 +29,4 @@ live in `docs/specs/` (start with `project.md`) and answered design questions in
 | 1 | gateway, authz, members, audit, shared libs, local stack, web shell | Implemented |
 | 2 | files, inventory, borrowing (+ vision) | vision, files and inventory implemented; borrowing in progress |
 | 3 | events | Implemented |
-| 4–7 | projects, finance + bank-sync, devices, search + notifications | projects and bank-sync implemented; others not started |
+| 4–7 | projects, finance + bank-sync, devices, search + notifications | projects, finance, bank-sync and notifications implemented; others not started |

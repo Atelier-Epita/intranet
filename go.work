@@ -3,8 +3,8 @@ go 1.27.1
 use (
 	./pkg
 	./services/audit
-	./services/bank-sync
 	./services/authz
+	./services/bank-sync
 	./services/borrowing
 	./services/events
 	./services/files
@@ -12,6 +12,7 @@ use (
 	./services/gateway
 	./services/inventory
 	./services/members
+	./services/notifications
 	./services/projects
 	./tools
 )

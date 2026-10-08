@@ -8,7 +8,8 @@ export interface AdminSection {
     | 'organization'
     | 'statuses'
     | 'trainingTypes'
-    | 'audit';
+    | 'audit'
+    | 'notifications';
   to: string;
   /** The section is visible when the user holds at least one of these permissions. */
   anyOf: Permission[];
@@ -30,6 +31,11 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     anyOf: [Permissions.trainingsManage],
   },
   { key: 'audit', to: '/app/admin/audit-log', anyOf: [Permissions.auditRead] },
+  {
+    key: 'notifications',
+    to: '/app/admin/notifications',
+    anyOf: [Permissions.webhookManage, Permissions.broadcastSend],
+  },
 ];
 
 /** Every permission giving access to at least one administration section. */
