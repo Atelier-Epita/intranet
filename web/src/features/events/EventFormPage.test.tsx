@@ -51,7 +51,7 @@ describe('EventCreatePage', () => {
     fireEvent.change(screen.getByLabelText(/^Site/), { target: { value: 'paris' } });
     await userEvent.type(screen.getByLabelText('Lieu'), 'Salle A');
     await userEvent.type(screen.getByLabelText(/^Projet/), 'rob');
-    await userEvent.click(await screen.findByRole('option', { name: /Robot/ }, { timeout: 4000 }));
+    await userEvent.click(await screen.findByRole('option', { name: /Robot/ }));
     await userEvent.click(screen.getByLabelText('Ouvert aux personnes extérieures'));
 
     await userEvent.type(screen.getByLabelText('Rechercher un objet'), 'las');
