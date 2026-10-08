@@ -41,6 +41,7 @@ func (s *Service) Move(ctx context.Context, id, parentID string) (Location, erro
 		return l, err
 	}
 	rec := record(ctx, "move", l).WithRef("parent", ARN(l.SiteID, parentID).String())
+	moved := MovedData{RootID: l.ID, FromParentID: l.ParentID, ToParentID: parentID}
 	l.ParentID, l.Path, l.Depth, l.UpdatedAt = parentID, newPath, newDepth, s.now()
 	under := bson.D{{Key: "$regex", Value: "^" + regexp.QuoteMeta(oldPath)}}
 	err = s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
@@ -52,9 +53,19 @@ func (s *Service) Move(ctx context.Context, id, parentID string) (Location, erro
 			{Key: "parent_id", Value: parentID}, {Key: "updated_at", Value: l.UpdatedAt}}}}); err != nil {
 			return err
 		}
-		_, err := s.Store.Items.UpdateMany(ctx, bson.D{{Key: "location_path", Value: under}},
-			rewrite("location_path", oldPath, newPath))
-		return err
+		if _, err := s.Store.Items.UpdateMany(ctx, bson.D{{Key: "location_path", Value: under}},
+			rewrite("location_path", oldPath, newPath)); err != nil {
+			return err
+		}
+		ds, err := s.descendants(ctx, newPath)
+		if err != nil {
+			return err
+		}
+		return s.publish(ctx, EventMoved, append([]Location{l}, ds...), func(n Location) any {
+			d := moved
+			d.ID, d.SiteID, d.Depth = n.ID, n.SiteID, n.Depth
+			return d
+		})
 	})
 	return l, writeErr(err)
 }

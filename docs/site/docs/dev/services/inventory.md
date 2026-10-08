@@ -121,6 +121,7 @@ each item separately and answer `200` with one `{id, ok, error}` result per item
 | RPC out | `authz.v1.AuthzService/Check`, `LookupResources` | permission checks and list scopes |
 | Kafka out | `inventory.item.v1` | `created`, `updated`, `moved`, `status_changed`, `deleted`, `restored`, `purged` |
 | Kafka out | `inventory.stock.v1` | `moved`, `low` (keyed by item ID) |
+| Kafka out | `inventory.location.v1` | `created`, `updated`, `moved`, `deleted` (subject and key = location ID, see below) |
 | Kafka out | `inventory.maintenance.v1` | `plan_created`, `plan_updated`, `plan_deleted`, `task_due`, `task_completed` |
 | Kafka out | `inventory.issue.v1` | `reported`, `updated`, `status_changed` |
 | Kafka out | `inventory.label.v1` | `print_requested` (item, short code, QR URL, copies, printer) |
@@ -128,7 +129,20 @@ each item separately and answer `200` with one `{id, ok, error}` result per item
 | Kafka in | `finance.purchase.v1` (`INVENTORY_PURCHASE_TOPIC`), group `inventory-purchases` | `finance.purchase.received`: one stock `in` movement per received line with an item (reference `purchase:<purchase>:<line>:<receipt_seq>`, legacy events without `receipt_seq` keep `purchase:<purchase>:<line>`; idempotent on redelivery; quantity in item units, `quantity_milli` preferred), weighted average `unit_cost` (euros, from `unit_cost_cents`); unknown, deleted or non-consumable items are skipped |
 | Kafka in | `borrowing.sheet.v1` (`INVENTORY_CUSTODY_TOPIC`), group `inventory-custody` | `checked_out` → `borrowed` (+1 use), `items_returned` → `available`; idempotent per sheet, unknown or deleted items and malformed events (or more than 500 items) are skipped |
 
-Location and site settings changes are audited but publish no domain event. Background jobs (purge of soft
+Location events carry IDs and structural fields only (no description, no PII), in the same transaction as
+the write and its audit record:
+
+| Type | Data |
+|---|---|
+| `inventory.location.created` | `id`, `site_id`, `parent_id`, `type`, `name`, `depth` |
+| `inventory.location.updated` | `id`, `site_id`, `changed` (`name`, `type`, `description`, or `ancestors`), `type`, `name` |
+| `inventory.location.moved` | `id`, `site_id`, `root_id`, `from_parent_id`, `to_parent_id`, `depth` |
+| `inventory.location.deleted` | `id`, `site_id`, `parent_id` |
+
+A move publishes one `moved` event per node of the moved subtree (`root_id` is the node that was moved, the
+parents are those of the root), and a rename publishes `updated` with `changed: [ancestors]` for every
+descendant, so consumers that denormalise the ancestor path (search) refresh each node. Locations have no soft
+delete. Node types and site settings changes are audited but publish no domain event. Background jobs (purge of soft
 deleted items every `INVENTORY_PURGE_INTERVAL`, maintenance task generation every
 `INVENTORY_MAINTENANCE_INTERVAL`) run on one replica at a time through a MongoDB lease. Events go through the outbox
 ([CQRS](../architecture/cqrs.md), [Kafka](../architecture/kafka.md)).

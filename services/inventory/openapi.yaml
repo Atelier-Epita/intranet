@@ -33,8 +33,10 @@ info:
     (purpose `issue`): report the issue first, upload the photos, then `PATCH /v1/inventory/issues/{id}` with
     `photos`. The files service delegates their authorization to `POST /internal/v1/attachments/authorize`.
 
-    Events: `inventory.item.v1`, `inventory.stock.v1` (`moved`, `low`), `inventory.maintenance.v1`,
-    `inventory.issue.v1`, `inventory.label.v1` (`print_requested`).
+    Events: `inventory.item.v1`, `inventory.stock.v1` (`moved`, `low`), `inventory.location.v1` (`created`,
+    `updated`, `moved`, `deleted`; subject = location ID), `inventory.maintenance.v1`, `inventory.issue.v1`,
+    `inventory.label.v1` (`print_requested`). A location move publishes one `moved` event per node of the
+    moved subtree; a rename also publishes `updated` (`changed: [ancestors]`) for every descendant.
 servers:
   - url: https://api.atelier-maker.fr
 security:

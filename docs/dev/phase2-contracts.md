@@ -86,7 +86,9 @@ encrypted, in the `atelier-identity` bucket).
 - Bulk: CSV import/export (items, consumables, locations), bulk edit/move/delete.
 - ARNs: `atl:inventory:<site>:item/<id>`, `atl:inventory:<site>:location/<id>`,
   `atl:inventory:<site>:maintenance/<id>`, `atl:inventory:<site>:issue/<id>`.
-- Events: `inventory.item.v1`, `inventory.stock.v1` (`moved`, `low`), `inventory.maintenance.v1`,
+- Events: `inventory.item.v1`, `inventory.stock.v1` (`moved`, `low`), `inventory.location.v1`
+  (`created`, `updated`, `moved`, `deleted`; one `moved` per node of a moved subtree, `updated` with
+  `changed: [ancestors]` per descendant of a renamed node), `inventory.maintenance.v1`,
   `inventory.issue.v1`, `inventory.label.v1`.
 
 ## Events service
