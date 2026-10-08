@@ -1,0 +1,570 @@
+openapi: 3.1.0
+info:
+  title: Devices API
+  version: 1.0.0
+  description: |
+    Machine integrations: device registry, device credentials, agent API (heartbeat and long-poll jobs),
+    label printing, 3D printers synchronised from Moonraker, design file libraries with manual job logs
+    (Cricut, embroidery) and generic jobs for Raspberry Pis.
+
+    **Device credentials.** Registering a device issues an authz API key owned by the device (owner kind
+    `device`, no grants), shown once. Agents call `/v1/devices/agent/*` with `Authorization: Bearer <key>`
+    through the gateway; the gateway rejects device keys on every other path. Keys can be rotated and are
+    revoked when the device is deleted. Disabled devices are rejected (403 `device_disabled`).
+
+    **Status.** `online` on heartbeat (or a successful Moonraker poll), `offline` after `DEVICES_OFFLINE_AFTER`
+    without contact, `error` when the agent reports it (or Klipper is in error), `disabled` by a manager.
+
+    **Jobs.** `queued → delivered → running → done | failed`, plus `cancelled`. `delivered` jobs not acknowledged
+    within `DEVICES_JOB_ACK_TIMEOUT` are queued again (at most `DEVICES_JOB_MAX_ATTEMPTS` deliveries).
+    Types: `label` (from `inventory.label.print_requested`, routed round robin to an online label printer of the
+    item's site; unassigned while none is online), `generic` (free-form payload, Raspberry Pis) and `manual`
+    (logged by a member, already `done`).
+
+    **Prints (Moonraker).** A lease job polls `printer/objects/query` and `server/history/list` of every enabled
+    3D printer every `DEVICES_MOONRAKER_INTERVAL` (`X-Api-Key` header). Prints are attributed manually to a member
+    and/or a project. When the printer maps a filament spool to an inventory consumable, the attribution can post
+    a stock `out` movement (reference `devices:print:<id>`) with the caller principal; transient failures stay
+    `pending` and are retried with the service principal (the reference is checked first: idempotent).
+
+    **Files.** Design libraries are files service attachments owned by `atl:devices:<site>:device/<id>`
+    (purpose `design`) or by a project ARN. The files service delegates write decisions on device files to
+    `POST /internal/v1/attachments/authorize` (`devices.file.manage`).
+
+    Authorization: `devices.device.read|create|update|delete` on `atl:devices:<site>:device/<id>` (site parent);
+    `devices.job.submit` (project scoped) on `atl:devices:<site>:job/<id>` with the site and project parents.
+    Lists are filtered with the Lookup scope of `devices.device.read`; unreadable devices answer 404.
+
+    Events: `devices.device.v1` (`registered`, `updated`, `status_changed`, `credentials_rotated`, `deleted`),
+    `devices.job.v1` (`queued`, `done`, `failed`, `cancelled`), `devices.print.v1` (`recorded`, `attributed`).
+servers:
+  - url: https://api.atelier-maker.fr
+security:
+  - session: []
+  - apiKey: []
+tags:
+  - name: devices
+  - name: jobs
+  - name: prints
+  - name: agent
+    description: Called by device agents with the device API key.
+  - name: internal
+    description: Not routed by the gateway.
+    x-internal: true
+paths:
+  /v1/devices:
+    get:
+      tags: [devices]
+      operationId: listDevices
+      summary: Devices of the readable sites (ascending ID cursor)
+      x-permission: devices.device.read (scope)
+      parameters:
+        - $ref: '#/components/parameters/site'
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/DeviceKind'}}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/DeviceStatus'}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200': {description: Page, content: {application/json: {schema: {$ref: '#/components/schemas/DevicePage'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [devices]
+      operationId: registerDevice
+      summary: Register a device and issue its API key (shown once)
+      x-permission: devices.device.create (site)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/DeviceInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Credentials'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [devices]
+      operationId: getDevice
+      x-permission: devices.device.read
+      responses:
+        '200': {$ref: '#/components/responses/Device'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [devices]
+      operationId: updateDevice
+      x-permission: devices.device.update
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/DevicePatch'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Device'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [devices]
+      operationId: deleteDevice
+      summary: Delete a device (soft delete), revoke its keys, cancel its pending jobs
+      x-permission: devices.device.delete
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/{id}/credentials/rotate:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [devices]
+      operationId: rotateDeviceCredentials
+      summary: Replace the device API key (the new key is shown once, the old one stops working)
+      x-permission: devices.device.update
+      responses:
+        '200': {$ref: '#/components/responses/Credentials'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/{id}/moonraker:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    put:
+      tags: [devices]
+      operationId: putMoonraker
+      summary: Moonraker settings of a 3D printer (the API key is write-only, encrypted at rest)
+      x-permission: devices.device.update
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MoonrakerInput'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Device'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/{id}/sync:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [prints]
+      operationId: syncMoonraker
+      summary: Poll Moonraker now (status and history)
+      x-permission: devices.device.update
+      responses:
+        '200': {description: Result, content: {application/json: {schema: {type: object, required: [prints], properties: {prints: {type: integer}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/{id}/jobs:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [jobs]
+      operationId: submitJob
+      summary: Queue a generic job for an agent device (raspberry_pi, other)
+      x-permission: devices.job.submit (site and project parents)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/JobInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Job'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/{id}/logs:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [jobs]
+      operationId: logJob
+      summary: Log a manual job (cutter, embroidery, other) with the consumables used (stock out movements)
+      x-permission: devices.job.submit (site and project parents)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/LogInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Job'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/{id}/prints:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [prints]
+      operationId: listPrints
+      summary: Prints of a 3D printer, newest first
+      x-permission: devices.device.read
+      parameters:
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/PrintStatus'}}
+        - {name: unattributed, in: query, schema: {type: boolean}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200': {description: Page, content: {application/json: {schema: {$ref: '#/components/schemas/PrintPage'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/jobs:
+    get:
+      tags: [jobs]
+      operationId: listJobs
+      summary: Jobs of the readable devices, newest first (label print queue with type=label)
+      x-permission: devices.device.read (scope)
+      parameters:
+        - $ref: '#/components/parameters/site'
+        - {name: device, in: query, schema: {type: string}}
+        - {name: type, in: query, schema: {$ref: '#/components/schemas/JobType'}}
+        - {name: status, in: query, schema: {type: string}, description: Comma separated JobStatus values}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200': {description: Page, content: {application/json: {schema: {$ref: '#/components/schemas/JobPage'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/jobs/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [jobs]
+      operationId: getJob
+      x-permission: devices.device.read (site)
+      responses:
+        '200': {$ref: '#/components/responses/Job'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/jobs/{id}/cancel:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [jobs]
+      operationId: cancelJob
+      summary: Cancel a queued or delivered job
+      x-permission: devices.device.update (site)
+      responses:
+        '200': {$ref: '#/components/responses/Job'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/jobs/{id}/retry:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [jobs]
+      operationId: retryJob
+      summary: Queue a failed or cancelled agent job again (label jobs are routed again)
+      x-permission: devices.device.update (site)
+      responses:
+        '200': {$ref: '#/components/responses/Job'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/jobs/{id}/consume:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [jobs]
+      operationId: consumeJob
+      summary: Retry the failed stock movements of a manual job
+      x-permission: devices.job.submit
+      responses:
+        '200': {$ref: '#/components/responses/Job'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/prints/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [prints]
+      operationId: getPrint
+      x-permission: devices.device.read
+      responses:
+        '200': {$ref: '#/components/responses/Print'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/prints/{id}/attribution:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    put:
+      tags: [prints]
+      operationId: attributePrint
+      summary: Attribute a print to a member and/or a project, optionally consuming the mapped filament
+      description: |
+        Requires `devices.job.submit` (project parent when a project is given); attributing to another member
+        than the caller also requires `devices.device.update`. Filament consumption needs a spool mapping on
+        the printer and `inventory.stock.adjust` on the item (checked by inventory); it is posted once.
+      x-permission: devices.job.submit
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AttributionInput'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Print'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/prints/{id}/consume:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [prints]
+      operationId: consumePrint
+      summary: Retry a failed filament stock movement
+      x-permission: devices.job.submit
+      responses:
+        '200': {$ref: '#/components/responses/Print'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/agent/heartbeat:
+    post:
+      tags: [agent]
+      operationId: agentHeartbeat
+      summary: Report the device status (device API key)
+      requestBody: {content: {application/json: {schema: {$ref: '#/components/schemas/Heartbeat'}}}}
+      responses:
+        '200':
+          description: Device summary and the recommended long-poll wait
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [device, poll_wait_s]
+                properties:
+                  device: {$ref: '#/components/schemas/AgentDevice'}
+                  poll_wait_s: {type: integer}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/agent/jobs:
+    get:
+      tags: [agent]
+      operationId: agentJobs
+      summary: Pending jobs of the calling device (long poll up to `wait` seconds, max 30); marks them delivered
+      parameters:
+        - {name: wait, in: query, schema: {type: integer, minimum: 0, maximum: 30, default: 0}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50, default: 10}}
+      responses:
+        '200': {description: Page, content: {application/json: {schema: {$ref: '#/components/schemas/JobPage'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/agent/jobs/{id}/ack:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [agent]
+      operationId: agentAck
+      summary: The job started (delivered → running)
+      responses:
+        '200': {$ref: '#/components/responses/Job'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/agent/jobs/{id}/done:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [agent]
+      operationId: agentDone
+      requestBody: {content: {application/json: {schema: {type: object, properties: {result: {type: object}}}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Job'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/agent/jobs/{id}/fail:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [agent]
+      operationId: agentFail
+      requestBody: {content: {application/json: {schema: {type: object, properties: {error: {type: string, maxLength: 500}}}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Job'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/devices/agent/jobs/{id}/label.svg:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [agent]
+      operationId: agentLabel
+      summary: Label SVG of a label job of the calling device (rendered by inventory)
+      responses:
+        '200': {description: SVG, content: {image/svg+xml: {schema: {type: string}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /internal/v1/attachments/authorize:
+    post:
+      tags: [internal]
+      x-internal: true
+      operationId: authorizeAttachment
+      summary: Files delegate for device files (owner `atl:devices:<site>:device/<id>`)
+      description: |
+        `read`: `devices.device.read` on the device. `write`: `devices.file.manage` on
+        `atl:devices:<site>:file/<device id>` with the site parent and the project parent when given.
+      security: []
+      parameters:
+        - {name: X-Atl-Principal, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [owner, action]
+              properties:
+                owner: {type: string}
+                parents: {type: array, items: {type: string}}
+                action: {type: string, enum: [read, write]}
+      responses:
+        '204': {description: Allowed}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+    apiKey: {type: http, scheme: bearer}
+  parameters:
+    id: {name: id, in: path, required: true, schema: {type: string}, description: ULID}
+    limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
+    cursor: {name: cursor, in: query, schema: {type: string}}
+    site: {name: site, in: query, schema: {type: string}, description: Site slug}
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    Device:
+      description: The device
+      content: {application/json: {schema: {$ref: '#/components/schemas/Device'}}}
+    Credentials:
+      description: The device and its new API key (shown once)
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [device, api_key]
+            properties:
+              device: {$ref: '#/components/schemas/Device'}
+              api_key: {type: string}
+    Job:
+      description: The job
+      content: {application/json: {schema: {$ref: '#/components/schemas/Job'}}}
+    Print:
+      description: The print
+      content: {application/json: {schema: {$ref: '#/components/schemas/Print'}}}
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    DeviceKind: {type: string, enum: [label_printer, printer_3d, cutter, embroidery, raspberry_pi, other]}
+    DeviceStatus: {type: string, enum: [online, offline, error, disabled]}
+    JobType: {type: string, enum: [label, generic, manual]}
+    JobStatus: {type: string, enum: [queued, delivered, running, done, failed, cancelled]}
+    PrintStatus: {type: string, enum: [in_progress, completed, cancelled, error, interrupted]}
+    DeviceInput:
+      type: object
+      required: [kind, name, site_id]
+      properties:
+        kind: {$ref: '#/components/schemas/DeviceKind'}
+        name: {type: string, maxLength: 100}
+        site_id: {type: string}
+        location_id: {type: string}
+        model: {type: string, maxLength: 100}
+    DevicePatch:
+      type: object
+      properties:
+        name: {type: string, maxLength: 100}
+        location_id: {type: string, description: Empty string clears it}
+        model: {type: string, maxLength: 100}
+        disabled: {type: boolean}
+        version: {type: integer, description: Optimistic concurrency (409 version_conflict)}
+    MoonrakerInput:
+      type: object
+      required: [url, enabled]
+      properties:
+        url: {type: string, examples: ['http://voron.local:7125']}
+        enabled: {type: boolean}
+        api_key: {type: string, description: Omitted keeps the stored key; empty string clears it}
+        filament_item_id: {type: string, description: Inventory consumable (unit m, g or kg); empty clears}
+        grams_per_meter: {type: number, description: 'Filament weight (g/m) for g/kg items, default 2.98 (1.75 mm PLA)'}
+    Moonraker:
+      type: object
+      properties:
+        url: {type: string}
+        enabled: {type: boolean}
+        has_api_key: {type: boolean}
+        filament_item_id: {type: string}
+        grams_per_meter: {type: number}
+        last_sync_at: {type: string, format: date-time}
+        last_error: {type: string, description: 'Error code: unreachable, unauthorized, invalid_answer'}
+    PrinterState:
+      type: object
+      properties:
+        state: {type: string, description: 'Klipper print_stats state: standby, printing, paused, complete, cancelled, error'}
+        filename: {type: string}
+        progress: {type: number, description: 0 to 1}
+        extruder_temp: {type: number}
+        extruder_target: {type: number}
+        bed_temp: {type: number}
+        bed_target: {type: number}
+        updated_at: {type: string, format: date-time}
+    Device:
+      type: object
+      required: [id, kind, name, site_id, status, created_at, version]
+      properties:
+        id: {type: string}
+        kind: {$ref: '#/components/schemas/DeviceKind'}
+        name: {type: string}
+        site_id: {type: string}
+        location_id: {type: string}
+        model: {type: string}
+        status: {$ref: '#/components/schemas/DeviceStatus'}
+        last_seen_at: {type: string, format: date-time}
+        metadata: {type: object, additionalProperties: {type: string}, description: Reported by the agent}
+        key_prefix: {type: string, description: Prefix of the active API key}
+        moonraker: {$ref: '#/components/schemas/Moonraker'}
+        printer: {$ref: '#/components/schemas/PrinterState'}
+        created_by: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        version: {type: integer}
+    DevicePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Device'}}
+        next_cursor: {type: string}
+    AgentDevice:
+      type: object
+      properties: {id: {type: string}, kind: {type: string}, name: {type: string}, site_id: {type: string}}
+    Heartbeat:
+      type: object
+      properties:
+        status: {type: string, enum: [online, error], default: online}
+        metadata: {type: object, additionalProperties: {type: string}, maxProperties: 20}
+    StockLine:
+      type: object
+      required: [item_id, quantity, reference, status]
+      properties:
+        item_id: {type: string}
+        quantity: {type: number, description: In item units}
+        unit: {type: string}
+        reference: {type: string}
+        status: {type: string, enum: [pending, done, failed]}
+        error: {type: string, description: 'Error code: forbidden, insufficient_stock, not_found, invalid'}
+    JobInput:
+      type: object
+      required: [payload]
+      properties:
+        payload: {type: object, description: Free-form JSON (max 16 KiB)}
+        project_id: {type: string}
+    LogInput:
+      type: object
+      properties:
+        project_id: {type: string}
+        file_id: {type: string, description: Design file (files service)}
+        notes: {type: string, maxLength: 1000}
+        started_at: {type: string, format: date-time}
+        ended_at: {type: string, format: date-time}
+        consumables:
+          type: array
+          maxItems: 20
+          items: {type: object, required: [item_id, quantity], properties: {item_id: {type: string}, quantity: {type: number, exclusiveMinimum: 0}}}
+    Job:
+      type: object
+      required: [id, site_id, type, status, created_at]
+      properties:
+        id: {type: string}
+        device_id: {type: string, description: Empty for label jobs waiting for an online printer}
+        site_id: {type: string}
+        type: {$ref: '#/components/schemas/JobType'}
+        status: {$ref: '#/components/schemas/JobStatus'}
+        payload:
+          type: object
+          description: |
+            Label jobs: `item_id`, `short_code`, `qr_url`, `copies`, `label_url` (agent endpoint serving the SVG).
+        project_id: {type: string}
+        file_id: {type: string}
+        notes: {type: string}
+        consumables: {type: array, items: {$ref: '#/components/schemas/StockLine'}}
+        attempts: {type: integer}
+        error: {type: string}
+        result: {type: object}
+        created_by: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        started_at: {type: string, format: date-time}
+        finished_at: {type: string, format: date-time}
+    JobPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Job'}}
+        next_cursor: {type: string}
+    AttributionInput:
+      type: object
+      properties:
+        user_id: {type: string, description: Keycloak ID; empty clears it}
+        project_id: {type: string, description: Empty clears it}
+        consume_filament: {type: boolean}
+    Print:
+      type: object
+      required: [id, device_id, site_id, moonraker_job_id, filename, status]
+      properties:
+        id: {type: string}
+        device_id: {type: string}
+        site_id: {type: string}
+        moonraker_job_id: {type: string}
+        filename: {type: string}
+        status: {$ref: '#/components/schemas/PrintStatus'}
+        started_at: {type: string, format: date-time}
+        ended_at: {type: string, format: date-time}
+        print_duration_s: {type: number}
+        filament_used_mm: {type: number}
+        user_id: {type: string}
+        project_id: {type: string}
+        attributed_by: {type: string}
+        attributed_at: {type: string, format: date-time}
+        stock: {$ref: '#/components/schemas/StockLine'}
+    PrintPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Print'}}
+        next_cursor: {type: string}
