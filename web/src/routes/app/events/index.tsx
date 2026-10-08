@@ -15,6 +15,11 @@ export const Route = createFileRoute('/app/events/')({
     site: str(search.site),
     project: str(search.project),
     mine: search.mine === true || search.mine === 'true' ? true : undefined,
+    modal: search.modal === 'event' || search.modal === 'event-new' ? search.modal : undefined,
+    id: str(search.id),
+    at: str(search.at),
+    start: str(search.start),
+    end: str(search.end),
   }),
   component: PlanningRoute,
 });

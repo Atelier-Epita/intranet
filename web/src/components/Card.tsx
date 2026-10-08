@@ -1,5 +1,5 @@
 import { cx } from '@ui/utils/cx';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 
 export interface CardProps {
   /** Card title (h2 by default). */
@@ -28,9 +28,11 @@ export function Card({
   bodyClassName,
   'aria-label': ariaLabel,
 }: CardProps) {
+  const titleId = useId();
   return (
     <section
       aria-label={ariaLabel}
+      aria-labelledby={title && !ariaLabel ? titleId : undefined}
       className={cx(
         'flex min-w-0 flex-col rounded-xl bg-primary shadow-xs ring-1 ring-secondary',
         className,
@@ -40,7 +42,11 @@ export function Card({
       {(title || action) && (
         <header className="flex items-start justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
           <div className="min-w-0">
-            {title && <Title className="font-semibold text-md text-primary">{title}</Title>}
+            {title && (
+              <Title id={titleId} className="font-semibold text-md text-primary">
+                {title}
+              </Title>
+            )}
             {description && <p className="mt-0.5 text-sm text-tertiary">{description}</p>}
           </div>
           {action && <div className="shrink-0">{action}</div>}

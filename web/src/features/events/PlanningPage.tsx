@@ -23,6 +23,15 @@ export interface PlanningSearch {
   site?: string;
   project?: string;
   mine?: boolean;
+  /** Event modal (`event`) or creation modal (`event-new`), see EventCalendar. */
+  modal?: 'event' | 'event-new';
+  /** Event id of the `event` modal. */
+  id?: string;
+  /** Occurrence start of a recurring event (`event` modal). */
+  at?: string;
+  /** Prefilled slot of the `event-new` modal (`YYYY-MM-DD` or `YYYY-MM-DDTHH:mm`). */
+  start?: string;
+  end?: string;
 }
 
 export interface PlanningPageProps {

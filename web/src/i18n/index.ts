@@ -1,6 +1,8 @@
 import { createInstance, type i18n } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import type { Lang } from '../lib/cookies';
+import dashboardEn from './locales/dashboard.en.json';
+import dashboardFr from './locales/dashboard.fr.json';
 import devicesEn from './locales/devices.en.json';
 import devicesFr from './locales/devices.fr.json';
 import en from './locales/en.json';
@@ -24,6 +26,7 @@ export const resources = {
       notifications: notificationsFr,
       devices: devicesFr,
       ui: uiFr,
+      dashboard: dashboardFr,
     },
   },
   en: {
@@ -33,6 +36,7 @@ export const resources = {
       notifications: notificationsEn,
       devices: devicesEn,
       ui: uiEn,
+      dashboard: dashboardEn,
     },
   },
 } as const;

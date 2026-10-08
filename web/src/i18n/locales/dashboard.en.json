@@ -1,0 +1,60 @@
+{
+  "title": "Dashboard",
+  "greeting": "Hello {{name}}",
+  "lead": "Here is what is coming up today, {{date}}.",
+  "seeAll": "See all",
+  "quick": {
+    "title": "Quick actions",
+    "event": "Create an event",
+    "borrowing": "New borrowing",
+    "issue": "Report an issue",
+    "project": "New project",
+    "expense": "Expense claim"
+  },
+  "events": {
+    "title": "Upcoming events",
+    "lead": "The next 5 days",
+    "empty": "No event in the next 5 days.",
+    "allDay": "All day"
+  },
+  "borrowings": {
+    "title": "My borrowings",
+    "empty": "No ongoing borrowing.",
+    "due": "Due on {{date}}",
+    "overdue": "Overdue",
+    "dueSoon": "Due soon",
+    "items_one": "{{count}} item",
+    "items_many": "{{count}} items",
+    "items_other": "{{count}} items"
+  },
+  "approvals": {
+    "title": "To approve",
+    "empty": "Nothing to approve right now.",
+    "sheets": "Borrowing sheets",
+    "purchases": "Purchases",
+    "expenses": "Expense claims"
+  },
+  "inventory": {
+    "title": "Inventory",
+    "lowStock": "Low stock",
+    "openIssues": "Open issues",
+    "empty": "No alert."
+  },
+  "projects": {
+    "title": "My projects",
+    "empty": "You are not part of any project."
+  },
+  "finance": {
+    "title": "Finances",
+    "unpaid": "Unpaid invoices",
+    "unpaidDetail_one": "{{count}} invoice, {{overdue}} overdue",
+    "unpaidDetail_many": "{{count}} invoices, {{overdue}} overdue",
+    "unpaidDetail_other": "{{count}} invoices, {{overdue}} overdue",
+    "approvals": "Pending approvals",
+    "empty": "No figure available."
+  },
+  "notifications": {
+    "title": "Unread notifications",
+    "empty": "You are all caught up."
+  }
+}

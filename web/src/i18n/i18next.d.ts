@@ -1,4 +1,5 @@
 import 'i18next';
+import type dashboardFr from './locales/dashboard.fr.json';
 import type devicesFr from './locales/devices.fr.json';
 import type financeFr from './locales/finance.fr.json';
 import type fr from './locales/fr.json';
@@ -14,6 +15,7 @@ declare module 'i18next' {
         notifications: typeof notificationsFr;
         devices: typeof devicesFr;
         ui: typeof uiFr;
+        dashboard: typeof dashboardFr;
       };
     };
   }
