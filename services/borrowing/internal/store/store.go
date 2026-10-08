@@ -19,7 +19,7 @@ import (
 const Service = "borrowing"
 
 // ResolvedStatuses are the sheet statuses that no longer hold any item.
-var ResolvedStatuses = []string{"rendu", "annule"}
+var ResolvedStatuses = []string{"returned", "cancelled"}
 
 // Store gives access to the borrowing database.
 type Store struct {

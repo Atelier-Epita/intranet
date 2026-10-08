@@ -15,7 +15,7 @@ import (
 )
 
 // ExtractKinds lists the document kinds understood by vision.
-var ExtractKinds = []string{"auto", "cni", "epita_card"}
+var ExtractKinds = []string{"auto", "fr_id_card", "epita_card"}
 
 // noStore marks a response carrying identity data as never cacheable.
 func noStore(c *gin.Context) {

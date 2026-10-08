@@ -18,13 +18,13 @@ import (
 
 // Statuses (French slugs).
 const (
-	StatusActive   = "actif"
-	StatusArchived = "archive"
-	StatusShredded = "efface"
+	StatusActive   = "active"
+	StatusArchived = "archived"
+	StatusShredded = "erased"
 )
 
 // DocumentTypes lists the accepted identity documents.
-var DocumentTypes = []string{"cni", "epita_card", "autre"}
+var DocumentTypes = []string{"fr_id_card", "epita_card", "other"}
 
 // Person is the current-state document. Identity fields hold sealed values.
 type Person struct {
@@ -205,7 +205,7 @@ func (p Patch) Validate() error {
 	if p.BirthDate != nil {
 		f.check(validBirthDate(*p.BirthDate), "birth_date", "date")
 	}
-	f.contact(deref(p.Email, ""), deref(p.Phone, ""), deref(p.DocumentType, "autre"), deref(p.MemberID, ""))
+	f.contact(deref(p.Email, ""), deref(p.Phone, ""), deref(p.DocumentType, "other"), deref(p.MemberID, ""))
 	return f.err()
 }
 

@@ -25,7 +25,7 @@ func status(err error) int { return problem.From(err).Status }
 
 func TestInventory(t *testing.T) {
 	up, inv, _, _ := setup(t)
-	up.AddItem(clients.Item{ID: "01J0000000000000000000000A", Name: "Scie", SiteID: "paris", Status: "disponible", ShortCode: "A-XYZ"})
+	up.AddItem(clients.Item{ID: "01J0000000000000000000000A", Name: "Scie", SiteID: "paris", Status: "available", ShortCode: "A-XYZ"})
 	ctx := testenv.As(testenv.Member)
 	it, err := inv.Item(ctx, "01J0000000000000000000000A")
 	if err != nil || it.Name != "Scie" {
@@ -105,7 +105,7 @@ func TestFiles(t *testing.T) {
 func TestVision(t *testing.T) {
 	up, _, _, vision := setup(t)
 	birth := "1999-04-01"
-	up.Identity = clients.Identity{DocumentType: "cni", FirstName: "Élodie", LastName: "Martin", BirthDate: &birth, Confidence: 0.9}
+	up.Identity = clients.Identity{DocumentType: "fr_id_card", FirstName: "Élodie", LastName: "Martin", BirthDate: &birth, Confidence: 0.9}
 	up.Codes = []clients.Code{{ImageIndex: 1, Text: "https://x/q/A-1", Format: "qr"}}
 	ctx := testenv.As(testenv.Member)
 	id, err := vision.ExtractIdentity(ctx, clients.Image{Data: testenv.JPEG}, "auto")

@@ -10,7 +10,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 )
 
-// Return records returned items (partial returns allowed); the sheet is rendu once every
+// Return records returned items (partial returns allowed); the sheet is returned once every
 // item is back, which starts the identity retention of an external borrower.
 func (s *Service) Return(ctx context.Context, id string, in ReturnInput) (Sheet, error) {
 	sh, err := s.Load(ctx, id)

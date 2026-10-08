@@ -102,7 +102,7 @@ func TestCreateValidation(t *testing.T) {
 	ctx := testenv.As(testenv.Admin)
 	lyon := e.Item("lyon").ID
 	broken := e.Item(testenv.Site)
-	broken.Status = "en_maintenance"
+	broken.Status = "in_maintenance"
 	e.Upstream.AddItem(broken)
 	missing := "01JZZZZZZZZZZZZZZZZZZZZZZZ"
 	_, err := e.Sheets.Create(ctx, e.MemberInput(lyon, broken.ID, missing))
@@ -150,7 +150,7 @@ func TestApprovalChecks(t *testing.T) {
 	if _, err := e.Sheets.Submit(ctx, sh.ID, e.Signature(sh)); code(err) != "sheet_not_draft" {
 		t.Fatalf("submit twice: %v", err)
 	}
-	it := clients.Item{ID: items[1], Name: "x", SiteID: testenv.Site, Status: "emprunte"}
+	it := clients.Item{ID: items[1], Name: "x", SiteID: testenv.Site, Status: "borrowed"}
 	e.Upstream.AddItem(it)
 	if _, err := e.Sheets.Approve(ctx, sh.ID); code(err) != "items_unavailable" {
 		t.Fatalf("approve unavailable: %v", err)

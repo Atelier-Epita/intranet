@@ -8,7 +8,7 @@ import (
 )
 
 // StatusAvailable is the inventory status of an item that can be borrowed.
-const StatusAvailable = "disponible"
+const StatusAvailable = "available"
 
 // Item is the subset of an inventory item borrowing needs.
 type Item struct {

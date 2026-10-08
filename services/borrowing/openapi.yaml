@@ -5,11 +5,11 @@ info:
   description: |
     Borrowing sheets (replacing the paper process) and external borrowers.
 
-    Sheet lifecycle: `brouillon → en_attente_validation → en_cours → partiellement_rendu → rendu` (+ `annule`
+    Sheet lifecycle: `draft → pending_approval → checked_out → partially_returned → returned` (+ `cancelled`
     before checkout). Sheet ARN: `atl:borrowing:<site>:sheet/<id>`; the site (`atl:settings:<site>:site/<site>`)
     and, when set, the project (`atl:projects:<site>:project/<id>`) are passed to authz as parents.
     Checkout, return and signature files are uploaded through the files service with the sheet ARN as owner.
-    Items are validated against inventory with the caller principal (they must be `disponible` on the sheet
+    Items are validated against inventory with the caller principal (they must be `available` on the sheet
     site and not held by another checked out sheet).
 
     Access: the member borrower and the creator of a sheet may always read and act on it (edit, submit,
@@ -28,8 +28,8 @@ info:
     `borrowing.identity.read` (sensitive) and a passkey step-up within 15 minutes; every access is audited.
     The photo is streamed, never exposed through a presigned URL. Retention: once a person has no
     unresolved sheet, the photo and contact are deleted after `BORROWING_ID_PHOTO_RETENTION` (default 1 day,
-    status `archive`), names and birth date are crypto-shredded after `BORROWING_ARCHIVE_RETENTION`
-    (default 5 years, status `efface`; sheets then show a pseudonym). Nothing is deleted while a sheet
+    status `archived`), names and birth date are crypto-shredded after `BORROWING_ARCHIVE_RETENTION`
+    (default 5 years, status `erased`; sheets then show a pseudonym). Nothing is deleted while a sheet
     is unresolved.
 
     Events: `borrowing.sheet.v1` (`created`, `updated`, `submitted`, `approved`, `checked_out`
@@ -64,8 +64,8 @@ paths:
 
         - `read`: same rule as `GET /v1/borrowing/sheets/{id}` (member borrower, creator, `borrowing.sheet.read`,
           `read_all`, `approve`).
-        - `write`: the member borrower and the creator while the sheet is `brouillon`, `en_attente_validation`
-          (checkout photos, signature), `en_cours` or `partiellement_rendu` (return photos); otherwise
+        - `write`: the member borrower and the creator while the sheet is `draft`, `pending_approval`
+          (checkout photos, signature), `checked_out` or `partially_returned` (return photos); otherwise
           `borrowing.sheet.update`.
       security: []
       parameters:
@@ -97,7 +97,7 @@ paths:
               required: [image]
               properties:
                 image: {type: string, format: binary, description: 'jpeg, png, webp or heic'}
-                kind: {type: string, enum: [auto, cni, epita_card], default: auto}
+                kind: {type: string, enum: [auto, fr_id_card, epita_card], default: auto}
       responses:
         '200':
           description: Editable extracted fields
@@ -483,18 +483,18 @@ components:
         fields: {type: object, additionalProperties: {type: string}}
     SheetStatus:
       type: string
-      enum: [brouillon, en_attente_validation, en_cours, partiellement_rendu, rendu, annule]
+      enum: [draft, pending_approval, checked_out, partially_returned, returned, cancelled]
     PersonStatus:
       type: string
-      enum: [actif, archive, efface]
+      enum: [active, archived, erased]
     DocumentType:
       type: string
-      enum: [cni, epita_card, autre]
+      enum: [fr_id_card, epita_card, other]
     ExtractedIdentity:
       type: object
       required: [document_type, first_name, last_name, confidence, warnings]
       properties:
-        document_type: {type: string, enum: [cni, epita_card, unknown]}
+        document_type: {type: string, enum: [fr_id_card, epita_card, unknown]}
         first_name: {type: string}
         last_name: {type: string}
         birth_date: {type: [string, 'null'], format: date}
@@ -663,7 +663,7 @@ components:
               name: {type: string}
               short_code: {type: string}
               status: {type: string}
-              available: {type: boolean, description: disponible on the sheet site}
+              available: {type: boolean, description: available on the sheet site}
               on_sheet: {type: boolean}
               returned: {type: boolean}
         unresolved: {type: array, items: {type: string}, description: Codes not matching any readable item}
