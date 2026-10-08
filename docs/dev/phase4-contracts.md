@@ -113,3 +113,31 @@ Read-only bank synchronisation (features.md "Money"; banks: LCL and Wise).
   (authz checks `finance.account.read` / `finance.account.manage` against them).
 - Events: `bank.transaction.v1` (`imported` with `{transaction_id, account_id, site_id, amount_cents,
   currency, booking_date, counterparty, remittance}`), `bank.connection.v1`.
+
+## Notifications service
+
+In-app notification centre, e-mail, Discord webhooks and signed generic webhooks (features.md "Notifications").
+No browser push. All identifiers in English (see [english-identifiers](./english-identifiers.md)).
+
+- **Sources** (catalogue of notification types, each with default channels and a recipient rule), consumed from
+  Kafka: borrowing reminders (`borrowing.reminder.due_soon|overdue` → borrower), borrowing approval requested
+  (→ holders of `borrowing.sheet.approve` on the site), inventory low stock and issue reported/maintenance due
+  (→ holders of `inventory.issue.handle` / `inventory.maintenance.manage` on the site), purchase and expense
+  approval requested / decided (→ approvers / requester), invoice paid (→ invoice creator), bank consent expiring /
+  expired (→ holders of `finance.account.manage`), training expiring (→ member), new public event (opt-in),
+  project member added (→ member), monitoring alerts from Alertmanager (`POST /internal/v1/alerts` →
+  alert mailing list `ALERT_EMAIL` + holders of `notifications.broadcast.send`).
+  Recipients "holders of permission P on resource R" are resolved through authz (new RPC
+  `LookupSubjects(permission, resource) → user IDs`, additive proto change).
+- **Channels**: `in_app` (stored, unread/read, pagination), `email` (SMTP relay, Google Workspace in production,
+  rate limited queue, FR/EN templates by member locale), `discord` (webhook URL), `webhook` (generic HTTPS POST,
+  JSON CloudEvent body, `X-Atl-Signature: sha256=<HMAC>` with a per-webhook secret, retries with backoff,
+  delivery log). Webhook URLs and secrets encrypted with the keyring.
+- **Preferences**: per user × notification type × channel (defaults from the catalogue); users manage their own
+  webhooks; organisation-wide webhooks need `notifications.webhook.manage`; broadcasts need
+  `notifications.broadcast.send`.
+- **Delivery**: idempotent per (source event ID, recipient, channel); failures retried by a lease job;
+  undeliverable after N attempts → marked failed (visible to the user / admins).
+- Erasure: consume `members.member.erased` → delete the member's notifications, preferences and webhooks.
+- ARNs: `atl:notifications:*:webhook/<id>`, `atl:notifications:*:broadcast/<id>`.
+- Events: `notifications.delivery.v1` (`failed`).
