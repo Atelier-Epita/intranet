@@ -17,8 +17,8 @@ describe('StatusesPage', () => {
     mockApi({ 'GET /v1/members/statuses': page(statuses) });
     renderApp(<StatusesPage />, { lang: 'en' });
     expect(await screen.findByText('Active')).toBeInTheDocument();
-    const keys = screen.getAllByText(/^(actif|bureau)$/).map((e) => e.textContent);
-    expect(keys).toEqual(['actif', 'bureau']);
+    const keys = screen.getAllByText(/^(active|board)$/).map((e) => e.textContent);
+    expect(keys).toEqual(['active', 'board']);
   });
 
   it('creates a status with client validation', async () => {
@@ -34,7 +34,7 @@ describe('StatusesPage', () => {
     expect(screen.getByText(/Format invalide/)).toBeInTheDocument();
     expect(screen.getByText('Ce champ est obligatoire.')).toBeInTheDocument();
     await user.clear(screen.getByLabelText(/^Clé/));
-    await user.type(screen.getByLabelText(/^Clé/), 'membre');
+    await user.type(screen.getByLabelText(/^Clé/), 'member');
     await user.type(screen.getByLabelText(/Libellé \(français\)/), ' Membre ');
     await user.clear(screen.getByLabelText('Ordre'));
     await user.type(screen.getByLabelText('Ordre'), '3');
@@ -42,7 +42,7 @@ describe('StatusesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await vi.waitFor(() =>
       expect(api.find('POST /v1/members/statuses')[0]?.body).toEqual({
-        key: 'membre',
+        key: 'member',
         label: 'Membre',
         label_en: '',
         auto_renew: false,

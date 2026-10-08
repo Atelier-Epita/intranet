@@ -43,7 +43,7 @@ export function DocHeader({ doc }: { doc: DocLike }) {
         <dt>{t('finance.fields.customer')}</dt>
         <dd>
           {doc.customer_id ? (
-            <Link to="/app/finances/clients/$partyId" params={{ partyId: doc.customer_id }}>
+            <Link to="/app/finance/customers/$partyId" params={{ partyId: doc.customer_id }}>
               {customer.data?.name ?? doc.customer_id}
             </Link>
           ) : (
@@ -55,7 +55,7 @@ export function DocHeader({ doc }: { doc: DocLike }) {
         <div className="dl-row">
           <dt>{t('finance.fields.project')}</dt>
           <dd>
-            <Link to="/app/projets/$projectId" params={{ projectId: doc.project_id }}>
+            <Link to="/app/projects/$projectId" params={{ projectId: doc.project_id }}>
               {project.data?.name ?? doc.project_id}
             </Link>
           </dd>

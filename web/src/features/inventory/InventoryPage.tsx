@@ -88,7 +88,7 @@ export function InventoryPage({ initial = {} }: InventoryPageProps) {
         <div className="actions">
           {can(Permissions.inventoryCreate) && (
             <>
-              <Link to="/app/inventaire/nouveau" className="button button-primary">
+              <Link to="/app/inventory/new" className="button button-primary">
                 {t('inventory.create')}
               </Link>
               <button
@@ -105,7 +105,7 @@ export function InventoryPage({ initial = {} }: InventoryPageProps) {
             {exporting ? t('inventory.exporting') : t('inventory.export')}
           </button>
           {can(Permissions.locationRead) && (
-            <Link to="/app/inventaire/lieux" className="button">
+            <Link to="/app/inventory/locations" className="button">
               {t('inventory.locations.title')}
             </Link>
           )}

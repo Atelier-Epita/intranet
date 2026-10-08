@@ -56,7 +56,7 @@ export function UserMenu({ me }: { me: Me }) {
           <span className="muted">{me.email}</span>
         </p>
         <p>
-          <Link to="/app/profil" onClick={toggle}>
+          <Link to="/app/profile" onClick={toggle}>
             {t('user.profile')}
           </Link>
         </p>

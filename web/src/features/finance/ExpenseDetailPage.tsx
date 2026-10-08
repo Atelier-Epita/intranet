@@ -30,7 +30,7 @@ export function ExpenseDetailPage({ id }: { id: string }) {
   return (
     <section aria-labelledby="expense-title">
       <p>
-        <Link to="/app/finances/notes-de-frais">{t('finance.backToList')}</Link>
+        <Link to="/app/finance/expenses">{t('finance.backToList')}</Link>
       </p>
       <QueryState query={query} lines={6}>
         {(e) => <ExpenseView key={e.version} expense={e} />}
@@ -67,7 +67,7 @@ function ExpenseView({ expense }: { expense: Expense }) {
     mutationFn: () => deleteExpense(expense.id),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: financeKeys.list('expenses') });
-      await navigate({ to: '/app/finances/notes-de-frais' });
+      await navigate({ to: '/app/finance/expenses' });
     },
   });
   const mine = expense.requester_id === me.id;
@@ -126,9 +126,9 @@ function ExpenseView({ expense }: { expense: Expense }) {
           ))}
         </ul>
       )}
-      {capable(expense, 'edit', mine && (s === 'brouillon' || s === 'soumise')) && !editing && (
+      {capable(expense, 'edit', mine && (s === 'draft' || s === 'submitted')) && !editing && (
         <div className="actions">
-          {capable(expense, 'submit', s === 'brouillon') && (
+          {capable(expense, 'submit', s === 'draft') && (
             <button
               type="button"
               className="button button-primary"
@@ -145,7 +145,7 @@ function ExpenseView({ expense }: { expense: Expense }) {
       )}
       {editing && (
         <>
-          {s === 'soumise' && <p className="warning">{t('finance.expenses.editWarning')}</p>}
+          {s === 'submitted' && <p className="warning">{t('finance.expenses.editWarning')}</p>}
           <ExpenseForm
             initial={initial}
             receipts={expense.receipt_file_ids}
@@ -159,7 +159,7 @@ function ExpenseView({ expense }: { expense: Expense }) {
           />
         </>
       )}
-      {capable(expense, 'delete', mine && (s === 'brouillon' || s === 'refusee')) && (
+      {capable(expense, 'delete', mine && (s === 'draft' || s === 'rejected')) && (
         <ConfirmAction
           danger
           label={t('common.delete')}
@@ -167,7 +167,11 @@ function ExpenseView({ expense }: { expense: Expense }) {
           onConfirm={() => remove.mutateAsync()}
         />
       )}
-      {capable(expense, 'approve', s === 'soumise' && can(Permissions.expenseApprove) && !mine) && (
+      {capable(
+        expense,
+        'approve',
+        s === 'submitted' && can(Permissions.expenseApprove) && !mine,
+      ) && (
         <fieldset className="section">
           <legend>{t('finance.purchases.decision')}</legend>
           <SensitiveHint />
@@ -200,13 +204,13 @@ function ExpenseView({ expense }: { expense: Expense }) {
           </div>
         </fieldset>
       )}
-      {s === 'soumise' && can(Permissions.expenseApprove) && mine && (
+      {s === 'submitted' && can(Permissions.expenseApprove) && mine && (
         <p className="muted">{t('finance.expenses.noSelfApproval')}</p>
       )}
       {capable(
         expense,
         'record_payment',
-        s === 'approuvee' && paymentAccess(can).record && due > 0,
+        s === 'approved' && paymentAccess(can).record && due > 0,
       ) && (
         <>
           {!paying && (

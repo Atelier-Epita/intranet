@@ -61,7 +61,7 @@ describe('InventoryPage', () => {
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'perc' } });
     await waitFor(() => expect(api.find(`GET ${B}/items`).at(-1)?.query.get('q')).toBe('perc'));
     fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'tool' } });
-    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'perdu' } });
+    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'lost' } });
     fireEvent.change(screen.getByLabelText('Catégorie'), { target: { value: 'Bois' } });
     await userEvent.click(screen.getByLabelText('Stock bas uniquement'));
     await userEvent.click(screen.getByLabelText('Inclure les objets supprimés'));
@@ -72,7 +72,7 @@ describe('InventoryPage', () => {
       expect(Object.fromEntries(q ?? [])).toMatchObject({
         site: 'paris',
         kind: 'tool',
-        status: 'perdu',
+        status: 'lost',
         category: 'Bois',
         low_stock: 'true',
         include_deleted: 'true',
@@ -187,14 +187,14 @@ describe('InventoryPage', () => {
     });
     fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'status' } });
     fireEvent.change(screen.getAllByLabelText('Statut').at(-1) as HTMLElement, {
-      target: { value: 'perdu' },
+      target: { value: 'lost' },
     });
     await userEvent.type(screen.getByLabelText('Motif (facultatif)'), 'inventaire');
     await userEvent.click(screen.getByRole('button', { name: 'Appliquer' }));
     await waitFor(() =>
       expect(api.find(`POST ${B}/items/bulk`).at(-1)?.body).toMatchObject({
         action: 'status',
-        status: 'perdu',
+        status: 'lost',
         reason: 'inventaire',
       }),
     );

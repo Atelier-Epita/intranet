@@ -54,7 +54,7 @@ export function ProjectsPage() {
       <div className="page-header">
         <h1 id="projects-title">{t('projects.title')}</h1>
         {can(Permissions.projectsCreate) && (
-          <Link to="/app/projets/nouveau" className="button button-primary">
+          <Link to="/app/projects/new" className="button button-primary">
             {t('projects.create')}
           </Link>
         )}
@@ -133,7 +133,7 @@ export function ProjectsPage() {
                 {page.items.map((p) => (
                   <li key={p.id}>
                     <span>
-                      <Link to="/app/projets/$projectId" params={{ projectId: p.id }}>
+                      <Link to="/app/projects/$projectId" params={{ projectId: p.id }}>
                         {p.name}
                       </Link>{' '}
                       <span className="muted">

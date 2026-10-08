@@ -13,9 +13,9 @@ const P = { id: 'p1', site_id: 'paris' };
 describe('projects api', () => {
   it('lists projects with filters and builds ARNs', async () => {
     const m = mockApi({ [`GET ${B}`]: page([]) });
-    await api.listProjects({ status: 'devis', mine: false, q: 'rob', limit: 10, cursor: 'c' });
+    await api.listProjects({ status: 'quoted', mine: false, q: 'rob', limit: 10, cursor: 'c' });
     expect(Object.fromEntries(m.calls[0]?.query ?? [])).toEqual({
-      status: 'devis',
+      status: 'quoted',
       q: 'rob',
       limit: '10',
       cursor: 'c',
@@ -42,12 +42,12 @@ describe('projects api', () => {
     await api.createProject({ name: 'A', site_id: 'paris' });
     await api.updateProject('p1', { name: 'B' });
     await api.deleteProject('p1');
-    await api.changeProjectStatus('p1', 'devis');
+    await api.changeProjectStatus('p1', 'quoted');
     await api.provisionProject('p1');
-    await api.needsApi.list('p1', { status: 'demande', limit: 5 });
+    await api.needsApi.list('p1', { status: 'requested', limit: 5 });
     await api.needsApi.list('p1');
-    await api.needsApi.create('p1', { kind: 'outil', description: 'x', quantity: 1 });
-    await api.needsApi.update('p1', 'n1', { kind: 'outil', description: 'y', quantity: 2 });
+    await api.needsApi.create('p1', { kind: 'tool', description: 'x', quantity: 1 });
+    await api.needsApi.update('p1', 'n1', { kind: 'tool', description: 'y', quantity: 2 });
     await api.needsApi.remove('p1', 'n1');
     await api.projectCosts('p1');
     expect(m.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
@@ -64,8 +64,8 @@ describe('projects api', () => {
       `DELETE ${B}/p1/needs/n1`,
       `GET ${B}/p1/costs`,
     ]);
-    expect(m.calls[4]?.body).toEqual({ status: 'devis' });
-    expect(m.calls[6]?.query.get('status')).toBe('demande');
+    expect(m.calls[4]?.body).toEqual({ status: 'quoted' });
+    expect(m.calls[6]?.query.get('status')).toBe('requested');
   });
 
   it('calls the authz project endpoints with the site', async () => {

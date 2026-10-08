@@ -31,17 +31,17 @@ export function SheetDetailPage({ sheetId, added, onAdded }: SheetDetailPageProp
   return (
     <section aria-labelledby="sheet-title">
       <p>
-        <Link to="/app/emprunts">{t('borrowing.backToList')}</Link>
+        <Link to="/app/borrowing">{t('borrowing.backToList')}</Link>
       </p>
       <QueryState query={query} lines={8}>
         {(sheet) => (
           <>
             <SheetHeader sheet={sheet} />
-            {sheet.status === 'brouillon' && (
+            {sheet.status === 'draft' && (
               <DraftSection sheet={sheet} added={added} onAdded={onAdded} />
             )}
-            {sheet.status === 'en_attente_validation' && <ApprovalSection sheet={sheet} />}
-            {(sheet.status === 'en_cours' || sheet.status === 'partiellement_rendu') && (
+            {sheet.status === 'pending_approval' && <ApprovalSection sheet={sheet} />}
+            {(sheet.status === 'checked_out' || sheet.status === 'partially_returned') && (
               <ReturnSection sheet={sheet} added={added} onAdded={onAdded} />
             )}
             <SheetTimeline sheet={sheet} />
@@ -73,7 +73,7 @@ function SheetHeader({ sheet }: { sheet: Sheet }) {
             sheet.borrower.person_id &&
             !sheet.borrower.erased ? (
               <Link
-                to="/app/emprunts/personnes/$personId"
+                to="/app/borrowing/people/$personId"
                 params={{ personId: sheet.borrower.person_id }}
               >
                 {sheet.borrower.display_name}
@@ -109,7 +109,7 @@ function SheetHeader({ sheet }: { sheet: Sheet }) {
       <ul className="list-plain">
         {sheet.lines.map((line) => (
           <li key={line.item_id}>
-            <Link to="/app/inventaire/$itemId" params={{ itemId: line.item_id }}>
+            <Link to="/app/inventory/$itemId" params={{ itemId: line.item_id }}>
               {line.name}
             </Link>
             <span>

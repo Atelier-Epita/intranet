@@ -39,7 +39,7 @@ export function SheetTimeline({ sheet }: { sheet: Sheet }) {
       key: 'approved',
       label: t('borrowing.timeline.approved'),
       body:
-        sheet.status !== 'brouillon' && sheet.checkout_photo_ids.length > 0 ? (
+        sheet.status !== 'draft' && sheet.checkout_photo_ids.length > 0 ? (
           <PhotoGallery
             fileIds={sheet.checkout_photo_ids}
             alt={t('borrowing.photos.checkoutAlt')}

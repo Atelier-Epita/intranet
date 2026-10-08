@@ -47,8 +47,8 @@ describe('loadSession', () => {
     fetchMock.mockResolvedValue(
       jsonResponse({ title: 'Unauthorized', status: 401 }, { status: 401 }),
     );
-    await expect(loadSession('/app/projets')).rejects.toEqual({
-      redirect: { to: '/connexion', search: { redirect: '/app/projets' } },
+    await expect(loadSession('/app/projects')).rejects.toEqual({
+      redirect: { to: '/login', search: { redirect: '/app/projects' } },
     });
   });
 

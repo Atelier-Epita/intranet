@@ -17,13 +17,13 @@ export function PurchaseFormPage() {
     mutationFn: requestPurchase,
     onSuccess: async (p) => {
       await client.invalidateQueries({ queryKey: financeKeys.list('purchases') });
-      await navigate({ to: '/app/finances/achats/$purchaseId', params: { purchaseId: p.id } });
+      await navigate({ to: '/app/finance/purchases/$purchaseId', params: { purchaseId: p.id } });
     },
   });
   return (
     <section aria-labelledby="purchase-new-title">
       <p>
-        <Link to="/app/finances/achats">{t('finance.backToList')}</Link>
+        <Link to="/app/finance/purchases">{t('finance.backToList')}</Link>
       </p>
       <h2 id="purchase-new-title">{t('finance.purchases.new')}</h2>
       <PurchaseForm

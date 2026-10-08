@@ -26,7 +26,7 @@ export function EventDetailPage({ eventId, at }: EventDetailPageProps) {
   return (
     <section aria-labelledby="event-title">
       <p>
-        <Link to="/app/evenements">{t('eventsApp.backToPlanning')}</Link>
+        <Link to="/app/events">{t('eventsApp.backToPlanning')}</Link>
       </p>
       <QueryState query={query} lines={8}>
         {(event) => <EventView event={event} at={at} />}
@@ -82,10 +82,10 @@ function EventActions({ event, at }: { event: CalEvent; at?: string }) {
       void client.invalidateQueries({ queryKey: eventKeys.occurrences() });
       if (leave) {
         client.removeQueries({ queryKey: eventKeys.detail(event.id) });
-        await navigate({ to: '/app/evenements' });
+        await navigate({ to: '/app/events' });
       } else {
         client.setQueryData(eventKeys.detail(event.id), saved as CalEvent);
-        await navigate({ to: '/app/evenements/$eventId', params: { eventId: event.id } });
+        await navigate({ to: '/app/events/$eventId', params: { eventId: event.id } });
       }
     } catch (err) {
       setError(err);
@@ -105,11 +105,7 @@ function EventActions({ event, at }: { event: CalEvent; at?: string }) {
   return (
     <div className="actions">
       {rights.edit && (
-        <Link
-          to="/app/evenements/$eventId/modifier"
-          params={{ eventId: event.id }}
-          className="button"
-        >
+        <Link to="/app/events/$eventId/edit" params={{ eventId: event.id }} className="button">
           {t('common.edit')}
         </Link>
       )}

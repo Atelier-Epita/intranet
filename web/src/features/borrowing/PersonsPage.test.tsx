@@ -30,7 +30,7 @@ const identity = {
   birth_date: '2001-02-03',
   email: 'jean@example.org',
   phone: '0601020304',
-  document_type: 'cni',
+  document_type: 'fr_id_card',
   has_photo: true,
 };
 
@@ -40,13 +40,13 @@ describe('PersonsPage', () => {
       'GET /v1/authz/settings/sites': page(sites),
       [`GET ${B}/persons`]: page([
         person(),
-        person({ id: 'p2', display_name: 'Personne externe #a1b2c3', status: 'efface' }),
+        person({ id: 'p2', display_name: 'Personne externe #a1b2c3', status: 'erased' }),
       ]),
     });
     renderApp(<PersonsPage />, { permissions: [Permissions.personManage] });
     expect(await screen.findByRole('link', { name: 'Jean Dupont' })).toBeInTheDocument();
     expect(screen.getAllByText('Effacée')).toHaveLength(2);
-    expect(api.find(`GET ${B}/persons`)[0]?.query.get('status')).toBe('actif');
+    expect(api.find(`GET ${B}/persons`)[0]?.query.get('status')).toBe('active');
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'du' } });
     fireEvent.change(screen.getByLabelText('Statut'), { target: { value: '' } });
     await waitFor(() =>
@@ -94,7 +94,7 @@ describe('PersonDetailPage', () => {
         archive_at: '2026-11-01T00:00:00Z',
         shred_at: '2031-11-01T00:00:00Z',
       }),
-      [`GET ${B}/sheets`]: page([sheet({ status: 'rendu' })]),
+      [`GET ${B}/sheets`]: page([sheet({ status: 'returned' })]),
       [`GET ${B}/persons/p1/identity`]: identity,
       [`GET ${B}/persons/p1/photo`]: () =>
         new Response('img', { headers: { 'Content-Type': 'image/webp' } }),

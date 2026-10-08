@@ -36,11 +36,11 @@ export function PlanningPage({ search, onSearch }: PlanningPageProps) {
   const { can } = useSession();
   const [adminMode] = useAdminMode();
   const sites = useSites();
-  const view = search.view ?? 'agenda';
+  const view = search.view ?? 'list';
   const length = VIEW_DAYS[view];
   const today = isoDay(new Date());
   const anchor = search.from ?? today;
-  const from = view === 'semaine' ? weekStart(anchor) : anchor;
+  const from = view === 'week' ? weekStart(anchor) : anchor;
   const days = dayRange(from, length);
   const filters = { site: search.site, project: search.project, mine: search.mine };
   const range = { from: startOfDayIso(from), to: startOfDayIso(addDays(from, length)) };
@@ -60,11 +60,11 @@ export function PlanningPage({ search, onSearch }: PlanningPageProps) {
         <h1 id="planning-title">{t('eventsApp.title')}</h1>
         <div className="actions">
           {can(Permissions.eventsCreate) && (
-            <Link to="/app/evenements/nouveau" className="button button-primary">
+            <Link to="/app/events/new" className="button button-primary">
               {t('eventsApp.create')}
             </Link>
           )}
-          <Link to="/app/profil" hash="agenda" className="button">
+          <Link to="/app/profile" hash="calendar" className="button">
             {t('eventsApp.myFeed')}
           </Link>
         </div>
@@ -119,7 +119,7 @@ export function PlanningPage({ search, onSearch }: PlanningPageProps) {
               days={days}
               today={today}
               headingLevel="h2"
-              layout={view === 'agenda' ? 'list' : 'grid'}
+              layout={view === 'list' ? 'list' : 'grid'}
               siteName={siteName}
               renderTitle={(o) => <OccurrenceLink occurrence={o} />}
               renderExtra={(o) => <OccurrenceBadges occurrence={o} />}
@@ -135,7 +135,7 @@ export function PlanningPage({ search, onSearch }: PlanningPageProps) {
 function OccurrenceLink({ occurrence: o }: { occurrence: Occurrence }) {
   return (
     <Link
-      to="/app/evenements/$eventId"
+      to="/app/events/$eventId"
       params={{ eventId: o.event_id }}
       search={o.recurring ? { at: o.starts_at } : {}}
     >

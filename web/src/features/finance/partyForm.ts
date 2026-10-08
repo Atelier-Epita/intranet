@@ -22,7 +22,7 @@ export interface PartyValues {
 /** Form values of a party (empty form when undefined). */
 export function partyValues(p?: Party): PartyValues {
   return {
-    kind: p?.kind ?? 'entreprise',
+    kind: p?.kind ?? 'company',
     name: p?.name ?? '',
     siren: p?.siren ?? '',
     siret: p?.siret ?? '',

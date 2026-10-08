@@ -9,14 +9,14 @@ export function item(overrides: Partial<Item> = {}): Item {
     kind: 'tool',
     name: 'Perceuse',
     site_id: 'paris',
-    status: 'disponible',
+    status: 'available',
     short_code: 'A-7K3QZ0MD',
     ...overrides,
   };
 }
 
 export function location(overrides: Partial<Location> = {}): Location {
-  return { id: 'l1', site_id: 'paris', type: 'salle', name: 'Salle A', ...overrides };
+  return { id: 'l1', site_id: 'paris', type: 'room', name: 'Salle A', ...overrides };
 }
 
 export function sheet(overrides: Partial<Sheet> = {}): Sheet {
@@ -28,7 +28,7 @@ export function sheet(overrides: Partial<Sheet> = {}): Sheet {
     lines: [{ item_id: 'i1', name: 'Perceuse', short_code: 'A-7K3QZ0MD' }],
     due_at: '2026-10-14T16:00:00Z',
     overdue: false,
-    status: 'brouillon',
+    status: 'draft',
     checkout_photo_ids: [],
     returns: [],
     reminders: {},
@@ -43,11 +43,11 @@ export function person(overrides: Partial<Person> = {}): Person {
   return {
     id: 'p1',
     display_name: 'Jean Dupont',
-    document_type: 'cni',
+    document_type: 'fr_id_card',
     site_ids: ['paris'],
     channels: ['email'],
     has_photo: true,
-    status: 'actif',
+    status: 'active',
     created_at: '2026-10-01T08:00:00Z',
     updated_at: '2026-10-01T08:00:00Z',
     ...overrides,

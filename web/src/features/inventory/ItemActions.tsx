@@ -28,7 +28,7 @@ export function ItemActions({ item }: { item: Item }) {
     mutationFn: (force: boolean) => deleteItem(item.id, force),
     onSuccess: (next, force) => {
       save(next);
-      if (force) void navigate({ to: '/app/inventaire' });
+      if (force) void navigate({ to: '/app/inventory' });
     },
   });
   const restore = useMutation({ mutationFn: () => restoreItem(item.id), onSuccess: save });

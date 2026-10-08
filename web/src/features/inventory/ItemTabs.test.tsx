@@ -95,7 +95,7 @@ const issue = {
   site_id: 'paris',
   title: 'Mandrin bloqué',
   description: 'Ne serre plus',
-  status: 'ouvert' as const,
+  status: 'open' as const,
   photos: ['f1'],
   created_at: '2026-10-01T10:00:00Z',
 };
@@ -148,10 +148,10 @@ describe('IssuesTab', () => {
   });
 
   it('moves issues through their statuses', async () => {
-    let status: string = 'ouvert';
+    let status: string = 'open';
     const api = mockApi({
       [`GET ${B}/issues`]: () =>
-        page([{ ...issue, status, resolution: status === 'resolu' ? 'Changé' : undefined }]),
+        page([{ ...issue, status, resolution: status === 'resolved' ? 'Changé' : undefined }]),
       'GET /v1/files/f1/url': { url: 'https://s3/f1', variant: 'thumb', expires_at: '' },
       [`PUT ${B}/issues/is1/status`]: (c: { body: { status: string } }) => {
         status = c.body.status;
@@ -168,8 +168,8 @@ describe('IssuesTab', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Marquer comme résolu' }));
     expect(await screen.findByText('Résolu')).toBeInTheDocument();
     expect(api.find(`PUT ${B}/issues/is1/status`).map((c) => c.body)).toEqual([
-      { status: 'en_cours' },
-      { status: 'resolu', resolution: 'Changé' },
+      { status: 'in_progress' },
+      { status: 'resolved', resolution: 'Changé' },
     ]);
   });
 });

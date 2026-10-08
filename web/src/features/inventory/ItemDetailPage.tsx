@@ -16,7 +16,7 @@ import { MaintenanceTab } from './MaintenanceTab';
 import { inventoryKeys } from './queries';
 import { StockTab } from './StockTab';
 
-export const ITEM_TABS = ['apercu', 'stock', 'maintenance', 'incidents', 'historique'] as const;
+export const ITEM_TABS = ['overview', 'stock', 'maintenance', 'issues', 'history'] as const;
 export type ItemTab = (typeof ITEM_TABS)[number];
 
 export interface ItemDetailPageProps {
@@ -35,12 +35,12 @@ export function ItemDetailPage({ itemId, tab, onTab }: ItemDetailPageProps) {
   return (
     <section aria-labelledby="item-title">
       <p>
-        <Link to="/app/inventaire">{t('inventory.backToList')}</Link>
+        <Link to="/app/inventory">{t('inventory.backToList')}</Link>
       </p>
       <QueryState query={query} lines={8}>
         {(item) => {
           const tabs = ITEM_TABS.filter((k) => k !== 'stock' || item.kind === 'consumable');
-          const active = tabs.includes(tab) ? tab : 'apercu';
+          const active = tabs.includes(tab) ? tab : 'overview';
           return (
             <>
               <ItemHeader item={item} />
@@ -52,11 +52,11 @@ export function ItemDetailPage({ itemId, tab, onTab }: ItemDetailPageProps) {
                 onChange={onTab}
               />
               <div {...tabPanelProps('item', active)}>
-                {active === 'apercu' && <ItemOverview item={item} />}
+                {active === 'overview' && <ItemOverview item={item} />}
                 {active === 'stock' && <StockTab item={item} />}
                 {active === 'maintenance' && <MaintenanceTab item={item} />}
-                {active === 'incidents' && <IssuesTab item={item} />}
-                {active === 'historique' && <ItemHistoryTab itemId={item.id} />}
+                {active === 'issues' && <IssuesTab item={item} />}
+                {active === 'history' && <ItemHistoryTab itemId={item.id} />}
               </div>
             </>
           );
@@ -79,7 +79,7 @@ function ItemHeader({ item }: { item: Item }) {
         </p>
       </div>
       {can(Permissions.inventoryUpdate) && !item.deleted_at && (
-        <Link to="/app/inventaire/$itemId/modifier" params={{ itemId: item.id }} className="button">
+        <Link to="/app/inventory/$itemId/edit" params={{ itemId: item.id }} className="button">
           {t('common.edit')}
         </Link>
       )}

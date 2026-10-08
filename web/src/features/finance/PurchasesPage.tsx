@@ -35,7 +35,7 @@ export function PurchasesPage() {
   const [q, setQ] = useState<string | undefined>();
   const filters = {
     mine: scope === 'mine' || undefined,
-    status: scope === 'queue' ? 'demande' : status || undefined,
+    status: scope === 'queue' ? 'requested' : status || undefined,
     site: site || undefined,
     q,
   };
@@ -51,7 +51,7 @@ export function PurchasesPage() {
       <div className="page-header">
         <h2 id="purchases-title">{t('finance.sections.purchases')}</h2>
         {can(Permissions.purchaseRequest) && (
-          <Link to="/app/finances/achats/nouveau" className="button button-primary">
+          <Link to="/app/finance/purchases/new" className="button button-primary">
             {t('finance.purchases.new')}
           </Link>
         )}
@@ -123,7 +123,7 @@ export function PurchaseTable({ purchases }: { purchases: readonly Purchase[] })
           {purchases.map((p) => (
             <tr key={p.id}>
               <td>
-                <Link to="/app/finances/achats/$purchaseId" params={{ purchaseId: p.id }}>
+                <Link to="/app/finance/purchases/$purchaseId" params={{ purchaseId: p.id }}>
                   {p.title}
                 </Link>
               </td>

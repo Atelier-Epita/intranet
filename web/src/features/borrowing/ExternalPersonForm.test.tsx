@@ -28,7 +28,7 @@ describe('ExternalPersonForm', () => {
     const api = mockApi({
       'GET /v1/authz/settings/sites': page(sites),
       [`POST ${B}/identity/extract`]: {
-        document_type: 'cni',
+        document_type: 'fr_id_card',
         first_name: 'JEAN',
         last_name: 'DUPONT',
         birth_date: '2001-02-03',
@@ -42,7 +42,7 @@ describe('ExternalPersonForm', () => {
     expect(screen.getByText(/supprimée un jour après le retour complet/)).toBeInTheDocument();
     await userEvent.upload(
       screen.getByLabelText('Choisir une photo de la pièce'),
-      imageFile('cni.jpg'),
+      imageFile('id-card.jpg'),
     );
     expect(screen.getByRole('img', { name: "Photo de la pièce d'identité" })).toHaveAttribute(
       'src',
@@ -54,7 +54,7 @@ describe('ExternalPersonForm', () => {
     expect(screen.getByLabelText(/^Prénom/)).toHaveValue('JEAN');
     expect(screen.getByLabelText(/^Date de naissance/)).toHaveValue('2001-02-03');
     const extract = api.find(`POST ${B}/identity/extract`)[0]?.body as FormData;
-    expect(extract.get('kind')).toBe('cni');
+    expect(extract.get('kind')).toBe('fr_id_card');
 
     await userEvent.clear(screen.getByLabelText(/^Prénom/));
     await userEvent.type(screen.getByLabelText(/^Prénom/), 'Jean');
@@ -75,7 +75,7 @@ describe('ExternalPersonForm', () => {
     expect(form.get('last_name')).toBe('DUPONT');
     expect(form.get('email')).toBe('jean@example.org');
     expect(form.get('site_id')).toBe('lyon');
-    expect(form.get('document_type')).toBe('cni');
+    expect(form.get('document_type')).toBe('fr_id_card');
     expect(form.get('photo')).toBeInstanceOf(File);
   });
 
@@ -94,7 +94,7 @@ describe('ExternalPersonForm', () => {
     await userEvent.upload(screen.getByLabelText('Choisir une photo de la pièce'), imageFile());
     expect(await screen.findByText(/Saisissez les champs à la main/)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Pièce présentée'), { target: { value: 'autre' } });
+    fireEvent.change(screen.getByLabelText('Pièce présentée'), { target: { value: 'other' } });
     expect(screen.getByText(/Photo seulement/)).toBeInTheDocument();
     await userEvent.upload(screen.getByLabelText('Choisir une photo de la pièce'), imageFile());
     expect(api.find(`POST ${B}/identity/extract`)).toHaveLength(1);

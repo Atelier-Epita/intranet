@@ -18,7 +18,7 @@ export function ItemCreatePage() {
     <section aria-labelledby="item-form-title">
       <div className="page-header">
         <h1 id="item-form-title">{t('inventory.createTitle')}</h1>
-        <Link to="/app/inventaire">{t('inventory.backToList')}</Link>
+        <Link to="/app/inventory">{t('inventory.backToList')}</Link>
       </div>
       <ItemForm initial={EMPTY_ITEM} />
     </section>
@@ -36,7 +36,7 @@ export function ItemEditPage({ itemId }: { itemId: string }) {
     <section aria-labelledby="item-form-title">
       <div className="page-header">
         <h1 id="item-form-title">{t('inventory.editTitle')}</h1>
-        <Link to="/app/inventaire/$itemId" params={{ itemId }}>
+        <Link to="/app/inventory/$itemId" params={{ itemId }}>
           {t('inventory.backToItem')}
         </Link>
       </div>
@@ -59,7 +59,7 @@ function ItemForm({ initial, item }: { initial: ItemValues; item?: Item }) {
     onSuccess: (saved) => {
       client.setQueryData(inventoryKeys.item(saved.id), saved);
       void client.invalidateQueries({ queryKey: inventoryKeys.lists() });
-      void navigate({ to: '/app/inventaire/$itemId', params: { itemId: saved.id } });
+      void navigate({ to: '/app/inventory/$itemId', params: { itemId: saved.id } });
     },
     onError: (err) => setErrors(serverFieldErrors(err)),
   });

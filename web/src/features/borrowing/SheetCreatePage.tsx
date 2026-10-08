@@ -29,7 +29,7 @@ export function SheetCreatePage({ added, onAdded }: { added?: string; onAdded?: 
   const [addError, setAddError] = useState<unknown>(null);
 
   useEffect(() => {
-    setBorrowingContext('/app/emprunts/nouveau');
+    setBorrowingContext('/app/borrowing/new');
   }, []);
 
   // A label scanned with the phone camera app came back here through /q/<code>.
@@ -73,7 +73,7 @@ export function SheetCreatePage({ added, onAdded }: { added?: string; onAdded?: 
       clearDraft();
       clearBorrowingContext();
       void client.invalidateQueries({ queryKey: borrowingKeys.lists() });
-      void navigate({ to: '/app/emprunts/$sheetId', params: { sheetId: sheet.id } });
+      void navigate({ to: '/app/borrowing/$sheetId', params: { sheetId: sheet.id } });
     },
   });
 
@@ -89,7 +89,7 @@ export function SheetCreatePage({ added, onAdded }: { added?: string; onAdded?: 
     <section aria-labelledby="sheet-create-title">
       <div className="page-header">
         <h1 id="sheet-create-title">{t('borrowing.create.title')}</h1>
-        <Link to="/app/emprunts">{t('borrowing.backToList')}</Link>
+        <Link to="/app/borrowing">{t('borrowing.backToList')}</Link>
       </div>
       <ol className="stepper" aria-label={t('borrowing.create.steps')}>
         {STEPS.map((s, i) => (
@@ -210,7 +210,7 @@ export function SheetCreatePage({ added, onAdded }: { added?: string; onAdded?: 
           onClick={() => {
             clearDraft();
             clearBorrowingContext();
-            void navigate({ to: '/app/emprunts' });
+            void navigate({ to: '/app/borrowing' });
           }}
         >
           {t('borrowing.create.abandon')}

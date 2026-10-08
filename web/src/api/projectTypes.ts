@@ -1,25 +1,25 @@
 /** Project lifecycle statuses (`services/projects/openapi.yaml`). */
 export const PROJECT_STATUSES = [
-  'brouillon',
-  'devis',
-  'en_cours',
-  'livre',
-  'facture',
-  'clos',
-  'annule',
+  'draft',
+  'quoted',
+  'in_progress',
+  'delivered',
+  'invoiced',
+  'closed',
+  'cancelled',
 ] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
-export const NEED_KINDS = ['materiau', 'outil', 'consommable', 'produit'] as const;
+export const NEED_KINDS = ['material', 'tool', 'consumable', 'product'] as const;
 export type NeedKind = (typeof NEED_KINDS)[number];
 
-export const NEED_STATUSES = ['a_prevoir', 'demande', 'commande', 'disponible'] as const;
+export const NEED_STATUSES = ['planned', 'requested', 'ordered', 'available'] as const;
 export type NeedStatus = (typeof NEED_STATUSES)[number];
 
 /** Provisioning of the default project roles in authz. */
 export interface ProjectRoles {
   state: 'pending' | 'ready';
-  responsable_role_id?: string;
+  manager_role_id?: string;
   participant_role_id?: string;
   attempts?: number;
   last_error?: string;

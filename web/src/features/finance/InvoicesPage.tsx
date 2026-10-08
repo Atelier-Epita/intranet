@@ -33,7 +33,7 @@ export function InvoicesPage() {
       <div className="page-header">
         <h2 id="invoices-title">{t('finance.sections.invoices')}</h2>
         {can(Permissions.invoiceCreate) && (
-          <Link to="/app/finances/factures/nouvelle" className="button button-primary">
+          <Link to="/app/finance/invoices/new" className="button button-primary">
             {t('finance.invoices.new')}
           </Link>
         )}
@@ -56,8 +56,8 @@ export function InvoicesPage() {
             }
           >
             <option value="">{t('finance.all')}</option>
-            <option value="facture">{t('finance.invoices.kinds.facture')}</option>
-            <option value="avoir">{t('finance.invoices.kinds.avoir')}</option>
+            <option value="invoice">{t('finance.invoices.kinds.invoice')}</option>
+            <option value="credit_note">{t('finance.invoices.kinds.credit_note')}</option>
           </select>
         </div>
         <label className="choice">
@@ -102,11 +102,11 @@ export function InvoiceTable({ invoices }: { invoices: readonly Invoice[] }) {
           {invoices.map((inv) => (
             <tr key={inv.id}>
               <td>
-                <Link to="/app/finances/factures/$invoiceId" params={{ invoiceId: inv.id }}>
+                <Link to="/app/finance/invoices/$invoiceId" params={{ invoiceId: inv.id }}>
                   {inv.number || t('finance.invoices.draftNumber')}
                 </Link>
-                {inv.kind === 'avoir' && (
-                  <span className="badge"> {t('finance.invoices.kinds.avoir')}</span>
+                {inv.kind === 'credit_note' && (
+                  <span className="badge"> {t('finance.invoices.kinds.credit_note')}</span>
                 )}
               </td>
               <td>{inv.subject || '—'}</td>
@@ -123,7 +123,7 @@ export function InvoiceTable({ invoices }: { invoices: readonly Invoice[] }) {
                 <Money cents={inv.totals?.gross_cents} />
               </td>
               <td className={styles.amount}>
-                {inv.status === 'brouillon' ? '—' : <Money cents={amountDue(inv)} />}
+                {inv.status === 'draft' ? '—' : <Money cents={amountDue(inv)} />}
               </td>
             </tr>
           ))}

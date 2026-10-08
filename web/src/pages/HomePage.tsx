@@ -4,7 +4,7 @@ import type { PublicEvent } from '../api/types';
 import { EventList } from '../components/EventList';
 import styles from './HomePage.module.css';
 
-const POLES = ['tech', 'velo', 'textile', 'mecanique', 'impression3d', 'communication'] as const;
+const POLES = ['tech', 'bike', 'textile', 'mechanics', 'printing_3d', 'communication'] as const;
 
 const publicRoute = getRouteApi('/_public');
 
@@ -31,7 +31,7 @@ export function HomePage({ today, days, events, error }: HomePageProps) {
             <a className="button button-primary" href="#poles">
               {t('home.heroCta')}
             </a>
-            <Link className="button" to="/evenements">
+            <Link className="button" to="/events">
               {t('home.heroEvents')}
             </Link>
           </p>
@@ -70,7 +70,7 @@ export function HomePage({ today, days, events, error }: HomePageProps) {
           />
         )}
         <p className={styles.more}>
-          <Link to="/evenements">
+          <Link to="/events">
             {t('home.seeMoreEvents')} <span aria-hidden="true">→</span>
           </Link>
         </p>

@@ -25,9 +25,9 @@ export function QrResolvePage({ code }: { code: string }) {
     if (!itemId) return;
     const context = getBorrowingContext();
     if (context) {
-      void navigate({ href: `${context}?ajout=${encodeURIComponent(itemId)}`, replace: true });
+      void navigate({ href: `${context}?add=${encodeURIComponent(itemId)}`, replace: true });
     } else {
-      void navigate({ to: '/app/inventaire/$itemId', params: { itemId }, replace: true });
+      void navigate({ to: '/app/inventory/$itemId', params: { itemId }, replace: true });
     }
   }, [itemId, navigate]);
 

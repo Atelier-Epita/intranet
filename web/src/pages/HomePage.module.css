@@ -36,7 +36,7 @@
   width: 22rem;
   height: 38rem;
   background: var(--color-accent);
-  mask: url("/forme-graphique.svg") no-repeat center / contain;
+  mask: url("/brand-shape.svg") no-repeat center / contain;
   opacity: 0.9;
 }
 

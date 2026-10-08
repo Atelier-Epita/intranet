@@ -41,7 +41,7 @@ describe('borrowing api', () => {
     await api.cancelSheet('s1');
     await api.returnItems('s1', { item_ids: ['i1'] });
     await api.detectItems('s1', ['f1']);
-    await api.exportSheetsCsv({ status: 'en_cours' });
+    await api.exportSheetsCsv({ status: 'checked_out' });
     expect(Object.fromEntries(m.calls[0]?.query ?? [])).toEqual({
       mine: 'true',
       overdue: 'true',
@@ -52,7 +52,7 @@ describe('borrowing api', () => {
       signer_name: 'Ada',
     });
     expect(m.find(`POST ${B}/sheets/s1/detect-items`)[0]?.body).toEqual({ file_ids: ['f1'] });
-    expect(m.find(`GET ${B}/sheets/export.csv`)[0]?.query.get('status')).toBe('en_cours');
+    expect(m.find(`GET ${B}/sheets/export.csv`)[0]?.query.get('status')).toBe('checked_out');
   });
 
   it('handles persons and identity documents without caching', async () => {
@@ -69,13 +69,13 @@ describe('borrowing api', () => {
     });
     const photo = new Blob(['img'], { type: 'image/jpeg' });
     await api.extractIdentity(photo);
-    await api.listPersons({ q: 'dup', status: 'actif' });
+    await api.listPersons({ q: 'dup', status: 'active' });
     await api.getPerson('p1');
     const input = {
       first_name: 'Jean',
       last_name: 'Dupont',
       birth_date: '2000-01-02',
-      document_type: 'cni' as const,
+      document_type: 'fr_id_card' as const,
       site_id: 'paris',
       email: '',
     };

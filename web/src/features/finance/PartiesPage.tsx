@@ -15,15 +15,15 @@ import { financeKeys, PAGE_SIZE } from './queries';
 
 const ROUTES = {
   customers: {
-    list: '/app/finances/clients',
-    create: '/app/finances/clients/nouveau',
-    detail: '/app/finances/clients/$partyId',
+    list: '/app/finance/customers',
+    create: '/app/finance/customers/new',
+    detail: '/app/finance/customers/$partyId',
     perm: Permissions.customerCreate,
   },
   suppliers: {
-    list: '/app/finances/fournisseurs',
-    create: '/app/finances/fournisseurs/nouveau',
-    detail: '/app/finances/fournisseurs/$partyId',
+    list: '/app/finance/suppliers',
+    create: '/app/finance/suppliers/new',
+    detail: '/app/finance/suppliers/$partyId',
     perm: Permissions.supplierCreate,
   },
 } as const;

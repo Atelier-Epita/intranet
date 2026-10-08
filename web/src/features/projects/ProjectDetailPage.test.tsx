@@ -30,7 +30,7 @@ describe('ProjectDetailPage', () => {
     const api = mockApi({
       ...base,
       [`GET ${P}`]: project({ customer_id: 'C1', status_changed_at: '2026-10-03T10:00:00Z' }),
-      [`POST ${P}/status`]: project({ status: 'devis' }),
+      [`POST ${P}/status`]: project({ status: 'quoted' }),
     });
     renderApp(<ProjectDetailPage projectId={PROJECT_ID} />, {
       permissions: [Permissions.membersRead],
@@ -43,7 +43,7 @@ describe('ProjectDetailPage', () => {
     expect(await screen.findByText('Paris')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Passer au devis' }));
     expect(await screen.findByText('Devis', { selector: 'span' })).toBeInTheDocument();
-    expect(api.find(`POST ${P}/status`)[0]?.body).toEqual({ status: 'devis' });
+    expect(api.find(`POST ${P}/status`)[0]?.body).toEqual({ status: 'quoted' });
     expect(screen.getByRole('link', { name: 'Modifier' })).toBeInTheDocument();
   });
 
@@ -52,7 +52,7 @@ describe('ProjectDetailPage', () => {
       ...base,
       [`GET ${P}`]: project({ roles: { state: 'pending', attempts: 2 } }),
       [`POST ${P}/provision`]: problem(503, 'unavailable'),
-      [`POST ${P}/status`]: project({ status: 'annule' }),
+      [`POST ${P}/status`]: project({ status: 'cancelled' }),
       [`DELETE ${P}`]: noContent(),
     });
     renderApp(<ProjectDetailPage projectId={PROJECT_ID} />);
@@ -63,13 +63,13 @@ describe('ProjectDetailPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Annuler le projet' }));
     await userEvent.click(screen.getByRole('button', { name: /Confirmer.*Annuler le projet/ }));
     await waitFor(() =>
-      expect(api.find(`POST ${P}/status`)[0]?.body).toEqual({ status: 'annule' }),
+      expect(api.find(`POST ${P}/status`)[0]?.body).toEqual({ status: 'cancelled' }),
     );
 
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
     await userEvent.type(screen.getByRole('textbox', { name: /saisissez/ }), 'Robot danseur');
     await userEvent.click(screen.getByRole('button', { name: /Confirmer.*Supprimer/ }));
-    await waitFor(() => expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/projets' }));
+    await waitFor(() => expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/projects' }));
   });
 
   it('hides actions and tabs without capabilities', async () => {
@@ -95,7 +95,7 @@ describe('ProjectDetailPage', () => {
         occurrence({ id: 'b', busy: true, title: 'Réservé' }),
       ]),
       'GET /v1/inventory/items': page([
-        { id: 'i1', name: 'Servo', status: 'disponible', short_code: 'A-1' },
+        { id: 'i1', name: 'Servo', status: 'available', short_code: 'A-1' },
       ]),
     });
     renderApp(<ProjectDetailPage projectId={PROJECT_ID} />, {

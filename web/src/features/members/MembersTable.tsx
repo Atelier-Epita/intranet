@@ -64,7 +64,7 @@ export function MembersTable({ members, selected, onSelect }: MembersTableProps)
                 />
               </td>
               <td>
-                <Link to="/app/membres/$memberId" params={{ memberId: m.id }}>
+                <Link to="/app/members/$memberId" params={{ memberId: m.id }}>
                   {m.display_name || `${m.first_name} ${m.last_name}`}
                 </Link>{' '}
                 {m.deleted_at && (

@@ -13,6 +13,6 @@ export const Route = createFileRoute('/finance/bank/callback')({
     error: str(search.error),
   }),
   beforeLoad: ({ search }) => {
-    throw redirect({ to: '/app/finances/banque/retour', search, replace: true });
+    throw redirect({ to: '/app/finance/bank/callback', search, replace: true });
   },
 });

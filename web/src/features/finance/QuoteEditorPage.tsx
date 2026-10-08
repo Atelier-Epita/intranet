@@ -10,14 +10,14 @@ import { type DocKind, docValues } from './docForm';
 
 const META = {
   quote: {
-    list: '/app/finances/devis',
-    detail: '/app/finances/devis/$quoteId',
+    list: '/app/finance/quotes',
+    detail: '/app/finance/quotes/$quoteId',
     param: 'quoteId',
     list_key: 'quotes',
   },
   invoice: {
-    list: '/app/finances/factures',
-    detail: '/app/finances/factures/$invoiceId',
+    list: '/app/finance/invoices',
+    detail: '/app/finance/invoices/$invoiceId',
     param: 'invoiceId',
     list_key: 'invoices',
   },

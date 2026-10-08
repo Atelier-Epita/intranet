@@ -29,7 +29,7 @@ const priv = member({
 function setup(
   routes: Record<string, unknown>,
   permissions: string[],
-  tab: MemberTab = 'profil',
+  tab: MemberTab = 'profile',
   m: Member = member(),
   meId = 'kc-1',
 ) {
@@ -52,9 +52,9 @@ describe('MemberDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Grace Hopper' })).toBeInTheDocument();
     const tabs = screen.getByRole('tablist', { name: 'Sections de la fiche' });
     await userEvent.click(within(tabs).getByRole('tab', { name: 'Mandats' }));
-    expect(onTab).toHaveBeenCalledWith('mandats');
+    expect(onTab).toHaveBeenCalledWith('mandates');
     fireEvent.keyDown(within(tabs).getByRole('tab', { name: 'Profil' }), { key: 'ArrowLeft' });
-    expect(onTab).toHaveBeenLastCalledWith('adhesions');
+    expect(onTab).toHaveBeenLastCalledWith('memberships');
     expect(screen.getByRole('tabpanel')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Départ' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Informations privées' })).not.toBeInTheDocument();
@@ -65,7 +65,7 @@ describe('MemberDetailPage', () => {
     setup(
       {},
       [Permissions.membersRead],
-      'profil',
+      'profile',
       member({ deleted_at: '2026-01-01T10:00:00Z', purge_at: '2026-01-16T10:00:00Z' }),
     );
     expect(await screen.findByText(/effacement prévu le/)).toBeInTheDocument();
@@ -98,7 +98,7 @@ describe('ProfileTab', () => {
   });
 
   it('changes the status', async () => {
-    const { api } = setup({ 'PUT /v1/members/m1/status': member({ status: 'bureau' }) }, [
+    const { api } = setup({ 'PUT /v1/members/m1/status': member({ status: 'board' }) }, [
       Permissions.membersRead,
       Permissions.membersUpdate,
     ]);
@@ -106,11 +106,11 @@ describe('ProfileTab', () => {
     expect(submit).toBeDisabled();
     await screen.findAllByRole('option', { name: 'Bureau' });
     fireEvent.change(screen.getAllByLabelText('Statut')[0] as HTMLElement, {
-      target: { value: 'bureau' },
+      target: { value: 'board' },
     });
     await userEvent.click(submit);
     await waitFor(() => expect(api.find('PUT /v1/members/m1/status')).toHaveLength(1));
-    expect(api.find('PUT /v1/members/m1/status')[0]?.body).toEqual({ status: 'bureau' });
+    expect(api.find('PUT /v1/members/m1/status')[0]?.body).toEqual({ status: 'board' });
   });
 
   it('reports status change errors', async () => {
@@ -120,7 +120,7 @@ describe('ProfileTab', () => {
     ]);
     await screen.findAllByRole('option', { name: 'Bureau' });
     fireEvent.change(screen.getAllByLabelText('Statut')[0] as HTMLElement, {
-      target: { value: 'bureau' },
+      target: { value: 'board' },
     });
     await userEvent.click(screen.getByRole('button', { name: 'Changer le statut' }));
     expect(await screen.findByText(/pas la permission/)).toBeInTheDocument();
@@ -140,7 +140,7 @@ describe('ProfileTab', () => {
     await waitFor(() => expect(api.find('PATCH /v1/members/m1')).toHaveLength(1));
     expect(api.find('PATCH /v1/members/m1')[0]?.body).toEqual({
       pronouns: 'elle',
-      poles: ['tech', 'velo'],
+      poles: ['tech', 'bike'],
     });
     expect(await screen.findByRole('button', { name: 'Modifier' })).toBeInTheDocument();
   });
@@ -152,7 +152,7 @@ describe('ProfileTab', () => {
           problem(422, 'validation_failed', { fields: { phone: 'phone' } }),
       },
       [],
-      'profil',
+      'profile',
       member(),
       'm1',
     );
@@ -205,7 +205,7 @@ describe('DepartureSection', () => {
         'POST /v1/members/m1/restore': () => (fail ? problem(409, 'member_not_deleted') : member()),
       },
       [Permissions.membersRead, Permissions.membersDelete],
-      'profil',
+      'profile',
       member({ deleted_at: '2026-01-01T00:00:00Z' }),
     );
     await userEvent.click(await screen.findByRole('button', { name: 'Annuler le départ' }));
@@ -226,7 +226,7 @@ describe('DepartureSection', () => {
     await userEvent.type(screen.getByLabelText(/saisissez « Grace Hopper »/), 'Grace Hopper');
     expect(confirm).toBeEnabled();
     await userEvent.click(confirm);
-    await waitFor(() => expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/membres' }));
+    await waitFor(() => expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/members' }));
     expect(api.find('DELETE /v1/members/m1')[0]?.query.get('force')).toBe('true');
   });
 
@@ -234,7 +234,7 @@ describe('DepartureSection', () => {
     setup(
       {},
       [Permissions.membersRead, Permissions.membersForceDelete],
-      'profil',
+      'profile',
       member({ erased: true }),
     );
     await screen.findByRole('heading', { name: 'Grace Hopper' });

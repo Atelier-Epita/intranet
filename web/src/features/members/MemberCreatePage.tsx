@@ -41,7 +41,7 @@ export function MemberCreatePage() {
     <section aria-labelledby="member-create-title">
       <div className="page-header">
         <h1 id="member-create-title">{t('members.createTitle')}</h1>
-        <Link to="/app/membres">{t('members.backToList')}</Link>
+        <Link to="/app/members">{t('members.backToList')}</Link>
       </div>
       {created ? (
         <CreatedView
@@ -90,7 +90,7 @@ function CreatedView({ created, retrying, retryError, onRetry, onAnother }: Crea
       {member ? (
         <div className="success" role="status">
           <p>{t('members.created', { email: member.workspace_email })}</p>
-          <Link to="/app/membres/$memberId" params={{ memberId: member.id }}>
+          <Link to="/app/members/$memberId" params={{ memberId: member.id }}>
             {t('members.openProfile')}
           </Link>
         </div>

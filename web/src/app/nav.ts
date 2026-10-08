@@ -24,22 +24,22 @@ export interface NavItem {
 /** Side navigation entries; entries with a permission are hidden from users lacking it. */
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'dashboard', to: '/app' },
-  { key: 'events', to: '/app/evenements', permission: Permissions.eventsRead },
+  { key: 'events', to: '/app/events', permission: Permissions.eventsRead },
   {
     key: 'projects',
-    to: '/app/projets',
+    to: '/app/projects',
     anyOf: [Permissions.projectsRead, Permissions.projectsCreate],
   },
-  { key: 'inventory', to: '/app/inventaire', permission: Permissions.inventoryRead },
+  { key: 'inventory', to: '/app/inventory', permission: Permissions.inventoryRead },
   {
     key: 'borrowing',
-    to: '/app/emprunts',
+    to: '/app/borrowing',
     anyOf: [Permissions.borrowingRead, Permissions.borrowingCreate, Permissions.borrowingApprove],
   },
-  { key: 'members', to: '/app/membres', permission: Permissions.membersRead },
-  { key: 'finance', to: '/app/finances', anyOf: FINANCE_PERMISSIONS },
-  { key: 'devices', to: '/app/machines', permission: Permissions.devicesRead },
-  { key: 'admin', to: '/app/administration', anyOf: ADMIN_PERMISSIONS },
+  { key: 'members', to: '/app/members', permission: Permissions.membersRead },
+  { key: 'finance', to: '/app/finance', anyOf: FINANCE_PERMISSIONS },
+  { key: 'devices', to: '/app/devices', permission: Permissions.devicesRead },
+  { key: 'admin', to: '/app/admin', anyOf: ADMIN_PERMISSIONS },
 ];
 
 /** Returns the navigation entries visible with the given `can` helper. */

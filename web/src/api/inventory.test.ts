@@ -53,7 +53,7 @@ describe('inventory api', () => {
     await api.deleteItem('i1');
     expect(await api.deleteItem('i1', true)).toBeUndefined();
     await api.restoreItem('i1');
-    await api.setItemStatus('i1', 'perdu', '');
+    await api.setItemStatus('i1', 'lost', '');
     await api.moveItem('i1', 'paris', '');
     await api.bulkItems({ ids: ['i1'], action: 'delete' });
     await api.itemHistory('i1', { cursor: 'c' });
@@ -64,8 +64,8 @@ describe('inventory api', () => {
     await api.getSiteSettings('paris');
     await api.putSiteSettings('paris', true);
     const label = await api.itemLabel('i1');
-    expect(label.filename).toBe('etiquette.svg');
-    expect(m.find(`PUT ${B}/items/i1/status`)[0]?.body).toEqual({ status: 'perdu' });
+    expect(label.filename).toBe('label.svg');
+    expect(m.find(`PUT ${B}/items/i1/status`)[0]?.body).toEqual({ status: 'lost' });
     expect(m.find(`POST ${B}/items/i1/move`)[0]?.body).toEqual({
       site_id: 'paris',
       location_id: '',
@@ -119,13 +119,13 @@ describe('inventory api', () => {
     });
     await ops.listLocations({ site: 'paris', parent: 'root', limit: 200 });
     await ops.getLocation('l1');
-    await ops.createLocation({ site_id: 'paris', type: 'salle', name: 'A' });
+    await ops.createLocation({ site_id: 'paris', type: 'room', name: 'A' });
     await ops.updateLocation('l1', { name: 'B' });
     await ops.deleteLocation('l1');
     await ops.moveLocation('l1', '');
     await ops.listLocationTypes('paris');
-    await ops.createLocationType('paris', { key: 'bac', name: 'Bac' });
-    await ops.updateLocationType('t1', { key: 'bac', name: 'Bac', order: 2 });
+    await ops.createLocationType('paris', { key: 'bin', name: 'Bac' });
+    await ops.updateLocationType('t1', { key: 'bin', name: 'Bac', order: 2 });
     await ops.deleteLocationType('t1');
     await ops.listPlans({ item: 'i1' });
     await ops.createPlan({ item_id: 'i1', title: 'Graisser', every_days: 30 });
@@ -133,16 +133,16 @@ describe('inventory api', () => {
     await ops.deletePlan('p1');
     await ops.listTasks({ item: 'i1' });
     await ops.completeTask('t1', 'ok');
-    await ops.listIssues({ item: 'i1', status: 'ouvert' });
+    await ops.listIssues({ item: 'i1', status: 'open' });
     await ops.reportIssue({ item_id: 'i1', title: 'Cassé' });
     await ops.updateIssue('is1', { assignee_id: 'kc-1' });
-    await ops.setIssueStatus('is1', 'resolu', 'changé');
+    await ops.setIssueStatus('is1', 'resolved', 'changé');
     expect(route(m.calls)).toHaveLength(20);
     expect(m.calls[0]?.query.get('parent')).toBe('root');
     expect(m.find(`POST ${B}/locations/l1/move`)[0]?.body).toEqual({ parent_id: '' });
     expect(m.find(`POST ${B}/maintenance/tasks/t1/complete`)[0]?.body).toEqual({ notes: 'ok' });
     expect(m.find(`PUT ${B}/issues/is1/status`)[0]?.body).toEqual({
-      status: 'resolu',
+      status: 'resolved',
       resolution: 'changé',
     });
   });

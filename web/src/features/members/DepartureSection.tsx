@@ -25,7 +25,7 @@ export function DepartureSection({ member }: { member: Member }) {
     mutationFn: () => deleteMember(member.id, true),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: memberKeys.all });
-      await navigate({ to: '/app/membres' });
+      await navigate({ to: '/app/members' });
     },
   });
 

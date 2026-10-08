@@ -14,7 +14,7 @@ import { memberKeys, statusLabel, useStatuses } from './queries';
 import { TermsTab } from './TermsTab';
 import { TrainingsTab } from './TrainingsTab';
 
-export const MEMBER_TABS = ['profil', 'historique', 'mandats', 'formations', 'adhesions'] as const;
+export const MEMBER_TABS = ['profile', 'history', 'mandates', 'trainings', 'memberships'] as const;
 export type MemberTab = (typeof MEMBER_TABS)[number];
 
 export interface MemberDetailPageProps {
@@ -33,7 +33,7 @@ export function MemberDetailPage({ memberId, tab, onTab }: MemberDetailPageProps
   return (
     <section aria-labelledby="member-title">
       <p>
-        <Link to="/app/membres">{t('members.backToList')}</Link>
+        <Link to="/app/members">{t('members.backToList')}</Link>
       </p>
       <QueryState query={query} lines={8}>
         {(member) => (
@@ -47,11 +47,11 @@ export function MemberDetailPage({ memberId, tab, onTab }: MemberDetailPageProps
               onChange={onTab}
             />
             <div {...tabPanelProps('member', tab)}>
-              {tab === 'profil' && <ProfileTab member={member} />}
-              {tab === 'historique' && <HistoryTab memberId={member.id} />}
-              {tab === 'mandats' && <MandatesTab memberId={member.id} />}
-              {tab === 'formations' && <TrainingsTab memberId={member.id} />}
-              {tab === 'adhesions' && <TermsTab memberId={member.id} />}
+              {tab === 'profile' && <ProfileTab member={member} />}
+              {tab === 'history' && <HistoryTab memberId={member.id} />}
+              {tab === 'mandates' && <MandatesTab memberId={member.id} />}
+              {tab === 'trainings' && <TrainingsTab memberId={member.id} />}
+              {tab === 'memberships' && <TermsTab memberId={member.id} />}
             </div>
             <DepartureSection member={member} />
           </>

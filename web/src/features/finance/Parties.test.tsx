@@ -25,12 +25,10 @@ describe('PartiesPage', () => {
     expect(await screen.findByRole('link', { name: 'EPITA' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Nouveau client' })).toBeInTheDocument();
     await user.type(screen.getByLabelText('Rechercher'), 'epi');
-    await user.selectOptions(screen.getByLabelText('Type'), 'administration');
+    await user.selectOptions(screen.getByLabelText('Type'), 'public_body');
     await waitFor(() =>
       expect(
-        api.calls.some(
-          (c) => c.query.get('q') === 'epi' && c.query.get('kind') === 'administration',
-        ),
+        api.calls.some((c) => c.query.get('q') === 'epi' && c.query.get('kind') === 'public_body'),
       ).toBe(true),
     );
   });
@@ -65,12 +63,12 @@ describe('PartyFormPage', () => {
     expect(await screen.findByText('Lié à Grace Hopper')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() =>
-      expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/finances/clients' }),
+      expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/finance/customers' }),
     );
     expect(api.find('POST /v1/finance/customers')[0]?.body).toMatchObject({
       name: 'EPITA',
       user_id: 'kc-9',
-      kind: 'entreprise',
+      kind: 'company',
     });
   });
 
@@ -82,7 +80,7 @@ describe('PartyFormPage', () => {
       'GET /v1/finance/suppliers/S1': party({
         id: 'S1',
         name: 'Leroy',
-        kind: 'particulier',
+        kind: 'individual',
         siret: undefined,
       }),
       'PUT /v1/finance/suppliers/S1': () =>

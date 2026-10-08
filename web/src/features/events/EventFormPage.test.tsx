@@ -90,7 +90,7 @@ describe('EventCreatePage', () => {
       show_as_busy: true,
     });
     expect(routerMock.navigate).toHaveBeenCalledWith({
-      to: '/app/evenements/$eventId',
+      to: '/app/events/$eventId',
       params: { eventId: 'E9' },
     });
   }, 20_000);

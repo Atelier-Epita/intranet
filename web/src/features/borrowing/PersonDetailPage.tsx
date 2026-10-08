@@ -21,7 +21,7 @@ export function PersonDetailPage({ personId }: { personId: string }) {
   return (
     <section aria-labelledby="person-title">
       <p>
-        <Link to="/app/emprunts/personnes">{t('borrowing.persons.back')}</Link>
+        <Link to="/app/borrowing/people">{t('borrowing.persons.back')}</Link>
       </p>
       <QueryState query={query}>{(person) => <PersonView person={person} />}</QueryState>
     </section>
@@ -74,7 +74,7 @@ function PersonView({ person }: { person: Person }) {
           </div>
         )}
       </dl>
-      {can(Permissions.identityRead) && person.status !== 'efface' && (
+      {can(Permissions.identityRead) && person.status !== 'erased' && (
         <section className="section" aria-labelledby="person-identity">
           <h2 id="person-identity">{t('borrowing.identity.title')}</h2>
           <p className="muted hint">{t('borrowing.identity.notice')}</p>
@@ -92,7 +92,7 @@ function PersonView({ person }: { person: Person }) {
             <ul className="list-plain">
               {page.items.map((s) => (
                 <li key={s.id}>
-                  <Link to="/app/emprunts/$sheetId" params={{ sheetId: s.id }}>
+                  <Link to="/app/borrowing/$sheetId" params={{ sheetId: s.id }}>
                     {formatDateTime(s.created_at, lang)}
                   </Link>
                   <span className={statusClass(s)}>{t(`borrowing.statuses.${s.status}`)}</span>

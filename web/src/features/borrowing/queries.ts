@@ -52,7 +52,7 @@ export function isoToLocal(iso: string): string {
 /** Badge class of a sheet status. */
 export function statusClass(sheet: Pick<Sheet, 'status' | 'overdue'>): string {
   if (sheet.overdue) return 'badge badge-danger';
-  if (sheet.status === 'en_attente_validation') return 'badge badge-accent';
+  if (sheet.status === 'pending_approval') return 'badge badge-accent';
   return 'badge';
 }
 

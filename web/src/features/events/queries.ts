@@ -51,11 +51,11 @@ export function refetchOnConflict(client: QueryClient, eventId: string, err: unk
 }
 
 /** Planning views. */
-export const VIEWS = ['agenda', 'semaine'] as const;
+export const VIEWS = ['list', 'week'] as const;
 export type PlanningView = (typeof VIEWS)[number];
 
 /** Number of days of each planning view. */
-export const VIEW_DAYS: Record<PlanningView, number> = { agenda: 5, semaine: 7 };
+export const VIEW_DAYS: Record<PlanningView, number> = { list: 5, week: 7 };
 
 /** Monday (YYYY-MM-DD) of the week containing `day`. */
 export function weekStart(day: string): string {

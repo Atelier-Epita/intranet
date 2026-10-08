@@ -33,8 +33,8 @@ export async function loadCandidates(
     const page = await listInvoices(
       {
         site,
-        status: 'emise,partiellement_payee',
-        kind: 'facture',
+        status: 'issued,partially_paid',
+        kind: 'invoice',
         q: search,
         limit: CANDIDATE_LIMIT,
       },
@@ -48,7 +48,7 @@ export async function loadCandidates(
   }
   if (kind === 'purchase') {
     const page = await listPurchases(
-      { site, status: 'facturee', q: search, limit: CANDIDATE_LIMIT },
+      { site, status: 'invoiced', q: search, limit: CANDIDATE_LIMIT },
       signal,
     );
     return page.items.map((p) => ({
@@ -57,7 +57,7 @@ export async function loadCandidates(
       due_cents: (p.totals?.gross_cents ?? 0) - (p.paid_cents ?? 0),
     }));
   }
-  const page = await listExpenses({ site, status: 'approuvee', limit: CANDIDATE_LIMIT }, signal);
+  const page = await listExpenses({ site, status: 'approved', limit: CANDIDATE_LIMIT }, signal);
   return page.items.map((e) => ({
     id: e.id,
     label: e.title,

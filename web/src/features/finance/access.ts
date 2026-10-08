@@ -74,26 +74,26 @@ const any =
 
 /** Sub-navigation of the finance hub. */
 export const FINANCE_SECTIONS: readonly FinanceSection[] = [
-  { key: 'dashboard', to: '/app/finances', visible: any(...FINANCE_PERMISSIONS) },
-  { key: 'customers', to: '/app/finances/clients', visible: any(P.customerRead) },
-  { key: 'suppliers', to: '/app/finances/fournisseurs', visible: any(P.supplierRead) },
-  { key: 'quotes', to: '/app/finances/devis', visible: any(P.quoteRead, P.quoteCreate) },
-  { key: 'invoices', to: '/app/finances/factures', visible: any(P.invoiceRead) },
-  { key: 'payments', to: '/app/finances/paiements', visible: (can) => paymentAccess(can).read },
+  { key: 'dashboard', to: '/app/finance', visible: any(...FINANCE_PERMISSIONS) },
+  { key: 'customers', to: '/app/finance/customers', visible: any(P.customerRead) },
+  { key: 'suppliers', to: '/app/finance/suppliers', visible: any(P.supplierRead) },
+  { key: 'quotes', to: '/app/finance/quotes', visible: any(P.quoteRead, P.quoteCreate) },
+  { key: 'invoices', to: '/app/finance/invoices', visible: any(P.invoiceRead) },
+  { key: 'payments', to: '/app/finance/payments', visible: (can) => paymentAccess(can).read },
   {
     key: 'purchases',
-    to: '/app/finances/achats',
+    to: '/app/finance/purchases',
     visible: any(P.purchaseRead, P.purchaseRequest, P.purchaseApprove),
   },
   {
     key: 'expenses',
-    to: '/app/finances/notes-de-frais',
+    to: '/app/finance/expenses',
     visible: any(P.expenseSubmit, P.expenseApprove),
   },
-  { key: 'budgets', to: '/app/finances/budgets', visible: any(P.budgetManage, P.purchaseRead) },
-  { key: 'accounting', to: '/app/finances/comptabilite', visible: any(P.exportRun) },
-  { key: 'bank', to: '/app/finances/banque', visible: any(P.accountRead, P.accountManage) },
-  { key: 'settings', to: '/app/finances/parametres', visible: any(P.organizationUpdate) },
+  { key: 'budgets', to: '/app/finance/budgets', visible: any(P.budgetManage, P.purchaseRead) },
+  { key: 'accounting', to: '/app/finance/accounting', visible: any(P.exportRun) },
+  { key: 'bank', to: '/app/finance/bank', visible: any(P.accountRead, P.accountManage) },
+  { key: 'settings', to: '/app/finance/settings', visible: any(P.organizationUpdate) },
 ];
 
 export function visibleFinanceSections(can: Can): FinanceSection[] {

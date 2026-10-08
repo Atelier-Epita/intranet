@@ -26,10 +26,10 @@ export function PublicFooter({ settings }: { settings: PublicSettings | null }) 
         <nav aria-label={t('footer.label')}>
           <ul className={styles.footerLinks}>
             <li>
-              <Link to="/mentions-legales">{t('footer.legal')}</Link>
+              <Link to="/legal-notice">{t('footer.legal')}</Link>
             </li>
             <li>
-              <Link to="/confidentialite">{t('footer.privacy')}</Link>
+              <Link to="/privacy">{t('footer.privacy')}</Link>
             </li>
             {settings?.contact_email && (
               <li>

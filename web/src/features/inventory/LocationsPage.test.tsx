@@ -23,8 +23,8 @@ afterEach(() => {
 
 const B = '/v1/inventory';
 const types = page([
-  { id: 'ty1', site_id: 'paris', key: 'salle', name: 'Salle', order: 0 },
-  { id: 'ty2', site_id: 'paris', key: 'meuble', name: 'Meuble', order: 10 },
+  { id: 'ty1', site_id: 'paris', key: 'room', name: 'Salle', order: 0 },
+  { id: 'ty2', site_id: 'paris', key: 'furniture', name: 'Meuble', order: 10 },
 ]);
 const all = [
   Permissions.locationRead,
@@ -43,7 +43,7 @@ function routes(extra: Record<string, unknown> = {}) {
       c.query.get('parent') === 'root'
         ? page([location(), location({ id: 'l3', name: 'Salle B' })])
         : c.query.get('parent') === 'l1'
-          ? page([location({ id: 'l2', parent_id: 'l1', type: 'meuble', name: 'Armoire 1' })])
+          ? page([location({ id: 'l2', parent_id: 'l1', type: 'furniture', name: 'Armoire 1' })])
           : page([]),
     ...extra,
   };
@@ -94,7 +94,7 @@ describe('LocationsPage', () => {
     await waitFor(() =>
       expect(api.find(`POST ${B}/locations`)[0]?.body).toEqual({
         site_id: 'paris',
-        type: 'salle',
+        type: 'room',
         name: 'Salle C',
       }),
     );
@@ -103,13 +103,13 @@ describe('LocationsPage', () => {
     await userEvent.click(editA as HTMLElement);
     const editForm = screen.getByDisplayValue('Salle A').closest('form') as HTMLElement;
     fireEvent.change(within(editForm).getByLabelText('Type de nœud'), {
-      target: { value: 'meuble' },
+      target: { value: 'furniture' },
     });
     await userEvent.click(within(editForm).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() =>
       expect(api.find(`PATCH ${B}/locations/l1`)[0]?.body).toMatchObject({
         name: 'Salle A',
-        type: 'meuble',
+        type: 'furniture',
       }),
     );
 
@@ -144,15 +144,15 @@ describe('LocationsPage', () => {
     const section = (await screen.findByRole('heading', { name: 'Types de nœuds' })).closest(
       'section',
     ) as HTMLElement;
-    const meuble = await within(section).findByDisplayValue('Meuble');
-    await userEvent.clear(meuble);
-    await userEvent.type(meuble, 'Armoire');
+    const furniture = await within(section).findByDisplayValue('Meuble');
+    await userEvent.clear(furniture);
+    await userEvent.type(furniture, 'Armoire');
     await userEvent.click(
       within(section).getAllByRole('button', { name: 'Enregistrer' })[1] as HTMLElement,
     );
     await waitFor(() =>
       expect(api.find(`PATCH ${B}/location-types/ty2`)[0]?.body).toEqual({
-        key: 'meuble',
+        key: 'furniture',
         name: 'Armoire',
         order: 10,
       }),
@@ -166,12 +166,12 @@ describe('LocationsPage', () => {
     await userEvent.type(within(add).getByLabelText('Clé'), 'Bac');
     expect(within(add).getByLabelText('Clé')).toHaveAttribute('aria-invalid', 'true');
     await userEvent.clear(within(add).getByLabelText('Clé'));
-    await userEvent.type(within(add).getByLabelText('Clé'), 'bac');
+    await userEvent.type(within(add).getByLabelText('Clé'), 'bin');
     await userEvent.type(within(add).getByLabelText('Nom'), 'Bac');
     await userEvent.click(within(add).getByRole('button', { name: 'Ajouter le type' }));
     expect(await screen.findByText('Ce type existe déjà.')).toBeInTheDocument();
     expect(api.find(`POST ${B}/sites/paris/location-types`)[0]?.body).toEqual({
-      key: 'bac',
+      key: 'bin',
       name: 'Bac',
       order: 20,
     });
@@ -184,7 +184,7 @@ describe('QrResolvePage', () => {
     renderApp(<QrResolvePage code="A-1" />);
     await waitFor(() =>
       expect(routerMock.navigate).toHaveBeenCalledWith({
-        to: '/app/inventaire/$itemId',
+        to: '/app/inventory/$itemId',
         params: { itemId: 'i1' },
         replace: true,
       }),
@@ -193,12 +193,12 @@ describe('QrResolvePage', () => {
 
   it('returns to the ongoing borrowing action of the tab', async () => {
     stubObjectUrls();
-    setBorrowingContext('/app/emprunts/s1');
+    setBorrowingContext('/app/borrowing/s1');
     mockApi({ [`GET ${B}/resolve/A-1`]: item() });
     renderApp(<QrResolvePage code="A-1" />);
     await waitFor(() =>
       expect(routerMock.navigate).toHaveBeenCalledWith({
-        href: '/app/emprunts/s1?ajout=i1',
+        href: '/app/borrowing/s1?add=i1',
         replace: true,
       }),
     );

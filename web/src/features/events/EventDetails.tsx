@@ -83,7 +83,7 @@ export function EventDetails({ event: e }: { event: CalEvent }) {
           <dt>{t('eventsApp.fields.project')}</dt>
           <dd>
             {e.project_id ? (
-              <Link to="/app/projets">
+              <Link to="/app/projects">
                 <code>{e.project_id}</code>
               </Link>
             ) : (

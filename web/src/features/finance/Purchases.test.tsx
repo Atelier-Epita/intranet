@@ -29,7 +29,7 @@ describe('PurchasesPage', () => {
     });
     expect(await screen.findByRole('link', { name: 'Filament PLA' })).toBeInTheDocument();
     expect(api.calls.find((c) => c.path.endsWith('/purchases'))?.query.get('status')).toBe(
-      'demande',
+      'requested',
     );
     await user.click(screen.getByRole('button', { name: 'Mes demandes' }));
     await waitFor(() =>
@@ -38,10 +38,10 @@ describe('PurchasesPage', () => {
       ).toBe(true),
     );
     await user.click(screen.getByRole('button', { name: 'Tous les achats' }));
-    await user.selectOptions(screen.getByLabelText('Statut'), 'recue');
+    await user.selectOptions(screen.getByLabelText('Statut'), 'received');
     await waitFor(() =>
       expect(
-        api.find('GET /v1/finance/purchases').some((c) => c.query.get('status') === 'recue'),
+        api.find('GET /v1/finance/purchases').some((c) => c.query.get('status') === 'received'),
       ).toBe(true),
     );
     await user.type(screen.getByLabelText('Rechercher'), 'bois');
@@ -97,7 +97,7 @@ describe('PurchaseDetailPage', () => {
       'GET /v1/finance/purchases/PU1': purchase(),
       'POST /v1/finance/purchases/PU1/approve': purchase({
         version: 2,
-        status: 'approuvee',
+        status: 'approved',
         approved_by: 'kc-1',
         approved_at: '2026-10-02T10:00:00Z',
         decision_comment: 'OK',
@@ -127,12 +127,12 @@ describe('PurchaseDetailPage', () => {
       'PATCH /v1/finance/purchases/PU1': purchase({
         version: 2,
         requested_by: 'kc-1',
-        status: 'approuvee',
+        status: 'approved',
       }),
       'POST /v1/finance/purchases/PU1/receive': purchase({
         version: 3,
         requested_by: 'kc-1',
-        status: 'partiellement_recue',
+        status: 'partially_received',
         lines: [
           { ...line, id: 'L1', item_id: 'item-1', description: 'PLA noir', received_milli: 1500 },
         ],
@@ -181,11 +181,11 @@ describe('PurchaseDetailPage', () => {
     const user = userEvent.setup();
     const api = mockApi({
       ...financeBase,
-      'GET /v1/finance/purchases/PU1': purchase({ status: 'recue', approved_by: 'kc-3' }),
+      'GET /v1/finance/purchases/PU1': purchase({ status: 'received', approved_by: 'kc-3' }),
       'POST /v1/files': { id: 'F1' },
       'POST /v1/finance/purchases/PU1/invoice': purchase({
         version: 2,
-        status: 'facturee',
+        status: 'invoiced',
         supplier_invoice_ref: 'FA-1',
         supplier_invoice_file_id: 'F1',
       }),

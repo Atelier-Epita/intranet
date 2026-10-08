@@ -14,7 +14,7 @@ afterEach(() => {
 
 describe('ItemPicker scans', () => {
   it.each([
-    ['A-1111', item({ status: 'emprunte' }), "Perceuse n'est pas disponible (Emprunté)."],
+    ['A-1111', item({ status: 'borrowed' }), "Perceuse n'est pas disponible (Emprunté)."],
     ['A-2222', item(), 'Perceuse est déjà sur la fiche.'],
   ])('reports %s', async (code, resolved, message) => {
     mockCamera();

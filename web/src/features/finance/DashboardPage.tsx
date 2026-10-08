@@ -63,7 +63,7 @@ function Figures({ summary: s }: { summary: FinanceSummary }) {
               {t('finance.dashboard.unpaidCount', { count: s.unpaid.count })} ·{' '}
               {t('finance.dashboard.overdueCount', { count: s.unpaid.overdue_count })}
             </p>
-            <Link to="/app/finances/factures">{t('finance.dashboard.seeInvoices')}</Link>
+            <Link to="/app/finance/invoices">{t('finance.dashboard.seeInvoices')}</Link>
           </article>
         )}
         {s.approvals && (
@@ -72,13 +72,13 @@ function Figures({ summary: s }: { summary: FinanceSummary }) {
             <ul className="list-plain">
               {s.approvals.purchases !== undefined && (
                 <li>
-                  <Link to="/app/finances/achats">{t('finance.sections.purchases')}</Link>
+                  <Link to="/app/finance/purchases">{t('finance.sections.purchases')}</Link>
                   <strong>{s.approvals.purchases}</strong>
                 </li>
               )}
               {s.approvals.expenses !== undefined && (
                 <li>
-                  <Link to="/app/finances/notes-de-frais">{t('finance.sections.expenses')}</Link>
+                  <Link to="/app/finance/expenses">{t('finance.sections.expenses')}</Link>
                   <strong>{s.approvals.expenses}</strong>
                 </li>
               )}
@@ -103,7 +103,7 @@ function Figures({ summary: s }: { summary: FinanceSummary }) {
               ))}
             </ul>
           )}
-          <Link to="/app/finances/budgets">{t('finance.dashboard.seeBudgets')}</Link>
+          <Link to="/app/finance/budgets">{t('finance.dashboard.seeBudgets')}</Link>
         </section>
       )}
     </>

@@ -15,21 +15,21 @@ export interface AdminSection {
 }
 
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
-  { key: 'roles', to: '/app/administration/roles', anyOf: [Permissions.rolesRead] },
-  { key: 'assignments', to: '/app/administration/affectations', anyOf: [Permissions.rolesRead] },
-  { key: 'apiKeys', to: '/app/administration/cles-api', anyOf: [Permissions.apiKeysRead] },
+  { key: 'roles', to: '/app/admin/roles', anyOf: [Permissions.rolesRead] },
+  { key: 'assignments', to: '/app/admin/assignments', anyOf: [Permissions.rolesRead] },
+  { key: 'apiKeys', to: '/app/admin/api-keys', anyOf: [Permissions.apiKeysRead] },
   {
     key: 'organization',
-    to: '/app/administration/organisation',
+    to: '/app/admin/organization',
     anyOf: [Permissions.organizationUpdate, Permissions.sitesManage],
   },
-  { key: 'statuses', to: '/app/administration/statuts', anyOf: [Permissions.statusesManage] },
+  { key: 'statuses', to: '/app/admin/statuses', anyOf: [Permissions.statusesManage] },
   {
     key: 'trainingTypes',
-    to: '/app/administration/formations',
+    to: '/app/admin/trainings',
     anyOf: [Permissions.trainingsManage],
   },
-  { key: 'audit', to: '/app/administration/journal', anyOf: [Permissions.auditRead] },
+  { key: 'audit', to: '/app/admin/audit-log', anyOf: [Permissions.auditRead] },
 ];
 
 /** Every permission giving access to at least one administration section. */

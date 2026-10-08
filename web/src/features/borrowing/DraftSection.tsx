@@ -38,7 +38,7 @@ export function DraftSection({ sheet, added, onAdded }: DraftSectionProps) {
   });
 
   useEffect(() => {
-    setBorrowingContext(`/app/emprunts/${sheet.id}`);
+    setBorrowingContext(`/app/borrowing/${sheet.id}`);
   }, [sheet.id]);
 
   useAddedItem(

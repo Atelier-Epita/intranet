@@ -43,14 +43,14 @@ export function ReturnSection({ sheet, added, onAdded }: ReturnSectionProps) {
       setTicked(new Set());
       setPhotos([]);
       setNote('');
-      if (next.status === 'rendu') clearBorrowingContext();
+      if (next.status === 'returned') clearBorrowingContext();
       client.setQueryData(borrowingKeys.sheet(sheet.id), next);
       void client.invalidateQueries({ queryKey: borrowingKeys.lists() });
     },
   });
 
   useEffect(() => {
-    setBorrowingContext(`/app/emprunts/${sheet.id}`);
+    setBorrowingContext(`/app/borrowing/${sheet.id}`);
   }, [sheet.id]);
 
   const tick = (itemId: string, on = true) =>

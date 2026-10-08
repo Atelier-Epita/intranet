@@ -121,8 +121,8 @@ describe('audit api', () => {
 
 describe('client download and auth helpers', () => {
   it('builds the step-up URL', () => {
-    expect(stepUpUrl('/app/membres?x=1')).toBe(
-      'http://localhost:8080/v1/auth/step-up?redirect=%2Fapp%2Fmembres%3Fx%3D1',
+    expect(stepUpUrl('/app/members?x=1')).toBe(
+      'http://localhost:8080/v1/auth/step-up?redirect=%2Fapp%2Fmembers%3Fx%3D1',
     );
   });
 

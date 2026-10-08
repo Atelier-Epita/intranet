@@ -17,7 +17,7 @@ export function PersonsPage() {
   const { t } = useTranslation();
   const id = useId();
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<PersonStatus | ''>('actif');
+  const [status, setStatus] = useState<PersonStatus | ''>('active');
   const debounced = useDebouncedValue(search.trim(), 300);
   const filters = { q: debounced.length >= 3 ? debounced : undefined, status: status || undefined };
   const pager = useCursorPagination(JSON.stringify(filters));
@@ -31,7 +31,7 @@ export function PersonsPage() {
     <section aria-labelledby="persons-title">
       <div className="page-header">
         <h1 id="persons-title">{t('borrowing.persons.title')}</h1>
-        <Link to="/app/emprunts">{t('borrowing.backToList')}</Link>
+        <Link to="/app/borrowing">{t('borrowing.backToList')}</Link>
       </div>
       <div className="toolbar">
         <NarrowSearch
@@ -67,7 +67,7 @@ export function PersonsPage() {
               <ul className="list-plain">
                 {page.items.map((p) => (
                   <li key={p.id}>
-                    <Link to="/app/emprunts/personnes/$personId" params={{ personId: p.id }}>
+                    <Link to="/app/borrowing/people/$personId" params={{ personId: p.id }}>
                       {p.display_name}
                     </Link>
                     <span className="badge">{t(`borrowing.persons.statuses.${p.status}`)}</span>

@@ -43,7 +43,7 @@ export function SheetsPage() {
 
   const filters: SheetFilters = {
     mine: scope === 'mine' || undefined,
-    status: scope === 'approval' ? 'en_attente_validation' : status || undefined,
+    status: scope === 'approval' ? 'pending_approval' : status || undefined,
     site: site || undefined,
     overdue: overdue || undefined,
     q: debounced.length >= 2 ? debounced : undefined,
@@ -71,12 +71,12 @@ export function SheetsPage() {
         <h1 id="sheets-title">{t('borrowing.title')}</h1>
         <div className="actions">
           {can(Permissions.borrowingCreate) && (
-            <Link to="/app/emprunts/nouveau" className="button button-primary">
+            <Link to="/app/borrowing/new" className="button button-primary">
               {t('borrowing.create.open')}
             </Link>
           )}
           {can(Permissions.personManage) && (
-            <Link to="/app/emprunts/personnes" className="button">
+            <Link to="/app/borrowing/people" className="button">
               {t('borrowing.persons.title')}
             </Link>
           )}
@@ -159,7 +159,7 @@ export function SheetsPage() {
                 {page.items.map((sheet) => (
                   <li key={sheet.id}>
                     <span>
-                      <Link to="/app/emprunts/$sheetId" params={{ sheetId: sheet.id }}>
+                      <Link to="/app/borrowing/$sheetId" params={{ sheetId: sheet.id }}>
                         {sheet.borrower.display_name}
                       </Link>{' '}
                       <span className="muted">

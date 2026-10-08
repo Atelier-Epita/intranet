@@ -94,7 +94,7 @@ export function addMovement(
 
 /** Printable SVG label of an item, fetched with the session. */
 export function itemLabel(id: string): Promise<Download> {
-  return download(`${BASE}/items/${enc(id)}/label.svg`, 'etiquette.svg');
+  return download(`${BASE}/items/${enc(id)}/label.svg`, 'label.svg');
 }
 
 export function printLabel(id: string, copies: number): Promise<PrintJob> {

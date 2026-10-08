@@ -61,7 +61,7 @@ export function ProjectDetailPage({ projectId }: { projectId: string }) {
   return (
     <section aria-labelledby="project-title">
       <p>
-        <Link to="/app/projets">{t('projects.backToList')}</Link>
+        <Link to="/app/projects">{t('projects.backToList')}</Link>
       </p>
       <QueryState query={query} lines={8}>
         {(project) => <ProjectView project={project} />}

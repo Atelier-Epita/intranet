@@ -95,7 +95,7 @@ export function LocationBreadcrumb({ id }: { id: string | undefined }) {
       <ol className="breadcrumb">
         {nodes.map((n) => (
           <li key={n.id}>
-            <Link to="/app/inventaire" search={{ location: n.id, site: query.data.site_id }}>
+            <Link to="/app/inventory" search={{ location: n.id, site: query.data.site_id }}>
               {n.name}
             </Link>
           </li>

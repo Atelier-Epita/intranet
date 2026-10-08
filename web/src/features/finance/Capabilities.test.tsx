@@ -46,7 +46,7 @@ describe('server capabilities', () => {
     mockApi({
       ...financeBase,
       'GET /v1/finance/purchases/PU1': purchase({
-        status: 'commandee',
+        status: 'ordered',
         capabilities: { receive: true, cancel: false },
       }),
     });
@@ -74,7 +74,7 @@ describe('server capabilities', () => {
     mockApi({
       ...financeBase,
       'GET /v1/finance/expenses/E1': expense({
-        status: 'soumise',
+        status: 'submitted',
         requester_id: 'kc-9',
         capabilities: { approve: false, refuse: false },
       }),

@@ -44,7 +44,7 @@ export function EventsTab({ project }: { project: Project }) {
         <h2 id="project-events-title">
           {t('projects.events.title', { days: EVENTS_WINDOW_DAYS })}
         </h2>
-        <Link to="/app/evenements" search={{ project: project.id }}>
+        <Link to="/app/events" search={{ project: project.id }}>
           {t('projects.events.planning')}
         </Link>
       </div>
@@ -60,7 +60,7 @@ export function EventsTab({ project }: { project: Project }) {
                     {o.busy ? (
                       <span>{t('projects.events.busy')}</span>
                     ) : (
-                      <Link to="/app/evenements/$eventId" params={{ eventId: o.event_id }}>
+                      <Link to="/app/events/$eventId" params={{ eventId: o.event_id }}>
                         {o.title}
                       </Link>
                     )}

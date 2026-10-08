@@ -66,7 +66,7 @@ describe('SheetCreatePage', () => {
       [`POST ${B}/sheets`]: sheet({ id: 's9' }),
     });
     renderApp(<SheetCreatePage />, { permissions: perms });
-    expect(getBorrowingContext()).toBe('/app/emprunts/nouveau');
+    expect(getBorrowingContext()).toBe('/app/borrowing/new');
     await userEvent.click(
       screen.getByRole('button', { name: 'Emprunter en mon nom (Ada Lovelace)' }),
     );
@@ -76,7 +76,7 @@ describe('SheetCreatePage', () => {
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'perc' } });
     await userEvent.click(await screen.findByRole('button', { name: 'Ajouter' }));
     expect(screen.getByText('Perceuse ajouté.')).toBeInTheDocument();
-    expect(api.find(`GET ${I}/items`)[0]?.query.get('status')).toBe('disponible');
+    expect(api.find(`GET ${I}/items`)[0]?.query.get('status')).toBe('available');
 
     await userEvent.click(screen.getByRole('button', { name: 'Scanner des étiquettes' }));
     expect(await screen.findByText('Scie ajouté.', {}, { timeout: 2000 })).toBeInTheDocument();
@@ -93,7 +93,7 @@ describe('SheetCreatePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Créer la fiche' }));
     await waitFor(() =>
       expect(routerMock.navigate).toHaveBeenCalledWith({
-        to: '/app/emprunts/$sheetId',
+        to: '/app/borrowing/$sheetId',
         params: { sheetId: 's9' },
       }),
     );
@@ -136,7 +136,7 @@ describe('SheetCreatePage', () => {
     expect(screen.getByText('Emprunteur : Grace Hopper.')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Abandonner cet emprunt' }));
-    expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/emprunts' });
+    expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/borrowing' });
     expect(sessionStorage.getItem('atl-borrowing-draft')).toBeNull();
   });
 

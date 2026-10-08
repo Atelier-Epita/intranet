@@ -41,41 +41,41 @@
   },
   "statuses": {
     "quote": {
-      "brouillon": "Draft",
-      "envoye": "Sent",
-      "accepte": "Accepted",
-      "refuse": "Refused",
-      "expire": "Expired"
+      "draft": "Draft",
+      "sent": "Sent",
+      "accepted": "Accepted",
+      "rejected": "Refused",
+      "expired": "Expired"
     },
     "invoice": {
-      "brouillon": "Draft",
-      "emise": "Issued",
-      "partiellement_payee": "Partially paid",
-      "payee": "Paid"
+      "draft": "Draft",
+      "issued": "Issued",
+      "partially_paid": "Partially paid",
+      "paid": "Paid"
     },
     "purchase": {
-      "demande": "Requested",
-      "approuvee": "Approved",
-      "refusee": "Refused",
-      "commandee": "Ordered",
-      "partiellement_recue": "Partially received",
-      "recue": "Received",
-      "facturee": "Invoiced",
-      "payee": "Paid",
-      "annulee": "Cancelled"
+      "requested": "Requested",
+      "approved": "Approved",
+      "rejected": "Refused",
+      "ordered": "Ordered",
+      "partially_received": "Partially received",
+      "received": "Received",
+      "invoiced": "Invoiced",
+      "paid": "Paid",
+      "cancelled": "Cancelled"
     },
     "expense": {
-      "brouillon": "Draft",
-      "soumise": "Submitted",
-      "approuvee": "Approved",
-      "refusee": "Refused",
-      "remboursee": "Reimbursed"
+      "draft": "Draft",
+      "submitted": "Submitted",
+      "approved": "Approved",
+      "rejected": "Refused",
+      "reimbursed": "Reimbursed"
     },
     "match": {
-      "nouveau": "New",
-      "suggere": "Suggested",
-      "rapproche": "Matched",
-      "ignore": "Ignored"
+      "new": "New",
+      "suggested": "Suggested",
+      "matched": "Matched",
+      "ignored": "Ignored"
     },
     "connection": {
       "pending": "Awaiting consent",
@@ -123,9 +123,9 @@
       "clear": "Clear selection"
     },
     "kinds": {
-      "entreprise": "Company",
-      "particulier": "Individual",
-      "administration": "Public body"
+      "company": "Company",
+      "individual": "Individual",
+      "public_body": "Public body"
     },
     "fields": {
       "kind": "Type",
@@ -180,11 +180,11 @@
     "seeInvoice": "See the invoice",
     "deleteConfirm": "Delete this draft quote?",
     "moveTo": {
-      "brouillon": "Back to draft",
-      "envoye": "Mark as sent",
-      "accepte": "Mark as accepted",
-      "refuse": "Mark as refused",
-      "expire": "Mark as expired"
+      "draft": "Back to draft",
+      "sent": "Mark as sent",
+      "accepted": "Mark as accepted",
+      "rejected": "Mark as refused",
+      "expired": "Mark as expired"
     }
   },
   "invoices": {
@@ -197,14 +197,14 @@
     "category": "Operation category",
     "categories": {
       "services": "Services",
-      "biens": "Goods",
-      "mixte": "Mixed"
+      "goods": "Goods",
+      "mixed": "Mixed"
     },
     "exemption": "VAT exemption reason (required with a 0 % rate)",
     "kind": "Type",
     "kinds": {
-      "facture": "Invoice",
-      "avoir": "Credit note"
+      "invoice": "Invoice",
+      "credit_note": "Credit note"
     },
     "overdue": "Overdue only",
     "overdueBadge": "Overdue",
@@ -244,13 +244,13 @@
     "recorded": "Payment recorded.",
     "method": "Payment method",
     "methods": {
-      "virement": "Bank transfer",
+      "transfer": "Bank transfer",
       "cheque": "Cheque",
-      "especes": "Cash",
-      "carte": "Card",
+      "cash": "Cash",
+      "card": "Card",
       "sumup": "SumUp",
-      "prelevement": "Direct debit",
-      "autre": "Other"
+      "direct_debit": "Direct debit",
+      "other": "Other"
     },
     "amount": "Bank movement amount",
     "amountHint": "Net of fees, in euros (e.g. 120.50)",
@@ -278,6 +278,10 @@
       "high": "High confidence ({{score}})",
       "medium": "Medium confidence ({{score}})",
       "low": "Low confidence ({{score}})"
+    },
+    "reasons": {
+      "amount": "amount",
+      "number": "reference number"
     },
     "confirm": "Confirm",
     "ignore": "Ignore",
@@ -353,12 +357,12 @@
     "yours": "(yours)",
     "category": "Category",
     "categories": {
-      "fournitures": "Supplies",
-      "materiel": "Equipment",
-      "transport": "Transport",
-      "repas": "Meals",
-      "hebergement": "Accommodation",
-      "autre": "Other"
+      "supplies": "Supplies",
+      "equipment": "Equipment",
+      "travel": "Transport",
+      "meals": "Meals",
+      "accommodation": "Accommodation",
+      "other": "Other"
     },
     "amount": "Amount incl. VAT",
     "vat": "Of which VAT (optional)",

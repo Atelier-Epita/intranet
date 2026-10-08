@@ -60,31 +60,29 @@ describe('payment, purchase, expense, budget, bank and settings helpers', () => 
       purchaseInput({ ...purchaseValues(purchase()), account: '401', rows: [] }).errors,
     ).toEqual({ account: 'account', lines: 'count' });
     expect(purchaseTimeline(purchase()).map((s) => s.status)).toEqual([
-      'demande',
-      'approuvee',
-      'commandee',
-      'recue',
-      'facturee',
-      'payee',
+      'requested',
+      'approved',
+      'ordered',
+      'received',
+      'invoiced',
+      'paid',
     ]);
     expect(
-      purchaseTimeline(purchase({ status: 'refusee', approved_at: 'x' })).map((s) => s.status),
-    ).toEqual(['demande', 'refusee']);
+      purchaseTimeline(purchase({ status: 'rejected', approved_at: 'x' })).map((s) => s.status),
+    ).toEqual(['requested', 'rejected']);
     expect(
-      purchaseTimeline(purchase({ status: 'annulee', approved_at: '2026-10-02T00:00:00Z' })).map(
+      purchaseTimeline(purchase({ status: 'cancelled', approved_at: '2026-10-02T00:00:00Z' })).map(
         (s) => s.status,
       ),
-    ).toEqual(['demande', 'approuvee', 'annulee']);
+    ).toEqual(['requested', 'approved', 'cancelled']);
     const partial = purchaseTimeline(
       purchase({
-        status: 'partiellement_recue',
+        status: 'partially_received',
         receipts: [{ seq: 1, received_by: 'kc-1', received_at: '2026-10-03T00:00:00Z', lines: [] }],
       }),
     );
-    expect(partial.map((s) => s.status)).toContain('partiellement_recue');
-    expect(partial.find((s) => s.status === 'partiellement_recue')?.at).toBe(
-      '2026-10-03T00:00:00Z',
-    );
+    expect(partial.map((s) => s.status)).toContain('partially_received');
+    expect(partial.find((s) => s.status === 'partially_received')?.at).toBe('2026-10-03T00:00:00Z');
   });
 
   it('validates partial receipts', () => {
@@ -110,7 +108,7 @@ describe('payment, purchase, expense, budget, bank and settings helpers', () => 
       project_id: '',
       title: 'T',
       date: '2026-01-01',
-      category: 'repas' as const,
+      category: 'meals' as const,
       amount: '10',
       vat: '',
     };

@@ -49,9 +49,9 @@ export function IssuesTab({ item }: { item: Item }) {
 }
 
 const NEXT: Record<Issue['status'], Issue['status'] | undefined> = {
-  ouvert: 'en_cours',
-  en_cours: 'resolu',
-  resolu: undefined,
+  open: 'in_progress',
+  in_progress: 'resolved',
+  resolved: undefined,
 };
 
 function IssueRow({ issue, handle }: { issue: Issue; handle: boolean }) {
@@ -69,7 +69,7 @@ function IssueRow({ issue, handle }: { issue: Issue; handle: boolean }) {
     <li>
       <div>
         <strong>{issue.title}</strong>{' '}
-        <span className={issue.status === 'resolu' ? 'badge' : 'badge badge-danger'}>
+        <span className={issue.status === 'resolved' ? 'badge' : 'badge badge-danger'}>
           {t(`inventory.issues.statuses.${issue.status}`)}
         </span>
         <p className="muted hint">{formatDateTime(issue.created_at, i18n.language)}</p>
@@ -85,7 +85,7 @@ function IssueRow({ issue, handle }: { issue: Issue; handle: boolean }) {
       </div>
       {handle && next && (
         <div className="actions">
-          {next === 'resolu' && (
+          {next === 'resolved' && (
             <>
               <label htmlFor={`${id}-res`} className="visually-hidden">
                 {t('inventory.issues.resolution')}
