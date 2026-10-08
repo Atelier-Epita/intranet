@@ -99,7 +99,7 @@ func TestRenewal(t *testing.T) {
 	if terms, _ := e.Membership.ListTerms(ctx, alumni.Member.ID, "", 10); len(terms) != 1 {
 		t.Fatal("alumni renewed")
 	}
-	if err := e.Membership.EnsureCurrentTerm(ctx, active.Member.ID, "actif"); err != nil {
+	if err := e.Membership.EnsureCurrentTerm(ctx, active.Member.ID, "active"); err != nil {
 		t.Fatal(err)
 	}
 }

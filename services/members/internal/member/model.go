@@ -13,7 +13,7 @@ import (
 )
 
 // Poles are the fixed member labels.
-var Poles = []string{"tech", "velo", "textile", "mecanique", "impression_3d", "communication"}
+var Poles = []string{"tech", "bike", "textile", "mechanics", "printing_3d", "communication"}
 
 // Member is the current-state document. Private fields hold sealed values.
 type Member struct {

@@ -118,7 +118,7 @@ func TestBulkAndCSV(t *testing.T) {
 		} `json:"results"`
 	}
 	h.expect(h.req(http.MethodPost, "/v1/members/bulk", admin, map[string]any{"ids": []string{a.ID, b.ID, "nope"},
-		"action": "update", "status": "alumni", "poles": []string{"velo"}}), http.StatusOK, &out)
+		"action": "update", "status": "alumni", "poles": []string{"bike"}}), http.StatusOK, &out)
 	if !out.Results[0].OK || !out.Results[1].OK || out.Results[2].Error != "member_not_found" {
 		t.Fatalf("bulk update: %+v", out)
 	}
@@ -136,12 +136,12 @@ func TestBulkAndCSV(t *testing.T) {
 	h.expect(h.req(http.MethodPost, "/v1/members/bulk", admin, map[string]any{"ids": []string{}, "action": "x"}), http.StatusUnprocessableEntity, nil)
 
 	w := h.req(http.MethodGet, "/v1/members/export.csv", admin, nil)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "first_name,last_name") || !strings.Contains(w.Body.String(), "velo") {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "first_name,last_name") || !strings.Contains(w.Body.String(), "bike") {
 		t.Fatalf("export: %d %s", w.Code, w.Body)
 	}
 	h.expect(h.req(http.MethodGet, "/v1/members/export.csv", "u2", nil), http.StatusForbidden, nil)
 
-	valid := "first_name;last_name;personal_email;phone;poles;site;status\nClara;Trois;c@perso.fr;0600000000;tech|velo;paris;actif\nDan;Quatre;;;;;\n"
+	valid := "first_name;last_name;personal_email;phone;poles;site;status\nClara;Trois;c@perso.fr;0600000000;tech|bike;paris;active\nDan;Quatre;;;;;\n"
 	var rep struct {
 		DryRun bool              `json:"dry_run"`
 		Valid  int               `json:"valid"`

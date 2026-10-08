@@ -76,7 +76,7 @@ func Load() (Config, error) {
 		PurgeInterval:   l.Duration("MEMBER_PURGE_INTERVAL", time.Hour),
 		RenewalInterval: l.Duration("MEMBERSHIP_RENEWAL_INTERVAL", 6*time.Hour),
 		TermStartMonth:  l.Int("MEMBERSHIP_TERM_START_MONTH", 9),
-		DefaultStatus:   l.String("MEMBER_DEFAULT_STATUS", "actif"),
+		DefaultStatus:   l.String("MEMBER_DEFAULT_STATUS", "active"),
 	}
 	if c.HTTPAddr == ":8080" {
 		c.HTTPAddr = l.String("HTTP_ADDR", ":8082")
