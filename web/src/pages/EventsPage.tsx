@@ -34,7 +34,7 @@ export function EventsPage(props: EventsPageProps) {
   return (
     <div className={`container ${styles.page}`}>
       <h1>{t('events.title')}</h1>
-      <p className="muted">{t('events.lead')}</p>
+      <p className="text-md text-tertiary">{t('events.lead')}</p>
       <div
         className="my-5 flex flex-wrap items-center justify-between gap-3 border-secondary border-y py-3"
         data-ui
@@ -63,7 +63,12 @@ export function EventsPage(props: EventsPageProps) {
         </Button>
       </div>
       {error ? (
-        <p className="alert">{t('events.loadError')}</p>
+        <p
+          role="alert"
+          className="rounded-xl bg-error-primary p-4 font-medium text-error-primary text-sm ring-1 ring-error_subtle"
+        >
+          {t('events.loadError')}
+        </p>
       ) : (
         <EventList
           events={events}
@@ -81,7 +86,7 @@ export function EventsPage(props: EventsPageProps) {
       />
       <section className="mt-10 border-secondary border-t pt-4" aria-labelledby="subscribe-title">
         <h2 id="subscribe-title">{t('events.subscribeTitle')}</h2>
-        <p className="muted">{t('events.subscribeLead')}</p>
+        <p className="mb-3 text-sm text-tertiary">{t('events.subscribeLead')}</p>
         <CalendarSubscribe url={publicCalendarUrl()} />
       </section>
     </div>

@@ -1,9 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { guard } from '../../../app/guard';
-import { ProjectCreatePage } from '../../../features/projects/ProjectFormPage';
-import { Permissions } from '../../../lib/permissions';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** Legacy creation page: redirects to the creation modal of the projects list. */
 export const Route = createFileRoute('/app/projects/new')({
-  beforeLoad: guard(Permissions.projectsCreate),
-  component: ProjectCreatePage,
+  beforeLoad: () => {
+    throw redirect({ to: '/app/projects', search: { modal: 'project-new' }, replace: true });
+  },
 });

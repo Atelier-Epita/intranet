@@ -4,8 +4,6 @@
   "createTitle": "New project",
   "editTitle": "Edit project",
   "createSubmit": "Create project",
-  "backToList": "← All projects",
-  "backToProject": "Back to project",
   "chooseSite": "Choose a site",
   "empty": "No project matches these criteria.",
   "searchLabel": "Search a project",
@@ -27,9 +25,6 @@
   "filters": {
     "all": "All"
   },
-  "list": {
-    "updated": "updated {{date}}"
-  },
   "fields": {
     "name": "Name",
     "description": "Description",
@@ -43,7 +38,8 @@
     "owner": "Owner",
     "members": "Members",
     "createdAt": "Created",
-    "statusChangedAt": "Status changed"
+    "statusChangedAt": "Status changed",
+    "updatedAt": "Updated"
   },
   "statuses": {
     "draft": "Draft",
@@ -98,7 +94,8 @@
     "kind": "Kind",
     "description": "Description",
     "quantity": "Quantity",
-    "unit": "Unit"
+    "unit": "Unit",
+    "edit": "Edit need"
   },
   "products": {
     "add": "Add a product",
@@ -107,7 +104,8 @@
     "quantity": "Quantity",
     "done": "Done",
     "notes": "Notes",
-    "progress": "{{done}} / {{total}} done"
+    "progress": "{{done}} / {{total}} done",
+    "edit": "Edit product"
   },
   "costs": {
     "entries": "Recorded expenses",
@@ -124,12 +122,16 @@
     "label": "Label",
     "amount": "Amount (€)",
     "amountHint": "Negative for a refund, e.g. 12.50.",
-    "date": "Date"
+    "date": "Date",
+    "edit": "Edit expense"
   },
   "files": {
     "upload": "Add a file",
     "hint": "Images, PDF, CSV, text and cutting or embroidery files.",
-    "empty": "No file."
+    "empty": "No file.",
+    "uploaded": "File “{{name}}” uploaded.",
+    "name": "Name",
+    "size": "Size"
   },
   "events": {
     "title": "Events in the next {{days}} days",
@@ -152,7 +154,9 @@
     "roleMembers": "Role members",
     "noRoles": "No role.",
     "syncHint": "The member list is updated a few moments after an assignment.",
-    "noDirectory": "You cannot search members (directory not allowed)."
+    "noDirectory": "You cannot search members (directory not allowed).",
+    "subjectKind": "Type",
+    "roleCreated": "Role created."
   },
   "keys": {
     "lead": "Keys owned by the project: they can only hold permissions on this project."
@@ -162,5 +166,11 @@
     "clear": "Remove the project",
     "none": "No project found.",
     "label": "Project"
-  }
+  },
+  "statusChanged": "New status: {{status}}.",
+  "deleted": "Project “{{name}}” deleted.",
+  "deleteTitle": "Delete project",
+  "created": "Project “{{name}}” created.",
+  "detailTitle": "Project",
+  "open": "Open"
 }

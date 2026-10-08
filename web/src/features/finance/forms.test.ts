@@ -3,7 +3,7 @@ import { visibleNavItems } from '../../app/nav';
 import { createCan, Permissions } from '../../lib/permissions';
 import { invoice } from '../../test/financeFixtures';
 import { project } from '../../test/projectFixtures';
-import { projectTabs } from '../projects/ProjectDetailPage';
+import { projectTabs } from '../projects/ProjectPanel';
 import { canSeeTreasury, paymentAccess, visibleFinanceSections } from './access';
 import { docInput, docValues } from './docForm';
 import { emptyRow, previewTotals, rowNet, rowsFromLines, rowsToLines } from './lineRows';

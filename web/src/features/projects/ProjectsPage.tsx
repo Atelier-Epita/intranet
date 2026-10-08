@@ -1,22 +1,37 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { useId, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { cx } from '@ui/utils/cx';
+import { Plus } from '@untitledui/icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listProjects } from '../../api/projects';
-import { PROJECT_STATUSES, type ProjectFilters, type ProjectStatus } from '../../api/projectTypes';
-import { QueryState } from '../../app/QueryState';
+import {
+  PROJECT_STATUSES,
+  type Project,
+  type ProjectFilters,
+  type ProjectStatus,
+} from '../../api/projectTypes';
 import { useSession } from '../../app/SessionContext';
 import { useAdminMode } from '../../app/useAdminMode';
-import { NarrowSearch } from '../../components/NarrowSearch';
-import { Pagination } from '../../components/Pagination';
+import { type Column, DataTable } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { FilterBar } from '../../components/FilterBar';
+import { SelectField, TextInput } from '../../components/form/fields';
+import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
+import { PageHeader } from '../../components/PageHeader';
+import { StatusBadge } from '../../components/StatusBadge';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
 import { useCursorPagination } from '../../lib/useCursorPagination';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { useSites } from '../members/queries';
-import { projectKeys, projectStatusClass } from './queries';
+import { useProjectEditModal, useProjectPanel } from './overlays';
+import { ProjectFormModal } from './ProjectFormModal';
+import { ProjectPanel } from './ProjectPanel';
+import { capable, projectKeys, projectStatusTone } from './queries';
 
 const PAGE_SIZE = 25;
+const ALL = 'all';
 
 /** Projects visible to the caller: mine / all, status, site, tag and search filters. */
 export function ProjectsPage() {
@@ -24,7 +39,9 @@ export function ProjectsPage() {
   const { can } = useSession();
   const [adminMode] = useAdminMode();
   const sites = useSites();
-  const id = useId();
+  const panel = useProjectPanel();
+  const create = useRouteOverlay('project-new');
+  const edit = useProjectEditModal();
   const [mine, setMine] = useState(true);
   const [status, setStatus] = useState<ProjectStatus | ''>('');
   const [site, setSite] = useState('');
@@ -48,117 +65,171 @@ export function ProjectsPage() {
     placeholderData: keepPreviousData,
   });
   const siteName = (sid: string) => sites.data?.find((s) => s.id === sid)?.name ?? sid;
+  const canCreate = can(Permissions.projectsCreate);
+  const filtered = Boolean(status || site || tag || search);
+
+  const columns: Column<Project>[] = [
+    {
+      id: 'name',
+      header: t('projects.fields.name'),
+      isRowHeader: true,
+      cell: (p) => <span className="block max-w-72 truncate">{p.name}</span>,
+    },
+    {
+      id: 'status',
+      header: t('projects.fields.status'),
+      cell: (p) => (
+        <StatusBadge tone={projectStatusTone(p.status)}>
+          {t(`projects.statuses.${p.status}`)}
+        </StatusBadge>
+      ),
+    },
+    {
+      id: 'site',
+      header: t('projects.fields.site'),
+      hideBelow: 'sm',
+      cell: (p) => siteName(p.site_id),
+    },
+    {
+      id: 'tags',
+      header: t('projects.fields.tags'),
+      hideBelow: 'md',
+      cell: (p) => (
+        <span className="flex flex-wrap gap-1">
+          {p.tags.map((tg) => (
+            <StatusBadge key={tg} dot={false}>
+              {tg}
+            </StatusBadge>
+          ))}
+        </span>
+      ),
+    },
+    {
+      id: 'updated',
+      header: t('projects.fields.updatedAt'),
+      hideBelow: 'lg',
+      cell: (p) => formatDateTime(p.updated_at, i18n.language),
+    },
+  ];
 
   return (
-    <section aria-labelledby="projects-title">
-      <div className="page-header">
-        <h1 id="projects-title">{t('projects.title')}</h1>
-        {can(Permissions.projectsCreate) && (
-          <Link to="/app/projects/new" className="button button-primary">
-            {t('projects.create')}
-          </Link>
-        )}
-      </div>
-      <fieldset className="tabs scope-toggle">
-        <legend className="visually-hidden">{t('projects.scope.label')}</legend>
-        {(['mine', 'all'] as const).map((s) => (
-          <button
-            key={s}
-            type="button"
-            className="tab-link button-reset"
-            aria-pressed={mine === (s === 'mine')}
-            onClick={() => setMine(s === 'mine')}
-          >
-            {t(`projects.scope.${s}`)}
-          </button>
-        ))}
-      </fieldset>
-      <div className="toolbar">
-        <NarrowSearch
-          value={search}
-          onChange={setSearch}
-          label={t('projects.searchLabel')}
-          placeholder={t('projects.searchPlaceholder')}
-          count={query.data?.items.length}
-        />
-        <div className="field">
-          <label htmlFor={`${id}-status`}>{t('projects.fields.status')}</label>
-          <select
-            id={`${id}-status`}
-            className="input"
-            value={status}
-            onChange={(e) => setStatus(e.target.value as ProjectStatus)}
-          >
-            <option value="">{t('projects.filters.all')}</option>
-            {PROJECT_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {t(`projects.statuses.${s}`)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor={`${id}-site`}>{t('projects.fields.site')}</label>
-          <select
-            id={`${id}-site`}
-            className="input"
-            value={site}
-            onChange={(e) => setSite(e.target.value)}
-          >
-            <option value="">{t('projects.filters.all')}</option>
-            {sites.data?.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor={`${id}-tag`}>{t('projects.fields.tag')}</label>
-          <input
-            id={`${id}-tag`}
-            className="input"
-            value={tag}
-            onChange={(e) => setTag(e.target.value)}
-          />
-        </div>
-      </div>
-      <QueryState query={query} lines={6}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <p className="muted">{t('projects.empty')}</p>
-          ) : (
-            <>
-              <ul className="list-plain">
-                {page.items.map((p) => (
-                  <li key={p.id}>
-                    <span>
-                      <Link to="/app/projects/$projectId" params={{ projectId: p.id }}>
-                        {p.name}
-                      </Link>{' '}
-                      <span className="muted">
-                        {siteName(p.site_id)} ·{' '}
-                        {t('projects.list.updated', {
-                          date: formatDateTime(p.updated_at, i18n.language),
-                        })}
-                      </span>{' '}
-                      {p.tags.map((tg) => (
-                        <span key={tg} className="badge">
-                          {tg}
-                        </span>
-                      ))}
-                    </span>
-                    <span className={projectStatusClass(p.status)}>
-                      {t(`projects.statuses.${p.status}`)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <Pagination {...pager.props(page.next_cursor)} />
-            </>
+    <section aria-labelledby="projects-title" data-ui>
+      <PageHeader
+        titleId="projects-title"
+        title={t('projects.title')}
+        actions={
+          canCreate && (
+            <Button iconLeading={Plus} size="md" onPress={() => create.open()}>
+              {t('projects.create')}
+            </Button>
           )
         }
-      </QueryState>
+      />
+      <FilterBar
+        search={{
+          value: search,
+          onChange: setSearch,
+          label: t('projects.searchLabel'),
+          placeholder: t('projects.searchPlaceholder'),
+          count: query.data?.items.length,
+        }}
+        onReset={
+          filtered
+            ? () => {
+                setStatus('');
+                setSite('');
+                setTag('');
+                setSearch('');
+              }
+            : undefined
+        }
+        end={<ScopeToggle mine={mine} onChange={setMine} />}
+      >
+        <SelectField
+          label={t('projects.fields.status')}
+          value={status || ALL}
+          onChange={(s) => setStatus(s === ALL ? '' : (s as ProjectStatus))}
+          options={[
+            { id: ALL, label: t('projects.filters.all') },
+            ...PROJECT_STATUSES.map((s) => ({ id: s, label: t(`projects.statuses.${s}`) })),
+          ]}
+        />
+        <SelectField
+          label={t('projects.fields.site')}
+          value={site || ALL}
+          onChange={(s) => setSite(s === ALL ? '' : s)}
+          options={[
+            { id: ALL, label: t('projects.filters.all') },
+            ...(sites.data ?? []).map((s) => ({ id: s.id, label: s.name })),
+          ]}
+        />
+        <TextInput label={t('projects.fields.tag')} value={tag} onChange={setTag} />
+      </FilterBar>
+      <DataTable
+        label={t('projects.title')}
+        columns={columns}
+        rows={query.data?.items}
+        getRowId={(p) => p.id}
+        isLoading={query.isPending}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        empty={<EmptyState compact title={t('projects.empty')} />}
+        onRowAction={(p) => panel.open({ id: p.id })}
+        rowActions={(p) => [
+          { id: 'open', label: t('projects.open'), onAction: () => panel.open({ id: p.id }) },
+          ...(capable(p, 'update')
+            ? [
+                {
+                  id: 'edit',
+                  label: t('common.edit'),
+                  onAction: () => edit.open({ project: p.id }),
+                },
+              ]
+            : []),
+        ]}
+        pagination={pager.props(query.data?.next_cursor)}
+      />
+      <ProjectPanel />
+      {canCreate && create.isOpen && (
+        <ProjectFormModal
+          onClose={create.close}
+          onSaved={(saved) => panel.open({ id: saved.id, modal: undefined }, { replace: true })}
+        />
+      )}
+      {edit.isOpen && edit.id && (
+        <ProjectFormModal
+          key={edit.id}
+          projectId={edit.id}
+          onClose={edit.close}
+          onSaved={edit.close}
+        />
+      )}
     </section>
+  );
+}
+
+/** "My projects" / "All" segmented switch. */
+function ScopeToggle({ mine, onChange }: { mine: boolean; onChange: (mine: boolean) => void }) {
+  const { t } = useTranslation();
+  return (
+    <fieldset className="flex rounded-lg p-0.5 ring-1 ring-primary ring-inset">
+      <legend className="sr-only">{t('projects.scope.label')}</legend>
+      {(['mine', 'all'] as const).map((s) => (
+        <button
+          key={s}
+          type="button"
+          aria-pressed={mine === (s === 'mine')}
+          onClick={() => onChange(s === 'mine')}
+          className={cx(
+            'min-h-9 cursor-pointer rounded-md px-3 font-semibold text-sm outline-focus-ring focus-visible:outline-2',
+            mine === (s === 'mine')
+              ? 'bg-brand-solid text-black shadow-xs'
+              : 'text-quaternary hover:text-secondary',
+          )}
+        >
+          {t(`projects.scope.${s}`)}
+        </button>
+      ))}
+    </fieldset>
   );
 }

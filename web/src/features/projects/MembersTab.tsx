@@ -1,69 +1,80 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createProjectRole, listProjectRoles } from '../../api/projectAccess';
 import type { Project } from '../../api/projectTypes';
-import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
-import { Field } from '../../components/Field';
+import { EmptyState } from '../../components/EmptyState';
+import { mergeFieldErrors } from '../../components/form/errors';
+import { FormModal } from '../../components/form/FormModal';
+import { TextInput } from '../../components/form/fields';
 import { Pagination } from '../../components/Pagination';
-import { serverFieldErrors } from '../../lib/forms';
+import { StatusBadge } from '../../components/StatusBadge';
+import { toast } from '../../components/toast';
 import { useCursorPagination } from '../../lib/useCursorPagination';
 import { MemberName } from './MemberName';
+import { useSubForm } from './overlays';
 import { ProjectPermissions, projectGrants } from './ProjectPermissions';
 import { ProjectRoleCard } from './ProjectRoleCard';
 import { projectKeys } from './queries';
+import { SectionHeader } from './SubFormModal';
 
 /** Project members and project roles (authz project endpoints). */
 export function MembersTab({ project }: { project: Project }) {
   const { t } = useTranslation();
+  const form = useSubForm('project-role');
   const pager = useCursorPagination(project.id);
-  const [creating, setCreating] = useState(false);
   const query = useQuery({
     queryKey: [...projectKeys.roles(project.id), pager.cursor],
     queryFn: ({ signal }) => listProjectRoles(project, { cursor: pager.cursor }, signal),
     placeholderData: keepPreviousData,
   });
   return (
-    <section aria-labelledby="project-members-title">
-      <h2 id="project-members-title">{t('projects.members.title')}</h2>
-      <ul className="list-plain" aria-label={t('projects.fields.members')}>
-        {project.member_ids.map((id) => (
-          <li key={id}>
-            <MemberName id={id} erased={project.owner_erased && id === project.owner_id} />
-            {id === project.owner_id && <span className="badge">{t('projects.fields.owner')}</span>}
-          </li>
-        ))}
-      </ul>
-      <p className="muted hint">{t('projects.members.syncHint')}</p>
-      <div className="page-header">
-        <h3>{t('projects.members.roles')}</h3>
-        {!creating && (
-          <button type="button" className="button" onClick={() => setCreating(true)}>
-            {t('projects.members.createRole')}
-          </button>
-        )}
+    <section aria-labelledby="project-members-title" className="flex flex-col gap-6">
+      <div>
+        <h3 id="project-members-title" className="mb-3 font-semibold text-md text-primary">
+          {t('projects.members.title')}
+        </h3>
+        <ul aria-label={t('projects.fields.members')} className="flex flex-wrap gap-2">
+          {project.member_ids.map((id) => (
+            <li key={id}>
+              <StatusBadge dot={false} tone={id === project.owner_id ? 'brand' : 'gray'} size="md">
+                <MemberName id={id} erased={project.owner_erased && id === project.owner_id} />
+                {id === project.owner_id && ` · ${t('projects.fields.owner')}`}
+              </StatusBadge>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-sm text-tertiary">{t('projects.members.syncHint')}</p>
       </div>
-      {creating && <RoleCreateForm project={project} onDone={() => setCreating(false)} />}
-      <QueryState query={query}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <p className="muted">{t('projects.members.noRoles')}</p>
-          ) : (
-            <>
-              {page.items.map((role) => (
-                <ProjectRoleCard key={role.id} project={project} role={role} />
-              ))}
-              <Pagination {...pager.props(page.next_cursor)} />
-            </>
-          )
-        }
-      </QueryState>
+      <div>
+        <SectionHeader
+          title={t('projects.members.roles')}
+          titleId="project-roles-title"
+          addLabel={t('projects.members.createRole')}
+          onAdd={() => form.open({ sub: 'new' })}
+        />
+        <QueryState query={query}>
+          {(page) =>
+            page.items.length === 0 ? (
+              <EmptyState compact title={t('projects.members.noRoles')} />
+            ) : (
+              <div className="flex flex-col gap-3">
+                {page.items.map((role) => (
+                  <ProjectRoleCard key={role.id} project={project} role={role} />
+                ))}
+                <Pagination {...pager.props(page.next_cursor)} />
+              </div>
+            )
+          }
+        </QueryState>
+      </div>
+      {form.isOpen && <RoleCreateModal project={project} onClose={form.close} />}
     </section>
   );
 }
 
-function RoleCreateForm({ project, onDone }: { project: Project; onDone: () => void }) {
+function RoleCreateModal({ project, onClose }: { project: Project; onClose: () => void }) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [name, setName] = useState('');
@@ -79,55 +90,50 @@ function RoleCreateForm({ project, onDone }: { project: Project; onDone: () => v
       }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: projectKeys.roles(project.id) });
-      onDone();
+      toast.success(t('projects.members.roleCreated'));
+      onClose();
     },
-    onError: (err) => setErrors(serverFieldErrors(err)),
   });
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!name.trim()) return setErrors({ name: 'required' });
-    setErrors({});
-    mutation.mutate();
+  const fieldErrors = mergeFieldErrors(errors, mutation.error);
+
+  function submit() {
+    const found: Record<string, string> = name.trim() ? {} : { name: 'required' };
+    setErrors(found);
+    if (Object.keys(found).length === 0) mutation.mutate();
   }
+
   return (
-    <form noValidate onSubmit={submit} className="section">
-      <Field name="name" label={t('projects.members.roleName')} error={errors.name} required>
-        {(a11y) => (
-          <input
-            {...a11y}
-            className="input"
-            maxLength={100}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        )}
-      </Field>
-      <Field name="description" label={t('projects.fields.description')} error={errors.description}>
-        {(a11y) => (
-          <input
-            {...a11y}
-            className="input"
-            maxLength={1000}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-        )}
-      </Field>
+    <FormModal
+      isOpen
+      onOpenChange={(open) => !open && onClose()}
+      title={t('projects.members.createRole')}
+      size="lg"
+      onSubmit={submit}
+      isSubmitting={mutation.isPending}
+      error={mutation.error}
+      submitLabel={t('projects.members.createRole')}
+    >
+      <TextInput
+        label={t('projects.members.roleName')}
+        value={name}
+        onChange={setName}
+        maxLength={100}
+        error={fieldErrors.name}
+        isRequired
+      />
+      <TextInput
+        label={t('projects.fields.description')}
+        value={description}
+        onChange={setDescription}
+        maxLength={1000}
+        error={fieldErrors.description}
+      />
       <ProjectPermissions
         project={project}
         value={perms}
         onChange={setPerms}
         legend={t('projects.members.permissions')}
       />
-      {mutation.isError && <ProblemAlert error={mutation.error} />}
-      <div className="actions">
-        <button type="submit" className="button button-primary" disabled={mutation.isPending}>
-          {t('projects.members.createRole')}
-        </button>
-        <button type="button" className="button" onClick={onDone}>
-          {t('confirm.cancel')}
-        </button>
-      </div>
-    </form>
+    </FormModal>
   );
 }

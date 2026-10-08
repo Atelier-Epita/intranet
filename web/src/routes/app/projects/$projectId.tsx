@@ -1,14 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { guardAny } from '../../../app/guard';
-import { ProjectDetailPage } from '../../../features/projects/ProjectDetailPage';
-import { Permissions } from '../../../lib/permissions';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** Legacy project page: redirects to the project slide-out of the list. */
 export const Route = createFileRoute('/app/projects/$projectId')({
-  beforeLoad: guardAny([Permissions.projectsRead, Permissions.projectsCreate]),
-  component: ProjectRoute,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/app/projects',
+      search: { panel: 'project', id: params.projectId },
+      replace: true,
+    });
+  },
 });
-
-function ProjectRoute() {
-  const { projectId } = Route.useParams();
-  return <ProjectDetailPage key={projectId} projectId={projectId} />;
-}

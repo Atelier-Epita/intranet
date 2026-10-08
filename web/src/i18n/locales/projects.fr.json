@@ -4,8 +4,6 @@
   "createTitle": "Nouveau projet",
   "editTitle": "Modifier le projet",
   "createSubmit": "Créer le projet",
-  "backToList": "← Tous les projets",
-  "backToProject": "Retour au projet",
   "chooseSite": "Choisir un site",
   "empty": "Aucun projet ne correspond à ces critères.",
   "searchLabel": "Rechercher un projet",
@@ -27,9 +25,6 @@
   "filters": {
     "all": "Tous"
   },
-  "list": {
-    "updated": "mis à jour le {{date}}"
-  },
   "fields": {
     "name": "Nom",
     "description": "Description",
@@ -43,7 +38,8 @@
     "owner": "Responsable",
     "members": "Membres",
     "createdAt": "Créé le",
-    "statusChangedAt": "Statut modifié le"
+    "statusChangedAt": "Statut modifié le",
+    "updatedAt": "Mis à jour le"
   },
   "statuses": {
     "draft": "Brouillon",
@@ -98,7 +94,8 @@
     "kind": "Type",
     "description": "Description",
     "quantity": "Quantité",
-    "unit": "Unité"
+    "unit": "Unité",
+    "edit": "Modifier le besoin"
   },
   "products": {
     "add": "Ajouter un produit",
@@ -107,7 +104,8 @@
     "quantity": "Quantité",
     "done": "Réalisés",
     "notes": "Notes",
-    "progress": "{{done}} / {{total}} réalisés"
+    "progress": "{{done}} / {{total}} réalisés",
+    "edit": "Modifier le produit"
   },
   "costs": {
     "entries": "Dépenses saisies",
@@ -124,12 +122,16 @@
     "label": "Libellé",
     "amount": "Montant (€)",
     "amountHint": "Négatif pour un remboursement, ex. 12,50.",
-    "date": "Date"
+    "date": "Date",
+    "edit": "Modifier la dépense"
   },
   "files": {
     "upload": "Ajouter un fichier",
     "hint": "Images, PDF, CSV, texte et fichiers de découpe ou de broderie.",
-    "empty": "Aucun fichier."
+    "empty": "Aucun fichier.",
+    "uploaded": "Fichier « {{name}} » ajouté.",
+    "name": "Nom",
+    "size": "Taille"
   },
   "events": {
     "title": "Événements des {{days}} prochains jours",
@@ -152,7 +154,9 @@
     "roleMembers": "Membres du rôle",
     "noRoles": "Aucun rôle.",
     "syncHint": "La liste des membres est mise à jour quelques instants après une affectation.",
-    "noDirectory": "Vous ne pouvez pas rechercher de membres (annuaire non autorisé)."
+    "noDirectory": "Vous ne pouvez pas rechercher de membres (annuaire non autorisé).",
+    "subjectKind": "Type",
+    "roleCreated": "Rôle créé."
   },
   "keys": {
     "lead": "Clés appartenant au projet : elles ne peuvent détenir que des permissions sur ce projet."
@@ -162,5 +166,11 @@
     "clear": "Retirer le projet",
     "none": "Aucun projet trouvé.",
     "label": "Projet"
-  }
+  },
+  "statusChanged": "Nouveau statut : {{status}}.",
+  "deleted": "Projet « {{name}} » supprimé.",
+  "deleteTitle": "Supprimer le projet",
+  "created": "Projet « {{name}} » créé.",
+  "detailTitle": "Projet",
+  "open": "Ouvrir"
 }

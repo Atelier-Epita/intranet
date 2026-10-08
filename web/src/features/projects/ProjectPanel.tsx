@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getProject } from '../../api/projects';
 import type { Project } from '../../api/projectTypes';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
+import { AppSlideout } from '../../components/overlay/AppSlideout';
+import { StatusBadge } from '../../components/StatusBadge';
 import { type TabItem, Tabs, tabPanelProps } from '../../components/Tabs';
 import { canSeeTreasury } from '../finance/access';
 import { ProjectTreasuryTab } from '../finance/ProjectTreasuryTab';
@@ -17,8 +17,9 @@ import { InventoryTab } from './InventoryTab';
 import { MembersTab } from './MembersTab';
 import { NeedsTab } from './NeedsTab';
 import { OverviewTab } from './OverviewTab';
+import { useProjectPanel } from './overlays';
 import { ProductsTab } from './ProductsTab';
-import { capable, projectKeys, projectStatusClass } from './queries';
+import { capable, projectKeys, projectStatusTone } from './queries';
 
 export type ProjectTab =
   | 'overview'
@@ -31,6 +32,8 @@ export type ProjectTab =
   | 'inventory'
   | 'members'
   | 'keys';
+
+type Can = (permission?: string) => boolean;
 
 /**
  * Tabs shown for a project; files, members and keys depend on the caller's capabilities, the
@@ -51,58 +54,80 @@ export function projectTabs(project: Project, can: Can = () => false): ProjectTa
   ];
 }
 
-/** Project page: header and one tab per aspect of the project. */
-export function ProjectDetailPage({ projectId }: { projectId: string }) {
+/** Project slide-out (`?panel=project&id=…&tab=…`): header and one tab per aspect. */
+export function ProjectPanel() {
   const { t } = useTranslation();
+  const panel = useProjectPanel();
+  const id = panel.id ?? '';
   const query = useQuery({
-    queryKey: projectKeys.detail(projectId),
-    queryFn: ({ signal }) => getProject(projectId, signal),
+    queryKey: projectKeys.detail(id),
+    queryFn: ({ signal }) => getProject(id, signal),
+    enabled: panel.isOpen && id !== '',
   });
+  const project = query.data;
   return (
-    <section aria-labelledby="project-title">
-      <p>
-        <Link to="/app/projects">{t('projects.backToList')}</Link>
-      </p>
+    <AppSlideout
+      isOpen={panel.isOpen && id !== ''}
+      onOpenChange={panel.onOpenChange}
+      size="lg"
+      title={project?.name ?? t('projects.detailTitle')}
+      description={
+        project && (
+          <StatusBadge tone={projectStatusTone(project.status)}>
+            {t(`projects.statuses.${project.status}`)}
+          </StatusBadge>
+        )
+      }
+    >
       <QueryState query={query} lines={8}>
-        {(project) => <ProjectView project={project} />}
+        {(p) => (
+          <ProjectTabs
+            project={p}
+            tab={panel.get('tab')}
+            onTab={(tab) => panel.open({ id: p.id, tab }, { replace: true })}
+            onDeleted={panel.close}
+          />
+        )}
       </QueryState>
-    </section>
+    </AppSlideout>
   );
 }
 
-type Can = (permission?: string) => boolean;
+interface ProjectTabsProps {
+  project: Project;
+  tab?: string;
+  onTab: (tab: ProjectTab) => void;
+  onDeleted: () => void;
+}
 
-function ProjectView({ project }: { project: Project }) {
+function ProjectTabs({ project, tab, onTab, onDeleted }: ProjectTabsProps) {
   const { t } = useTranslation();
   const { can } = useSession();
-  const [tab, setTab] = useState<ProjectTab>('overview');
   const tabs: TabItem<ProjectTab>[] = projectTabs(project, can).map((key) => ({
     key,
     label: t(`projects.tabs.${key}`),
   }));
-  const active = tabs.some((x) => x.key === tab) ? tab : 'overview';
+  const active = tabs.find((x) => x.key === tab)?.key ?? 'overview';
   const prefix = `project-${project.id}`;
   return (
     <>
-      <div className="page-header">
-        <h1 id="project-title">{project.name}</h1>
-        <span className={projectStatusClass(project.status)}>
-          {t(`projects.statuses.${project.status}`)}
-        </span>
-      </div>
       <Tabs
         label={t('projects.tabs.label')}
         tabs={tabs}
         value={active}
-        onChange={setTab}
+        onChange={onTab}
         idPrefix={prefix}
       />
-      <div {...tabPanelProps(prefix, active)}>
-        {active === 'overview' && <OverviewTab project={project} />}
+      <div {...tabPanelProps(prefix, active)} className="outline-hidden">
+        {active === 'overview' && <OverviewTab project={project} onDeleted={onDeleted} />}
         {active === 'needs' && <NeedsTab project={project} />}
         {active === 'products' && <ProductsTab project={project} />}
         {active === 'costs' && <CostsTab project={project} />}
-        {active === 'treasury' && <ProjectTreasuryTab projectId={project.id} />}
+        {active === 'treasury' && (
+          <div className="legacy-flow">
+            <ProjectTreasuryTab projectId={project.id} />
+          </div>
+        )}
         {active === 'files' && <FilesTab project={project} />}
         {active === 'events' && <EventsTab project={project} />}
         {active === 'inventory' && <InventoryTab project={project} />}

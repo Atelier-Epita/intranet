@@ -41,7 +41,7 @@ const ACTIONS: readonly QuickAction[] = [
     key: 'project',
     permission: Permissions.projectsCreate,
     icon: FolderPlus,
-    link: { to: '/app/projects/new' },
+    link: { to: '/app/projects', search: { modal: 'project-new' } },
   },
   {
     key: 'expense',

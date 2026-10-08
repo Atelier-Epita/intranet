@@ -1,13 +1,16 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deleteFile, fileUrl, listFiles, uploadFile } from '../../api/files';
 import { projectArn } from '../../api/projects';
 import type { Project } from '../../api/projectTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
-import { QueryState } from '../../app/QueryState';
-import { ConfirmAction } from '../../components/ConfirmAction';
-import { Pagination } from '../../components/Pagination';
+import { DataTable } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { FileUpload } from '../../components/form/FileUpload';
+import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { useCursorPagination } from '../../lib/useCursorPagination';
 import { capable } from './queries';
@@ -27,8 +30,8 @@ export function formatSize(bytes: number, lang: string): string {
 /** Files of a project (files service, owner = project ARN): list, download, upload, delete. */
 export function FilesTab({ project }: { project: Project }) {
   const { t, i18n } = useTranslation();
-  const id = useId();
   const client = useQueryClient();
+  const confirm = useConfirm();
   const owner = projectArn(project);
   const pager = useCursorPagination(owner);
   const [openError, setOpenError] = useState<unknown>(null);
@@ -41,7 +44,10 @@ export function FilesTab({ project }: { project: Project }) {
   const refresh = () => client.invalidateQueries({ queryKey: key });
   const upload = useMutation({
     mutationFn: (file: File) => uploadFile(file, { owner, purpose: 'document' }),
-    onSuccess: refresh,
+    onSuccess: (f) => {
+      toast.success(t('projects.files.uploaded', { name: f.name }));
+      void refresh();
+    },
   });
   const remove = useMutation({ mutationFn: deleteFile, onSuccess: refresh });
   const writable = capable(project, 'files_write');
@@ -57,67 +63,80 @@ export function FilesTab({ project }: { project: Project }) {
   }
 
   return (
-    <section aria-labelledby="files-title">
-      <h2 id="files-title">{t('projects.tabs.files')}</h2>
+    <section aria-labelledby="files-title" className="flex flex-col gap-4">
+      <h3 id="files-title" className="font-semibold text-md text-primary">
+        {t('projects.tabs.files')}
+      </h3>
       {writable && (
-        <div className="field">
-          <label htmlFor={`${id}-upload`}>{t('projects.files.upload')}</label>
-          <input
-            id={`${id}-upload`}
-            type="file"
-            className="input"
-            disabled={upload.isPending}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) upload.mutate(file);
-              e.target.value = '';
-            }}
-          />
-          <span className="muted hint">{t('projects.files.hint')}</span>
-        </div>
+        <FileUpload
+          label={t('projects.files.upload')}
+          hint={t('projects.files.hint')}
+          value={null}
+          isDisabled={upload.isPending}
+          onChange={(file) => file && upload.mutate(file)}
+        />
       )}
-      {upload.isPending && <p role="status">{t('photos.uploading')}</p>}
+      {upload.isPending && (
+        <p role="status" className="text-sm text-tertiary">
+          {t('photos.uploading')}
+        </p>
+      )}
       {(upload.error ?? remove.error ?? openError) ? (
         <ProblemAlert error={upload.error ?? remove.error ?? openError} />
       ) : null}
-      <QueryState query={query}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <p className="muted">{t('projects.files.empty')}</p>
-          ) : (
-            <>
-              <ul className="list-plain">
-                {page.items.map((f) => (
-                  <li key={f.id}>
-                    <span>
-                      <button
-                        type="button"
-                        className="button-reset link"
-                        onClick={() => open(f.id)}
-                      >
-                        {f.name}
-                      </button>{' '}
-                      <span className="muted hint">
-                        {formatSize(f.size, i18n.language)} ·{' '}
-                        {formatDateTime(f.created_at, i18n.language)}
-                      </span>
-                    </span>
-                    {writable && (
-                      <ConfirmAction
-                        danger
-                        label={t('common.delete')}
-                        message={t('projects.removeConfirm', { name: f.name })}
-                        onConfirm={() => remove.mutateAsync(f.id)}
-                      />
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <Pagination {...pager.props(page.next_cursor)} />
-            </>
-          )
+      <DataTable
+        label={t('projects.tabs.files')}
+        columns={[
+          {
+            id: 'name',
+            header: t('projects.files.name'),
+            isRowHeader: true,
+            cell: (f) => (
+              <Button color="link-color" size="sm" onPress={() => open(f.id)}>
+                {f.name}
+              </Button>
+            ),
+          },
+          {
+            id: 'size',
+            header: t('projects.files.size'),
+            hideBelow: 'sm',
+            cell: (f) => formatSize(f.size, i18n.language),
+          },
+          {
+            id: 'created',
+            header: t('projects.fields.createdAt'),
+            hideBelow: 'md',
+            cell: (f) => formatDateTime(f.created_at, i18n.language),
+          },
+        ]}
+        rows={query.data?.items}
+        getRowId={(f) => f.id}
+        isLoading={query.isPending}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        empty={<EmptyState compact title={t('projects.files.empty')} />}
+        rowActions={
+          writable
+            ? (f) => [
+                {
+                  id: 'delete',
+                  label: t('common.delete'),
+                  destructive: true,
+                  onAction: async () => {
+                    const ok = await confirm({
+                      title: t('projects.removeConfirm', { name: f.name }),
+                      confirmLabel: t('common.delete'),
+                      destructive: true,
+                    });
+                    if (ok) remove.mutate(f.id);
+                  },
+                },
+              ]
+            : undefined
         }
-      </QueryState>
+        pagination={pager.props(query.data?.next_cursor)}
+      />
     </section>
   );
 }

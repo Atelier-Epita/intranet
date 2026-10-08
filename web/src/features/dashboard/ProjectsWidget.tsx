@@ -39,8 +39,8 @@ export function ProjectsWidget() {
               key={p.id}
               title={
                 <Link
-                  to="/app/projects/$projectId"
-                  params={{ projectId: p.id }}
+                  to="/app/projects"
+                  search={{ panel: 'project', id: p.id }}
                   className={rowLink}
                 >
                   {p.name}
