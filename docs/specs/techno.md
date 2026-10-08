@@ -29,6 +29,8 @@ Only lightweight self-hosted models (old hardware, no GPU).
 - Gin (1.12.0)
 - React (19.3.0)
 - Docusaurus (3.10)
+- Tailwind CSS (4.3) + React Aria Components (1.22), Untitled UI React open-source components (MIT, copied into web/)
+- Schedule-X (4.x, MIT) for the events calendar (month / week / day / list views)
 
 ## Authentication and Security
 

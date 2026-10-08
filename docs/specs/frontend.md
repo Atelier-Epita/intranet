@@ -5,16 +5,26 @@
 - React 19.3, TypeScript 7
 - TanStack Start (selective SSR) + TanStack Router + TanStack Query
   - Public pages (main page, public events, legal pages): server-side rendered, cached, fast.
-  - Private pages: client-rendered (`ssr: false`), split by route (multiple pages / lazy chunks).
+  - Private pages: client-rendered (`ssr: false`), split by route.
   - The Node render server holds no business logic; all data comes from the API.
+- Untitled UI React open-source components (MIT) on React Aria Components + Tailwind CSS v4: prefer an existing
+  component over a hand-made one. Brand tokens (yellow #fab60a, dark blue #222838, Atkinson Hyperlegible) in the
+  Tailwind theme.
+- Schedule-X for the events calendar (month / week / day / list).
 - i18next / react-i18next (French default, English)
-- CSS modules + design tokens (CSS custom properties), no UI kit
 - Biome (lint/format), Vitest (unit), Playwright (e2e)
+
+## Layout and interaction
+
+- Modern design with rounded components (cards, inputs, buttons, modals); the **sidebar keeps rectangular items**.
+- Fully responsive, no overlapping elements at any width from 360 px phones to wide screens.
+- Module list pages are the only full pages; details, create / edit forms and confirmations open in **modals or
+  slide-out panels** whose state lives in the URL (search params) so they can be linked and closed with Back.
+- A **Tableau de bord** (`/app`) aggregates what matters for the user across modules (permission-aware widgets).
 
 ## General rules
 
 - Do not bloat the frontend
-- Do not use rounded boxes everywhere
 - Every page fully translated between french and english (french is the main language)
 - Loading is asynchronous, the page must not wait for every resource before displaying
 - Text equivalent for every image (WCAG 2.2 AA target)
