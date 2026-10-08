@@ -41,10 +41,10 @@ Every `/v1` call needs the `X-Atl-Principal` token signed by the gateway (or by 
 
 Images are decoded in memory (jpeg, png, webp, heic only; pixel limit), EXIF orientation applied, converted to RGB.
 
-1. **CNI** (`kind` = `auto` or `cni`): grayscale, contrast-stretched copies are OCRed with the MRZ language and a
+1. **CNI** (`kind` = `auto` or `fr_id_card`): grayscale, contrast-stretched copies are OCRed with the MRZ language and a
    MRZ character whitelist, trying in order the bottom half, the full image, the bottom half at a smaller width
    and the bottom half rotated 180°, stopping when every check digit passes. The best TD1 candidate (check digits
-   first, then OCR confidence) is kept if at least half of its check digits pass. `document_type` is `cni` only
+   first, then OCR confidence) is kept if at least half of its check digits pass. `document_type` is `fr_id_card` only
    for issuer `FRA` and code `ID`. A pre-2021 two-line MRZ is recognised and rejected.
 2. **EPITA card** (`kind` = `epita_card`, or `auto` when no CNI was found and the text contains a card keyword):
    full-page OCR (`TESSERACT_TEXT_LANG`) then labelled fields (`NOM`, `PRENOM`, `NE LE`...), name line patterns

@@ -36,7 +36,7 @@ rattachés à ce site.
 | Date de naissance | `AAAA-MM-JJ`, après 1900 et dans le passé |
 | Pronoms | 32 caractères max |
 | Langue | `fr` ou `en` |
-| Pôles | parmi `tech`, `velo`, `textile`, `mecanique`, `impression_3d`, `communication` |
+| Pôles | parmi `tech`, `bike`, `textile`, `mechanics`, `printing_3d`, `communication` |
 | Sites | identifiants de site (minuscules, chiffres, `-`, `_`), 20 max |
 | Statut | clé d'un statut existant |
 

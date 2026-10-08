@@ -49,8 +49,8 @@ delegated) and the owner service has a delegate in `FILES_DELEGATES`, files call
 
 | Delegate | Owner | Rules |
 |---|---|---|
-| [borrowing](./borrowing.md) | `atl:borrowing:<site>:sheet/<id>` | read: sheet read rule; write: member borrower / creator while the sheet is not `rendu` or `annule`, else `borrowing.sheet.update` |
-| [inventory](./inventory.md) | `atl:inventory:<site>:issue/<id>` | read: reporter or `inventory.item.read` on the item; write: reporter, `inventory.issue.handle`, or `inventory.issue.report` while `ouvert` |
+| [borrowing](./borrowing.md) | `atl:borrowing:<site>:sheet/<id>` | read: sheet read rule; write: member borrower / creator while the sheet is not `returned` or `cancelled`, else `borrowing.sheet.update` |
+| [inventory](./inventory.md) | `atl:inventory:<site>:issue/<id>` | read: reporter or `inventory.item.read` on the item; write: reporter, `inventory.issue.handle`, or `inventory.issue.report` while `open` |
 
 `/internal/...` routes require a principal token and are never routed by the gateway (it only proxies `/v1/...`).
 

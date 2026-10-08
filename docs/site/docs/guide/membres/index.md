@@ -6,7 +6,7 @@ description: Ce qu'est un membre dans l'intranet, ses comptes, son statut, son a
 
 # Membres : aperçu
 
-Le module **Membres** (menu **Membres**, `/app/membres`) est le point d'entrée pour les comptes de
+Le module **Membres** (menu **Membres**, `/app/members`) est le point d'entrée pour les comptes de
 l'association. Il est géré par les administrateurs (bureau, coordinateurs) ; chaque membre peut consulter et
 compléter son propre profil (voir [mon profil](../profil/index.md)).
 

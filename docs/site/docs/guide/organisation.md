@@ -27,10 +27,10 @@ Les six pôles sont de simples **étiquettes** sur les membres : ils ne donnent 
 | Clé | Pôle |
 |---|---|
 | `tech` | Tech (infrastructure informatique, comptes, hébergement) |
-| `velo` | Vélo (vélos et trottinettes) |
+| `bike` | Vélo (vélos et trottinettes) |
 | `textile` | Textile (broderie, flocage) |
-| `mecanique` | Mécanique (bois, CNC, découpe laser) |
-| `impression_3d` | Impression 3D |
+| `mechanics` | Mécanique (bois, CNC, découpe laser) |
+| `printing_3d` | Impression 3D |
 | `communication` | Communication |
 
 ## Statuts de membre
@@ -40,11 +40,11 @@ Les statuts sont personnalisables dans [Administration → Statuts](./administra
 
 | Clé | Libellé | Renouvellement automatique de l'adhésion |
 |---|---|---|
-| `actif` | Actif (statut par défaut) | Oui |
-| `bureau` | Bureau | Oui |
-| `honoraire` | Membre honoraire | Oui |
+| `active` | Actif (statut par défaut) | Oui |
+| `board` | Bureau | Oui |
+| `honorary` | Membre honoraire | Oui |
 | `alumni` | Alumni | Non |
-| `inactif` | Inactif | Non |
+| `inactive` | Inactif | Non |
 
 ## Rôles par défaut
 

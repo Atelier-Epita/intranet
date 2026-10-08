@@ -8,7 +8,7 @@ description: Créer et suivre un projet - statuts, besoins, produits, coûts, fi
 
 Un projet centralise tout ce qui concerne une réalisation (une commande, une fabrication interne, un atelier) :
 ses besoins, les produits à fabriquer, les coûts, les fichiers, les événements, les objets d'inventaire et les
-personnes qui y participent. Tout se passe dans le menu **Projets** (`/app/projets`). Les boutons n'apparaissent
+personnes qui y participent. Tout se passe dans le menu **Projets** (`/app/projects`). Les boutons n'apparaissent
 que si vous avez le droit correspondant. Les noms d'opérations de l'[API Projects](/dev/api/projects) sont indiqués
 entre parenthèses pour les scripts.
 

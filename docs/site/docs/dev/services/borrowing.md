@@ -13,7 +13,7 @@ service; specs: `features.md` "Borrowing sheet", `security.md`).
   jobs), sheet lifecycle, external persons with encrypted PII and sealed ID photos, identity extraction and QR
   detection through vision, reminders, retention (archive then crypto-shred), CSV export, MongoDB indexes.
 - **Not wired yet**: no `docker-compose.yml` entry, no `/v1/borrowing` route in `GATEWAY_ROUTES`, no web
-  screen (`/app/emprunts` shows a "coming soon" placeholder). The `openapi.yaml` exists
+  screen (`/app/borrowing` shows a "coming soon" placeholder). The `openapi.yaml` exists
   ([API reference](/dev/api/borrowing)); tests cover the API, sheets, persons, store, jobs and erasure.
 :::
 
@@ -30,22 +30,22 @@ to [vision](./vision.md), whose results are always editable suggestions.
 
 - **Borrower**: a member (`kind = member`, Keycloak ID, display name given by the client, no identity document)
   or an **external person** (`kind = external`, `ExternalPerson` aggregate with its own ULID, optional
-  `member_id` link). Accepted document types: `cni`, `epita_card`, `autre`.
-- **Sheet statuses**: `brouillon` → `en_attente_validation` → `en_cours` → `partiellement_rendu` → `rendu`, plus
-  `annule` (only from `brouillon` or `en_attente_validation`).
-- **Person statuses**: `actif` → `archive` (photo and contact deleted) → `efface` (key shredded, stub kept).
+  `member_id` link). Accepted document types: `fr_id_card`, `epita_card`, `other`.
+- **Sheet statuses**: `draft` → `pending_approval` → `checked_out` → `partially_returned` → `returned`, plus
+  `cancelled` (only from `draft` or `pending_approval`).
+- **Person statuses**: `active` → `archived` (photo and contact deleted) → `erased` (key shredded, stub kept).
 - Limits in code: 100 items per sheet, 20 photos per list, due date at most 366 days ahead, 10 photos per QR
   detection.
 
 | Step | Behaviour in code |
 |---|---|
-| Create | `POST /sheets`: borrower, `site_id`, `item_ids` (may be empty: photos are uploaded and `detect-items` run on the draft), `due_at`, `purpose`, optional `project_id`. Each item is read from inventory with the forwarded principal; it must be on the sheet site, `disponible` and not held by another active sheet. Status `brouillon`. |
+| Create | `POST /sheets`: borrower, `site_id`, `item_ids` (may be empty: photos are uploaded and `detect-items` run on the draft), `due_at`, `purpose`, optional `project_id`. Each item is read from inventory with the forwarded principal; it must be on the sheet site, `available` and not held by another active sheet. Status `draft`. |
 | Edit | `PATCH /sheets/:id` (drafts only): items, `checkout_photo_ids`, due date, purpose. Photos must be files owned by `atl:borrowing:<site>:sheet/<id>` (checked with the files service). |
 | Detect | `POST /sheets/:id/detect-items` with `file_ids`: downloads the photos from files, sends them to vision `/v1/detect/qr`, resolves short codes with inventory `/v1/inventory/resolve/:code`, returns codes, suggestions and unresolved codes. Allowed on drafts (checkout) and active sheets (return). |
-| Submit | `POST /sheets/:id/submit` with `signature_file_id` and `signer_name`: at least one item (`422` `item_ids: required`), signature file must belong to the sheet; an external borrower must be `actif` with an ID photo. Status `en_attente_validation`. |
-| Approve | `POST /sheets/:id/approve`: requires a human user holding `borrowing.sheet.approve`, or the member borrower themself. Items are checked again, status `en_cours`, events `approved` + `checked_out`. |
-| Return | `POST /sheets/:id/returns` with `item_ids` (open items only), `photo_ids`, `condition_note`: partial returns allowed (`partiellement_rendu`); all back → `rendu` + `returned`. |
-| Cancel | `POST /sheets/:id/cancel` before checkout → `annule`. |
+| Submit | `POST /sheets/:id/submit` with `signature_file_id` and `signer_name`: at least one item (`422` `item_ids: required`), signature file must belong to the sheet; an external borrower must be `active` with an ID photo. Status `pending_approval`. |
+| Approve | `POST /sheets/:id/approve`: requires a human user holding `borrowing.sheet.approve`, or the member borrower themself. Items are checked again, status `checked_out`, events `approved` + `checked_out`. |
+| Return | `POST /sheets/:id/returns` with `item_ids` (open items only), `photo_ids`, `condition_note`: partial returns allowed (`partially_returned`); all back → `returned` + `returned`. |
+| Cancel | `POST /sheets/:id/cancel` before checkout → `cancelled`. |
 
 Borrower and signer names stored on a sheet are sealed with the borrower subject key (member ID or person ID),
 so erasing a member or shredding a person turns them into a pseudonym (`Personne externe #xxxxxx` for persons).
@@ -66,8 +66,8 @@ ARNs: `atl:borrowing:<site>:sheet/<id>` (parents: site, optional project) and `a
 - **Sheet files (files delegate)**: the files service delegates denied checks on `atl:borrowing:<site>:sheet/<id>`
   to `POST /internal/v1/attachments/authorize` (`{owner, parents, action}`, caller `X-Atl-Principal` required;
   204 allowed, 403 denied, 404 unknown owner). Read: same rule as `GET /sheets/:id`. Write: the member borrower
-  or the creator while the sheet is `brouillon`, `en_attente_validation` (checkout photos, signature), `en_cours`
-  or `partiellement_rendu` (return photos); otherwise `borrowing.sheet.update`. `/internal/...` routes are not
+  or the creator while the sheet is `draft`, `pending_approval` (checkout photos, signature), `checked_out`
+  or `partially_returned` (return photos); otherwise `borrowing.sheet.update`. `/internal/...` routes are not
   routed by the gateway.
 
 ## HTTP API
@@ -77,7 +77,7 @@ cursor paginated (`limit`, `cursor`).
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| POST | `/identity/extract` | `person.manage` | multipart `image` + `kind` (`auto`, `cni`, `epita_card`); forwards to vision, stores nothing, audited |
+| POST | `/identity/extract` | `person.manage` | multipart `image` + `kind` (`auto`, `fr_id_card`, `epita_card`); forwards to vision, stores nothing, audited |
 | GET | `/persons` | `person.manage` (Lookup) | filters `q` (blind index), `status`, `site` |
 | POST | `/persons` | `person.manage` | JSON or multipart with optional `photo` |
 | GET / PATCH | `/persons/:id` | `person.manage` | view without identity data |
@@ -149,8 +149,8 @@ Run every `BORROWING_JOB_INTERVAL` under a MongoDB lease (one replica at a time)
 | `borrowing-reminders` | `due_soon` once per sheet within `BORROWING_REMINDER_DUE_SOON` of the due date; `overdue` once `BORROWING_REMINDER_OVERDUE_AFTER` after it. Sheets of borrowers without a usable contact are marked as handled without event. |
 | `borrowing-erasures` | retries deferred member erasures |
 | `borrowing-settle` | starts retention of persons with no unresolved sheet left (recovers a failed settle) |
-| `borrowing-archive` | when `archive_at` is reached: deletes the ID photo, email and phone; status `archive` |
-| `borrowing-shred` | when `shred_at` is reached: shreds the person key, deletes any photo, clears the name index, keeps a stub (`efface`) |
+| `borrowing-archive` | when `archive_at` is reached: deletes the ID photo, email and phone; status `archived` |
+| `borrowing-shred` | when `shred_at` is reached: shreds the person key, deletes any photo, clears the name index, keeps a stub (`erased`) |
 
 **Retention**: when a person has no unresolved sheet left (after the last return **or cancellation**), `archive_at
 = now + BORROWING_ID_PHOTO_RETENTION` and `shred_at = now + BORROWING_ARCHIVE_RETENTION` (both from that moment).

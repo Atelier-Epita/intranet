@@ -28,11 +28,15 @@ Old French values are not migrated: reset local data after upgrading (`docker co
 | finance | invoice status | brouillon → draft, emise → issued, partiellement_payee → partially_paid, payee → paid, annulee → cancelled |
 | finance | invoice kind | facture → invoice, avoir → credit_note |
 | finance | purchase status | demande → requested, approuvee → approved, refusee → rejected, commandee → ordered, partiellement_recue → partially_received, recue → received, facturee → invoiced, payee → paid, annulee → cancelled |
-| finance | purchase nature | biens → goods, services unchanged, mixte → mixed |
+| finance | invoice `operation_category` (nature) | biens → goods, services unchanged, mixte → mixed |
 | finance | expense status | brouillon → draft, soumise → submitted, approuvee → approved, refusee → rejected, remboursee → reimbursed |
 | finance | expense category | repas → meals, transport → travel, hebergement → accommodation, fournitures → supplies, materiel → equipment, autre → other |
-| finance | payment method | virement → transfer, carte → card, cheque unchanged, especes → cash, prelevement → direct_debit, sumup unchanged |
+| finance | payment method | virement → transfer, carte → card, cheque unchanged, especes → cash, prelevement → direct_debit, sumup unchanged, autre → other |
 | finance | bank transaction match | nouveau → new, suggere → suggested, rapproche → matched, ignore → ignored |
+| finance | bank suggestion `reason` | montant → amount, numero → number (montant+numero → amount+number) |
+| projects | JSON field `roles.*` | responsable_role_id → manager_role_id |
+| members / finance | download file names | mes-donnees.json → my-data.json, brouillon-<id>.pdf → draft-<id>.pdf |
+| vision / borrowing | identity warning codes | mrz_not_french_cni → mrz_not_fr_id_card, cni_pre_2021_not_supported → fr_id_card_pre_2021_not_supported |
 
 Document numbers (`F-PAR-2026-0001`, `A-…`) are legal document content and stay as they are.
 Any other French identifier found in code follows the same rule (English snake_case slug, French label via i18n).
@@ -46,6 +50,7 @@ Any other French identifier found in code follows the same rule (English snake_c
 | /mentions-legales | /legal-notice |
 | /confidentialite | /privacy |
 | /app/membres (nouveau) | /app/members (new) |
+| /connexion?error=login_failed (gateway redirect) | /login?error=login_failed |
 | /app/profil (#agenda) | /app/profile (#calendar) |
 | /app/administration (affectations, cles-api, formations, journal, organisation, roles, statuts) | /app/admin (assignments, api-keys, trainings, audit-log, organization, roles, statuses) |
 | /app/inventaire (nouveau, $id/modifier, lieux) | /app/inventory (new, $id/edit, locations) |

@@ -33,7 +33,7 @@ member's data key; `gateway.session.v1` carries only the user ID, IP, user agent
 
 | Topic | Producer | Event types | Consumers | Status |
 |---|---|---|---|---|
-| `borrowing.sheet.v1` | borrowing | `borrowing.sheet.updated`, `submitted`, `approved`, `checked_out`, `items_returned`, `returned`, `cancelled` (see the [borrowing page](../services/borrowing.md)) | inventory (group `inventory-custody`, topic `INVENTORY_CUSTODY_TOPIC`: `checked_out` → `emprunte`, `items_returned` → `disponible`) | Producer in progress; the inventory consumer runs already |
+| `borrowing.sheet.v1` | borrowing | `borrowing.sheet.updated`, `submitted`, `approved`, `checked_out`, `items_returned`, `returned`, `cancelled` (see the [borrowing page](../services/borrowing.md)) | inventory (group `inventory-custody`, topic `INVENTORY_CUSTODY_TOPIC`: `checked_out` → `borrowed`, `items_returned` → `available`) | Producer in progress; the inventory consumer runs already |
 | `borrowing.person.v1` | borrowing | `borrowing.person.created`, `updated`, `photo_replaced`, `reactivated`, `archived`, `shredded` | none yet | In progress |
 | `borrowing.reminder.v1` | borrowing | `borrowing.reminder.due_soon`, `overdue` | none yet (notifications later) | In progress |
 

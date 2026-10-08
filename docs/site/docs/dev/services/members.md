@@ -7,7 +7,7 @@ description: Member profiles, Workspace and Keycloak provisioning, departure and
 
 **Role**: owns the member profiles. It provisions every new member a Google Workspace account and a Keycloak
 user linked to that Google identity (the Keycloak ID is the member ID), handles departures, crypto-shredding
-erasure, customisable statuses, yearly membership terms, bureau mandates, trainings and the member timeline.
+erasure, customisable statuses, yearly membership terms, board mandates, trainings and the member timeline.
 The member aggregate and training data are event sourced (see [CQRS](../architecture/cqrs.md)).
 
 **Limits**: no authentication (the gateway does it) and no authorization decision (it asks
@@ -42,8 +42,8 @@ belongs to `GOOGLE_DOMAIN`.
 ## Profile and privacy
 
 - Validation: names 1–64 characters, display name ≤ 64, pronouns ≤ 32, locale `fr`/`en` (default `fr`),
-  `YYYY-MM-DD` birth date after 1900 and in the past, poles among `tech`, `velo`, `textile`, `mecanique`,
-  `impression_3d`, `communication`, at most 20 site IDs matching `^[a-z0-9][a-z0-9_-]{0,63}$`.
+  `YYYY-MM-DD` birth date after 1900 and in the past, poles among `tech`, `bike`, `textile`, `mechanics`,
+  `printing_3d`, `communication`, at most 20 site IDs matching `^[a-z0-9][a-z0-9_-]{0,63}$`.
 - Private fields (`personal_email`, `phone`, `birth_date`) are sealed at rest and returned only to the member
   or with `members.member.read_private` (`?private=true`, audited). Names, pronouns and the Workspace address
   are stored in clear in the state document (search index) but sealed in events. See
@@ -56,7 +56,7 @@ belongs to `GOOGLE_DOMAIN`.
   may call it without a grant; API keys and services need `members.member.read` and only see their read
   scope. `ids` is a comma list (max 100); pages are capped at 50. Not audited (no sensitive field).
 - `GET /v1/members/me/export`: GDPR export of the caller (profile, terms, mandates, trainings without
-  validator IDs, history), `mes-donnees.json`, audited.
+  validator IDs, history), `my-data.json`, audited.
 
 ## Departure and erasure
 
@@ -73,12 +73,12 @@ Provider errors return `503 unavailable` and nothing changes.
 ## Membership
 
 - **Statuses**: customisable (`key` matching `^[a-z][a-z0-9_]{1,31}$`, immutable; `label`, `label_en`,
-  `auto_renew`, `position`). Seeded at startup if missing: `actif`, `bureau`, `honoraire` (auto-renew),
-  `alumni`, `inactif`. A status assigned to a member cannot be deleted (`409 status_in_use`). New members get
+  `auto_renew`, `position`). Seeded at startup if missing: `active`, `board`, `honorary` (auto-renew),
+  `alumni`, `inactive`. A status assigned to a member cannot be deleted (`409 status_in_use`). New members get
   `MEMBER_DEFAULT_STATUS`.
 - **Terms**: one per member and school year (starting `MEMBERSHIP_TERM_START_MONTH`), with the status and a
   source `join` or `renewal`. Opened at creation; never removed.
-- **Mandates**: bureau positions (`position` ≤ 64, `starts_on`, optional `ends_on` ≥ `starts_on`, `YYYY-MM-DD`).
+- **Mandates**: board positions (`position` ≤ 64, `starts_on`, optional `ends_on` ≥ `starts_on`, `YYYY-MM-DD`).
 - **Trainings**: types (name, description, tool and category IDs referencing inventory, `validity_days`
   0–3650 with 0 = no expiry, optional site). Deleting a type is a soft delete. One validation per member and
   type; validating again renews it; `validated_at` may be back-dated but not in the future.
@@ -163,7 +163,7 @@ Events and audit records are written to the outbox in the same transaction as th
 | `MEMBER_PURGE_INTERVAL` | `1h` | Purge job interval |
 | `MEMBERSHIP_RENEWAL_INTERVAL` | `6h` | Renewal job interval |
 | `MEMBERSHIP_TERM_START_MONTH` | `9` | First month of the school year (1–12) |
-| `MEMBER_DEFAULT_STATUS` | `actif` | Status of new members |
+| `MEMBER_DEFAULT_STATUS` | `active` | Status of new members |
 
 Workspace and Keycloak must both be configured when `APP_ENV=production`.
 

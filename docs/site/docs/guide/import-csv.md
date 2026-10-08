@@ -33,16 +33,16 @@ Le bouton **Format attendu du fichier** du panneau rappelle le tableau ci-dessou
 | `last_name` | oui | texte, 64 caractères max |
 | `personal_email` | non | adresse e-mail |
 | `phone` | non | chiffres, espaces et `+ . - ( )`, 6 à 24 caractères |
-| `poles` | non | liste séparée par `\|` parmi `tech`, `velo`, `textile`, `mecanique`, `impression_3d`, `communication` |
+| `poles` | non | liste séparée par `\|` parmi `tech`, `bike`, `textile`, `mechanics`, `printing_3d`, `communication` |
 | `site` | non | identifiant de site (minuscules, chiffres, `-`, `_`) |
-| `status` | non | clé d'un statut existant (par défaut `actif`) |
+| `status` | non | clé d'un statut existant (par défaut `active`) |
 
 Exemple (séparateur `;`) :
 
 ```csv
 first_name;last_name;personal_email;phone;poles;site;status
-Ada;Lovelace;ada@example.org;+33 6 12 34 56 78;tech|impression_3d;paris;actif
-Jean;Dupont;;;velo;strasbourg;
+Ada;Lovelace;ada@example.org;+33 6 12 34 56 78;tech|printing_3d;paris;active
+Jean;Dupont;;;bike;strasbourg;
 ```
 
 Chaque ligne valide est ensuite traitée comme une [création de membre](./membres/taches.md#créer-un-membre) :
@@ -51,7 +51,7 @@ relancer, avec le code d'erreur. À l'écran, vous voyez le nombre de membres im
 (« Ligne … : échec (…) »).
 
 :::note Export
-L'export CSV des membres (bouton **Exporter (CSV)**, fichier `membres.csv`) contient les colonnes `id`, `first_name`, `last_name`, `display_name`,
+L'export CSV des membres (bouton **Exporter (CSV)**, fichier `members.csv`) contient les colonnes `id`, `first_name`, `last_name`, `display_name`,
 `workspace_email`, `personal_email`, `phone`, `poles`, `site`, `status`, séparées par des virgules.
 :::
 

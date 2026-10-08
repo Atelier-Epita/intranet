@@ -51,10 +51,10 @@ encrypted, in the `atelier-identity` bucket).
   delegated. Delegates implement the business rules of their owner resources:
   - borrowing, `atl:borrowing:<site>:sheet/<id>`: read = sheet read rule (member borrower, creator,
     `borrowing.sheet.read`, `read_all`, `approve`); write = member borrower or creator while the sheet is
-    `brouillon`, `en_attente_validation`, `en_cours` or `partiellement_rendu`, otherwise `borrowing.sheet.update`.
+    `draft`, `pending_approval`, `checked_out` or `partially_returned`, otherwise `borrowing.sheet.update`.
   - inventory, `atl:inventory:<site>:issue/<id>` (issue photos, purpose `issue`): read = reporter or
     `inventory.item.read` on the issue item; write = reporter or `inventory.issue.handle`, or
-    `inventory.issue.report` while the issue is `ouvert`.
+    `inventory.issue.report` while the issue is `open`.
   `/internal/...` routes require a principal token and are never routed by the gateway (it only proxies
   `/v1/...` prefixes).
 - Events: `files.file.v1` (`uploaded`, `deleted`).
@@ -62,19 +62,19 @@ encrypted, in the `atelier-identity` bucket).
 ## Inventory service
 
 - Items: `kind` = `tool` | `consumable` | `machine`; name, description, category, brand/model, serial,
-  site_id, location_id, status (`disponible`, `emprunte`, `en_maintenance`, `hors_service`, `perdu`),
+  site_id, location_id, status (`available`, `borrowed`, `in_maintenance`, `out_of_service`, `lost`),
   required_training_type_ids (indicative), photos (file IDs), purchase info (price, date, supplier free text),
   project_id optional (project-owned items), tags, custom fields (map).
-  Consumables: unit (`piece`, `m`, `g`, `kg`, `ml`, `l`, `feuille`), quantity, low_stock_threshold
+  Consumables: unit (`piece`, `m`, `g`, `kg`, `ml`, `l`, `sheet`), quantity, low_stock_threshold
   (alerts disabled by default: setting per site), unit_cost.
 - Volume: 100k+ items, 150k+ consumables → every list filter backed by an index; narrowed search with a
   normalised token index; cursor pagination only.
-- Locations: customisable tree per site (node types configurable; default `site`, `salle`, `meuble`,
-  `etagere`, `bac`), materialised path for subtree queries; items attach to any node.
+- Locations: customisable tree per site (node types configurable; default `site`, `room`, `furniture`,
+  `shelf`, `bin`), materialised path for subtree queries; items attach to any node.
 - Stock movements (consumables): `in` | `out` | `adjust`, quantity, reason, project_id, reference
   (e.g. purchase receipt id). Project cost = Σ out × unit_cost.
 - Maintenance: plans (periodic: every N days/uses, assigned to anyone) generating tasks; issues
-  (reported by any member with photos; status `ouvert`, `en_cours`, `resolu`); history per item. Issue photos
+  (reported by any member with photos; status `open`, `in_progress`, `resolved`); history per item. Issue photos
   are files owned by the issue ARN (report first, upload with purpose `issue`, then `PATCH` the issue `photos`);
   files delegates their authorization to inventory (see Files service).
 - Labels: short code per item (`A-<base32>`), QR content `https://<public host>/q/<short code>`,
@@ -134,9 +134,9 @@ Borrowing sheets replace the paper process (features.md "Borrowing sheet").
 - Identity extraction: `POST /v1/borrowing/identity/extract` forwards the photo to the vision service
   (`POST /v1/extract/identity`, service principal signed with `PRINCIPAL_SIGNING_KEY`) and returns the
   editable fields; nothing is stored until the sheet is saved.
-- Sheet lifecycle: `brouillon → en_attente_validation → en_cours → partiellement_rendu → rendu` (+ `annule`).
+- Sheet lifecycle: `draft → pending_approval → checked_out → partially_returned → returned` (+ `cancelled`).
   1. Create (`borrowing.sheet.create`): borrower, site, item IDs (validated against inventory
-     `GET /v1/inventory/items/:id` with the forwarded principal; items must be `disponible`), due date,
+     `GET /v1/inventory/items/:id` with the forwarded principal; items must be `available`), due date,
      purpose, project_id optional. A draft may have no items yet (photos uploaded for QR detection first);
      submitting requires at least one item (`422`, field `item_ids: required`).
   2. Checkout photos: file IDs uploaded through the files service with owner `atl:borrowing:<site>:sheet/<id>`
@@ -145,9 +145,9 @@ Borrowing sheets replace the paper process (features.md "Borrowing sheet").
      inventory `GET /v1/inventory/resolve/:code` and returns suggested items (always editable).
   3. Signature: SVG/PNG drawn on screen, stored as a file of the sheet; signed_at + signer name.
   4. Approval (`borrowing.sheet.approve`): a member approves; a member borrower may approve their own sheet.
-     Approval moves to `en_cours` and publishes `borrowing.sheet.checked_out` {sheet_id, site_id, item_ids}.
+     Approval moves to `checked_out` and publishes `borrowing.sheet.checked_out` {sheet_id, site_id, item_ids}.
   5. Return: per-item return (partial allowed) with return photos and condition notes; publishes
-     `borrowing.sheet.items_returned` {sheet_id, item_ids}; when all returned → `rendu`.
+     `borrowing.sheet.items_returned` {sheet_id, item_ids}; when all returned → `returned`.
 - Reminders: lease job sends `borrowing.reminder.due_soon` / `borrowing.reminder.overdue` events (consumed by
   notifications later) when the borrower has a usable contact; configurable offsets.
 - Retention (security.md): ID photo deleted 1 day after complete return (lease job, `BORROWING_ID_PHOTO_RETENTION`);

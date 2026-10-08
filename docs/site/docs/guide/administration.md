@@ -7,19 +7,19 @@ description: Le menu Administration de l'intranet, ses sections et les tâches d
 
 ## Aperçu
 
-Le menu **Administration** (`/app/administration`) regroupe le paramétrage de l'intranet. Il apparaît dans le
+Le menu **Administration** (`/app/admin`) regroupe le paramétrage de l'intranet. Il apparaît dans le
 menu latéral si vous avez accès à au moins une section ; seules les sections autorisées sont affichées, sous
 forme d'onglets en haut de page.
 
 | Section | Adresse | Permission | Contenu |
 |---|---|---|---|
-| **Rôles** | `/app/administration/roles` | `authz.role.read` | Rôles, permissions et correspondance avec Keycloak |
-| **Attributions** | `/app/administration/affectations` | `authz.role.read` | Attribuer ou retirer des rôles en masse |
-| **Clés d'API** | `/app/administration/cles-api` | `authz.apikey.read` (élevée) | Toutes les clés d'API (mode administrateur) |
-| **Organisation** | `/app/administration/organisation` | `settings.organization.update` ou `settings.site.manage` | Mentions légales et sites |
-| **Statuts** | `/app/administration/statuts` | `members.status.manage` | Statuts d'adhésion personnalisables |
-| **Formations** | `/app/administration/formations` | `members.training.manage` | Types de formation et durée de validité |
-| **Journal d'audit** | `/app/administration/journal` | `audit.record.read` (sensible) | Historique vérifiable des actions |
+| **Rôles** | `/app/admin/roles` | `authz.role.read` | Rôles, permissions et correspondance avec Keycloak |
+| **Attributions** | `/app/admin/assignments` | `authz.role.read` | Attribuer ou retirer des rôles en masse |
+| **Clés d'API** | `/app/admin/api-keys` | `authz.apikey.read` (élevée) | Toutes les clés d'API (mode administrateur) |
+| **Organisation** | `/app/admin/organization` | `settings.organization.update` ou `settings.site.manage` | Mentions légales et sites |
+| **Statuts** | `/app/admin/statuses` | `members.status.manage` | Statuts d'adhésion personnalisables |
+| **Formations** | `/app/admin/trainings` | `members.training.manage` | Types de formation et durée de validité |
+| **Journal d'audit** | `/app/admin/audit-log` | `audit.record.read` (sensible) | Historique vérifiable des actions |
 
 Seule la section **Clés d'API** demande le [mode administrateur](./roles/mode-admin.md) ; le
 **Journal d'audit** demande une [validation par passkey](./roles/mode-admin.md#validation-par-passkey).

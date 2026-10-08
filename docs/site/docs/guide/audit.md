@@ -26,7 +26,7 @@ Jamais de nom, d'e-mail ni de texte libre : le journal est donc conservé même 
 ## Consulter le journal
 
 Permission : `audit.record.read` (**sensible** : validation par passkey requise). Ouvrez
-**Administration** → **Journal d'audit** (`/app/administration/journal`). Si la passkey est demandée,
+**Administration** → **Journal d'audit** (`/app/admin/audit-log`). Si la passkey est demandée,
 cliquez sur **Valider avec une clé d'accès**, puis revenez sur la page.
 
 - **Rechercher** (*listAuditRecords*, du plus récent au plus ancien) : remplissez un ou plusieurs filtres,

@@ -9,7 +9,7 @@ description: Consulter et modifier son profil, télécharger ses données, voir 
 Votre profil est créé lors de votre inscription (ou automatiquement à votre première connexion).
 Il contient vos informations d'identité, vos coordonnées privées, vos pôles, vos sites et votre statut.
 
-Ouvrez-le depuis le menu utilisateur (votre nom, en haut à droite) → **Mon profil** (`/app/profil`).
+Ouvrez-le depuis le menu utilisateur (votre nom, en haut à droite) → **Mon profil** (`/app/profile`).
 La page comporte quatre parties : votre profil, **Mes données**, **Mes clés d'API** et
 **Historique de connexion**.
 
@@ -34,7 +34,7 @@ utilisateur (voir [démarrage rapide](../demarrage-rapide.md#changer-la-langue-e
 
 ## Mes données
 
-**Télécharger mes données** produit un fichier `mes-donnees.json` avec tout ce qui vous concerne (RGPD).
+**Télécharger mes données** produit un fichier `my-data.json` avec tout ce qui vous concerne (RGPD).
 Voir [mes données personnelles](./donnees-personnelles.md).
 
 ## Historique de connexion
