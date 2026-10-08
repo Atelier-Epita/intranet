@@ -1,0 +1,230 @@
+{
+  "title": "Emprunts",
+  "backToList": "← Retour aux emprunts",
+  "empty": "Aucune fiche ne correspond à ces critères.",
+  "export": "Exporter (CSV)",
+  "overdue": "En retard",
+  "cancel": "Annuler la fiche",
+  "cancelConfirm": "La fiche sera annulée et les objets resteront disponibles.",
+  "searchLabel": "Rechercher par nom d'emprunteur",
+  "searchPlaceholder": "Nom de l'emprunteur…",
+  "scope": {
+    "label": "Fiches affichées",
+    "mine": "Mes emprunts",
+    "all": "Tous",
+    "approval": "À valider"
+  },
+  "filters": {
+    "overdue": "En retard uniquement"
+  },
+  "statuses": {
+    "draft": "Brouillon",
+    "pending_approval": "En attente de validation",
+    "checked_out": "En cours",
+    "partially_returned": "Partiellement rendu",
+    "returned": "Rendu",
+    "cancelled": "Annulé"
+  },
+  "kinds": {
+    "member": "membre",
+    "external": "personne externe"
+  },
+  "fields": {
+    "borrower": "Emprunteur",
+    "due": "Date de retour prévue",
+    "purpose": "Motif (facultatif)",
+    "project": "Projet (facultatif)",
+    "status": "Statut"
+  },
+  "list": {
+    "items_one": "{{count}} objet",
+    "items_other": "{{count}} objets",
+    "due": "retour le {{date}}"
+  },
+  "create": {
+    "open": "Nouvel emprunt",
+    "title": "Nouvel emprunt",
+    "steps": "Étapes",
+    "step": {
+      "borrower": "Emprunteur",
+      "items": "Objets",
+      "due": "Retour"
+    },
+    "borrowerIs": "Emprunteur : {{name}}.",
+    "photoLater": "Les photos de sortie et la signature se font à l'étape suivante, sur la fiche.",
+    "multiSite": "Les objets doivent tous être sur le même site.",
+    "next": "Continuer",
+    "back": "Retour",
+    "summary_one": "{{count}} objet, site {{site}}.",
+    "summary_other": "{{count}} objets, site {{site}}.",
+    "dueHint": "Dans le futur, au plus tard dans un an.",
+    "submit": "Créer la fiche",
+    "abandon": "Abandonner cet emprunt",
+    "site": "Site",
+    "chooseSite": "Choisir un site",
+    "noItemsHint": "Sans objet pour l'instant : choisissez le site, puis ajoutez les objets sur la fiche (scan ou photo)."
+  },
+  "borrower": {
+    "who": "Qui emprunte ?",
+    "choices": {
+      "me": "Moi-même",
+      "member": "Un autre membre",
+      "external": "Une personne externe (étudiant, personnel, autre)"
+    },
+    "chooseMe": "Emprunter en mon nom ({{name}})",
+    "searchMember": "Rechercher un membre",
+    "choose": "Choisir",
+    "searchPerson": "Rechercher une personne externe",
+    "searchPersonPlaceholder": "Nom (3 lettres minimum)…"
+  },
+  "person": {
+    "new": "Enregistrer une nouvelle personne",
+    "consentNotice": "Information à donner à l'emprunteur : la photo de sa pièce d'identité est chiffrée, consultée uniquement par les responsables habilités (chaque accès est journalisé) et supprimée un jour après le retour complet. Ses nom, prénom et date de naissance sont archivés 5 ans.",
+    "consent": "La personne a été informée et accepte ce traitement.",
+    "documentType": "Pièce présentée",
+    "documents": {
+      "fr_id_card": "Carte nationale d'identité (modèle 2021+)",
+      "epita_card": "Carte étudiant EPITA",
+      "other": "Autre document"
+    },
+    "documentHints": {
+      "fr_id_card": "Lecture automatique de la bande MRZ au dos de la carte.",
+      "epita_card": "Lecture automatique du nom et de la date de naissance.",
+      "other": "Photo seulement : saisissez les champs à la main."
+    },
+    "pickPhoto": "Choisir une photo de la pièce",
+    "photoRequired": "La photo de la pièce est obligatoire.",
+    "photoAlt": "Photo de la pièce d'identité",
+    "reading": "Lecture de la pièce…",
+    "extracted": "Champs lus automatiquement : vérifiez-les et corrigez-les si besoin.",
+    "warnings": {
+      "names_not_checksummed": "Les noms ne sont pas vérifiables : relisez-les.",
+      "mrz_check_digit_mismatch": "Lecture incertaine (contrôle MRZ invalide).",
+      "document_expired": "Le document semble expiré.",
+      "mrz_not_found": "Bande MRZ introuvable : photographiez le dos de la carte.",
+      "mrz_not_fr_id_card": "Ce n'est pas une CNI française.",
+      "fr_id_card_pre_2021_not_supported": "Ancien modèle de CNI : saisie manuelle.",
+      "document_not_recognized": "Document non reconnu : saisie manuelle.",
+      "epita_keywords_not_found": "Carte EPITA non reconnue.",
+      "name_not_found": "Nom introuvable.",
+      "birth_date_not_found": "Date de naissance introuvable."
+    },
+    "fields": {
+      "first_name": "Prénom",
+      "last_name": "Nom",
+      "birth_date": "Date de naissance",
+      "email": "E-mail",
+      "phone": "Téléphone"
+    },
+    "contactHint": "Facultatif, pour les rappels de retour.",
+    "register": "Enregistrer la personne"
+  },
+  "items": {
+    "search": "Rechercher un objet disponible",
+    "searchPlaceholder": "Nom ou code…",
+    "results": "Objets trouvés",
+    "add": "Ajouter",
+    "selected_one": "{{count}} objet sur la fiche",
+    "selected_other": "{{count}} objets sur la fiche",
+    "none": "Aucun objet pour le moment.",
+    "removeOne": "Retirer {{name}}",
+    "added": "{{name}} ajouté.",
+    "already": "{{name}} est déjà sur la fiche.",
+    "unavailable": "{{name}} n'est pas disponible ({{status}})."
+  },
+  "detect": {
+    "title": "Objets détectés sur la photo",
+    "none": "Aucun QR code lisible sur cette photo.",
+    "unavailable": "Indisponible",
+    "onSheet": "Sur la fiche",
+    "unresolved": "Codes inconnus : {{codes}}"
+  },
+  "draft": {
+    "items": "Objets",
+    "due": "Retour prévu",
+    "itemsRequired": "Ajoutez au moins un objet avant de signer et d'envoyer la fiche."
+  },
+  "photos": {
+    "checkout": "Photos de sortie",
+    "checkoutHint": "Photographiez les objets avec leurs étiquettes : les QR codes détectés proposent les objets à ajouter.",
+    "checkoutAlt": "Photo de sortie",
+    "return": "Photos de retour",
+    "returnAlt": "Photo de retour",
+    "add": "Ajouter une photo",
+    "processing": "Envoi et analyse de la photo…"
+  },
+  "sign": {
+    "title": "Signature et envoi",
+    "lead_one": "L'emprunteur signe pour {{count}} objet ; la fiche part ensuite en validation.",
+    "lead_other": "L'emprunteur signe pour {{count}} objets ; la fiche part ensuite en validation.",
+    "signer": "Nom du signataire",
+    "submit": "Signer et envoyer en validation"
+  },
+  "approval": {
+    "title": "Validation",
+    "lead": "Vérifiez les objets et les photos avant de valider la sortie.",
+    "approve": "Valider la sortie",
+    "approveSelf": "Valider ma propre fiche",
+    "waiting": "En attente d'un membre habilité à valider."
+  },
+  "return": {
+    "title": "Retour des objets",
+    "which": "Objets rendus",
+    "all": "Tout cocher",
+    "tick": "Cocher",
+    "ticked": "{{name}} coché.",
+    "notOnSheet": "{{name}} n'est pas sur cette fiche (ou déjà rendu).",
+    "unknownCode": "Code {{code}} inconnu.",
+    "note": "État des objets (facultatif)",
+    "submit_one": "Enregistrer le retour de {{count}} objet",
+    "submit_other": "Enregistrer le retour de {{count}} objets"
+  },
+  "sheet": {
+    "title": "Emprunt de {{name}}",
+    "lines_one": "{{count}} objet",
+    "lines_other": "{{count}} objets",
+    "returnedAt": "Rendu le {{date}}"
+  },
+  "timeline": {
+    "title": "Historique",
+    "created": "Fiche créée",
+    "submitted": "Signée par {{name}} et envoyée en validation",
+    "signatureAlt": "Signature de {{name}}",
+    "approved": "Sortie validée",
+    "returned": "Retour : {{items}}",
+    "closed": "Tous les objets sont rendus",
+    "cancelled": "Fiche annulée",
+    "due_soon_at": "Rappel avant échéance envoyé",
+    "overdue_at": "Rappel de retard envoyé"
+  },
+  "persons": {
+    "title": "Personnes externes",
+    "back": "← Retour aux personnes",
+    "empty": "Aucune personne.",
+    "statuses": {
+      "active": "Active",
+      "archived": "Archivée",
+      "erased": "Effacée"
+    },
+    "channels": "Contacts pour les rappels",
+    "channel": {
+      "email": "e-mail",
+      "phone": "téléphone"
+    },
+    "noChannel": "Aucun",
+    "photo": "Pièce d'identité",
+    "hasPhoto": "Photo enregistrée",
+    "noPhoto": "Aucune photo",
+    "archiveAt": "Suppression de la photo et du contact",
+    "shredAt": "Effacement de l'identité",
+    "sheets": "Fiches"
+  },
+  "identity": {
+    "title": "Identité",
+    "notice": "Donnée sensible : l'affichage demande une validation par clé d'accès et chaque consultation est journalisée.",
+    "showPhoto": "Afficher la photo de la pièce",
+    "edit": "Corriger le contact ou la photo",
+    "replacePhoto": "Remplacer la photo de la pièce",
+    "photoReplaced": "Photo remplacée."
+  }
+}

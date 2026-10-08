@@ -1,0 +1,305 @@
+{
+  "title": "Inventory",
+  "create": "New item",
+  "createTitle": "New item",
+  "editTitle": "Edit item",
+  "backToList": "← Back to the inventory",
+  "backToItem": "← Back to the item",
+  "export": "Export (CSV)",
+  "exporting": "Exporting…",
+  "empty": "No item matches these criteria.",
+  "searchLabel": "Search the inventory",
+  "searchPlaceholder": "Name, code, brand, model, serial, tag…",
+  "select": "Select {{name}}",
+  "selectPage": "Select every item of the page",
+  "deleted": "Deleted",
+  "deletedUntil": "Deleted item: permanently removed on {{date}}.",
+  "lowStock": "Low stock",
+  "restore": "Restore the item",
+  "deleteConfirm": "The item will be hidden, then permanently deleted after the purge delay.",
+  "forceDelete": "Delete permanently",
+  "forceDeleteConfirm": "Immediate and irreversible deletion. Type the item code to confirm.",
+  "custody": "Item borrowed since {{date}}.",
+  "custodyLink": "View the borrowing sheet",
+  "kinds": {
+    "tool": "Tool",
+    "consumable": "Consumable",
+    "machine": "Machine"
+  },
+  "statuses": {
+    "available": "Available",
+    "borrowed": "Borrowed",
+    "in_maintenance": "Under maintenance",
+    "out_of_service": "Out of service",
+    "lost": "Lost"
+  },
+  "units": {
+    "piece": "piece(s)",
+    "m": "m",
+    "g": "g",
+    "kg": "kg",
+    "ml": "ml",
+    "l": "l",
+    "sheet": "sheet(s)"
+  },
+  "fields": {
+    "name": "Name",
+    "code": "Code",
+    "kind": "Kind",
+    "status": "Status",
+    "site": "Site",
+    "location": "Location",
+    "quantity": "Quantity",
+    "category": "Category",
+    "brand": "Brand",
+    "model": "Model",
+    "serial": "Serial number",
+    "project": "Project",
+    "tags": "Tags",
+    "useCount": "Use count",
+    "threshold": "Low-stock threshold",
+    "unitCost": "Unit cost",
+    "purchase": "Purchase",
+    "description": "Description"
+  },
+  "filters": {
+    "all": "All",
+    "more": "More filters",
+    "category": "Category",
+    "tag": "Tag",
+    "project": "Project",
+    "lowStock": "Low stock only",
+    "includeDeleted": "Include deleted items",
+    "location": "Location (with its sub-locations)"
+  },
+  "bulk": {
+    "label": "Bulk actions",
+    "selected_one": "{{count}} item selected",
+    "selected_other": "{{count}} items selected",
+    "action": "Action",
+    "actions": {
+      "update": "Edit",
+      "move": "Move",
+      "status": "Change status",
+      "delete": "Delete",
+      "restore": "Restore"
+    },
+    "fields": {
+      "category": "New category",
+      "project_id": "New project",
+      "tags": "New tags (comma separated)"
+    },
+    "choose": "Choose…",
+    "deleteWarning": "The items will be deleted after the purge delay.",
+    "force": "Delete permanently (immediately)",
+    "apply": "Apply",
+    "done": "{{ok}} item(s) processed."
+  },
+  "import": {
+    "open": "Import (CSV)",
+    "title": "CSV import",
+    "dataset": "Data to import",
+    "datasets": {
+      "items": "Tools and machines",
+      "consumables": "Consumables",
+      "locations": "Locations"
+    },
+    "formatLabel": "Expected format",
+    "formatIntro": "UTF-8 CSV file (BOM accepted), \",\" or \";\" separator, a header line with the column names below, in any order. Unknown columns are rejected.",
+    "columnsLabel": "Columns (* required):",
+    "notes": {
+      "items": "Lists separated by \"|\" (tags, required_training_type_ids), custom_fields as key=value|key=value, decimals may use a comma (12,5), dates YYYY-MM-DD, kind = tool or machine, location = ID or name path from the site root (Salle A/Armoire 1).",
+      "consumables": "unit among piece, m, g, kg, ml, l, feuille. Same rules as tools for lists, decimals, dates and locations.",
+      "locations": "path = name path from the root (Salle A/Armoire 1), type = node type key of the site; lines in order, parents first. Existing paths are kept."
+    },
+    "formatOutro": "All-or-nothing import: nothing is written when a line is invalid. 5,000 lines and 5 MB at most. Validate the file first.",
+    "file": "CSV file",
+    "tooLarge": "File too large (5 MB maximum).",
+    "validate": "Validate the file",
+    "run_one": "Import {{count}} line",
+    "run_other": "Import {{count}} lines",
+    "invalid_one": "{{count}} error: nothing was imported.",
+    "invalid_other": "{{count}} errors: nothing was imported.",
+    "lineError": "Line {{line}}, column {{column}}:",
+    "dryRunOk_one": "{{count}} valid line, ready to import.",
+    "dryRunOk_other": "{{count}} valid lines, ready to import.",
+    "done_one": "{{count}} created, {{existing}} already existing.",
+    "done_other": "{{count}} created, {{existing}} already existing."
+  },
+  "tabs": {
+    "label": "Item sections",
+    "overview": "Overview",
+    "stock": "Stock",
+    "maintenance": "Maintenance",
+    "issues": "Issues",
+    "history": "History"
+  },
+  "trainings": {
+    "title": "Required trainings",
+    "ok": "Validated",
+    "missing": "Not validated",
+    "warning": "Indicative: you do not have every recommended training for this item. Ask a trained member."
+  },
+  "photos": {
+    "title": "Photos",
+    "alt": "Photo of {{name}}",
+    "add": "Add a photo"
+  },
+  "status": {
+    "title": "Change status",
+    "reason": "Reason (optional)",
+    "apply": "Change status"
+  },
+  "move": {
+    "title": "Move the item",
+    "site": "Destination site",
+    "location": "New location",
+    "apply": "Move"
+  },
+  "label": {
+    "title": "Label",
+    "alt": "Label {{code}} of {{name}} with QR code",
+    "copies": "Number of copies",
+    "print": "Print the label",
+    "queued_one": "Printing of {{count}} label requested.",
+    "queued_other": "Printing of {{count}} labels requested."
+  },
+  "stock": {
+    "movements": "Stock movements",
+    "empty": "No movement.",
+    "at": "Date",
+    "type": "Type",
+    "delta": "Change",
+    "balance": "Balance",
+    "project": "Charged project",
+    "reason": "Reason",
+    "reference": "Reference (receipt…)",
+    "add": "New movement",
+    "quantity": "Quantity",
+    "quantityHint": "Positive quantity.",
+    "adjustHint": "Signed correction (e.g. -2 or 3.5).",
+    "save": "Record the movement",
+    "types": {
+      "in": "In",
+      "out": "Out",
+      "adjust": "Adjustment"
+    }
+  },
+  "maintenance": {
+    "empty": "No maintenance plan.",
+    "everyDays_one": "every {{count}} day",
+    "everyDays_other": "every {{count}} days",
+    "everyUses_one": "every {{count}} use",
+    "everyUses_other": "every {{count}} uses",
+    "inactive": "Paused",
+    "nextDue": "Next due: {{date}}",
+    "due": "Maintenance due ({{date}}).",
+    "notes": "Maintenance notes",
+    "complete": "Mark as done",
+    "pause": "Pause",
+    "resume": "Resume",
+    "deleteConfirm": "Delete the plan \"{{title}}\"?",
+    "add": "New maintenance plan",
+    "planTitle": "Title",
+    "every_days": "Every N days",
+    "every_uses": "Every N uses",
+    "periodHint": "Give at least one period.",
+    "create": "Create the plan"
+  },
+  "issues": {
+    "title": "Issues",
+    "empty": "No issue reported.",
+    "report": "Report an issue",
+    "issueTitle": "Problem summary",
+    "addPhoto": "Add a photo",
+    "submit": "Report the issue",
+    "photoAlt": "Issue photo",
+    "resolution": "Resolution",
+    "statuses": {
+      "open": "Open",
+      "in_progress": "In progress",
+      "resolved": "Resolved"
+    },
+    "to": {
+      "open": "Reopen",
+      "in_progress": "Take charge",
+      "resolved": "Mark as resolved"
+    }
+  },
+  "history": {
+    "empty": "No event.",
+    "kinds": {
+      "borrow": "Borrowing",
+      "maintenance": "Maintenance",
+      "issue": "Issue",
+      "move": "Move",
+      "edit": "Edit",
+      "status": "Status",
+      "stock": "Stock",
+      "lifecycle": "Lifecycle"
+    }
+  },
+  "form": {
+    "name": "Name",
+    "category": "Category",
+    "brand": "Brand",
+    "model": "Model",
+    "serial": "Serial number",
+    "project_id": "Project",
+    "tags": "Tags",
+    "tagsHint": "Comma separated.",
+    "supplier": "Supplier",
+    "price": "Purchase price (€)",
+    "purchase_date": "Purchase date",
+    "purchase": "Purchase",
+    "stock": "Stock",
+    "unit": "Unit",
+    "quantity": "Initial quantity",
+    "low_stock_threshold": "Low-stock threshold",
+    "unit_cost": "Unit cost (€)",
+    "trainings": "Recommended trainings (indicative)",
+    "custom_fields": "Custom fields",
+    "customHint": "One line per field, as key=value."
+  },
+  "locations": {
+    "title": "Locations",
+    "tree": "Tree",
+    "chooseSite": "Choose a site first.",
+    "level": "Level {{level}}",
+    "none": "No location",
+    "here": "(here)",
+    "breadcrumb": "Location path",
+    "empty": "No location on this site.",
+    "noChildren": "No sub-location.",
+    "expand": "Expand {{name}}",
+    "collapse": "Collapse {{name}}",
+    "items": "View items",
+    "addRoot": "Add a root location",
+    "addChild": "Add inside",
+    "add": "Add the location",
+    "move": "Move",
+    "moveApply": "Move with its content",
+    "newParent": "New parent (empty = root)",
+    "name": "Name",
+    "type": "Node type",
+    "noSlash": "The name cannot contain \"/\".",
+    "deleteConfirm": "Delete \"{{name}}\"? Only empty locations can be deleted."
+  },
+  "locationTypes": {
+    "title": "Node types",
+    "key": "Key",
+    "keyHint": "Lowercase letters, digits and _, starting with a letter (immutable).",
+    "name": "Name",
+    "order": "Order",
+    "add": "Add the type",
+    "deleteConfirm": "Delete the type \"{{name}}\"?"
+  },
+  "settings": {
+    "lowStock": "Low-stock alerts on this site",
+    "lowStockHint": "Disabled by default. A notification is sent when a consumable reaches its threshold."
+  },
+  "qr": {
+    "title": "Label {{code}}",
+    "redirecting": "Redirecting…"
+  }
+}

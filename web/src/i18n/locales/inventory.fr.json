@@ -1,0 +1,305 @@
+{
+  "title": "Inventaire",
+  "create": "Nouvel objet",
+  "createTitle": "Nouvel objet",
+  "editTitle": "Modifier l'objet",
+  "backToList": "← Retour à l'inventaire",
+  "backToItem": "← Retour à l'objet",
+  "export": "Exporter (CSV)",
+  "exporting": "Export en cours…",
+  "empty": "Aucun objet ne correspond à ces critères.",
+  "searchLabel": "Rechercher dans l'inventaire",
+  "searchPlaceholder": "Nom, code, marque, modèle, n° de série, étiquette…",
+  "select": "Sélectionner {{name}}",
+  "selectPage": "Sélectionner tous les objets de la page",
+  "deleted": "Supprimé",
+  "deletedUntil": "Objet supprimé : suppression définitive le {{date}}.",
+  "lowStock": "Stock bas",
+  "restore": "Restaurer l'objet",
+  "deleteConfirm": "L'objet sera masqué puis supprimé définitivement après le délai de purge.",
+  "forceDelete": "Supprimer définitivement",
+  "forceDeleteConfirm": "Suppression immédiate et irréversible. Saisissez le code de l'objet pour confirmer.",
+  "custody": "Objet emprunté depuis le {{date}}.",
+  "custodyLink": "Voir la fiche d'emprunt",
+  "kinds": {
+    "tool": "Outil",
+    "consumable": "Consommable",
+    "machine": "Machine"
+  },
+  "statuses": {
+    "available": "Disponible",
+    "borrowed": "Emprunté",
+    "in_maintenance": "En maintenance",
+    "out_of_service": "Hors service",
+    "lost": "Perdu"
+  },
+  "units": {
+    "piece": "pièce(s)",
+    "m": "m",
+    "g": "g",
+    "kg": "kg",
+    "ml": "ml",
+    "l": "l",
+    "sheet": "feuille(s)"
+  },
+  "fields": {
+    "name": "Nom",
+    "code": "Code",
+    "kind": "Type",
+    "status": "Statut",
+    "site": "Site",
+    "location": "Emplacement",
+    "quantity": "Quantité",
+    "category": "Catégorie",
+    "brand": "Marque",
+    "model": "Modèle",
+    "serial": "N° de série",
+    "project": "Projet",
+    "tags": "Étiquettes",
+    "useCount": "Nombre d'utilisations",
+    "threshold": "Seuil de stock bas",
+    "unitCost": "Coût unitaire",
+    "purchase": "Achat",
+    "description": "Description"
+  },
+  "filters": {
+    "all": "Tous",
+    "more": "Plus de filtres",
+    "category": "Catégorie",
+    "tag": "Étiquette",
+    "project": "Projet",
+    "lowStock": "Stock bas uniquement",
+    "includeDeleted": "Inclure les objets supprimés",
+    "location": "Emplacement (avec ses sous-emplacements)"
+  },
+  "bulk": {
+    "label": "Actions groupées",
+    "selected_one": "{{count}} objet sélectionné",
+    "selected_other": "{{count}} objets sélectionnés",
+    "action": "Action",
+    "actions": {
+      "update": "Modifier",
+      "move": "Déplacer",
+      "status": "Changer le statut",
+      "delete": "Supprimer",
+      "restore": "Restaurer"
+    },
+    "fields": {
+      "category": "Nouvelle catégorie",
+      "project_id": "Nouveau projet",
+      "tags": "Nouvelles étiquettes (séparées par des virgules)"
+    },
+    "choose": "Choisir…",
+    "deleteWarning": "Les objets seront supprimés après le délai de purge.",
+    "force": "Supprimer définitivement (immédiat)",
+    "apply": "Appliquer",
+    "done": "{{ok}} objet(s) traité(s)."
+  },
+  "import": {
+    "open": "Importer (CSV)",
+    "title": "Import CSV",
+    "dataset": "Données à importer",
+    "datasets": {
+      "items": "Outils et machines",
+      "consumables": "Consommables",
+      "locations": "Emplacements"
+    },
+    "formatLabel": "Format attendu",
+    "formatIntro": "Fichier CSV UTF-8 (BOM accepté), séparateur « , » ou « ; », une ligne d'en-tête avec les noms de colonnes ci-dessous, dans n'importe quel ordre. Les colonnes inconnues sont refusées.",
+    "columnsLabel": "Colonnes (* obligatoire) :",
+    "notes": {
+      "items": "Listes séparées par « | » (tags, required_training_type_ids), custom_fields au format clé=valeur|clé=valeur, décimales avec virgule acceptée (12,5), dates AAAA-MM-JJ, kind = tool ou machine, location = identifiant ou chemin depuis la racine du site (Salle A/Armoire 1).",
+      "consumables": "unit parmi piece, m, g, kg, ml, l, feuille. Mêmes règles que les outils pour les listes, décimales, dates et emplacements.",
+      "locations": "path = chemin des noms depuis la racine (Salle A/Armoire 1), type = clé d'un type de nœud du site ; lignes dans l'ordre, parents d'abord. Les chemins existants sont conservés."
+    },
+    "formatOutro": "Import tout ou rien : rien n'est écrit si une ligne est invalide. 5 000 lignes et 5 Mo au maximum. Validez d'abord le fichier.",
+    "file": "Fichier CSV",
+    "tooLarge": "Fichier trop volumineux (5 Mo maximum).",
+    "validate": "Valider le fichier",
+    "run_one": "Importer {{count}} ligne",
+    "run_other": "Importer {{count}} lignes",
+    "invalid_one": "{{count}} erreur : rien n'a été importé.",
+    "invalid_other": "{{count}} erreurs : rien n'a été importé.",
+    "lineError": "Ligne {{line}}, colonne {{column}} :",
+    "dryRunOk_one": "{{count}} ligne valide, prête à être importée.",
+    "dryRunOk_other": "{{count}} lignes valides, prêtes à être importées.",
+    "done_one": "{{count}} création, {{existing}} déjà existant(s).",
+    "done_other": "{{count}} créations, {{existing}} déjà existant(s)."
+  },
+  "tabs": {
+    "label": "Sections de l'objet",
+    "overview": "Aperçu",
+    "stock": "Stock",
+    "maintenance": "Maintenance",
+    "issues": "Incidents",
+    "history": "Historique"
+  },
+  "trainings": {
+    "title": "Formations requises",
+    "ok": "Validée",
+    "missing": "Non validée",
+    "warning": "Indicatif : vous n'avez pas toutes les formations recommandées pour cet objet. Demandez à un membre formé."
+  },
+  "photos": {
+    "title": "Photos",
+    "alt": "Photo de {{name}}",
+    "add": "Ajouter une photo"
+  },
+  "status": {
+    "title": "Changer le statut",
+    "reason": "Motif (facultatif)",
+    "apply": "Changer le statut"
+  },
+  "move": {
+    "title": "Déplacer l'objet",
+    "site": "Site de destination",
+    "location": "Nouvel emplacement",
+    "apply": "Déplacer"
+  },
+  "label": {
+    "title": "Étiquette",
+    "alt": "Étiquette {{code}} de {{name}} avec QR code",
+    "copies": "Nombre d'exemplaires",
+    "print": "Imprimer l'étiquette",
+    "queued_one": "Impression de {{count}} étiquette demandée.",
+    "queued_other": "Impression de {{count}} étiquettes demandée."
+  },
+  "stock": {
+    "movements": "Mouvements de stock",
+    "empty": "Aucun mouvement.",
+    "at": "Date",
+    "type": "Type",
+    "delta": "Variation",
+    "balance": "Stock après",
+    "project": "Projet imputé",
+    "reason": "Motif",
+    "reference": "Référence (bon de réception…)",
+    "add": "Nouveau mouvement",
+    "quantity": "Quantité",
+    "quantityHint": "Quantité positive.",
+    "adjustHint": "Correction signée (ex. -2 ou 3,5).",
+    "save": "Enregistrer le mouvement",
+    "types": {
+      "in": "Entrée",
+      "out": "Sortie",
+      "adjust": "Ajustement"
+    }
+  },
+  "maintenance": {
+    "empty": "Aucun plan de maintenance.",
+    "everyDays_one": "tous les {{count}} jour",
+    "everyDays_other": "tous les {{count}} jours",
+    "everyUses_one": "toutes les {{count}} utilisation",
+    "everyUses_other": "toutes les {{count}} utilisations",
+    "inactive": "En pause",
+    "nextDue": "Prochaine échéance : {{date}}",
+    "due": "Maintenance à faire (échéance {{date}}).",
+    "notes": "Notes de maintenance",
+    "complete": "Marquer comme faite",
+    "pause": "Mettre en pause",
+    "resume": "Reprendre",
+    "deleteConfirm": "Supprimer le plan « {{title}} » ?",
+    "add": "Nouveau plan de maintenance",
+    "planTitle": "Intitulé",
+    "every_days": "Tous les N jours",
+    "every_uses": "Toutes les N utilisations",
+    "periodHint": "Indiquez au moins une périodicité.",
+    "create": "Créer le plan"
+  },
+  "issues": {
+    "title": "Incidents",
+    "empty": "Aucun incident signalé.",
+    "report": "Signaler un incident",
+    "issueTitle": "Résumé du problème",
+    "addPhoto": "Ajouter une photo",
+    "submit": "Signaler l'incident",
+    "photoAlt": "Photo d'incident",
+    "resolution": "Résolution",
+    "statuses": {
+      "open": "Ouvert",
+      "in_progress": "En cours",
+      "resolved": "Résolu"
+    },
+    "to": {
+      "open": "Rouvrir",
+      "in_progress": "Prendre en charge",
+      "resolved": "Marquer comme résolu"
+    }
+  },
+  "history": {
+    "empty": "Aucun événement.",
+    "kinds": {
+      "borrow": "Emprunt",
+      "maintenance": "Maintenance",
+      "issue": "Incident",
+      "move": "Déplacement",
+      "edit": "Modification",
+      "status": "Statut",
+      "stock": "Stock",
+      "lifecycle": "Cycle de vie"
+    }
+  },
+  "form": {
+    "name": "Nom",
+    "category": "Catégorie",
+    "brand": "Marque",
+    "model": "Modèle",
+    "serial": "N° de série",
+    "project_id": "Projet",
+    "tags": "Étiquettes",
+    "tagsHint": "Séparées par des virgules.",
+    "supplier": "Fournisseur",
+    "price": "Prix d'achat (€)",
+    "purchase_date": "Date d'achat",
+    "purchase": "Achat",
+    "stock": "Stock",
+    "unit": "Unité",
+    "quantity": "Quantité initiale",
+    "low_stock_threshold": "Seuil de stock bas",
+    "unit_cost": "Coût unitaire (€)",
+    "trainings": "Formations recommandées (indicatif)",
+    "custom_fields": "Champs personnalisés",
+    "customHint": "Une ligne par champ, au format clé=valeur."
+  },
+  "locations": {
+    "title": "Emplacements",
+    "tree": "Arborescence",
+    "chooseSite": "Choisissez d'abord un site.",
+    "level": "Niveau {{level}}",
+    "none": "Aucun emplacement",
+    "here": "(ici)",
+    "breadcrumb": "Chemin de l'emplacement",
+    "empty": "Aucun emplacement sur ce site.",
+    "noChildren": "Aucun sous-emplacement.",
+    "expand": "Déplier {{name}}",
+    "collapse": "Replier {{name}}",
+    "items": "Voir les objets",
+    "addRoot": "Ajouter un emplacement racine",
+    "addChild": "Ajouter dedans",
+    "add": "Ajouter l'emplacement",
+    "move": "Déplacer",
+    "moveApply": "Déplacer avec son contenu",
+    "newParent": "Nouveau parent (vide = racine)",
+    "name": "Nom",
+    "type": "Type de nœud",
+    "noSlash": "Le nom ne peut pas contenir « / ».",
+    "deleteConfirm": "Supprimer « {{name}} » ? Seuls les emplacements vides peuvent être supprimés."
+  },
+  "locationTypes": {
+    "title": "Types de nœuds",
+    "key": "Clé",
+    "keyHint": "Minuscules, chiffres et _, commençant par une lettre (non modifiable).",
+    "name": "Nom",
+    "order": "Ordre",
+    "add": "Ajouter le type",
+    "deleteConfirm": "Supprimer le type « {{name}} » ?"
+  },
+  "settings": {
+    "lowStock": "Alertes de stock bas sur ce site",
+    "lowStockHint": "Désactivées par défaut. Une notification est envoyée quand un consommable atteint son seuil."
+  },
+  "qr": {
+    "title": "Étiquette {{code}}",
+    "redirecting": "Redirection…"
+  }
+}
