@@ -34,7 +34,7 @@ export function Card({
       aria-label={ariaLabel}
       aria-labelledby={title && !ariaLabel ? titleId : undefined}
       className={cx(
-        'flex min-w-0 flex-col rounded-xl bg-primary shadow-xs ring-1 ring-secondary',
+        'atelier-card flex min-w-0 flex-col rounded-xl bg-primary shadow-xs ring-1 ring-secondary',
         className,
       )}
       data-ui

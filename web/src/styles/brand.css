@@ -37,6 +37,21 @@
   --color-neutral-900: #2a3043;
   --color-neutral-950: #222838;
 
+  /* Warm paper, cool blue, teal and violet provide depth without competing with the yellow. */
+  --color-canvas: #f7f7f2;
+  --color-warm-wash: #fff4d8;
+  --color-warm-ink: #785214;
+  --color-blue-wash: #eaf0fb;
+  --color-blue-ink: #30569b;
+  --color-teal-wash: #e4f3ed;
+  --color-teal-ink: #206655;
+  --color-violet-wash: #f0eafa;
+  --color-violet-ink: #725197;
+  --color-rose-wash: #fbece6;
+  --color-rose-ink: #974d39;
+  --color-hero-glow: #365a78;
+  --color-sidebar-end: #183d42;
+
   --color-text-brand-primary: var(--color-neutral-950);
   --color-text-brand-secondary: var(--color-neutral-900);
   --color-text-brand-secondary_hover: var(--color-neutral-950);
@@ -61,6 +76,17 @@
 
 @layer base {
   :root[data-theme="dark"] {
+    --color-canvas: #191f2b;
+    --color-warm-wash: #393021;
+    --color-warm-ink: #f2cf8f;
+    --color-blue-wash: #25354e;
+    --color-blue-ink: #acc9fb;
+    --color-teal-wash: #203b37;
+    --color-teal-ink: #9bd8c4;
+    --color-violet-wash: #352d48;
+    --color-violet-ink: #d2bbee;
+    --color-rose-wash: #422e2b;
+    --color-rose-ink: #efbaa7;
     --color-alpha-white: #222838;
     --color-text-brand-primary: var(--color-brand-400);
     --color-text-brand-secondary: var(--color-brand-400);

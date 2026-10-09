@@ -65,6 +65,10 @@
     "empty": "Nothing to show yet."
   },
   "calendar": {
+    "fullDay": "00:00 – 24:00 · Paris time",
+    "legend": "Calendar legend",
+    "public": "Public",
+    "fiveDays": "5 days",
     "label": "Events calendar",
     "busy": "Reserved",
     "views": {

@@ -18,7 +18,7 @@ interface SideNavProps {
 export function SideNav({ can, id, onNavigate }: SideNavProps) {
   const { t } = useTranslation();
   return (
-    <div className="flex h-full flex-col bg-neutral-950 text-neutral-200" data-ui>
+    <div className="atelier-sidebar flex h-full flex-col bg-neutral-950 text-neutral-200" data-ui>
       <Link
         to="/app"
         className="flex h-topbar shrink-0 items-center px-5 text-white outline-offset-[-2px]"

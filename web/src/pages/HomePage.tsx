@@ -2,7 +2,7 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { ArrowRight, Mail01, MarkerPin01 } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import type { PublicEvent } from '../api/types';
-import { EventList } from '../components/EventList';
+import { PublicCalendar } from '../features/events/calendar/PublicCalendar';
 import { CTA_PRIMARY, PUBLIC_H2, PUBLIC_WRAP } from '../layouts/publicStyles';
 
 const POLES = ['tech', 'bike', 'textile', 'mechanics', 'printing_3d', 'communication'] as const;
@@ -14,17 +14,18 @@ export interface HomePageProps {
   days: string[];
   events: PublicEvent[];
   error: boolean;
+  nextCursor?: string;
 }
 
 /** Public main page (SSR): hero, about, poles, upcoming events and contact. */
-export function HomePage({ today, days, events, error }: HomePageProps) {
+export function HomePage({ today, days, events, error, nextCursor }: HomePageProps) {
   const { t } = useTranslation();
   const { settings } = publicRoute.useLoaderData();
 
   return (
     <div data-ui>
       <section
-        className="relative overflow-hidden bg-neutral-950 text-white"
+        className="atelier-hero relative overflow-hidden bg-neutral-950 text-white"
         aria-labelledby="hero-title"
       >
         <div className={`${PUBLIC_WRAP} relative z-10 py-16 sm:py-24`}>
@@ -69,13 +70,15 @@ export function HomePage({ today, days, events, error }: HomePageProps) {
         <h2 id="poles-title" className={PUBLIC_H2}>
           {t('home.polesTitle')}
         </h2>
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {POLES.map((pole) => (
+        <ul className="atelier-poles mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {POLES.map((pole, index) => (
             <li
               key={pole}
-              className="flex flex-col gap-2 rounded-2xl bg-primary p-6 shadow-xs ring-1 ring-secondary"
+              className="atelier-pole flex flex-col gap-2 rounded-2xl p-6 shadow-xs ring-1 ring-secondary"
             >
-              <span aria-hidden="true" className="h-1.5 w-10 rounded-full bg-brand-500" />
+              <span aria-hidden="true" className="mb-3 font-bold text-display-xs opacity-60">
+                0{index + 1}
+              </span>
               <h3 className="font-semibold text-lg text-primary">{t(`home.poles.${pole}.name`)}</h3>
               <p className="text-md text-tertiary">{t(`home.poles.${pole}.description`)}</p>
             </li>
@@ -84,25 +87,21 @@ export function HomePage({ today, days, events, error }: HomePageProps) {
       </section>
 
       <section className={`${PUBLIC_WRAP} pt-16`} aria-labelledby="events-title">
-        <h2 id="events-title" className={PUBLIC_H2}>
-          {t('home.eventsTitle')}
-        </h2>
-        <p className="mt-2 mb-6 text-md text-tertiary">{t('home.eventsLead')}</p>
-        {error ? (
-          <p
-            role="alert"
-            className="rounded-xl bg-error-primary p-4 font-medium text-error-primary text-sm ring-1 ring-error_subtle"
-          >
-            {t('events.loadError')}
-          </p>
-        ) : (
-          <EventList
-            events={events}
-            days={days}
-            today={today}
-            siteName={(id) => settings?.sites.find((site) => site.id === id)?.name}
-          />
-        )}
+        <div className="atelier-section-heading">
+          <h2 id="events-title" className={PUBLIC_H2}>
+            {t('home.eventsTitle')}
+          </h2>
+          <p className="mt-2 mb-6 text-md text-tertiary">{t('home.eventsLead')}</p>
+        </div>
+        <PublicCalendar
+          preview
+          events={events}
+          days={days}
+          today={today}
+          error={error}
+          nextCursor={nextCursor}
+          siteName={(id) => settings?.sites.find((site) => site.id === id)?.name}
+        />
         <p className="mt-6">
           <Link
             to="/events"
@@ -122,7 +121,7 @@ export function HomePage({ today, days, events, error }: HomePageProps) {
           {t('home.contactTitle')}
         </h2>
         <div className="mt-6 grid gap-6 md:grid-cols-2">
-          <div className="flex flex-col gap-4 rounded-2xl bg-secondary p-6">
+          <div className="flex flex-col gap-4 rounded-2xl bg-teal-wash p-6 ring-1 ring-teal-ink/15">
             <p className="text-md text-secondary">{t('home.contactBody')}</p>
             {settings?.contact_email && (
               <p className="flex flex-wrap items-center gap-2 text-md">

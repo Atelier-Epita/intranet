@@ -17,10 +17,11 @@ export function StatCard({ label, value, detail, icon, tone = 'gray', className 
   return (
     <div
       className={cx(
-        'flex min-w-0 items-start gap-4 rounded-xl bg-primary p-4 shadow-xs ring-1 ring-secondary sm:p-5',
+        'atelier-stat flex min-w-0 items-start gap-4 rounded-xl p-4 shadow-xs ring-1 ring-secondary sm:p-5',
         className,
       )}
       data-ui
+      data-tone={tone}
     >
       {icon && <FeaturedIcon icon={icon} color={tone} theme="light" size="md" />}
       <dl className="min-w-0">

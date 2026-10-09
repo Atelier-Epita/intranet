@@ -10,6 +10,7 @@
 @import "./brand.css";
 @import "./tokens.css";
 @import "./legacy.css" layer(components);
+@import "./surfaces.css";
 
 @plugin "tailwindcss-react-aria-components";
 @plugin "tailwindcss-animate";

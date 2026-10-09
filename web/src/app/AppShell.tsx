@@ -41,7 +41,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
         {/* React Aria links (Untitled buttons with href, menus) navigate through the router. */}
         <AriaRouterProvider navigate={(href) => void navigate({ href })}>
           <ConfirmProvider>
-            <div className="min-h-dvh bg-secondary" data-admin={adminMode}>
+            <div className="atelier-canvas min-h-dvh" data-admin={adminMode}>
               <aside className="fixed inset-y-0 left-0 z-30 hidden w-sidebar lg:block">
                 <SideNav can={can} id={NAV_ID} />
               </aside>
@@ -74,7 +74,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
 
               <div className="flex min-h-dvh flex-col lg:pl-sidebar">
                 <header
-                  className="sticky top-0 z-20 flex h-topbar items-center gap-2 border-secondary border-b bg-primary px-2 sm:gap-3 sm:px-4 lg:px-6"
+                  className="atelier-topbar sticky top-0 z-20 flex h-topbar items-center gap-2 border-secondary border-b px-2 sm:gap-3 sm:px-4 lg:px-6"
                   data-ui
                 >
                   <AriaButton
