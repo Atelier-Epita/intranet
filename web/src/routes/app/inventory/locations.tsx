@@ -1,9 +1,11 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { guard } from '../../../app/guard';
-import { LocationsPage } from '../../../features/inventory/LocationsPage';
 import { Permissions } from '../../../lib/permissions';
 
+/** Retired locations page: managed from a slide-out of the inventory list. */
 export const Route = createFileRoute('/app/inventory/locations')({
-  beforeLoad: guard(Permissions.locationRead),
-  component: LocationsPage,
+  beforeLoad: (ctx) => {
+    guard(Permissions.locationRead)(ctx);
+    throw redirect({ to: '/app/inventory', search: { panel: 'locations' }, replace: true });
+  },
 });

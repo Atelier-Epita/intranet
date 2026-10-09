@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query';
+import { getSheet } from '../../api/borrowing';
 import type { Sheet } from '../../api/borrowingTypes';
 import type { Item } from '../../api/inventoryTypes';
 
@@ -9,6 +11,31 @@ export const borrowingKeys = {
   persons: () => ['borrowing', 'persons'] as const,
   person: (id: string) => ['borrowing', 'person', id] as const,
 };
+
+/** URL overlays of the borrowing pages (`?modal=` / `?panel=`). */
+export const BorrowingOverlays = {
+  create: 'sheet-new',
+  sheet: 'sheet',
+  person: 'person',
+  personCreate: 'person-new',
+} as const;
+
+/** URL of the sheet slide-out (also the borrowing context of drafts and returns). */
+export function sheetHref(id: string): string {
+  return `/app/borrowing?panel=${BorrowingOverlays.sheet}&id=${encodeURIComponent(id)}`;
+}
+
+/** URL of the creation stepper (borrowing context while it is open). */
+export const CREATE_HREF = `/app/borrowing?modal=${BorrowingOverlays.create}`;
+
+/** A sheet (detail cache shared by the slide-out sections). */
+export function useSheet(id: string | undefined) {
+  return useQuery({
+    queryKey: borrowingKeys.sheet(id ?? ''),
+    queryFn: ({ signal }) => getSheet(id ?? '', signal),
+    enabled: Boolean(id),
+  });
+}
 
 /** Item picked for a sheet (enough to display it and check its site). */
 export interface PickedItem {
@@ -47,13 +74,6 @@ export function isoToLocal(iso: string): string {
   const d = new Date(iso);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** Badge class of a sheet status. */
-export function statusClass(sheet: Pick<Sheet, 'status' | 'overdue'>): string {
-  if (sheet.overdue) return 'badge badge-danger';
-  if (sheet.status === 'pending_approval') return 'badge badge-accent';
-  return 'badge';
 }
 
 /** Lines of a sheet not returned yet. */

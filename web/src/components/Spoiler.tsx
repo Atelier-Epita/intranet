@@ -7,10 +7,12 @@ export interface SpoilerProps {
   /** Accessible name of the hidden value (e.g. "API key"). */
   label: string;
   children: ReactNode;
+  /** Regular text instead of a monospace secret (e.g. a block of personal data). */
+  plain?: boolean;
 }
 
 /** Hides a sensitive value until explicitly revealed. Content is not rendered while hidden. */
-export function Spoiler({ label, children }: SpoilerProps) {
+export function Spoiler({ label, children, plain }: SpoilerProps) {
   const { t } = useTranslation();
   const [shown, setShown] = useState(false);
   const id = useId();
@@ -19,7 +21,13 @@ export function Spoiler({ label, children }: SpoilerProps) {
       className="flex flex-wrap items-center gap-3 rounded-lg bg-secondary px-3 py-2 ring-1 ring-secondary"
       data-ui
     >
-      <div id={id} className="min-w-0 flex-1 break-all font-mono text-sm" aria-live="polite">
+      <div
+        id={id}
+        className={
+          plain ? 'min-w-0 flex-1 basis-full text-sm' : 'min-w-0 flex-1 break-all font-mono text-sm'
+        }
+        aria-live="polite"
+      >
         {shown ? (
           children
         ) : (

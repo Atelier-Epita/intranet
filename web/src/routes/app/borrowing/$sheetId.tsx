@@ -1,25 +1,24 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { useCallback } from 'react';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { guardAny } from '../../../app/guard';
-import { SheetDetailPage } from '../../../features/borrowing/SheetDetailPage';
 import { Permissions } from '../../../lib/permissions';
 
+/** Retired sheet page: the sheet now opens in a slide-out of the borrowing list. */
 export const Route = createFileRoute('/app/borrowing/$sheetId')({
-  beforeLoad: guardAny([
-    Permissions.borrowingRead,
-    Permissions.borrowingCreate,
-    Permissions.borrowingApprove,
-  ]),
-  validateSearch: (search: Record<string, unknown>): { add?: string } => ({
-    add: typeof search.add === 'string' && search.add ? search.add : undefined,
-  }),
-  component: SheetRoute,
+  beforeLoad: (ctx) => {
+    guardAny([
+      Permissions.borrowingRead,
+      Permissions.borrowingCreate,
+      Permissions.borrowingApprove,
+    ])(ctx);
+    const add = (ctx.search as { add?: unknown }).add;
+    throw redirect({
+      to: '/app/borrowing',
+      search: {
+        panel: 'sheet',
+        id: ctx.params.sheetId,
+        add: typeof add === 'string' ? add : undefined,
+      },
+      replace: true,
+    });
+  },
 });
-
-function SheetRoute() {
-  const { sheetId } = Route.useParams();
-  const { add } = Route.useSearch();
-  const navigate = Route.useNavigate();
-  const onAdded = useCallback(() => navigate({ search: {}, replace: true }), [navigate]);
-  return <SheetDetailPage key={sheetId} sheetId={sheetId} added={add} onAdded={onAdded} />;
-}

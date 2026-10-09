@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { itemHistory } from '../../api/inventory';
 import type { ItemHistoryEntry } from '../../api/inventoryTypes';
 import { QueryState } from '../../app/QueryState';
+import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
+import { Timeline } from '../../components/Timeline';
 import { formatDateTime } from '../../lib/dates';
 import { useCursorPagination } from '../../lib/useCursorPagination';
 import { inventoryKeys } from './queries';
@@ -29,24 +31,24 @@ export function ItemHistoryTab({ itemId }: { itemId: string }) {
     <QueryState query={query} lines={5}>
       {(page) =>
         page.items.length === 0 ? (
-          <p className="muted">{t('inventory.history.empty')}</p>
+          <EmptyState compact title={t('inventory.history.empty')} />
         ) : (
           <>
-            <ol className="timeline">
-              {page.items.map((entry) => (
-                <li key={entry.id}>
-                  <time dateTime={entry.at} className="muted">
-                    {formatDateTime(entry.at, i18n.language)}
-                  </time>
-                  <br />
-                  <strong>
-                    {t(`inventory.history.kinds.${entry.kind}`, { defaultValue: entry.kind })}
-                  </strong>{' '}
-                  <span className="muted">({entry.type})</span>
-                  {details(entry) && <span className="muted"> — {details(entry)}</span>}
-                </li>
-              ))}
-            </ol>
+            <Timeline
+              label={t('inventory.tabs.history')}
+              entries={page.items.map((entry) => ({
+                key: entry.id,
+                at: entry.at,
+                date: formatDateTime(entry.at, i18n.language),
+                title: (
+                  <>
+                    {t(`inventory.history.kinds.${entry.kind}`, { defaultValue: entry.kind })}{' '}
+                    <span className="font-normal text-tertiary">({entry.type})</span>
+                  </>
+                ),
+                body: details(entry) ? <p className="break-words">{details(entry)}</p> : undefined,
+              }))}
+            />
             <Pagination {...pager.props(page.next_cursor)} />
           </>
         )

@@ -1,14 +1,15 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { guard } from '../../../../app/guard';
-import { PersonDetailPage } from '../../../../features/borrowing/PersonDetailPage';
 import { Permissions } from '../../../../lib/permissions';
 
+/** Retired person page: the person now opens in a slide-out of the people list. */
 export const Route = createFileRoute('/app/borrowing/people/$personId')({
-  beforeLoad: guard(Permissions.personManage),
-  component: PersonRoute,
+  beforeLoad: (ctx) => {
+    guard(Permissions.personManage)(ctx);
+    throw redirect({
+      to: '/app/borrowing/people',
+      search: { panel: 'person', id: ctx.params.personId },
+      replace: true,
+    });
+  },
 });
-
-function PersonRoute() {
-  const { personId } = Route.useParams();
-  return <PersonDetailPage key={personId} personId={personId} />;
-}

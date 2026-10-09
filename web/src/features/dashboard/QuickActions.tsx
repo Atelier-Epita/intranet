@@ -29,7 +29,7 @@ const ACTIONS: readonly QuickAction[] = [
     key: 'borrowing',
     permission: Permissions.borrowingCreate,
     icon: SwitchHorizontal01,
-    link: { to: '/app/borrowing/new' },
+    link: { to: '/app/borrowing', search: { modal: 'sheet-new' } },
   },
   {
     key: 'issue',

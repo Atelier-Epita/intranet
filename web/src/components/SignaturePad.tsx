@@ -1,6 +1,7 @@
+import { Button } from '@ui/base/buttons/button';
 import { type PointerEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import styles from './Camera.module.css';
+import { CheckboxField } from './form/fields';
 
 type Point = [number, number];
 const WIDTH = 600;
@@ -107,16 +108,18 @@ export function SignaturePad({ signerName, onChange }: SignaturePadProps) {
   }
 
   return (
-    <div className="field">
-      <span id={`${id}-label`}>{t('signature.label')}</span>
-      <span id={`${id}-hint`} className="muted hint">
+    <div className="flex min-w-0 flex-col gap-2" data-ui>
+      <span id={`${id}-label`} className="font-medium text-secondary text-sm">
+        {t('signature.label')}
+      </span>
+      <span id={`${id}-hint`} className="text-sm text-tertiary">
         {t('signature.hint')}
       </span>
       {!typed && (
         <>
           <canvas
             ref={canvasRef}
-            className={styles.pad}
+            className="h-48 w-full cursor-crosshair touch-none rounded-xl bg-primary text-primary shadow-xs ring-1 ring-primary ring-inset"
             width={WIDTH}
             height={HEIGHT}
             role="img"
@@ -127,24 +130,25 @@ export function SignaturePad({ signerName, onChange }: SignaturePadProps) {
             onPointerUp={end}
             onPointerLeave={end}
           />
-          <div className="actions">
-            <button type="button" className="button" disabled={empty} onClick={clear}>
-              {t('signature.clear')}
-            </button>
-          </div>
+          <Button
+            size="sm"
+            color="secondary"
+            className="self-start"
+            isDisabled={empty}
+            onPress={clear}
+          >
+            {t('signature.clear')}
+          </Button>
         </>
       )}
-      <label>
-        <input
-          type="checkbox"
-          checked={typed}
-          onChange={(e) => {
-            setTyped(e.target.checked);
-            if (!e.target.checked) clear();
-          }}
-        />{' '}
-        {t('signature.typed')}
-      </label>
+      <CheckboxField
+        label={t('signature.typed')}
+        checked={typed}
+        onChange={(checked) => {
+          setTyped(checked);
+          if (!checked) clear();
+        }}
+      />
     </div>
   );
 }

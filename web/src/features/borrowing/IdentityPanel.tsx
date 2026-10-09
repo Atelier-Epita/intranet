@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { Edit01, Eye } from '@untitledui/icons';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   getPersonIdentity,
@@ -10,6 +12,11 @@ import {
 import type { Identity, Person } from '../../api/borrowingTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { CameraCapture } from '../../components/CameraCapture';
+import { DetailList } from '../../components/DetailList';
+import { FormModal } from '../../components/form/FormModal';
+import { TextInput } from '../../components/form/fields';
+import { Skeleton } from '../../components/Skeleton';
+import { toast } from '../../components/toast';
 import { formatDate } from '../../lib/dates';
 import { borrowingKeys } from './queries';
 
@@ -26,37 +33,20 @@ export function IdentityPanel({ person }: { person: Person }) {
     staleTime: 0,
     retry: false,
   });
-  if (query.isPending) return <p role="status">{t('common.loading')}</p>;
+  if (query.isPending) return <Skeleton lines={4} />;
   if (query.isError) return <ProblemAlert error={query.error} />;
   const identity = query.data;
   return (
-    <div>
-      <dl className="dl">
-        <div className="dl-row">
-          <dt>{t('borrowing.person.fields.first_name')}</dt>
-          <dd>{identity.first_name}</dd>
-        </div>
-        <div className="dl-row">
-          <dt>{t('borrowing.person.fields.last_name')}</dt>
-          <dd>{identity.last_name}</dd>
-        </div>
-        <div className="dl-row">
-          <dt>{t('borrowing.person.fields.birth_date')}</dt>
-          <dd>{formatDate(identity.birth_date, i18n.language)}</dd>
-        </div>
-        {identity.email && (
-          <div className="dl-row">
-            <dt>{t('borrowing.person.fields.email')}</dt>
-            <dd>{identity.email}</dd>
-          </div>
-        )}
-        {identity.phone && (
-          <div className="dl-row">
-            <dt>{t('borrowing.person.fields.phone')}</dt>
-            <dd>{identity.phone}</dd>
-          </div>
-        )}
-      </dl>
+    <div className="flex flex-col gap-4 py-2">
+      <DetailList
+        rows={[
+          [t('borrowing.person.fields.first_name'), identity.first_name],
+          [t('borrowing.person.fields.last_name'), identity.last_name],
+          [t('borrowing.person.fields.birth_date'), formatDate(identity.birth_date, i18n.language)],
+          [t('borrowing.person.fields.email'), identity.email],
+          [t('borrowing.person.fields.phone'), identity.phone],
+        ]}
+      />
       {identity.has_photo && <IdPhoto personId={person.id} />}
       <IdentityEdit person={person} identity={identity} onSaved={() => query.refetch()} />
     </div>
@@ -97,13 +87,25 @@ function IdPhoto({ personId }: { personId: string }) {
   }
 
   return (
-    <div>
+    <div className="flex flex-col gap-2">
       {url ? (
-        <img className="id-photo" src={url} alt={t('borrowing.person.photoAlt')} onLoad={revoke} />
+        <img
+          className="max-h-64 w-full max-w-sm rounded-xl object-contain ring-1 ring-secondary"
+          src={url}
+          alt={t('borrowing.person.photoAlt')}
+          onLoad={revoke}
+        />
       ) : (
-        <button type="button" className="button" disabled={loading} onClick={show}>
+        <Button
+          size="sm"
+          color="secondary"
+          iconLeading={Eye}
+          className="self-start"
+          isLoading={loading}
+          onPress={show}
+        >
           {t('borrowing.identity.showPhoto')}
-        </button>
+        </Button>
       )}
       {error ? <ProblemAlert error={error} /> : null}
     </div>
@@ -114,6 +116,7 @@ function IdentityEdit(props: { person: Person; identity: Identity; onSaved: () =
   const { person, identity, onSaved } = props;
   const { t } = useTranslation();
   const client = useQueryClient();
+  const [open, setOpen] = useState(false);
   const [email, setEmail] = useState(identity.email ?? '');
   const [phone, setPhone] = useState(identity.phone ?? '');
   const refresh = (next: Person) => {
@@ -122,59 +125,66 @@ function IdentityEdit(props: { person: Person; identity: Identity; onSaved: () =
   };
   const save = useMutation({
     mutationFn: () => updatePerson(person.id, { email, phone }),
-    onSuccess: refresh,
+    onSuccess: (next) => {
+      refresh(next);
+      toast.success(t('common.saved'));
+      setOpen(false);
+    },
   });
   const photo = useMutation({
     mutationFn: (f: File) => replacePersonPhoto(person.id, f),
-    onSuccess: refresh,
+    onSuccess: (next) => {
+      refresh(next);
+      toast.success(t('borrowing.identity.photoReplaced'));
+    },
   });
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    save.mutate();
-  }
-
   return (
-    <details className="filters-more">
-      <summary>{t('borrowing.identity.edit')}</summary>
-      <form className="toolbar" onSubmit={onSubmit}>
-        <div className="field">
-          <label htmlFor={`${person.id}-email`}>{t('borrowing.person.fields.email')}</label>
-          <input
-            id={`${person.id}-email`}
-            type="email"
-            className="input"
-            autoComplete="off"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor={`${person.id}-phone`}>{t('borrowing.person.fields.phone')}</label>
-          <input
-            id={`${person.id}-phone`}
-            type="tel"
-            className="input"
-            autoComplete="off"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-          />
-        </div>
-        <button type="submit" className="button" disabled={save.isPending}>
-          {t('common.save')}
-        </button>
-      </form>
-      {save.isError && <ProblemAlert error={save.error} />}
+    <div className="flex flex-col gap-3 border-secondary border-t pt-3">
+      <Button
+        size="sm"
+        color="secondary"
+        iconLeading={Edit01}
+        className="self-start"
+        onPress={() => setOpen(true)}
+      >
+        {t('borrowing.identity.editContact')}
+      </Button>
       <CameraCapture
         label={t('borrowing.identity.replacePhoto')}
+        disabled={photo.isPending}
         onCapture={(f) => photo.mutate(f)}
       />
       {photo.isSuccess && (
-        <p role="status" className="success">
+        <p role="status" className="text-sm text-success-primary">
           {t('borrowing.identity.photoReplaced')}
         </p>
       )}
       {photo.isError && <ProblemAlert error={photo.error} />}
-    </details>
+      <FormModal
+        isOpen={open}
+        onOpenChange={setOpen}
+        title={t('borrowing.identity.editContact')}
+        onSubmit={() => save.mutate()}
+        isSubmitting={save.isPending}
+        error={save.error}
+        size="sm"
+      >
+        <TextInput
+          label={t('borrowing.person.fields.email')}
+          type="email"
+          autoComplete="off"
+          value={email}
+          onChange={setEmail}
+        />
+        <TextInput
+          label={t('borrowing.person.fields.phone')}
+          type="tel"
+          autoComplete="off"
+          value={phone}
+          onChange={setPhone}
+        />
+      </FormModal>
+    </div>
   );
 }

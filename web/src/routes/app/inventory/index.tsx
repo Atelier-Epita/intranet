@@ -5,11 +5,27 @@ import { Permissions } from '../../../lib/permissions';
 
 const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 
+/** Inventory list state in the URL: initial filters and the open modal / slide-out. */
+export interface InventorySearch {
+  site?: string;
+  location?: string;
+  /** `item-new`, `item-edit` (with `id`) or `import`. */
+  modal?: string;
+  /** `item` (with `id` and `tab`) or `locations`. */
+  panel?: string;
+  id?: string;
+  tab?: string;
+}
+
 export const Route = createFileRoute('/app/inventory/')({
   beforeLoad: guard(Permissions.inventoryRead),
-  validateSearch: (search: Record<string, unknown>): { site?: string; location?: string } => ({
+  validateSearch: (search: Record<string, unknown>): InventorySearch => ({
     site: str(search.site),
     location: str(search.location),
+    modal: str(search.modal),
+    panel: str(search.panel),
+    id: str(search.id),
+    tab: str(search.tab),
   }),
   component: InventoryRoute,
 });

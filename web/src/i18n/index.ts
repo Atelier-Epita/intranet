@@ -3,6 +3,8 @@ import { initReactI18next } from 'react-i18next';
 import type { Lang } from '../lib/cookies';
 import adminEn from './locales/admin.en.json';
 import adminFr from './locales/admin.fr.json';
+import borrowingEn from './locales/borrowing.en.json';
+import borrowingFr from './locales/borrowing.fr.json';
 import dashboardEn from './locales/dashboard.en.json';
 import dashboardFr from './locales/dashboard.fr.json';
 import devicesEn from './locales/devices.en.json';
@@ -13,6 +15,8 @@ import eventsFr from './locales/events.fr.json';
 import financeEn from './locales/finance.en.json';
 import financeFr from './locales/finance.fr.json';
 import fr from './locales/fr.json';
+import inventoryEn from './locales/inventory.en.json';
+import inventoryFr from './locales/inventory.fr.json';
 import membersEn from './locales/members.en.json';
 import membersFr from './locales/members.fr.json';
 import notificationsEn from './locales/notifications.en.json';
@@ -30,7 +34,7 @@ import uiFr from './locales/ui.fr.json';
 
 /**
  * Translations; modules and the shared UI components (`ui`) keep their strings in dedicated
- * files. `admin` (roles, audit, API keys…) and `public` (home, login, legal pages) hold several
+ * files (members, inventory, borrowing, events, projects…). `admin` (roles, audit, API keys…) and `public` (home, login, legal pages) hold several
  * top-level sections each.
  */
 export const resources = {
@@ -49,6 +53,8 @@ export const resources = {
       members: membersFr,
       profile: profileFr,
       search: searchFr,
+      inventory: inventoryFr,
+      borrowing: borrowingFr,
     },
   },
   en: {
@@ -66,6 +72,8 @@ export const resources = {
       members: membersEn,
       profile: profileEn,
       search: searchEn,
+      inventory: inventoryEn,
+      borrowing: borrowingEn,
     },
   },
 } as const;
