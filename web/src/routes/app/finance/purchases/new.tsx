@@ -1,9 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { guard } from '../../../../app/guard';
-import { PurchaseFormPage } from '../../../../features/finance/PurchaseFormPage';
-import { Permissions } from '../../../../lib/permissions';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** Legacy page: redirects to the creation modal of the list. */
 export const Route = createFileRoute('/app/finance/purchases/new')({
-  beforeLoad: guard(Permissions.purchaseRequest),
-  component: () => <PurchaseFormPage />,
+  beforeLoad: () => {
+    throw redirect({
+      to: '/app/finance/purchases',
+      search: { modal: 'purchase-edit', doc: 'new' },
+      replace: true,
+    });
+  },
 });

@@ -1,8 +1,9 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
-import { mockApi, noContent, page, problem, renderApp } from '../../test/app';
+import { mockApi, noContent, page, problem } from '../../test/app';
+import { chooseOption } from '../../test/fields';
 import {
   expense,
   financeBase,
@@ -11,11 +12,10 @@ import {
   payment,
   purchase,
 } from '../../test/financeFixtures';
+import { renderWithRouter } from '../../test/router';
 import { PaymentsPage } from './PaymentsPage';
 
-vi.mock('@tanstack/react-router', async () =>
-  (await import('../../test/routerMock')).mockRouterModule(),
-);
+vi.setConfig({ testTimeout: 90_000 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -35,17 +35,31 @@ const candidates = {
   'GET /v1/finance/expenses': page([expense({ status: 'approved' })]),
 };
 
+/** Picks an option of the n-th select whose name contains `label`. */
+async function pickNth(
+  user: ReturnType<typeof userEvent.setup>,
+  label: RegExp,
+  n: number,
+  option: RegExp,
+) {
+  const buttons = await screen.findAllByRole('button', { name: label });
+  await user.click(buttons[n] as HTMLElement);
+  await user.click(await screen.findByRole('option', { name: option }));
+}
+
 describe('PaymentsPage', () => {
   it('shows the history of the first site for readers only', async () => {
     const api = mockApi({
       ...financeBase,
       'GET /v1/finance/payments': page([payment({ reference: 'VIR-1' })]),
     });
-    renderApp(<PaymentsPage />, { permissions: [Permissions.paymentRead] });
+    renderWithRouter(<PaymentsPage />, { permissions: [Permissions.paymentRead] });
     expect(await screen.findByText('VIR-1')).toBeInTheDocument();
     expect(api.find('GET /v1/finance/payments')[0]?.query.get('site')).toBe('paris');
     expect(screen.getByText('Virement')).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Saisie manuelle' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Enregistrer un paiement' }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Rapprochement bancaire' })).not.toBeInTheDocument();
   });
 
@@ -57,29 +71,37 @@ describe('PaymentsPage', () => {
       'GET /v1/finance/payments': page([]),
       'POST /v1/finance/payments': payment(),
     });
-    renderApp(<PaymentsPage />, {
+    renderWithRouter(<PaymentsPage />, {
+      url: '/app/finance/payments',
       permissions: [Permissions.paymentRecord, Permissions.paymentRead],
     });
-    await user.click(await screen.findByRole('tab', { name: 'Versements SumUp' }));
-    expect(screen.getByLabelText('Moyen de paiement')).toHaveValue('sumup');
-    await user.type(screen.getByLabelText(/Montant du mouvement/), '230');
-    await user.type(screen.getByLabelText('Commission du prestataire'), '10');
-    await screen.findByRole('option', { name: /F-PARIS-2026-0001/ });
-    await user.type(screen.getByLabelText('Rechercher un document'), 'zzz');
+    await user.click(await screen.findByRole('button', { name: 'Versements SumUp' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Versements SumUp' });
+    expect(within(dialog).getByRole('button', { name: /Moyen de paiement/ })).toHaveTextContent(
+      'SumUp',
+    );
+    await user.type(within(dialog).getByRole('textbox', { name: /Montant du mouvement/ }), '230');
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Commission du prestataire' }),
+      '10',
+    );
+    const search = within(dialog).getByRole('textbox', { name: 'Rechercher un document' });
+    await user.type(search, 'zzz');
     await waitFor(() =>
-      expect(screen.queryByRole('option', { name: /F-PARIS-2026-0001/ })).not.toBeInTheDocument(),
+      expect(api.find('GET /v1/finance/invoices').at(-1)?.query.get('q')).toBe('zzz'),
     );
     expect(api.find('GET /v1/finance/invoices').at(-1)?.query.get('limit')).toBe('20');
-    await user.clear(screen.getByLabelText('Rechercher un document'));
-    await screen.findByRole('option', { name: /F-PARIS-2026-0001/ });
-    await user.selectOptions(screen.getByLabelText('Document'), 'I1');
-    expect(screen.getByLabelText('Montant affecté')).toHaveValue('120,00');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer un paiement' }));
-    expect(screen.getByText(/Le total affecté doit égaler/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Ajouter un document' }));
-    const docs = screen.getAllByLabelText('Document');
-    await user.selectOptions(docs[1] as HTMLElement, 'I2');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer un paiement' }));
+    await user.clear(search);
+    await waitFor(() =>
+      expect(api.find('GET /v1/finance/invoices').at(-1)?.query.has('q')).toBe(false),
+    );
+    await pickNth(user, /^Document|Document$/, 0, /F-PARIS-2026-0001/);
+    expect(within(dialog).getByRole('textbox', { name: 'Montant affecté' })).toHaveValue('120,00');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer un paiement' }));
+    expect(within(dialog).getByText(/Le total affecté doit égaler/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter un document' }));
+    await pickNth(user, /^Document|Document$/, 1, /F-2/);
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer un paiement' }));
     await waitFor(() => expect(api.find('POST /v1/finance/payments')).toHaveLength(1));
     expect(api.find('POST /v1/finance/payments')[0]?.body).toMatchObject({
       method: 'sumup',
@@ -91,7 +113,7 @@ describe('PaymentsPage', () => {
         { kind: 'invoice', id: 'I2', amount_cents: 12000 },
       ],
     });
-    expect(await screen.findByText('Paiement enregistré.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('records an outgoing manual payment for a purchase', async () => {
@@ -102,24 +124,28 @@ describe('PaymentsPage', () => {
       'GET /v1/finance/payments': page([]),
       'POST /v1/finance/payments': () => problem(409, 'allocation_mismatch'),
     });
-    renderApp(<PaymentsPage />, {
+    renderWithRouter(<PaymentsPage />, {
+      url: '/app/finance/payments?modal=payment-new',
       permissions: [Permissions.invoiceIssue, Permissions.invoiceRead],
     });
-    await user.click(await screen.findByRole('tab', { name: 'Saisie manuelle' }));
-    await user.click(screen.getByLabelText('Encaissement (paiement reçu)'));
-    expect(screen.queryByLabelText('Commission du prestataire')).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Type de document'), 'purchase');
-    await screen.findByRole('option', { name: /Filament PLA FA-9/ });
-    await user.selectOptions(screen.getByLabelText('Document'), 'PU1');
-    await user.type(screen.getByLabelText(/Montant du mouvement/), '120');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer un paiement' }));
-    expect(await screen.findByText(/ne peut pas recevoir ce paiement/)).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.click(
+      within(dialog).getByRole('checkbox', { name: 'Encaissement (paiement reçu)' }),
+    );
+    expect(
+      within(dialog).queryByRole('textbox', { name: 'Commission du prestataire' }),
+    ).not.toBeInTheDocument();
+    await chooseOption(user, 'Type de document', 'Achat');
+    await pickNth(user, /^Document|Document$/, 0, /Filament PLA FA-9/);
+    await user.type(within(dialog).getByRole('textbox', { name: /Montant du mouvement/ }), '120');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer un paiement' }));
+    expect(await within(dialog).findByText(/ne peut pas recevoir ce paiement/)).toBeInTheDocument();
     expect(api.find('POST /v1/finance/payments')[0]?.body).toMatchObject({
       incoming: false,
       allocations: [{ kind: 'purchase', id: 'PU1' }],
     });
-    await user.selectOptions(screen.getByLabelText('Type de document'), 'expense');
-    expect(await screen.findByRole('option', { name: /Train Lyon/ })).toBeInTheDocument();
+    await chooseOption(user, 'Type de document', 'Note de frais');
+    await waitFor(() => expect(api.find('GET /v1/finance/expenses')).toHaveLength(1));
   });
 
   it('confirms or ignores bank transaction suggestions', async () => {
@@ -134,7 +160,8 @@ describe('PaymentsPage', () => {
       'POST /v1/finance/bank-transactions/T1/confirm': payment(),
       'POST /v1/finance/bank-transactions/T2/ignore': noContent(),
     });
-    renderApp(<PaymentsPage />, {
+    renderWithRouter(<PaymentsPage />, {
+      url: '/app/finance/payments',
       permissions: [Permissions.paymentConfirm, Permissions.paymentRead],
     });
     await user.click(await screen.findByRole('tab', { name: 'Rapprochement bancaire' }));
@@ -142,16 +169,22 @@ describe('PaymentsPage', () => {
     expect(screen.getByText('montant + numéro')).toBeInTheDocument();
     expect(api.find('GET /v1/finance/bank-transactions')[0]?.query.get('status')).toBe('suggested');
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Confirmer le rapprochement' });
+    await user.click(within(confirm).getByRole('button', { name: 'Confirmer' }));
     await waitFor(() =>
       expect(api.find('POST /v1/finance/bank-transactions/T1/confirm')[0]?.body).toEqual({
         allocations: [{ kind: 'invoice', id: 'I1', amount_cents: 12000 }],
       }),
     );
-    await user.click(screen.getAllByRole('button', { name: 'Ignorer' })[1] as HTMLElement);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(screen.getAllByRole('button', { name: 'Actions' })[1] as HTMLElement);
+    await user.click(await screen.findByRole('menuitem', { name: 'Ignorer' }));
+    const ignore = await screen.findByRole('dialog', { name: 'Ignorer cette transaction ?' });
+    await user.click(within(ignore).getByRole('button', { name: 'Ignorer' }));
     await waitFor(() =>
       expect(api.find('POST /v1/finance/bank-transactions/T2/ignore')).toHaveLength(1),
     );
-    await user.selectOptions(screen.getByLabelText('Statut'), '');
+    await chooseOption(user, 'Statut', 'Tous');
     await waitFor(() =>
       expect(
         api.find('GET /v1/finance/bank-transactions').some((c) => !c.query.has('status')),

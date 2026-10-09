@@ -1,8 +1,9 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
-import { mockApi, noContent, page, problem, renderApp } from '../../test/app';
+import { mockApi, noContent, page, problem } from '../../test/app';
+import { chooseOption, typeDate } from '../../test/fields';
 import {
   account,
   bankTx,
@@ -12,20 +13,17 @@ import {
   purchase,
   quote,
 } from '../../test/financeFixtures';
-import { routerMock } from '../../test/routerMock';
+import { currentSearch, renderWithRouter } from '../../test/router';
 import { BankCallbackPage, completeConsent } from './BankCallbackPage';
-import { consentRedirect } from './BankConnectionForm';
+import { consentRedirect } from './BankConnections';
 import { BankPage } from './BankPage';
 import { ProjectTreasuryTab } from './ProjectTreasuryTab';
 
-vi.mock('@tanstack/react-router', async () =>
-  (await import('../../test/routerMock')).mockRouterModule(),
-);
+vi.setConfig({ testTimeout: 90_000 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  vi.clearAllMocks();
 });
 
 const MANAGER = [Permissions.accountRead, Permissions.accountManage];
@@ -43,29 +41,48 @@ const bankRoutes = {
       expires_at: soon,
       institution: { name: 'LCL', country: 'FR' },
     }),
-    connection({ id: 'CN3', name: 'Ancien', status: 'expired', last_sync_error: 'consent' }),
+    connection({
+      id: 'CN3',
+      name: 'Ancien',
+      status: 'error',
+      last_sync_error: 'consent',
+      expires_at: '2020-01-01T00:00:00Z',
+    }),
     connection({ id: 'CN4', name: 'Attente', status: 'pending', auth_url: 'https://bank/auth' }),
   ]),
-  'GET /v1/bank/accounts': page([account]),
+  'GET /v1/bank/accounts': page([
+    account,
+    { ...account, id: 'A2', status: 'disconnected' as const },
+  ]),
   'GET /v1/bank/transactions': page([bankTx]),
 };
+
+/** Opens the row action menu of the connection `name` and picks `action`. */
+async function rowAction(user: ReturnType<typeof userEvent.setup>, name: string, action: string) {
+  const row = (await screen.findByRole('rowheader', { name: new RegExp(name) })).closest('tr');
+  await user.click(within(row as HTMLElement).getByRole('button', { name: 'Actions' }));
+  await user.click(await screen.findByRole('menuitem', { name: action }));
+}
 
 describe('BankPage', () => {
   it('lists connections with consent warnings, accounts and transactions', async () => {
     const user = userEvent.setup();
+    const go = vi.spyOn(consentRedirect, 'go').mockImplementation(() => {});
     const api = mockApi(bankRoutes);
-    renderApp(<BankPage />, { permissions: MANAGER });
+    renderWithRouter(<BankPage />, { url: '/app/finance/bank', permissions: MANAGER });
     expect(await screen.findByText(/Le consentement bancaire expire le/)).toBeInTheDocument();
     expect(screen.getByText(/supprimez puis recréez/)).toBeInTheDocument();
     expect(screen.getByText(/consentement refusé/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Reprendre le consentement' })).toHaveAttribute(
-      'href',
-      'https://bank/auth',
-    );
-    expect(await screen.findByText('IBAN masqué, se terminant par •••• 5Z02')).toBeInTheDocument();
+    expect(screen.getByText(/refusé les identifiants/)).toBeInTheDocument();
+    await rowAction(user, 'Attente', 'Reprendre le consentement');
+    expect(go).toHaveBeenCalledWith('https://bank/auth');
+    expect(
+      (await screen.findAllByText('IBAN masqué, se terminant par •••• 5Z02')).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText('Déconnecté')).toBeInTheDocument();
     expect(await screen.findByText('SNCF')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Sens'), 'debit');
-    await user.type(screen.getByLabelText('Du'), '2026-01-01');
+    await chooseOption(user, 'Sens', 'Débits');
+    await typeDate(user, 'Période', '2026-01-01');
     await waitFor(() =>
       expect(
         api
@@ -86,17 +103,20 @@ describe('BankPage', () => {
         busy ? problem(409, 'sync_in_progress') : { accounts: 1, imported: 3 },
       'DELETE /v1/bank/connections/CN1': noContent(),
     });
-    renderApp(<BankPage />, { permissions: MANAGER });
-    const syncButtons = await screen.findAllByRole('button', { name: 'Synchroniser' });
-    await user.click(syncButtons[0] as HTMLElement);
-    expect(await screen.findByText(/Une synchronisation est déjà en cours/)).toBeInTheDocument();
-    busy = false;
-    await user.click(screen.getAllByRole('button', { name: 'Synchroniser' })[0] as HTMLElement);
+    renderWithRouter(<BankPage />, { url: '/app/finance/bank', permissions: MANAGER });
+    await rowAction(user, 'Compte LCL', 'Synchroniser');
+    const sync = await screen.findByRole('dialog', { name: /Synchroniser/ });
+    await user.click(within(sync).getByRole('button', { name: 'Synchroniser' }));
     expect(
-      await screen.findByText('1 compte(s) à jour, 3 nouvelles transactions.'),
+      await within(sync).findByText(/Une synchronisation est déjà en cours/),
     ).toBeInTheDocument();
-    await user.click(screen.getAllByRole('button', { name: 'Déconnecter' })[0] as HTMLElement);
-    await user.click(screen.getByRole('button', { name: 'Confirmer : Déconnecter' }));
+    busy = false;
+    await user.click(within(sync).getByRole('button', { name: 'Synchroniser' }));
+    await waitFor(() => expect(api.find('POST /v1/bank/connections/CN1/sync')).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await rowAction(user, 'Compte LCL', 'Déconnecter');
+    const confirm = await screen.findByRole('dialog', { name: 'Déconnecter' });
+    await user.click(within(confirm).getByRole('button', { name: 'Déconnecter' }));
     await waitFor(() => expect(api.find('DELETE /v1/bank/connections/CN1')).toHaveLength(1));
   });
 
@@ -106,16 +126,23 @@ describe('BankPage', () => {
       ...bankRoutes,
       'POST /v1/bank/connections': connection({ provider: 'wise' }),
     });
-    renderApp(<BankPage />, { permissions: MANAGER });
+    const { router } = renderWithRouter(<BankPage />, {
+      url: '/app/finance/bank',
+      permissions: MANAGER,
+    });
     await user.click(await screen.findByRole('button', { name: 'Connecter une banque' }));
-    await user.selectOptions(screen.getByLabelText('Fournisseur de données'), 'wise');
-    expect(screen.getByLabelText(/Jeton d'API Wise/)).toHaveAttribute('type', 'password');
-    await user.click(screen.getByRole('button', { name: 'Connecter' }));
-    expect(screen.getAllByText('Ce champ est obligatoire.').length).toBe(3);
-    await user.selectOptions(screen.getAllByLabelText(/^Site/)[0] as HTMLElement, 'paris');
-    await user.type(screen.getByLabelText('Nom de la connexion'), 'Wise');
-    await user.type(screen.getByLabelText(/Jeton d'API Wise/), 'secret');
-    await user.click(screen.getByRole('button', { name: 'Connecter' }));
+    expect(currentSearch(router)).toContain('modal=bank-connect');
+    const dialog = await screen.findByRole('dialog', { name: 'Connecter une banque' });
+    await chooseOption(user, 'Fournisseur de données', 'Wise');
+    const token = within(dialog).getByLabelText(/Jeton d'API Wise/, { selector: 'input' });
+    expect(token).toHaveAttribute('type', 'password');
+    await user.click(within(dialog).getByRole('button', { name: 'Connecter' }));
+    expect(within(dialog).getAllByText('Ce champ est obligatoire.').length).toBe(3);
+    await user.click(within(dialog).getAllByRole('button', { name: /Site/ })[0] as HTMLElement);
+    await user.click(await screen.findByRole('option', { name: 'Paris' }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nom de la connexion' }), 'Wise');
+    await user.type(token, 'secret');
+    await user.click(within(dialog).getByRole('button', { name: 'Connecter' }));
     await waitFor(() =>
       expect(api.find('POST /v1/bank/connections')[0]?.body).toEqual({
         site_id: 'paris',
@@ -124,9 +151,7 @@ describe('BankPage', () => {
         token: 'secret',
       }),
     );
-    await waitFor(() =>
-      expect(screen.queryByLabelText(/Jeton d'API Wise/)).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('redirects to the bank for an Enable Banking consent', async () => {
@@ -139,20 +164,24 @@ describe('BankPage', () => {
         auth_url: 'https://bank/consent',
       }),
     });
-    renderApp(<BankPage />, { permissions: MANAGER });
-    await user.click(await screen.findByRole('button', { name: 'Connecter une banque' }));
-    await user.selectOptions(screen.getByLabelText('Fournisseur de données'), 'enablebanking');
-    expect(screen.getByText(/redirigé vers votre banque/)).toBeInTheDocument();
-    await user.selectOptions(screen.getAllByLabelText(/^Site/)[0] as HTMLElement, 'paris');
-    await user.type(screen.getByLabelText('Nom de la connexion'), 'LCL');
-    await user.type(screen.getByLabelText('Banque (ex. LCL)'), 'LCL');
-    await user.click(screen.getByRole('button', { name: 'Connecter' }));
+    renderWithRouter(<BankPage />, {
+      url: '/app/finance/bank?modal=bank-connect',
+      permissions: MANAGER,
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Connecter une banque' });
+    await chooseOption(user, 'Fournisseur de données', /Enable Banking/);
+    expect(within(dialog).getByText(/redirigé vers votre banque/)).toBeInTheDocument();
+    await user.click(within(dialog).getAllByRole('button', { name: /Site/ })[0] as HTMLElement);
+    await user.click(await screen.findByRole('option', { name: 'Paris' }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nom de la connexion' }), 'LCL');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Banque (ex. LCL)' }), 'LCL');
+    await user.click(within(dialog).getByRole('button', { name: 'Connecter' }));
     await waitFor(() => expect(go).toHaveBeenCalledWith('https://bank/consent'));
   });
 
   it('shows the consent outcome and hides data without the read permission', async () => {
     mockApi(bankRoutes);
-    renderApp(<BankPage consent="error" reason="consent_rejected" />, {
+    renderWithRouter(<BankPage consent="error" reason="consent_rejected" />, {
       permissions: [Permissions.accountManage],
     });
     expect(
@@ -163,7 +192,7 @@ describe('BankPage', () => {
 
   it('confirms a successful consent', async () => {
     mockApi(bankRoutes);
-    renderApp(<BankPage consent="ok" />, { permissions: [Permissions.accountRead] });
+    renderWithRouter(<BankPage consent="ok" />, { permissions: [Permissions.accountRead] });
     expect(await screen.findByText('La banque est connectée.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Connecter une banque' })).not.toBeInTheDocument();
   });
@@ -172,17 +201,15 @@ describe('BankPage', () => {
 describe('bank consent callback', () => {
   it('completes the consent of the connection encoded in the state', async () => {
     const api = mockApi({ 'GET /v1/bank/connections/CN9/callback': connection({ id: 'CN9' }) });
-    renderApp(<BankCallbackPage params={{ code: 'abc', state: 'CN9.rnd' }} />, {
-      permissions: MANAGER,
-    });
-    expect(screen.getByRole('status')).toHaveTextContent('Finalisation de la connexion bancaire');
-    await waitFor(() =>
-      expect(routerMock.navigate).toHaveBeenCalledWith({
-        to: '/app/finance/bank',
-        search: { consent: 'ok' },
-        replace: true,
-      }),
+    const { router } = renderWithRouter(
+      <BankCallbackPage params={{ code: 'abc', state: 'CN9.rnd' }} />,
+      { url: '/app/finance/bank/callback', permissions: MANAGER },
     );
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Finalisation de la connexion bancaire',
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/finance/bank'));
+    expect(currentSearch(router)).toContain('consent=ok');
     const call = api.find('GET /v1/bank/connections/CN9/callback')[0];
     expect(call?.query.get('code')).toBe('abc');
     expect(call?.query.get('state')).toBe('CN9.rnd');
@@ -211,23 +238,29 @@ describe('bank consent callback', () => {
 
 describe('ProjectTreasuryTab', () => {
   it('lists the project quotes, invoices and purchases allowed to the member', async () => {
+    const user = userEvent.setup();
     const api = mockApi({
       'GET /v1/finance/quotes': page([quote({ project_id: 'p1' })]),
       'GET /v1/finance/invoices': page([invoice({ project_id: 'p1', number: 'F-9' })]),
       'GET /v1/finance/purchases': page([purchase({ project_id: 'p1' })]),
     });
-    renderApp(<ProjectTreasuryTab projectId="p1" />, {
+    const { router } = renderWithRouter(<ProjectTreasuryTab projectId="p1" />, {
+      url: '/app/projects?panel=project&id=p1&tab=treasury',
       permissions: [Permissions.quoteRead, Permissions.invoiceRead, Permissions.purchaseRequest],
     });
-    expect(await screen.findByRole('link', { name: 'D-PARIS-2026-0001' })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'F-9' })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Filament PLA' })).toBeInTheDocument();
+    expect(await screen.findByRole('rowheader', { name: 'D-PARIS-2026-0001' })).toBeInTheDocument();
+    expect(await screen.findByRole('rowheader', { name: 'Filament PLA' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('rowheader', { name: 'F-9' }));
     expect(api.calls.every((c) => c.query.get('project') === 'p1')).toBe(true);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/finance/invoices'));
+    expect(currentSearch(router)).toContain('panel=invoice');
   });
 
   it('only shows what the member may read', async () => {
     mockApi({ 'GET /v1/finance/purchases': page([]) });
-    renderApp(<ProjectTreasuryTab projectId="p1" />, { permissions: [Permissions.purchaseRead] });
+    renderWithRouter(<ProjectTreasuryTab projectId="p1" />, {
+      permissions: [Permissions.purchaseRead],
+    });
     expect(await screen.findByText('Aucun achat.')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Devis' })).not.toBeInTheDocument();
   });

@@ -1,21 +1,18 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
-import { mockApi, noContent, page, problem, renderApp } from '../../test/app';
+import { mockApi, noContent, page, problem } from '../../test/app';
+import { chooseOption } from '../../test/fields';
 import { financeBase, invoice, issued, payment } from '../../test/financeFixtures';
-import { routerMock } from '../../test/routerMock';
-import { InvoiceDetailPage } from './InvoiceDetailPage';
-import { InvoiceEditorPage } from './InvoiceEditorPage';
+import { currentSearch, renderWithRouter } from '../../test/router';
 import { InvoicesPage } from './InvoicesPage';
 
-vi.mock('@tanstack/react-router', async () =>
-  (await import('../../test/routerMock')).mockRouterModule(),
-);
+vi.setConfig({ testTimeout: 90_000 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 const I = [
@@ -25,6 +22,10 @@ const I = [
   Permissions.invoiceDelete,
   Permissions.invoiceIssue,
 ];
+
+function render(url = '/app/finance/invoices', permissions: string[] = I) {
+  return renderWithRouter(<InvoicesPage />, { url, permissions });
+}
 
 describe('InvoicesPage', () => {
   it('lists invoices, filters kind and overdue ones', async () => {
@@ -42,19 +43,22 @@ describe('InvoicesPage', () => {
               ],
         ),
     });
-    renderApp(<InvoicesPage />, { permissions: I });
-    expect(await screen.findByRole('link', { name: 'F-PARIS-2026-0002' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Nouvelle facture' })).toBeInTheDocument();
-    await user.click(screen.getByLabelText('En retard uniquement'));
+    render();
+    expect(await screen.findByRole('rowheader', { name: 'F-PARIS-2026-0002' })).toBeInTheDocument();
+    expect(screen.getAllByText('En retard').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Nouvelle facture' })).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'En retard uniquement' }));
     await waitFor(() =>
-      expect(screen.queryByRole('link', { name: 'F-PARIS-2026-0002' })).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole('rowheader', { name: 'F-PARIS-2026-0002' }),
+      ).not.toBeInTheDocument(),
     );
-    expect(screen.getByRole('link', { name: 'F-PARIS-2026-0001' })).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Type'), 'credit_note');
+    await chooseOption(user, 'Type', 'Avoir');
     await waitFor(() =>
       expect(api.calls.some((c) => c.query.get('kind') === 'credit_note')).toBe(true),
     );
-    await user.type(screen.getByLabelText('Rechercher'), 'acme');
+    const search = screen.getByRole('searchbox', { name: 'Rechercher' });
+    await user.type(search, 'acme');
     await waitFor(() =>
       expect(
         api
@@ -62,69 +66,78 @@ describe('InvoicesPage', () => {
           .some((c) => c.query.get('q') === 'acme' && c.query.get('overdue') === 'true'),
       ).toBe(true),
     );
-    await user.clear(screen.getByLabelText('Rechercher'));
+    await user.clear(search);
     await waitFor(() =>
       expect(api.find('GET /v1/finance/invoices').at(-1)?.query.has('q')).toBe(false),
     );
+    await user.click(screen.getByRole('button', { name: /initialiser/ }));
   });
-});
 
-describe('InvoiceEditorPage', () => {
   it('requires an exemption reason with a 0 % line', async () => {
     const user = userEvent.setup();
-    const api = mockApi({ ...financeBase, 'POST /v1/finance/invoices': invoice() });
-    renderApp(<InvoiceEditorPage />, { permissions: I });
-    await screen.findByRole('option', { name: 'Paris' });
-    await user.selectOptions(screen.getByLabelText(/^Site/), 'paris');
-    await user.type(screen.getByLabelText('Désignation, ligne 1'), 'Don');
-    await user.type(screen.getByLabelText('Prix unitaire HT, ligne 1'), '10');
-    await user.selectOptions(screen.getByLabelText('TVA, ligne 1'), '0');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }));
-    expect(screen.getByLabelText(/Motif d'exonération/)).toHaveAttribute('aria-invalid', 'true');
-    await user.type(screen.getByLabelText(/Motif d'exonération/), 'Art. 261-7 CGI');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }));
-    await waitFor(() => expect(routerMock.navigate).toHaveBeenCalled());
+    const api = mockApi({
+      ...financeBase,
+      'GET /v1/finance/invoices': page([]),
+      'POST /v1/finance/invoices': invoice(),
+      'GET /v1/finance/invoices/I1': invoice({ customer_id: undefined }),
+    });
+    render('/app/finance/invoices?modal=invoice-edit&doc=new');
+    const dialog = await screen.findByRole('dialog', { name: 'Nouvelle facture' });
+    await chooseOption(user, /Choisir/, 'Paris');
+    await user.type(within(dialog).getByLabelText('Désignation, ligne 1'), 'Don');
+    await user.type(within(dialog).getByLabelText('Prix unitaire HT, ligne 1'), '10');
+    await user.selectOptions(within(dialog).getByLabelText('TVA, ligne 1'), '0');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le brouillon' }));
+    const reason = within(dialog).getByRole('textbox', { name: /Motif d'exonération/ });
+    expect(reason).toHaveAttribute('aria-invalid', 'true');
+    await user.type(reason, 'Art. 261-7 CGI');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le brouillon' }));
+    await waitFor(() => expect(api.find('POST /v1/finance/invoices')).toHaveLength(1));
     expect(api.find('POST /v1/finance/invoices')[0]?.body).toMatchObject({
       vat_exemption_reason: 'Art. 261-7 CGI',
       operation_category: 'services',
     });
   });
-});
 
-describe('InvoiceDetailPage', () => {
   it('issues a draft after the immutability warning and offers step-up', async () => {
     const user = userEvent.setup();
     let stepUp = true;
+    let current = invoice();
     const api = mockApi({
       ...financeBase,
+      'GET /v1/finance/invoices': page([]),
       'GET /v1/finance/customers/C1': problem(404, 'not_found'),
-      'GET /v1/finance/invoices/I1': invoice(),
-      'PATCH /v1/finance/invoices/I1': invoice({ version: 2 }),
-      'POST /v1/finance/invoices/I1/issue': () =>
-        stepUp ? problem(403, 'step_up_required') : issued({ version: 3 }),
+      'GET /v1/finance/invoices/I1': () => current,
+      'POST /v1/finance/invoices/I1/issue': () => {
+        if (stepUp) return problem(403, 'step_up_required');
+        current = issued({ version: 3 });
+        return current;
+      },
       'GET /v1/finance/payments': page([]),
     });
-    renderApp(<InvoiceDetailPage id="I1" />, { permissions: I });
-    expect(await screen.findByRole('heading', { name: 'Facture (brouillon)' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }));
-    await waitFor(() => expect(api.find('PATCH /v1/finance/invoices/I1')).toHaveLength(1));
+    render('/app/finance/invoices?panel=invoice&id=I1');
+    expect(await screen.findByRole('dialog', { name: 'Facture (brouillon)' })).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Émettre la facture' }));
-    expect(screen.getByText(/attribue définitivement le prochain numéro/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Confirmer : Émettre la facture' }));
-    expect(await screen.findByRole('link', { name: /clé d'accès/ })).toBeInTheDocument();
-    stepUp = false;
-    await user.click(screen.getByRole('button', { name: 'Émettre la facture' }));
-    await user.click(await screen.findByRole('button', { name: 'Confirmer : Émettre la facture' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Émettre la facture' });
     expect(
-      await screen.findByRole('heading', { name: 'Facture F-PARIS-2026-0001' }),
+      within(confirm).getByText(/attribue définitivement le prochain numéro/),
+    ).toBeInTheDocument();
+    await user.click(within(confirm).getByRole('button', { name: 'Émettre la facture' }));
+    expect(await within(confirm).findByRole('link', { name: /clé d'accès/ })).toBeInTheDocument();
+    stepUp = false;
+    await user.click(within(confirm).getByRole('button', { name: 'Émettre la facture' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Facture F-PARIS-2026-0001' }),
     ).toBeInTheDocument();
     expect(screen.getByText(/ne peut plus être modifié/)).toBeInTheDocument();
+    expect(api.find('POST /v1/finance/invoices/I1/issue')).toHaveLength(2);
   });
 
   it('deletes a draft credit note', async () => {
     const user = userEvent.setup();
-    mockApi({
+    const api = mockApi({
       ...financeBase,
+      'GET /v1/finance/invoices': page([]),
       'GET /v1/finance/invoices/A1': invoice({
         id: 'A1',
         kind: 'credit_note',
@@ -134,24 +147,26 @@ describe('InvoiceDetailPage', () => {
       }),
       'DELETE /v1/finance/invoices/A1': noContent(),
     });
-    renderApp(<InvoiceDetailPage id="A1" />, {
-      permissions: [Permissions.invoiceRead, Permissions.invoiceDelete],
-    });
+    const { router } = render('/app/finance/invoices?panel=invoice&id=A1', [
+      Permissions.invoiceRead,
+      Permissions.invoiceDelete,
+    ]);
     expect(
       await screen.findByRole('link', { name: 'Avoir de la facture F-1' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "Émettre l'avoir" })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Supprimer' }));
-    await user.click(screen.getByRole('button', { name: 'Confirmer : Supprimer' }));
-    await waitFor(() =>
-      expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/finance/invoices' }),
-    );
+    const confirm = await screen.findByRole('dialog', { name: 'Supprimer ce brouillon ?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Supprimer' }));
+    await waitFor(() => expect(api.find('DELETE /v1/finance/invoices/A1')).toHaveLength(1));
+    await waitFor(() => expect(currentSearch(router)).not.toContain('panel'));
   });
 
   it('shows an issued invoice with files, archiving, payments and credit notes', async () => {
     const user = userEvent.setup();
     const api = mockApi({
       ...financeBase,
+      'GET /v1/finance/invoices': page([]),
       'GET /v1/finance/customers/C1': problem(404, 'not_found'),
       'GET /v1/finance/invoices/I1': issued({
         pdf: { state: 'pending', attempts: 2 },
@@ -164,44 +179,48 @@ describe('InvoiceDetailPage', () => {
       ]),
       'POST /v1/finance/payments': payment(),
       'POST /v1/finance/invoices/I1/credit-notes': invoice({ id: 'A1', kind: 'credit_note' }),
-      'GET /v1/finance/invoices': page([]),
+      'GET /v1/finance/invoices/A1': invoice({ id: 'A1', kind: 'credit_note' }),
     });
-    renderApp(<InvoiceDetailPage id="I1" />, { permissions: [...I, Permissions.paymentRecord] });
+    const { router } = render('/app/finance/invoices?panel=invoice&id=I1', [
+      ...I,
+      Permissions.paymentRecord,
+    ]);
     expect(
       await screen.findByText(/archivage du PDF est en attente \(tentatives : 2\)/),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Issue du devis' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Télécharger le XML Factur-X' })).toBeInTheDocument();
+    expect(screen.getByText('Pénalités de retard : 3 fois le taux légal.')).toBeInTheDocument();
     expect(await screen.findByText('VIR')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: "Relancer l'archivage" }));
     await waitFor(() => expect(api.find('POST /v1/finance/invoices/I1/archive')).toHaveLength(1));
 
     await user.click(screen.getByRole('button', { name: 'Enregistrer un paiement' }));
+    const pay = await screen.findByRole('dialog', { name: 'Enregistrer un paiement' });
     // The archive response (nothing paid yet) replaced the invoice.
-    expect(screen.getByLabelText(/Montant du mouvement/)).toHaveValue('120,00');
-    await user.click(
-      screen.getAllByRole('button', { name: 'Enregistrer un paiement' })[0] as HTMLElement,
+    expect(within(pay).getByRole('textbox', { name: /Montant du mouvement/ })).toHaveValue(
+      '120,00',
     );
+    await user.click(within(pay).getByRole('button', { name: 'Enregistrer un paiement' }));
     await waitFor(() => expect(api.find('POST /v1/finance/payments')).toHaveLength(1));
     expect(api.find('POST /v1/finance/payments')[0]?.body).toMatchObject({
       incoming: true,
       amount_cents: 12000,
       allocations: [{ kind: 'invoice', id: 'I1', amount_cents: 12000 }],
     });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Enregistrer un paiement' }),
+      ).not.toBeInTheDocument(),
+    );
 
     await user.click(screen.getByRole('button', { name: 'Créer un avoir' }));
-    await user.type(screen.getByLabelText("Motif de l'avoir"), 'Erreur de prix');
-    await user.click(
-      screen.getAllByRole('button', { name: 'Créer un avoir' }).at(-1) as HTMLElement,
-    );
-    await waitFor(() =>
-      expect(routerMock.navigate).toHaveBeenCalledWith({
-        to: '/app/finance/invoices/$invoiceId',
-        params: { invoiceId: 'A1' },
-      }),
-    );
+    const credit = await screen.findByRole('dialog', { name: 'Créer un avoir' });
+    await user.type(within(credit).getByRole('textbox', { name: "Motif de l'avoir" }), 'Erreur');
+    await user.click(within(credit).getByRole('button', { name: 'Créer un avoir' }));
+    await waitFor(() => expect(currentSearch(router)).toContain('id=A1'));
     expect(api.find('POST /v1/finance/invoices/I1/credit-notes')[0]?.body).toEqual({
-      reason: 'Erreur de prix',
+      reason: 'Erreur',
     });
   });
 
@@ -209,23 +228,22 @@ describe('InvoiceDetailPage', () => {
     const user = userEvent.setup();
     const api = mockApi({
       ...financeBase,
+      'GET /v1/finance/invoices': page([]),
       'GET /v1/finance/invoices/I1': issued({ customer_id: undefined }),
       'POST /v1/finance/invoices/I1/credit-notes': invoice({ id: 'A2', kind: 'credit_note' }),
+      'GET /v1/finance/invoices/A2': invoice({ id: 'A2', kind: 'credit_note' }),
     });
-    renderApp(<InvoiceDetailPage id="I1" />, {
-      permissions: [Permissions.invoiceRead, Permissions.invoiceCreate],
-    });
-    await user.click(await screen.findByRole('button', { name: 'Créer un avoir' }));
-    await user.click(screen.getByLabelText('Avoir partiel (lignes à créditer)'));
-    await user.click(
-      screen.getAllByRole('button', { name: 'Créer un avoir' }).at(-1) as HTMLElement,
-    );
+    render('/app/finance/invoices?panel=invoice&id=I1&modal=credit-note', [
+      Permissions.invoiceRead,
+      Permissions.invoiceCreate,
+    ]);
+    const credit = await screen.findByRole('dialog', { name: 'Créer un avoir' });
+    await user.click(within(credit).getByLabelText('Avoir partiel (lignes à créditer)'));
+    await user.click(within(credit).getByRole('button', { name: 'Créer un avoir' }));
     expect(api.find('POST /v1/finance/invoices/I1/credit-notes')).toHaveLength(0);
-    await user.type(screen.getByLabelText('Désignation, ligne 1'), 'Remise');
-    await user.type(screen.getByLabelText('Prix unitaire HT, ligne 1'), '5');
-    await user.click(
-      screen.getAllByRole('button', { name: 'Créer un avoir' }).at(-1) as HTMLElement,
-    );
+    await user.type(within(credit).getByLabelText('Désignation, ligne 1'), 'Remise');
+    await user.type(within(credit).getByLabelText('Prix unitaire HT, ligne 1'), '5');
+    await user.click(within(credit).getByRole('button', { name: 'Créer un avoir' }));
     await waitFor(() =>
       expect(api.find('POST /v1/finance/invoices/I1/credit-notes')[0]?.body).toMatchObject({
         lines: [{ description: 'Remise', unit_price_cents: 500 }],

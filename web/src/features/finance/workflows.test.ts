@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Connection } from '../../api/bank';
 import { line, purchase } from '../../test/financeFixtures';
-import { connectionInput } from './BankConnectionForm';
+import { connectionInput } from './BankConnectionModal';
 import { consentState } from './BankConnections';
 import { consumedPercent } from './BudgetBar';
-import { budgetInput } from './BudgetForm';
-import { expenseInput } from './ExpenseForm';
+import { budgetInput } from './BudgetFormModal';
+import { expenseInput } from './expenseForm';
 import { confidence } from './MatchList';
-import { purchaseTimeline } from './PurchaseDetailPage';
-import { purchaseInput, purchaseValues } from './PurchaseForm';
-import { receiptLines, remainingMilli } from './PurchaseReceiveForm';
+import { purchaseTimeline } from './PurchaseTimeline';
 import { paymentInput, paymentValues, withSingleAllocation } from './paymentForm';
-import { settingsErrors, validIban } from './SettingsPage';
+import { purchaseInput, purchaseValues, receiptLines, remainingMilli } from './purchaseForm';
+import { settingsErrors, validIban } from './SettingsFormModal';
 
 describe('payment, purchase, expense, budget, bank and settings helpers', () => {
   it('validates payments and their allocations', () => {

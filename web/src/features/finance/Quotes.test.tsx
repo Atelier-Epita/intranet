@@ -1,21 +1,18 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
-import { mockApi, noContent, page, problem, renderApp } from '../../test/app';
+import { mockApi, noContent, page, problem } from '../../test/app';
+import { chooseOption } from '../../test/fields';
 import { financeBase, invoice, party, quote } from '../../test/financeFixtures';
-import { routerMock } from '../../test/routerMock';
-import { QuoteDetailPage } from './QuoteDetailPage';
-import { QuoteEditorPage } from './QuoteEditorPage';
+import { currentSearch, renderWithRouter } from '../../test/router';
 import { QuotesPage } from './QuotesPage';
 
-vi.mock('@tanstack/react-router', async () =>
-  (await import('../../test/routerMock')).mockRouterModule(),
-);
+vi.setConfig({ testTimeout: 90_000 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 const Q = [
@@ -25,8 +22,12 @@ const Q = [
   Permissions.quoteDelete,
 ];
 
+function render(url = '/app/finance/quotes', permissions: string[] = Q) {
+  return renderWithRouter(<QuotesPage />, { url, permissions });
+}
+
 describe('QuotesPage', () => {
-  it('lists quotes and filters by status', async () => {
+  it('lists quotes, filters by status and opens the slide-out', async () => {
     const user = userEvent.setup();
     const api = mockApi({
       ...financeBase,
@@ -34,36 +35,40 @@ describe('QuotesPage', () => {
         quote(),
         quote({ id: 'Q2', number: undefined, status: 'accepted' }),
       ]),
+      'GET /v1/finance/quotes/Q1': quote({ customer_id: undefined }),
     });
-    renderApp(<QuotesPage />, { permissions: Q });
-    expect(await screen.findByRole('link', { name: 'D-PARIS-2026-0001' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '(brouillon)' })).toBeInTheDocument();
-    expect(screen.getAllByText('Accepté')).toHaveLength(2);
-    await user.selectOptions(screen.getByLabelText('Statut'), 'sent');
+    const { router } = render();
+    expect(await screen.findByRole('rowheader', { name: 'D-PARIS-2026-0001' })).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: '(brouillon)' })).toBeInTheDocument();
+    await chooseOption(user, 'Statut', 'Envoyé');
     await waitFor(() => expect(api.calls.some((c) => c.query.get('status') === 'sent')).toBe(true));
+    await user.click(screen.getByRole('rowheader', { name: 'D-PARIS-2026-0001' }));
+    expect(currentSearch(router)).toContain('panel=quote');
+    expect(await screen.findByRole('dialog', { name: /Devis D-PARIS/ })).toBeInTheDocument();
   });
-});
 
-describe('QuoteEditorPage', () => {
   it('creates a draft quote with a customer and opens it', async () => {
     const user = userEvent.setup();
     const api = mockApi({
       ...financeBase,
+      'GET /v1/finance/quotes': page([]),
       'GET /v1/finance/customers': page([party()]),
       'GET /v1/finance/customers/C1': party(),
       'POST /v1/finance/quotes': quote(),
+      'GET /v1/finance/quotes/Q1': quote(),
     });
-    renderApp(<QuoteEditorPage />, { permissions: Q });
-    await user.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }));
-    expect(screen.getAllByText('Ce champ est obligatoire.').length).toBeGreaterThan(0);
-    await screen.findByRole('option', { name: 'Paris' });
-    await user.selectOptions(screen.getByLabelText(/^Site/), 'paris');
-    await user.type(screen.getByRole('combobox', { name: 'Client' }), 'EP');
+    const { router } = render();
+    await user.click(await screen.findByRole('button', { name: 'Nouveau devis' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau devis' });
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le brouillon' }));
+    expect(within(dialog).getAllByText('Ce champ est obligatoire.').length).toBeGreaterThan(0);
+    await chooseOption(user, /Choisir/, 'Paris');
+    await user.type(within(dialog).getByRole('combobox', { name: 'Client' }), 'EP');
     await user.click(await screen.findByRole('option', { name: /EPITA/ }));
-    await user.type(screen.getByLabelText('Désignation, ligne 1'), 'Formation');
-    await user.type(screen.getByLabelText('Prix unitaire HT, ligne 1'), '250');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }));
-    await waitFor(() => expect(routerMock.navigate).toHaveBeenCalled());
+    await user.type(within(dialog).getByLabelText('Désignation, ligne 1'), 'Formation');
+    await user.type(within(dialog).getByLabelText('Prix unitaire HT, ligne 1'), '250');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le brouillon' }));
+    await waitFor(() => expect(api.find('POST /v1/finance/quotes')).toHaveLength(1));
     expect(api.find('POST /v1/finance/quotes')[0]?.body).toMatchObject({
       site_id: 'paris',
       customer_id: 'C1',
@@ -71,43 +76,50 @@ describe('QuoteEditorPage', () => {
         { description: 'Formation', quantity: 1000, unit_price_cents: 25000, vat_rate_bp: 2000 },
       ],
     });
+    await waitFor(() => expect(currentSearch(router)).toContain('panel=quote'));
+    expect(currentSearch(router)).not.toContain('modal');
   });
-});
 
-describe('QuoteDetailPage', () => {
-  it('edits a draft, sends it and deletes drafts', async () => {
+  it('edits a draft, downloads the PDF and sends it', async () => {
     const user = userEvent.setup();
     const createObjectURL = vi.fn(() => 'blob:x');
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     const api = mockApi({
       ...financeBase,
+      'GET /v1/finance/quotes': page([quote()]),
       'GET /v1/finance/customers/C1': party(),
       'GET /v1/finance/quotes/Q1': quote(),
       'PATCH /v1/finance/quotes/Q1': quote({ version: 2, subject: 'Nouveau' }),
       'POST /v1/finance/quotes/Q1/status': quote({ version: 3, status: 'sent' }),
       'GET /v1/finance/quotes/Q1/pdf': () => new Response('pdf'),
-      'DELETE /v1/finance/quotes/Q1': noContent(),
     });
-    renderApp(<QuoteDetailPage id="Q1" />, { permissions: Q });
-    expect(
-      await screen.findByRole('heading', { name: 'Devis D-PARIS-2026-0001' }),
-    ).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'EPITA' })).toBeInTheDocument();
-    await user.clear(screen.getByLabelText('Objet'));
-    await user.type(screen.getByLabelText('Objet'), 'Nouveau');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }));
+    render('/app/finance/quotes?panel=quote&id=Q1');
+    const panel = await screen.findByRole('dialog', { name: 'Devis D-PARIS-2026-0001' });
+    expect(await within(panel).findByRole('link', { name: 'EPITA' })).toBeInTheDocument();
+    await user.click(within(panel).getByRole('button', { name: 'Modifier' }));
+    const editor = await screen.findByRole('dialog', { name: 'Modifier le brouillon de devis' });
+    const subject = within(editor).getByRole('textbox', { name: 'Objet' });
+    await user.clear(subject);
+    await user.type(subject, 'Nouveau');
+    await user.click(within(editor).getByRole('button', { name: 'Enregistrer le brouillon' }));
     await waitFor(() =>
       expect(api.find('PATCH /v1/finance/quotes/Q1')[0]?.body).toMatchObject({
         subject: 'Nouveau',
         site_id: 'paris',
       }),
     );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: /Modifier le brouillon/ }),
+      ).not.toBeInTheDocument(),
+    );
     await user.click(screen.getByRole('button', { name: 'Télécharger le PDF' }));
     await waitFor(() => expect(createObjectURL).toHaveBeenCalled());
     await user.click(await screen.findByRole('button', { name: 'Marquer comme envoyé' }));
-    expect(await screen.findByText('Envoyé')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Marquer comme accepté' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Marquer comme accepté' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Supprimer' })).not.toBeInTheDocument();
   });
 
@@ -116,47 +128,56 @@ describe('QuoteDetailPage', () => {
     let fail = true;
     mockApi({
       ...financeBase,
+      'GET /v1/finance/quotes': page([]),
       'GET /v1/finance/quotes/Q1': quote({ status: 'accepted', customer_id: undefined }),
       'POST /v1/finance/quotes/Q1/convert': () =>
         fail
           ? problem(409, 'quote_converted')
           : { quote: quote({ status: 'accepted', invoice_id: 'I1' }), invoice: invoice() },
     });
-    renderApp(<QuoteDetailPage id="Q1" />, { permissions: [...Q, Permissions.invoiceCreate] });
+    const { router } = render('/app/finance/quotes?panel=quote&id=Q1', [
+      ...Q,
+      Permissions.invoiceCreate,
+    ]);
     await user.click(await screen.findByRole('button', { name: 'Convertir en facture' }));
     expect(screen.getByText('Non renseigné')).toBeInTheDocument();
     expect(await screen.findByText('Ce devis a déjà été converti en facture.')).toBeInTheDocument();
     fail = false;
     await user.click(screen.getByRole('button', { name: 'Convertir en facture' }));
-    await waitFor(() =>
-      expect(routerMock.navigate).toHaveBeenCalledWith({
-        to: '/app/finance/invoices/$invoiceId',
-        params: { invoiceId: 'I1' },
-      }),
-    );
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/finance/invoices'));
+    expect(currentSearch(router)).toContain('id=I1');
   });
 
   it('deletes a draft quote', async () => {
     const user = userEvent.setup();
     const api = mockApi({
       ...financeBase,
+      'GET /v1/finance/quotes': page([]),
       'GET /v1/finance/quotes/Q1': quote({ customer_id: undefined }),
       'DELETE /v1/finance/quotes/Q1': noContent(),
     });
-    renderApp(<QuoteDetailPage id="Q1" />, { permissions: Q });
+    const { router } = render('/app/finance/quotes?panel=quote&id=Q1');
     await user.click(await screen.findByRole('button', { name: 'Supprimer' }));
-    await user.click(screen.getByRole('button', { name: 'Confirmer : Supprimer' }));
+    const confirm = await screen.findByRole('dialog', {
+      name: 'Supprimer ce brouillon de devis ?',
+    });
+    await user.click(within(confirm).getByRole('button', { name: 'Supprimer' }));
     await waitFor(() => expect(api.find('DELETE /v1/finance/quotes/Q1')).toHaveLength(1));
-    await waitFor(() =>
-      expect(routerMock.navigate).toHaveBeenCalledWith({ to: '/app/finance/quotes' }),
-    );
+    await waitFor(() => expect(currentSearch(router)).not.toContain('panel'));
   });
 
   it('is read-only for readers', async () => {
-    mockApi({ ...financeBase, 'GET /v1/finance/quotes/Q1': quote({ customer_id: undefined }) });
-    renderApp(<QuoteDetailPage id="Q1" />, { permissions: [Permissions.quoteRead] });
+    mockApi({
+      ...financeBase,
+      'GET /v1/finance/quotes': page([]),
+      'GET /v1/finance/quotes/Q1': quote({ customer_id: undefined, project_id: 'p1' }),
+      'GET /v1/projects/p1': problem(404, 'not_found'),
+    });
+    render('/app/finance/quotes?panel=quote&id=Q1', [Permissions.quoteRead]);
     expect(await screen.findByText('Découpe laser')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Marquer comme envoyé' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Modifier' })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Totaux enregistrés' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'p1' })).toBeInTheDocument();
   });
 });

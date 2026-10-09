@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { listInvoices } from '../../api/finance';
 import { listExpenses, listPurchases } from '../../api/financeOps';
 import type { AllocationKind } from '../../api/financeOpsTypes';
+import { SelectField, TextInput } from '../../components/form/fields';
 import { formatMoney } from '../../lib/money';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
-import styles from './Finance.module.css';
 import { amountDue, financeKeys } from './queries';
 
 /** Documents fetched per search. */
@@ -31,18 +31,12 @@ export async function loadCandidates(
   const search = q || undefined;
   if (kind === 'invoice') {
     const page = await listInvoices(
-      {
-        site,
-        status: 'issued,partially_paid',
-        kind: 'invoice',
-        q: search,
-        limit: CANDIDATE_LIMIT,
-      },
+      { site, status: 'issued,partially_paid', kind: 'invoice', q: search, limit: CANDIDATE_LIMIT },
       signal,
     );
     return page.items.map((i) => ({
       id: i.id,
-      label: `${i.number ?? i.id} ${i.subject ?? ''}`,
+      label: `${i.number ?? i.id} ${i.subject ?? ''}`.trim(),
       due_cents: amountDue(i),
     }));
   }
@@ -53,7 +47,7 @@ export async function loadCandidates(
     );
     return page.items.map((p) => ({
       id: p.id,
-      label: `${p.title} ${p.supplier_invoice_ref ?? ''}`,
+      label: `${p.title} ${p.supplier_invoice_ref ?? ''}`.trim(),
       due_cents: (p.totals?.gross_cents ?? 0) - (p.paid_cents ?? 0),
     }));
   }
@@ -70,13 +64,12 @@ export interface DocumentChoiceProps {
   site: string;
   value: string;
   onChange: (id: string, candidate?: Candidate) => void;
-  id: string;
-  'aria-invalid'?: boolean;
-  'aria-describedby'?: string;
+  label: string;
+  error?: string;
 }
 
-/** Search (invoices, purchases) and select of the documents a payment can settle. */
-export function DocumentChoice({ kind, site, value, onChange, ...a11y }: DocumentChoiceProps) {
+/** Search (invoices, purchases) and choice of the document a payment settles. */
+export function DocumentChoice({ kind, site, value, onChange, label, error }: DocumentChoiceProps) {
   const { t, i18n } = useTranslation();
   const [text, setText] = useState('');
   const q = useDebouncedValue(text.trim(), 300);
@@ -88,38 +81,34 @@ export function DocumentChoice({ kind, site, value, onChange, ...a11y }: Documen
     placeholderData: keepPreviousData,
   });
   const items = query.data ?? [];
-  const known = items.some((c) => c.id === value);
+  const options = items.map((c) => ({
+    id: c.id,
+    label: `${c.label} (${formatMoney(c.due_cents, i18n.language)})`,
+  }));
+  if (value && !items.some((c) => c.id === value)) options.unshift({ id: value, label: value });
   return (
-    <div className={styles.stack}>
+    <div className="flex min-w-0 flex-col gap-2">
       {searchable && (
-        <input
-          type="search"
-          className="input"
-          aria-label={t('finance.payments.searchDocument')}
+        <TextInput
+          label={t('finance.payments.searchDocument')}
           placeholder={t('finance.payments.searchPlaceholder')}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={setText}
         />
       )}
-      <select
-        {...a11y}
-        className="input"
+      <SelectField
+        label={label}
+        options={options}
         value={value}
-        onChange={(e) =>
+        error={error}
+        placeholder={query.isPending && site ? t('common.loading') : undefined}
+        onChange={(id) =>
           onChange(
-            e.target.value,
-            items.find((c) => c.id === e.target.value),
+            id,
+            items.find((c) => c.id === id),
           )
         }
-      >
-        <option value="">{query.isPending && site ? t('common.loading') : '—'}</option>
-        {value && !known && <option value={value}>{value}</option>}
-        {items.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.label} ({formatMoney(c.due_cents, i18n.language)})
-          </option>
-        ))}
-      </select>
+      />
     </div>
   );
 }

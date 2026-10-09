@@ -1,14 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { guardAny } from '../../../../app/guard';
-import { QuoteDetailPage } from '../../../../features/finance/QuoteDetailPage';
-import { Permissions } from '../../../../lib/permissions';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** Legacy page: redirects to the slide-out of the list. */
 export const Route = createFileRoute('/app/finance/quotes/$quoteId')({
-  beforeLoad: guardAny([Permissions.quoteRead, Permissions.quoteCreate]),
-  component: RouteComponent,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/app/finance/quotes',
+      search: { panel: 'quote', id: params.quoteId },
+      replace: true,
+    });
+  },
 });
-
-function RouteComponent() {
-  const { quoteId } = Route.useParams();
-  return <QuoteDetailPage key={quoteId} id={quoteId} />;
-}

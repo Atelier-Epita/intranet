@@ -123,11 +123,7 @@ function ProjectTabs({ project, tab, onTab, onDeleted }: ProjectTabsProps) {
         {active === 'needs' && <NeedsTab project={project} />}
         {active === 'products' && <ProductsTab project={project} />}
         {active === 'costs' && <CostsTab project={project} />}
-        {active === 'treasury' && (
-          <div className="legacy-flow">
-            <ProjectTreasuryTab projectId={project.id} />
-          </div>
-        )}
+        {active === 'treasury' && <ProjectTreasuryTab projectId={project.id} />}
         {active === 'files' && <FilesTab project={project} />}
         {active === 'events' && <EventsTab project={project} />}
         {active === 'inventory' && <InventoryTab project={project} />}

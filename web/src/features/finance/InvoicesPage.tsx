@@ -1,134 +1,96 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { useId, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { Plus } from '@untitledui/icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listInvoices } from '../../api/finance';
 import { type DocumentFilters, INVOICE_STATUSES, type Invoice } from '../../api/financeTypes';
-import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
-import { Pagination } from '../../components/Pagination';
-import { formatDate } from '../../lib/dates';
+import { DataTable } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { SelectField, ToggleField } from '../../components/form/fields';
+import { PageHeader } from '../../components/PageHeader';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
-import { Money, StatusBadge } from './common';
+import { invoiceColumns } from './columns';
 import { DocFilters } from './DocFilters';
-import styles from './Finance.module.css';
-import { amountDue, financeKeys, isOverdue, PAGE_SIZE } from './queries';
+import { DocumentEditorModal } from './DocumentEditorModal';
+import { InvoicePanel } from './InvoicePanel';
+import { NEW, useEditorModal, useFinancePanel } from './overlays';
+import { financeKeys } from './queries';
+import { ALL } from './ui';
+import { usePagedList } from './usePagedList';
 
-/** Invoices and credit notes with status, site, customer, project, kind and overdue filters. */
+/** Invoices and credit notes with search, status, site, customer, project, kind, overdue. */
 export function InvoicesPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { can } = useSession();
-  const id = useId();
+  const panel = useFinancePanel('invoice');
+  const editor = useEditorModal('invoice-edit');
   const [filters, setFilters] = useState<DocumentFilters>({});
-  const pager = useCursorPagination(JSON.stringify(filters));
-  const query = useQuery({
-    queryKey: [...financeKeys.list('invoices'), filters, pager.cursor],
-    queryFn: ({ signal }) =>
-      listInvoices({ ...filters, cursor: pager.cursor, limit: PAGE_SIZE }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const { query, pagination } = usePagedList(financeKeys.list('invoices'), filters, listInvoices);
   return (
-    <section aria-labelledby="invoices-title">
-      <div className="page-header">
-        <h2 id="invoices-title">{t('finance.sections.invoices')}</h2>
-        {can(Permissions.invoiceCreate) && (
-          <Link to="/app/finance/invoices/new" className="button button-primary">
-            {t('finance.invoices.new')}
-          </Link>
-        )}
-      </div>
+    <section aria-labelledby="invoices-title" data-ui>
+      <PageHeader
+        titleId="invoices-title"
+        title={t('finance.sections.invoices')}
+        actions={
+          can(Permissions.invoiceCreate) && (
+            <Button iconLeading={Plus} size="md" onPress={() => editor.open({ doc: NEW })}>
+              {t('finance.invoices.new')}
+            </Button>
+          )
+        }
+      />
       <DocFilters
         kind="invoice"
         statuses={INVOICE_STATUSES}
         value={filters}
         onChange={setFilters}
-      />
-      <div className="toolbar">
-        <div className="field">
-          <label htmlFor={`${id}-kind`}>{t('finance.invoices.kind')}</label>
-          <select
-            id={`${id}-kind`}
-            className="input"
-            value={filters.kind ?? ''}
-            onChange={(e) =>
-              setFilters({ ...filters, kind: (e.target.value || undefined) as Invoice['kind'] })
-            }
-          >
-            <option value="">{t('finance.all')}</option>
-            <option value="invoice">{t('finance.invoices.kinds.invoice')}</option>
-            <option value="credit_note">{t('finance.invoices.kinds.credit_note')}</option>
-          </select>
-        </div>
-        <label className="choice">
-          <input
-            type="checkbox"
+        count={query.data?.items.length}
+      >
+        <SelectField
+          label={t('finance.invoices.kind')}
+          value={filters.kind ?? ALL}
+          onChange={(k) =>
+            setFilters({ ...filters, kind: k === ALL ? undefined : (k as Invoice['kind']) })
+          }
+          options={[
+            { id: ALL, label: t('finance.all') },
+            { id: 'invoice', label: t('finance.invoices.kinds.invoice') },
+            { id: 'credit_note', label: t('finance.invoices.kinds.credit_note') },
+          ]}
+        />
+        <div className="flex h-10 items-center sm:mb-0">
+          <ToggleField
+            label={t('finance.invoices.overdue')}
             checked={Boolean(filters.overdue)}
-            onChange={(e) => setFilters({ ...filters, overdue: e.target.checked || undefined })}
+            onChange={(on) => setFilters({ ...filters, overdue: on || undefined })}
           />
-          {t('finance.invoices.overdue')}
-        </label>
-      </div>
-      <QueryState query={query} lines={6}>
-        {(page) => (
-          <>
-            <InvoiceTable invoices={page.items} />
-            <Pagination {...pager.props(page.next_cursor)} />
-          </>
-        )}
-      </QueryState>
+        </div>
+      </DocFilters>
+      <DataTable
+        label={t('finance.sections.invoices')}
+        columns={invoiceColumns(t, i18n.language)}
+        rows={query.data?.items}
+        getRowId={(inv) => inv.id}
+        isLoading={query.isPending}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        empty={<EmptyState compact title={t('finance.invoices.empty')} />}
+        onRowAction={(inv) => panel.open({ id: inv.id })}
+        pagination={pagination}
+      />
+      <InvoicePanel />
+      {editor.isOpen && editor.id && (
+        <DocumentEditorModal
+          key={editor.id}
+          kind="invoice"
+          id={editor.id === NEW ? undefined : editor.id}
+          onClose={editor.close}
+          onCreated={(doc) =>
+            panel.open({ id: doc.id, modal: undefined, doc: undefined }, { replace: true })
+          }
+        />
+      )}
     </section>
-  );
-}
-
-/** Table of invoices (also used by the project treasury tab). */
-export function InvoiceTable({ invoices }: { invoices: readonly Invoice[] }) {
-  const { t, i18n } = useTranslation();
-  if (invoices.length === 0) return <p className="muted">{t('finance.invoices.empty')}</p>;
-  return (
-    <div className="table-wrap">
-      <table className="table">
-        <thead>
-          <tr>
-            <th scope="col">{t('finance.fields.number')}</th>
-            <th scope="col">{t('finance.fields.subject')}</th>
-            <th scope="col">{t('finance.invoices.dueDate')}</th>
-            <th scope="col">{t('finance.fields.status')}</th>
-            <th scope="col">{t('finance.fields.total')}</th>
-            <th scope="col">{t('finance.invoices.due')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {invoices.map((inv) => (
-            <tr key={inv.id}>
-              <td>
-                <Link to="/app/finance/invoices/$invoiceId" params={{ invoiceId: inv.id }}>
-                  {inv.number || t('finance.invoices.draftNumber')}
-                </Link>
-                {inv.kind === 'credit_note' && (
-                  <span className="badge"> {t('finance.invoices.kinds.credit_note')}</span>
-                )}
-              </td>
-              <td>{inv.subject || '—'}</td>
-              <td>
-                {inv.due_date ? formatDate(inv.due_date, i18n.language) : '—'}
-                {isOverdue(inv) && (
-                  <span className="badge badge-danger"> {t('finance.invoices.overdueBadge')}</span>
-                )}
-              </td>
-              <td>
-                <StatusBadge kind="invoice" status={inv.status} />
-              </td>
-              <td className={styles.amount}>
-                <Money cents={inv.totals?.gross_cents} />
-              </td>
-              <td className={styles.amount}>
-                {inv.status === 'draft' ? '—' : <Money cents={amountDue(inv)} />}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }
