@@ -7,7 +7,7 @@ import type { PublicEvent } from '../api/types';
 import { CalendarSubscribe } from '../components/CalendarSubscribe';
 import { EventList } from '../components/EventList';
 import { Pagination } from '../components/Pagination';
-import styles from '../layouts/Public.module.css';
+import { PUBLIC_H1, PUBLIC_WRAP } from '../layouts/publicStyles';
 import { type CursorState, hasPreviousPage, nextPage, previousPage } from '../lib/cursorTrail';
 import { addDays, formatDay } from '../lib/dates';
 
@@ -32,9 +32,9 @@ export function EventsPage(props: EventsPageProps) {
   const last = days[days.length - 1] ?? from;
 
   return (
-    <div className={`container ${styles.page}`}>
-      <h1>{t('events.title')}</h1>
-      <p className="text-md text-tertiary">{t('events.lead')}</p>
+    <div className={`${PUBLIC_WRAP} py-12`} data-ui>
+      <h1 className={PUBLIC_H1}>{t('events.title')}</h1>
+      <p className="mt-2 text-md text-tertiary">{t('events.lead')}</p>
       <div
         className="my-5 flex flex-wrap items-center justify-between gap-3 border-secondary border-y py-3"
         data-ui
@@ -85,7 +85,9 @@ export function EventsPage(props: EventsPageProps) {
         onNext={() => nextCursor && onCursor(nextPage(cursor, nextCursor))}
       />
       <section className="mt-10 border-secondary border-t pt-4" aria-labelledby="subscribe-title">
-        <h2 id="subscribe-title">{t('events.subscribeTitle')}</h2>
+        <h2 id="subscribe-title" className="mb-2 font-semibold text-lg text-primary">
+          {t('events.subscribeTitle')}
+        </h2>
         <p className="mb-3 text-sm text-tertiary">{t('events.subscribeLead')}</p>
         <CalendarSubscribe url={publicCalendarUrl()} />
       </section>

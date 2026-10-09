@@ -1,6 +1,7 @@
 import { createFileRoute, getRouteApi } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import styles from '../../layouts/Public.module.css';
+import { DetailList } from '../../components/DetailList';
+import { PROSE, PUBLIC_H1, PUBLIC_WRAP } from '../../layouts/publicStyles';
 import { pageHead } from '../../lib/head';
 
 const publicRoute = getRouteApi('/_public');
@@ -14,46 +15,52 @@ function LegalNotice() {
   const { t } = useTranslation();
   const { settings: s } = publicRoute.useLoaderData();
   return (
-    <div className={`container ${styles.page} ${styles.prose}`}>
-      <h1>{t('legal.title')}</h1>
-      {!s ? (
-        <p className="alert">{t('common.unavailable')}</p>
-      ) : (
-        <>
-          <h2>{t('legal.publisherTitle')}</h2>
-          <p>
-            <strong>{s.legal_name}</strong> ({s.association_name})
+    <div className={`${PUBLIC_WRAP} py-12`} data-ui>
+      <div className={PROSE}>
+        <h1 className={`${PUBLIC_H1} mb-8`}>{t('legal.title')}</h1>
+        {!s ? (
+          <p
+            role="alert"
+            className="rounded-xl bg-warning-primary p-4 text-sm ring-1 ring-warning_subtle"
+          >
+            {t('common.unavailable')}
           </p>
-          <dl>
-            <dt>{t('legal.address')}</dt>
-            <dd>{s.address}</dd>
-            <dt>{t('legal.rna')}</dt>
-            <dd>{s.rna}</dd>
-            <dt>{t('legal.siret')}</dt>
-            <dd>{s.siret}</dd>
-            <dt>{t('legal.email')}</dt>
-            <dd>
-              <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>
-            </dd>
-            <dt>{t('legal.director')}</dt>
-            <dd>{s.publication_director}</dd>
-          </dl>
-          <h2>{t('legal.hostTitle')}</h2>
-          <p>
-            <strong>{s.host_name}</strong>
-          </p>
-          <dl>
-            <dt>{t('legal.address')}</dt>
-            <dd>{s.host_address}</dd>
-            <dt>{t('legal.phone')}</dt>
-            <dd>
-              <a href={`tel:${s.host_phone.replace(/\s/g, '')}`}>{s.host_phone}</a>
-            </dd>
-          </dl>
-        </>
-      )}
-      <h2>{t('legal.ipTitle')}</h2>
-      <p>{t('legal.ipBody')}</p>
+        ) : (
+          <>
+            <h2>{t('legal.publisherTitle')}</h2>
+            <p>
+              <strong className="text-primary">{s.legal_name}</strong> ({s.association_name})
+            </p>
+            <DetailList
+              items={[
+                { label: t('legal.address'), value: s.address, wide: true },
+                { label: t('legal.rna'), value: s.rna },
+                { label: t('legal.siret'), value: s.siret },
+                {
+                  label: t('legal.email'),
+                  value: <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>,
+                },
+                { label: t('legal.director'), value: s.publication_director },
+              ]}
+            />
+            <h2>{t('legal.hostTitle')}</h2>
+            <p>
+              <strong className="text-primary">{s.host_name}</strong>
+            </p>
+            <DetailList
+              items={[
+                { label: t('legal.address'), value: s.host_address, wide: true },
+                {
+                  label: t('legal.phone'),
+                  value: <a href={`tel:${s.host_phone.replace(/\s/g, '')}`}>{s.host_phone}</a>,
+                },
+              ]}
+            />
+          </>
+        )}
+        <h2>{t('legal.ipTitle')}</h2>
+        <p>{t('legal.ipBody')}</p>
+      </div>
     </div>
   );
 }

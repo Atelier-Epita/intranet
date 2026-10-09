@@ -28,7 +28,7 @@ function PublicLayout() {
   return (
     <div className="flex min-h-dvh flex-col bg-primary">
       <PublicHeader />
-      <main id="main" tabIndex={-1} className="legacy-flow flex-1 outline-hidden">
+      <main id="main" tabIndex={-1} className="flex-1 outline-hidden">
         <Outlet />
       </main>
       <PublicFooter settings={settings} />
