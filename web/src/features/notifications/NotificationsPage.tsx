@@ -1,14 +1,20 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { Button } from '@ui/base/buttons/button';
+import { Bell01, CheckDone01 } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listNotifications } from '../../api/notifications';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
+import { Card } from '../../components/Card';
+import { EmptyState } from '../../components/EmptyState';
+import { FilterBar } from '../../components/FilterBar';
+import { ToggleField } from '../../components/form/fields';
+import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
 import { useCursorPagination } from '../../lib/useCursorPagination';
 import { NotificationItem } from './NotificationItem';
-import styles from './Notifications.module.css';
 import { notificationKeys } from './queries';
 import { useReadActions, useUnreadCount } from './useNotifications';
 
@@ -28,56 +34,80 @@ export function NotificationsPage() {
   const error = markRead.error ?? markAllRead.error;
 
   return (
-    <section aria-labelledby="notifications-title">
-      <div className="page-header">
-        <h1 id="notifications-title">{t('notifications.page.title')}</h1>
-        <button
-          type="button"
-          className="button"
-          disabled={!count.data || markAllRead.isPending}
-          onClick={() => markAllRead.mutate()}
-        >
-          {t('notifications.markAllRead')}
-        </button>
-      </div>
-      <p className="muted">
-        {t('notifications.page.lead')}{' '}
-        <Link to={'/app/profile' as '/'} hash="notifications">
-          {t('notifications.page.settings')}
-        </Link>
-      </p>
-      <div className="toolbar">
-        <label className="choice">
-          <input
-            type="checkbox"
-            checked={unreadOnly}
-            onChange={(e) => setUnreadOnly(e.target.checked)}
-          />{' '}
-          {t('notifications.onlyUnread')}
-        </label>
-        {count.data ? (
-          <span className="muted">{t('notifications.unread', { count: count.data })}</span>
-        ) : null}
-      </div>
-      {error ? <ProblemAlert error={error} /> : null}
-      <QueryState query={query} lines={6}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <p className="muted">{t('notifications.empty')}</p>
-          ) : (
-            <ul className={styles.list}>
-              {page.items.map((n) => (
-                <NotificationItem
-                  key={n.id}
-                  notification={n}
-                  onRead={(id) => markRead.mutate(id)}
-                />
-              ))}
-            </ul>
-          )
+    <section aria-labelledby="notifications-title" data-ui>
+      <PageHeader
+        titleId="notifications-title"
+        title={t('notifications.page.title')}
+        description={
+          <>
+            {t('notifications.page.lead')}{' '}
+            <Link
+              to="/app/profile"
+              search={{ tab: 'notifications' }}
+              className="font-semibold text-brand-secondary hover:underline"
+            >
+              {t('notifications.page.settings')}
+            </Link>
+          </>
         }
-      </QueryState>
-      {query.data && <Pagination {...pager.props(query.data.next_cursor)} />}
+        actions={
+          <Button
+            color="secondary"
+            iconLeading={CheckDone01}
+            isDisabled={!count.data}
+            isLoading={markAllRead.isPending}
+            onPress={() => markAllRead.mutate()}
+          >
+            {t('notifications.markAllRead')}
+          </Button>
+        }
+      />
+      <FilterBar
+        end={
+          count.data ? (
+            <span className="text-sm text-tertiary">
+              {t('notifications.unread', { count: count.data })}
+            </span>
+          ) : undefined
+        }
+      >
+        <ToggleField
+          className="sm:!w-auto"
+          label={t('notifications.onlyUnread')}
+          checked={unreadOnly}
+          onChange={setUnreadOnly}
+        />
+      </FilterBar>
+      {error ? (
+        <div className="mb-4">
+          <ProblemAlert error={error} />
+        </div>
+      ) : null}
+      <Card bodyClassName="p-0 sm:p-0" aria-label={t('notifications.page.title')}>
+        <QueryState query={query} lines={6}>
+          {(page) =>
+            page.items.length === 0 ? (
+              <EmptyState icon={Bell01} title={t('notifications.empty')} />
+            ) : (
+              <ul>
+                {page.items.map((n) => (
+                  <NotificationItem
+                    key={n.id}
+                    notification={n}
+                    onRead={(id) => markRead.mutate(id)}
+                  />
+                ))}
+              </ul>
+            )
+          }
+        </QueryState>
+        {query.data && (
+          <Pagination
+            {...pager.props(query.data.next_cursor)}
+            className="border-secondary border-t px-4"
+          />
+        )}
+      </Card>
     </section>
   );
 }
