@@ -63,7 +63,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
                     />
                     <AriaButton
                       slot="close"
-                      className="absolute top-3 right-3 inline-flex size-10 cursor-pointer items-center justify-center rounded-lg text-neutral-300 hover:bg-white/10"
+                      className="absolute top-4 right-3 inline-flex size-10 cursor-pointer items-center justify-center rounded-lg text-secondary hover:bg-secondary"
                     >
                       <XClose className="size-5" aria-hidden="true" />
                       <span className="sr-only">{t('ui.shell.closeMenu')}</span>
@@ -91,7 +91,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
                     className="hidden shrink-0 text-primary sm:block lg:hidden"
                     aria-label={t('app.modules.dashboard')}
                   >
-                    <Logo className="h-7 w-auto" title={t('common.logoAlt')} />
+                    <Logo className="block h-auto w-24" title={t('common.logoAlt')} />
                   </Link>
                   <div className="min-w-0 flex-1">
                     <SearchBar />

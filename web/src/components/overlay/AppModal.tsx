@@ -23,7 +23,7 @@ export interface AppModalProps {
   size?: ModalSize;
   /** Action buttons, right-aligned (stacked full-width on phones). */
   footer?: ReactNode | ((close: () => void) => ReactNode);
-  /** Clicking the backdrop closes the modal (default true; false for forms with unsaved data). */
+  /** Clicking the backdrop closes the modal (default true). */
   isDismissable?: boolean;
   bodyClassName?: string;
   children: ReactNode | ((close: () => void) => ReactNode);

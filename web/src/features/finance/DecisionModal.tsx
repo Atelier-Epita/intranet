@@ -32,7 +32,6 @@ export function DecisionModal({ title, decide, onClose }: DecisionModalProps) {
       onOpenChange={(o) => !o && !move.isPending && onClose()}
       title={title}
       size="md"
-      isDismissable={false}
       footer={
         <>
           <Button

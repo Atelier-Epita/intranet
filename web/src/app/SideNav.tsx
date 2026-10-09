@@ -21,11 +21,12 @@ export function SideNav({ can, id, onNavigate }: SideNavProps) {
     <div className="atelier-sidebar flex h-full flex-col bg-neutral-950 text-neutral-200" data-ui>
       <Link
         to="/app"
-        className="flex h-topbar shrink-0 items-center px-5 text-white outline-offset-[-2px]"
+        activeOptions={{ exact: true }}
+        className="atelier-sidebar-brand flex h-topbar shrink-0 items-center justify-center px-12 py-1.5 outline-offset-[-2px]"
         aria-label={t('app.modules.dashboard')}
         onClick={onNavigate}
       >
-        <Logo className="h-9 w-auto" title={t('common.logoAlt')} />
+        <Logo className="block h-auto max-h-full w-32 max-w-full" title={t('common.logoAlt')} />
       </Link>
       <nav id={id} aria-label={t('app.navLabel')} className="flex-1 overflow-y-auto py-3">
         <ul className="flex flex-col">

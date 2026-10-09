@@ -129,7 +129,7 @@ type Login struct {
 	Source    string    `bson:"source" json:"source"`
 }
 
-// Organization holds the association legal settings (public).
+// Organization holds the association legal settings.
 type Organization struct {
 	AssociationName     string `bson:"association_name" json:"association_name" binding:"max=200"`
 	LegalName           string `bson:"legal_name" json:"legal_name" binding:"max=200"`

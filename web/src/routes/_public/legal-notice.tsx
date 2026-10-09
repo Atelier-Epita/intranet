@@ -1,6 +1,7 @@
 import { createFileRoute, getRouteApi } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { DetailList } from '../../components/DetailList';
+import { PublicContactEmail } from '../../components/PublicContactEmail';
 import { PROSE, PUBLIC_H1, PUBLIC_WRAP } from '../../layouts/publicStyles';
 import { pageHead } from '../../lib/head';
 
@@ -38,7 +39,7 @@ function LegalNotice() {
                 { label: t('legal.siret'), value: s.siret },
                 {
                   label: t('legal.email'),
-                  value: <a href={`mailto:${s.contact_email}`}>{s.contact_email}</a>,
+                  value: s.contact_email_image ? <PublicContactEmail settings={s} /> : '—',
                 },
                 { label: t('legal.director'), value: s.publication_director },
               ]}

@@ -175,7 +175,6 @@ export function ApiKeysTab({ project }: { project: Project }) {
         onOpenChange={(open) => !open && setSecret(null)}
         title={t('apiKeys.secret')}
         description={secret?.name}
-        isDismissable={false}
         footer={(close) => (
           <Button size="md" onPress={close}>
             {t('apiKeys.secretDone')}

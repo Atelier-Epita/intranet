@@ -86,7 +86,6 @@ function ExpenseForm({
       onOpenChange={(o) => !o && onClose()}
       title={expense ? expense.title : t('finance.expenses.new')}
       size="lg"
-      isDismissable={false}
       footer={(close) => (
         <>
           <Button color="secondary" size="md" onPress={close} isDisabled={save.isPending}>

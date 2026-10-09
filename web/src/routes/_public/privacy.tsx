@@ -1,5 +1,6 @@
 import { createFileRoute, getRouteApi } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { PublicContactEmail } from '../../components/PublicContactEmail';
 import { PROSE, PUBLIC_H1, PUBLIC_WRAP } from '../../layouts/publicStyles';
 import { pageHead } from '../../lib/head';
 
@@ -26,9 +27,9 @@ function Privacy() {
         <p>{t('privacy.intranetBody')}</p>
         <h2>{t('privacy.rightsTitle')}</h2>
         <p>{t('privacy.rightsBody')}</p>
-        {settings?.contact_email && (
+        {settings?.contact_email_image && (
           <p>
-            <a href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a>
+            <PublicContactEmail settings={settings} />
           </p>
         )}
       </div>

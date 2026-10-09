@@ -59,7 +59,6 @@ export function ImportModal() {
       }}
       title={t('inventory.import.title')}
       size="lg"
-      isDismissable={false}
       footer={(close) => (
         <>
           <Button color="secondary" size="md" onPress={close}>

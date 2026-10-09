@@ -35,8 +35,8 @@ function isFieldProblem(error: unknown): boolean {
 
 /**
  * Create / edit form in a modal (or slide-out): `<form noValidate>` wrapping the fields, a
- * sticky footer with cancel + submit, pending state and non-field API errors. Backdrop clicks
- * do not close it (no data loss); Escape and the close button do.
+ * sticky footer with cancel + submit, pending state and non-field API errors. Backdrop clicks,
+ * Escape and the close button dismiss the form.
  */
 export function FormModal({
   isOpen,
@@ -90,7 +90,7 @@ export function FormModal({
     </form>
   );
 
-  const common = { isOpen, onOpenChange, title, description, footer, isDismissable: false };
+  const common = { isOpen, onOpenChange, title, description, footer };
   return variant === 'slideout' ? (
     <AppSlideout {...common} size={size === 'xl' ? 'lg' : size}>
       {body}

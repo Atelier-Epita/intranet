@@ -43,6 +43,7 @@ var (
 // Register mounts the routes.
 func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/v1/public/settings", h.publicSettings)
+	r.GET(contactImagePath, h.contactImage)
 	g := r.Group("/v1/authz", principal.RequireAuth())
 	g.GET("/permissions", h.permissions)
 	g.GET("/me/permissions", h.myPermissions)

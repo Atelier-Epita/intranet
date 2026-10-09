@@ -105,7 +105,6 @@ function CreateFlow({ overlay }: { overlay: RouteOverlay }) {
       onOpenChange={overlay.onOpenChange}
       title={t('borrowing.create.title')}
       size="lg"
-      isDismissable={false}
       footer={
         draft.step === 'borrower' ? undefined : (
           <>

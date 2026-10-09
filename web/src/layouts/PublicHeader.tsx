@@ -17,7 +17,7 @@ export function PublicHeader() {
           className="inline-flex shrink-0 text-brand-500 outline-brand-500 focus-visible:outline-2"
           aria-label={t('nav.home')}
         >
-          <Logo className="h-9 w-auto" title={t('common.logoAlt')} />
+          <Logo className="block h-auto w-28 max-w-full" title={t('common.logoAlt')} />
         </Link>
         <div className="ml-auto flex items-center gap-2 sm:order-last">
           <LanguageSwitcher />

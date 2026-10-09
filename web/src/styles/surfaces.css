@@ -16,26 +16,25 @@
   }
 
   .atelier-topbar {
-    background: color-mix(in srgb, var(--color-bg-primary) 94%, transparent);
-    backdrop-filter: blur(12px);
+    background: var(--color-bg-primary);
     box-shadow: 0 2px 16px color-mix(in srgb, var(--color-neutral-950) 5%, transparent);
   }
 
   .atelier-sidebar {
-    background-image:
-      radial-gradient(ellipse at 0 0, var(--color-hero-glow), transparent 23rem),
-      linear-gradient(165deg, var(--color-neutral-950) 55%, var(--color-sidebar-end));
+    background: var(--color-neutral-950);
   }
 
-  .atelier-sidebar a[aria-current="page"] {
-    background: linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--color-brand-500) 20%, transparent),
-      transparent
-    );
+  .atelier-sidebar-brand {
+    background: var(--color-bg-primary);
+    color: var(--color-text-primary);
+    border-bottom: 1px solid var(--color-border-secondary);
   }
 
-  .atelier-sidebar a[aria-current="page"] svg {
+  .atelier-sidebar nav a[aria-current="page"] {
+    background: color-mix(in srgb, var(--color-brand-500) 14%, transparent);
+  }
+
+  .atelier-sidebar nav a[aria-current="page"] svg {
     color: var(--color-brand-500);
   }
 
@@ -45,7 +44,7 @@
     border: 1px solid var(--color-border-secondary);
     border-top: 3px solid var(--color-brand-500);
     border-radius: 0.75rem;
-    background: linear-gradient(110deg, var(--color-bg-primary) 35%, var(--color-blue-wash));
+    background: var(--color-bg-primary);
     box-shadow: var(--shadow-xs);
   }
 
@@ -62,7 +61,7 @@
 
   .atelier-card > header {
     padding-bottom: 1rem;
-    background: linear-gradient(115deg, var(--card-wash), transparent 90%);
+    background: color-mix(in srgb, var(--card-wash) 45%, var(--color-bg-primary));
     border-radius: 0.6rem 0.6rem 0 0;
     border-bottom: 1px solid var(--color-border-secondary);
   }
@@ -79,40 +78,30 @@
 
   .atelier-stat {
     border-left: 3px solid var(--color-blue-ink);
-    background: linear-gradient(110deg, var(--color-blue-wash), var(--color-bg-primary) 75%);
+    background: color-mix(in srgb, var(--color-blue-wash) 35%, var(--color-bg-primary));
   }
 
   .atelier-stat[data-tone="success"] {
     border-color: var(--color-teal-ink);
-    background: linear-gradient(110deg, var(--color-teal-wash), var(--color-bg-primary) 75%);
+    background: color-mix(in srgb, var(--color-teal-wash) 35%, var(--color-bg-primary));
   }
 
   .atelier-stat[data-tone="warning"],
   .atelier-stat[data-tone="brand"] {
     border-color: var(--color-brand-500);
-    background: linear-gradient(110deg, var(--color-warm-wash), var(--color-bg-primary) 75%);
+    background: color-mix(in srgb, var(--color-warm-wash) 35%, var(--color-bg-primary));
   }
 
   .atelier-stat[data-tone="error"] {
     border-color: var(--color-text-error-primary);
-    background: linear-gradient(110deg, var(--color-bg-error-primary), var(--color-bg-primary) 75%);
+    background: color-mix(in srgb, var(--color-bg-error-primary) 35%, var(--color-bg-primary));
   }
 
   .atelier-hero {
+    background-color: var(--color-neutral-950);
     background-image:
-      radial-gradient(ellipse at 80% 35%, var(--color-hero-glow), transparent 60%),
-      linear-gradient(120deg, var(--color-neutral-950), var(--color-sidebar-end));
-  }
-
-  .atelier-hero::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0.1;
-    background-image: radial-gradient(var(--color-white) 1px, transparent 1px);
-    background-size: 24px 24px;
-    mask-image: linear-gradient(90deg, transparent 25%, var(--color-black));
+      linear-gradient(180deg, var(--color-neutral-950), transparent 50%),
+      radial-gradient(ellipse at 80% 65%, var(--color-hero-glow), transparent 75%);
   }
 
   .atelier-pole {

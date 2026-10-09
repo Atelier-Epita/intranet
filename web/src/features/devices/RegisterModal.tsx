@@ -154,7 +154,6 @@ export function Credentials({ creds, onClose, onOpen }: CredentialsProps) {
   return (
     <AppModal
       isOpen
-      isDismissable={false}
       onOpenChange={(open) => !open && onClose()}
       title={t('devices.setup.modalTitle')}
       size="lg"

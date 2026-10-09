@@ -82,7 +82,6 @@ export function ImportWizard({ onClose }: { onClose: () => void }) {
       title={t('members.import.title')}
       description={t('members.import.lead')}
       size="lg"
-      isDismissable={false}
       footer={footer}
     >
       <ol aria-label={t('members.import.steps')} className="mb-5 flex flex-wrap gap-2 text-sm">

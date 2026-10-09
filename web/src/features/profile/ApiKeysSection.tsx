@@ -108,7 +108,6 @@ export function ApiKeysSection() {
         onOpenChange={(open) => !open && setSecret(null)}
         title={t('apiKeys.secret')}
         description={secret?.name}
-        isDismissable={false}
         footer={(close) => <Button onPress={close}>{t('apiKeys.secretDone')}</Button>}
       >
         {secret && <SecretReveal label={t('apiKeys.secret')} value={secret.key} />}

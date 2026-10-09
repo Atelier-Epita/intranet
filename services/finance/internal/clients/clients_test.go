@@ -15,22 +15,32 @@ import (
 const seed = "ZGV2LW9ubHktZWQyNTUxOS1zZWVkLTMyLWJ5dGVzISE="
 
 func TestOrganization(t *testing.T) {
+	signer, err := principal.NewSigner(seed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifier, _ := principal.NewVerifier(signer.PublicKey())
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v1/public/settings" {
+		if r.URL.Path != "/v1/authz/settings/organization" {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-		_, _ = io.WriteString(w, `{"legal_name":"Atelier","siret":"12345678900012","sites":[]}`)
+		p, err := verifier.Verify(r.Header.Get(principal.Header))
+		if err != nil || p.Kind != principal.KindService || p.ID != ServiceID {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = io.WriteString(w, `{"legal_name":"Atelier","siret":"12345678900012","contact_email":"contact@example.org"}`)
 	}))
 	defer srv.Close()
-	org, err := (&Authz{BaseURL: srv.URL, HTTP: NewHTTP(0)}).Organization(context.Background())
-	if err != nil || org.LegalName != "Atelier" || org.SIRET != "12345678900012" {
+	org, err := (&Authz{BaseURL: srv.URL, HTTP: NewHTTP(0), Signer: signer}).Organization(context.Background())
+	if err != nil || org.LegalName != "Atelier" || org.SIRET != "12345678900012" || org.ContactEmail != "contact@example.org" {
 		t.Fatalf("%+v %v", org, err)
 	}
-	if _, err := (&Authz{BaseURL: srv.URL + "/x", HTTP: NewHTTP(0)}).Organization(context.Background()); problem.From(err).Status != http.StatusBadGateway {
+	if _, err := (&Authz{BaseURL: srv.URL + "/x", HTTP: NewHTTP(0), Signer: signer}).Organization(context.Background()); problem.From(err).Status != http.StatusBadGateway {
 		t.Fatalf("404: %v", err)
 	}
-	if _, err := (&Authz{BaseURL: "http://127.0.0.1:1", HTTP: NewHTTP(0)}).Organization(context.Background()); problem.From(err).Status != http.StatusServiceUnavailable {
+	if _, err := (&Authz{BaseURL: "http://127.0.0.1:1", HTTP: NewHTTP(0), Signer: signer}).Organization(context.Background()); problem.From(err).Status != http.StatusServiceUnavailable {
 		t.Fatalf("down: %v", err)
 	}
 }

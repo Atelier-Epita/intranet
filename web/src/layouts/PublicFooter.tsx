@@ -37,11 +37,11 @@ export function PublicFooter({ settings }: { settings: PublicSettings | null }) 
                 {t('footer.privacy')}
               </Link>
             </li>
-            {settings?.contact_email && (
+            {settings?.contact_email_image && (
               <li>
-                <a href={`mailto:${settings.contact_email}`} className={footerLink}>
+                <Link to="/" hash="contact" className={footerLink}>
                   {t('footer.contact')}
-                </a>
+                </Link>
               </li>
             )}
           </ul>

@@ -61,7 +61,7 @@ and the PDF is untagged (PDF/A-3B, not 3A/3U).
 
 `POST /v1/finance/invoices/{id}/issue` (`finance.invoice.issue`, sensitive) checks the draft (customer, lines,
 positive total, exemption reason), builds the seller identity (legal name, SIRET, address and contact from the authz
-public organisation settings; VAT number, IBAN/BIC from the finance settings — 409 `seller_incomplete` when one is
+authenticated organisation settings (service identity); VAT number, IBAN/BIC from the finance settings — 409 `seller_incomplete` when one is
 missing) and the buyer snapshot (sealed for individuals), then runs **one MongoDB transaction**:
 
 1. re-reads the draft (version check), and for a credit note settles the credited invoice (409
@@ -269,7 +269,7 @@ and only lines with an inventory item; `quantity` in item units, `unit_cost_cent
 | `KAFKA_BROKERS` | `localhost:19092` | Outbox relay and consumer |
 | `PRINCIPAL_PUBLIC_KEY` | required | Verifies `X-Atl-Principal` |
 | `PRINCIPAL_SIGNING_KEY` | required | Service identity (files uploads) |
-| `AUTHZ_URL` | `http://localhost:8081` | authz checks and public organisation settings |
+| `AUTHZ_URL` | `http://localhost:8081` | authz checks and authenticated organisation settings |
 | `FILES_URL` | `http://localhost:8084` | invoice PDF archiving |
 | `CRYPTO_KEK_SOURCE`, `CRYPTO_KEK` | `env`, required | KEK of the per-party keys |
 | `FINANCE_SEARCH_KEY` | derived from `CRYPTO_KEK` | 32 bytes base64, blind index key (required with Barbican) |

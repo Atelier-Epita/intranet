@@ -2,6 +2,7 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { ArrowRight, Mail01, MarkerPin01 } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import type { PublicEvent } from '../api/types';
+import { PublicContactEmail } from '../components/PublicContactEmail';
 import { PublicCalendar } from '../features/events/calendar/PublicCalendar';
 import { CTA_PRIMARY, PUBLIC_H2, PUBLIC_WRAP } from '../layouts/publicStyles';
 
@@ -123,16 +124,11 @@ export function HomePage({ today, days, events, error, nextCursor }: HomePagePro
         <div className="mt-6 grid gap-6 md:grid-cols-2">
           <div className="flex flex-col gap-4 rounded-2xl bg-teal-wash p-6 ring-1 ring-teal-ink/15">
             <p className="text-md text-secondary">{t('home.contactBody')}</p>
-            {settings?.contact_email && (
+            {settings?.contact_email_image && (
               <p className="flex flex-wrap items-center gap-2 text-md">
                 <Mail01 className="size-5 text-fg-quaternary" aria-hidden="true" />
                 <span className="font-semibold text-primary">{t('home.contactEmail')}</span>
-                <a
-                  href={`mailto:${settings.contact_email}`}
-                  className="break-all font-semibold text-brand-secondary underline underline-offset-4"
-                >
-                  {settings.contact_email}
-                </a>
+                <PublicContactEmail settings={settings} />
               </p>
             )}
           </div>

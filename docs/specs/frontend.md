@@ -23,6 +23,7 @@
 - Fully responsive, no overlapping elements at any width from 360 px phones to wide screens.
 - Module list pages are the only full pages; details, create / edit forms and confirmations open in **modals or
   slide-out panels** whose state lives in the URL (search params) so they can be linked and closed with Back.
+- Clicking the backdrop dismisses modals and slide-outs, including forms; Escape and close buttons also dismiss them.
 - A **Tableau de bord** (`/app`) aggregates what matters for the user across modules (permission-aware widgets).
 
 ## General rules
@@ -49,6 +50,7 @@ Admin accounts are used as normal user accounts, like GitLab admin mode.
 
 - Light theme by default, dark theme option.
 - Warm canvas and blue, teal and violet accents distinguish sections and event types; yellow remains the main brand accent.
+- Keep the main canvas gradient; use solid or lightly tinted component surfaces and a continuous header/logo surface.
 - Compatible with extensions like Dark Reader (no hard-coded colors in images, use `color-scheme`, tokens only).
 
 ## Image management
@@ -84,3 +86,5 @@ Expect low to medium traffic; preloading pages or images is acceptable, but neve
 ## Lower bar
 
 The lower bar contains standard legal information (mentions légales, privacy policy, contact) built from settings.
+Public contact addresses are rendered as server-generated SVG outlines, with spoken FR/EN alternatives.
+Do not include plain addresses in public page data, image metadata or `mailto:` links.

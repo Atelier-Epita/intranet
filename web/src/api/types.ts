@@ -38,6 +38,9 @@ export interface PublicSettings {
   host_address: string;
   host_phone: string;
   contact_email: string;
+  /** Public contact is an image; the legacy contact_email field is empty. */
+  contact_email_image?: string;
+  contact_email_alt?: { fr: string; en: string };
   sites: Site[];
 }
 

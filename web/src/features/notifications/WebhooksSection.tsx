@@ -202,7 +202,6 @@ export function WebhooksSection({ scope }: { scope: WebhookScope }) {
         onOpenChange={(open) => !open && setSecret(null)}
         title={t('notifications.webhooks.secret')}
         description={secret && t('notifications.webhooks.secretFor', { name: secret.name })}
-        isDismissable={false}
         footer={(close) => (
           <Button onPress={close}>{t('notifications.webhooks.secretDone')}</Button>
         )}

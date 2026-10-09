@@ -115,12 +115,7 @@ export function PersonsPage() {
         ]}
       />
       <PersonSlideout />
-      <RouteModal
-        name={BorrowingOverlays.personCreate}
-        title={t('borrowing.person.new')}
-        size="lg"
-        isDismissable={false}
-      >
+      <RouteModal name={BorrowingOverlays.personCreate} title={t('borrowing.person.new')} size="lg">
         {({ close }) => (
           <ExternalPersonForm
             onCreated={(p) => {

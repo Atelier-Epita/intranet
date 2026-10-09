@@ -5,6 +5,7 @@ go 1.27.1
 require (
 	buf.build/gen/go/permifyco/permify/protocolbuffers/go v1.36.11-20260417170026-08b37474f24f.1
 	github.com/Permify/permify-go v0.6.0
+	golang.org/x/image v0.46.0
 )
 
 require (

@@ -57,7 +57,6 @@ export function MemberCreateModal({ onClose, onOpenMember }: MemberCreateModalPr
       <AppModal
         isOpen
         onOpenChange={(open) => !open && onOpenMember(id)}
-        isDismissable={false}
         title={t('members.initialPassword')}
         description={t('members.created', { email: created.member.workspace_email })}
         footer={<Button onPress={() => onOpenMember(id)}>{t('members.passwordDone')}</Button>}

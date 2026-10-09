@@ -64,7 +64,7 @@
 }
 
 .event-calendar .sx__calendar-header {
-  background: linear-gradient(110deg, var(--color-warm-wash), var(--color-blue-wash));
+  background: color-mix(in srgb, var(--color-blue-wash) 30%, var(--color-bg-primary));
   border-bottom: 1px solid var(--color-border-secondary);
 }
 
