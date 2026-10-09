@@ -22,7 +22,10 @@
     "customised": "personnalisé",
     "reset": "Valeurs par défaut",
     "save": "Enregistrer les préférences",
-    "saved": "Préférences enregistrées."
+    "saved": "Préférences enregistrées.",
+    "edit": "Modifier les préférences",
+    "none": "Aucun canal",
+    "resetConfirm": "Revenir aux canaux par défaut pour tous les types personnalisés ?"
   },
   "channels": {
     "in_app": "Intranet",

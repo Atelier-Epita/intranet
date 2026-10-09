@@ -1,14 +1,12 @@
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mockApi, page, problem, renderApp } from '../../test/app';
+import { Permissions } from '../../lib/permissions';
+import { mockApi, page, problem } from '../../test/app';
 import { member } from '../../test/fixtures';
-import { renderWithRouter } from '../../test/router';
-import { LoginHistory } from './LoginHistory';
-import { ProfilePage } from './ProfilePage';
+import { currentSearch, renderWithRouter } from '../../test/router';
+import { ProfilePage, parseProfileSearch } from './ProfilePage';
 
-
-configure({ asyncUtilTimeout: 3000 });
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -29,35 +27,59 @@ const base = {
   'GET /v1/authz/settings/sites': page([]),
   'GET /v1/notifications/preferences': { types: [] },
   'GET /v1/notifications/webhooks': page([]),
+  'GET /v1/events/me/calendar-token': () => problem(404, 'not_found'),
 };
 
 describe('ProfilePage', () => {
-  it('shows the profile with private fields behind a spoiler', async () => {
+  it('parses its search', () => {
+    expect(parseProfileSearch({ tab: 'security', modal: 'x' })).toEqual({
+      tab: 'security',
+      modal: 'x',
+    });
+    expect(parseProfileSearch({ tab: 'nope' })).toEqual({ tab: undefined, modal: undefined });
+  });
+
+  it('shows the profile with private fields behind a spoiler and switches tabs', async () => {
     const user = userEvent.setup();
     mockApi(base);
-    renderWithRouter(<ProfilePage />);
+    const { router } = renderWithRouter(<ProfilePage />, {
+      url: '/app/profile',
+      permissions: [Permissions.eventsRead],
+    });
     expect(await screen.findByText('grace.hopper@atelier.example')).toBeInTheDocument();
-    expect(await screen.findByText('Aucune connexion enregistrée.')).toBeInTheDocument();
     expect(screen.getByText('elle')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Mon agenda personnel' })).toBeVisible();
     expect(screen.queryByText('grace@example.org')).toBeNull();
     await user.click(screen.getByRole('button', { name: /Afficher/ }));
     expect(screen.getByText('grace@example.org')).toBeInTheDocument();
-    expect(screen.getByText('Aucune connexion enregistrée.')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Sécurité' }));
+    expect(await screen.findByText('Aucune connexion enregistrée.')).toBeInTheDocument();
     expect(screen.getByText("Aucune clé d'API.")).toBeInTheDocument();
+    expect(currentSearch(router)).toBe('?tab=security');
   });
 
-  it('edits the own profile and sends only changed fields', async () => {
+  it('opens the notifications tab from the legacy anchor', async () => {
+    mockApi(base);
+    renderWithRouter(<ProfilePage />, { url: '/app/profile#notifications' });
+    expect(await screen.findByRole('tab', { name: 'Notifications' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(await screen.findByText('Aucun webhook.')).toBeInTheDocument();
+  });
+
+  it('edits the own profile in a modal and sends only changed fields', async () => {
     const user = userEvent.setup();
     const api = mockApi({ ...base, 'PATCH /v1/members/kc-1': member({ id: 'kc-1' }) });
-    renderWithRouter(<ProfilePage />);
+    renderWithRouter(<ProfilePage />, { url: '/app/profile' });
     await user.click(await screen.findByRole('button', { name: 'Modifier' }));
-    const pronouns = await screen.findByRole('textbox', { name: 'Pronoms' });
+    const dialog = await screen.findByRole('dialog', { name: 'Modifier le profil' });
+    const pronouns = within(dialog).getByRole('textbox', { name: 'Pronoms' });
     await user.clear(pronouns);
     await user.type(pronouns, 'iel');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(api.find('PATCH /v1/members/kc-1')).toHaveLength(1));
     expect(api.find('PATCH /v1/members/kc-1')[0]?.body).toEqual({ pronouns: 'iel' });
-    expect(await screen.findByRole('button', { name: 'Modifier' })).toBeInTheDocument();
   });
 
   it('downloads the GDPR export and reports failures', async () => {
@@ -73,7 +95,7 @@ describe('ProfilePage', () => {
       'GET /v1/members/me/export': () =>
         fail ? problem(500, 'internal') : new Response('{}', { status: 200 }),
     });
-    renderWithRouter(<ProfilePage />);
+    renderWithRouter(<ProfilePage />, { url: '/app/profile' });
     const button = await screen.findByRole('button', { name: 'Télécharger mes données' });
     await user.click(button);
     await waitFor(() => expect(click).toHaveBeenCalled());
@@ -84,7 +106,7 @@ describe('ProfilePage', () => {
 
   it('shows an error with retry when the profile fails to load', async () => {
     mockApi({ ...base, 'GET /v1/members/me': problem(500, 'internal') });
-    renderWithRouter(<ProfilePage />);
+    renderWithRouter(<ProfilePage />, { url: '/app/profile' });
     expect(await screen.findByRole('button', { name: /Réessayer/ })).toBeInTheDocument();
   });
 });
@@ -93,6 +115,7 @@ describe('LoginHistory', () => {
   it('lists logins with outcome badges and paginates', async () => {
     const user = userEvent.setup();
     const api = mockApi({
+      ...base,
       'GET /v1/authz/me/logins': (call: { query: URLSearchParams }) =>
         call.query.get('cursor')
           ? page([{ id: 'l3', user_id: 'kc-1', time: '2026-01-01T08:00:00Z', outcome: 'success' }])
@@ -111,14 +134,15 @@ describe('LoginHistory', () => {
               'next',
             ),
     });
-    renderApp(<LoginHistory />);
-    const table = await screen.findByRole('table');
-    expect(within(table).getByText('192.0.2.1')).toBeInTheDocument();
+    renderWithRouter(<ProfilePage />, { url: '/app/profile?tab=security' });
+    const table = await screen.findByRole('grid', { name: 'Historique de connexion' });
+    expect(await within(table).findByText('192.0.2.1')).toBeInTheDocument();
     expect(within(table).getByText('Firefox')).toBeInTheDocument();
     expect(within(table).getByText('Réussie')).toBeInTheDocument();
     expect(within(table).getByText('Échouée')).toBeInTheDocument();
     expect(api.find('GET /v1/authz/me/logins')[0]?.query.get('limit')).toBe('20');
-    await user.click(screen.getByRole('button', { name: /Page suivante/ }));
+    const pagers = screen.getAllByRole('button', { name: /Page suivante/ });
+    await user.click(pagers.at(-1) as HTMLElement);
     await waitFor(() =>
       expect(api.find('GET /v1/authz/me/logins').at(-1)?.query.get('cursor')).toBe('next'),
     );

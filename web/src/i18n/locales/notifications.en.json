@@ -22,7 +22,10 @@
     "customised": "customised",
     "reset": "Defaults",
     "save": "Save preferences",
-    "saved": "Preferences saved."
+    "saved": "Preferences saved.",
+    "edit": "Edit preferences",
+    "none": "No channel",
+    "resetConfirm": "Go back to the default channels for every customised type?"
   },
   "channels": {
     "in_app": "Intranet",

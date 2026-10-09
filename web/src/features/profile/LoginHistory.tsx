@@ -1,8 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { listMyLogins } from '../../api/authz';
-import { QueryState } from '../../app/QueryState';
-import { Pagination } from '../../components/Pagination';
+import type { Login } from '../../api/authzTypes';
+import { type Column, DataTable } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { StatusBadge } from '../../components/StatusBadge';
 import { formatDateTime } from '../../lib/dates';
 import { useCursorPagination } from '../../lib/useCursorPagination';
 import { authzKeys } from '../authz/queries';
@@ -16,48 +18,41 @@ export function LoginHistory() {
     queryFn: ({ signal }) => listMyLogins({ cursor: pager.cursor, limit: 20 }, signal),
     placeholderData: keepPreviousData,
   });
+  const columns: Column<Login>[] = [
+    {
+      id: 'time',
+      header: t('profile.logins.time'),
+      isRowHeader: true,
+      cell: (l) => formatDateTime(l.time, i18n.language),
+    },
+    {
+      id: 'outcome',
+      header: t('profile.logins.outcome'),
+      cell: (l) => (
+        <StatusBadge tone={l.outcome === 'success' ? 'success' : 'error'}>
+          {t(`profile.logins.outcomes.${l.outcome}`)}
+        </StatusBadge>
+      ),
+    },
+    { id: 'ip', header: t('profile.logins.ip'), hideBelow: 'sm', cell: (l) => l.ip || '—' },
+    {
+      id: 'device',
+      header: t('profile.logins.device'),
+      hideBelow: 'md',
+      cell: (l) => <span className="line-clamp-2 max-w-96 break-all">{l.user_agent || '—'}</span>,
+    },
+  ];
   return (
-    <section className="section" aria-labelledby="logins-title">
-      <h2 id="logins-title">{t('profile.logins.title')}</h2>
-      <QueryState query={query}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <p className="muted">{t('profile.logins.empty')}</p>
-          ) : (
-            <>
-              <div className="table-wrap">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('profile.logins.time')}</th>
-                      <th scope="col">{t('profile.logins.outcome')}</th>
-                      <th scope="col">{t('profile.logins.ip')}</th>
-                      <th scope="col">{t('profile.logins.device')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {page.items.map((l) => (
-                      <tr key={l.id}>
-                        <td>{formatDateTime(l.time, i18n.language)}</td>
-                        <td>
-                          <span
-                            className={l.outcome === 'success' ? 'badge' : 'badge badge-danger'}
-                          >
-                            {t(`profile.logins.outcomes.${l.outcome}`)}
-                          </span>
-                        </td>
-                        <td>{l.ip || '—'}</td>
-                        <td>{l.user_agent || '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <Pagination {...pager.props(page.next_cursor)} />
-            </>
-          )
-        }
-      </QueryState>
-    </section>
+    <DataTable
+      label={t('profile.logins.title')}
+      columns={columns}
+      rows={query.data?.items}
+      getRowId={(l) => l.id}
+      isLoading={query.isPending}
+      error={query.error}
+      onRetry={() => query.refetch()}
+      empty={<EmptyState compact title={t('profile.logins.empty')} />}
+      pagination={pager.props(query.data?.next_cursor)}
+    />
   );
 }

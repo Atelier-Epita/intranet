@@ -1,18 +1,16 @@
-import { configure, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ApiCall } from '../../test/app';
-import { mockApi, page, renderApp } from '../../test/app';
+import { type ApiCall, mockApi, page, problem } from '../../test/app';
 import { preferences } from '../../test/notificationFixtures';
+import { renderWithRouter } from '../../test/router';
 import { NotificationSettings } from './NotificationSettings';
 
-configure({ asyncUtilTimeout: 3000 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('NotificationSettings', () => {
-  it('saves and resets the preference matrix', async () => {
+  it('summarises, edits in a modal and resets the preference matrix', async () => {
     const user = userEvent.setup();
-    window.location.hash = '#notifications';
     const api = mockApi({
       'GET /v1/notifications/preferences': preferences,
       'PUT /v1/notifications/preferences': (call: ApiCall) => ({
@@ -25,14 +23,17 @@ describe('NotificationSettings', () => {
       }),
       'GET /v1/notifications/webhooks': page([]),
     });
-    const { container } = renderApp(<NotificationSettings />);
-    expect(container.querySelector('#notifications')).not.toBeNull();
-    const email = await screen.findByRole('checkbox', { name: 'Emprunt en retard — E-mail' });
-    expect(email).toBeChecked();
+    renderWithRouter(<NotificationSettings />);
+    expect(await screen.findByText('Emprunt en retard')).toBeInTheDocument();
+    expect(document.getElementById('notifications')).not.toBeNull();
     expect(screen.getByText(/sur inscription/)).toBeInTheDocument();
-    await user.click(email);
-    await user.click(screen.getByRole('checkbox', { name: 'Stock bas — Discord' }));
-    await user.click(screen.getByRole('button', { name: 'Enregistrer les préférences' }));
+    await user.click(screen.getByRole('button', { name: 'Modifier les préférences' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Modifier les préférences' });
+    const overdue = within(dialog).getByRole('group', { name: 'Emprunt en retard' });
+    await user.click(within(overdue).getByRole('checkbox', { name: 'E-mail' }));
+    const stock = within(dialog).getByRole('group', { name: 'Stock bas' });
+    await user.click(within(stock).getByRole('checkbox', { name: 'Discord' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer les préférences' }));
     await waitFor(() => expect(api.find('PUT /v1/notifications/preferences')).toHaveLength(1));
     expect(api.find('PUT /v1/notifications/preferences')[0]?.body).toEqual({
       types: {
@@ -41,12 +42,30 @@ describe('NotificationSettings', () => {
         'inventory.stock_low': ['in_app', 'discord'],
       },
     });
-    expect(await screen.findByText('Préférences enregistrées.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.click(screen.getByRole('button', { name: 'Valeurs par défaut' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Valeurs par défaut' })).getByRole(
+        'button',
+        { name: 'Valeurs par défaut' },
+      ),
+    );
     await waitFor(() => expect(api.find('PUT /v1/notifications/preferences')).toHaveLength(2));
     expect(api.find('PUT /v1/notifications/preferences')[1]?.body).toEqual({
       types: { 'events.public_event_created': null },
     });
-    window.location.hash = '';
+  });
+
+  it('reports save errors in the modal', async () => {
+    const user = userEvent.setup();
+    mockApi({
+      'GET /v1/notifications/preferences': preferences,
+      'PUT /v1/notifications/preferences': problem(503, 'unavailable'),
+      'GET /v1/notifications/webhooks': page([]),
+    });
+    renderWithRouter(<NotificationSettings />, { url: '/?modal=notification-prefs' });
+    const dialog = await screen.findByRole('dialog', { name: 'Modifier les préférences' });
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer les préférences' }));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
   });
 });

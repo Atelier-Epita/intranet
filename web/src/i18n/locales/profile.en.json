@@ -16,5 +16,12 @@
       "success": "Succeeded",
       "failure": "Failed"
     }
+  },
+  "identity": "Identity",
+  "tabs": {
+    "label": "Profile sections",
+    "profile": "Profile",
+    "security": "Security",
+    "notifications": "Notifications"
   }
 }
