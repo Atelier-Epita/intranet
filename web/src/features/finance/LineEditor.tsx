@@ -1,7 +1,11 @@
-import type { ReactNode } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { ButtonUtility } from '@ui/base/buttons/button-utility';
+import { cx } from '@ui/utils/cx';
+import { Plus, Trash01 } from '@untitledui/icons';
+import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useErrorMessage } from '../../components/form/errors';
 import { formatMoney, formatRate, VAT_RATES } from '../../lib/money';
-import styles from './Finance.module.css';
 import { emptyRow, type LineRow, previewTotals, rowNet } from './lineRows';
 import { TotalsView } from './TotalsView';
 
@@ -10,111 +14,148 @@ export interface LineEditorProps {
   onChange: (rows: LineRow[]) => void;
   /** Field errors keyed like the server (`lines[0].quantity`). */
   errors?: Record<string, string>;
-  /** Extra cell content of a row (e.g. inventory item picker). */
-  extra?: (row: LineRow, update: (patch: Partial<LineRow>) => void) => ReactNode;
-  extraLabel?: string;
+  /** Extra content of a line (e.g. inventory item picker). */
+  extra?: (row: LineRow, update: (patch: Partial<LineRow>) => void, index: number) => ReactNode;
 }
 
-/** Editable document lines with a live totals preview. */
-export function LineEditor({ rows, onChange, errors = {}, extra, extraLabel }: LineEditorProps) {
+const CONTROL =
+  'h-10 w-full min-w-0 rounded-lg bg-primary px-3 text-md text-primary shadow-xs outline-hidden ring-1 ring-primary ring-inset focus:ring-2 focus:ring-brand aria-invalid:ring-error_subtle sm:text-sm';
+
+interface CellProps {
+  label: string;
+  /** Accessible name including the line number. */
+  name: string;
+  error?: string;
+  className?: string;
+  children: (a11y: Record<string, unknown>) => ReactNode;
+}
+
+function Cell({ label, name, error, className, children }: CellProps) {
+  const id = useId();
+  const message = useErrorMessage()(error);
+  return (
+    <div className={cx('flex min-w-0 flex-col gap-1', className)}>
+      <label htmlFor={id} className="font-medium text-secondary text-xs">
+        {label}
+      </label>
+      {children({
+        id,
+        className: CONTROL,
+        'aria-label': name,
+        'aria-invalid': error ? true : undefined,
+        'aria-describedby': error ? `${id}-err` : undefined,
+      })}
+      {message && (
+        <span id={`${id}-err`} className="text-error-primary text-xs">
+          {message}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Editable document lines (one card per line, responsive) with a live totals preview. */
+export function LineEditor({ rows, onChange, errors = {}, extra }: LineEditorProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const update = (key: string, patch: Partial<LineRow>) =>
     onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  const errorOf = (i: number, field: string) => errors[`lines[${i}].${field}`];
-  const cell = (i: number, field: string, label: string, input: (a11y: object) => ReactNode) => {
-    const err = errorOf(i, field);
-    const id = `line-${i}-${field}`;
-    return (
-      <td>
-        <label htmlFor={id} className="visually-hidden">
-          {t('finance.lines.cellLabel', { field: label, n: i + 1 })}
-        </label>
-        {input({
-          id,
-          'aria-invalid': err ? true : undefined,
-          'aria-describedby': err ? `${id}-err` : undefined,
-        })}
-        {err && (
-          <span id={`${id}-err`} className="field-error">
-            {t(`validation.${err}` as 'validation.invalid', {
-              defaultValue: t('validation.invalid'),
-            })}
-          </span>
-        )}
-      </td>
-    );
-  };
+  const label = (field: string) => t(`finance.lines.${field}` as 'finance.lines.unit');
+  const name = (field: string, n: number) =>
+    t('finance.lines.cellLabel', { field: label(field), n });
 
   return (
-    <fieldset>
-      <legend>{t('finance.lines.title')}</legend>
-      {errors.lines && <p className="field-error">{t('finance.lines.countError')}</p>}
-      <div className="table-wrap">
-        <table className={`table ${styles.lines}`}>
-          <thead>
-            <tr>
-              <th scope="col">{t('finance.lines.description')}</th>
-              {extra && <th scope="col">{extraLabel}</th>}
-              <th scope="col">{t('finance.lines.quantity')}</th>
-              <th scope="col">{t('finance.lines.unit')}</th>
-              <th scope="col">{t('finance.lines.unitPrice')}</th>
-              <th scope="col">{t('finance.lines.vat')}</th>
-              <th scope="col">{t('finance.lines.discount')}</th>
-              <th scope="col">{t('finance.lines.net')}</th>
-              <th scope="col">
-                <span className="visually-hidden">{t('common.actions')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => {
-              const net = rowNet(row);
-              const set = (patch: Partial<LineRow>) => update(row.key, patch);
-              return (
-                <tr key={row.key}>
-                  {cell(i, 'description', t('finance.lines.description'), (a) => (
+    <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" data-ui>
+      <legend className="mb-2 font-semibold text-md text-primary">
+        {t('finance.lines.title')}
+      </legend>
+      {errors.lines && (
+        <p className="text-error-primary text-sm" role="alert">
+          {t('finance.lines.countError')}
+        </p>
+      )}
+      <ol className="flex flex-col gap-3">
+        {rows.map((row, i) => {
+          const net = rowNet(row);
+          const set = (patch: Partial<LineRow>) => update(row.key, patch);
+          const err = (field: string) => errors[`lines[${i}].${field}`];
+          return (
+            <li
+              key={row.key}
+              className="flex flex-col gap-3 rounded-xl bg-secondary p-3 ring-1 ring-secondary"
+            >
+              <div className="flex items-start gap-2">
+                <Cell
+                  label={label('description')}
+                  name={name('description', i + 1)}
+                  error={err('description')}
+                  className="flex-1"
+                >
+                  {(a) => (
                     <textarea
                       {...a}
-                      className={`input ${styles.description}`}
-                      rows={1}
+                      className={cx(a.className as string, 'h-auto min-h-10 py-2')}
+                      rows={2}
                       maxLength={1000}
                       value={row.description}
                       onChange={(e) => set({ description: e.target.value })}
                     />
-                  ))}
-                  {extra && <td>{extra(row, set)}</td>}
-                  {cell(i, 'quantity', t('finance.lines.quantity'), (a) => (
+                  )}
+                </Cell>
+                <ButtonUtility
+                  className="mt-6"
+                  color="tertiary"
+                  size="xs"
+                  icon={Trash01}
+                  tooltip={t('finance.lines.remove', { n: i + 1 })}
+                  aria-label={t('finance.lines.remove', { n: i + 1 })}
+                  onPress={() => onChange(rows.filter((r) => r.key !== row.key))}
+                />
+              </div>
+              {extra?.(row, set, i)}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                <Cell
+                  label={label('quantity')}
+                  name={name('quantity', i + 1)}
+                  error={err('quantity')}
+                >
+                  {(a) => (
                     <input
                       {...a}
-                      className="input"
                       inputMode="decimal"
                       value={row.quantity}
                       onChange={(e) => set({ quantity: e.target.value })}
                     />
-                  ))}
-                  {cell(i, 'unit', t('finance.lines.unit'), (a) => (
+                  )}
+                </Cell>
+                <Cell label={label('unit')} name={name('unit', i + 1)} error={err('unit')}>
+                  {(a) => (
                     <input
                       {...a}
-                      className="input"
                       maxLength={16}
                       value={row.unit}
                       onChange={(e) => set({ unit: e.target.value })}
                     />
-                  ))}
-                  {cell(i, 'unit_price_cents', t('finance.lines.unitPrice'), (a) => (
+                  )}
+                </Cell>
+                <Cell
+                  label={label('unitPrice')}
+                  name={name('unitPrice', i + 1)}
+                  error={err('unit_price_cents')}
+                >
+                  {(a) => (
                     <input
                       {...a}
-                      className="input"
                       inputMode="decimal"
                       value={row.unitPrice}
                       onChange={(e) => set({ unitPrice: e.target.value })}
                     />
-                  ))}
-                  {cell(i, 'vat_rate_bp', t('finance.lines.vat'), (a) => (
+                  )}
+                </Cell>
+                <Cell label={label('vat')} name={name('vat', i + 1)} error={err('vat_rate_bp')}>
+                  {(a) => (
                     <select
                       {...a}
-                      className="input"
                       value={row.vatRate}
                       onChange={(e) => set({ vatRate: Number(e.target.value) })}
                     >
@@ -124,39 +165,44 @@ export function LineEditor({ rows, onChange, errors = {}, extra, extraLabel }: L
                         </option>
                       ))}
                     </select>
-                  ))}
-                  {cell(i, 'discount_bp', t('finance.lines.discount'), (a) => (
+                  )}
+                </Cell>
+                <Cell
+                  label={label('discount')}
+                  name={name('discount', i + 1)}
+                  error={err('discount_bp')}
+                >
+                  {(a) => (
                     <input
                       {...a}
-                      className="input"
                       inputMode="decimal"
                       placeholder="0"
                       value={row.discount}
                       onChange={(e) => set({ discount: e.target.value })}
                     />
-                  ))}
-                  <td className={styles.amount}>
+                  )}
+                </Cell>
+                <div className="flex flex-col gap-1">
+                  <span className="font-medium text-secondary text-xs">{label('net')}</span>
+                  <span className="flex h-10 items-center justify-end font-semibold text-primary text-sm tabular-nums">
                     {net === undefined ? '—' : formatMoney(net, lang)}
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="button button-small"
-                      aria-label={t('finance.lines.remove', { n: i + 1 })}
-                      onClick={() => onChange(rows.filter((r) => r.key !== row.key))}
-                    >
-                      ×
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                  </span>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <div>
+        <Button
+          color="secondary"
+          size="sm"
+          iconLeading={Plus}
+          onPress={() => onChange([...rows, emptyRow(lang)])}
+        >
+          {t('finance.lines.add')}
+        </Button>
       </div>
-      <button type="button" className="button" onClick={() => onChange([...rows, emptyRow(lang)])}>
-        {t('finance.lines.add')}
-      </button>
       <TotalsView totals={previewTotals(rows)} title={t('finance.totals.preview')} live />
     </fieldset>
   );

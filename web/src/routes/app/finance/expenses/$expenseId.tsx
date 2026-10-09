@@ -1,14 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { guardAny } from '../../../../app/guard';
-import { ExpenseDetailPage } from '../../../../features/finance/ExpenseDetailPage';
-import { Permissions } from '../../../../lib/permissions';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** Legacy page: redirects to the slide-out of the list. */
 export const Route = createFileRoute('/app/finance/expenses/$expenseId')({
-  beforeLoad: guardAny([Permissions.expenseSubmit, Permissions.expenseApprove]),
-  component: RouteComponent,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/app/finance/expenses',
+      search: { panel: 'expense', id: params.expenseId },
+      replace: true,
+    });
+  },
 });
-
-function RouteComponent() {
-  const { expenseId } = Route.useParams();
-  return <ExpenseDetailPage key={expenseId} id={expenseId} />;
-}

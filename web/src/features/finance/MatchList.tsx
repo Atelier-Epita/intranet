@@ -1,6 +1,7 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button } from '@ui/base/buttons/button';
 import type { TFunction } from 'i18next';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { confirmMatch, ignoreMatch, listMatchTransactions } from '../../api/financeOps';
 import {
@@ -9,15 +10,18 @@ import {
   type MatchSuggestion,
   type MatchTransaction,
 } from '../../api/financeOpsTypes';
-import { ProblemAlert } from '../../app/ProblemAlert';
-import { QueryState } from '../../app/QueryState';
-import { Pagination } from '../../components/Pagination';
+import { type Column, DataTable, type RowAction } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { FilterBar } from '../../components/FilterBar';
+import { SelectField } from '../../components/form/fields';
+import { StatusBadge } from '../../components/StatusBadge';
 import { formatDate } from '../../lib/dates';
-import { useCursorPagination } from '../../lib/useCursorPagination';
-import { Money, SensitiveHint, StatusBadge } from './common';
-import { financeKeys, PAGE_SIZE } from './queries';
+import { financeKeys } from './queries';
+import { ALL, FinanceStatus, Money, SensitiveNotice } from './ui';
+import { useActionDialog } from './useActionDialog';
+import { usePagedList } from './usePagedList';
 
-/** Readable matching criteria of a suggestion (`amount+number` → "amount + reference number"). */
+/** Readable matching criteria of a suggestion (`amount+number` → "amount + number"). */
 function reasonLabel(reason: string, t: TFunction): string {
   return reason
     .split('+')
@@ -34,124 +38,156 @@ export function confidence(score: number): 'high' | 'medium' | 'low' {
   return 'low';
 }
 
+const TONES = { high: 'success', medium: 'warning', low: 'gray' } as const;
+
 /** Bank transactions to reconcile, with match suggestions to confirm or ignore. */
 export function MatchList({ site }: { site: string }) {
-  const { t } = useTranslation();
-  const id = useId();
-  const [status, setStatus] = useState<MatchStatus | ''>('suggested');
-  const pager = useCursorPagination(`${site}-${status}`);
-  const query = useQuery({
-    queryKey: [...financeKeys.list('matches'), site, status, pager.cursor],
-    queryFn: ({ signal }) =>
-      listMatchTransactions(
-        { site, status: status || undefined, cursor: pager.cursor, limit: PAGE_SIZE },
-        signal,
-      ),
-    placeholderData: keepPreviousData,
-  });
-  return (
-    <section aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`}>{t('finance.payments.tabs.match')}</h3>
-      <SensitiveHint />
-      <div className="field">
-        <label htmlFor={`${id}-status`}>{t('finance.fields.status')}</label>
-        <select
-          id={`${id}-status`}
-          className="input"
-          value={status}
-          onChange={(e) => setStatus(e.target.value as MatchStatus)}
-        >
-          <option value="">{t('finance.all')}</option>
-          {MATCH_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {t(`finance.statuses.match.${s}`)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <QueryState query={query} lines={6}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <p className="muted">{t('finance.payments.noTransactions')}</p>
-          ) : (
-            <>
-              <ul className="list-plain">
-                {page.items.map((tx) => (
-                  <MatchItem key={tx.id} tx={tx} />
-                ))}
-              </ul>
-              <Pagination {...pager.props(page.next_cursor)} />
-            </>
-          )
-        }
-      </QueryState>
-    </section>
-  );
-}
-
-function MatchItem({ tx }: { tx: MatchTransaction }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
+  const dialog = useActionDialog();
+  const [status, setStatus] = useState<MatchStatus | ''>('suggested');
+  const { query, pagination } = usePagedList(
+    financeKeys.list('matches'),
+    { site, status: status || undefined },
+    listMatchTransactions,
+  );
   const done = () => client.invalidateQueries({ queryKey: ['finance'] });
-  const confirm = useMutation({
-    mutationFn: (s?: MatchSuggestion) =>
-      confirmMatch(
-        tx.id,
-        s ? { allocations: [{ kind: s.kind, id: s.id, amount_cents: s.amount_cents }] } : {},
+  const open = (tx: MatchTransaction) => tx.status === 'new' || tx.status === 'suggested';
+
+  function confirm(tx: MatchTransaction, s?: MatchSuggestion) {
+    dialog.ask({
+      title: t('finance.payments.confirmTitle'),
+      description: s
+        ? t('finance.payments.confirmSuggestion', {
+            kind: t(`finance.payments.kinds.${s.kind}`),
+            reference: s.reference ?? s.id,
+          })
+        : t('finance.payments.confirmBest'),
+      confirmLabel: t('finance.payments.confirm'),
+      sensitive: true,
+      success: t('finance.payments.recorded'),
+      run: async () => {
+        await confirmMatch(
+          tx.id,
+          s ? { allocations: [{ kind: s.kind, id: s.id, amount_cents: s.amount_cents }] } : {},
+        );
+        await done();
+      },
+    });
+  }
+
+  const columns: Column<MatchTransaction>[] = [
+    {
+      id: 'date',
+      header: t('finance.fields.date'),
+      isRowHeader: true,
+      cell: (tx) => formatDate(tx.booking_date, i18n.language),
+    },
+    {
+      id: 'amount',
+      header: t('finance.fields.amount'),
+      className: 'text-right whitespace-nowrap',
+      cell: (tx) => <Money cents={tx.amount_cents} />,
+    },
+    {
+      id: 'counterparty',
+      header: t('finance.bank.counterparty'),
+      hideBelow: 'md',
+      cell: (tx) => (
+        <span className="block max-w-56 whitespace-normal">
+          {tx.counterparty || '—'}
+          {tx.remittance && <span className="block text-tertiary text-xs">{tx.remittance}</span>}
+        </span>
       ),
-    onSuccess: done,
-  });
-  const ignore = useMutation({ mutationFn: () => ignoreMatch(tx.id), onSuccess: done });
-  const open = tx.status === 'new' || tx.status === 'suggested';
-  const pending = confirm.isPending || ignore.isPending;
-  return (
-    <li>
-      <div>
-        <p>
-          <strong>
-            <Money cents={tx.amount_cents} />
-          </strong>{' '}
-          {formatDate(tx.booking_date, i18n.language)} · {tx.counterparty || '—'}{' '}
-          <StatusBadge kind="match" status={tx.status} />
-        </p>
-        {tx.remittance && <p className="muted hint">{tx.remittance}</p>}
-        {open && (tx.suggestions ?? []).length > 0 && (
-          <ul aria-label={t('finance.payments.suggestions')}>
+    },
+    {
+      id: 'status',
+      header: t('finance.fields.status'),
+      hideBelow: 'sm',
+      cell: (tx) => <FinanceStatus kind="match" status={tx.status} />,
+    },
+    {
+      id: 'suggestions',
+      header: t('finance.payments.suggestions'),
+      cell: (tx) =>
+        open(tx) && (tx.suggestions ?? []).length > 0 ? (
+          <ul className="flex min-w-56 flex-col gap-2 whitespace-normal">
             {(tx.suggestions ?? []).map((s) => (
-              <li key={`${s.kind}-${s.id}`}>
-                {t(`finance.payments.kinds.${s.kind}` as 'finance.payments.kinds.invoice')}{' '}
-                {s.reference ?? s.id} — <Money cents={s.amount_cents} />{' '}
-                <span className="badge">
+              <li key={`${s.kind}-${s.id}`} className="flex flex-wrap items-center gap-2">
+                <span className="text-primary">
+                  {t(`finance.payments.kinds.${s.kind}`)} {s.reference ?? s.id} —{' '}
+                  <Money cents={s.amount_cents} />
+                </span>
+                <StatusBadge tone={TONES[confidence(s.score)]}>
                   {t(`finance.payments.confidence.${confidence(s.score)}`, { score: s.score })}
-                </span>{' '}
-                {s.reason && <span className="muted hint">{reasonLabel(s.reason, t)}</span>}{' '}
-                <button
-                  type="button"
-                  className="button button-small button-primary"
-                  disabled={pending}
-                  onClick={() => confirm.mutate(s)}
-                >
+                </StatusBadge>
+                {s.reason && (
+                  <span className="text-tertiary text-xs">{reasonLabel(s.reason, t)}</span>
+                )}
+                <Button size="xs" onPress={() => confirm(tx, s)}>
                   {t('finance.payments.confirm')}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
-        )}
-        {open && (
-          <div className="actions">
-            <button
-              type="button"
-              className="button button-small"
-              disabled={pending}
-              onClick={() => ignore.mutate()}
-            >
-              {t('finance.payments.ignore')}
-            </button>
-          </div>
-        )}
-        {confirm.isError && <ProblemAlert error={confirm.error} />}
-        {ignore.isError && <ProblemAlert error={ignore.error} />}
-      </div>
-    </li>
+        ) : (
+          '—'
+        ),
+    },
+  ];
+
+  const actions = (tx: MatchTransaction): RowAction[] =>
+    open(tx)
+      ? [
+          {
+            id: 'confirm',
+            label: t('finance.payments.confirmBestAction'),
+            onAction: () => confirm(tx),
+          },
+          {
+            id: 'ignore',
+            label: t('finance.payments.ignore'),
+            onAction: () =>
+              dialog.ask({
+                title: t('finance.payments.ignoreTitle'),
+                confirmLabel: t('finance.payments.ignore'),
+                success: t('finance.payments.ignored'),
+                run: async () => {
+                  await ignoreMatch(tx.id);
+                  await done();
+                },
+              }),
+          },
+        ]
+      : [];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <SensitiveNotice />
+      <FilterBar className="mb-0">
+        <SelectField
+          label={t('finance.fields.status')}
+          value={status || ALL}
+          onChange={(s) => setStatus(s === ALL ? '' : (s as MatchStatus))}
+          options={[
+            { id: ALL, label: t('finance.all') },
+            ...MATCH_STATUSES.map((s) => ({ id: s, label: t(`finance.statuses.match.${s}`) })),
+          ]}
+        />
+      </FilterBar>
+      <DataTable
+        label={t('finance.payments.tabs.match')}
+        columns={columns}
+        rows={query.data?.items}
+        getRowId={(tx) => tx.id}
+        isLoading={query.isPending}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        empty={<EmptyState compact title={t('finance.payments.noTransactions')} />}
+        rowActions={actions}
+        pagination={pagination}
+      />
+      {dialog.element}
+    </div>
   );
 }

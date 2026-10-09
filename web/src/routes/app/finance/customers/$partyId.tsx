@@ -1,14 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { guard } from '../../../../app/guard';
-import { PartyFormPage } from '../../../../features/finance/PartyFormPage';
-import { Permissions } from '../../../../lib/permissions';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** Legacy page: redirects to the edition modal of the list. */
 export const Route = createFileRoute('/app/finance/customers/$partyId')({
-  beforeLoad: guard(Permissions.customerRead),
-  component: RouteComponent,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/app/finance/customers',
+      search: { modal: 'party', id: params.partyId },
+      replace: true,
+    });
+  },
 });
-
-function RouteComponent() {
-  const { partyId } = Route.useParams();
-  return <PartyFormPage key={partyId} party="customers" id={partyId} />;
-}

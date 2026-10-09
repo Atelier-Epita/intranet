@@ -8,7 +8,7 @@ import { canSeeTreasury, paymentAccess, visibleFinanceSections } from './access'
 import { docInput, docValues } from './docForm';
 import { emptyRow, previewTotals, rowNet, rowsFromLines, rowsToLines } from './lineRows';
 import { partyInput, partyValues, splitEmails } from './partyForm';
-import { amountDue, isOverdue, statusClass } from './queries';
+import { amountDue, isOverdue, statusTone } from './queries';
 
 describe('access', () => {
   it('accepts the new payment permissions or the invoice fallback', () => {
@@ -41,9 +41,10 @@ describe('access', () => {
 
 describe('document helpers', () => {
   it('computes badges, amounts due and overdue invoices', () => {
-    expect(statusClass('rejected')).toContain('danger');
-    expect(statusClass('issued')).toContain('accent');
-    expect(statusClass('paid')).toBe('badge');
+    expect(statusTone('rejected')).toBe('error');
+    expect(statusTone('issued')).toBe('brand');
+    expect(statusTone('paid')).toBe('success');
+    expect(statusTone('draft')).toBe('gray');
     expect(
       amountDue({
         totals: { net_cents: 0, vat_cents: 0, gross_cents: 1000, breakdown: [] },

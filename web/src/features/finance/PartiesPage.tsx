@@ -1,127 +1,164 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { useId, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button } from '@ui/base/buttons/button';
+import { Plus } from '@untitledui/icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { listParties } from '../../api/finance';
-import { PARTY_KINDS, type PartyKind, type PartyRole } from '../../api/financeTypes';
-import { QueryState } from '../../app/QueryState';
+import { deleteParty, listParties } from '../../api/finance';
+import { PARTY_KINDS, type Party, type PartyKind, type PartyRole } from '../../api/financeTypes';
 import { useSession } from '../../app/SessionContext';
-import { NarrowSearch } from '../../components/NarrowSearch';
-import { Pagination } from '../../components/Pagination';
-import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { type Column, DataTable, type RowAction } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { FilterBar } from '../../components/FilterBar';
+import { SelectField } from '../../components/form/fields';
+import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
+import { PageHeader } from '../../components/PageHeader';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
-import { financeKeys, PAGE_SIZE } from './queries';
-
-const ROUTES = {
-  customers: {
-    list: '/app/finance/customers',
-    create: '/app/finance/customers/new',
-    detail: '/app/finance/customers/$partyId',
-    perm: Permissions.customerCreate,
-  },
-  suppliers: {
-    list: '/app/finance/suppliers',
-    create: '/app/finance/suppliers/new',
-    detail: '/app/finance/suppliers/$partyId',
-    perm: Permissions.supplierCreate,
-  },
-} as const;
+import { PARTY_PERMS } from './access';
+import { NEW } from './overlays';
+import { PartyFormModal } from './PartyFormModal';
+import { financeKeys } from './queries';
+import { ALL } from './ui';
+import { useActionDialog } from './useActionDialog';
+import { usePagedList } from './usePagedList';
 
 /** Customers or suppliers: search (name, SIREN, SIRET, account code), kind filter, pagination. */
 export function PartiesPage({ party: role }: { party: PartyRole }) {
   const { t } = useTranslation();
   const { can } = useSession();
-  const id = useId();
-  const routes = ROUTES[role];
+  const client = useQueryClient();
+  const dialog = useActionDialog();
+  const modal = useRouteOverlay('party');
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState<PartyKind | ''>('');
   const q = useDebouncedValue(search.trim(), 300);
   const filters = { q: q.length >= 2 ? q : undefined, kind: kind || undefined };
-  const pager = useCursorPagination(JSON.stringify(filters));
-  const query = useQuery({
-    queryKey: [...financeKeys.list(role), filters, pager.cursor],
-    queryFn: ({ signal }) =>
-      listParties(role, { ...filters, cursor: pager.cursor, limit: PAGE_SIZE }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const { query, pagination } = usePagedList(financeKeys.list(role), filters, (f, signal) =>
+    listParties(role, f, signal),
+  );
+  const perms = PARTY_PERMS[role];
+
+  const columns: Column<Party>[] = [
+    {
+      id: 'name',
+      header: t('finance.parties.fields.name'),
+      isRowHeader: true,
+      cell: (p) => <span className="block max-w-40 truncate sm:max-w-72">{p.name}</span>,
+    },
+    {
+      id: 'kind',
+      header: t('finance.parties.fields.kind'),
+      cell: (p) => t(`finance.parties.kinds.${p.kind}`),
+    },
+    {
+      id: 'siret',
+      header: t('finance.parties.fields.siret'),
+      hideBelow: 'md',
+      cell: (p) => p.siret ?? '—',
+    },
+    {
+      id: 'emails',
+      header: t('finance.parties.emailsShort'),
+      hideBelow: 'lg',
+      cell: (p) => p.emails?.join(', ') || '—',
+    },
+    {
+      id: 'account',
+      header: t('finance.parties.account'),
+      hideBelow: 'sm',
+      cell: (p) => <code className="text-xs">{p.account_code ?? ''}</code>,
+    },
+  ];
+
+  const actions = (p: Party): RowAction[] => [
+    {
+      id: 'open',
+      label: can(perms.update) ? t('common.edit') : t('finance.open'),
+      onAction: () => modal.open({ id: p.id }),
+    },
+    ...(can(perms.delete)
+      ? [
+          {
+            id: 'delete',
+            label: t('common.delete'),
+            destructive: true,
+            onAction: () =>
+              dialog.ask({
+                title: t('finance.parties.deleteConfirm', { name: p.name }),
+                confirmLabel: t('common.delete'),
+                destructive: true,
+                success: t('finance.deleted'),
+                run: async () => {
+                  await deleteParty(role, p.id);
+                  await client.invalidateQueries({ queryKey: ['finance', role] });
+                },
+              }),
+          },
+        ]
+      : []),
+  ];
 
   return (
-    <section aria-labelledby={`${id}-title`}>
-      <div className="page-header">
-        <h2 id={`${id}-title`}>{t(`finance.sections.${role}`)}</h2>
-        {can(routes.perm) && (
-          <Link to={routes.create} className="button button-primary">
-            {t(`finance.parties.${role}.new`)}
-          </Link>
-        )}
-      </div>
-      <div className="toolbar">
-        <NarrowSearch
-          value={search}
-          onChange={setSearch}
-          label={t('finance.parties.search')}
-          placeholder={t('finance.parties.searchPlaceholder')}
-          count={query.data?.items.length}
-        />
-        <div className="field">
-          <label htmlFor={`${id}-kind`}>{t('finance.parties.fields.kind')}</label>
-          <select
-            id={`${id}-kind`}
-            className="input"
-            value={kind}
-            onChange={(e) => setKind(e.target.value as PartyKind)}
-          >
-            <option value="">{t('finance.all')}</option>
-            {PARTY_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {t(`finance.parties.kinds.${k}`)}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      <QueryState query={query} lines={6}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <p className="muted">{t('finance.parties.empty')}</p>
-          ) : (
-            <>
-              <div className="table-wrap">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('finance.parties.fields.name')}</th>
-                      <th scope="col">{t('finance.parties.fields.kind')}</th>
-                      <th scope="col">{t('finance.parties.fields.siret')}</th>
-                      <th scope="col">{t('finance.parties.fields.emails')}</th>
-                      <th scope="col">{t('finance.parties.account')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {page.items.map((p) => (
-                      <tr key={p.id}>
-                        <td>
-                          <Link to={routes.detail} params={{ partyId: p.id }}>
-                            {p.name}
-                          </Link>
-                        </td>
-                        <td>{t(`finance.parties.kinds.${p.kind}`)}</td>
-                        <td>{p.siret ?? '—'}</td>
-                        <td>{p.emails?.join(', ') || '—'}</td>
-                        <td>
-                          <code>{p.account_code ?? ''}</code>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <Pagination {...pager.props(page.next_cursor)} />
-            </>
+    <section aria-labelledby="parties-title" data-ui>
+      <PageHeader
+        titleId="parties-title"
+        title={t(`finance.sections.${role}`)}
+        actions={
+          can(perms.create) && (
+            <Button iconLeading={Plus} size="md" onPress={() => modal.open({ id: NEW })}>
+              {t(`finance.parties.${role}.new`)}
+            </Button>
           )
         }
-      </QueryState>
+      />
+      <FilterBar
+        search={{
+          value: search,
+          onChange: setSearch,
+          label: t('finance.parties.search'),
+          placeholder: t('finance.parties.searchPlaceholder'),
+          count: query.data?.items.length,
+        }}
+        onReset={
+          search || kind
+            ? () => {
+                setSearch('');
+                setKind('');
+              }
+            : undefined
+        }
+      >
+        <SelectField
+          label={t('finance.parties.fields.kind')}
+          value={kind || ALL}
+          onChange={(k) => setKind(k === ALL ? '' : (k as PartyKind))}
+          options={[
+            { id: ALL, label: t('finance.all') },
+            ...PARTY_KINDS.map((k) => ({ id: k, label: t(`finance.parties.kinds.${k}`) })),
+          ]}
+        />
+      </FilterBar>
+      <DataTable
+        label={t(`finance.sections.${role}`)}
+        columns={columns}
+        rows={query.data?.items}
+        getRowId={(p) => p.id}
+        isLoading={query.isPending}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        empty={<EmptyState compact title={t('finance.parties.empty')} />}
+        onRowAction={(p) => modal.open({ id: p.id })}
+        rowActions={actions}
+        pagination={pagination}
+      />
+      {dialog.element}
+      {modal.isOpen && modal.id && (
+        <PartyFormModal
+          key={modal.id}
+          role={role}
+          id={modal.id === NEW ? undefined : modal.id}
+          onClose={modal.close}
+        />
+      )}
     </section>
   );
 }

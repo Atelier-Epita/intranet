@@ -1,150 +1,149 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button } from '@ui/base/buttons/button';
+import { Plus } from '@untitledui/icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deleteBudget, listBudgets } from '../../api/financeOps';
 import type { Budget } from '../../api/financeOpsTypes';
-import { ProblemAlert } from '../../app/ProblemAlert';
-import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
-import { ConfirmAction } from '../../components/ConfirmAction';
-import { Pagination } from '../../components/Pagination';
+import { type Column, DataTable, type RowAction } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { FilterBar } from '../../components/FilterBar';
+import { TextInput } from '../../components/form/fields';
+import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
+import { PageHeader } from '../../components/PageHeader';
+import { StatusBadge } from '../../components/StatusBadge';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
-import { useSites } from '../members/queries';
 import { ProjectPicker } from '../projects/ProjectPicker';
 import { capable } from './access';
 import { BudgetBar } from './BudgetBar';
-import { BudgetForm } from './BudgetForm';
-import { SiteSelect } from './common';
-import styles from './Finance.module.css';
-import { currentYear, financeKeys, PAGE_SIZE } from './queries';
+import { BudgetFormModal } from './BudgetFormModal';
+import { NEW } from './overlays';
+import { currentYear, financeKeys } from './queries';
+import { SiteField, useSiteName } from './ui';
+import { useActionDialog } from './useActionDialog';
+import { usePagedList } from './usePagedList';
 
 /** Site and project budgets of a fiscal year with their consumption. */
-export function BudgetsPage({ project }: { project?: string } = {}) {
+export function BudgetsPage() {
   const { t } = useTranslation();
   const { can } = useSession();
-  const id = useId();
+  const client = useQueryClient();
+  const siteName = useSiteName();
+  const dialog = useActionDialog();
+  const modal = useRouteOverlay('budget');
   const [site, setSite] = useState('');
-  const [projectId, setProjectId] = useState(project ?? '');
+  const [project, setProject] = useState('');
   const [year, setYear] = useState(String(currentYear()));
-  const [editing, setEditing] = useState<string | null>(null);
+  const manage = can(Permissions.budgetManage);
   const filters = {
     site: site || undefined,
-    project: projectId || undefined,
+    project: project || undefined,
     year: /^\d{4}$/.test(year) ? Number(year) : undefined,
   };
-  const pager = useCursorPagination(JSON.stringify(filters));
-  const query = useQuery({
-    queryKey: [...financeKeys.list('budgets'), filters, pager.cursor],
-    queryFn: ({ signal }) =>
-      listBudgets({ ...filters, cursor: pager.cursor, limit: PAGE_SIZE }, signal),
-    placeholderData: keepPreviousData,
-  });
-  const manage = can(Permissions.budgetManage);
+  const { query, pagination } = usePagedList(financeKeys.list('budgets'), filters, listBudgets);
+  const editing =
+    modal.id && modal.id !== NEW ? query.data?.items.find((b) => b.id === modal.id) : undefined;
+
+  const columns: Column<Budget>[] = [
+    {
+      id: 'name',
+      header: t('finance.budgets.name'),
+      isRowHeader: true,
+      cell: (b) => (
+        <span className="flex min-w-0 flex-col">
+          <span className="block max-w-48 truncate">{b.name}</span>
+          <span className="text-tertiary text-xs">
+            {siteName(b.site_id)} · {b.fiscal_year}
+          </span>
+        </span>
+      ),
+    },
+    {
+      id: 'scope',
+      header: t('finance.budgets.scope'),
+      hideBelow: 'md',
+      cell: (b) => (
+        <StatusBadge dot={false} tone={b.project_id ? 'blue' : 'gray'}>
+          {t(b.project_id ? 'finance.budgets.projectBudget' : 'finance.budgets.siteBudget')}
+        </StatusBadge>
+      ),
+    },
+    {
+      id: 'consumption',
+      header: t('finance.budgets.consumptionHeader'),
+      className: 'min-w-56 whitespace-normal',
+      cell: (b) => <BudgetBar budget={b} />,
+    },
+  ];
+  const actions = (b: Budget): RowAction[] => [
+    ...(capable(b, 'edit', manage)
+      ? [{ id: 'edit', label: t('common.edit'), onAction: () => modal.open({ id: b.id }) }]
+      : []),
+    ...(capable(b, 'delete', manage)
+      ? [
+          {
+            id: 'delete',
+            label: t('common.delete'),
+            destructive: true,
+            onAction: () =>
+              dialog.ask({
+                title: t('finance.budgets.deleteConfirm', { name: b.name }),
+                confirmLabel: t('common.delete'),
+                destructive: true,
+                sensitive: true,
+                success: t('finance.deleted'),
+                run: async () => {
+                  await deleteBudget(b.id);
+                  await client.invalidateQueries({ queryKey: financeKeys.list('budgets') });
+                },
+              }),
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <section aria-labelledby={`${id}-title`}>
-      <div className="page-header">
-        <h2 id={`${id}-title`}>{t('finance.sections.budgets')}</h2>
-        {manage && editing === null && (
-          <button type="button" className="button button-primary" onClick={() => setEditing('new')}>
-            {t('finance.budgets.new')}
-          </button>
-        )}
-      </div>
-      {editing === 'new' && <BudgetForm onDone={() => setEditing(null)} />}
-      <div className="toolbar">
-        <SiteSelect value={site} onChange={setSite} emptyLabel={t('finance.all')} />
-        {!project && (
-          <div className="field">
-            <label htmlFor={`${id}-project`}>{t('finance.fields.project')}</label>
-            <ProjectPicker id={`${id}-project`} value={projectId} onChange={setProjectId} />
-          </div>
-        )}
-        <div className="field">
-          <label htmlFor={`${id}-year`}>{t('finance.fields.year')}</label>
-          <input
-            id={`${id}-year`}
-            className="input"
-            inputMode="numeric"
-            maxLength={4}
-            value={year}
-            onChange={(e) => setYear(e.target.value)}
-          />
-        </div>
-      </div>
-      <QueryState query={query} lines={4}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <p className="muted">{t('finance.budgets.empty')}</p>
-          ) : (
-            <>
-              <ul className="list-plain">
-                {page.items.map((b) => (
-                  <li key={b.id} className={styles.stack}>
-                    {editing === b.id ? (
-                      <BudgetForm budget={b} onDone={() => setEditing(null)} />
-                    ) : (
-                      <BudgetItem budget={b} manage={manage} onEdit={() => setEditing(b.id)} />
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <Pagination {...pager.props(page.next_cursor)} />
-            </>
+    <section aria-labelledby="budgets-title" data-ui>
+      <PageHeader
+        titleId="budgets-title"
+        title={t('finance.sections.budgets')}
+        actions={
+          manage && (
+            <Button iconLeading={Plus} size="md" onPress={() => modal.open({ id: NEW })}>
+              {t('finance.budgets.new')}
+            </Button>
           )
         }
-      </QueryState>
+      />
+      <FilterBar>
+        <SiteField value={site} onChange={setSite} withAll />
+        <ProjectPicker label={t('finance.fields.project')} value={project} onChange={setProject} />
+        <TextInput
+          label={t('finance.fields.year')}
+          inputMode="numeric"
+          maxLength={4}
+          value={year}
+          onChange={setYear}
+        />
+      </FilterBar>
+      <DataTable
+        label={t('finance.sections.budgets')}
+        columns={columns}
+        rows={query.data?.items}
+        getRowId={(b) => b.id}
+        isLoading={query.isPending}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        empty={<EmptyState compact title={t('finance.budgets.empty')} />}
+        rowActions={actions}
+        pagination={pagination}
+      />
+      {dialog.element}
+      {manage && modal.isOpen && modal.id === NEW && <BudgetFormModal onClose={modal.close} />}
+      {modal.isOpen && editing && (
+        <BudgetFormModal key={editing.id} budget={editing} onClose={modal.close} />
+      )}
     </section>
-  );
-}
-
-function BudgetItem({
-  budget,
-  manage,
-  onEdit,
-}: {
-  budget: Budget;
-  manage: boolean;
-  onEdit: () => void;
-}) {
-  const { t } = useTranslation();
-  const client = useQueryClient();
-  const sites = useSites();
-  const remove = useMutation({
-    mutationFn: () => deleteBudget(budget.id),
-    onSuccess: () => client.invalidateQueries({ queryKey: financeKeys.list('budgets') }),
-  });
-  const siteName = sites.data?.find((s) => s.id === budget.site_id)?.name ?? budget.site_id;
-  return (
-    <>
-      <div className="page-header">
-        <h3>
-          {budget.name}{' '}
-          <span className="muted hint">
-            {siteName} · {budget.fiscal_year}
-            {budget.project_id ? ` · ${t('finance.budgets.projectBudget')}` : ''}
-          </span>
-        </h3>
-        {(capable(budget, 'edit', manage) || capable(budget, 'delete', manage)) && (
-          <span className="actions">
-            {capable(budget, 'edit', manage) && (
-              <button type="button" className="button button-small" onClick={onEdit}>
-                {t('common.edit')}
-              </button>
-            )}
-            {capable(budget, 'delete', manage) && (
-              <ConfirmAction
-                danger
-                label={t('common.delete')}
-                message={t('finance.budgets.deleteConfirm', { name: budget.name })}
-                onConfirm={() => remove.mutateAsync()}
-              />
-            )}
-          </span>
-        )}
-      </div>
-      <BudgetBar budget={budget} />
-      {remove.isError && <ProblemAlert error={remove.error} />}
-    </>
   );
 }

@@ -1,85 +1,101 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { listInvoices, listQuotes } from '../../api/finance';
 import { listPurchases } from '../../api/financeOps';
 import type { Page, PageParams } from '../../api/types';
-import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
-import { Pagination } from '../../components/Pagination';
+import { type Column, DataTable } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
-import { InvoiceTable } from './InvoicesPage';
-import { PurchaseTable } from './PurchasesPage';
-import { QuoteTable } from './QuotesPage';
+import { invoiceColumns, purchaseColumns, quoteColumns } from './columns';
 import { financeKeys } from './queries';
+import { PanelSection } from './ui';
+import { usePagedList } from './usePagedList';
 
 const LIMIT = 10;
 
 /** Quotes, invoices and purchase requests of a project (project-scoped permissions). */
 export function ProjectTreasuryTab({ projectId }: { projectId: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { can } = useSession();
+  const lang = i18n.language;
   return (
-    <section aria-labelledby="treasury-title">
-      <h2 id="treasury-title">{t('projects.tabs.treasury')}</h2>
+    <div className="flex flex-col gap-6" data-ui>
       {can(Permissions.quoteRead) && (
         <ProjectList
           kind="quotes"
           title={t('finance.sections.quotes')}
+          empty={t('finance.quotes.empty')}
           projectId={projectId}
+          columns={quoteColumns(t, lang)}
           fetch={(p, s) => listQuotes({ project: projectId, ...p }, s)}
-          render={(items) => <QuoteTable quotes={items} />}
+          to={{ to: '/app/finance/quotes', panel: 'quote' }}
         />
       )}
       {can(Permissions.invoiceRead) && (
         <ProjectList
           kind="invoices"
           title={t('finance.sections.invoices')}
+          empty={t('finance.invoices.empty')}
           projectId={projectId}
+          columns={invoiceColumns(t, lang)}
           fetch={(p, s) => listInvoices({ project: projectId, ...p }, s)}
-          render={(items) => <InvoiceTable invoices={items} />}
+          to={{ to: '/app/finance/invoices', panel: 'invoice' }}
         />
       )}
       {(can(Permissions.purchaseRead) || can(Permissions.purchaseRequest)) && (
         <ProjectList
           kind="purchases"
           title={t('finance.sections.purchases')}
+          empty={t('finance.purchases.empty')}
           projectId={projectId}
+          columns={purchaseColumns(t, lang)}
           fetch={(p, s) => listPurchases({ project: projectId, ...p }, s)}
-          render={(items) => <PurchaseTable purchases={items} />}
+          to={{ to: '/app/finance/purchases', panel: 'purchase' }}
         />
       )}
-    </section>
+    </div>
   );
 }
 
 interface ProjectListProps<T> {
   kind: string;
   title: string;
+  empty: string;
   projectId: string;
+  columns: Column<T>[];
   fetch: (page: PageParams, signal: AbortSignal) => Promise<Page<T>>;
-  render: (items: T[]) => ReactNode;
+  /** Finance page opening the document slide-out. */
+  to: {
+    to: '/app/finance/quotes' | '/app/finance/invoices' | '/app/finance/purchases';
+    panel: string;
+  };
 }
 
-function ProjectList<T>({ kind, title, projectId, fetch, render }: ProjectListProps<T>) {
-  const pager = useCursorPagination(projectId);
-  const query = useQuery({
-    queryKey: [...financeKeys.list(kind), 'project', projectId, pager.cursor],
-    queryFn: ({ signal }) => fetch({ cursor: pager.cursor, limit: LIMIT }, signal),
-    placeholderData: keepPreviousData,
-  });
+function ProjectList<T extends { id: string }>(props: ProjectListProps<T>) {
+  const navigate = useNavigate();
+  const { query, pagination } = usePagedList(
+    [...financeKeys.list(props.kind), 'project'],
+    { project: props.projectId },
+    (f, signal) => props.fetch({ cursor: f.cursor, limit: f.limit }, signal),
+    { limit: LIMIT },
+  );
   return (
-    <section className="section" aria-label={title}>
-      <h3>{title}</h3>
-      <QueryState query={query}>
-        {(page) => (
-          <>
-            {render(page.items)}
-            <Pagination {...pager.props(page.next_cursor)} />
-          </>
-        )}
-      </QueryState>
-    </section>
+    <PanelSection title={props.title}>
+      <DataTable
+        label={props.title}
+        columns={props.columns}
+        rows={query.data?.items}
+        getRowId={(row) => row.id}
+        isLoading={query.isPending}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        empty={<EmptyState compact title={props.empty} />}
+        onRowAction={(row) =>
+          navigate({ to: props.to.to, search: { panel: props.to.panel, id: row.id } })
+        }
+        pagination={pagination}
+      />
+    </PanelSection>
   );
 }

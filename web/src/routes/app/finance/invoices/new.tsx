@@ -1,9 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { guard } from '../../../../app/guard';
-import { InvoiceEditorPage } from '../../../../features/finance/InvoiceEditorPage';
-import { Permissions } from '../../../../lib/permissions';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** Legacy page: redirects to the creation modal of the list. */
 export const Route = createFileRoute('/app/finance/invoices/new')({
-  beforeLoad: guard(Permissions.invoiceCreate),
-  component: () => <InvoiceEditorPage />,
+  beforeLoad: () => {
+    throw redirect({
+      to: '/app/finance/invoices',
+      search: { modal: 'invoice-edit', doc: 'new' },
+      replace: true,
+    });
+  },
 });

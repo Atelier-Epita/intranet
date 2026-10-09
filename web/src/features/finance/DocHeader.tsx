@@ -3,25 +3,30 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { getParty } from '../../api/finance';
 import { getProject } from '../../api/projects';
-import { useSites } from '../members/queries';
 import { projectKeys } from '../projects/queries';
 import { financeKeys } from './queries';
+import { type DetailItem, DetailList, useSiteName } from './ui';
 
 interface DocLike {
   site_id: string;
   customer_id?: string;
+  supplier_id?: string;
   project_id?: string;
   subject?: string;
 }
 
-/** Site, customer, project and subject of a document. */
-export function DocHeader({ doc }: { doc: DocLike }) {
+const LINK = 'font-medium text-brand-secondary hover:underline';
+
+/** Site, customer / supplier, project and subject of a document, plus extra rows. */
+export function DocHeader({ doc, extra = [] }: { doc: DocLike; extra?: readonly DetailItem[] }) {
   const { t } = useTranslation();
-  const sites = useSites();
-  const customer = useQuery({
-    queryKey: financeKeys.detail('customers', doc.customer_id ?? ''),
-    queryFn: ({ signal }) => getParty('customers', doc.customer_id ?? '', signal),
-    enabled: Boolean(doc.customer_id),
+  const siteName = useSiteName();
+  const role = doc.supplier_id ? 'suppliers' : 'customers';
+  const partyId = doc.supplier_id ?? doc.customer_id ?? '';
+  const party = useQuery({
+    queryKey: financeKeys.detail(role, partyId),
+    queryFn: ({ signal }) => getParty(role, partyId, signal),
+    enabled: Boolean(partyId),
     retry: false,
     staleTime: 5 * 60_000,
   });
@@ -32,41 +37,41 @@ export function DocHeader({ doc }: { doc: DocLike }) {
     retry: false,
     staleTime: 5 * 60_000,
   });
-  const siteName = sites.data?.find((s) => s.id === doc.site_id)?.name ?? doc.site_id;
   return (
-    <dl className="dl">
-      <div className="dl-row">
-        <dt>{t('finance.fields.site')}</dt>
-        <dd>{siteName}</dd>
-      </div>
-      <div className="dl-row">
-        <dt>{t('finance.fields.customer')}</dt>
-        <dd>
-          {doc.customer_id ? (
-            <Link to="/app/finance/customers/$partyId" params={{ partyId: doc.customer_id }}>
-              {customer.data?.name ?? doc.customer_id}
+    <DetailList
+      items={[
+        { label: t('finance.fields.site'), value: siteName(doc.site_id) },
+        {
+          label: t(doc.supplier_id ? 'finance.fields.supplier' : 'finance.fields.customer'),
+          value: partyId ? (
+            <Link
+              to={role === 'suppliers' ? '/app/finance/suppliers' : '/app/finance/customers'}
+              search={{ modal: 'party', id: partyId }}
+              className={LINK}
+            >
+              {party.data?.name ?? partyId}
             </Link>
           ) : (
             t('finance.notSet')
-          )}
-        </dd>
-      </div>
-      {doc.project_id && (
-        <div className="dl-row">
-          <dt>{t('finance.fields.project')}</dt>
-          <dd>
-            <Link to="/app/projects/$projectId" params={{ projectId: doc.project_id }}>
-              {project.data?.name ?? doc.project_id}
-            </Link>
-          </dd>
-        </div>
-      )}
-      {doc.subject && (
-        <div className="dl-row">
-          <dt>{t('finance.fields.subject')}</dt>
-          <dd>{doc.subject}</dd>
-        </div>
-      )}
-    </dl>
+          ),
+        },
+        doc.project_id
+          ? {
+              label: t('finance.fields.project'),
+              value: (
+                <Link
+                  to="/app/projects"
+                  search={{ panel: 'project', id: doc.project_id }}
+                  className={LINK}
+                >
+                  {project.data?.name ?? doc.project_id}
+                </Link>
+              ),
+            }
+          : undefined,
+        doc.subject ? { label: t('finance.fields.subject'), value: doc.subject } : undefined,
+        ...extra,
+      ]}
+    />
   );
 }

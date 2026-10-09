@@ -4,22 +4,20 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, renderApp } from '../../test/app';
+import { chooseOption } from '../../test/fields';
 import { budget, financeBase } from '../../test/financeFixtures';
+import { renderWithRouter } from '../../test/router';
 import { DashboardPage } from './DashboardPage';
 import { FinanceLayout } from './FinanceLayout';
 import { LineEditor } from './LineEditor';
 import { emptyRow, type LineRow } from './lineRows';
-
-vi.mock('@tanstack/react-router', async () =>
-  (await import('../../test/routerMock')).mockRouterModule(),
-);
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
-const nbsp = (s: string | null) => (s ?? '').replace(/[  ]/g, ' ');
+const nbsp = (s: string | null) => (s ?? '').replace(/[\u00a0\u202f]/g, ' ');
 
 function Harness({ errors }: { errors?: Record<string, string> }) {
   const [rows, setRows] = useState<LineRow[]>([emptyRow()]);
@@ -52,16 +50,20 @@ describe('LineEditor', () => {
   });
 
   it('shows the server field errors of a line', () => {
-    renderApp(<Harness errors={{ 'lines[0].quantity': 'range', lines: 'count' }} />);
+    renderApp(<Harness errors={{ 'lines[0].quantity': 'quantity', lines: 'count' }} />);
     expect(screen.getByLabelText('Quantité, ligne 1')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('Ajoutez entre 1 et 200 lignes.')).toBeInTheDocument();
+    expect(screen.getByText(/Quantité invalide/)).toBeInTheDocument();
   });
 });
 
 describe('finance hub', () => {
-  it('shows only the sections allowed by the permissions', () => {
-    renderApp(<FinanceLayout />, { permissions: [Permissions.quoteRead, Permissions.invoiceRead] });
-    const nav = screen.getByRole('navigation', { name: 'Sections des finances' });
+  it('shows only the sections allowed by the permissions', async () => {
+    renderWithRouter(<FinanceLayout />, {
+      url: '/app/finance',
+      permissions: [Permissions.quoteRead, Permissions.invoiceRead],
+    });
+    const nav = await screen.findByRole('navigation', { name: 'Sections des finances' });
     expect(
       within(nav)
         .getAllByRole('link')
@@ -69,9 +71,11 @@ describe('finance hub', () => {
     ).toEqual(['Tableau', 'Devis', 'Factures', 'Paiements']);
   });
 
-  it('invites members without key figures to pick a section', () => {
-    renderApp(<DashboardPage />, { permissions: [Permissions.expenseSubmit] });
-    expect(screen.getByText('Choisissez une section dans le menu ci-dessus.')).toBeInTheDocument();
+  it('invites members without key figures to pick a section', async () => {
+    renderWithRouter(<DashboardPage />, { permissions: [Permissions.expenseSubmit] });
+    expect(
+      await screen.findByText('Choisissez une section dans le menu ci-dessus.'),
+    ).toBeInTheDocument();
   });
 
   it('shows the key figures of the dashboard from one summary call', async () => {
@@ -84,7 +88,7 @@ describe('finance hub', () => {
         budgets: { fiscal_year: 2026, items: [budget()] },
       },
     });
-    renderApp(<DashboardPage />, {
+    renderWithRouter(<DashboardPage />, {
       permissions: [
         Permissions.invoiceRead,
         Permissions.purchaseApprove,
@@ -93,16 +97,17 @@ describe('finance hub', () => {
       ],
     });
     expect(nbsp((await screen.findByText(/^220,00/)).textContent)).toBe('220,00 €');
-    expect(screen.getByText(/2 factures · 1 en retard/)).toBeInTheDocument();
-    expect(screen.getByText('2')).toBeInTheDocument();
-    expect(screen.getByText('0')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '2 factures' })).toBeInTheDocument();
+    expect(screen.getByText('Achats à approuver').nextElementSibling).toHaveTextContent('2');
+    expect(screen.getByText('Notes de frais à approuver').nextElementSibling).toHaveTextContent(
+      '0',
+    );
     expect(screen.getByText('Fonctionnement')).toBeInTheDocument();
     expect(api.find('GET /v1/finance/invoices')).toHaveLength(0);
     expect(nbsp(screen.getByText(/engagés sur/).textContent)).toContain(
       '250,00 € engagés sur 1 000,00 € (25 %)',
     );
-    await screen.findByRole('option', { name: 'Paris' });
-    await user.selectOptions(screen.getByLabelText(/^Site/), 'paris');
+    await chooseOption(user, 'Site', 'Paris');
     await waitFor(() =>
       expect(api.find('GET /v1/finance/summary').at(-1)?.query.get('site')).toBe('paris'),
     );
@@ -113,7 +118,7 @@ describe('finance hub', () => {
       ...financeBase,
       'GET /v1/finance/summary': { budgets: { fiscal_year: 2026, items: [] } },
     });
-    renderApp(<DashboardPage />, { permissions: [Permissions.purchaseRead] });
+    renderWithRouter(<DashboardPage />, { permissions: [Permissions.purchaseRead] });
     expect(await screen.findByText('Aucun budget.')).toBeInTheDocument();
     expect(screen.queryByText('Factures impayées')).not.toBeInTheDocument();
   });

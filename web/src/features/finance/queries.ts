@@ -1,5 +1,6 @@
 import type { ExpenseStatus, PurchaseStatus } from '../../api/financeOpsTypes';
 import type { Invoice, InvoiceStatus, QuoteStatus } from '../../api/financeTypes';
+import type { StatusTone } from '../../components/StatusBadge';
 import { isoDay } from '../../lib/dates';
 
 /** Query keys of the finance module. */
@@ -28,8 +29,16 @@ export const QUOTE_TRANSITIONS: Record<QuoteStatus, readonly QuoteStatus[]> = {
 
 type Status = QuoteStatus | InvoiceStatus | PurchaseStatus | ExpenseStatus;
 
-const DANGER = new Set<string>(['rejected', 'cancelled', 'expired']);
-const ACCENT = new Set<string>([
+const ERROR = new Set<string>(['rejected', 'cancelled', 'expired', 'error']);
+const SUCCESS = new Set<string>([
+  'accepted',
+  'paid',
+  'reimbursed',
+  'received',
+  'matched',
+  'active',
+]);
+const BRAND = new Set<string>([
   'sent',
   'issued',
   'partially_paid',
@@ -37,13 +46,18 @@ const ACCENT = new Set<string>([
   'submitted',
   'approved',
   'ordered',
+  'partially_received',
+  'invoiced',
+  'suggested',
+  'pending',
 ]);
 
-/** Badge class of a document status. */
-export function statusClass(status: Status | string): string {
-  if (DANGER.has(status)) return 'badge badge-danger';
-  if (ACCENT.has(status)) return 'badge badge-accent';
-  return 'badge';
+/** Badge tone of a document status. */
+export function statusTone(status: Status | string): StatusTone {
+  if (ERROR.has(status)) return 'error';
+  if (SUCCESS.has(status)) return 'success';
+  if (BRAND.has(status)) return 'brand';
+  return 'gray';
 }
 
 /** Amount left to pay on an invoice (gross − payments − credit notes). */

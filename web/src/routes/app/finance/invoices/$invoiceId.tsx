@@ -1,14 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { guard } from '../../../../app/guard';
-import { InvoiceDetailPage } from '../../../../features/finance/InvoiceDetailPage';
-import { Permissions } from '../../../../lib/permissions';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** Legacy page: redirects to the slide-out of the list. */
 export const Route = createFileRoute('/app/finance/invoices/$invoiceId')({
-  beforeLoad: guard(Permissions.invoiceRead),
-  component: RouteComponent,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/app/finance/invoices',
+      search: { panel: 'invoice', id: params.invoiceId },
+      replace: true,
+    });
+  },
 });
-
-function RouteComponent() {
-  const { invoiceId } = Route.useParams();
-  return <InvoiceDetailPage key={invoiceId} id={invoiceId} />;
-}

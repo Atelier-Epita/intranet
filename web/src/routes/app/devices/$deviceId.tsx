@@ -1,11 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { DeviceDetailPage } from '../../../features/devices/DeviceDetailPage';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** Legacy device page: redirects to the device slide-out of the list. */
 export const Route = createFileRoute('/app/devices/$deviceId')({
-  component: DeviceRoute,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/app/devices',
+      search: { panel: 'device', id: params.deviceId },
+      replace: true,
+    });
+  },
 });
-
-function DeviceRoute() {
-  const { deviceId } = Route.useParams();
-  return <DeviceDetailPage key={deviceId} deviceId={deviceId} />;
-}

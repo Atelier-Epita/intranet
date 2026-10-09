@@ -1,91 +1,74 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Button } from '@ui/base/buttons/button';
+import { Plus } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listQuotes } from '../../api/finance';
-import { type DocumentFilters, QUOTE_STATUSES, type Quote } from '../../api/financeTypes';
-import { QueryState } from '../../app/QueryState';
+import { type DocumentFilters, QUOTE_STATUSES } from '../../api/financeTypes';
 import { useSession } from '../../app/SessionContext';
-import { Pagination } from '../../components/Pagination';
-import { formatDate } from '../../lib/dates';
+import { DataTable } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { PageHeader } from '../../components/PageHeader';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
-import { Money, StatusBadge } from './common';
+import { quoteColumns } from './columns';
 import { DocFilters } from './DocFilters';
-import styles from './Finance.module.css';
-import { financeKeys, PAGE_SIZE } from './queries';
+import { DocumentEditorModal } from './DocumentEditorModal';
+import { NEW, useEditorModal, useFinancePanel } from './overlays';
+import { QuotePanel } from './QuotePanel';
+import { financeKeys } from './queries';
+import { usePagedList } from './usePagedList';
 
-/** Quotes visible to the caller, filtered by status, site, customer and project. */
+/** Quotes visible to the caller, filtered by search, status, site, customer and project. */
 export function QuotesPage() {
-  const { t } = useTranslation();
-  const { can } = useSession();
-  const [filters, setFilters] = useState<DocumentFilters>({});
-  const pager = useCursorPagination(JSON.stringify(filters));
-  const query = useQuery({
-    queryKey: [...financeKeys.list('quotes'), filters, pager.cursor],
-    queryFn: ({ signal }) =>
-      listQuotes({ ...filters, cursor: pager.cursor, limit: PAGE_SIZE }, signal),
-    placeholderData: keepPreviousData,
-  });
-  return (
-    <section aria-labelledby="quotes-title">
-      <div className="page-header">
-        <h2 id="quotes-title">{t('finance.sections.quotes')}</h2>
-        {can(Permissions.quoteCreate) && (
-          <Link to="/app/finance/quotes/new" className="button button-primary">
-            {t('finance.quotes.new')}
-          </Link>
-        )}
-      </div>
-      <DocFilters kind="quote" statuses={QUOTE_STATUSES} value={filters} onChange={setFilters} />
-      <QueryState query={query} lines={6}>
-        {(page) => (
-          <>
-            <QuoteTable quotes={page.items} />
-            <Pagination {...pager.props(page.next_cursor)} />
-          </>
-        )}
-      </QueryState>
-    </section>
-  );
-}
-
-/** Table of quotes (also used by the project treasury tab). */
-export function QuoteTable({ quotes }: { quotes: readonly Quote[] }) {
   const { t, i18n } = useTranslation();
-  if (quotes.length === 0) return <p className="muted">{t('finance.quotes.empty')}</p>;
+  const { can } = useSession();
+  const panel = useFinancePanel('quote');
+  const editor = useEditorModal('quote-edit');
+  const [filters, setFilters] = useState<DocumentFilters>({});
+  const { query, pagination } = usePagedList(financeKeys.list('quotes'), filters, listQuotes);
   return (
-    <div className="table-wrap">
-      <table className="table">
-        <thead>
-          <tr>
-            <th scope="col">{t('finance.fields.number')}</th>
-            <th scope="col">{t('finance.fields.subject')}</th>
-            <th scope="col">{t('finance.quotes.validUntil')}</th>
-            <th scope="col">{t('finance.fields.status')}</th>
-            <th scope="col">{t('finance.fields.total')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {quotes.map((q) => (
-            <tr key={q.id}>
-              <td>
-                <Link to="/app/finance/quotes/$quoteId" params={{ quoteId: q.id }}>
-                  {q.number || t('finance.quotes.draftNumber')}
-                </Link>
-              </td>
-              <td>{q.subject || '—'}</td>
-              <td>{formatDate(q.valid_until, i18n.language)}</td>
-              <td>
-                <StatusBadge kind="quote" status={q.status} />
-              </td>
-              <td className={styles.amount}>
-                <Money cents={q.totals?.gross_cents} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <section aria-labelledby="quotes-title" data-ui>
+      <PageHeader
+        titleId="quotes-title"
+        title={t('finance.sections.quotes')}
+        actions={
+          can(Permissions.quoteCreate) && (
+            <Button iconLeading={Plus} size="md" onPress={() => editor.open({ doc: NEW })}>
+              {t('finance.quotes.new')}
+            </Button>
+          )
+        }
+      />
+      <DocFilters
+        kind="quote"
+        statuses={QUOTE_STATUSES}
+        value={filters}
+        onChange={setFilters}
+        count={query.data?.items.length}
+      />
+      <DataTable
+        label={t('finance.sections.quotes')}
+        columns={quoteColumns(t, i18n.language)}
+        rows={query.data?.items}
+        getRowId={(q) => q.id}
+        isLoading={query.isPending}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        empty={<EmptyState compact title={t('finance.quotes.empty')} />}
+        onRowAction={(q) => panel.open({ id: q.id })}
+        pagination={pagination}
+      />
+      <QuotePanel />
+      {editor.isOpen && editor.id && (
+        <DocumentEditorModal
+          key={editor.id}
+          kind="quote"
+          id={editor.id === NEW ? undefined : editor.id}
+          onClose={editor.close}
+          onCreated={(doc) =>
+            panel.open({ id: doc.id, modal: undefined, doc: undefined }, { replace: true })
+          }
+        />
+      )}
+    </section>
   );
 }

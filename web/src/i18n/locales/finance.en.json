@@ -94,7 +94,11 @@
     "approvals": "Pending approvals",
     "budgets": "{{year}} budget consumption",
     "seeBudgets": "See budgets",
-    "pickSection": "Pick a section in the menu above."
+    "pickSection": "Pick a section in the menu above.",
+    "title": "Finance dashboard",
+    "overdue": "Overdue invoices",
+    "purchaseApprovals": "Purchases to approve",
+    "expenseApprovals": "Expense claims to approve"
   },
   "parties": {
     "customers": {
@@ -143,7 +147,9 @@
       "city": "City",
       "country": "Country (ISO code, e.g. FR)",
       "user_id": "Linked member"
-    }
+    },
+    "emailsShort": "E-mails",
+    "userLinkHint": "Type at least 2 characters to search a member."
   },
   "lines": {
     "title": "Lines",
@@ -185,7 +191,10 @@
       "accepted": "Mark as accepted",
       "rejected": "Mark as refused",
       "expired": "Mark as expired"
-    }
+    },
+    "editTitle": "Edit the draft quote",
+    "converted": "Draft invoice created from the quote.",
+    "statusChanged": "Quote status updated."
   },
   "invoices": {
     "new": "New invoice",
@@ -230,7 +239,10 @@
     "mentions": "Mandatory mentions",
     "payments": "Payments",
     "noPayments": "No payment recorded.",
-    "fromQuote": "From quote"
+    "fromQuote": "From quote",
+    "creditCreated": "Draft credit note created.",
+    "editTitle": "Edit the draft invoice",
+    "issued": "Document issued."
   },
   "payments": {
     "tabs": {
@@ -286,7 +298,14 @@
     "confirm": "Confirm",
     "ignore": "Ignore",
     "searchDocument": "Search a document",
-    "searchPlaceholder": "Number, subject, customer…"
+    "searchPlaceholder": "Number, subject, customer…",
+    "amountShort": "Amount",
+    "confirmTitle": "Confirm the reconciliation",
+    "confirmSuggestion": "The transaction payment will be recorded against {{kind}} {{reference}}.",
+    "confirmBest": "The payment will be recorded against the best suggestion.",
+    "confirmBestAction": "Confirm the best suggestion",
+    "ignoreTitle": "Ignore this transaction?",
+    "ignored": "Transaction ignored."
   },
   "budgets": {
     "new": "New budget",
@@ -298,7 +317,10 @@
     "deleteConfirm": "Delete the “{{name}}” budget?",
     "consumption": "{{used}} committed out of {{total}} ({{percent}} %).",
     "detail": "Paid: {{paid}} · revenue: {{revenue}} · remaining: {{remaining}}.",
-    "over": "Budget exceeded"
+    "over": "Budget exceeded",
+    "consumptionHeader": "Consumption",
+    "scope": "Scope",
+    "siteBudget": "site budget"
   },
   "purchases": {
     "new": "Purchase request",
@@ -344,7 +366,13 @@
     "receivedFor": "Received quantity: {{name}}",
     "receiveRange": "Between 0 and {{max}}.",
     "receiveNothing": "Enter at least one received quantity.",
-    "confirmReceipt": "Record the receipt"
+    "confirmReceipt": "Record the receipt",
+    "cancelledToast": "Purchase cancelled.",
+    "invoiceAttached": "Supplier invoice recorded.",
+    "orderConfirm": "Mark this purchase as ordered?",
+    "orderedToast": "Purchase marked as ordered.",
+    "receiptRecorded": "Receipt recorded.",
+    "requested": "Purchase request sent."
   },
   "expenses": {
     "new": "New expense claim",
@@ -378,7 +406,10 @@
     "reimburse": "Record the reimbursement",
     "editWarning": "Editing a submitted claim moves it back to draft: you will have to submit it again.",
     "deleteConfirm": "Delete this expense claim?",
-    "noSelfApproval": "You cannot approve your own expense claim."
+    "noSelfApproval": "You cannot approve your own expense claim.",
+    "cameraTitle": "Photograph the receipt",
+    "receiptHint": "Photo or PDF; on phones the camera opens directly.",
+    "submitted": "Expense claim submitted to the treasurers."
   },
   "accounting": {
     "fiscalYear": "Fiscal year (starting year)",
@@ -396,7 +427,11 @@
     "credit": "Credit",
     "fec": "Accounting entries file (FEC)",
     "fecNotice": "The export holds every entry of the site for the fiscal year. Each download is recorded in the audit log.",
-    "fecDownload": "Download the {{year}} FEC"
+    "fecDownload": "Download the {{year}} FEC",
+    "entry": "Entry",
+    "fecDone": "FEC export downloaded.",
+    "fecExport": "Export the FEC",
+    "lines": "Lines (debit / credit)"
   },
   "settings": {
     "vat_number": "EU VAT number",
@@ -424,7 +459,9 @@
       "purchases": "Purchases",
       "bank": "Bank",
       "misc": "Miscellaneous"
-    }
+    },
+    "invoicing": "Invoicing and bank",
+    "journal": "Journal"
   },
   "bank": {
     "newConnection": "Connect a bank",
@@ -482,7 +519,19 @@
     "credit": "Credits",
     "debit": "Debits",
     "counterparty": "Counterparty",
-    "remittance": "Remittance"
+    "remittance": "Remittance",
+    "disconnectedToast": "Bank connection removed.",
+    "period": "Period",
+    "syncHelp": "Accounts and new transactions are imported from the bank.",
+    "syncTitle": "Synchronise “{{name}}”?"
   },
-  "search": "Search"
+  "search": "Search",
+  "allSites": "All sites",
+  "approved": "Request approved.",
+  "refused": "Request refused.",
+  "deleted": "Deleted.",
+  "yes": "Yes",
+  "no": "No",
+  "searchDocuments": "Number, subject, customer…",
+  "searchPurchases": "Title, reference, supplier…"
 }
