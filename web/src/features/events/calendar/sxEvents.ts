@@ -1,10 +1,20 @@
 import 'temporal-polyfill/global';
 import type { CalendarEvent } from '@schedule-x/calendar';
 import type { Occurrence } from '../../../api/eventTypes';
+import type { PublicEvent } from '../../../api/types';
 import { APP_TIME_ZONE } from '../../../lib/dates';
 
 /** Schedule-X calendar ids (colour sets) used by the intranet. */
-export const SX_CALENDARS = { event: 'event', busy: 'busy' } as const;
+export const SX_CALENDARS = {
+  event: 'event',
+  guests: 'guests',
+  private: 'private',
+  busy: 'busy',
+} as const;
+
+/** Public entries and authenticated occurrences share the same calendar renderer. */
+export type CalendarEntry = PublicEvent &
+  Partial<Pick<Occurrence, 'event_id' | 'timezone' | 'recurring' | 'visibility'>>;
 
 /** Visible window of the calendar as ISO instants (API `from` / `to`). */
 export interface IsoRange {
@@ -13,7 +23,7 @@ export interface IsoRange {
 }
 
 /** Converts an API occurrence into a Schedule-X event (Paris time; all-day ends inclusive). */
-export function toSxEvent(o: Occurrence, busyLabel: string): CalendarEvent {
+export function toSxEvent(o: CalendarEntry, busyLabel: string): CalendarEvent {
   const zone = o.timezone || APP_TIME_ZONE;
   const start = Temporal.Instant.from(o.starts_at).toZonedDateTimeISO(zone);
   const end = Temporal.Instant.from(o.ends_at).toZonedDateTimeISO(zone);
@@ -21,8 +31,14 @@ export function toSxEvent(o: Occurrence, busyLabel: string): CalendarEvent {
     id: o.id,
     title: o.busy ? busyLabel : o.title,
     location: o.busy ? undefined : o.location || undefined,
-    calendarId: o.busy ? SX_CALENDARS.busy : SX_CALENDARS.event,
-    eventId: o.event_id,
+    calendarId: o.busy
+      ? SX_CALENDARS.busy
+      : o.visibility === 'private'
+        ? SX_CALENDARS.private
+        : o.external_guests_allowed
+          ? SX_CALENDARS.guests
+          : SX_CALENDARS.event,
+    eventId: o.event_id ?? o.id,
     occurrenceStart: o.recurring ? o.starts_at : undefined,
     busy: o.busy,
     _options: o.busy ? { additionalClasses: ['is-busy'], disableDND: true } : undefined,
@@ -48,7 +64,12 @@ export function toIsoRange(range: {
   start: Temporal.ZonedDateTime;
   end: Temporal.ZonedDateTime;
 }): IsoRange {
-  return { from: range.start.toInstant().toString(), to: range.end.toInstant().toString() };
+  // Schedule-X ends its displayed days at 23:59; the API upper bound is exclusive.
+  const end =
+    range.end.hour === 23 && range.end.minute === 59
+      ? range.end.add({ days: 1 }).startOfDay()
+      : range.end;
+  return { from: range.start.toInstant().toString(), to: end.toInstant().toString() };
 }
 
 /** `YYYY-MM-DDTHH:mm` of a zoned date-time (event form local values). */

@@ -4,6 +4,7 @@ import { CalendarPlus01, Plus } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listOccurrences } from '../../api/events';
+import type { Occurrence } from '../../api/eventTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { useAdminMode } from '../../app/useAdminMode';
@@ -42,7 +43,7 @@ export interface PlanningPageProps {
 
 /** Internal planning: Schedule-X calendar (month / week / day / list), filters and modals. */
 export function PlanningPage({ search, onSearch }: PlanningPageProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { can } = useSession();
   const [adminMode] = useAdminMode();
   const sites = useSites();
@@ -54,8 +55,19 @@ export function PlanningPage({ search, onSearch }: PlanningPageProps) {
   const filters = { site: search.site, project: search.project, mine: search.mine };
   const query = useQuery({
     queryKey: [...eventKeys.occurrences(), range, filters, adminMode],
-    queryFn: ({ signal }) =>
-      listOccurrences({ ...(range as IsoRange), ...filters, limit: 500 }, signal),
+    queryFn: async ({ signal }) => {
+      const items: Occurrence[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await listOccurrences(
+          { ...(range as IsoRange), ...filters, limit: 200, cursor },
+          signal,
+        );
+        items.push(...page.items);
+        cursor = page.next_cursor;
+      } while (cursor && !signal.aborted);
+      return { items };
+    },
     enabled: range !== null,
     placeholderData: keepPreviousData,
   });
@@ -92,6 +104,7 @@ export function PlanningPage({ search, onSearch }: PlanningPageProps) {
         </div>
       )}
       <EventCalendar
+        key={i18n.language}
         occurrences={query.data?.items ?? []}
         onRangeChange={setRange}
         initialView={search.view}

@@ -66,6 +66,10 @@
     "empty": "Rien à afficher pour le moment."
   },
   "calendar": {
+    "fullDay": "00:00 – 24:00 · Heure de Paris",
+    "legend": "Légende du calendrier",
+    "public": "Public",
+    "fiveDays": "5 jours",
     "label": "Calendrier des événements",
     "busy": "Réservé",
     "views": {

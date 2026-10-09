@@ -41,7 +41,7 @@ export function DashboardPage() {
         description={t('dashboard.lead', { date: formatDay(isoDay(new Date()), i18n.language) })}
       />
       <QuickActions />
-      <div className="grid items-start gap-4 sm:gap-6 md:grid-cols-2 2xl:grid-cols-3">
+      <div className="atelier-widgets grid items-start gap-4 sm:gap-6 md:grid-cols-2 2xl:grid-cols-3">
         {can(Permissions.eventsRead) && <EventsWidget />}
         {borrowing && <BorrowingsWidget />}
         <ApprovalsWidget />

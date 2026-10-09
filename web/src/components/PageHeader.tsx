@@ -24,7 +24,10 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <header
-      className={cx('mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3', className)}
+      className={cx(
+        'atelier-page-heading mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3',
+        className,
+      )}
       data-ui
     >
       <div className="min-w-0 flex-1 basis-64">

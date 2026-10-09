@@ -11,6 +11,9 @@
   component over a hand-made one. Brand tokens (yellow #fab60a, dark blue #222838, Atkinson Hyperlegible) in the
   Tailwind theme.
 - Schedule-X for the events calendar (month / week / day / list).
+  - Shared by the landing page (rolling five days), public planning and private planning.
+  - Timed views cover 00:00–24:00 in a compact grid, using page scrolling instead of an internal vertical scrollbar.
+  - Public pages keep server-rendered event content while the interactive calendar loads.
 - i18next / react-i18next (French default, English)
 - Biome (lint/format), Vitest (unit), Playwright (e2e)
 
@@ -45,6 +48,7 @@ Admin accounts are used as normal user accounts, like GitLab admin mode.
 ## Theme
 
 - Light theme by default, dark theme option.
+- Warm canvas and blue, teal and violet accents distinguish sections and event types; yellow remains the main brand accent.
 - Compatible with extensions like Dark Reader (no hard-coded colors in images, use `color-scheme`, tokens only).
 
 ## Image management

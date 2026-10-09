@@ -1,0 +1,78 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { PublicEvent } from '../../../api/types';
+import { EventList } from '../../../components/EventList';
+import { type PublicCalendarSeed, usePublicCalendar } from './usePublicCalendar';
+
+// Keep the calendar engine out of the public SSR path; retain readable events before hydration.
+const Calendar = lazy(() => import('./EventCalendar').then((m) => ({ default: m.EventCalendar })));
+const EventDialog = lazy(() => import('./PublicEventDialog'));
+
+export interface PublicCalendarProps extends PublicCalendarSeed {
+  today: string;
+  preview?: boolean;
+  siteName?: (id: string) => string | undefined;
+}
+
+/** Public calendar shared by the landing page and planning, with a server-rendered fallback. */
+export function PublicCalendar(props: PublicCalendarProps) {
+  const { t, i18n } = useTranslation();
+  const [mounted, setMounted] = useState(false);
+  const [selected, setSelected] = useState<PublicEvent | null>(null);
+  const data = usePublicCalendar(props);
+  useEffect(() => setMounted(true), []);
+  const fallback = (
+    <EventList
+      events={props.events}
+      days={props.days}
+      today={props.today}
+      siteName={props.siteName}
+    />
+  );
+
+  return (
+    <div>
+      {data.error && (
+        <div
+          role="alert"
+          className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-error-primary p-4 text-error-primary text-sm"
+        >
+          <p>{t('events.loadError')}</p>
+          <button type="button" className="font-semibold underline" onClick={data.retry}>
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
+      {data.loading && (
+        <p role="status" className="mb-3 text-sm text-tertiary">
+          {t('common.loading')}
+        </p>
+      )}
+      {mounted ? (
+        <Suspense fallback={fallback}>
+          <Calendar
+            key={i18n.language}
+            occurrences={data.events}
+            initialDate={props.days[0] ?? props.today}
+            preview={props.preview}
+            onRangeChange={data.setRange}
+            onOpenEvent={(id) =>
+              setSelected(data.events.find((event) => event.id === id && !event.busy) ?? null)
+            }
+          />
+        </Suspense>
+      ) : (
+        fallback
+      )}
+      {selected && (
+        <Suspense fallback={null}>
+          <EventDialog
+            event={selected}
+            siteName={props.siteName?.(selected.site_id)}
+            onClose={() => setSelected(null)}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
+}

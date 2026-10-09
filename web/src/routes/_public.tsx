@@ -26,7 +26,7 @@ export const Route = createFileRoute('/_public')({
 function PublicLayout() {
   const { settings } = Route.useLoaderData();
   return (
-    <div className="flex min-h-dvh flex-col bg-primary">
+    <div className="atelier-canvas flex min-h-dvh flex-col">
       <PublicHeader />
       <main id="main" tabIndex={-1} className="flex-1 outline-hidden">
         <Outlet />

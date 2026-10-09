@@ -29,6 +29,8 @@
   --sx-color-on-background: var(--color-text-primary);
   --sx-color-outline: var(--color-border-primary);
   --sx-color-outline-variant: var(--color-border-secondary);
+  --sx-border: 1px solid var(--color-border-secondary);
+  --sx-color-neutral: var(--color-text-tertiary);
   --sx-color-surface-tint: var(--color-brand-500);
   --sx-internal-color-text: var(--color-text-primary);
   --sx-rounding-small: 0.5rem;
@@ -42,9 +44,105 @@
   box-shadow: var(--shadow-xs);
 }
 
-/* Taller grid on wide screens, the agenda layouts take over on phones. */
-.event-calendar .sx__calendar-wrapper {
-  height: min(80dvh, 56rem);
+/* The complete 24-hour grid belongs to the page, never to a nested scroll viewport. */
+.event-calendar .sx__calendar-wrapper,
+.event-calendar .sx__calendar,
+.event-calendar .sx__view-container,
+.event-calendar .sx__list-wrapper {
+  height: auto;
+  max-height: none;
+}
+
+.event-calendar .sx__view-container,
+.event-calendar .sx__list-wrapper {
+  overflow: visible;
+  flex: none;
+}
+
+.event-calendar .sx__month-grid-week {
+  min-height: 7.5rem;
+}
+
+.event-calendar .sx__calendar-header {
+  background: linear-gradient(110deg, var(--color-warm-wash), var(--color-blue-wash));
+  border-bottom: 1px solid var(--color-border-secondary);
+}
+
+.event-calendar .sx__week-grid__date {
+  padding-block: 0.5rem;
+}
+
+.event-calendar .sx__week-grid__date-number {
+  font-size: 1.15rem;
+}
+
+.event-calendar .sx__time-grid-day:nth-child(even) {
+  background: color-mix(in srgb, var(--color-blue-wash) 22%, transparent);
+}
+
+.event-calendar .sx__week-grid__date--is-today .sx__week-grid__day-name {
+  color: var(--color-text-brand-primary);
+}
+
+.event-calendar .sx__week-grid__hour:first-child {
+  visibility: visible;
+}
+
+.event-calendar .sx__week-grid__hour:first-child .sx__week-grid__hour-text {
+  top: 0;
+}
+
+.event-calendar .sx__time-grid-event {
+  padding-block: 1px;
+}
+
+.calendar-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+  color: var(--color-text-tertiary);
+  font-size: 0.75rem;
+}
+
+.calendar-key ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.calendar-key li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.calendar-key li::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-neutral-400);
+}
+
+.calendar-key [data-tone="blue"]::before {
+  background: var(--color-blue-ink);
+}
+.calendar-key [data-tone="teal"]::before {
+  background: var(--color-teal-ink);
+}
+.calendar-key [data-tone="violet"]::before {
+  background: var(--color-violet-ink);
+}
+
+@media (max-width: 40rem) {
+  .event-calendar .sx__calendar-header {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
 }
 
 .event-calendar .sx__event {

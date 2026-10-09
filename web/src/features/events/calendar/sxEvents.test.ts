@@ -55,4 +55,13 @@ describe('Schedule-X mapping', () => {
     expect(String(plainDateOf('bad'))).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(String(plainDateOf(undefined))).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
+
+  it('includes the last minute of the day and respects daylight-saving changes', () => {
+    const start = Temporal.ZonedDateTime.from('2026-10-25T00:00:00+02:00[Europe/Paris]');
+    const end = Temporal.ZonedDateTime.from('2026-10-25T23:59:00+01:00[Europe/Paris]');
+    expect(toIsoRange({ start, end })).toEqual({
+      from: '2026-10-24T22:00:00Z',
+      to: '2026-10-25T23:00:00Z',
+    });
+  });
 });
