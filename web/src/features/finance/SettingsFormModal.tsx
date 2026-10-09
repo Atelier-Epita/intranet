@@ -126,7 +126,7 @@ export function SettingsFormModal({
         value={s.late_penalty ?? ''}
         onChange={(v) => set({ late_penalty: v })}
       />
-      <fieldset className={grid}>
+      <fieldset className={`m-0 min-w-0 border-0 p-0 ${grid}`}>
         <legend className={legend}>{t('finance.settings.accounts')}</legend>
         {ACCOUNT_KEYS.map((k) => (
           <TextInput
@@ -140,7 +140,7 @@ export function SettingsFormModal({
           />
         ))}
       </fieldset>
-      <fieldset className={grid}>
+      <fieldset className={`m-0 min-w-0 border-0 p-0 ${grid}`}>
         <legend className={legend}>{t('finance.settings.journals')}</legend>
         {JOURNAL_KEYS.map((k) => (
           <TextInput

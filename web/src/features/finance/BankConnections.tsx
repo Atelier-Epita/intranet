@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { type Connection, deleteConnection, listConnections, syncConnection } from '../../api/bank';
 import { type Column, DataTable, type RowAction } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
-import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { bankKeys } from './queries';
@@ -79,12 +78,14 @@ export function BankConnections({ site, manage }: { site: string; manage: boolea
           <span className="flex flex-col items-start gap-1">
             <FinanceStatus kind="connection" status={c.status} />
             {consent === 'expiring' && c.expires_at && (
-              <StatusBadge tone="warning">
+              <span className="max-w-64 whitespace-normal text-warning-primary text-xs">
                 {t('finance.bank.consentExpiring', { date: formatDateTime(c.expires_at, lang) })}
-              </StatusBadge>
+              </span>
             )}
             {consent === 'expired' && c.status !== 'expired' && (
-              <StatusBadge tone="error">{t('finance.bank.consentExpired')}</StatusBadge>
+              <span className="max-w-64 whitespace-normal text-error-primary text-xs">
+                {t('finance.bank.consentExpired')}
+              </span>
             )}
             {c.status === 'error' && (
               <span className="whitespace-normal text-error-primary text-xs">

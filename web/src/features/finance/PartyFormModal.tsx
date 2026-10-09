@@ -119,7 +119,7 @@ function PartyForm({
         {text('phone', { type: 'tel' })}
         {text('payment_terms_days', { inputMode: 'numeric' })}
       </div>
-      <fieldset className="grid gap-4 sm:grid-cols-2">
+      <fieldset className="m-0 grid min-w-0 gap-4 border-0 p-0 sm:grid-cols-2">
         <legend className="mb-3 font-semibold text-md text-primary">
           {t('finance.parties.address')}
         </legend>

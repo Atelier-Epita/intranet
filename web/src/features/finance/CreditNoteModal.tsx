@@ -61,7 +61,7 @@ export function CreditNoteModal({ invoice, onClose }: { invoice: Invoice; onClos
       error={create.error}
       submitLabel={t('finance.invoices.credit')}
     >
-      <fieldset className="flex flex-col gap-2">
+      <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
         <legend className="sr-only">{t('finance.invoices.credit')}</legend>
         <label className={RADIO}>
           <input type="radio" name="credit" checked={!partial} onChange={() => setPartial(false)} />

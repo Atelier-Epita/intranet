@@ -65,7 +65,7 @@ export function LineEditor({ rows, onChange, errors = {}, extra }: LineEditorPro
     t('finance.lines.cellLabel', { field: label(field), n });
 
   return (
-    <fieldset className="flex min-w-0 flex-col gap-3" data-ui>
+    <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" data-ui>
       <legend className="mb-2 font-semibold text-md text-primary">
         {t('finance.lines.title')}
       </legend>
@@ -95,7 +95,7 @@ export function LineEditor({ rows, onChange, errors = {}, extra }: LineEditorPro
                     <textarea
                       {...a}
                       className={cx(a.className as string, 'h-auto min-h-10 py-2')}
-                      rows={1}
+                      rows={2}
                       maxLength={1000}
                       value={row.description}
                       onChange={(e) => set({ description: e.target.value })}

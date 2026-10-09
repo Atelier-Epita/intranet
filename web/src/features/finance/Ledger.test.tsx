@@ -33,6 +33,14 @@ describe('BudgetsPage', () => {
     });
     expect(await screen.findByText('Budget dépassé')).toBeInTheDocument();
     expect(screen.getByText('budget de projet')).toBeInTheDocument();
+    const year = screen.getByRole('textbox', { name: 'Exercice' });
+    await user.clear(year);
+    await user.type(year, '2025');
+    await waitFor(() =>
+      expect(api.find('GET /v1/finance/budgets').some((c) => c.query.get('year') === '2025')).toBe(
+        true,
+      ),
+    );
 
     await user.click(screen.getByRole('button', { name: 'Nouveau budget' }));
     expect(currentSearch(router)).toContain('modal=budget');
@@ -65,15 +73,6 @@ describe('BudgetsPage', () => {
     await user.click(within(confirm).getByRole('button', { name: 'Supprimer' }));
     await waitFor(() => expect(api.find('DELETE /v1/finance/budgets/B1')).toHaveLength(1));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-
-    const year = screen.getByRole('textbox', { name: 'Exercice' });
-    await user.clear(year);
-    await user.type(year, '2025');
-    await waitFor(() =>
-      expect(api.find('GET /v1/finance/budgets').some((c) => c.query.get('year') === '2025')).toBe(
-        true,
-      ),
-    );
   });
 
   it('is read-only for purchase readers', async () => {
