@@ -26,3 +26,5 @@ It will happen over Kubernetes and every service must be able to scale horizonta
 
 Each service is built with its own Docker image; images must be lightweight and optimised
 (multi-stage builds, distroless / scratch for Go).
+Go release builds use `CGO_ENABLED=0` and `-tags nodynamic`: the HEIC/WebP libraries otherwise
+introduce a dynamic loader dependency through purego, which is incompatible with the static runtime image.

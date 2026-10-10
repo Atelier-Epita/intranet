@@ -7,9 +7,10 @@ COPY go.work go.work.sum ./
 COPY pkg ./pkg
 COPY tools/go.mod tools/go.sum ./tools/
 COPY services ./services
+# HEIC/WebP can use purego to link a loader even with CGO disabled. Use bundled codecs.
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app ./services/${SERVICE}/cmd/${SERVICE}
+    CGO_ENABLED=0 go build -tags nodynamic -trimpath -ldflags="-s -w" -o /out/app ./services/${SERVICE}/cmd/${SERVICE}
 
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=build /out/app /app

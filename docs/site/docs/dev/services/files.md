@@ -111,6 +111,22 @@ stored format (`.webp` for converted images). `size`, `content_type` and `sha256
   `cloudevent`, `catalog`, `arn`, `ids`, `pagination`, `principal`, `problem`, `config`, `logging`, `telemetry`
   (see [libraries](../libraries.md)).
 
+### Container builds
+
+The shared `services/Dockerfile` and `make build` use `CGO_ENABLED=0 go build -tags nodynamic`.
+This selects the bundled HEIC (WASM) and WebP (transpiled Go) codecs. Without `nodynamic`, their
+optional purego bindings introduce a dynamic loader dependency even with CGO disabled. An Alpine-built
+binary then fails in the distroless static image with `exec /app: no such file or directory` because
+`/lib/ld-musl-…so.1` is missing, although `/app` exists.
+
+After updating the build configuration, rebuild and recreate the service:
+
+```sh
+docker compose build files
+docker compose up -d --no-deps --force-recreate files
+docker compose logs --tail=50 files
+```
+
 ## Inputs and outputs
 
 | Kind | Name | Notes |
