@@ -71,6 +71,53 @@ describe('anonymous address completion', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it('filters by postal code and keeps each locality in a separate cache entry', async () => {
+    const fetch = vi.fn(async (url: URL) => {
+      const zipcode = url.searchParams.get('zipcode') ?? '75011';
+      const city = zipcode === '69002' ? 'Lyon' : 'Paris';
+      return Response.json({
+        status: 'OK',
+        results: [
+          { ...address, zipcode, city, fulltext: `14 bis Rue Voltaire, ${zipcode} ${city}` },
+        ],
+      });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const complete = createAddressCompletionClient();
+    const signal = new AbortController().signal;
+    const paris = await complete('14 bis rue Voltaire', signal, {
+      postalCode: ' 75011 ',
+      city: 'Paris',
+    });
+    const pending = complete('14 bis rue Voltaire', signal, { postalCode: '69002', city: 'Paris' });
+    await tick(1000);
+    expect(await pending).toMatchObject([{ postalCode: '69002', city: 'Lyon' }]);
+    const second = fetch.mock.calls[1]?.[0];
+    expect(second?.searchParams.get('zipcode')).toBe('69002');
+    expect(second?.searchParams.get('text')).toBe('14 bis rue Voltaire');
+    expect(await complete('14 bis rue Voltaire', signal, { postalCode: '75011' })).toEqual(paris);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses the city when postal codes are incomplete and refreshes when the city changes', async () => {
+    const fetch = vi.fn(async (_url: URL) => ok());
+    vi.stubGlobal('fetch', fetch);
+    const complete = createAddressCompletionClient();
+    const signal = new AbortController().signal;
+    await complete('rue Voltaire', signal, { postalCode: '75', city: '  Saint   Louis ' });
+    const first = fetch.mock.calls[0]?.[0];
+    expect(first?.searchParams.get('text')).toBe('rue Voltaire Saint Louis');
+    expect(first?.searchParams.has('zipcode')).toBe(false);
+    await complete('RUE VOLTAIRE', signal, { postalCode: 'invalid', city: 'saint louis' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const other = complete('rue Voltaire', signal, { city: 'Lyon' });
+    await tick(1000);
+    await other;
+    expect(fetch.mock.calls[1]?.[0].searchParams.get('text')).toBe('rue Voltaire Lyon');
+    await complete('ab', signal, { postalCode: '75011', city: 'Paris' });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('applies an exhausted success quota before another field searches', async () => {
     const fetch = vi
       .fn()

@@ -6,7 +6,10 @@ import { completeAddress } from '../../api/addressCompletion';
 import { renderApp } from '../../test/app';
 import { AddressField } from './AddressField';
 
-vi.mock('../../api/addressCompletion', () => ({ completeAddress: vi.fn() }));
+vi.mock('../../api/addressCompletion', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../api/addressCompletion')>()),
+  completeAddress: vi.fn(),
+}));
 const suggestion = {
   label: '14 bis Rue Voltaire, 75011 Paris',
   line1: '14 bis Rue Voltaire',

@@ -8,6 +8,21 @@ export interface AddressSuggestion {
   city: string;
 }
 
+/** Locality already entered in the surrounding address form. */
+export interface AddressHints {
+  postalCode?: string;
+  city?: string;
+}
+
+/** A complete postal code takes precedence over a possibly outdated city field. */
+export function normalizeAddressHints(hints: AddressHints = {}) {
+  const postalCode = hints.postalCode?.trim() ?? '';
+  return {
+    postalCode: /^\d{5}$/.test(postalCode) ? postalCode : '',
+    city: /^\d{5}$/.test(postalCode) ? '' : (hints.city?.trim().replace(/\s+/g, ' ') ?? ''),
+  };
+}
+
 const DEFAULT_URL = 'https://data.geopf.fr/geocodage/completion/';
 const CACHE_TTL = 5 * 60_000;
 const CACHE_SIZE = 100;
@@ -70,6 +85,7 @@ export function createAddressCompletionClient() {
 
   async function attempt(
     text: string,
+    postalCode: string,
     key: string,
     signal: AbortSignal,
   ): Promise<AddressSuggestion[] | undefined> {
@@ -89,6 +105,7 @@ export function createAddressCompletionClient() {
       url.searchParams.set('text', text);
       url.searchParams.set('type', 'StreetAddress');
       url.searchParams.set('maximumResponses', '5');
+      if (postalCode) url.searchParams.set('zipcode', postalCode);
       rate.started();
       // Direct browser request, deliberately independent of the authenticated API client.
       const response = await fetch(url, {
@@ -114,14 +131,20 @@ export function createAddressCompletionClient() {
     }
   }
 
-  return async (value: string, signal: AbortSignal): Promise<AddressSuggestion[]> => {
-    const text = value.trim().replace(/\s+/g, ' ');
-    if (typeof window === 'undefined' || text.length < 3 || text.length > 200 || signal.aborted)
+  return async (
+    value: string,
+    signal: AbortSignal,
+    hints: AddressHints = {},
+  ): Promise<AddressSuggestion[]> => {
+    const street = value.trim().replace(/\s+/g, ' ');
+    const { postalCode, city } = normalizeAddressHints(hints);
+    const text = [street, city].filter(Boolean).join(' ');
+    if (typeof window === 'undefined' || street.length < 3 || text.length > 200 || signal.aborted)
       return [];
-    const key = text.toLocaleLowerCase('fr');
+    const key = JSON.stringify([text.toLocaleLowerCase('fr'), postalCode]);
     while (!signal.aborted) {
       // Recheck the cache inside the queue: simultaneous equal searches use one HTTP call.
-      const result = queue.then(() => attempt(text, key, signal));
+      const result = queue.then(() => attempt(text, postalCode, key, signal));
       queue = result.then(
         () => undefined,
         () => undefined,

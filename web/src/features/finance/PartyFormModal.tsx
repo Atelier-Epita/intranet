@@ -129,6 +129,7 @@ function PartyForm({
           value={v.line1}
           onChange={(value) => set('line1', value)}
           error={all.line1}
+          addressHints={{ postalCode: v.postal_code, city: v.city }}
           suggestionsEnabled={!v.country.trim() || v.country.trim().toUpperCase() === 'FR'}
           onSelect={(address) =>
             setV((current) => ({

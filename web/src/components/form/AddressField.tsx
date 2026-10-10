@@ -4,7 +4,11 @@ import { SelectItem } from '@ui/base/select/select-item';
 import { MarkerPin01 } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { AddressSuggestion } from '../../api/addressCompletion';
+import {
+  type AddressHints,
+  type AddressSuggestion,
+  normalizeAddressHints,
+} from '../../api/addressCompletion';
 import { useErrorMessage } from './errors';
 import { TextAreaField, type TextInputProps } from './fields';
 import { useAddressSuggestions } from './useAddressSuggestions';
@@ -13,6 +17,8 @@ interface AddressFieldProps extends Omit<TextInputProps, 'onChange' | 'type' | '
   onChange: (value: string) => void;
   /** Structured forms can fill postal code and city instead of using the full label. */
   onSelect?: (suggestion: AddressSuggestion) => void;
+  /** Postal code and city from the surrounding structured form. */
+  addressHints?: AddressHints;
   /** Keep international addresses editable, but suggest only for France. */
   suggestionsEnabled?: boolean;
   multiline?: boolean;
@@ -23,6 +29,7 @@ export function AddressField({
   value,
   onChange,
   onSelect,
+  addressHints,
   suggestionsEnabled = true,
   multiline,
   error,
@@ -32,9 +39,12 @@ export function AddressField({
   const { t } = useTranslation();
   const [focused, setFocused] = useState(false);
   const [edited, setEdited] = useState(false);
+  const locality = JSON.stringify(normalizeAddressHints(addressHints));
+  const [settledLocality, setSettledLocality] = useState(locality);
   const found = useAddressSuggestions(
     value,
-    focused && edited && suggestionsEnabled && !props.isDisabled,
+    focused && (edited || locality !== settledLocality) && suggestionsEnabled && !props.isDisabled,
+    addressHints,
   );
   const message = useErrorMessage()(error);
   const change = (text: string) => {
@@ -44,6 +54,9 @@ export function AddressField({
   };
   const select = (suggestion: AddressSuggestion) => {
     setEdited(false);
+    setSettledLocality(
+      onSelect && addressHints ? JSON.stringify(normalizeAddressHints(suggestion)) : locality,
+    );
     if (onSelect) onSelect(suggestion);
     else onChange(suggestion.label);
   };
@@ -61,6 +74,7 @@ export function AddressField({
           if (event.key === 'Escape' && found.length) {
             event.stopPropagation();
             setEdited(false);
+            setSettledLocality(locality);
           }
         }}
       >

@@ -154,3 +154,49 @@ test('site and multiline organization addresses accept suggestions on narrow scr
   await expect(address).toHaveValue(`${suggestion.fulltext}\nBâtiment B`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('postal code hints refresh selected addresses and reuse only matching cached results', async ({
+  page,
+}) => {
+  await session(page);
+  const calls: URL[] = [];
+  await page.route('https://data.geopf.fr/geocodage/completion/**', (route) => {
+    const url = new URL(route.request().url());
+    calls.push(url);
+    const zipcode = url.searchParams.get('zipcode') ?? '75011';
+    const city = zipcode === '69002' ? 'Lyon' : 'Paris';
+    return route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      json: {
+        status: 'OK',
+        results: [
+          { ...suggestion, zipcode, city, fulltext: `14 bis Rue Voltaire, ${zipcode} ${city}` },
+        ],
+      },
+    });
+  });
+  await page.goto('/app/finance/customers?modal=party&id=new');
+  const dialog = page.getByRole('dialog', { name: 'Nouveau client' });
+  const postalCode = dialog.getByRole('textbox', { name: 'Code postal' });
+  const input = dialog.getByRole('combobox', { name: 'Adresse', exact: true });
+  await postalCode.fill('75011');
+  await input.fill('14 bis Rue Voltaire');
+  await page.getByRole('option', { name: suggestion.fulltext }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Ville', exact: true })).toHaveValue('Paris');
+  expect(calls).toHaveLength(1);
+  expect(calls[0]?.searchParams.get('zipcode')).toBe('75011');
+
+  await postalCode.fill('69002');
+  await input.focus();
+  await page.getByRole('option', { name: '14 bis Rue Voltaire, 69002 Lyon' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Ville', exact: true })).toHaveValue('Lyon');
+  expect(calls).toHaveLength(2);
+  expect(calls[1]?.searchParams.get('zipcode')).toBe('69002');
+  expect(calls[1]?.searchParams.get('text')).toBe('14 bis Rue Voltaire');
+
+  await postalCode.fill('75011');
+  await input.focus();
+  await page.getByRole('option', { name: suggestion.fulltext }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Ville', exact: true })).toHaveValue('Paris');
+  expect(calls).toHaveLength(2);
+});

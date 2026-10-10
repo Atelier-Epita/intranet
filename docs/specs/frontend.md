@@ -93,6 +93,9 @@ Expect low to medium traffic; preloading pages or images is acceptable, but neve
   API (`type=StreetAddress`, five suggestions). Organization/host and site fields use the full address;
   customer/supplier selection fills street (including house number), postal code, city and FR, preserving
   the address complement. Manual and multiline entry remain available; non-French parties keep manual entry.
+- Customer/supplier lookups use a complete five-digit postal code as IGN's `zipcode` filter; otherwise
+  the city is appended to the search text. A complete postal code takes precedence over a stale city.
+  Locality changes refresh the active street lookup, cancel obsolete requests and use separate cache entries.
 - Lookups start after three characters and 400 ms of inactivity in an edited, focused field. Requests
   share a serial queue (at most one per second) and a bounded five-minute in-memory cache. No SSR calls.
   Readable `Retry-After` and quota/reset headers govern cooldowns; 429 without exposed headers waits at
