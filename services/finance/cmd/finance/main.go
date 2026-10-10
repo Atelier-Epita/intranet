@@ -113,7 +113,7 @@ func run() error {
 	customers := &party.Service{Store: st, Keys: keys, Index: index, Role: party.RoleCustomer}
 	suppliers := &party.Service{Store: st, Keys: keys, Index: index, Role: party.RoleSupplier}
 	invoices := &invoice.Service{Store: st, Customers: customers, Keys: keys, Settings: sets, TZ: cfg.Timezone, Log: log,
-		Org: &clients.Authz{BaseURL: cfg.AuthzURL, HTTP: hc}, Files: &clients.Files{BaseURL: cfg.FilesURL, HTTP: hc, Signer: signer},
+		Org: &clients.Authz{BaseURL: cfg.AuthzURL, HTTP: hc, Signer: signer}, Files: &clients.Files{BaseURL: cfg.FilesURL, HTTP: hc, Signer: signer},
 		Platform: pa.Noop{}}
 	quotes := &quote.Service{Store: st, Invoices: invoices, TZ: cfg.Timezone}
 	purchases := &purchase.Service{Store: st, Suppliers: suppliers, Settings: sets}

@@ -1,13 +1,13 @@
-import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { productsApi } from '../../api/projects';
 import type { Product, ProductInput, Project } from '../../api/projectTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
-import { QueryState } from '../../app/QueryState';
-import { ConfirmAction } from '../../components/ConfirmAction';
-import { Field } from '../../components/Field';
-import { Pagination } from '../../components/Pagination';
+import { type Column, DataTable } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { TextAreaField, TextInput } from '../../components/form/fields';
+import { useSubForm } from './overlays';
 import { capable } from './queries';
+import { SectionHeader, SubFormModal, useEditRemoveActions } from './SubFormModal';
 import { useSubList } from './useSubList';
 
 export interface ProductValues {
@@ -43,167 +43,138 @@ const valuesOf = (p?: Product): ProductValues => ({
   notes: p?.notes ?? '',
 });
 
-/** Products to make for a project, with their progress. */
-export function ProductsTab({ project }: { project: Project }) {
+/** Progress bar of a product (done / total). */
+function Progress({ product: p }: { product: Product }) {
   const { t } = useTranslation();
-  const list = useSubList(project.id, 'products', productsApi);
-  const editable = capable(project, 'edit_needs');
-  const current = list.query.data?.items.find((p) => p.id === list.editing);
-
+  const percent =
+    p.quantity > 0 ? Math.min(100, Math.round((p.done_quantity / p.quantity) * 100)) : 0;
   return (
-    <section aria-labelledby="products-title">
-      <div className="page-header">
-        <h2 id="products-title">{t('projects.tabs.products')}</h2>
-        {editable && list.editing === null && (
-          <button type="button" className="button" onClick={() => list.edit('new')}>
-            {t('projects.products.add')}
-          </button>
-        )}
+    <div className="flex min-w-32 items-center gap-2">
+      <div
+        role="progressbar"
+        aria-label={p.name}
+        aria-valuemin={0}
+        aria-valuemax={p.quantity}
+        aria-valuenow={p.done_quantity}
+        className="h-2 flex-1 overflow-hidden rounded-full bg-tertiary"
+      >
+        <div className="h-full rounded-full bg-brand-solid" style={{ width: `${percent}%` }} />
       </div>
-      {list.editing !== null && (
-        <ProductForm
-          key={list.editing}
-          initial={valuesOf(current)}
-          errors={list.errors}
-          pending={list.save.isPending}
-          error={list.save.error}
-          onCancel={() => list.edit(null)}
-          onSubmit={(input) => list.save.mutate({ id: current?.id, input })}
-          onInvalid={list.setErrors}
-        />
-      )}
-      {list.remove.isError && <ProblemAlert error={list.remove.error} />}
-      <QueryState query={list.query}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <p className="muted">{t('projects.products.empty')}</p>
-          ) : (
-            <>
-              <ul className="list-plain">
-                {page.items.map((p) => (
-                  <li key={p.id}>
-                    <span>
-                      {p.name}{' '}
-                      <span className="muted">
-                        {t('projects.products.progress', {
-                          done: p.done_quantity,
-                          total: p.quantity,
-                        })}
-                      </span>
-                      {p.notes && <span className="muted hint"> — {p.notes}</span>}
-                    </span>
-                    <span className="actions">
-                      <progress max={p.quantity} value={p.done_quantity} aria-label={p.name} />
-                      {editable && (
-                        <>
-                          <button
-                            type="button"
-                            className="button button-small"
-                            aria-label={t('projects.editOne', { name: p.name })}
-                            onClick={() => list.edit(p.id)}
-                          >
-                            {t('common.edit')}
-                          </button>
-                          <ConfirmAction
-                            danger
-                            label={t('common.remove')}
-                            message={t('projects.removeConfirm', { name: p.name })}
-                            onConfirm={() => list.remove.mutateAsync(p.id)}
-                          />
-                        </>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <Pagination {...list.pager.props(page.next_cursor)} />
-            </>
-          )
-        }
-      </QueryState>
-    </section>
+      <span className="whitespace-nowrap text-tertiary text-xs">
+        {t('projects.products.progress', { done: p.done_quantity, total: p.quantity })}
+      </span>
+    </div>
   );
 }
 
-interface ProductFormProps {
-  initial: ProductValues;
-  errors: Record<string, string>;
-  pending: boolean;
-  error: unknown;
-  onSubmit: (input: ProductInput) => void;
-  onInvalid: (errors: Record<string, string>) => void;
-  onCancel: () => void;
-}
-
-function ProductForm(props: ProductFormProps) {
-  const { initial, errors, pending, error, onSubmit, onInvalid, onCancel } = props;
+/** Products to make for a project, with their progress. */
+export function ProductsTab({ project }: { project: Project }) {
   const { t } = useTranslation();
-  const [v, setV] = useState(initial);
-  const set = (key: keyof ProductValues, value: string) => setV({ ...v, [key]: value });
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    const { input, errors: found } = productInput(v);
-    if (input) onSubmit(input);
-    else onInvalid(found);
-  }
+  const actions = useEditRemoveActions();
+  const form = useSubForm('project-product');
+  const list = useSubList(project.id, 'products', productsApi);
+  const editable = capable(project, 'edit_needs');
+  const items = list.query.data?.items;
+  const editing = form.id && form.id !== 'new' ? items?.find((p) => p.id === form.id) : undefined;
+
+  const columns: Column<Product>[] = [
+    {
+      id: 'name',
+      header: t('projects.products.name'),
+      isRowHeader: true,
+      cell: (p) => (
+        <span className="whitespace-normal break-words">
+          {p.name}
+          {p.notes && <span className="block font-normal text-tertiary text-xs">{p.notes}</span>}
+        </span>
+      ),
+    },
+    { id: 'progress', header: t('projects.products.done'), cell: (p) => <Progress product={p} /> },
+  ];
+
   return (
-    <form noValidate onSubmit={submit} className="section form-grid">
-      <Field name="name" label={t('projects.products.name')} error={errors.name} required>
-        {(a11y) => (
-          <input
-            {...a11y}
-            className="input"
-            maxLength={200}
-            value={v.name}
-            onChange={(e) => set('name', e.target.value)}
-          />
-        )}
-      </Field>
-      <Field name="quantity" label={t('projects.products.quantity')} error={errors.quantity}>
-        {(a11y) => (
-          <input
-            {...a11y}
-            className="input"
-            type="number"
-            min={1}
-            value={v.quantity}
-            onChange={(e) => set('quantity', e.target.value)}
-          />
-        )}
-      </Field>
-      <Field name="done_quantity" label={t('projects.products.done')} error={errors.done_quantity}>
-        {(a11y) => (
-          <input
-            {...a11y}
-            className="input"
-            type="number"
-            min={0}
-            value={v.done_quantity}
-            onChange={(e) => set('done_quantity', e.target.value)}
-          />
-        )}
-      </Field>
-      <Field name="notes" label={t('projects.products.notes')} error={errors.notes}>
-        {(a11y) => (
-          <textarea
-            {...a11y}
-            className="input"
-            rows={2}
-            maxLength={2000}
-            value={v.notes}
-            onChange={(e) => set('notes', e.target.value)}
-          />
-        )}
-      </Field>
-      {error ? <ProblemAlert error={error} /> : null}
-      <div className="actions">
-        <button type="submit" className="button button-primary" disabled={pending}>
-          {t('common.save')}
-        </button>
-        <button type="button" className="button" onClick={onCancel}>
-          {t('confirm.cancel')}
-        </button>
-      </div>
-    </form>
+    <section aria-labelledby="products-title">
+      <SectionHeader
+        title={t('projects.tabs.products')}
+        titleId="products-title"
+        addLabel={editable ? t('projects.products.add') : undefined}
+        onAdd={() => form.open({ sub: 'new' })}
+      />
+      {list.remove.isError && <ProblemAlert error={list.remove.error} />}
+      <DataTable
+        label={t('projects.tabs.products')}
+        columns={columns}
+        rows={items}
+        getRowId={(p) => p.id}
+        isLoading={list.query.isPending}
+        error={list.query.error}
+        onRetry={() => list.query.refetch()}
+        empty={<EmptyState compact title={t('projects.products.empty')} />}
+        onRowAction={editable ? (p) => form.open({ sub: p.id }) : undefined}
+        rowActions={
+          editable
+            ? (p) =>
+                actions(
+                  p.name,
+                  () => form.open({ sub: p.id }),
+                  () => list.remove.mutate(p.id),
+                )
+            : undefined
+        }
+        pagination={list.pager.props(list.query.data?.next_cursor)}
+      />
+      {editable && form.isOpen && (form.id === 'new' || editing) && (
+        <SubFormModal
+          key={form.id}
+          projectId={project.id}
+          kind="products"
+          api={productsApi}
+          itemId={editing?.id}
+          title={editing ? t('projects.products.edit') : t('projects.products.add')}
+          initial={valuesOf(editing)}
+          validate={productInput}
+          onClose={form.close}
+        >
+          {(v, set, errors) => (
+            <>
+              <TextInput
+                label={t('projects.products.name')}
+                value={v.name}
+                onChange={(name) => set({ name })}
+                maxLength={200}
+                error={errors.name}
+                isRequired
+              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextInput
+                  label={t('projects.products.quantity')}
+                  type="number"
+                  inputMode="numeric"
+                  value={v.quantity}
+                  onChange={(quantity) => set({ quantity })}
+                  error={errors.quantity}
+                />
+                <TextInput
+                  label={t('projects.products.done')}
+                  type="number"
+                  inputMode="numeric"
+                  value={v.done_quantity}
+                  onChange={(done_quantity) => set({ done_quantity })}
+                  error={errors.done_quantity}
+                />
+              </div>
+              <TextAreaField
+                label={t('projects.products.notes')}
+                value={v.notes}
+                onChange={(notes) => set({ notes })}
+                rows={2}
+                maxLength={2000}
+                error={errors.notes}
+              />
+            </>
+          )}
+        </SubFormModal>
+      )}
+    </section>
   );
 }

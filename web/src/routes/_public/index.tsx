@@ -19,7 +19,7 @@ export const Route = createFileRoute('/_public/')({
         { from: startOfDayIso(today), to: startOfDayIso(addDays(today, PLANNING_DAYS)), limit: 50 },
         loaderSignal(abortController),
       );
-      return { today, days, events: page.items, error: false };
+      return { today, days, events: page.items, nextCursor: page.next_cursor, error: false };
     } catch {
       return { today, days, events: [], error: true };
     }

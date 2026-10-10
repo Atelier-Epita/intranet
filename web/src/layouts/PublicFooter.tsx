@@ -1,17 +1,19 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { PublicSettings } from '../api/types';
-import styles from './Public.module.css';
+
+const footerLink =
+  'text-neutral-200 underline-offset-4 outline-brand-500 hover:text-white hover:underline focus-visible:outline-2';
 
 /** Lower bar with legal information built from the public settings. */
 export function PublicFooter({ settings }: { settings: PublicSettings | null }) {
   const { t } = useTranslation();
   const name = settings?.association_name ?? t('common.appName');
   return (
-    <footer className={styles.footer}>
-      <div className={`container ${styles.footerInner}`}>
-        <div className={styles.legal}>
-          <p className={styles.footerName}>{settings?.legal_name ?? name}</p>
+    <footer className="mt-16 bg-neutral-950 text-neutral-300 text-sm" data-ui>
+      <div className="mx-auto flex max-w-container flex-wrap justify-between gap-x-8 gap-y-4 px-4 py-8 sm:px-6 lg:px-8">
+        <div className="space-y-1">
+          <p className="font-semibold text-white">{settings?.legal_name ?? name}</p>
           {settings ? (
             <>
               <p>{settings.address}</p>
@@ -24,21 +26,27 @@ export function PublicFooter({ settings }: { settings: PublicSettings | null }) 
           )}
         </div>
         <nav aria-label={t('footer.label')}>
-          <ul className={styles.footerLinks}>
+          <ul className="flex flex-wrap gap-x-5 gap-y-2">
             <li>
-              <Link to="/legal-notice">{t('footer.legal')}</Link>
+              <Link to="/legal-notice" className={footerLink}>
+                {t('footer.legal')}
+              </Link>
             </li>
             <li>
-              <Link to="/privacy">{t('footer.privacy')}</Link>
+              <Link to="/privacy" className={footerLink}>
+                {t('footer.privacy')}
+              </Link>
             </li>
-            {settings?.contact_email && (
+            {settings?.contact_email_image && (
               <li>
-                <a href={`mailto:${settings.contact_email}`}>{t('footer.contact')}</a>
+                <Link to="/" hash="contact" className={footerLink}>
+                  {t('footer.contact')}
+                </Link>
               </li>
             )}
           </ul>
         </nav>
-        <p className={styles.copyright}>
+        <p className="basis-full border-neutral-700 border-t pt-4">
           {t('footer.rights', { year: new Date().getFullYear(), name })}
         </p>
       </div>

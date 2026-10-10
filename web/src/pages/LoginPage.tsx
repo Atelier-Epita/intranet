@@ -1,25 +1,35 @@
 import { useNavigate } from '@tanstack/react-router';
+import { Button } from '@ui/base/buttons/button';
+import { Input } from '@ui/base/input/input';
+import { FeaturedIcon } from '@ui/foundations/featured-icon/featured-icon';
+import { LogIn01 } from '@untitledui/icons';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { devLogin, loginUrl } from '../api/auth';
 import type { AuthConfig } from '../api/types';
-import styles from '../layouts/Public.module.css';
-import pageStyles from './LoginPage.module.css';
+import { BrandDecoration } from '../components/brand/BrandDecoration';
+import { CTA_PRIMARY, PUBLIC_WRAP } from '../layouts/publicStyles';
 
+/** Login page (SSR): single sign-on button, plus a development login when enabled. */
 export function LoginPage({ config, redirect }: { config: AuthConfig; redirect: string }) {
   const { t } = useTranslation();
   return (
-    <div className={`container ${styles.page} ${pageStyles.login}`}>
-      <h1>{t('login.title')}</h1>
-      <p>{t('login.lead')}</p>
-      {config.oidc && (
-        <p>
-          <a className="button button-primary" href={loginUrl(redirect)}>
+    <div className={`${PUBLIC_WRAP} relative isolate flex justify-center py-12 sm:py-20`} data-ui>
+      <BrandDecoration placement="bottom-left" part="lower" tone="ink" size="md" />
+      <BrandDecoration placement="top-right" part="upper" size="md" intensity="soft" />
+      <div className="relative z-10 flex w-full max-w-md flex-col gap-6 rounded-2xl bg-primary p-6 shadow-lg ring-1 ring-secondary sm:p-8">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <FeaturedIcon icon={LogIn01} color="brand" theme="light" size="lg" />
+          <h1 className="font-semibold text-display-xs text-primary">{t('login.title')}</h1>
+          <p className="text-md text-tertiary">{t('login.lead')}</p>
+        </div>
+        {config.oidc && (
+          <a className={`${CTA_PRIMARY} w-full`} href={loginUrl(redirect)}>
             {t('login.sso')}
           </a>
-        </p>
-      )}
-      {config.dev_login && <DevLoginForm redirect={redirect} />}
+        )}
+        {config.dev_login && <DevLoginForm redirect={redirect} />}
+      </div>
     </div>
   );
 }
@@ -29,14 +39,15 @@ function DevLoginForm({ redirect }: { redirect: string }) {
   const navigate = useNavigate();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
     setPending(true);
     setError(false);
     try {
-      await devLogin(String(form.get('username')), String(form.get('password')));
+      await devLogin(username, password);
       await navigate({ href: redirect });
     } catch {
       setError(true);
@@ -46,39 +57,42 @@ function DevLoginForm({ redirect }: { redirect: string }) {
   }
 
   return (
-    <section className={pageStyles.dev} aria-labelledby="dev-login-title">
-      <h2 id="dev-login-title">{t('login.devTitle')}</h2>
-      <p className="muted">{t('login.devHint')}</p>
-      <form onSubmit={onSubmit}>
-        <div className="field">
-          <label htmlFor="dev-username">{t('login.username')}</label>
-          <input
-            id="dev-username"
-            name="username"
-            className="input"
-            autoComplete="username"
-            required
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="dev-password">{t('login.password')}</label>
-          <input
-            id="dev-password"
-            name="password"
-            type="password"
-            className="input"
-            autoComplete="current-password"
-            required
-          />
-        </div>
+    <section
+      className="flex flex-col gap-4 rounded-xl border border-secondary border-dashed p-4"
+      aria-labelledby="dev-login-title"
+    >
+      <div>
+        <h2 id="dev-login-title" className="font-semibold text-md text-primary">
+          {t('login.devTitle')}
+        </h2>
+        <p className="text-sm text-tertiary">{t('login.devHint')}</p>
+      </div>
+      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+        <Input
+          label={t('login.username')}
+          name="username"
+          autoComplete="username"
+          isRequired
+          value={username}
+          onChange={setUsername}
+        />
+        <Input
+          label={t('login.password')}
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          isRequired
+          value={password}
+          onChange={setPassword}
+        />
         {error && (
-          <p className="alert" role="alert">
+          <p role="alert" className="text-error-primary text-sm">
             {t('login.error')}
           </p>
         )}
-        <button type="submit" className="button" disabled={pending}>
+        <Button type="submit" color="secondary" isLoading={pending} showTextWhileLoading>
           {pending ? t('login.submitting') : t('login.submit')}
-        </button>
+        </Button>
       </form>
     </section>
   );

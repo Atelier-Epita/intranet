@@ -1,3 +1,4 @@
+import { AlertCircle } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import { stepUpUrl } from '../api/auth';
 import { ApiError } from '../api/client';
@@ -29,6 +30,7 @@ const KNOWN = new Set([
   'item_deleted',
   'item_not_deleted',
   'item_not_found',
+  'label_too_small',
   'items_unavailable',
   'insufficient_stock',
   'not_consumable',
@@ -95,6 +97,17 @@ function messageKey(err: unknown): string {
   return 'generic';
 }
 
+/** Translated one-line message of an API error (toasts, inline notices). */
+export function useProblemMessage(): (err: unknown) => string {
+  const { t } = useTranslation();
+  return (err) => t(`problem.${messageKey(err)}` as 'problem.generic');
+}
+
+const BUTTON =
+  'inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-1.5 font-semibold text-sm shadow-xs outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2';
+const PRIMARY = `${BUTTON} bg-brand-solid text-black hover:bg-brand-solid_hover`;
+const SECONDARY = `${BUTTON} bg-primary text-secondary ring-1 ring-primary ring-inset hover:bg-primary_hover`;
+
 function currentPath(): string {
   return `${window.location.pathname}${window.location.search}`;
 }
@@ -115,25 +128,36 @@ export function ProblemAlert({ error, onRetry }: ProblemAlertProps) {
   const key = messageKey(error);
 
   return (
-    <div role="alert" className="alert">
-      <p>{t(`problem.${key}` as 'problem.generic')}</p>
-      <div className="actions">
-        {key === 'step_up_required' && (
-          <a className="button button-primary" href={stepUpUrl(currentPath())}>
-            {t('problem.stepUpAction')}
-          </a>
-        )}
-        {key === 'admin_mode_required' && me.can_admin_mode && (
-          <button type="button" className="button" onClick={() => setAdminMode(true)}>
-            {t('problem.adminModeAction')}
-          </button>
-        )}
-        {onRetry && key !== 'step_up_required' && (
-          <button type="button" className="button" onClick={onRetry}>
-            {t('common.retry')}
-          </button>
-        )}
-      </div>
+    <div
+      role="alert"
+      className="flex flex-col gap-3 rounded-xl bg-error-primary p-4 text-sm ring-1 ring-error_subtle sm:flex-row sm:items-start"
+      data-ui
+    >
+      <AlertCircle className="size-5 shrink-0 text-fg-error-primary" aria-hidden="true" />
+      <p className="min-w-0 flex-1 font-medium text-error-primary">
+        {t(`problem.${key}` as 'problem.generic')}
+      </p>
+      {(key === 'step_up_required' ||
+        (key === 'admin_mode_required' && me.can_admin_mode) ||
+        onRetry) && (
+        <div className="flex flex-wrap gap-2">
+          {key === 'step_up_required' && (
+            <a className={PRIMARY} href={stepUpUrl(currentPath())}>
+              {t('problem.stepUpAction')}
+            </a>
+          )}
+          {key === 'admin_mode_required' && me.can_admin_mode && (
+            <button type="button" className={SECONDARY} onClick={() => setAdminMode(true)}>
+              {t('problem.adminModeAction')}
+            </button>
+          )}
+          {onRetry && key !== 'step_up_required' && (
+            <button type="button" className={SECONDARY} onClick={onRetry}>
+              {t('common.retry')}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

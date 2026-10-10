@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDay, formatTime, isoDay } from '../lib/dates';
-import styles from './EventList.module.css';
+import { StatusBadge } from './StatusBadge';
+import { cx } from './ui/utils/cx';
 
 /** Fields of a public event or an occurrence needed by the planning. */
 export interface PlanningEntry {
@@ -55,28 +56,40 @@ export function EventList<T extends PlanningEntry>(props: EventListProps<T>) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const Heading = headingLevel;
-  const listClass = props.layout === 'list' ? `${styles.days} ${styles.list}` : styles.days;
   return (
-    <ol className={listClass}>
+    <ol
+      className={cx(
+        'grid gap-4',
+        props.layout === 'list' ? 'grid-cols-1' : 'grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]',
+      )}
+      data-ui
+    >
       {[...groupByDay(events, days)].map(([day, items]) => (
-        <li key={day} className={styles.day}>
-          <Heading className={styles.dayTitle}>
+        <li key={day} className="min-w-0 border-brand-500 border-t-4 pt-3">
+          <Heading className="mb-2 flex flex-wrap items-baseline gap-2 font-semibold text-md text-primary capitalize">
             {formatDay(day, locale)}
-            {day === today && <span className={styles.today}>{t('events.today')}</span>}
+            {day === today && (
+              <span className="rounded-full bg-brand-solid px-2 font-medium text-black text-xs normal-case">
+                {t('events.today')}
+              </span>
+            )}
           </Heading>
           {items.length === 0 ? (
-            <p className="muted">{t('events.noEventDay')}</p>
+            <p className="text-sm text-tertiary">{t('events.noEventDay')}</p>
           ) : (
-            <ul className={styles.events}>
+            <ul className="flex flex-col gap-3">
               {items.map((e) => {
                 const site = siteName?.(e.site_id);
                 const place = [site, e.location].filter(Boolean).join(' · ');
                 return (
                   <li
                     key={e.id}
-                    className={e.busy ? `${styles.event} ${styles.busy}` : styles.event}
+                    className={cx(
+                      'min-w-0 border-l-2 pl-3 text-sm',
+                      e.busy ? 'border-secondary border-dashed text-tertiary' : 'border-brand-500',
+                    )}
                   >
-                    <p className={styles.time}>
+                    <p className="text-tertiary">
                       {e.all_day
                         ? t('events.allDay')
                         : t('events.timeRange', {
@@ -84,12 +97,21 @@ export function EventList<T extends PlanningEntry>(props: EventListProps<T>) {
                             end: formatTime(e.ends_at, locale),
                           })}
                     </p>
-                    <p className={styles.title}>
+                    <p
+                      className={cx(
+                        'break-words',
+                        e.busy ? 'italic' : 'font-semibold text-md text-primary',
+                      )}
+                    >
                       {e.busy ? t('events.busy') : (renderTitle?.(e) ?? e.title)}
                     </p>
-                    {place && <p className="muted">{place}</p>}
+                    {place && <p className="break-words text-tertiary">{place}</p>}
                     {!e.busy && e.external_guests_allowed && (
-                      <p className={styles.badge}>{t('events.externalGuests')}</p>
+                      <p className="mt-1">
+                        <StatusBadge tone="success" dot={false}>
+                          {t('events.externalGuests')}
+                        </StatusBadge>
+                      </p>
                     )}
                     {!e.busy && renderExtra?.(e)}
                   </li>

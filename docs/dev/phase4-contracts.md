@@ -182,6 +182,8 @@ External devices only use the HTTP API through the gateway; Kafka stays internal
 - **Label printing**: consumes `inventory.label.print_requested` → print job for an online label printer of the
   item's site (round robin; queued when none online). Job payload: label SVG URL + raw fields (the URL is the
   device-authenticated agent endpoint `GET /v1/devices/agent/jobs/{id}/label.svg`, not a presigned URL).
+  The payload includes `template` and the agent SVG endpoint forwards it to inventory; legacy requests
+  and jobs without it use `medium` (62×29 mm), so the printer uses the same format as the preview.
   `mock` driver in the reference agent; no real printer protocol yet.
 - **3D printers (Moonraker)**: per device Moonraker URL + API key; a lease job polls `printer.objects.query`
   (state, progress, temperatures) and the job history (`server.history.list`), storing prints

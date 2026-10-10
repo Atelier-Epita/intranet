@@ -1,0 +1,120 @@
+/*
+ * Brand overrides of the Untitled UI theme. With untitled-theme.css, the only place with raw colours.
+ * Brand: yellow #fab60a (brand-500), dark blue #222838 (neutral-950, dark surface), black.
+ * Yellow never carries text on a light background (1.8:1): brand text and focus rings use the
+ * dark blue in light mode and the yellow in dark mode (8.2:1 on #222838). Solid brand surfaces
+ * (primary buttons) carry black text in both themes (11.8:1).
+ */
+@theme {
+  --font-body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-brand-25: #fffdf5;
+  --color-brand-50: #fff9e6;
+  --color-brand-100: #fef0c3;
+  --color-brand-200: #fde293;
+  --color-brand-300: #fcd05a;
+  --color-brand-400: #fbbf2a;
+  --color-brand-500: #fab60a;
+  --color-brand-600: #dc9a03;
+  --color-brand-700: #b37506;
+  --color-brand-800: #8f5b0c;
+  --color-brand-900: #764b0f;
+  --color-brand-950: #442803;
+
+  /* Neutrals tinted towards the brand dark blue; 950 is the brand dark blue itself. */
+  --color-neutral-25: #fbfbfc;
+  --color-neutral-50: #f6f7f9;
+  --color-neutral-100: #eff0f4;
+  --color-neutral-200: #e2e4ea;
+  --color-neutral-300: #cbced7;
+  --color-neutral-400: #9ba0b0;
+  --color-neutral-500: #767c8f;
+  --color-neutral-600: #5c6378;
+  --color-neutral-700: #474e63;
+  --color-neutral-800: #343b50;
+  --color-neutral-900: #2a3043;
+  --color-neutral-950: #222838;
+
+  /* Warm paper, cool blue, teal and violet provide depth without competing with the yellow. */
+  --color-canvas: #f7f7f2;
+  --color-warm-wash: #fff4d8;
+  --color-warm-ink: #785214;
+  --color-blue-wash: #eaf0fb;
+  --color-blue-ink: #30569b;
+  --color-teal-wash: #e4f3ed;
+  --color-teal-ink: #206655;
+  --color-violet-wash: #f0eafa;
+  --color-violet-ink: #725197;
+  --color-rose-wash: #fbece6;
+  --color-rose-ink: #974d39;
+  --color-hero-glow: #365a78;
+
+  /* Flag artwork keeps its identifying colours in both themes. */
+  --color-flag-fr-blue: #002654;
+  --color-flag-fr-red: #ed2939;
+  --color-flag-uk-blue: #012169;
+  --color-flag-uk-red: #c8102e;
+
+  --color-text-brand-primary: var(--color-neutral-950);
+  --color-text-brand-secondary: var(--color-neutral-900);
+  --color-text-brand-secondary_hover: var(--color-neutral-950);
+  --color-text-brand-tertiary: var(--color-neutral-800);
+  --color-text-brand-tertiary_alt: var(--color-neutral-800);
+  --color-border-brand: var(--color-neutral-950);
+  --color-focus-ring: var(--color-neutral-950);
+  --color-fg-brand-primary: var(--color-brand-600);
+  --color-fg-brand-secondary: var(--color-brand-500);
+  --color-bg-brand-solid: var(--color-brand-500);
+  --color-bg-brand-solid_hover: var(--color-brand-400);
+  --color-bg-brand-section: var(--color-neutral-950);
+  --color-bg-brand-section_subtle: var(--color-neutral-900);
+  /* Badges: darker yellow text on the light yellow background (AA contrast). */
+  --color-utility-brand-600: var(--color-brand-800);
+  --color-utility-brand-700: var(--color-brand-900);
+
+  /* Layout sizes shared by the shell. */
+  --spacing-sidebar: 16rem;
+  --spacing-topbar: 4.5rem;
+}
+
+@layer base {
+  :root[data-theme="dark"] {
+    --color-canvas: #191f2b;
+    --color-warm-wash: #393021;
+    --color-warm-ink: #f2cf8f;
+    --color-blue-wash: #25354e;
+    --color-blue-ink: #acc9fb;
+    --color-teal-wash: #203b37;
+    --color-teal-ink: #9bd8c4;
+    --color-violet-wash: #352d48;
+    --color-violet-ink: #d2bbee;
+    --color-rose-wash: #422e2b;
+    --color-rose-ink: #efbaa7;
+    --color-alpha-white: #222838;
+    --color-text-brand-primary: var(--color-brand-400);
+    --color-text-brand-secondary: var(--color-brand-400);
+    --color-text-brand-secondary_hover: var(--color-brand-300);
+    --color-text-brand-tertiary: var(--color-brand-400);
+    --color-text-brand-tertiary_alt: var(--color-brand-400);
+    --color-border-brand: var(--color-brand-500);
+    --color-focus-ring: var(--color-brand-500);
+    --color-bg-brand-solid: var(--color-brand-500);
+    --color-bg-brand-solid_hover: var(--color-brand-400);
+    --color-bg-brand-primary: var(--color-neutral-800);
+    --color-bg-brand-secondary: var(--color-neutral-700);
+    --text-color-brand-secondary: var(--color-text-brand-secondary);
+    --text-color-brand-tertiary: var(--color-text-brand-tertiary);
+    --text-color-brand-primary: var(--color-text-brand-primary);
+    --text-color-brand-secondary_hover: var(--color-text-brand-secondary_hover);
+    --text-color-brand-tertiary_alt: var(--color-text-brand-tertiary_alt);
+    --border-color-brand: var(--color-border-brand);
+    --ring-color-brand: var(--color-border-brand);
+    --outline-color-brand: var(--color-border-brand);
+    --background-color-brand-solid: var(--color-bg-brand-solid);
+    --background-color-brand-solid_hover: var(--color-bg-brand-solid_hover);
+    --background-color-brand-primary: var(--color-bg-brand-primary);
+    --background-color-brand-secondary: var(--color-bg-brand-secondary);
+  }
+}

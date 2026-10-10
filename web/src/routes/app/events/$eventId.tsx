@@ -1,19 +1,13 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { guard } from '../../../app/guard';
-import { EventDetailPage } from '../../../features/events/EventDetailPage';
-import { Permissions } from '../../../lib/permissions';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** Legacy event page: redirects to the event modal of the planning. */
 export const Route = createFileRoute('/app/events/$eventId')({
-  beforeLoad: guard(Permissions.eventsRead),
-  validateSearch: (search: Record<string, unknown>): { at?: string } => ({
-    at:
-      typeof search.at === 'string' && !Number.isNaN(Date.parse(search.at)) ? search.at : undefined,
-  }),
-  component: EventRoute,
+  beforeLoad: ({ params, search }) => {
+    const at = (search as { at?: unknown }).at;
+    throw redirect({
+      to: '/app/events',
+      search: { modal: 'event', id: params.eventId, at: typeof at === 'string' ? at : undefined },
+      replace: true,
+    });
+  },
 });
-
-function EventRoute() {
-  const { eventId } = Route.useParams();
-  const { at } = Route.useSearch();
-  return <EventDetailPage key={eventId} eventId={eventId} at={at} />;
-}

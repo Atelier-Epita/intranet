@@ -1,18 +1,40 @@
 import 'i18next';
+import type adminFr from './locales/admin.fr.json';
+import type borrowingFr from './locales/borrowing.fr.json';
+import type dashboardFr from './locales/dashboard.fr.json';
 import type devicesFr from './locales/devices.fr.json';
+import type eventsFr from './locales/events.fr.json';
 import type financeFr from './locales/finance.fr.json';
 import type fr from './locales/fr.json';
+import type inventoryFr from './locales/inventory.fr.json';
+import type membersFr from './locales/members.fr.json';
 import type notificationsFr from './locales/notifications.fr.json';
+import type profileFr from './locales/profile.fr.json';
+import type projectsFr from './locales/projects.fr.json';
+import type publicFr from './locales/public.fr.json';
+import type searchFr from './locales/search.fr.json';
+import type uiFr from './locales/ui.fr.json';
 
 declare module 'i18next' {
   interface CustomTypeOptions {
     defaultNS: 'translation';
     resources: {
-      translation: typeof fr & {
-        finance: typeof financeFr;
-        notifications: typeof notificationsFr;
-        devices: typeof devicesFr;
-      };
+      translation: typeof fr &
+        typeof adminFr &
+        typeof publicFr & {
+          finance: typeof financeFr;
+          notifications: typeof notificationsFr;
+          devices: typeof devicesFr;
+          ui: typeof uiFr;
+          dashboard: typeof dashboardFr;
+          eventsApp: typeof eventsFr;
+          projects: typeof projectsFr;
+          members: typeof membersFr;
+          profile: typeof profileFr;
+          search: typeof searchFr;
+          inventory: typeof inventoryFr;
+          borrowing: typeof borrowingFr;
+        };
     };
   }
 }

@@ -1,68 +1,89 @@
-import { useId } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DocumentFilters } from '../../api/financeTypes';
+import { FilterBar } from '../../components/FilterBar';
+import { SelectField } from '../../components/form/fields';
+import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { ProjectPicker } from '../projects/ProjectPicker';
-import { SiteSelect, type StatusKind } from './common';
-import { PartyPicker } from './PartyPicker';
-import { SearchInput } from './SearchInput';
+import { PartyPicker } from './pickers';
+import { ALL, SiteField, type StatusKind } from './ui';
 
 export interface DocFiltersProps {
   kind: StatusKind;
   statuses: readonly string[];
   value: DocumentFilters;
   onChange: (filters: DocumentFilters) => void;
-  /** Hides the project filter (project-scoped lists). */
-  hideProject?: boolean;
+  /** Number of rows shown (announced by the search). */
+  count?: number;
+  /** Extra filters (invoice kind, overdue…). */
+  children?: ReactNode;
 }
 
-/** Search, status, site, customer and project filters of a document list. */
-export function DocFilters({ kind, statuses, value, onChange, hideProject }: DocFiltersProps) {
+/** Debounced search (sent once two characters are typed) reported to the list filters. */
+export function useSearchFilter(onSearch: (q: string | undefined) => void) {
+  const [text, setText] = useState('');
+  const q = useDebouncedValue(text.trim(), 300);
+  const effective = q.length >= 2 ? q : '';
+  const report = useRef(onSearch);
+  report.current = onSearch;
+  const sent = useRef('');
+  useEffect(() => {
+    if (effective === sent.current) return;
+    sent.current = effective;
+    report.current(effective || undefined);
+  }, [effective]);
+  return { text, setText };
+}
+
+/** Search, status, site, customer and project filters of a quote / invoice list. */
+export function DocFilters({ kind, statuses, value, onChange, count, children }: DocFiltersProps) {
   const { t } = useTranslation();
-  const id = useId();
   const set = (patch: DocumentFilters) => onChange({ ...value, ...patch });
+  const search = useSearchFilter((q) => set({ q }));
+  const active = Object.values(value).some((v) => v !== undefined) || search.text !== '';
   return (
-    <div className="toolbar">
-      <SearchInput onSearch={(q) => set({ q })} />
-      <div className="field">
-        <label htmlFor={`${id}-status`}>{t('finance.fields.status')}</label>
-        <select
-          id={`${id}-status`}
-          className="input"
-          value={value.status ?? ''}
-          onChange={(e) => set({ status: e.target.value || undefined })}
-        >
-          <option value="">{t('finance.all')}</option>
-          {statuses.map((s) => (
-            <option key={s} value={s}>
-              {t(`finance.statuses.${kind}.${s}` as 'finance.statuses.quote.draft')}
-            </option>
-          ))}
-        </select>
-      </div>
-      <SiteSelect
-        value={value.site ?? ''}
-        onChange={(s) => set({ site: s || undefined })}
-        emptyLabel={t('finance.all')}
+    <FilterBar
+      search={{
+        value: search.text,
+        onChange: search.setText,
+        label: t('finance.search'),
+        placeholder: t('finance.searchDocuments'),
+        count,
+      }}
+      onReset={
+        active
+          ? () => {
+              search.setText('');
+              onChange({});
+            }
+          : undefined
+      }
+    >
+      <SelectField
+        label={t('finance.fields.status')}
+        value={value.status ?? ALL}
+        onChange={(s) => set({ status: s === ALL ? undefined : s })}
+        options={[
+          { id: ALL, label: t('finance.all') },
+          ...statuses.map((s) => ({
+            id: s,
+            label: t(`finance.statuses.${kind}.${s}` as 'finance.statuses.quote.draft'),
+          })),
+        ]}
       />
-      <div className="field">
-        <label htmlFor={`${id}-customer`}>{t('finance.fields.customer')}</label>
-        <PartyPicker
-          id={`${id}-customer`}
-          party="customers"
-          value={value.customer ?? ''}
-          onChange={(c) => set({ customer: c || undefined })}
-        />
-      </div>
-      {!hideProject && (
-        <div className="field">
-          <label htmlFor={`${id}-project`}>{t('finance.fields.project')}</label>
-          <ProjectPicker
-            id={`${id}-project`}
-            value={value.project ?? ''}
-            onChange={(p) => set({ project: p || undefined })}
-          />
-        </div>
-      )}
-    </div>
+      <SiteField value={value.site ?? ''} onChange={(s) => set({ site: s || undefined })} withAll />
+      <PartyPicker
+        party="customers"
+        label={t('finance.fields.customer')}
+        value={value.customer ?? ''}
+        onChange={(c) => set({ customer: c || undefined })}
+      />
+      <ProjectPicker
+        label={t('finance.fields.project')}
+        value={value.project ?? ''}
+        onChange={(p) => set({ project: p || undefined })}
+      />
+      {children}
+    </FilterBar>
   );
 }

@@ -1,7 +1,9 @@
 import { createRootRouteWithContext, HeadContent, Scripts } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { I18nProvider as AriaI18nProvider } from 'react-aria-components';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import { PrefsProvider, usePrefs } from '../components/PrefsProvider';
+import { ariaLocale } from '../lib/locale';
 import type { RouterContext } from '../router';
 import globalCss from '../styles/global.css?url';
 
@@ -46,7 +48,8 @@ function Document({ children }: { children: ReactNode }) {
         <a className="skip-link" href="#main">
           {t('common.skipToContent')}
         </a>
-        {children}
+        {/* React Aria components (dates, tables, menus) follow the interface language. */}
+        <AriaI18nProvider locale={ariaLocale(lang)}>{children}</AriaI18nProvider>
         <Scripts />
       </body>
     </html>

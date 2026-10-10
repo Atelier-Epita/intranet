@@ -151,7 +151,8 @@ func (h *Handler) agentLabel(c *gin.Context) {
 		httpx.Fail(c, job.ErrNotFound)
 		return
 	}
-	svg, err := h.Labels.LabelSVG(c.Request.Context(), item)
+	template, _ := j.Payload["template"].(string)
+	svg, err := h.Labels.LabelSVG(c.Request.Context(), item, template)
 	switch {
 	case errors.Is(err, clients.ErrNotFound):
 		httpx.Fail(c, problem.NotFound("item_not_found", "the labelled item no longer exists"))

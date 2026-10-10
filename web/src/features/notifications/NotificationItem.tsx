@@ -1,8 +1,10 @@
 import { Link } from '@tanstack/react-router';
+import { Button } from '@ui/base/buttons/button';
+import { cx } from '@ui/utils/cx';
 import { useTranslation } from 'react-i18next';
 import type { AppNotification } from '../../api/notificationTypes';
+import { StatusBadge } from '../../components/StatusBadge';
 import { formatDateTime } from '../../lib/dates';
-import styles from './Notifications.module.css';
 
 export interface NotificationItemProps {
   notification: AppNotification;
@@ -11,7 +13,7 @@ export interface NotificationItemProps {
   compact?: boolean;
 }
 
-/** One notification: title, body, date, link and read state. */
+/** One notification: title (link), body, date and read state. */
 export function NotificationItem({ notification: n, onRead, compact }: NotificationItemProps) {
   const { t, i18n } = useTranslation();
   const unread = !n.read_at;
@@ -19,28 +21,52 @@ export function NotificationItem({ notification: n, onRead, compact }: Notificat
     if (unread) onRead(n.id);
   };
   return (
-    <li className={unread ? `${styles.item} ${styles.unread}` : styles.item}>
-      <div className={styles.itemHead}>
-        <strong className={styles.itemTitle}>
+    <li
+      className={cx(
+        'relative flex flex-col gap-1 border-secondary border-b py-3 last:border-b-0',
+        compact ? 'px-0' : 'px-4 sm:px-5',
+        unread && 'bg-brand-primary/40',
+      )}
+    >
+      {unread && (
+        <span
+          aria-hidden="true"
+          className="absolute top-0 bottom-0 left-0 w-1 rounded-r bg-brand-solid"
+        />
+      )}
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p
+          className={cx(
+            'min-w-0 flex-1 break-words text-sm',
+            unread ? 'font-semibold' : 'font-medium',
+            'text-primary',
+          )}
+        >
           {n.link ? (
-            <Link to={n.link as '/'} onClick={markIfUnread}>
+            <Link
+              to={n.link as '/'}
+              onClick={markIfUnread}
+              className="outline-focus-ring hover:underline focus-visible:outline-2"
+            >
               {n.title}
             </Link>
           ) : (
             n.title
           )}
-        </strong>
-        {unread && <span className="badge badge-accent">{t('notifications.unreadBadge')}</span>}
+        </p>
+        {unread && <StatusBadge tone="brand">{t('notifications.unreadBadge')}</StatusBadge>}
       </div>
-      {!compact && n.body && <p className={styles.itemBody}>{n.body}</p>}
-      <div className={styles.itemFoot}>
-        <time dateTime={n.created_at} className="muted">
+      {!compact && n.body && (
+        <p className="whitespace-pre-line break-words text-sm text-tertiary">{n.body}</p>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <time dateTime={n.created_at} className="text-tertiary text-xs">
           {formatDateTime(n.created_at, i18n.language)}
         </time>
         {unread && (
-          <button type="button" className="button button-small" onClick={() => onRead(n.id)}>
+          <Button color="link-color" size="sm" onPress={() => onRead(n.id)}>
             {t('notifications.markRead')}
-          </button>
+          </Button>
         )}
       </div>
     </li>

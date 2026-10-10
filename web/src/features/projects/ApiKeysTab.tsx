@@ -1,7 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CreatedApiKey } from '../../api/authzTypes';
+import type { ApiKey, CreatedApiKey } from '../../api/authzTypes';
 import {
   createProjectApiKey,
   listProjectApiKeys,
@@ -10,24 +11,31 @@ import {
 } from '../../api/projectAccess';
 import type { Project } from '../../api/projectTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
-import { QueryState } from '../../app/QueryState';
-import { ConfirmAction } from '../../components/ConfirmAction';
-import { Field } from '../../components/Field';
-import { Pagination } from '../../components/Pagination';
+import { type Column, DataTable } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { DateField } from '../../components/form/DateField';
+import { mergeFieldErrors } from '../../components/form/errors';
+import { FormModal } from '../../components/form/FormModal';
+import { TextAreaField, TextInput } from '../../components/form/fields';
+import { AppModal } from '../../components/overlay/AppModal';
+import { useConfirm } from '../../components/overlay/ConfirmDialog';
 import { SecretReveal } from '../../components/SecretReveal';
-import { serverFieldErrors } from '../../lib/forms';
+import { StatusBadge } from '../../components/StatusBadge';
+import { formatDateTime } from '../../lib/dates';
 import { useCursorPagination } from '../../lib/useCursorPagination';
-import { ApiKeyTable } from '../authz/ApiKeyTable';
-import { parseCidrs } from '../profile/ApiKeyForm';
+import { keyState, parseCidrs } from '../authz/apiKeys';
+import { useSubForm } from './overlays';
 import { ProjectPermissions, projectGrants } from './ProjectPermissions';
 import { projectKeys } from './queries';
+import { SectionHeader } from './SubFormModal';
 
 /** Project-owned API keys: creation (project permissions only), rotation and revocation. */
 export function ApiKeysTab({ project }: { project: Project }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const client = useQueryClient();
+  const confirm = useConfirm();
+  const form = useSubForm('project-key');
   const pager = useCursorPagination(project.id);
-  const [creating, setCreating] = useState(false);
   const [secret, setSecret] = useState<CreatedApiKey | null>(null);
   const key = projectKeys.keys(project.id);
   const query = useQuery({
@@ -47,74 +55,145 @@ export function ApiKeysTab({ project }: { project: Project }) {
     mutationFn: (id: string) => revokeProjectApiKey(project, id),
     onSuccess: refresh,
   });
+  const date = (iso?: string) => (iso ? formatDateTime(iso, i18n.language) : undefined);
+
+  const columns: Column<ApiKey>[] = [
+    { id: 'name', header: t('apiKeys.name'), isRowHeader: true, cell: (k) => k.name },
+    { id: 'prefix', header: t('apiKeys.prefix'), cell: (k) => <code>atl_{k.prefix}_…</code> },
+    {
+      id: 'scopes',
+      header: t('apiKeys.scopes'),
+      hideBelow: 'md',
+      cell: (k) =>
+        (k.grants ?? []).length === 0 ? (
+          t('apiKeys.noScope')
+        ) : (
+          <span className="whitespace-normal break-all font-mono text-xs">
+            {(k.grants ?? []).map((g) => g.permission).join(', ')}
+          </span>
+        ),
+    },
+    {
+      id: 'cidrs',
+      header: t('apiKeys.cidrs'),
+      hideBelow: 'lg',
+      cell: (k) => (k.allowed_cidrs ?? []).join(', ') || t('apiKeys.anyIp'),
+    },
+    {
+      id: 'expires',
+      header: t('apiKeys.expiresAt'),
+      hideBelow: 'sm',
+      cell: (k) => date(k.expires_at) ?? t('apiKeys.never'),
+    },
+    {
+      id: 'used',
+      header: t('apiKeys.lastUsed'),
+      hideBelow: 'lg',
+      cell: (k) => date(k.last_used_at) ?? '—',
+    },
+    {
+      id: 'state',
+      header: t('apiKeys.state'),
+      cell: (k) => {
+        const state = keyState(k);
+        return (
+          <StatusBadge tone={state === 'active' ? 'success' : 'error'}>
+            {t(`apiKeys.states.${state}`)}
+          </StatusBadge>
+        );
+      },
+    },
+  ];
+
+  async function onRotate(k: ApiKey) {
+    const ok = await confirm({
+      title: t('apiKeys.rotate'),
+      description: t('apiKeys.rotateConfirm', { name: k.name }),
+    });
+    if (ok) rotate.mutate(k.id);
+  }
+
+  async function onRevoke(k: ApiKey) {
+    const ok = await confirm({
+      title: t('apiKeys.revoke'),
+      description: t('apiKeys.revokeConfirm', { name: k.name }),
+      confirmLabel: t('apiKeys.revoke'),
+      destructive: true,
+    });
+    if (ok) revoke.mutate(k.id);
+  }
+
   return (
-    <section aria-labelledby="project-keys-title">
-      <div className="page-header">
-        <h2 id="project-keys-title">{t('projects.tabs.keys')}</h2>
-        {!creating && (
-          <button type="button" className="button" onClick={() => setCreating(true)}>
-            {t('apiKeys.create')}
-          </button>
-        )}
-      </div>
-      <p className="muted">{t('projects.keys.lead')}</p>
-      {secret && (
-        <div className="success" role="status">
-          <p>{t('apiKeys.secretFor', { name: secret.name })}</p>
-          <SecretReveal label={t('apiKeys.secret')} value={secret.key} />
-          <button type="button" className="button" onClick={() => setSecret(null)}>
-            {t('apiKeys.secretDone')}
-          </button>
-        </div>
-      )}
-      {creating && (
-        <KeyForm
+    <section aria-labelledby="project-keys-title" className="flex flex-col gap-3">
+      <SectionHeader
+        title={t('projects.tabs.keys')}
+        titleId="project-keys-title"
+        addLabel={t('apiKeys.create')}
+        onAdd={() => form.open({ sub: 'new' })}
+      />
+      <p className="text-sm text-tertiary">{t('projects.keys.lead')}</p>
+      {(rotate.error ?? revoke.error) ? (
+        <ProblemAlert error={rotate.error ?? revoke.error} />
+      ) : null}
+      <DataTable
+        label={t('projects.tabs.keys')}
+        columns={columns}
+        rows={query.data?.items}
+        getRowId={(k) => k.id}
+        isLoading={query.isPending}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        empty={<EmptyState compact title={t('apiKeys.empty')} />}
+        rowActions={(k) =>
+          keyState(k) === 'active'
+            ? [
+                { id: 'rotate', label: t('apiKeys.rotate'), onAction: () => onRotate(k) },
+                {
+                  id: 'revoke',
+                  label: t('apiKeys.revoke'),
+                  destructive: true,
+                  onAction: () => onRevoke(k),
+                },
+              ]
+            : []
+        }
+        pagination={pager.props(query.data?.next_cursor)}
+      />
+      {form.isOpen && (
+        <KeyFormModal
           project={project}
-          onCancel={() => setCreating(false)}
+          onClose={form.close}
           onCreated={(k) => {
-            setCreating(false);
+            form.close();
             setSecret(k);
             void refresh();
           }}
         />
       )}
-      {(rotate.error ?? revoke.error) ? (
-        <ProblemAlert error={rotate.error ?? revoke.error} />
-      ) : null}
-      <QueryState query={query}>
-        {(page) => (
-          <ApiKeyTable
-            keys={page.items}
-            actions={(k) => (
-              <div className="actions">
-                <ConfirmAction
-                  label={t('apiKeys.rotate')}
-                  message={t('apiKeys.rotateConfirm', { name: k.name })}
-                  onConfirm={() => rotate.mutateAsync(k.id).catch(() => undefined)}
-                />
-                <ConfirmAction
-                  danger
-                  label={t('apiKeys.revoke')}
-                  message={t('apiKeys.revokeConfirm', { name: k.name })}
-                  onConfirm={() => revoke.mutateAsync(k.id).catch(() => undefined)}
-                />
-              </div>
-            )}
-          />
+      <AppModal
+        isOpen={secret !== null}
+        onOpenChange={(open) => !open && setSecret(null)}
+        title={t('apiKeys.secret')}
+        description={secret?.name}
+        footer={(close) => (
+          <Button size="md" onPress={close}>
+            {t('apiKeys.secretDone')}
+          </Button>
         )}
-      </QueryState>
-      {query.data && <Pagination {...pager.props(query.data.next_cursor)} />}
+      >
+        {secret && <SecretReveal label={t('apiKeys.secret')} value={secret.key} />}
+      </AppModal>
     </section>
   );
 }
 
-interface KeyFormProps {
+interface KeyFormModalProps {
   project: Project;
   onCreated: (key: CreatedApiKey) => void;
-  onCancel: () => void;
+  onClose: () => void;
 }
 
-function KeyForm({ project, onCreated, onCancel }: KeyFormProps) {
+function KeyFormModal({ project, onCreated, onClose }: KeyFormModalProps) {
   const { t } = useTranslation();
   const [name, setName] = useState('');
   const [expires, setExpires] = useState('');
@@ -125,10 +204,10 @@ function KeyForm({ project, onCreated, onCancel }: KeyFormProps) {
     mutationFn: (input: Parameters<typeof createProjectApiKey>[1]) =>
       createProjectApiKey(project, input),
     onSuccess: onCreated,
-    onError: (err) => setErrors(serverFieldErrors(err)),
   });
-  function submit(e: FormEvent) {
-    e.preventDefault();
+  const fieldErrors = mergeFieldErrors(errors, mutation.error);
+
+  function submit() {
     const found: Record<string, string> = {};
     if (!name.trim()) found.name = 'required';
     const expiresAt = expires ? new Date(`${expires}T23:59:59`) : undefined;
@@ -144,69 +223,49 @@ function KeyForm({ project, onCreated, onCancel }: KeyFormProps) {
       expires_at: expiresAt?.toISOString(),
     });
   }
+
   return (
-    <form noValidate onSubmit={submit} className="section">
-      <div className="form-grid">
-        <Field name="name" label={t('apiKeys.name')} error={errors.name} required>
-          {(a11y) => (
-            <input
-              {...a11y}
-              className="input"
-              maxLength={100}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          )}
-        </Field>
-        <Field
-          name="expires_at"
+    <FormModal
+      isOpen
+      onOpenChange={(open) => !open && onClose()}
+      title={t('apiKeys.create')}
+      size="lg"
+      onSubmit={submit}
+      isSubmitting={mutation.isPending}
+      error={mutation.error}
+      submitLabel={t('apiKeys.createSubmit')}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextInput
+          label={t('apiKeys.name')}
+          value={name}
+          onChange={setName}
+          maxLength={100}
+          error={fieldErrors.name}
+          isRequired
+        />
+        <DateField
           label={t('apiKeys.expiresAt')}
           hint={t('apiKeys.expiresHint')}
-          error={errors.expires_at}
-        >
-          {(a11y) => (
-            <input
-              {...a11y}
-              className="input"
-              type="date"
-              value={expires}
-              onChange={(e) => setExpires(e.target.value)}
-            />
-          )}
-        </Field>
+          value={expires}
+          onChange={setExpires}
+          error={fieldErrors.expires_at}
+        />
       </div>
-      <Field
-        name="allowed_cidrs"
+      <TextAreaField
         label={t('apiKeys.cidrs')}
         hint={t('apiKeys.cidrsHint')}
-        error={errors.allowed_cidrs}
-      >
-        {(a11y) => (
-          <textarea
-            {...a11y}
-            className="input"
-            rows={2}
-            spellCheck={false}
-            value={cidrText}
-            onChange={(e) => setCidrText(e.target.value)}
-          />
-        )}
-      </Field>
+        rows={2}
+        value={cidrText}
+        onChange={setCidrText}
+        error={fieldErrors.allowed_cidrs}
+      />
       <ProjectPermissions
         project={project}
         value={perms}
         onChange={setPerms}
         legend={t('apiKeys.scopes')}
       />
-      {mutation.isError && <ProblemAlert error={mutation.error} />}
-      <div className="actions">
-        <button type="submit" className="button button-primary" disabled={mutation.isPending}>
-          {t('apiKeys.createSubmit')}
-        </button>
-        <button type="button" className="button" onClick={onCancel}>
-          {t('confirm.cancel')}
-        </button>
-      </div>
-    </form>
+    </FormModal>
   );
 }

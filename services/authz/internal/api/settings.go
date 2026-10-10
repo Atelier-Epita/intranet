@@ -10,6 +10,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/contactimage"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
 )
 
@@ -37,7 +38,9 @@ type publicSite struct {
 
 type publicSettings struct {
 	model.Organization
-	Sites []publicSite `json:"sites"`
+	Sites             []publicSite      `json:"sites"`
+	ContactEmailImage string            `json:"contact_email_image,omitempty"`
+	ContactEmailAlt   map[string]string `json:"contact_email_alt,omitempty"`
 }
 
 // publicSettings serves the anonymous, cacheable organization settings.
@@ -54,6 +57,12 @@ func (h *Handler) publicSettings(c *gin.Context) {
 		return
 	}
 	out := publicSettings{Organization: org, Sites: make([]publicSite, len(sites))}
+	// Keep the legacy field empty even for authenticated callers: this response is publicly cached.
+	out.ContactEmail = ""
+	if org.ContactEmail != "" {
+		out.ContactEmailImage = contactImagePath
+		out.ContactEmailAlt = contactimage.Labels(org.ContactEmail)
+	}
 	for i, s := range sites {
 		out.Sites[i] = publicSite(s)
 	}

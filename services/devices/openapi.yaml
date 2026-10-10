@@ -320,6 +320,7 @@ paths:
       tags: [agent]
       operationId: agentLabel
       summary: Label SVG of a label job of the calling device (rendered by inventory)
+      description: Uses the template stored on the print job, matching the inventory preview. Older jobs without a template use medium (62 × 29 mm).
       responses:
         '200': {description: SVG, content: {image/svg+xml: {schema: {type: string}}}}
         default: {$ref: '#/components/responses/Problem'}
@@ -518,7 +519,7 @@ components:
         payload:
           type: object
           description: |
-            Label jobs: `item_id`, `short_code`, `qr_url`, `copies`, `label_url` (agent endpoint serving the SVG).
+            Label jobs: `item_id`, `short_code`, `qr_url`, `copies`, `template` (mini, small, medium or large; medium for legacy jobs), `label_url` (agent endpoint serving the SVG).
         project_id: {type: string}
         file_id: {type: string}
         notes: {type: string}

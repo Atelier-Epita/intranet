@@ -30,6 +30,9 @@ func TestLabelRouting(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.Service()
 	queued := label(t, e, "ev-0", "")
+	if queued.Payload["template"] != "medium" {
+		t.Fatal("legacy label request lost its default template")
+	}
 	if queued.DeviceID != "" || queued.Status != model.JobQueued || queued.Payload["label_url"] != job.LabelURL(queued.ID) {
 		t.Fatalf("unrouted job %+v", queued)
 	}

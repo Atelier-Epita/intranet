@@ -1,6 +1,5 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 import { getPublicSettings } from '../api/public';
-import styles from '../layouts/Public.module.css';
 import { PublicFooter } from '../layouts/PublicFooter';
 import { PublicHeader } from '../layouts/PublicHeader';
 import { loaderSignal } from '../lib/loaderSignal';
@@ -27,9 +26,9 @@ export const Route = createFileRoute('/_public')({
 function PublicLayout() {
   const { settings } = Route.useLoaderData();
   return (
-    <div className={styles.layout}>
+    <div className="atelier-canvas flex min-h-dvh flex-col">
       <PublicHeader />
-      <main id="main" tabIndex={-1} className={styles.main}>
+      <main id="main" tabIndex={-1} className="flex-1 outline-hidden">
         <Outlet />
       </main>
       <PublicFooter settings={settings} />

@@ -1,106 +1,137 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { ShieldTick } from '@untitledui/icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listApiKeys, revokeApiKey } from '../../api/authz';
+import type { ApiKey } from '../../api/authzTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
-import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { useAdminMode } from '../../app/useAdminMode';
-import { ConfirmAction } from '../../components/ConfirmAction';
-import { Pagination } from '../../components/Pagination';
+import { Card } from '../../components/Card';
+import { EmptyState } from '../../components/EmptyState';
+import { FilterBar } from '../../components/FilterBar';
+import { SelectField, TextInput } from '../../components/form/fields';
+import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
 import { useCursorPagination } from '../../lib/useCursorPagination';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
-import { ApiKeyTable } from '../authz/ApiKeyTable';
+import { ApiKeysTable } from '../authz/ApiKeysTable';
 import { authzKeys } from '../authz/queries';
+import { AdminHeader } from './AdminLayout';
+
+const ALL = 'all';
 
 /** Every API key (elevated: only listed in admin mode). */
 export function AllApiKeysPage() {
   const { t } = useTranslation();
-  const { me, can } = useSession();
+  const { me } = useSession();
   const [adminMode, setAdminMode] = useAdminMode();
+  return (
+    <section aria-labelledby="admin-apiKeys-title" data-ui>
+      <AdminHeader section="apiKeys" />
+      {adminMode ? (
+        <KeysList />
+      ) : (
+        <Card>
+          <EmptyState
+            icon={ShieldTick}
+            title={t('problem.admin_mode_required')}
+            action={
+              me.can_admin_mode && (
+                <Button onPress={() => setAdminMode(true)}>{t('problem.adminModeAction')}</Button>
+              )
+            }
+          />
+        </Card>
+      )}
+    </section>
+  );
+}
+
+function KeysList() {
+  const { t } = useTranslation();
+  const { can } = useSession();
   const client = useQueryClient();
-  const id = useId();
+  const confirm = useConfirm();
   const [ownerKind, setOwnerKind] = useState('');
   const [ownerId, setOwnerId] = useState('');
   const owner = useDebouncedValue(ownerId.trim(), 300);
   const filters = { owner_kind: ownerKind || undefined, owner_id: owner || undefined };
   const pager = useCursorPagination(JSON.stringify(filters));
   const query = useQuery({
-    queryKey: [...authzKeys.allKeys, filters, pager.cursor, adminMode],
+    queryKey: [...authzKeys.allKeys, filters, pager.cursor],
     queryFn: ({ signal }) => listApiKeys({ ...filters, cursor: pager.cursor }, signal),
     placeholderData: keepPreviousData,
-    enabled: adminMode,
   });
   const revoke = useMutation({
     mutationFn: revokeApiKey,
-    onSuccess: () => client.invalidateQueries({ queryKey: authzKeys.allKeys }),
+    onSuccess: () => {
+      toast.success(t('apiKeys.revoked'));
+      return client.invalidateQueries({ queryKey: authzKeys.allKeys });
+    },
   });
 
+  async function onRevoke(key: ApiKey) {
+    const ok = await confirm({
+      title: t('apiKeys.revoke'),
+      description: t('apiKeys.revokeConfirm', { name: key.name }),
+      confirmLabel: t('apiKeys.revoke'),
+      destructive: true,
+    });
+    if (ok) revoke.mutate(key.id);
+  }
+
   return (
-    <section aria-labelledby="all-keys-title">
-      <h2 id="all-keys-title">{t('admin.sections.apiKeys')}</h2>
-      {!adminMode ? (
-        <div className="warning" role="status">
-          <p>{t('problem.admin_mode_required')}</p>
-          {me.can_admin_mode && (
-            <button type="button" className="button" onClick={() => setAdminMode(true)}>
-              {t('problem.adminModeAction')}
-            </button>
-          )}
+    <>
+      <FilterBar
+        onReset={
+          ownerKind || ownerId
+            ? () => {
+                setOwnerKind('');
+                setOwnerId('');
+              }
+            : undefined
+        }
+      >
+        <SelectField
+          label={t('apiKeys.ownerKind')}
+          value={ownerKind || ALL}
+          onChange={(v) => setOwnerKind(v === ALL ? '' : v)}
+          options={[
+            { id: ALL, label: t('members.filters.all') },
+            { id: 'user', label: t('apiKeys.owners.user') },
+            { id: 'project', label: t('apiKeys.owners.project') },
+          ]}
+        />
+        <TextInput label={t('apiKeys.ownerId')} value={ownerId} onChange={setOwnerId} />
+      </FilterBar>
+      {revoke.isError && (
+        <div className="mb-4">
+          <ProblemAlert error={revoke.error} />
         </div>
-      ) : (
-        <>
-          <div className="toolbar">
-            <div className="field">
-              <label htmlFor={`${id}-kind`}>{t('apiKeys.ownerKind')}</label>
-              <select
-                id={`${id}-kind`}
-                className="input"
-                value={ownerKind}
-                onChange={(e) => setOwnerKind(e.target.value)}
-              >
-                <option value="">{t('members.filters.all')}</option>
-                <option value="user">{t('apiKeys.owners.user')}</option>
-                <option value="project">{t('apiKeys.owners.project')}</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor={`${id}-owner`}>{t('apiKeys.ownerId')}</label>
-              <input
-                id={`${id}-owner`}
-                className="input"
-                value={ownerId}
-                onChange={(e) => setOwnerId(e.target.value)}
-              />
-            </div>
-          </div>
-          {revoke.isError && <ProblemAlert error={revoke.error} />}
-          <QueryState query={query} lines={5}>
-            {(page) => (
-              <>
-                <ApiKeyTable
-                  keys={page.items}
-                  showOwner
-                  actions={
-                    can(Permissions.apiKeysRevoke)
-                      ? (key) => (
-                          <ConfirmAction
-                            danger
-                            label={t('apiKeys.revoke')}
-                            message={t('apiKeys.revokeConfirm', { name: key.name })}
-                            onConfirm={() => revoke.mutateAsync(key.id).catch(() => undefined)}
-                          />
-                        )
-                      : undefined
-                  }
-                />
-                <Pagination {...pager.props(page.next_cursor)} />
-              </>
-            )}
-          </QueryState>
-        </>
       )}
-    </section>
+      <ApiKeysTable
+        showOwner
+        rows={query.data?.items}
+        isLoading={query.isPending}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        rowActions={
+          can(Permissions.apiKeysRevoke)
+            ? (k) => [
+                {
+                  id: 'revoke',
+                  label: t('apiKeys.revoke'),
+                  destructive: true,
+                  onAction: () => void onRevoke(k),
+                },
+              ]
+            : undefined
+        }
+        pagination={pager.props(query.data?.next_cursor)}
+      />
+    </>
   );
 }

@@ -1,9 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { guard } from '../../../app/guard';
-import { MemberCreatePage } from '../../../features/members/MemberCreatePage';
-import { Permissions } from '../../../lib/permissions';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** Legacy creation page: redirects to the creation modal of the members list. */
 export const Route = createFileRoute('/app/members/new')({
-  beforeLoad: guard(Permissions.membersCreate),
-  component: MemberCreatePage,
+  beforeLoad: () => {
+    throw redirect({ to: '/app/members', search: { modal: 'member-new' }, replace: true });
+  },
 });

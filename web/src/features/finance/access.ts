@@ -116,3 +116,17 @@ export function capable(
 export function canSeeTreasury(can: Can): boolean {
   return [P.quoteRead, P.invoiceRead, P.purchaseRead, P.purchaseRequest].some((p) => can(p));
 }
+
+/** Rights on customers and suppliers. */
+export const PARTY_PERMS = {
+  customers: {
+    create: P.customerCreate,
+    update: P.customerUpdate,
+    delete: P.customerDelete,
+  },
+  suppliers: {
+    create: P.supplierCreate,
+    update: P.supplierUpdate,
+    delete: P.supplierDelete,
+  },
+} as const;

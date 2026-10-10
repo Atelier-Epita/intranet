@@ -1,0 +1,89 @@
+{
+  "shell": {
+    "closeMenu": "Close menu"
+  },
+  "toast": {
+    "region": "Application notifications",
+    "dismiss": "Dismiss notification"
+  },
+  "modal": {
+    "close": "Close",
+    "cancel": "Cancel"
+  },
+  "confirm": {
+    "title": "Confirm action",
+    "confirm": "Confirm",
+    "cancel": "Cancel"
+  },
+  "form": {
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "optional": "optional",
+    "fixErrors": "Fix the highlighted fields and try again.",
+    "choose": "Choose…"
+  },
+  "table": {
+    "loading": "Loading…",
+    "empty": "Nothing to show.",
+    "selectAll": "Select all",
+    "selectRow": "Select row",
+    "selected_one": "{{count}} item selected",
+    "selected_other": "{{count}} items selected",
+    "clearSelection": "Clear selection",
+    "rowActions": "Actions",
+    "loadMore": "Show more",
+    "previous": "Previous page",
+    "next": "Next page",
+    "pagination": "Pagination"
+  },
+  "filters": {
+    "label": "Filters",
+    "reset": "Reset filters",
+    "all": "All"
+  },
+  "picker": {
+    "noResults": "No results",
+    "loading": "Searching…",
+    "typeToSearch": "Type at least {{count}} characters",
+    "clear": "Clear"
+  },
+  "upload": {
+    "drop": "or drag and drop a file here",
+    "browse": "Choose a file",
+    "selected": "Selected file: {{name}}",
+    "remove": "Remove file"
+  },
+  "date": {
+    "apply": "Apply",
+    "cancel": "Cancel",
+    "today": "Today",
+    "open": "Open the calendar"
+  },
+  "status": {
+    "error": "Loading failed.",
+    "empty": "Nothing to show yet."
+  },
+  "calendar": {
+    "fullDay": "00:00 – 24:00 · Paris time",
+    "legend": "Calendar legend",
+    "public": "Public",
+    "fiveDays": "5 days",
+    "label": "Events calendar",
+    "busy": "Reserved",
+    "views": {
+      "month": "Month",
+      "week": "Week",
+      "day": "Day",
+      "list": "List"
+    },
+    "newEvent": "New event",
+    "loadError": "Could not load the events.",
+    "openEvent": "Open the event page",
+    "eventTitle": "Event",
+    "hint": "Click a free slot to create an event."
+  },
+  "input": {
+    "togglePassword": "Show or hide the password"
+  }
+}

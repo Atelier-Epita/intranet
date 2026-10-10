@@ -18,7 +18,10 @@ export interface FieldProps {
   children: (a11y: FieldA11y) => ReactNode;
 }
 
-/** Labelled form field showing its hint and validation error next to the input. */
+/**
+ * Labelled form field for native inputs (`className="input"`), showing its hint and validation
+ * error. Adapter for legacy forms; new forms use `TextInput`, `SelectField`… (components/form).
+ */
 export function Field({ name, label, error, hint, required, children }: FieldProps) {
   const { t } = useTranslation();
   const id = useId();
@@ -26,13 +29,18 @@ export function Field({ name, label, error, hint, required, children }: FieldPro
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
   return (
-    <div className="field">
-      <label htmlFor={id}>
+    <div className="field" data-ui>
+      <label htmlFor={id} className="font-medium text-secondary text-sm">
         {label}
-        {required && <span aria-hidden="true"> *</span>}
+        {required && (
+          <span aria-hidden="true" className="text-brand-tertiary">
+            {' '}
+            *
+          </span>
+        )}
       </label>
       {hint && (
-        <span id={hintId} className="muted hint">
+        <span id={hintId} className="text-sm text-tertiary">
           {hint}
         </span>
       )}
@@ -43,7 +51,7 @@ export function Field({ name, label, error, hint, required, children }: FieldPro
         'aria-describedby': describedBy,
       })}
       {error && (
-        <span id={errorId} className="field-error">
+        <span id={errorId} className="font-medium text-error-primary text-sm">
           {t(`validation.${error}`, { defaultValue: t('validation.invalid') })}
         </span>
       )}

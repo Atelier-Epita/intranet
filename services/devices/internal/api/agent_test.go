@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
@@ -36,7 +37,7 @@ func TestAgentRoutes(t *testing.T) {
 	x.expect(x.agent(http.MethodPost, "/v1/devices/agent/heartbeat", other, nil), http.StatusOK, nil)
 
 	x.env.Inventory.Add(clients.Item{ID: itemID, Kind: "tool"})
-	lj, err := x.env.Jobs.LabelRequested(testenv.Service(), "ev-1", job.LabelRequest{ItemID: itemID, SiteID: "paris", PrinterID: pr.ID})
+	lj, err := x.env.Jobs.LabelRequested(testenv.Service(), "ev-1", job.LabelRequest{ItemID: itemID, SiteID: "paris", PrinterID: pr.ID, Template: "small"})
 	if err != nil || lj.DeviceID != pr.ID {
 		t.Fatalf("label job %+v %v", lj, err)
 	}
@@ -51,6 +52,8 @@ func TestAgentRoutes(t *testing.T) {
 	x.expect(x.agent(http.MethodGet, base+"/label.svg", other, nil), http.StatusNotFound, nil)
 	if w := x.agent(http.MethodGet, base+"/label.svg", pr, nil); w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/svg+xml" {
 		t.Fatalf("label: %d %s", w.Code, w.Body)
+	} else if !strings.Contains(w.Body.String(), `data-template="small"`) {
+		t.Fatal("agent did not render the queued template")
 	}
 	x.expect(x.agent(http.MethodPost, base+"/ack", other, nil), http.StatusNotFound, nil)
 	x.expect(x.agent(http.MethodPost, base+"/ack", pr, nil), http.StatusOK, nil)

@@ -1,26 +1,33 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { useId, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { Plus } from '@untitledui/icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listExpenses } from '../../api/financeOps';
-import { EXPENSE_STATUSES, type Expense, type ExpenseStatus } from '../../api/financeOpsTypes';
-import { QueryState } from '../../app/QueryState';
+import { EXPENSE_STATUSES, type ExpenseStatus } from '../../api/financeOpsTypes';
 import { useSession } from '../../app/SessionContext';
-import { Pagination } from '../../components/Pagination';
-import { formatDate } from '../../lib/dates';
+import { DataTable } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { FilterBar } from '../../components/FilterBar';
+import { SelectField } from '../../components/form/fields';
+import { PageHeader } from '../../components/PageHeader';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
-import { Money, SiteSelect, StatusBadge } from './common';
-import styles from './Finance.module.css';
-import { financeKeys, PAGE_SIZE } from './queries';
+import { expenseColumns } from './columns';
+import { ExpenseFormModal } from './ExpenseFormModal';
+import { ExpensePanel } from './ExpensePanel';
+import { NEW, useEditorModal, useFinancePanel } from './overlays';
+import { financeKeys } from './queries';
+import { Segmented } from './Segmented';
+import { ALL, SiteField } from './ui';
+import { usePagedList } from './usePagedList';
 
 type Scope = 'mine' | 'queue' | 'all';
 
 /** Expense claims: mine, approval queue and every claim the caller may approve. */
 export function ExpensesPage() {
-  const { t } = useTranslation();
-  const { can } = useSession();
-  const id = useId();
+  const { t, i18n } = useTranslation();
+  const { me, can } = useSession();
+  const panel = useFinancePanel('expense');
+  const editor = useEditorModal('expense-edit');
   const approver = can(Permissions.expenseApprove);
   const scopes: Scope[] = approver ? ['mine', 'queue', 'all'] : ['mine'];
   const [scope, setScope] = useState<Scope>('mine');
@@ -31,111 +38,79 @@ export function ExpensesPage() {
     status: scope === 'queue' ? 'submitted' : status || undefined,
     site: site || undefined,
   };
-  const pager = useCursorPagination(JSON.stringify(filters));
-  const query = useQuery({
-    queryKey: [...financeKeys.list('expenses'), filters, pager.cursor],
-    queryFn: ({ signal }) =>
-      listExpenses({ ...filters, cursor: pager.cursor, limit: PAGE_SIZE }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const { query, pagination } = usePagedList(financeKeys.list('expenses'), filters, listExpenses);
   return (
-    <section aria-labelledby="expenses-title">
-      <div className="page-header">
-        <h2 id="expenses-title">{t('finance.sections.expenses')}</h2>
-        {can(Permissions.expenseSubmit) && (
-          <Link to="/app/finance/expenses/new" className="button button-primary">
-            {t('finance.expenses.new')}
-          </Link>
-        )}
-      </div>
-      {scopes.length > 1 && (
-        <fieldset className="tabs scope-toggle">
-          <legend className="visually-hidden">{t('finance.purchases.scope')}</legend>
-          {scopes.map((s) => (
-            <button
-              key={s}
-              type="button"
-              className="tab-link button-reset"
-              aria-pressed={scope === s}
-              onClick={() => setScope(s)}
-            >
-              {t(`finance.expenses.scopes.${s}`)}
-            </button>
-          ))}
-        </fieldset>
-      )}
-      <div className="toolbar">
-        {scope !== 'queue' && (
-          <div className="field">
-            <label htmlFor={`${id}-status`}>{t('finance.fields.status')}</label>
-            <select
-              id={`${id}-status`}
-              className="input"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as ExpenseStatus)}
-            >
-              <option value="">{t('finance.all')}</option>
-              {EXPENSE_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {t(`finance.statuses.expense.${s}`)}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        <SiteSelect value={site} onChange={setSite} emptyLabel={t('finance.all')} />
-      </div>
-      <QueryState query={query} lines={6}>
-        {(page) => (
+    <section aria-labelledby="expenses-title" data-ui>
+      <PageHeader
+        titleId="expenses-title"
+        title={t('finance.sections.expenses')}
+        actions={
           <>
-            <ExpenseTable expenses={page.items} />
-            <Pagination {...pager.props(page.next_cursor)} />
+            {scopes.length > 1 && (
+              <Segmented
+                legend={t('finance.purchases.scope')}
+                options={scopes.map((s) => ({ key: s, label: t(`finance.expenses.scopes.${s}`) }))}
+                value={scope}
+                onChange={setScope}
+              />
+            )}
+            {can(Permissions.expenseSubmit) && (
+              <Button iconLeading={Plus} size="md" onPress={() => editor.open({ doc: NEW })}>
+                {t('finance.expenses.new')}
+              </Button>
+            )}
           </>
+        }
+      />
+      <FilterBar
+        onReset={
+          status || site
+            ? () => {
+                setStatus('');
+                setSite('');
+              }
+            : undefined
+        }
+      >
+        {scope !== 'queue' && (
+          <SelectField
+            label={t('finance.fields.status')}
+            value={status || ALL}
+            onChange={(s) => setStatus(s === ALL ? '' : (s as ExpenseStatus))}
+            options={[
+              { id: ALL, label: t('finance.all') },
+              ...EXPENSE_STATUSES.map((s) => ({
+                id: s,
+                label: t(`finance.statuses.expense.${s}`),
+              })),
+            ]}
+          />
         )}
-      </QueryState>
+        <SiteField value={site} onChange={setSite} withAll />
+      </FilterBar>
+      <DataTable
+        label={t('finance.sections.expenses')}
+        columns={expenseColumns(t, i18n.language, me.id)}
+        rows={query.data?.items}
+        getRowId={(e) => e.id}
+        isLoading={query.isPending}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        empty={<EmptyState compact title={t('finance.expenses.empty')} />}
+        onRowAction={(e) => panel.open({ id: e.id })}
+        pagination={pagination}
+      />
+      <ExpensePanel />
+      {editor.isOpen && editor.id && (
+        <ExpenseFormModal
+          key={editor.id}
+          id={editor.id === NEW ? undefined : editor.id}
+          onClose={editor.close}
+          onCreated={(e) =>
+            panel.open({ id: e.id, modal: undefined, doc: undefined }, { replace: true })
+          }
+        />
+      )}
     </section>
-  );
-}
-
-function ExpenseTable({ expenses }: { expenses: readonly Expense[] }) {
-  const { t, i18n } = useTranslation();
-  const { me } = useSession();
-  if (expenses.length === 0) return <p className="muted">{t('finance.expenses.empty')}</p>;
-  return (
-    <div className="table-wrap">
-      <table className="table">
-        <thead>
-          <tr>
-            <th scope="col">{t('finance.fields.title')}</th>
-            <th scope="col">{t('finance.fields.date')}</th>
-            <th scope="col">{t('finance.expenses.category')}</th>
-            <th scope="col">{t('finance.fields.status')}</th>
-            <th scope="col">{t('finance.fields.amount')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {expenses.map((e) => (
-            <tr key={e.id}>
-              <td>
-                <Link to="/app/finance/expenses/$expenseId" params={{ expenseId: e.id }}>
-                  {e.title}
-                </Link>
-                {e.requester_id === me.id && (
-                  <span className="muted hint"> {t('finance.expenses.yours')}</span>
-                )}
-              </td>
-              <td>{formatDate(e.date, i18n.language)}</td>
-              <td>{t(`finance.expenses.categories.${e.category}`)}</td>
-              <td>
-                <StatusBadge kind="expense" status={e.status} />
-              </td>
-              <td className={styles.amount}>
-                <Money cents={e.amount_cents} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }

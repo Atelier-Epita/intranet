@@ -1,4 +1,4 @@
-// Package clients calls the services finance depends on: authz (public organisation settings,
+// Package clients calls the services finance depends on: authz (authenticated organisation settings,
 // the seller identity) and files (invoice PDF archiving, with the service identity).
 package clients
 
@@ -34,19 +34,26 @@ type Organization struct {
 	ContactEmail    string `json:"contact_email"`
 }
 
-// Authz reads the public organisation settings.
+// Authz reads the full organisation settings with the service identity.
 type Authz struct {
 	BaseURL string
 	HTTP    *http.Client
+	Signer  *principal.Signer
 }
 
 // Organization returns the organisation settings.
 func (a *Authz) Organization(ctx context.Context) (Organization, error) {
 	var out Organization
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(a.BaseURL, "/")+"/v1/public/settings", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(a.BaseURL, "/")+"/v1/authz/settings/organization", nil)
 	if err != nil {
 		return out, problem.Internal(err)
 	}
+	tok, err := a.Signer.Sign(principal.Principal{ID: ServiceID, Kind: principal.KindService,
+		RequestID: principal.FromContext(ctx).RequestID})
+	if err != nil {
+		return out, problem.Internal(err)
+	}
+	req.Header.Set(principal.Header, tok)
 	return out, do(a.HTTP, req, "authz", &out)
 }
 

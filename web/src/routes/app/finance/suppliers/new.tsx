@@ -1,9 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { guard } from '../../../../app/guard';
-import { PartyFormPage } from '../../../../features/finance/PartyFormPage';
-import { Permissions } from '../../../../lib/permissions';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
+/** Legacy page: redirects to the creation modal of the list. */
 export const Route = createFileRoute('/app/finance/suppliers/new')({
-  beforeLoad: guard(Permissions.supplierCreate),
-  component: () => <PartyFormPage party="suppliers" />,
+  beforeLoad: () => {
+    throw redirect({
+      to: '/app/finance/suppliers',
+      search: { modal: 'party', id: 'new' },
+      replace: true,
+    });
+  },
 });

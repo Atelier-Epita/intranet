@@ -1,14 +1,17 @@
 import { useMutation } from '@tanstack/react-query';
-import { type FormEvent, useId, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPerson, extractIdentity } from '../../api/borrowing';
 import { DOCUMENT_TYPES, type DocumentType, type Person } from '../../api/borrowingTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { CameraCapture } from '../../components/CameraCapture';
-import { Field } from '../../components/Field';
+import { mergeFieldErrors } from '../../components/form/errors';
+import { CheckboxField, SelectField, TextInput } from '../../components/form/fields';
+import { Notice } from '../../components/Notice';
 import { PATTERNS, pastDate } from '../../lib/forms';
 import { useObjectUrl } from '../../lib/useObjectUrl';
-import { useSites } from '../members/queries';
+import { SiteField } from '../common/SiteField';
 
 const EMPTY = { first_name: '', last_name: '', birth_date: '', email: '', phone: '' };
 type Values = typeof EMPTY;
@@ -30,8 +33,6 @@ function validate(v: Values): Record<string, string> {
  */
 export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => void }) {
   const { t } = useTranslation();
-  const sites = useSites();
-  const id = useId();
   const [docType, setDocType] = useState<DocumentType>('fr_id_card');
   const [photo, setPhoto] = useState<File | null>(null);
   const preview = useObjectUrl(photo ?? undefined);
@@ -39,7 +40,7 @@ export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => vo
   const [site, setSite] = useState('');
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const siteId = site || sites.data?.[0]?.id || '';
+  const siteId = site;
 
   const extract = useMutation({
     mutationFn: (file: File) => extractIdentity(file, docType === 'other' ? 'auto' : docType),
@@ -86,142 +87,121 @@ export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => vo
     if (Object.keys(found).length === 0 && consent && siteId) create.mutate();
   }
 
-  const set = (key: keyof Values) => (value: string) => setValues({ ...values, [key]: value });
+  const set = (key: keyof Values) => (value: string) => setValues((v) => ({ ...v, [key]: value }));
+  const fieldErrors = mergeFieldErrors(errors, create.error);
   const warnings = extract.data?.warnings ?? [];
   return (
-    <form noValidate onSubmit={onSubmit} aria-label={t('borrowing.person.new')}>
-      <p className="warning" role="note">
+    <form
+      noValidate
+      onSubmit={onSubmit}
+      aria-label={t('borrowing.person.new')}
+      className="flex flex-col gap-4"
+      data-ui
+    >
+      <Notice tone="warning" role="note">
         {t('borrowing.person.consentNotice')}
-      </p>
-      <div className="field">
-        <label htmlFor={`${id}-doc`}>{t('borrowing.person.documentType')}</label>
-        <select
-          id={`${id}-doc`}
-          className="input"
-          value={docType}
-          onChange={(e) => setDocType(e.target.value as DocumentType)}
-        >
-          {DOCUMENT_TYPES.map((d) => (
-            <option key={d} value={d}>
-              {t(`borrowing.person.documents.${d}`)}
-            </option>
-          ))}
-        </select>
-        <span className="muted hint">{t(`borrowing.person.documentHints.${docType}`)}</span>
-      </div>
+      </Notice>
+      <SelectField
+        label={t('borrowing.person.documentType')}
+        hint={t(`borrowing.person.documentHints.${docType}`)}
+        options={DOCUMENT_TYPES.map((d) => ({
+          id: d,
+          label: t(`borrowing.person.documents.${d}`),
+        }))}
+        value={docType}
+        onChange={(d) => setDocType(d as DocumentType)}
+      />
       <CameraCapture label={t('borrowing.person.pickPhoto')} onCapture={onPhoto} />
-      {errors.photo && <p className="field-error">{t('borrowing.person.photoRequired')}</p>}
-      {preview && <img className="id-photo" src={preview} alt={t('borrowing.person.photoAlt')} />}
-      {extract.isPending && <p role="status">{t('borrowing.person.reading')}</p>}
+      {errors.photo && (
+        <p role="alert" className="text-error-primary text-sm">
+          {t('borrowing.person.photoRequired')}
+        </p>
+      )}
+      {preview && (
+        <img
+          className="max-h-56 w-full max-w-sm rounded-xl object-contain ring-1 ring-secondary"
+          src={preview}
+          alt={t('borrowing.person.photoAlt')}
+        />
+      )}
+      {extract.isPending && (
+        <p role="status" className="text-sm text-tertiary">
+          {t('borrowing.person.reading')}
+        </p>
+      )}
       {extract.isError && <ProblemAlert error={extract.error} />}
       {extract.isSuccess && (
-        <div className="warning" role="status">
+        <Notice tone="info" role="status">
           <p>{t('borrowing.person.extracted')}</p>
           {warnings.length > 0 && (
-            <ul>
+            <ul className="list-disc pl-5">
               {warnings.map((w) => (
                 <li key={w}>{t(`borrowing.person.warnings.${w}`, { defaultValue: w })}</li>
               ))}
             </ul>
           )}
-        </div>
+        </Notice>
       )}
-      <div className="form-grid">
+      <div className="grid gap-4 sm:grid-cols-2">
         {(['first_name', 'last_name'] as const).map((key) => (
-          <Field
+          <TextInput
             key={key}
-            name={key}
             label={t(`borrowing.person.fields.${key}`)}
-            error={errors[key]}
-            required
-          >
-            {(a11y) => (
-              <input
-                {...a11y}
-                className="input"
-                maxLength={64}
-                autoComplete="off"
-                value={values[key]}
-                onChange={(e) => set(key)(e.target.value)}
-              />
-            )}
-          </Field>
+            isRequired
+            maxLength={64}
+            autoComplete="off"
+            value={values[key]}
+            error={fieldErrors[key]}
+            onChange={set(key)}
+          />
         ))}
-        <Field
-          name="birth_date"
+        <TextInput
           label={t('borrowing.person.fields.birth_date')}
-          error={errors.birth_date}
-          required
-        >
-          {(a11y) => (
-            <input
-              {...a11y}
-              type="date"
-              className="input"
-              value={values.birth_date}
-              onChange={(e) => set('birth_date')(e.target.value)}
-            />
-          )}
-        </Field>
-        <Field
-          name="email"
+          type="date"
+          isRequired
+          value={values.birth_date}
+          error={fieldErrors.birth_date}
+          onChange={set('birth_date')}
+        />
+        <SiteField
+          defaultToMember
+          label={t('inventory.fields.site')}
+          value={siteId}
+          onChange={setSite}
+        />
+        <TextInput
           label={t('borrowing.person.fields.email')}
-          error={errors.email}
+          type="email"
+          autoComplete="off"
           hint={t('borrowing.person.contactHint')}
-        >
-          {(a11y) => (
-            <input
-              {...a11y}
-              type="email"
-              className="input"
-              autoComplete="off"
-              value={values.email}
-              onChange={(e) => set('email')(e.target.value)}
-            />
-          )}
-        </Field>
-        <Field name="phone" label={t('borrowing.person.fields.phone')} error={errors.phone}>
-          {(a11y) => (
-            <input
-              {...a11y}
-              type="tel"
-              className="input"
-              autoComplete="off"
-              value={values.phone}
-              onChange={(e) => set('phone')(e.target.value)}
-            />
-          )}
-        </Field>
-        <div className="field">
-          <label htmlFor={`${id}-site`}>{t('inventory.fields.site')}</label>
-          <select
-            id={`${id}-site`}
-            className="input"
-            value={siteId}
-            onChange={(e) => setSite(e.target.value)}
-          >
-            {sites.data?.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </div>
+          value={values.email}
+          error={fieldErrors.email}
+          onChange={set('email')}
+        />
+        <TextInput
+          label={t('borrowing.person.fields.phone')}
+          type="tel"
+          autoComplete="off"
+          value={values.phone}
+          error={fieldErrors.phone}
+          onChange={set('phone')}
+        />
       </div>
-      <label>
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{' '}
-        {t('borrowing.person.consent')}
-      </label>
+      <CheckboxField
+        label={t('borrowing.person.consent')}
+        checked={consent}
+        onChange={setConsent}
+      />
       {create.isError && <ProblemAlert error={create.error} />}
-      <div className="actions">
-        <button
-          type="submit"
-          className="button button-primary"
-          disabled={!consent || create.isPending}
-        >
-          {t('borrowing.person.register')}
-        </button>
-      </div>
+      <Button
+        type="submit"
+        size="md"
+        className="self-start max-sm:w-full"
+        isDisabled={!consent}
+        isLoading={create.isPending}
+      >
+        {t('borrowing.person.register')}
+      </Button>
     </form>
   );
 }

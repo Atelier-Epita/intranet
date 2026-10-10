@@ -1,15 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { costEntriesApi, projectCosts } from '../../api/projects';
 import type { CostEntry, CostEntryInput, Project, ProjectCosts } from '../../api/projectTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
-import { ConfirmAction } from '../../components/ConfirmAction';
-import { Field } from '../../components/Field';
-import { Pagination } from '../../components/Pagination';
+import { type Column, DataTable } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { DateField } from '../../components/form/DateField';
+import { TextInput } from '../../components/form/fields';
+import { StatCard } from '../../components/StatCard';
 import { formatDate } from '../../lib/dates';
+import { useSubForm } from './overlays';
 import { capable, formatCents, parseEuros, projectKeys } from './queries';
+import { SectionHeader, SubFormModal, useEditRemoveActions } from './SubFormModal';
 import { useSubList } from './useSubList';
 
 export interface CostValues {
@@ -42,84 +45,113 @@ const valuesOf = (c?: CostEntry): CostValues => ({
   date: c?.date ?? today(),
 });
 
-/** Aggregated costs (manual entries, inventory consumption, purchases later) and manual entries. */
+/** Aggregated costs (manual entries, inventory consumption, purchases) and manual entries. */
 export function CostsTab({ project }: { project: Project }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
+  const actions = useEditRemoveActions();
+  const form = useSubForm('project-cost');
   const summary = useQuery({
     queryKey: projectKeys.sub(project.id, 'costs'),
     queryFn: ({ signal }) => projectCosts(project.id, signal),
   });
   const list = useSubList(project.id, 'cost-entries', costEntriesApi);
   const editable = capable(project, 'update');
-  const current = list.query.data?.items.find((c) => c.id === list.editing);
+  const items = list.query.data?.items;
+  const editing = form.id && form.id !== 'new' ? items?.find((c) => c.id === form.id) : undefined;
+
+  const columns: Column<CostEntry>[] = [
+    { id: 'label', header: t('projects.costs.label'), isRowHeader: true, cell: (c) => c.label },
+    { id: 'date', header: t('projects.costs.date'), cell: (c) => formatDate(c.date, lang) },
+    {
+      id: 'amount',
+      header: t('projects.costs.amount'),
+      className: 'text-right tabular-nums',
+      cell: (c) => formatCents(c.amount_cents, lang),
+    },
+  ];
 
   return (
-    <section aria-labelledby="costs-title">
-      <h2 id="costs-title">{t('projects.tabs.costs')}</h2>
-      <QueryState query={summary}>{(costs) => <CostSummary costs={costs} />}</QueryState>
-      <div className="page-header">
-        <h3>{t('projects.costs.entries')}</h3>
-        {editable && list.editing === null && (
-          <button type="button" className="button" onClick={() => list.edit('new')}>
-            {t('projects.costs.add')}
-          </button>
-        )}
+    <section aria-labelledby="costs-title" className="flex flex-col gap-6">
+      <div>
+        <h3 id="costs-title" className="mb-3 font-semibold text-md text-primary">
+          {t('projects.tabs.costs')}
+        </h3>
+        <QueryState query={summary}>{(costs) => <CostSummary costs={costs} />}</QueryState>
       </div>
-      {list.editing !== null && (
-        <CostForm
-          key={list.editing}
-          initial={valuesOf(current)}
-          errors={list.errors}
-          pending={list.save.isPending}
-          error={list.save.error}
-          onCancel={() => list.edit(null)}
-          onSubmit={(input) => list.save.mutate({ id: current?.id, input })}
-          onInvalid={list.setErrors}
+      <div>
+        <SectionHeader
+          title={t('projects.costs.entries')}
+          titleId="cost-entries-title"
+          addLabel={editable ? t('projects.costs.add') : undefined}
+          onAdd={() => form.open({ sub: 'new' })}
         />
-      )}
-      {list.remove.isError && <ProblemAlert error={list.remove.error} />}
-      <QueryState query={list.query}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <p className="muted">{t('projects.costs.empty')}</p>
-          ) : (
+        {list.remove.isError && <ProblemAlert error={list.remove.error} />}
+        <DataTable
+          label={t('projects.costs.entries')}
+          columns={columns}
+          rows={items}
+          getRowId={(c) => c.id}
+          isLoading={list.query.isPending}
+          error={list.query.error}
+          onRetry={() => list.query.refetch()}
+          empty={<EmptyState compact title={t('projects.costs.empty')} />}
+          onRowAction={editable ? (c) => form.open({ sub: c.id }) : undefined}
+          rowActions={
+            editable
+              ? (c) =>
+                  actions(
+                    c.label,
+                    () => form.open({ sub: c.id }),
+                    () => list.remove.mutate(c.id),
+                  )
+              : undefined
+          }
+          pagination={list.pager.props(list.query.data?.next_cursor)}
+        />
+      </div>
+      {editable && form.isOpen && (form.id === 'new' || editing) && (
+        <SubFormModal
+          key={form.id}
+          projectId={project.id}
+          kind="cost-entries"
+          api={costEntriesApi}
+          itemId={editing?.id}
+          title={editing ? t('projects.costs.edit') : t('projects.costs.add')}
+          initial={valuesOf(editing)}
+          validate={costInput}
+          onClose={form.close}
+        >
+          {(v, set, errors) => (
             <>
-              <ul className="list-plain">
-                {page.items.map((c) => (
-                  <li key={c.id}>
-                    <span>
-                      {c.label} <span className="muted">{formatDate(c.date, lang)}</span>
-                    </span>
-                    <span className="actions">
-                      <strong>{formatCents(c.amount_cents, lang)}</strong>
-                      {editable && (
-                        <>
-                          <button
-                            type="button"
-                            className="button button-small"
-                            aria-label={t('projects.editOne', { name: c.label })}
-                            onClick={() => list.edit(c.id)}
-                          >
-                            {t('common.edit')}
-                          </button>
-                          <ConfirmAction
-                            danger
-                            label={t('common.remove')}
-                            message={t('projects.removeConfirm', { name: c.label })}
-                            onConfirm={() => list.remove.mutateAsync(c.id)}
-                          />
-                        </>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <Pagination {...list.pager.props(page.next_cursor)} />
+              <TextInput
+                label={t('projects.costs.label')}
+                value={v.label}
+                onChange={(label) => set({ label })}
+                maxLength={200}
+                error={errors.label}
+                isRequired
+              />
+              <TextInput
+                label={t('projects.costs.amount')}
+                hint={t('projects.costs.amountHint')}
+                inputMode="decimal"
+                value={v.amount}
+                onChange={(amount) => set({ amount })}
+                error={errors.amount_cents}
+                isRequired
+              />
+              <DateField
+                label={t('projects.costs.date')}
+                value={v.date}
+                onChange={(date) => set({ date })}
+                error={errors.date}
+                isRequired
+              />
             </>
-          )
-        }
-      </QueryState>
+          )}
+        </SubFormModal>
+      )}
     </section>
   );
 }
@@ -129,134 +161,50 @@ function CostSummary({ costs }: { costs: ProjectCosts }) {
   const money = (c: number) => formatCents(c, i18n.language);
   const na = t('projects.costs.unavailable');
   return (
-    <>
-      <dl className="dl">
-        <div className="dl-row">
-          <dt>{t('projects.costs.manual')}</dt>
-          <dd>{money(costs.manual.total_cents)}</dd>
-        </div>
-        <div className="dl-row">
-          <dt>{t('projects.costs.inventory')}</dt>
-          <dd>{costs.inventory.available ? money(costs.inventory.total_cents) : na}</dd>
-        </div>
-        <div className="dl-row">
-          <dt>{t('projects.costs.purchases')}</dt>
-          <dd>{costs.purchases.available ? money(costs.purchases.total_cents) : na}</dd>
-        </div>
-        <div className="dl-row">
-          <dt>{t('projects.costs.total')}</dt>
-          <dd>
-            <strong>{money(costs.total_cents)}</strong>
-          </dd>
-        </div>
-      </dl>
-      {costs.inventory.lines.length > 0 && (
-        <div className="table-wrap">
-          <table className="table">
-            <caption>{t('projects.costs.consumption')}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('projects.costs.item')}</th>
-                <th scope="col">{t('projects.needs.quantity')}</th>
-                <th scope="col">{t('projects.costs.cost')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {costs.inventory.lines.map((l) => (
-                <tr key={l.item_id}>
-                  <td>{l.name || l.item_id}</td>
-                  <td>
-                    {l.quantity} {l.unit}
-                  </td>
-                  <td>{money(l.cost_cents)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </>
-  );
-}
-
-interface CostFormProps {
-  initial: CostValues;
-  errors: Record<string, string>;
-  pending: boolean;
-  error: unknown;
-  onSubmit: (input: CostEntryInput) => void;
-  onInvalid: (errors: Record<string, string>) => void;
-  onCancel: () => void;
-}
-
-function CostForm({
-  initial,
-  errors,
-  pending,
-  error,
-  onSubmit,
-  onInvalid,
-  onCancel,
-}: CostFormProps) {
-  const { t } = useTranslation();
-  const [v, setV] = useState(initial);
-  const set = (key: keyof CostValues, value: string) => setV({ ...v, [key]: value });
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    const { input, errors: found } = costInput(v);
-    if (input) onSubmit(input);
-    else onInvalid(found);
-  }
-  return (
-    <form noValidate onSubmit={submit} className="section form-grid">
-      <Field name="label" label={t('projects.costs.label')} error={errors.label} required>
-        {(a11y) => (
-          <input
-            {...a11y}
-            className="input"
-            maxLength={200}
-            value={v.label}
-            onChange={(e) => set('label', e.target.value)}
-          />
-        )}
-      </Field>
-      <Field
-        name="amount"
-        label={t('projects.costs.amount')}
-        hint={t('projects.costs.amountHint')}
-        error={errors.amount_cents}
-        required
-      >
-        {(a11y) => (
-          <input
-            {...a11y}
-            className="input"
-            inputMode="decimal"
-            value={v.amount}
-            onChange={(e) => set('amount', e.target.value)}
-          />
-        )}
-      </Field>
-      <Field name="date" label={t('projects.costs.date')} error={errors.date} required>
-        {(a11y) => (
-          <input
-            {...a11y}
-            className="input"
-            type="date"
-            value={v.date}
-            onChange={(e) => set('date', e.target.value)}
-          />
-        )}
-      </Field>
-      {error ? <ProblemAlert error={error} /> : null}
-      <div className="actions">
-        <button type="submit" className="button button-primary" disabled={pending}>
-          {t('common.save')}
-        </button>
-        <button type="button" className="button" onClick={onCancel}>
-          {t('confirm.cancel')}
-        </button>
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <StatCard label={t('projects.costs.manual')} value={money(costs.manual.total_cents)} />
+        <StatCard
+          label={t('projects.costs.inventory')}
+          value={costs.inventory.available ? money(costs.inventory.total_cents) : na}
+        />
+        <StatCard
+          label={t('projects.costs.purchases')}
+          value={costs.purchases.available ? money(costs.purchases.total_cents) : na}
+        />
+        <StatCard label={t('projects.costs.total')} value={money(costs.total_cents)} />
       </div>
-    </form>
+      {costs.inventory.lines.length > 0 && (
+        <DataTable
+          label={t('projects.costs.consumption')}
+          header={
+            <p className="px-4 pt-4 font-semibold text-primary text-sm sm:px-5">
+              {t('projects.costs.consumption')}
+            </p>
+          }
+          columns={[
+            {
+              id: 'item',
+              header: t('projects.costs.item'),
+              isRowHeader: true,
+              cell: (l) => l.name || l.item_id,
+            },
+            {
+              id: 'quantity',
+              header: t('projects.needs.quantity'),
+              cell: (l) => `${l.quantity} ${l.unit}`,
+            },
+            {
+              id: 'cost',
+              header: t('projects.costs.cost'),
+              className: 'text-right tabular-nums',
+              cell: (l) => money(l.cost_cents),
+            },
+          ]}
+          rows={costs.inventory.lines}
+          getRowId={(l) => l.item_id}
+        />
+      )}
+    </div>
   );
 }

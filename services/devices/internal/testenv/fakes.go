@@ -149,11 +149,11 @@ func (i *Inventory) HasMovement(_ context.Context, itemID, ref string) (bool, er
 }
 
 // LabelSVG implements api.Labels.
-func (i *Inventory) LabelSVG(_ context.Context, itemID string) ([]byte, error) {
+func (i *Inventory) LabelSVG(_ context.Context, itemID, template string) ([]byte, error) {
 	if _, ok := i.Items[itemID]; !ok {
 		return nil, clients.ErrNotFound
 	}
-	return []byte("<svg>" + itemID + "</svg>"), nil
+	return []byte("<svg data-template=\"" + template + "\">" + itemID + "</svg>"), nil
 }
 
 // Moved returns the recorded movements.

@@ -1,4 +1,4 @@
-import { configure, fireEvent, screen, waitFor } from '@testing-library/react';
+import { configure, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NotificationBell } from '../../app/NotificationBell';
@@ -52,13 +52,16 @@ describe('NotificationBell', () => {
     expect(screen.getByText('Annonce')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Problème signalé' }));
     await waitFor(() => expect(api.find('POST /v1/notifications/n1/read')).toHaveLength(1));
-    await user.click(screen.getByRole('button', { name: 'Tout marquer comme lu' }));
+    // Following a link closes the panel.
+    await waitFor(() => expect(button).toHaveAttribute('aria-expanded', 'false'));
+    await user.click(button);
+    await user.click(await screen.findByRole('button', { name: 'Tout marquer comme lu' }));
     await waitFor(() => expect(api.find('POST /v1/notifications/read-all')).toHaveLength(1));
     expect(screen.getByRole('link', { name: 'Voir toutes les notifications' })).toHaveAttribute(
       'href',
       '/app/notifications',
     );
-    fireEvent.pointerDown(document.body);
+    await user.keyboard('{Escape}');
     expect(button).toHaveAttribute('aria-expanded', 'false');
   });
 

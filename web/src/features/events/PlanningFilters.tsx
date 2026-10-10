@@ -1,6 +1,7 @@
-import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Site } from '../../api/types';
+import { FilterBar } from '../../components/FilterBar';
+import { SelectField, ToggleField } from '../../components/form/fields';
 import { ProjectPicker } from '../projects/ProjectPicker';
 import type { PlanningSearch } from './PlanningPage';
 
@@ -10,46 +11,43 @@ export interface PlanningFiltersProps {
   sites?: Site[];
 }
 
+const ALL = 'all';
+
 /** Site, project and "my events" filters of the planning. */
 export function PlanningFilters({ search, onChange, sites }: PlanningFiltersProps) {
   const { t } = useTranslation();
-  const id = useId();
-
+  const active = Boolean(search.site || search.project || search.mine);
   return (
-    <div className="toolbar">
-      <div className="field">
-        <label htmlFor={`${id}-site`}>{t('eventsApp.fields.site')}</label>
-        <select
-          id={`${id}-site`}
-          className="input"
-          value={search.site ?? ''}
-          onChange={(e) => onChange({ site: e.target.value || undefined })}
-        >
-          <option value="">{t('eventsApp.filters.allSites')}</option>
-          {sites?.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-project`}>{t('eventsApp.filters.project')}</label>
-        <ProjectPicker
-          id={`${id}-project`}
-          value={search.project ?? ''}
-          site={search.site}
-          onChange={(project) => onChange({ project: project || undefined })}
+    <FilterBar
+      onReset={
+        active
+          ? () => onChange({ site: undefined, project: undefined, mine: undefined })
+          : undefined
+      }
+    >
+      <SelectField
+        label={t('eventsApp.fields.site')}
+        value={search.site ?? ALL}
+        onChange={(site) => onChange({ site: site && site !== ALL ? site : undefined })}
+        options={[
+          { id: ALL, label: t('eventsApp.filters.allSites') },
+          ...(sites ?? []).map((s) => ({ id: s.id, label: s.name })),
+        ]}
+      />
+      <ProjectPicker
+        label={t('eventsApp.filters.project')}
+        className="sm:w-64!"
+        value={search.project ?? ''}
+        site={search.site}
+        onChange={(project) => onChange({ project: project || undefined })}
+      />
+      <div className="flex min-h-10 items-center sm:w-auto!">
+        <ToggleField
+          label={t('eventsApp.filters.mine')}
+          checked={search.mine ?? false}
+          onChange={(mine) => onChange({ mine: mine || undefined })}
         />
       </div>
-      <label>
-        <input
-          type="checkbox"
-          checked={search.mine ?? false}
-          onChange={(e) => onChange({ mine: e.target.checked || undefined })}
-        />{' '}
-        {t('eventsApp.filters.mine')}
-      </label>
-    </div>
+    </FilterBar>
   );
 }

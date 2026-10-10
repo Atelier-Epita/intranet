@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -85,6 +86,18 @@ func TestPublicAndSettings(t *testing.T) {
 	if code != http.StatusOK || out["association_name"] != "L'Atelier" || len(out["sites"].([]any)) != 2 {
 		t.Fatalf("public: %d %v", code, out)
 	}
+	if out["contact_email"] != "" || out["contact_email_image"] != "/v1/public/settings/contact-email.svg" {
+		t.Fatalf("public email is not protected: %v", out)
+	}
+	image := httptest.NewRecorder()
+	c.h.ServeHTTP(image, httptest.NewRequest(http.MethodGet, "/v1/public/settings/contact-email.svg", nil))
+	if image.Code != http.StatusOK || image.Header().Get("Content-Type") != "image/svg+xml" ||
+		!strings.Contains(image.Body.String(), "<path") || strings.Contains(image.Body.String(), seed.Organization.ContactEmail) {
+		t.Fatalf("contact image: %d %s", image.Code, image.Header().Get("Content-Type"))
+	}
+	if image.Header().Get("Cache-Control") != "public, max-age=300" {
+		t.Fatal("contact image must be cacheable")
+	}
 	for _, k := range []string{"legal_name", "rna", "siret", "address", "publication_director", "host_name", "host_address", "host_phone", "contact_email"} {
 		if _, ok := out[k]; !ok {
 			t.Errorf("public settings lack %s", k)
@@ -106,6 +119,16 @@ func TestPublicAndSettings(t *testing.T) {
 	}
 	if code, out := c.do(admin, http.MethodPut, "/v1/authz/settings/organization", org); code != http.StatusOK || out["contact_email"] != "bureau@example.org" {
 		t.Fatalf("update: %d %v", code, out)
+	}
+	if code, out := c.do(member, http.MethodGet, "/v1/public/settings", nil); code != http.StatusOK || out["contact_email"] != "" {
+		t.Fatalf("authenticated public response leaked email: %d %v", code, out)
+	}
+	org["contact_email"] = ""
+	if code, _ := c.do(admin, http.MethodPut, "/v1/authz/settings/organization", org); code != http.StatusOK {
+		t.Fatalf("clear email: %d", code)
+	}
+	if code, _ := c.do(nil, http.MethodGet, "/v1/public/settings/contact-email.svg", nil); code != http.StatusNotFound {
+		t.Fatalf("empty contact image: %d", code)
 	}
 	if code, _ := c.do(admin, http.MethodPut, "/v1/authz/settings/sites/lyon", map[string]any{"name": "Lyon"}); code != http.StatusOK {
 		t.Fatalf("put site: %d", code)

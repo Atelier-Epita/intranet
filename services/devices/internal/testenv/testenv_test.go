@@ -50,7 +50,7 @@ func TestFakes(t *testing.T) {
 	if inv.Move(ctx, "i", clients.Movement{}, false) == nil || inv.Move(ctx, "i", clients.Movement{}, false) != nil {
 		t.Fatal("once")
 	}
-	if _, err := inv.LabelSVG(ctx, "i"); err == nil {
+	if _, err := inv.LabelSVG(ctx, "i", ""); err == nil {
 		t.Fatal("label of a missing item")
 	}
 

@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -29,14 +29,13 @@ describe('ConfirmAction', () => {
     expect(screen.getByRole('button', { name: 'Supprimer' })).toBeInTheDocument();
   });
 
-  it('stays open when the action fails', async () => {
+  it('closes when the action fails so the page error is visible', async () => {
     const onConfirm = vi.fn().mockRejectedValue(new Error('boom'));
     renderWithI18n(<ConfirmAction label="Supprimer" message="Sûr ?" onConfirm={onConfirm} />);
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
     await userEvent.click(screen.getByRole('button', { name: 'Confirmer : Supprimer' }));
     expect(onConfirm).toHaveBeenCalledOnce();
-    expect(screen.getByText('Sûr ?')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Confirmer : Supprimer' })).toBeEnabled();
+    await waitFor(() => expect(screen.queryByText('Sûr ?')).toBeNull());
   });
 
   it('requires the exact text for strong confirmations', async () => {
@@ -53,7 +52,10 @@ describe('ConfirmAction', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Effacer' }));
     const confirm = screen.getByRole('button', { name: 'Confirmer : Effacer' });
     expect(confirm).toBeDisabled();
-    await userEvent.type(screen.getByLabelText('Pour confirmer, saisissez « Grace »'), 'Grace');
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Pour confirmer, saisissez « Grace »' }),
+      'Grace',
+    );
     expect(confirm).toBeEnabled();
     await userEvent.click(confirm);
     expect(onConfirm).toHaveBeenCalledOnce();

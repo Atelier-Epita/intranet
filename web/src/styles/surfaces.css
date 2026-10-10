@@ -1,0 +1,135 @@
+/* Shared visual hierarchy: textured canvas, tinted headers and quiet coloured accents. */
+@layer components {
+  .atelier-canvas {
+    background-color: var(--color-canvas);
+    background-image:
+      radial-gradient(
+        ellipse at 100% 0,
+        color-mix(in srgb, var(--color-blue-wash) 85%, transparent),
+        transparent 38rem
+      ),
+      radial-gradient(
+        ellipse at 0 28rem,
+        color-mix(in srgb, var(--color-warm-wash) 70%, transparent),
+        transparent 34rem
+      );
+  }
+
+  .atelier-topbar {
+    background: var(--color-bg-primary);
+    box-shadow: 0 2px 16px color-mix(in srgb, var(--color-neutral-950) 5%, transparent);
+  }
+
+  .atelier-sidebar {
+    background: var(--color-neutral-950);
+  }
+
+  .atelier-sidebar-brand {
+    background: var(--color-bg-primary);
+    color: var(--color-text-primary);
+    border-bottom: 1px solid var(--color-border-secondary);
+  }
+
+  .atelier-sidebar nav a[aria-current="page"] {
+    background: color-mix(in srgb, var(--color-brand-500) 14%, transparent);
+  }
+
+  .atelier-sidebar nav a[aria-current="page"] svg {
+    color: var(--color-brand-500);
+  }
+
+  .atelier-page-heading {
+    position: relative;
+    padding: 1.5rem;
+    border: 1px solid var(--color-border-secondary);
+    border-top: 3px solid var(--color-brand-500);
+    border-radius: 0.75rem;
+    background: var(--color-bg-primary);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .atelier-section-heading {
+    padding-left: 1rem;
+    border-left: 4px solid var(--color-brand-500);
+  }
+
+  .atelier-card {
+    --card-wash: var(--color-blue-wash);
+    --card-ink: var(--color-blue-ink);
+    border-top: 3px solid color-mix(in srgb, var(--card-ink) 55%, transparent);
+  }
+
+  .atelier-card > header {
+    padding-bottom: 1rem;
+    background: color-mix(in srgb, var(--card-wash) 45%, var(--color-bg-primary));
+    border-radius: 0.6rem 0.6rem 0 0;
+    border-bottom: 1px solid var(--color-border-secondary);
+  }
+
+  .atelier-widgets > :nth-child(3n + 2) {
+    --card-wash: var(--color-warm-wash);
+    --card-ink: var(--color-warm-ink);
+  }
+
+  .atelier-widgets > :nth-child(3n) {
+    --card-wash: var(--color-teal-wash);
+    --card-ink: var(--color-teal-ink);
+  }
+
+  .atelier-stat {
+    border-left: 3px solid var(--color-blue-ink);
+    background: color-mix(in srgb, var(--color-blue-wash) 35%, var(--color-bg-primary));
+  }
+
+  .atelier-stat[data-tone="success"] {
+    border-color: var(--color-teal-ink);
+    background: color-mix(in srgb, var(--color-teal-wash) 35%, var(--color-bg-primary));
+  }
+
+  .atelier-stat[data-tone="warning"],
+  .atelier-stat[data-tone="brand"] {
+    border-color: var(--color-brand-500);
+    background: color-mix(in srgb, var(--color-warm-wash) 35%, var(--color-bg-primary));
+  }
+
+  .atelier-stat[data-tone="error"] {
+    border-color: var(--color-text-error-primary);
+    background: color-mix(in srgb, var(--color-bg-error-primary) 35%, var(--color-bg-primary));
+  }
+
+  .atelier-hero {
+    background-color: var(--color-neutral-950);
+    background-image:
+      linear-gradient(180deg, var(--color-neutral-950), transparent 50%),
+      radial-gradient(ellipse at 80% 65%, var(--color-hero-glow), transparent 75%);
+  }
+
+  .atelier-pole {
+    background: var(--color-blue-wash);
+    color: var(--color-blue-ink);
+    border-top: 3px solid currentColor;
+  }
+  .atelier-pole:nth-child(2),
+  .atelier-pole:nth-child(5) {
+    background: var(--color-teal-wash);
+    color: var(--color-teal-ink);
+  }
+  .atelier-pole:nth-child(3) {
+    background: var(--color-violet-wash);
+    color: var(--color-violet-ink);
+  }
+  .atelier-pole:nth-child(4) {
+    background: var(--color-warm-wash);
+    color: var(--color-warm-ink);
+  }
+  .atelier-pole:nth-child(6) {
+    background: var(--color-rose-wash);
+    color: var(--color-rose-ink);
+  }
+
+  @media (max-width: 40rem) {
+    .atelier-page-heading {
+      padding: 1rem;
+    }
+  }
+}

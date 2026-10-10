@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { listSites } from '../../api/authz';
 import { listStatuses, listTrainingTypes } from '../../api/members';
-import type { Status } from '../../api/memberTypes';
+import type { Member, Status } from '../../api/memberTypes';
+import type { Site } from '../../api/types';
 
 /** Query keys of the members module. */
 export const memberKeys = {
@@ -49,4 +50,14 @@ export function statusLabel(statuses: Status[] | undefined, key: string, lang: s
   const status = statuses?.find((s) => s.key === key);
   if (!status) return key;
   return lang === 'en' && status.label_en ? status.label_en : status.label;
+}
+
+/** Display name of a member (falls back to first and last names). */
+export function memberName(m: Pick<Member, 'display_name' | 'first_name' | 'last_name'>): string {
+  return m.display_name || `${m.first_name} ${m.last_name}`.trim();
+}
+
+/** Comma-separated names of the given sites (IDs when unknown). */
+export function siteNames(sites: Site[] | undefined, ids: readonly string[] | undefined): string {
+  return (ids ?? []).map((id) => sites?.find((s) => s.id === id)?.name ?? id).join(', ');
 }

@@ -1,3 +1,4 @@
+import { Checkbox } from '@ui/base/checkbox/checkbox';
 import { useTranslation } from 'react-i18next';
 import type { Grant } from '../../api/authzTypes';
 import { projectGrantResource } from '../../api/projects';
@@ -39,27 +40,29 @@ export function ProjectPermissions({
   const toggle = (name: string) =>
     onChange(set.has(name) ? value.filter((v) => v !== name) : [...value, name]);
   return (
-    <fieldset>
-      <legend>{legend}</legend>
-      <p className="muted hint">
+    <fieldset className="flex min-w-0 flex-col gap-3">
+      <legend className="mb-1 font-semibold text-primary text-sm">{legend}</legend>
+      <p className="break-all text-tertiary text-xs">
         <code>{projectGrantResource(project)}</code>
       </p>
       <QueryState query={catalogue}>
         {(perms) =>
           groupByService(perms.filter((p) => p.scope === 'project')).map(([service, list]) => (
-            <fieldset key={service} className="checks">
-              <legend>{t(`grants.services.${service}`, { defaultValue: service })}</legend>
-              {list.map((p) => (
-                <label key={p.name}>
-                  <input
-                    type="checkbox"
-                    checked={set.has(p.name)}
-                    disabled={disabled}
+            <fieldset key={service} className="min-w-0 rounded-lg p-3 ring-1 ring-secondary">
+              <legend className="px-1 font-medium text-secondary text-sm">
+                {t(`grants.services.${service}`, { defaultValue: service })}
+              </legend>
+              <div className="flex flex-wrap gap-x-4 gap-y-2">
+                {list.map((p) => (
+                  <Checkbox
+                    key={p.name}
+                    label={<code className="text-xs">{p.name}</code>}
+                    isSelected={set.has(p.name)}
+                    isDisabled={disabled}
                     onChange={() => toggle(p.name)}
-                  />{' '}
-                  <code>{p.name}</code>
-                </label>
-              ))}
+                  />
+                ))}
+              </div>
             </fieldset>
           ))
         }

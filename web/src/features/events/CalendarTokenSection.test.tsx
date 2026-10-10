@@ -29,15 +29,15 @@ describe('CalendarTokenSection', () => {
     renderApp(<CalendarTokenSection />);
     expect(await screen.findByText('Aucun flux personnel.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Créer mon flux' }));
-    expect(await screen.findByText(/elle ne sera plus affichée/)).toBeInTheDocument();
+    expect(await screen.findByText(/ne sera plus jamais affichée/)).toBeInTheDocument();
     expect(screen.getByText(/Flux actif depuis/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: "Copier l'adresse" })).toBeInTheDocument();
     expect(screen.getByText('Google Agenda')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Révoquer' }));
-    await userEvent.click(screen.getByRole('button', { name: /Confirmer.*Révoquer/i }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirmer' }));
     expect(await screen.findByText('Aucun flux personnel.')).toBeInTheDocument();
-    expect(screen.queryByText(/elle ne sera plus affichée/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ne sera plus jamais affichée/)).not.toBeInTheDocument();
     expect(api.find(`DELETE ${T}`)).toHaveLength(1);
   });
 
@@ -49,14 +49,15 @@ describe('CalendarTokenSection', () => {
     renderApp(<CalendarTokenSection />, { lang: 'en' });
     expect(await screen.findByText(/Feed active since/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Regenerate address' }));
-    await userEvent.click(screen.getByRole('button', { name: /Regenerate address/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(api.find(`POST ${T}`)).toHaveLength(1);
   });
 
   it('shows load errors', async () => {
     mockApi({ [`GET ${T}`]: problem(500, 'boom') });
-    renderApp(<CalendarTokenSection />);
+    renderApp(<CalendarTokenSection withHeading={false} />);
     expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
   });
 });

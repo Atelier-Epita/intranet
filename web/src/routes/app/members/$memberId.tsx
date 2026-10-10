@@ -1,29 +1,14 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { guard } from '../../../app/guard';
-import {
-  MEMBER_TABS,
-  MemberDetailPage,
-  type MemberTab,
-} from '../../../features/members/MemberDetailPage';
-import { Permissions } from '../../../lib/permissions';
+import { createFileRoute, redirect } from '@tanstack/react-router';
+import { MEMBER_TABS } from '../../../features/members/overlays';
 
+/** Legacy member page: redirects to the member slide-out of the list (search results link here). */
 export const Route = createFileRoute('/app/members/$memberId')({
-  beforeLoad: guard(Permissions.membersRead),
-  validateSearch: (search: Record<string, unknown>): { tab?: MemberTab } => ({
-    tab: MEMBER_TABS.find((tab) => tab === search.tab),
-  }),
-  component: MemberRoute,
+  beforeLoad: ({ params, search }) => {
+    const tab = MEMBER_TABS.find((t) => t === (search as { tab?: unknown }).tab);
+    throw redirect({
+      to: '/app/members',
+      search: { panel: 'member', id: params.memberId, tab },
+      replace: true,
+    });
+  },
 });
-
-function MemberRoute() {
-  const { memberId } = Route.useParams();
-  const { tab } = Route.useSearch();
-  const navigate = Route.useNavigate();
-  return (
-    <MemberDetailPage
-      memberId={memberId}
-      tab={tab ?? 'profile'}
-      onTab={(next) => navigate({ search: { tab: next }, replace: true })}
-    />
-  );
-}

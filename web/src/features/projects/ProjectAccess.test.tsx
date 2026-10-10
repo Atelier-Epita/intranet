@@ -1,11 +1,12 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogPermission } from '../../api/authzTypes';
 import { Permissions } from '../../lib/permissions';
-import { mockApi, noContent, page, renderApp } from '../../test/app';
+import { mockApi, noContent, page } from '../../test/app';
 import { apiKey, member, role } from '../../test/fixtures';
 import { PROJECT_ID, project } from '../../test/projectFixtures';
+import { renderWithRouter } from '../../test/router';
 import { ApiKeysTab } from './ApiKeysTab';
 import { MembersTab } from './MembersTab';
 import { grantNames, projectGrants } from './ProjectPermissions';
@@ -62,47 +63,50 @@ describe('MembersTab', () => {
       'GET /v1/members': page([member({ id: 'kc-7', display_name: 'Ada Byron' })]),
       'GET /v1/members/kc-9': member({ id: 'kc-9', display_name: 'Grace Hopper' }),
     });
-    renderApp(<MembersTab project={project()} />, { permissions: [Permissions.membersRead] });
+    const user = userEvent.setup();
+    renderWithRouter(<MembersTab project={project()} />, {
+      url: '/app/projects',
+      permissions: [Permissions.membersRead],
+    });
     expect((await screen.findAllByText('Grace Hopper')).length).toBeGreaterThan(0);
-    expect(screen.getByText('Vous')).toBeInTheDocument();
+    expect(screen.getByText(/^Vous/)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Créer un rôle' }));
-    await userEvent.click(
-      screen.getAllByRole('button', { name: 'Créer un rôle' })[0] as HTMLElement,
-    );
+    await user.click(screen.getByRole('button', { name: 'Créer un rôle' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer un rôle' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer un rôle' }));
     expect(screen.getByText('Ce champ est obligatoire.')).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText(/^Nom du rôle/), 'Peintres');
-    const checks = await screen.findAllByRole('checkbox', { name: 'events.event.create' });
-    await userEvent.click(checks[0] as HTMLElement);
-    expect(screen.queryByRole('checkbox', { name: 'members.member.read' })).not.toBeInTheDocument();
-    await userEvent.click(
-      screen.getAllByRole('button', { name: 'Créer un rôle' })[0] as HTMLElement,
-    );
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nom du rôle' }), 'Peintres');
+    await user.click(await within(dialog).findByRole('checkbox', { name: 'events.event.create' }));
+    expect(
+      within(dialog).queryByRole('checkbox', { name: 'members.member.read' }),
+    ).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Créer un rôle' }));
     await waitFor(() => expect(api.find(`POST ${A}/roles`)).toHaveLength(1));
     expect(api.find(`POST ${A}/roles`)[0]?.body).toEqual({
       name: 'Peintres',
       grants: [{ permission: 'events.event.create', resource: RES }],
     });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    await userEvent.click(screen.getByText('Responsable', { selector: 'strong' }));
-    const update = screen.getAllByRole('checkbox', { name: 'projects.project.update' });
-    await userEvent.click(update.at(-1) as HTMLElement);
-    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer les permissions' }));
+    await user.click(screen.getByText('Responsable'));
+    await user.click(await screen.findByRole('checkbox', { name: 'projects.project.update' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer les permissions' }));
     await waitFor(() => expect(api.find(`PUT ${A}/roles/R1/grants`)).toHaveLength(1));
     expect(api.find(`PUT ${A}/roles/R1/grants`)[0]?.query.get('site')).toBe('paris');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Retirer' }));
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Retirer' }));
     await waitFor(() => expect(api.find(`POST ${A}/roles/R1/assignments/remove`)).toHaveLength(1));
-    await userEvent.type(screen.getByLabelText('Rechercher des membres'), 'ada');
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Ada Byron/ }));
-    await userEvent.click(screen.getByRole('button', { name: /Attribuer à 1/ }));
+    await user.type(screen.getByRole('combobox', { name: 'Rechercher des membres' }), 'ada');
+    await user.click(await screen.findByRole('option', { name: /Ada Byron/ }));
     await waitFor(() => expect(api.find(`POST ${A}/roles/R1/assignments`)).toHaveLength(1));
     expect(api.find(`POST ${A}/roles/R1/assignments`)[0]?.body).toEqual({
       subjects: [{ kind: 'user', id: 'kc-7' }],
     });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer le rôle' }));
-    await userEvent.click(screen.getByRole('button', { name: /Confirmer/ }));
+    await user.click(screen.getByRole('button', { name: 'Supprimer le rôle' }));
+    const confirm = await screen.findByRole('dialog', { name: /Supprimer « Responsable »/ });
+    await user.click(within(confirm).getByRole('button', { name: 'Supprimer le rôle' }));
     await waitFor(() => expect(api.find(`DELETE ${A}/roles/R1`)).toHaveLength(1));
   });
 
@@ -112,8 +116,10 @@ describe('MembersTab', () => {
       [`GET ${A}/roles`]: page([role({ id: 'R2', name: 'Participant', scope: 'project' })]),
       [`GET ${A}/roles/R2/assignments`]: page([]),
     });
-    renderApp(<MembersTab project={project({ member_ids: [] })} />);
-    await userEvent.click(await screen.findByText('Participant', { selector: 'strong' }));
+    renderWithRouter(<MembersTab project={project({ member_ids: [] })} />, {
+      url: '/app/projects',
+    });
+    await userEvent.click(await screen.findByText('Participant'));
     expect(await screen.findByText(/annuaire non autorisé/)).toBeInTheDocument();
   });
 });
@@ -131,29 +137,43 @@ describe('ApiKeysTab', () => {
       [`POST ${A}/api-keys/k1/rotate`]: created,
       [`DELETE ${A}/api-keys/k1`]: noContent(),
     });
-    renderApp(<ApiKeysTab project={project()} />);
+    const user = userEvent.setup();
+    renderWithRouter(<ApiKeysTab project={project()} />, { url: '/app/projects' });
     expect(await screen.findByText('CI')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Nouvelle clé' }));
-    await userEvent.click(screen.getByRole('button', { name: /Créer la clé/ }));
+    await user.click(screen.getByRole('button', { name: 'Nouvelle clé' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouvelle clé' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la clé' }));
     expect(screen.getByText('Ce champ est obligatoire.')).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText(/^Nom/), 'Imprimante');
-    await userEvent.type(screen.getByLabelText(/Adresses IP/), 'nope');
-    await userEvent.click(screen.getByRole('button', { name: /Créer la clé/ }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nom' }), 'Imprimante');
+    const cidrs = within(dialog).getByRole('textbox', { name: 'Adresses IP autorisées' });
+    await user.type(cidrs, 'nope');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la clé' }));
     expect(screen.getByText(/Plage d'adresses invalide/)).toBeInTheDocument();
-    await userEvent.clear(screen.getByLabelText(/Adresses IP/));
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'projects.project.read' }));
-    await userEvent.click(screen.getByRole('button', { name: /Créer la clé/ }));
+    await user.clear(cidrs);
+    await user.click(
+      await within(dialog).findByRole('checkbox', { name: 'projects.project.read' }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la clé' }));
+    await waitFor(() => expect(api.find(`POST ${A}/api-keys`)).toHaveLength(1));
     expect(api.find(`POST ${A}/api-keys`)[0]?.body).toEqual({
       name: 'Imprimante',
       grants: [{ permission: 'projects.project.read', resource: RES }],
     });
-    expect(await screen.findByText('Clé « CI » :')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: "J'ai copié la clé" }));
-    await userEvent.click(screen.getByRole('button', { name: 'Renouveler' }));
-    await userEvent.click(screen.getByRole('button', { name: /Confirmer/ }));
+    const secret = await screen.findByRole('dialog', { name: "Clé d'API" });
+    expect(within(secret).getByText('CI')).toBeInTheDocument();
+    await user.click(within(secret).getByRole('button', { name: "J'ai copié la clé" }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Renouveler' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
     await waitFor(() => expect(api.find(`POST ${A}/api-keys/k1/rotate`)).toHaveLength(1));
-    await userEvent.click(screen.getByRole('button', { name: 'Révoquer' }));
-    await userEvent.click(screen.getByRole('button', { name: /Confirmer/ }));
+    await user.click(await screen.findByRole('button', { name: "J'ai copié la clé" }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Révoquer' }));
+    const revoke = await screen.findByRole('dialog', { name: 'Révoquer' });
+    await user.click(within(revoke).getByRole('button', { name: 'Révoquer' }));
     await waitFor(() => expect(api.find(`DELETE ${A}/api-keys/k1`)).toHaveLength(1));
   });
 });

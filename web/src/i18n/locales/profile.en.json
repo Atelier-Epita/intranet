@@ -1,0 +1,27 @@
+{
+  "title": "My profile",
+  "export": {
+    "title": "My data",
+    "lead": "Download every piece of data about you (GDPR) as JSON.",
+    "button": "Download my data"
+  },
+  "logins": {
+    "title": "Login history",
+    "empty": "No login recorded.",
+    "time": "Date",
+    "outcome": "Outcome",
+    "ip": "IP address",
+    "device": "Browser",
+    "outcomes": {
+      "success": "Succeeded",
+      "failure": "Failed"
+    }
+  },
+  "identity": "Identity",
+  "tabs": {
+    "label": "Profile sections",
+    "profile": "Profile",
+    "security": "Security",
+    "notifications": "Notifications"
+  }
+}

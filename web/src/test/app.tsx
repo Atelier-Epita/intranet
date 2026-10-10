@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 import type { Me } from '../api/types';
 import { SessionProvider } from '../app/SessionContext';
+import { ConfirmProvider } from '../components/overlay/ConfirmDialog';
 import type { Lang } from '../lib/cookies';
 import { createCan } from '../lib/permissions';
 import { jsonResponse, renderWithI18n } from './render';
@@ -33,7 +34,9 @@ export function renderApp(ui: ReactElement, options: AppRenderOptions = {}) {
   const session = { me, can: createCan(permissions) };
   const result = renderWithI18n(
     <QueryClientProvider client={client}>
-      <SessionProvider value={session}>{ui}</SessionProvider>
+      <SessionProvider value={session}>
+        <ConfirmProvider>{ui}</ConfirmProvider>
+      </SessionProvider>
     </QueryClientProvider>,
     options.lang,
   );

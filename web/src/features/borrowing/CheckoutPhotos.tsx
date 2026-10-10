@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
+import { Button } from '@ui/base/buttons/button';
 import { useTranslation } from 'react-i18next';
 import { detectItems, sheetArn } from '../../api/borrowing';
 import type { Detection, Sheet, Suggestion } from '../../api/borrowingTypes';
@@ -6,7 +7,11 @@ import { uploadFile } from '../../api/files';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { CameraCapture } from '../../components/CameraCapture';
 import { PhotoGallery } from '../../components/PhotoGallery';
+import { StatusBadge } from '../../components/StatusBadge';
+import { PanelSection } from './PanelSection';
 import { useSheetPatch } from './useSheetPatch';
+
+const MAX_PHOTOS = 20;
 
 /** Uploads sheet photos (owner = sheet ARN) and detects the label QR codes they show. */
 export function usePhotoDetection(
@@ -55,33 +60,40 @@ export function DetectionList({
   const { t } = useTranslation();
   if (detection.suggestions.length === 0 && detection.unresolved.length === 0) {
     return (
-      <p className="muted" role="status">
+      <p className="text-sm text-tertiary" role="status">
         {t('borrowing.detect.none')}
       </p>
     );
   }
   return (
-    <div role="status">
-      <ul className="list-plain" aria-label={t('borrowing.detect.title')}>
+    <div role="status" className="flex flex-col gap-2">
+      <ul
+        className="divide-y divide-secondary overflow-hidden rounded-xl ring-1 ring-secondary"
+        aria-label={t('borrowing.detect.title')}
+      >
         {detection.suggestions.map((s) => (
-          <li key={`${s.image_index}-${s.item_id}`}>
-            <span>
-              {s.name} {s.short_code && <code className="muted">{s.short_code}</code>}{' '}
-              {!s.available && !s.on_sheet && (
-                <span className="badge badge-danger">{t('borrowing.detect.unavailable')}</span>
-              )}
-              {s.on_sheet && <span className="badge">{t('borrowing.detect.onSheet')}</span>}
+          <li
+            key={`${s.image_index}-${s.item_id}`}
+            className="flex flex-wrap items-center gap-2 px-3 py-2"
+          >
+            <span className="min-w-0 flex-1 text-sm">
+              <span className="font-medium text-primary">{s.name}</span>{' '}
+              {s.short_code && <code className="text-tertiary text-xs">{s.short_code}</code>}
             </span>
+            {!s.available && !s.on_sheet && (
+              <StatusBadge tone="error">{t('borrowing.detect.unavailable')}</StatusBadge>
+            )}
+            {s.on_sheet && <StatusBadge tone="gray">{t('borrowing.detect.onSheet')}</StatusBadge>}
             {actionable(s) && (
-              <button type="button" className="button button-small" onClick={() => onAction(s)}>
+              <Button size="sm" color="secondary" onPress={() => onAction(s)}>
                 {actionLabel}
-              </button>
+              </Button>
             )}
           </li>
         ))}
       </ul>
       {detection.unresolved.length > 0 && (
-        <p className="muted">
+        <p className="text-sm text-tertiary">
           {t('borrowing.detect.unresolved', { codes: detection.unresolved.join(', ') })}
         </p>
       )}
@@ -96,9 +108,8 @@ export function CheckoutPhotos({ sheet, flow }: { sheet: Sheet; flow: CheckoutFl
   const ids = sheet.checkout_photo_ids ?? [];
 
   return (
-    <section className="section" aria-labelledby="checkout-photos">
-      <h2 id="checkout-photos">{t('borrowing.photos.checkout')}</h2>
-      <p className="muted hint">{t('borrowing.photos.checkoutHint')}</p>
+    <PanelSection title={t('borrowing.photos.checkout')}>
+      <p className="text-sm text-tertiary">{t('borrowing.photos.checkoutHint')}</p>
       <PhotoGallery
         fileIds={ids}
         alt={t('borrowing.photos.checkoutAlt')}
@@ -111,11 +122,13 @@ export function CheckoutPhotos({ sheet, flow }: { sheet: Sheet; flow: CheckoutFl
       <CameraCapture
         label={t('borrowing.photos.add')}
         multiple
-        disabled={upload.isPending || ids.length >= 20}
+        disabled={upload.isPending || ids.length >= MAX_PHOTOS}
         onCapture={flow.capture}
       />
       {(upload.isPending || detect.isPending) && (
-        <p role="status">{t('borrowing.photos.processing')}</p>
+        <p role="status" className="text-sm text-tertiary">
+          {t('borrowing.photos.processing')}
+        </p>
       )}
       {detect.data && (
         <DetectionList
@@ -133,6 +146,6 @@ export function CheckoutPhotos({ sheet, flow }: { sheet: Sheet; flow: CheckoutFl
         // biome-ignore lint/suspicious/noArrayIndexKey: fixed list of three error slots
         err ? <ProblemAlert key={i} error={err} /> : null,
       )}
-    </section>
+    </PanelSection>
   );
 }

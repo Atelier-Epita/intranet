@@ -1,4 +1,5 @@
 import type { Project, ProjectStatus } from '../../api/projectTypes';
+import type { StatusTone } from '../../components/StatusBadge';
 
 /** Query keys of the projects module. */
 export const projectKeys = {
@@ -26,11 +27,19 @@ export function nextStatuses(status: ProjectStatus): readonly ProjectStatus[] {
   return TRANSITIONS[status] ?? [];
 }
 
-/** Badge class of a project status. */
-export function projectStatusClass(status: ProjectStatus): string {
-  if (status === 'cancelled') return 'badge badge-danger';
-  if (status === 'in_progress' || status === 'quoted') return 'badge badge-accent';
-  return 'badge';
+const STATUS_TONES: Record<ProjectStatus, StatusTone> = {
+  draft: 'gray',
+  quoted: 'blue',
+  in_progress: 'brand',
+  delivered: 'success',
+  invoiced: 'success',
+  closed: 'gray',
+  cancelled: 'error',
+};
+
+/** Badge tone of a project status. */
+export function projectStatusTone(status: ProjectStatus): StatusTone {
+  return STATUS_TONES[status] ?? 'gray';
 }
 
 /** Formats an amount in euro cents for the given language. */

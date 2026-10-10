@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { needsApi } from '../../api/projects';
 import {
@@ -11,12 +11,22 @@ import {
   type Project,
 } from '../../api/projectTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
-import { QueryState } from '../../app/QueryState';
-import { ConfirmAction } from '../../components/ConfirmAction';
-import { Field } from '../../components/Field';
-import { Pagination } from '../../components/Pagination';
+import { type Column, DataTable } from '../../components/data-table/DataTable';
+import { EmptyState } from '../../components/EmptyState';
+import { SelectField, TextInput } from '../../components/form/fields';
+import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
+import { useSubForm } from './overlays';
 import { capable } from './queries';
+import { SectionHeader, SubFormModal, useEditRemoveActions } from './SubFormModal';
 import { useSubList } from './useSubList';
+
+export interface NeedValues {
+  kind: NeedKind;
+  description: string;
+  quantity: string;
+  unit: string;
+  status: NeedStatus;
+}
 
 /** Validates need form values and builds the input. */
 export function needInput(v: NeedValues): { input?: NeedInput; errors: Record<string, string> } {
@@ -38,14 +48,6 @@ export function needInput(v: NeedValues): { input?: NeedInput; errors: Record<st
   };
 }
 
-export interface NeedValues {
-  kind: NeedKind;
-  description: string;
-  quantity: string;
-  unit: string;
-  status: NeedStatus;
-}
-
 const valuesOf = (n?: Need): NeedValues => ({
   kind: n?.kind ?? 'material',
   description: n?.description ?? '',
@@ -54,213 +56,159 @@ const valuesOf = (n?: Need): NeedValues => ({
   status: n?.status ?? 'planned',
 });
 
+const STATUS_TONES: Record<NeedStatus, StatusTone> = {
+  planned: 'gray',
+  requested: 'warning',
+  ordered: 'blue',
+  available: 'success',
+};
+
+const ALL = 'all';
+
 /** Needs of a project (materials, tools, consumables, products) with their procurement status. */
 export function NeedsTab({ project }: { project: Project }) {
   const { t } = useTranslation();
-  const id = useId();
+  const actions = useEditRemoveActions();
+  const form = useSubForm('project-need');
   const [status, setStatus] = useState<NeedStatus | ''>('');
   const list = useSubList(project.id, 'needs', needsApi, { status: status || undefined });
   const editable = capable(project, 'edit_needs');
-  const editingNeed = list.query.data?.items.find((n) => n.id === list.editing);
+  const items = list.query.data?.items;
+  const editing = form.id && form.id !== 'new' ? items?.find((n) => n.id === form.id) : undefined;
+
+  const columns: Column<Need>[] = [
+    {
+      id: 'description',
+      header: t('projects.needs.description'),
+      isRowHeader: true,
+      cell: (n) => <span className="whitespace-normal break-words">{n.description}</span>,
+    },
+    {
+      id: 'kind',
+      header: t('projects.needs.kind'),
+      hideBelow: 'sm',
+      cell: (n) => (
+        <StatusBadge dot={false} tone="gray">
+          {t(`projects.needKinds.${n.kind}`)}
+        </StatusBadge>
+      ),
+    },
+    {
+      id: 'quantity',
+      header: t('projects.needs.quantity'),
+      cell: (n) => `${n.quantity} ${n.unit ?? ''}`.trim(),
+    },
+    {
+      id: 'status',
+      header: t('projects.fields.status'),
+      cell: (n) => (
+        <StatusBadge tone={STATUS_TONES[n.status]}>
+          {t(`projects.needStatuses.${n.status}`)}
+        </StatusBadge>
+      ),
+    },
+  ];
 
   return (
     <section aria-labelledby="needs-title">
-      <div className="page-header">
-        <h2 id="needs-title">{t('projects.tabs.needs')}</h2>
-        {editable && list.editing === null && (
-          <button type="button" className="button" onClick={() => list.edit('new')}>
-            {t('projects.needs.add')}
-          </button>
-        )}
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-status`}>{t('projects.fields.status')}</label>
-        <select
-          id={`${id}-status`}
-          className="input"
-          value={status}
-          onChange={(e) => setStatus(e.target.value as NeedStatus)}
-        >
-          <option value="">{t('projects.filters.all')}</option>
-          {NEED_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {t(`projects.needStatuses.${s}`)}
-            </option>
-          ))}
-        </select>
-      </div>
-      {list.editing !== null && (
-        <NeedForm
-          key={list.editing}
-          initial={valuesOf(editingNeed)}
-          errors={list.errors}
-          pending={list.save.isPending}
-          error={list.save.error}
-          onCancel={() => list.edit(null)}
-          onSubmit={(input) => list.save.mutate({ id: editingNeed?.id, input })}
-          onInvalid={list.setErrors}
-        />
-      )}
+      <SectionHeader
+        title={t('projects.tabs.needs')}
+        titleId="needs-title"
+        addLabel={editable ? t('projects.needs.add') : undefined}
+        onAdd={() => form.open({ sub: 'new' })}
+      />
+      <SelectField
+        label={t('projects.fields.status')}
+        className="mb-4 sm:w-56"
+        value={status || ALL}
+        onChange={(s) => setStatus(s === ALL ? '' : (s as NeedStatus))}
+        options={[
+          { id: ALL, label: t('projects.filters.all') },
+          ...NEED_STATUSES.map((s) => ({ id: s, label: t(`projects.needStatuses.${s}`) })),
+        ]}
+      />
       {list.remove.isError && <ProblemAlert error={list.remove.error} />}
-      <QueryState query={list.query}>
-        {(page) =>
-          page.items.length === 0 ? (
-            <p className="muted">{t('projects.needs.empty')}</p>
-          ) : (
-            <>
-              <ul className="list-plain">
-                {page.items.map((n) => (
-                  <li key={n.id}>
-                    <span>
-                      <span className="badge">{t(`projects.needKinds.${n.kind}`)}</span>{' '}
-                      {n.description}{' '}
-                      <span className="muted">
-                        {n.quantity} {n.unit}
-                      </span>
-                    </span>
-                    <span className="actions">
-                      <span className="badge">{t(`projects.needStatuses.${n.status}`)}</span>
-                      {editable && (
-                        <>
-                          <button
-                            type="button"
-                            className="button button-small"
-                            aria-label={t('projects.editOne', { name: n.description })}
-                            onClick={() => list.edit(n.id)}
-                          >
-                            {t('common.edit')}
-                          </button>
-                          <ConfirmAction
-                            danger
-                            label={t('common.remove')}
-                            message={t('projects.removeConfirm', { name: n.description })}
-                            onConfirm={() => list.remove.mutateAsync(n.id)}
-                          />
-                        </>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <Pagination {...list.pager.props(page.next_cursor)} />
-            </>
-          )
+      <DataTable
+        label={t('projects.tabs.needs')}
+        columns={columns}
+        rows={items}
+        getRowId={(n) => n.id}
+        isLoading={list.query.isPending}
+        error={list.query.error}
+        onRetry={() => list.query.refetch()}
+        empty={<EmptyState compact title={t('projects.needs.empty')} />}
+        onRowAction={editable ? (n) => form.open({ sub: n.id }) : undefined}
+        rowActions={
+          editable
+            ? (n) =>
+                actions(
+                  n.description,
+                  () => form.open({ sub: n.id }),
+                  () => list.remove.mutate(n.id),
+                )
+            : undefined
         }
-      </QueryState>
+        pagination={list.pager.props(list.query.data?.next_cursor)}
+      />
+      {editable && form.isOpen && (form.id === 'new' || editing) && (
+        <SubFormModal
+          key={form.id}
+          projectId={project.id}
+          kind="needs"
+          api={needsApi}
+          itemId={editing?.id}
+          title={editing ? t('projects.needs.edit') : t('projects.needs.add')}
+          initial={valuesOf(editing)}
+          validate={needInput}
+          onClose={form.close}
+        >
+          {(v, set, errors) => (
+            <>
+              <SelectField
+                label={t('projects.needs.kind')}
+                value={v.kind}
+                onChange={(kind) => set({ kind: (kind || v.kind) as NeedKind })}
+                options={NEED_KINDS.map((k) => ({ id: k, label: t(`projects.needKinds.${k}`) }))}
+              />
+              <TextInput
+                label={t('projects.needs.description')}
+                value={v.description}
+                onChange={(description) => set({ description })}
+                maxLength={500}
+                error={errors.description}
+                isRequired
+              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextInput
+                  label={t('projects.needs.quantity')}
+                  inputMode="decimal"
+                  value={v.quantity}
+                  onChange={(quantity) => set({ quantity })}
+                  error={errors.quantity}
+                  isRequired
+                />
+                <TextInput
+                  label={t('projects.needs.unit')}
+                  value={v.unit}
+                  onChange={(unit) => set({ unit })}
+                  maxLength={16}
+                  error={errors.unit}
+                />
+              </div>
+              <SelectField
+                label={t('projects.fields.status')}
+                value={v.status}
+                onChange={(s) => set({ status: (s || v.status) as NeedStatus })}
+                options={NEED_STATUSES.map((s) => ({
+                  id: s,
+                  label: t(`projects.needStatuses.${s}`),
+                }))}
+                error={errors.status}
+              />
+            </>
+          )}
+        </SubFormModal>
+      )}
     </section>
-  );
-}
-
-interface NeedFormProps {
-  initial: NeedValues;
-  errors: Record<string, string>;
-  pending: boolean;
-  error: unknown;
-  onSubmit: (input: NeedInput) => void;
-  onInvalid: (errors: Record<string, string>) => void;
-  onCancel: () => void;
-}
-
-function NeedForm({
-  initial,
-  errors,
-  pending,
-  error,
-  onSubmit,
-  onInvalid,
-  onCancel,
-}: NeedFormProps) {
-  const { t } = useTranslation();
-  const [v, setV] = useState(initial);
-  const set = <K extends keyof NeedValues>(key: K, value: NeedValues[K]) =>
-    setV({ ...v, [key]: value });
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    const { input, errors: found } = needInput(v);
-    if (input) onSubmit(input);
-    else onInvalid(found);
-  }
-  return (
-    <form noValidate onSubmit={submit} className="section form-grid">
-      <Field name="kind" label={t('projects.needs.kind')}>
-        {(a11y) => (
-          <select
-            {...a11y}
-            className="input"
-            value={v.kind}
-            onChange={(e) => set('kind', e.target.value as NeedKind)}
-          >
-            {NEED_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {t(`projects.needKinds.${k}`)}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      <Field
-        name="description"
-        label={t('projects.needs.description')}
-        error={errors.description}
-        required
-      >
-        {(a11y) => (
-          <input
-            {...a11y}
-            className="input"
-            maxLength={500}
-            value={v.description}
-            onChange={(e) => set('description', e.target.value)}
-          />
-        )}
-      </Field>
-      <Field name="quantity" label={t('projects.needs.quantity')} error={errors.quantity} required>
-        {(a11y) => (
-          <input
-            {...a11y}
-            className="input"
-            inputMode="decimal"
-            value={v.quantity}
-            onChange={(e) => set('quantity', e.target.value)}
-          />
-        )}
-      </Field>
-      <Field name="unit" label={t('projects.needs.unit')} error={errors.unit}>
-        {(a11y) => (
-          <input
-            {...a11y}
-            className="input"
-            maxLength={16}
-            value={v.unit}
-            onChange={(e) => set('unit', e.target.value)}
-          />
-        )}
-      </Field>
-      <Field name="status" label={t('projects.fields.status')} error={errors.status}>
-        {(a11y) => (
-          <select
-            {...a11y}
-            className="input"
-            value={v.status}
-            onChange={(e) => set('status', e.target.value as NeedStatus)}
-          >
-            {NEED_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {t(`projects.needStatuses.${s}`)}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      {error ? <ProblemAlert error={error} /> : null}
-      <div className="actions">
-        <button type="submit" className="button button-primary" disabled={pending}>
-          {t('common.save')}
-        </button>
-        <button type="button" className="button" onClick={onCancel}>
-          {t('confirm.cancel')}
-        </button>
-      </div>
-    </form>
   );
 }

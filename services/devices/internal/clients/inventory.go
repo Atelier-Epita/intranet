@@ -92,10 +92,14 @@ func (i *Inventory) HasMovement(ctx context.Context, itemID, reference string) (
 }
 
 // LabelSVG renders the label of an item (service principal).
-func (i *Inventory) LabelSVG(ctx context.Context, itemID string) ([]byte, error) {
+func (i *Inventory) LabelSVG(ctx context.Context, itemID, template string) ([]byte, error) {
 	tok, err := i.token(ctx, true)
 	if err != nil {
 		return nil, err
 	}
-	return call(ctx, i.HTTP, "inventory", http.MethodGet, join(i.BaseURL, itemPath(itemID, "/label.svg")), tok, nil)
+	path := itemPath(itemID, "/label.svg")
+	if template != "" {
+		path += "?template=" + url.QueryEscape(template)
+	}
+	return call(ctx, i.HTTP, "inventory", http.MethodGet, join(i.BaseURL, path), tok, nil)
 }

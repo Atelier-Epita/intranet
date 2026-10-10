@@ -1,166 +1,179 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { type FormEvent, useId, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { Edit01, Flag01, Package } from '@untitledui/icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { deleteItem, moveItem, restoreItem, setItemStatus } from '../../api/inventory';
+import { moveItem, setItemStatus } from '../../api/inventory';
 import { ITEM_STATUSES, type Item, type ItemStatus } from '../../api/inventoryTypes';
-import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { useAdminMode } from '../../app/useAdminMode';
-import { ConfirmAction } from '../../components/ConfirmAction';
+import { type RowAction, RowActionsMenu } from '../../components/data-table/RowActionsMenu';
+import { FormModal } from '../../components/form/FormModal';
+import { SelectField, TextInput } from '../../components/form/fields';
+import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
-import { useSites } from '../members/queries';
+import { SiteField } from '../common/SiteField';
+import { ItemEditModal } from './ItemFormModal';
 import { LocationSelect } from './LocationSelect';
 import { inventoryKeys } from './queries';
+import { useItemLifecycle } from './useItemLifecycle';
 
-/** Status change, move, delete and restore of an item (each hidden without permission). */
-export function ItemActions({ item }: { item: Item }) {
+type Dialog = 'edit' | 'status' | 'move' | null;
+
+/**
+ * Actions of the item slide-out: edit, status, move, then delete / restore / force delete in
+ * a menu. Each is hidden without its permission; `onPurged` runs after a force delete.
+ */
+export function ItemActions({ item, onPurged }: { item: Item; onPurged: () => void }) {
   const { t } = useTranslation();
   const { can } = useSession();
   const [adminMode] = useAdminMode();
-  const client = useQueryClient();
-  const navigate = useNavigate();
-  const save = (next: Item | undefined) => {
-    if (next) client.setQueryData(inventoryKeys.item(item.id), next);
-    void client.invalidateQueries({ queryKey: inventoryKeys.lists() });
-  };
-  const remove = useMutation({
-    mutationFn: (force: boolean) => deleteItem(item.id, force),
-    onSuccess: (next, force) => {
-      save(next);
-      if (force) void navigate({ to: '/app/inventory' });
-    },
-  });
-  const restore = useMutation({ mutationFn: () => restoreItem(item.id), onSuccess: save });
+  const lifecycle = useItemLifecycle();
+  const [dialog, setDialog] = useState<Dialog>(null);
   const canUpdate = can(Permissions.inventoryUpdate) && !item.deleted_at;
   const canDelete = can(Permissions.inventoryDelete);
   if (!canUpdate && !canDelete) return null;
 
+  const more: RowAction[] = [];
+  if (canDelete && item.deleted_at) {
+    more.push({
+      id: 'restore',
+      label: t('inventory.restore'),
+      onAction: () => lifecycle.restore(item),
+    });
+  }
+  if (canDelete && !item.deleted_at) {
+    more.push({
+      id: 'delete',
+      label: t('common.delete'),
+      destructive: true,
+      onAction: () => void lifecycle.remove(item),
+    });
+  }
+  if (canDelete && adminMode) {
+    more.push({
+      id: 'purge',
+      label: t('inventory.forceDelete'),
+      destructive: true,
+      onAction: async () => {
+        if (await lifecycle.forceRemove(item)) onPurged();
+      },
+    });
+  }
+
   return (
-    <section className="section" aria-labelledby="item-actions">
-      <h2 id="item-actions">{t('common.actions')}</h2>
-      {canUpdate && <StatusForm item={item} onSaved={save} />}
-      {canUpdate && <MoveForm item={item} onSaved={save} />}
-      {canDelete && (
-        <div className="actions">
-          {item.deleted_at ? (
-            <button type="button" className="button" onClick={() => restore.mutate()}>
-              {t('inventory.restore')}
-            </button>
-          ) : (
-            <ConfirmAction
-              danger
-              label={t('common.delete')}
-              message={t('inventory.deleteConfirm')}
-              onConfirm={() => remove.mutateAsync(false)}
-            />
-          )}
-          {adminMode && (
-            <ConfirmAction
-              danger
-              label={t('inventory.forceDelete')}
-              message={t('inventory.forceDeleteConfirm')}
-              confirmText={item.short_code}
-              onConfirm={() => remove.mutateAsync(true)}
-            />
-          )}
-        </div>
+    <div className="flex flex-wrap items-center gap-2" data-ui>
+      {canUpdate && (
+        <>
+          <Button
+            size="sm"
+            color="secondary"
+            iconLeading={Edit01}
+            onPress={() => setDialog('edit')}
+          >
+            {t('common.edit')}
+          </Button>
+          <Button
+            size="sm"
+            color="secondary"
+            iconLeading={Flag01}
+            onPress={() => setDialog('status')}
+          >
+            {t('inventory.status.title')}
+          </Button>
+          <Button
+            size="sm"
+            color="secondary"
+            iconLeading={Package}
+            onPress={() => setDialog('move')}
+          >
+            {t('inventory.move.open')}
+          </Button>
+        </>
       )}
-      {remove.isError && <ProblemAlert error={remove.error} />}
-      {restore.isError && <ProblemAlert error={restore.error} />}
-    </section>
+      <RowActionsMenu actions={more} label={t('inventory.moreActions')} />
+      <ItemEditModal item={item} isOpen={dialog === 'edit'} onClose={() => setDialog(null)} />
+      {dialog === 'status' && <StatusModal item={item} onClose={() => setDialog(null)} />}
+      {dialog === 'move' && <MoveModal item={item} onClose={() => setDialog(null)} />}
+    </div>
   );
 }
 
-function StatusForm({ item, onSaved }: { item: Item; onSaved: (i: Item) => void }) {
+function useSaveItem(item: Item, onClose: () => void) {
   const { t } = useTranslation();
-  const id = useId();
+  const client = useQueryClient();
+  return (next: Item) => {
+    client.setQueryData(inventoryKeys.item(item.id), next);
+    void client.invalidateQueries({ queryKey: inventoryKeys.lists() });
+    toast.success(t('common.saved'));
+    onClose();
+  };
+}
+
+function StatusModal({ item, onClose }: { item: Item; onClose: () => void }) {
+  const { t } = useTranslation();
   const [status, setStatus] = useState<ItemStatus>(item.status);
   const [reason, setReason] = useState('');
   const mutation = useMutation({
-    mutationFn: () => setItemStatus(item.id, status, reason),
-    onSuccess: (next) => {
-      setReason('');
-      onSaved(next);
-    },
+    mutationFn: () => setItemStatus(item.id, status, reason.trim()),
+    onSuccess: useSaveItem(item, onClose),
   });
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    mutation.mutate();
-  }
   return (
-    <form className="toolbar" onSubmit={onSubmit} aria-label={t('inventory.status.title')}>
-      <div className="field">
-        <label htmlFor={`${id}-status`}>{t('inventory.fields.status')}</label>
-        <select
-          id={`${id}-status`}
-          className="input"
-          value={status}
-          onChange={(e) => setStatus(e.target.value as ItemStatus)}
-        >
-          {ITEM_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {t(`inventory.statuses.${s}`)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-reason`}>{t('inventory.status.reason')}</label>
-        <input
-          id={`${id}-reason`}
-          className="input"
-          maxLength={500}
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-        />
-      </div>
-      <button
-        type="submit"
-        className="button"
-        disabled={mutation.isPending || status === item.status}
-      >
-        {t('inventory.status.apply')}
-      </button>
-      {mutation.isError && <ProblemAlert error={mutation.error} />}
-    </form>
+    <FormModal
+      isOpen
+      onOpenChange={(open) => !open && onClose()}
+      title={t('inventory.status.title')}
+      description={item.name}
+      onSubmit={() => status !== item.status && mutation.mutate()}
+      isSubmitting={mutation.isPending}
+      error={mutation.error}
+      submitLabel={t('inventory.status.apply')}
+      size="sm"
+    >
+      <SelectField
+        label={t('inventory.fields.status')}
+        options={ITEM_STATUSES.map((s) => ({ id: s, label: t(`inventory.statuses.${s}`) }))}
+        value={status}
+        onChange={(s) => setStatus(s as ItemStatus)}
+      />
+      <TextInput
+        label={t('inventory.status.reason')}
+        maxLength={500}
+        value={reason}
+        onChange={setReason}
+      />
+    </FormModal>
   );
 }
 
-function MoveForm({ item, onSaved }: { item: Item; onSaved: (i: Item) => void }) {
+function MoveModal({ item, onClose }: { item: Item; onClose: () => void }) {
   const { t } = useTranslation();
-  const sites = useSites();
-  const id = useId();
   const [site, setSite] = useState(item.site_id);
   const [location, setLocation] = useState(item.location_id ?? '');
   const mutation = useMutation({
     mutationFn: () => moveItem(item.id, site, location),
-    onSuccess: onSaved,
+    onSuccess: useSaveItem(item, onClose),
   });
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    mutation.mutate();
-  }
   return (
-    <form onSubmit={onSubmit} aria-label={t('inventory.move.title')}>
-      <div className="field">
-        <label htmlFor={`${id}-site`}>{t('inventory.move.site')}</label>
-        <select
-          id={`${id}-site`}
-          className="input"
-          value={site}
-          onChange={(e) => {
-            setSite(e.target.value);
-            setLocation('');
-          }}
-        >
-          {(sites.data ?? [{ id: item.site_id, name: item.site_id }]).map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </div>
+    <FormModal
+      isOpen
+      onOpenChange={(open) => !open && onClose()}
+      title={t('inventory.move.title')}
+      description={item.name}
+      onSubmit={() => mutation.mutate()}
+      isSubmitting={mutation.isPending}
+      error={mutation.error}
+      submitLabel={t('inventory.move.apply')}
+    >
+      <SiteField
+        label={t('inventory.move.site')}
+        isRequired
+        value={site}
+        onChange={(next) => {
+          setSite(next);
+          setLocation('');
+        }}
+      />
       <LocationSelect
         key={site}
         site={site}
@@ -168,10 +181,6 @@ function MoveForm({ item, onSaved }: { item: Item; onSaved: (i: Item) => void })
         label={t('inventory.move.location')}
         onChange={setLocation}
       />
-      <button type="submit" className="button" disabled={mutation.isPending}>
-        {t('inventory.move.apply')}
-      </button>
-      {mutation.isError && <ProblemAlert error={mutation.error} />}
-    </form>
+    </FormModal>
   );
 }

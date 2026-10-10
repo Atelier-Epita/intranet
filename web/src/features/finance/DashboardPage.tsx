@@ -1,17 +1,30 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import {
+  AlertTriangle,
+  CheckDone01,
+  CurrencyEuro,
+  Receipt,
+  ShoppingCart01,
+} from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type FinanceSummary, getFinanceSummary } from '../../api/financeOps';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
+import { Card } from '../../components/Card';
+import { EmptyState } from '../../components/EmptyState';
+import { FilterBar } from '../../components/FilterBar';
+import { PageHeader } from '../../components/PageHeader';
+import { StatCard } from '../../components/StatCard';
 import { Permissions } from '../../lib/permissions';
 import { BudgetBar } from './BudgetBar';
-import { Money, SiteSelect } from './common';
-import styles from './Finance.module.css';
 import { financeKeys } from './queries';
+import { Money, SiteField } from './ui';
 
-/** Key figures in one call: unpaid invoices, pending approvals, budget consumption. */
+const LINK = 'font-semibold text-brand-secondary text-sm hover:underline';
+
+/** Finance hub: key figures in one call (unpaid invoices, approvals, budget consumption). */
 export function DashboardPage() {
   const { t } = useTranslation();
   const { can } = useSession();
@@ -29,16 +42,15 @@ export function DashboardPage() {
     enabled: figures,
   });
   return (
-    <section aria-labelledby="finance-dashboard-title">
-      <h2 id="finance-dashboard-title" className="visually-hidden">
-        {t('finance.sections.dashboard')}
-      </h2>
-      {!figures && <p className="muted">{t('finance.dashboard.pickSection')}</p>}
-      {figures && (
+    <section aria-labelledby="finance-dashboard-title" data-ui>
+      <PageHeader titleId="finance-dashboard-title" title={t('finance.dashboard.title')} />
+      {!figures ? (
+        <EmptyState title={t('finance.dashboard.pickSection')} />
+      ) : (
         <>
-          <div className="toolbar">
-            <SiteSelect value={site} onChange={setSite} emptyLabel={t('finance.all')} />
-          </div>
+          <FilterBar>
+            <SiteField value={site} onChange={setSite} withAll />
+          </FilterBar>
           <QueryState query={query} lines={4}>
             {(s) => <Figures summary={s} />}
           </QueryState>
@@ -51,61 +63,80 @@ export function DashboardPage() {
 function Figures({ summary: s }: { summary: FinanceSummary }) {
   const { t } = useTranslation();
   return (
-    <>
-      <div className={styles.figures}>
+    <div className="flex flex-col gap-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {s.unpaid && (
-          <article className={styles.figure} aria-labelledby="fig-unpaid">
-            <h3 id="fig-unpaid">{t('finance.dashboard.unpaid')}</h3>
-            <p className={styles.big}>
-              <Money cents={s.unpaid.total_cents} />
-            </p>
-            <p>
-              {t('finance.dashboard.unpaidCount', { count: s.unpaid.count })} ·{' '}
-              {t('finance.dashboard.overdueCount', { count: s.unpaid.overdue_count })}
-            </p>
-            <Link to="/app/finance/invoices">{t('finance.dashboard.seeInvoices')}</Link>
-          </article>
+          <>
+            <StatCard
+              label={t('finance.dashboard.unpaid')}
+              value={<Money cents={s.unpaid.total_cents} />}
+              detail={
+                <Link to="/app/finance/invoices" className={LINK}>
+                  {t('finance.dashboard.unpaidCount', { count: s.unpaid.count })}
+                </Link>
+              }
+              icon={CurrencyEuro}
+              tone="brand"
+            />
+            <StatCard
+              label={t('finance.dashboard.overdue')}
+              value={s.unpaid.overdue_count}
+              detail={t('finance.dashboard.overdueCount', { count: s.unpaid.overdue_count })}
+              icon={AlertTriangle}
+              tone={s.unpaid.overdue_count > 0 ? 'error' : 'gray'}
+            />
+          </>
         )}
-        {s.approvals && (
-          <article className={styles.figure} aria-labelledby="fig-approvals">
-            <h3 id="fig-approvals">{t('finance.dashboard.approvals')}</h3>
-            <ul className="list-plain">
-              {s.approvals.purchases !== undefined && (
-                <li>
-                  <Link to="/app/finance/purchases">{t('finance.sections.purchases')}</Link>
-                  <strong>{s.approvals.purchases}</strong>
-                </li>
-              )}
-              {s.approvals.expenses !== undefined && (
-                <li>
-                  <Link to="/app/finance/expenses">{t('finance.sections.expenses')}</Link>
-                  <strong>{s.approvals.expenses}</strong>
-                </li>
-              )}
-            </ul>
-          </article>
+        {s.approvals?.purchases !== undefined && (
+          <StatCard
+            label={t('finance.dashboard.purchaseApprovals')}
+            value={s.approvals.purchases}
+            detail={
+              <Link to="/app/finance/purchases" className={LINK}>
+                {t('finance.sections.purchases')}
+              </Link>
+            }
+            icon={ShoppingCart01}
+            tone={s.approvals.purchases > 0 ? 'warning' : 'gray'}
+          />
+        )}
+        {s.approvals?.expenses !== undefined && (
+          <StatCard
+            label={t('finance.dashboard.expenseApprovals')}
+            value={s.approvals.expenses}
+            detail={
+              <Link to="/app/finance/expenses" className={LINK}>
+                {t('finance.sections.expenses')}
+              </Link>
+            }
+            icon={Receipt}
+            tone={s.approvals.expenses > 0 ? 'warning' : 'gray'}
+          />
         )}
       </div>
       {s.budgets && (
-        <section aria-labelledby="fig-budgets" className="section">
-          <h3 id="fig-budgets">
-            {t('finance.dashboard.budgets', { year: s.budgets.fiscal_year })}
-          </h3>
+        <Card
+          title={t('finance.dashboard.budgets', { year: s.budgets.fiscal_year })}
+          action={
+            <Link to="/app/finance/budgets" className={LINK}>
+              {t('finance.dashboard.seeBudgets')}
+            </Link>
+          }
+        >
           {s.budgets.items.length === 0 ? (
-            <p className="muted">{t('finance.budgets.empty')}</p>
+            <EmptyState compact icon={CheckDone01} title={t('finance.budgets.empty')} />
           ) : (
-            <ul className="list-plain">
+            <ul className="grid gap-5 lg:grid-cols-2">
               {s.budgets.items.map((b) => (
-                <li key={b.id} className={styles.stack}>
-                  <strong>{b.name}</strong>
-                  <BudgetBar budget={b} />
+                <li key={b.id} className="flex min-w-0 flex-col gap-2">
+                  <strong className="truncate text-primary text-sm">{b.name}</strong>
+                  <BudgetBar budget={b} compact />
                 </li>
               ))}
             </ul>
           )}
-          <Link to="/app/finance/budgets">{t('finance.dashboard.seeBudgets')}</Link>
-        </section>
+        </Card>
       )}
-    </>
+    </div>
   );
 }

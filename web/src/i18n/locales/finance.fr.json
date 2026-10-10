@@ -94,7 +94,11 @@
     "approvals": "Validations en attente",
     "budgets": "Consommation des budgets {{year}}",
     "seeBudgets": "Voir les budgets",
-    "pickSection": "Choisissez une section dans le menu ci-dessus."
+    "pickSection": "Choisissez une section dans le menu ci-dessus.",
+    "title": "Tableau de bord financier",
+    "overdue": "Factures en retard",
+    "purchaseApprovals": "Achats à approuver",
+    "expenseApprovals": "Notes de frais à approuver"
   },
   "parties": {
     "customers": {
@@ -143,7 +147,9 @@
       "city": "Ville",
       "country": "Pays (code ISO, ex. FR)",
       "user_id": "Membre lié"
-    }
+    },
+    "emailsShort": "E-mails",
+    "userLinkHint": "Tapez au moins 2 caractères pour rechercher un membre."
   },
   "lines": {
     "title": "Lignes",
@@ -185,7 +191,10 @@
       "accepted": "Marquer comme accepté",
       "rejected": "Marquer comme refusé",
       "expired": "Marquer comme expiré"
-    }
+    },
+    "editTitle": "Modifier le brouillon de devis",
+    "converted": "Facture brouillon créée depuis le devis.",
+    "statusChanged": "Statut du devis mis à jour."
   },
   "invoices": {
     "new": "Nouvelle facture",
@@ -230,7 +239,10 @@
     "mentions": "Mentions obligatoires",
     "payments": "Paiements",
     "noPayments": "Aucun paiement enregistré.",
-    "fromQuote": "Issue du devis"
+    "fromQuote": "Issue du devis",
+    "creditCreated": "Brouillon d'avoir créé.",
+    "editTitle": "Modifier le brouillon de facture",
+    "issued": "Document émis."
   },
   "payments": {
     "tabs": {
@@ -286,7 +298,14 @@
     "confirm": "Confirmer",
     "ignore": "Ignorer",
     "searchDocument": "Rechercher un document",
-    "searchPlaceholder": "Numéro, objet, client…"
+    "searchPlaceholder": "Numéro, objet, client…",
+    "amountShort": "Montant",
+    "confirmTitle": "Confirmer le rapprochement",
+    "confirmSuggestion": "Le paiement de la transaction sera enregistré sur {{kind}} {{reference}}.",
+    "confirmBest": "Le paiement sera enregistré sur la meilleure suggestion.",
+    "confirmBestAction": "Confirmer la meilleure suggestion",
+    "ignoreTitle": "Ignorer cette transaction ?",
+    "ignored": "Transaction ignorée."
   },
   "budgets": {
     "new": "Nouveau budget",
@@ -298,7 +317,10 @@
     "deleteConfirm": "Supprimer le budget « {{name}} » ?",
     "consumption": "{{used}} engagés sur {{total}} ({{percent}} %).",
     "detail": "Payé : {{paid}} · recettes : {{revenue}} · reste : {{remaining}}.",
-    "over": "Budget dépassé"
+    "over": "Budget dépassé",
+    "consumptionHeader": "Consommation",
+    "scope": "Portée",
+    "siteBudget": "budget de site"
   },
   "purchases": {
     "new": "Demande d'achat",
@@ -344,7 +366,13 @@
     "receivedFor": "Quantité reçue : {{name}}",
     "receiveRange": "Entre 0 et {{max}}.",
     "receiveNothing": "Saisissez au moins une quantité reçue.",
-    "confirmReceipt": "Enregistrer la réception"
+    "confirmReceipt": "Enregistrer la réception",
+    "cancelledToast": "Achat annulé.",
+    "invoiceAttached": "Facture fournisseur enregistrée.",
+    "orderConfirm": "Marquer cet achat comme commandé ?",
+    "orderedToast": "Achat marqué comme commandé.",
+    "receiptRecorded": "Réception enregistrée.",
+    "requested": "Demande d'achat envoyée."
   },
   "expenses": {
     "new": "Nouvelle note de frais",
@@ -378,7 +406,10 @@
     "reimburse": "Enregistrer le remboursement",
     "editWarning": "Modifier une note soumise la repasse en brouillon : il faudra la soumettre à nouveau.",
     "deleteConfirm": "Supprimer cette note de frais ?",
-    "noSelfApproval": "Vous ne pouvez pas approuver votre propre note de frais."
+    "noSelfApproval": "Vous ne pouvez pas approuver votre propre note de frais.",
+    "cameraTitle": "Photographier le justificatif",
+    "receiptHint": "Photo ou PDF ; sur téléphone, l'appareil photo s'ouvre directement.",
+    "submitted": "Note de frais soumise aux trésoriers."
   },
   "accounting": {
     "fiscalYear": "Exercice (année de début)",
@@ -396,7 +427,11 @@
     "credit": "Crédit",
     "fec": "Fichier des écritures comptables (FEC)",
     "fecNotice": "L'export contient toutes les écritures du site pour l'exercice. Chaque téléchargement est tracé dans le journal d'audit.",
-    "fecDownload": "Télécharger le FEC {{year}}"
+    "fecDownload": "Télécharger le FEC {{year}}",
+    "entry": "Écriture",
+    "fecDone": "Export FEC téléchargé.",
+    "fecExport": "Exporter le FEC",
+    "lines": "Lignes (débit / crédit)"
   },
   "settings": {
     "vat_number": "N° de TVA intracommunautaire",
@@ -424,7 +459,9 @@
       "purchases": "Achats",
       "bank": "Banque",
       "misc": "Opérations diverses"
-    }
+    },
+    "invoicing": "Facturation et banque",
+    "journal": "Journal"
   },
   "bank": {
     "newConnection": "Connecter une banque",
@@ -482,7 +519,19 @@
     "credit": "Crédits",
     "debit": "Débits",
     "counterparty": "Contrepartie",
-    "remittance": "Libellé"
+    "remittance": "Libellé",
+    "disconnectedToast": "Connexion bancaire supprimée.",
+    "period": "Période",
+    "syncHelp": "Les comptes et les nouvelles transactions sont importés depuis la banque.",
+    "syncTitle": "Synchroniser « {{name}} » ?"
   },
-  "search": "Rechercher"
+  "search": "Rechercher",
+  "allSites": "Tous les sites",
+  "approved": "Demande approuvée.",
+  "refused": "Demande refusée.",
+  "deleted": "Supprimé.",
+  "yes": "Oui",
+  "no": "Non",
+  "searchDocuments": "Numéro, objet, client…",
+  "searchPurchases": "Titre, référence, fournisseur…"
 }

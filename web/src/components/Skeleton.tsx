@@ -1,15 +1,24 @@
+import { cx } from '@ui/utils/cx';
 import { useTranslation } from 'react-i18next';
-import styles from './Skeleton.module.css';
 
 /** Placeholder lines shown while content loads. */
-export function Skeleton({ lines = 3 }: { lines?: number }) {
+export function Skeleton({ lines = 3, className }: { lines?: number; className?: string }) {
   const { t } = useTranslation();
   return (
-    <div className={styles.skeleton} role="status" aria-busy="true">
-      <span className="visually-hidden">{t('common.loading')}</span>
+    <div
+      className={cx('flex flex-col gap-3 py-2', className)}
+      role="status"
+      aria-busy="true"
+      data-ui
+    >
+      <span className="sr-only">{t('common.loading')}</span>
       {Array.from({ length: lines }, (_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders.
-        <span key={i} className={styles.line} aria-hidden="true" />
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders.
+          key={i}
+          className="h-4 animate-pulse rounded-md bg-tertiary last:w-2/3"
+          aria-hidden="true"
+        />
       ))}
     </div>
   );

@@ -5,20 +5,36 @@
 - React 19.3, TypeScript 7
 - TanStack Start (selective SSR) + TanStack Router + TanStack Query
   - Public pages (main page, public events, legal pages): server-side rendered, cached, fast.
-  - Private pages: client-rendered (`ssr: false`), split by route (multiple pages / lazy chunks).
+  - Private pages: client-rendered (`ssr: false`), split by route.
   - The Node render server holds no business logic; all data comes from the API.
+- Untitled UI React open-source components (MIT) on React Aria Components + Tailwind CSS v4: prefer an existing
+  component over a hand-made one. Brand tokens (yellow #fab60a, dark blue #222838, Atkinson Hyperlegible) in the
+  Tailwind theme.
+- Schedule-X for the events calendar (month / week / day / list).
+  - Shared by the landing page (rolling five days), public planning and private planning.
+  - Timed views cover 00:00–24:00 in a compact grid, using page scrolling instead of an internal vertical scrollbar.
+  - Public pages keep server-rendered event content while the interactive calendar loads.
 - i18next / react-i18next (French default, English)
-- CSS modules + design tokens (CSS custom properties), no UI kit
 - Biome (lint/format), Vitest (unit), Playwright (e2e)
+
+## Layout and interaction
+
+- Modern design with rounded components (cards, inputs, buttons, modals); the **sidebar keeps rectangular items**.
+- Fully responsive, no overlapping elements at any width from 360 px phones to wide screens.
+- Module list pages are the only full pages; details, create / edit forms and confirmations open in **modals or
+  slide-out panels** whose state lives in the URL (search params) so they can be linked and closed with Back.
+- Clicking the backdrop dismisses modals and slide-outs, including forms; Escape and close buttons also dismiss them.
+- A **Tableau de bord** (`/app`) aggregates what matters for the user across modules (permission-aware widgets).
 
 ## General rules
 
 - Do not bloat the frontend
-- Do not use rounded boxes everywhere
 - Every page fully translated between french and english (french is the main language)
 - Loading is asynchronous, the page must not wait for every resource before displaying
 - Text equivalent for every image (WCAG 2.2 AA target)
 - Use pagination
+- Selection pickers offer an initial page on focus without requiring text. Inventory suggestions
+  use recent borrowing/consumption activity, retain site and permission filters, and remain searchable.
 - Hide every button / action the user has no permission to use
 - Supported browsers: Chrome, Edge, Firefox, Brave (desktop and mobile)
 - Camera integration for borrowing photos and QR scanning (`getUserMedia` / file input with `capture`)
@@ -35,6 +51,8 @@ Admin accounts are used as normal user accounts, like GitLab admin mode.
 ## Theme
 
 - Light theme by default, dark theme option.
+- Warm canvas and blue, teal and violet accents distinguish sections and event types; yellow remains the main brand accent.
+- Keep the main canvas gradient; use solid or lightly tinted component surfaces and a continuous header/logo surface.
 - Compatible with extensions like Dark Reader (no hard-coded colors in images, use `color-scheme`, tokens only).
 
 ## Image management
@@ -55,6 +73,9 @@ Expect low to medium traffic; preloading pages or images is acceptable, but neve
 ## Frontend style
 
 - Visual identity of the association [HERE](./style/visual_identity.md)
+- Reuse `BrandShape` / `BrandDecoration` for the association's angular linework. Keep yellow
+  restrained with low-opacity strokes; decorations must not block interaction or obscure text.
+- Accompany navigation and category labels with meaningful icons; language flags supplement visible language names.
 
 ## Inputs
 
@@ -62,6 +83,12 @@ Expect low to medium traffic; preloading pages or images is acceptable, but neve
   hide sensitive fields behind a spoiler box.
 - Automatically interpret input files and convert them when needed (e.g. images).
 - CSV import forms show an info bubble describing the expected format.
+- Creation forms default their site to the first configured site attached to the current member
+  (or the sole site when no profile site is available). Existing values and manual choices take precedence.
+- New events are public by default. Choosing a start suggests an end one hour later (same day for
+  all-day events); changing the start updates an automatic end and repairs an end before the start,
+  while retaining a valid custom end. Calendar-slot prefill and time zones are respected.
+- Borrowing starts at creation/checkout; its initial due date is tomorrow at the same local time.
 
 ## Notifications
 
@@ -70,3 +97,5 @@ Expect low to medium traffic; preloading pages or images is acceptable, but neve
 ## Lower bar
 
 The lower bar contains standard legal information (mentions légales, privacy policy, contact) built from settings.
+Public contact addresses are rendered as server-generated SVG outlines, with spoken FR/EN alternatives.
+Do not include plain addresses in public page data, image metadata or `mailto:` links.

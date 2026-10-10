@@ -88,6 +88,7 @@ type StockLowData struct {
 
 // LabelPrintData is the payload of inventory.label.print_requested.
 type LabelPrintData struct {
+	Template  string `json:"template"`
 	ItemID    string `json:"item_id"`
 	SiteID    string `json:"site_id"`
 	ShortCode string `json:"short_code"`

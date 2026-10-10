@@ -16,6 +16,8 @@ func (s *Service) CheckOut(ctx context.Context, id, sheetID string) error {
 		}
 		d := &StatusChangedData{From: it.Status, To: StatusBorrowed, SheetID: sheetID, Reason: "checkout"}
 		it.Status, it.Custody, it.UseCount = StatusBorrowed, &Custody{SheetID: sheetID, Since: s.now()}, it.UseCount+1
+		now := s.now()
+		it.LastUsedAt = &now
 		return d
 	})
 }
@@ -29,6 +31,8 @@ func (s *Service) Return(ctx context.Context, id, sheetID string) error {
 		}
 		d := &StatusChangedData{From: it.Status, To: StatusAvailable, SheetID: sheetID, Reason: "return"}
 		it.Status, it.Custody = StatusAvailable, nil
+		now := s.now()
+		it.LastUsedAt = &now
 		return d
 	})
 }

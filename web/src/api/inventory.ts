@@ -10,6 +10,8 @@ import type {
   ItemInput,
   ItemPatch,
   ItemStatus,
+  LabelTemplate,
+  LabelTemplateID,
   Movement,
   MovementInput,
   PrintJob,
@@ -93,12 +95,34 @@ export function addMovement(
 }
 
 /** Printable SVG label of an item, fetched with the session. */
-export function itemLabel(id: string): Promise<Download> {
-  return download(`${BASE}/items/${enc(id)}/label.svg`, 'label.svg');
+export function itemLabel(
+  id: string,
+  template?: LabelTemplateID,
+  signal?: Signal,
+): Promise<Download> {
+  return download(
+    `${BASE}/items/${enc(id)}/label.svg`,
+    template ? `label-${template}.svg` : 'label.svg',
+    { query: { template }, signal },
+  );
 }
 
-export function printLabel(id: string, copies: number): Promise<PrintJob> {
-  return request(`${BASE}/items/${enc(id)}/print-label`, { method: 'POST', body: { copies } });
+export function printLabel(
+  id: string,
+  copies: number,
+  template?: LabelTemplateID,
+): Promise<PrintJob> {
+  return request(`${BASE}/items/${enc(id)}/print-label`, {
+    method: 'POST',
+    body: { copies, template },
+  });
+}
+
+export function listLabelTemplates(
+  params: PageParams = {},
+  signal?: Signal,
+): Promise<Page<LabelTemplate>> {
+  return request(`${BASE}/label-templates`, { query: pageQuery(params), signal });
 }
 
 /** Item of a label short code (QR scans). */

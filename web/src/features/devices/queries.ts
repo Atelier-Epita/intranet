@@ -1,4 +1,5 @@
 import type { DeviceKind, JobStatus } from '../../api/deviceTypes';
+import type { StatusTone } from '../../components/StatusBadge';
 
 /** Query keys of the devices module. */
 export const deviceKeys = {
@@ -30,11 +31,14 @@ export function retryable(status: JobStatus, type: string): boolean {
   return type !== 'manual' && (status === 'failed' || status === 'cancelled');
 }
 
-/** Badge class of a device, job or print status. */
-export function statusClass(status: string): string {
-  if (['online', 'done', 'completed'].includes(status)) return 'badge badge-accent';
-  if (['error', 'failed', 'interrupted', 'disabled'].includes(status)) return 'badge badge-danger';
-  return 'badge';
+/** Badge tone of a device, job, print or stock status. */
+export function statusTone(status: string): StatusTone {
+  if (['online', 'done', 'completed'].includes(status)) return 'success';
+  if (['error', 'failed', 'interrupted'].includes(status)) return 'error';
+  if (['running', 'in_progress'].includes(status)) return 'brand';
+  if (['delivered'].includes(status)) return 'blue';
+  if (['pending'].includes(status)) return 'warning';
+  return 'gray';
 }
 
 /** Parses a JSON object payload; returns an error code when it is not a JSON object. */

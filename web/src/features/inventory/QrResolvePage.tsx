@@ -4,11 +4,13 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { resolveCode } from '../../api/inventory';
 import { QueryState } from '../../app/QueryState';
-import { getBorrowingContext } from '../../lib/borrowingContext';
+import { PageHeader } from '../../components/PageHeader';
+import { getBorrowingContext, withAddedItem } from '../../lib/borrowingContext';
+import { itemPanelSearch } from './queries';
 
 /**
  * Target of the label QR codes (`/q/<code>`): resolves the short code, then opens the ongoing
- * borrowing action of this tab with the item, or the item page.
+ * borrowing action of this tab with the item, or the item slide-out of the inventory.
  */
 export function QrResolvePage({ code }: { code: string }) {
   const { t } = useTranslation();
@@ -24,18 +26,19 @@ export function QrResolvePage({ code }: { code: string }) {
   useEffect(() => {
     if (!itemId) return;
     const context = getBorrowingContext();
-    if (context) {
-      void navigate({ href: `${context}?add=${encodeURIComponent(itemId)}`, replace: true });
-    } else {
-      void navigate({ to: '/app/inventory/$itemId', params: { itemId }, replace: true });
-    }
+    if (context) void navigate({ href: withAddedItem(context, itemId), replace: true });
+    else void navigate({ to: '/app/inventory', search: itemPanelSearch(itemId), replace: true });
   }, [itemId, navigate]);
 
   return (
-    <section aria-labelledby="qr-title">
-      <h1 id="qr-title">{t('inventory.qr.title', { code })}</h1>
+    <section aria-labelledby="qr-title" data-ui>
+      <PageHeader titleId="qr-title" title={t('inventory.qr.title', { code })} />
       <QueryState query={query}>
-        {() => <p role="status">{t('inventory.qr.redirecting')}</p>}
+        {() => (
+          <p role="status" className="text-tertiary">
+            {t('inventory.qr.redirecting')}
+          </p>
+        )}
       </QueryState>
     </section>
   );

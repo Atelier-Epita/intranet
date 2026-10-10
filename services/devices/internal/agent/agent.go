@@ -38,7 +38,7 @@ func (m *Mock) write(v map[string]any) error {
 // PrintLabel implements Driver.
 func (m *Mock) PrintLabel(_ context.Context, j Job, svg []byte) error {
 	return m.write(map[string]any{"job": j.ID, "type": "label", "short_code": j.Payload["short_code"],
-		"copies": j.Payload["copies"], "svg": string(svg)})
+		"copies": j.Payload["copies"], "template": j.Payload["template"], "svg": string(svg)})
 }
 
 // Run implements Driver.

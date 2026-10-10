@@ -1,8 +1,10 @@
-import { useId, useRef, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { Camera01, ImagePlus } from '@untitledui/icons';
+import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { captureFrame, hasLiveCamera } from '../lib/camera';
 import { useCamera } from '../lib/useCamera';
-import styles from './Camera.module.css';
+import { FilePickButton } from './FilePickButton';
 
 export interface CameraCaptureProps {
   /** Label of the file input (e.g. "Photo de la pièce d'identité"). */
@@ -13,13 +15,48 @@ export interface CameraCaptureProps {
   multiple?: boolean;
 }
 
+/** Live camera viewer: `<video>` preview, state messages and the given actions. */
+export function CameraViewer({
+  videoRef,
+  message,
+  tone = 'info',
+  children,
+}: {
+  videoRef: RefObject<HTMLVideoElement | null>;
+  message?: string;
+  tone?: 'info' | 'warning';
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-3 rounded-xl bg-secondary p-3 ring-1 ring-secondary" data-ui>
+      <video
+        ref={videoRef}
+        className="aspect-video max-h-[60vh] w-full rounded-lg bg-black object-contain"
+        playsInline
+        muted
+        aria-label={t('camera.preview')}
+      />
+      {message && (
+        <p
+          role="status"
+          aria-live="polite"
+          className={tone === 'warning' ? 'text-sm text-warning-primary' : 'text-sm text-tertiary'}
+        >
+          {message}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  );
+}
+
 /**
  * Photo capture: live camera when the browser allows it, and always a file input with
  * `capture="environment"` so a refused permission never blocks the flow.
  */
 export function CameraCapture({ label, onCapture, disabled, multiple }: CameraCaptureProps) {
   const { t } = useTranslation();
-  const id = useId();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [open, setOpen] = useState(false);
   const state = useCamera(videoRef, open);
@@ -30,69 +67,49 @@ export function CameraCapture({ label, onCapture, disabled, multiple }: CameraCa
     if (!video) return;
     try {
       onCapture(await captureFrame(video));
-      setOpen(false);
     } catch {
+      // Capture failed: the file input stays available.
+    } finally {
       setOpen(false);
     }
   }
 
+  const failed = state === 'denied' || state === 'unavailable';
+  let message: string | undefined;
+  if (state === 'starting') message = t('camera.starting');
+  else if (failed) message = t(`camera.${state}`);
+
   return (
-    <div className={styles.capture}>
+    <div className="flex min-w-0 flex-col gap-3" data-ui>
       {open && (
-        <div className={styles.viewer}>
-          <video
-            ref={videoRef}
-            className={styles.video}
-            playsInline
-            muted
-            aria-label={t('camera.preview')}
-          />
-          {state === 'starting' && <p role="status">{t('camera.starting')}</p>}
-          {(state === 'denied' || state === 'unavailable') && (
-            <p className="warning" role="status">
-              {t(`camera.${state}`)}
-            </p>
-          )}
-          <div className="actions">
-            <button
-              type="button"
-              className="button button-primary"
-              disabled={state !== 'live'}
-              onClick={shoot}
-            >
-              {t('camera.shoot')}
-            </button>
-            <button type="button" className="button" onClick={() => setOpen(false)}>
-              {t('camera.close')}
-            </button>
-          </div>
-        </div>
+        <CameraViewer videoRef={videoRef} message={message} tone={failed ? 'warning' : 'info'}>
+          <Button size="sm" isDisabled={state !== 'live'} onPress={shoot}>
+            {t('camera.shoot')}
+          </Button>
+          <Button size="sm" color="secondary" onPress={() => setOpen(false)}>
+            {t('camera.close')}
+          </Button>
+        </CameraViewer>
       )}
-      <div className="actions">
+      <div className="flex flex-wrap items-center gap-2">
         {live && !open && (
-          <button
-            type="button"
-            className="button button-primary"
-            disabled={disabled}
-            onClick={() => setOpen(true)}
+          <Button
+            size="sm"
+            iconLeading={Camera01}
+            isDisabled={disabled}
+            onPress={() => setOpen(true)}
           >
             {t('camera.open')}
-          </button>
+          </Button>
         )}
-        <label htmlFor={id} className="button">
-          {label}
-        </label>
-        <input
-          id={id}
-          type="file"
-          accept="image/*"
+        <FilePickButton
+          label={label}
+          icon={ImagePlus}
           capture="environment"
-          className="visually-hidden"
           multiple={multiple}
           disabled={disabled}
-          onChange={(e) => {
-            for (const file of e.target.files ?? []) onCapture(file);
-            e.target.value = '';
+          onFiles={(files) => {
+            for (const file of files) onCapture(file);
           }}
         />
       </div>

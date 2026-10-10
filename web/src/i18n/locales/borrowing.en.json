@@ -1,0 +1,236 @@
+{
+  "title": "Borrowings",
+  "empty": "No sheet matches these criteria.",
+  "export": "Export (CSV)",
+  "overdue": "Overdue",
+  "cancel": "Cancel the sheet",
+  "cancelConfirm": "The sheet will be cancelled and the items stay available.",
+  "searchLabel": "Search by borrower name",
+  "searchPlaceholder": "Borrower name…",
+  "scope": {
+    "label": "Displayed sheets",
+    "mine": "My borrowings",
+    "all": "All",
+    "approval": "To approve"
+  },
+  "filters": {
+    "overdue": "Overdue only"
+  },
+  "statuses": {
+    "draft": "Draft",
+    "pending_approval": "Awaiting approval",
+    "checked_out": "Checked out",
+    "partially_returned": "Partially returned",
+    "returned": "Returned",
+    "cancelled": "Cancelled"
+  },
+  "kinds": {
+    "member": "member",
+    "external": "external person"
+  },
+  "fields": {
+    "borrower": "Borrower",
+    "due": "Due date",
+    "purpose": "Purpose (optional)",
+    "project": "Project (optional)",
+    "status": "Status"
+  },
+  "list": {
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "itemsHeader": "Items"
+  },
+  "create": {
+    "open": "New borrowing",
+    "title": "New borrowing",
+    "steps": "Steps",
+    "step": {
+      "borrower": "Borrower",
+      "items": "Items",
+      "due": "Return date"
+    },
+    "borrowerIs": "Borrower: {{name}}.",
+    "photoLater": "Checkout photos and the signature come next, on the sheet.",
+    "multiSite": "Every item must be on the same site.",
+    "next": "Continue",
+    "back": "Back",
+    "summary_one": "{{count}} item, site {{site}}.",
+    "summary_other": "{{count}} items, site {{site}}.",
+    "dueHint": "In the future, within one year.",
+    "submit": "Create the sheet",
+    "abandon": "Abandon this borrowing",
+    "site": "Site",
+    "noItemsHint": "No items yet: choose the site, then add the items on the sheet (scan or photo).",
+    "changeBorrower": "Change",
+    "stepOf": "Step {{n}} of {{total}}"
+  },
+  "borrower": {
+    "who": "Who borrows?",
+    "choices": {
+      "me": "Myself",
+      "member": "Another member",
+      "external": "An external person (student, staff, other)"
+    },
+    "chooseMe": "Borrow in my name ({{name}})",
+    "searchMember": "Search a member",
+    "searchPerson": "Search an external person",
+    "searchPersonPlaceholder": "Name (3 letters minimum)…"
+  },
+  "person": {
+    "new": "Register a new person",
+    "consentNotice": "Information for the borrower: the ID document photo is encrypted, only viewed by authorised staff (every access is logged) and deleted one day after the complete return. Names and birth date are archived for 5 years.",
+    "consent": "The person has been informed and accepts this processing.",
+    "documentType": "Document shown",
+    "documents": {
+      "fr_id_card": "French ID card (2021+ model)",
+      "epita_card": "EPITA student card",
+      "other": "Other document"
+    },
+    "documentHints": {
+      "fr_id_card": "Automatic reading of the MRZ on the back of the card.",
+      "epita_card": "Automatic reading of the name and birth date.",
+      "other": "Photo only: fill in the fields by hand."
+    },
+    "pickPhoto": "Pick a photo of the document",
+    "photoRequired": "The document photo is required.",
+    "photoAlt": "ID document photo",
+    "reading": "Reading the document…",
+    "extracted": "Fields read automatically: check and fix them if needed.",
+    "warnings": {
+      "names_not_checksummed": "Names cannot be verified: check them.",
+      "mrz_check_digit_mismatch": "Uncertain reading (MRZ check failed).",
+      "document_expired": "The document seems expired.",
+      "mrz_not_found": "MRZ not found: photograph the back of the card.",
+      "mrz_not_fr_id_card": "This is not a French ID card.",
+      "fr_id_card_pre_2021_not_supported": "Old ID card model: manual entry.",
+      "document_not_recognized": "Document not recognised: manual entry.",
+      "epita_keywords_not_found": "EPITA card not recognised.",
+      "name_not_found": "Name not found.",
+      "birth_date_not_found": "Birth date not found."
+    },
+    "fields": {
+      "first_name": "First name",
+      "last_name": "Last name",
+      "birth_date": "Birth date",
+      "email": "E-mail",
+      "phone": "Phone"
+    },
+    "contactHint": "Optional, for return reminders.",
+    "register": "Register the person",
+    "created": "{{name}} registered."
+  },
+  "items": {
+    "recent": "Available items, most recently used first.",
+    "search": "Search an available item",
+    "searchPlaceholder": "Name or code…",
+    "results": "Items found",
+    "add": "Add",
+    "selected_one": "{{count}} item on the sheet",
+    "selected_other": "{{count}} items on the sheet",
+    "none": "No item yet.",
+    "removeOne": "Remove {{name}}",
+    "added": "{{name}} added.",
+    "already": "{{name}} is already on the sheet.",
+    "unavailable": "{{name}} is not available ({{status}})."
+  },
+  "detect": {
+    "title": "Items detected in the photo",
+    "none": "No readable QR code in this photo.",
+    "unavailable": "Unavailable",
+    "onSheet": "On the sheet",
+    "unresolved": "Unknown codes: {{codes}}"
+  },
+  "draft": {
+    "items": "Items",
+    "due": "Due date",
+    "itemsRequired": "Add at least one item before signing and sending the sheet."
+  },
+  "photos": {
+    "checkout": "Checkout photos",
+    "checkoutHint": "Photograph the items with their labels: detected QR codes suggest items to add.",
+    "checkoutAlt": "Checkout photo",
+    "return": "Return photos",
+    "returnAlt": "Return photo",
+    "add": "Add a photo",
+    "processing": "Uploading and analysing the photo…"
+  },
+  "sign": {
+    "title": "Signature and submission",
+    "lead_one": "The borrower signs for {{count}} item; the sheet then goes to approval.",
+    "lead_other": "The borrower signs for {{count}} items; the sheet then goes to approval.",
+    "signer": "Signer name",
+    "submit": "Sign and send for approval",
+    "done": "Sheet signed and sent for approval."
+  },
+  "approval": {
+    "title": "Approval",
+    "lead": "Check the items and photos before approving the checkout.",
+    "approve": "Approve the checkout",
+    "approveSelf": "Approve my own sheet",
+    "waiting": "Waiting for a member allowed to approve.",
+    "done": "Checkout approved."
+  },
+  "return": {
+    "title": "Return of items",
+    "which": "Returned items",
+    "all": "Tick all",
+    "tick": "Tick",
+    "ticked": "{{name}} ticked.",
+    "notOnSheet": "{{name}} is not on this sheet (or already returned).",
+    "unknownCode": "Unknown code {{code}}.",
+    "note": "Condition of the items (optional)",
+    "submit_one": "Record the return of {{count}} item",
+    "submit_other": "Record the return of {{count}} items",
+    "done": "Return recorded."
+  },
+  "sheet": {
+    "title": "Borrowing of {{name}}",
+    "lines_one": "{{count}} item",
+    "lines_other": "{{count}} items",
+    "returnedAt": "Returned on {{date}}",
+    "loading": "Borrowing sheet"
+  },
+  "timeline": {
+    "title": "History",
+    "created": "Sheet created",
+    "submitted": "Signed by {{name}} and sent for approval",
+    "signatureAlt": "Signature of {{name}}",
+    "approved": "Checkout approved",
+    "returned": "Returned: {{items}}",
+    "closed": "Every item is returned",
+    "cancelled": "Sheet cancelled",
+    "due_soon_at": "Due-soon reminder sent",
+    "overdue_at": "Overdue reminder sent"
+  },
+  "persons": {
+    "title": "External persons",
+    "empty": "No person.",
+    "statuses": {
+      "active": "Active",
+      "archived": "Archived",
+      "erased": "Erased"
+    },
+    "channels": "Reminder contacts",
+    "channel": {
+      "email": "e-mail",
+      "phone": "phone"
+    },
+    "noChannel": "None",
+    "photo": "ID document",
+    "hasPhoto": "Photo stored",
+    "noPhoto": "No photo",
+    "archiveAt": "Photo and contact deletion",
+    "shredAt": "Identity erasure",
+    "sheets": "Sheets",
+    "created": "Created on",
+    "name": "Name"
+  },
+  "identity": {
+    "title": "Identity",
+    "notice": "Sensitive data: displaying it requires a passkey validation and every access is logged.",
+    "showPhoto": "Show the document photo",
+    "replacePhoto": "Replace the document photo",
+    "photoReplaced": "Photo replaced.",
+    "editContact": "Fix the contact details"
+  }
+}

@@ -44,7 +44,7 @@ validate-facturx: ## Validate sample Factur-X invoices with veraPDF and Mustang 
 	cd services/finance && go test -tags validation -count=1 -run TestFacturXValidation -v ./internal/invoice/
 
 build: ## Build every Go service binary into bin/
-	@for s in $(GO_SERVICES); do [ -d services/$$s/cmd/$$s ] || continue; CGO_ENABLED=0 go build -trimpath -o bin/$$s ./services/$$s/cmd/$$s || exit 1; done
+	@for s in $(GO_SERVICES); do [ -d services/$$s/cmd/$$s ] || continue; CGO_ENABLED=0 go build -tags nodynamic -trimpath -o bin/$$s ./services/$$s/cmd/$$s || exit 1; done
 
 images: ## Build Docker images locally (not pushed)
 	@for s in $(GO_SERVICES); do [ -d services/$$s/cmd/$$s ] || continue; docker build -q -f services/Dockerfile --build-arg SERVICE=$$s -t atelier/$$s:dev . || exit 1; done

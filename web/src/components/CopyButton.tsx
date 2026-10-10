@@ -1,3 +1,5 @@
+import { Button } from '@ui/base/buttons/button';
+import { Check, Copy01 } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -17,10 +19,15 @@ export function CopyButton({ value, label }: { value: string; label?: string }) 
 
   return (
     <>
-      <button type="button" className="button" onClick={copy}>
+      <Button
+        color="secondary"
+        size="sm"
+        iconLeading={state === 'copied' ? Check : Copy01}
+        onPress={copy}
+      >
         {label ?? t('copy.copy')}
-      </button>
-      <span role="status" className="muted">
+      </Button>
+      <span role="status" className="ml-2 text-sm text-tertiary">
         {state === 'copied' && t('copy.copied')}
         {state === 'failed' && t('copy.failed')}
       </span>

@@ -7,12 +7,14 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/item"
 )
 
 func (h *Handler) registerItems(g *gin.RouterGroup) {
+	g.GET("/label-templates", h.labelTemplates)
 	g.GET("/items", h.listItems)
 	g.POST("/items", h.createItem)
 	g.POST("/items/bulk", h.bulk)
@@ -34,6 +36,7 @@ func (h *Handler) registerItems(g *gin.RouterGroup) {
 }
 
 type itemQuery struct {
+	Sort           string `form:"sort" binding:"omitempty,oneof=recent_usage"`
 	Query          string `form:"q" binding:"max=128"`
 	Site           string `form:"site" binding:"max=64"`
 	Location       string `form:"location" binding:"max=64"`
@@ -52,7 +55,7 @@ func (h *Handler) itemFilter(c *gin.Context, kinds ...string) (item.Filter, bool
 	if !httpx.BindQuery(c, &q) {
 		return item.Filter{}, false
 	}
-	f := item.Filter{Query: q.Query, Site: q.Site, Location: q.Location, Status: q.Status, Category: q.Category,
+	f := item.Filter{Sort: q.Sort, Query: q.Query, Site: q.Site, Location: q.Location, Status: q.Status, Category: q.Category,
 		Tag: q.Tag, Project: q.Project, LowStock: q.LowStock, IncludeDeleted: q.IncludeDeleted, Kinds: kinds}
 	if q.Kind != "" {
 		f.Kinds = []string{q.Kind}
@@ -74,6 +77,19 @@ func (h *Handler) listItems(c *gin.Context) {
 	}
 	f, ok := h.itemFilter(c)
 	if !ok {
+		return
+	}
+	if f.Sort == item.RecentUsage {
+		items, err := h.Items.ListRecent(c.Request.Context(), f, p.After, p.Limit+1)
+		if err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, pagination.NewPage(items, p.Limit, item.RecentCursor))
+		return
+	}
+	if p.After != nil && p.After.Key != "" {
+		httpx.Fail(c, problem.BadRequest("invalid_cursor", "cursor does not match ID sorting"))
 		return
 	}
 	items, err := h.Items.List(c.Request.Context(), f, after, p.Limit+1)

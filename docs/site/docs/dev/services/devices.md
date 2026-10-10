@@ -68,8 +68,9 @@ running jobs older than `DEVICES_JOB_RUN_TIMEOUT` (`timeout`) and marks devices 
 label printer of the item's site, otherwise the next online label printer of the site (round robin counter per
 site); with none online the job stays unassigned and the first label printer of the site that polls claims it.
 Queued jobs of printers that went offline are released for the others. Payload: `item_id`, `short_code`,
-`qr_url`, `copies`, `label_url` (the agent endpoint above, used instead of a presigned URL so that the device key
-is the only credential). The web label queue (`/app/devices/labels`) lists, cancels and retries them.
+`qr_url`, `copies`, `template`, `label_url` (the agent endpoint above, used instead of a presigned URL so that the device key
+is the only credential). The template is forwarded to inventory when rendering the SVG. Older jobs without
+it use `medium` (62 × 29 mm). The web label queue (`/app/devices/labels`) lists, cancels and retries them.
 
 ## 3D printers (Moonraker)
 

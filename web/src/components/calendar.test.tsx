@@ -43,7 +43,7 @@ describe('EventList busy slots', () => {
 describe('CalendarSubscribe', () => {
   it('shows the feed URL and instructions', async () => {
     renderWithI18n(<CalendarSubscribe url="https://x/v1/public/calendar.ics" />);
-    expect(screen.getByLabelText('Adresse du flux ICS')).toHaveValue(
+    expect(screen.getByRole('textbox', { name: 'Adresse du flux ICS' })).toHaveValue(
       'https://x/v1/public/calendar.ics',
     );
     await userEvent.click(screen.getByText("Comment s'abonner ?"));
@@ -53,6 +53,6 @@ describe('CalendarSubscribe', () => {
 
   it('can hide the URL', () => {
     renderWithI18n(<CalendarSubscribe url="secret" hideUrl />);
-    expect(screen.queryByLabelText('Adresse du flux ICS')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 });

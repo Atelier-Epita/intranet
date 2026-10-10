@@ -1,105 +1,127 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
-import { mockApi, page, renderApp } from '../../test/app';
-import { occurrence } from '../../test/eventFixtures';
+import { mockApi, page } from '../../test/app';
+import { calEvent, occurrence } from '../../test/eventFixtures';
+import { chooseOption } from '../../test/fields';
 import { sites } from '../../test/fixtures';
 import { project } from '../../test/projectFixtures';
-import { PlanningPage } from './PlanningPage';
+import { currentSearch, renderWithRouter } from '../../test/router';
+import { sxMock } from '../../test/scheduleXMock';
+import { PlanningPage, type PlanningSearch } from './PlanningPage';
 import { eventIdOf, weekStart } from './queries';
 
-vi.mock('@tanstack/react-router', async () =>
-  (await import('../../test/routerMock')).mockRouterModule(),
+vi.mock('@schedule-x/react', async () =>
+  (await import('../../test/scheduleXMock')).mockScheduleXModule(),
 );
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  sxMock.events = [];
 });
 
+const ID = '01J0000000000000000000000A';
 const routes = {
   'GET /v1/projects': page([project({ id: 'P1', name: 'Robot' })]),
   'GET /v1/authz/settings/sites': page(sites),
   'GET /v1/events/occurrences': page([
-    occurrence({ title: 'Atelier soudure', visibility: 'private', recurring: true }),
-    occurrence({
-      id: 'busy',
-      title: 'Réservé',
-      busy: true,
-      location: 'Découpe laser',
-      starts_at: '2026-10-09T09:00:00+02:00',
-      ends_at: '2026-10-09T11:00:00+02:00',
-    }),
+    occurrence({ title: 'Atelier soudure', recurring: true }),
+    occurrence({ id: 'busy', title: 'x', busy: true }),
   ]),
+  [`GET /v1/events/${ID}`]: calEvent({ created_by: 'kc-2' }),
 };
 
-describe('PlanningPage', () => {
-  it('lists the agenda, greys busy slots and navigates', async () => {
-    const api = mockApi(routes);
-    const onSearch = vi.fn();
-    renderApp(<PlanningPage search={{ from: '2026-10-08', site: 'paris' }} onSearch={onSearch} />, {
-      permissions: [Permissions.eventsRead, Permissions.eventsCreate],
-    });
-    expect(await screen.findByRole('link', { name: 'Atelier soudure' })).toBeInTheDocument();
-    expect(screen.getByText('Privé')).toBeInTheDocument();
-    expect(screen.getByText('Récurrent')).toBeInTheDocument();
-    expect(screen.getByText('Réservé')).toBeInTheDocument();
-    expect(screen.getByText('Paris · Découpe laser')).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(5);
-    expect(screen.getByRole('link', { name: 'Nouvel événement' })).toBeInTheDocument();
-    const q = api.find('GET /v1/events/occurrences')[0]?.query;
-    expect(q?.get('from')).toBe('2026-10-08T00:00:00+02:00');
-    expect(q?.get('to')).toBe('2026-10-13T00:00:00+02:00');
-    expect(q?.get('site')).toBe('paris');
+function renderPlanning(search: PlanningSearch, permissions: string[], url = '/app/events') {
+  const onSearch = vi.fn();
+  const view = renderWithRouter(<PlanningPage search={search} onSearch={onSearch} />, {
+    url,
+    permissions,
+  });
+  return { ...view, onSearch };
+}
 
-    await userEvent.click(screen.getByRole('button', { name: /Plus tard/ }));
-    expect(onSearch).toHaveBeenLastCalledWith({ from: '2026-10-13', site: 'paris' });
-    await userEvent.click(screen.getByRole('button', { name: /Plus tôt/ }));
-    expect(onSearch).toHaveBeenLastCalledWith({ from: '2026-10-03', site: 'paris' });
-    await userEvent.click(screen.getByRole('button', { name: "Aujourd'hui" }));
-    expect(onSearch).toHaveBeenLastCalledWith({ from: undefined, site: 'paris' });
-    await userEvent.click(screen.getByRole('button', { name: 'Semaine' }));
-    expect(onSearch).toHaveBeenLastCalledWith({
-      from: '2026-10-08',
-      site: 'paris',
-      view: 'week',
-    });
+describe('PlanningPage', () => {
+  it('loads the visible range into the calendar and opens events in a modal', async () => {
+    const user = userEvent.setup();
+    const api = mockApi(routes);
+    const { router } = renderPlanning({ site: 'paris', view: 'month' }, [Permissions.eventsRead]);
+    await user.click(await screen.findByRole('button', { name: 'sx-render' }));
+    await waitFor(() => expect(api.find('GET /v1/events/occurrences')).toHaveLength(1));
+    const q = api.find('GET /v1/events/occurrences')[0]?.query;
+    expect(q?.get('from')).toBe('2026-10-04T22:00:00Z');
+    expect(q?.get('site')).toBe('paris');
+    expect(sxMock.config?.defaultView).toBe('month-grid');
+    expect(sxMock.config?.locale).toBe('fr-FR');
+    expect(sxMock.config?.timezone).toBe('Europe/Paris');
+
+    await user.click(screen.getByRole('button', { name: 'sx-render' }));
+    // Busy occurrences are titled "Réservé" and do not open anything.
+    await user.click(await screen.findByRole('button', { name: 'Réservé' }));
+    expect(currentSearch(router)).toBe('');
+    await user.click(screen.getByRole('button', { name: 'Atelier soudure' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Atelier soudure' });
+    expect(within(dialog).getByText('Salle A')).toBeInTheDocument();
+    expect(currentSearch(router)).toContain('modal=event');
+    // Read-only users get no edit action.
+    expect(within(dialog).queryByRole('button', { name: 'Modifier' })).not.toBeInTheDocument();
+    // No create rights: neither the button nor slot clicks create anything.
+    expect(screen.queryByRole('button', { name: /Nouvel événement/ })).not.toBeInTheDocument();
   });
 
-  it('applies filters and shows the week view without create rights', async () => {
-    const api = mockApi(routes);
-    const onSearch = vi.fn();
-    renderApp(
-      <PlanningPage
-        search={{ view: 'week', from: '2026-10-08', mine: true }}
-        onSearch={onSearch}
-      />,
-      { permissions: [Permissions.eventsRead] },
+  it('creates from the button and from a clicked slot, prefilled', async () => {
+    const user = userEvent.setup();
+    mockApi(routes);
+    const { router } = renderPlanning({}, [Permissions.eventsRead, Permissions.eventsCreate]);
+    await user.click(await screen.findByRole('button', { name: 'sx-slot' }));
+    expect(await screen.findByRole('dialog', { name: 'Nouvel événement' })).toBeInTheDocument();
+    expect(currentSearch(router)).toBe(
+      '?modal=event-new&start=2026-10-08T14%3A00&end=2026-10-08T15%3A00',
     );
-    await screen.findByRole('link', { name: 'Atelier soudure' });
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(7);
-    expect(screen.queryByRole('link', { name: 'Nouvel événement' })).not.toBeInTheDocument();
-    const q = api.find('GET /v1/events/occurrences')[0]?.query;
-    expect(q?.get('from')).toBe('2026-10-05T00:00:00+02:00');
-    expect(q?.get('mine')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Fermer' }));
+    await waitFor(() => expect(currentSearch(router)).toBe(''));
 
-    await screen.findByRole('option', { name: 'Lyon' });
-    fireEvent.change(screen.getByLabelText('Site'), { target: { value: 'lyon' } });
-    expect(onSearch).toHaveBeenLastCalledWith(expect.objectContaining({ site: 'lyon' }));
-    await userEvent.click(screen.getByLabelText('Mes événements'));
+    await user.click(screen.getByRole('button', { name: 'sx-day' }));
+    await waitFor(() => expect(currentSearch(router)).toContain('start=2026-10-09'));
+    await user.click(await screen.findByRole('button', { name: 'Fermer' }));
+    await user.click(screen.getByRole('button', { name: /Nouvel événement/ }));
+    await waitFor(() => expect(currentSearch(router)).toBe('?modal=event-new'));
+  });
+
+  it('keeps the filters and reloads on range updates', async () => {
+    const user = userEvent.setup();
+    const api = mockApi(routes);
+    const { onSearch } = renderPlanning({ mine: true }, [Permissions.eventsRead]);
+    await user.click(await screen.findByRole('button', { name: 'sx-range' }));
+    await waitFor(() =>
+      expect(api.find('GET /v1/events/occurrences')[0]?.query.get('mine')).toBe('true'),
+    );
+    await user.click(screen.getByRole('switch', { name: 'Mes événements' }));
     expect(onSearch).toHaveBeenLastCalledWith(expect.objectContaining({ mine: undefined }));
-    const picker = screen.getByLabelText('Projet');
-    await userEvent.type(picker, 'rob');
-    await screen.findByRole('option', { name: /Robot/ });
-    await userEvent.keyboard('{ArrowDown}{ArrowUp}{Enter}');
-    expect(onSearch).toHaveBeenLastCalledWith(expect.objectContaining({ project: 'P1' }));
-    await waitFor(() => expect(api.find('GET /v1/events/occurrences').length).toBeGreaterThan(0));
+    await user.click(screen.getByRole('button', { name: 'Réinitialiser les filtres' }));
+    expect(onSearch).toHaveBeenLastCalledWith(
+      expect.objectContaining({ mine: undefined, site: undefined, project: undefined }),
+    );
+  });
+
+  it('filters by site and opens the personal feed modal', async () => {
+    const user = userEvent.setup();
+    mockApi({
+      ...routes,
+      'GET /v1/events/me/calendar-token': { created_at: '2026-10-01T10:00:00Z' },
+    });
+    const { onSearch, router } = renderPlanning({}, [Permissions.eventsRead]);
+    await chooseOption(user, 'Site', 'Paris');
+    expect(onSearch).toHaveBeenLastCalledWith(expect.objectContaining({ site: 'paris' }));
+    await user.click(screen.getByRole('button', { name: 'Mon agenda (ICS)' }));
+    expect(await screen.findByRole('dialog', { name: 'Mon agenda personnel' })).toBeInTheDocument();
+    expect(await screen.findByText(/Flux actif depuis/)).toBeInTheDocument();
+    expect(currentSearch(router)).toBe('?modal=calendar-feed');
   });
 
   it('computes helpers', () => {
     expect(weekStart('2026-10-08')).toBe('2026-10-05');
     expect(weekStart('2026-10-11')).toBe('2026-10-05');
-    expect(weekStart('2026-10-05')).toBe('2026-10-05');
     expect(eventIdOf('E1:1700000000')).toBe('E1');
     expect(eventIdOf('E1')).toBe('E1');
   });

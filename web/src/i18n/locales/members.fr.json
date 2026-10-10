@@ -1,0 +1,219 @@
+{
+  "title": "Membres",
+  "searchLabel": "Rechercher un membre",
+  "searchPlaceholder": "Nom ou adresse e-mail…",
+  "empty": "Aucun membre ne correspond à ces critères.",
+  "create": "Nouveau membre",
+  "creating": "Création…",
+  "createTitle": "Nouveau membre",
+  "createLead": "Un compte Google Workspace et un compte de connexion sont créés pour chaque membre.",
+  "created": "Membre créé. Adresse Workspace : {{email}}",
+  "openProfile": "Ouvrir la fiche",
+  "initialPassword": "Mot de passe Workspace initial",
+  "export": "Exporter (CSV)",
+  "exporting": "Export…",
+  "departed": "Départ en cours",
+  "changeStatus": "Changer le statut",
+  "fields": {
+    "name": "Nom",
+    "first_name": "Prénom",
+    "last_name": "Nom",
+    "display_name": "Nom d'usage",
+    "pronouns": "Pronoms",
+    "locale": "Langue",
+    "personal_email": "E-mail personnel",
+    "phone": "Téléphone",
+    "birth_date": "Date de naissance",
+    "workspaceEmail": "Adresse Workspace",
+    "status": "Statut",
+    "pole": "Pôle",
+    "poles": "Pôles",
+    "site": "Site",
+    "sites": "Sites"
+  },
+  "poles": {
+    "tech": "Tech",
+    "bike": "Vélo",
+    "textile": "Textile",
+    "mechanics": "Mécanique",
+    "printing_3d": "Impression 3D",
+    "communication": "Communication"
+  },
+  "filters": {
+    "all": "Tous",
+    "default": "Par défaut",
+    "includeDeleted": "Inclure les départs"
+  },
+  "bulk": {
+    "label": "Actions groupées",
+    "selected_one": "{{count}} membre sélectionné",
+    "selected_many": "{{count}} membres sélectionnés",
+    "selected_other": "{{count}} membres sélectionnés",
+    "action": "Action",
+    "choose": "Choisir…",
+    "apply": "Appliquer",
+    "deleteWarning": "Les comptes seront suspendus et les données effacées au bout de 15 jours, sauf restauration.",
+    "done": "Terminé : {{ok}} membre(s) mis à jour.",
+    "actions": {
+      "status": "Changer le statut",
+      "poles": "Définir les pôles",
+      "sites": "Définir les sites",
+      "delete": "Lancer le départ",
+      "restore": "Restaurer"
+    },
+    "restoreConfirm_one": "Restaurer {{count}} membre ?",
+    "restoreConfirm_many": "Restaurer {{count}} membres ?",
+    "restoreConfirm_other": "Restaurer {{count}} membres ?",
+    "failures_one": "{{count}} membre n'a pas pu être modifié :",
+    "failures_many": "{{count}} membres n'ont pas pu être modifiés :",
+    "failures_other": "{{count}} membres n'ont pas pu être modifiés :"
+  },
+  "import": {
+    "open": "Importer (CSV)",
+    "title": "Import CSV",
+    "formatLabel": "Format attendu du fichier",
+    "formatIntro": "Fichier CSV UTF-8 (1 Mio et 500 lignes au maximum), séparateur « , » ou « ; », avec une ligne d'en-tête. L'ordre des colonnes est libre.",
+    "formatOutro": "Le fichier entier est d'abord vérifié : en cas d'erreur, rien n'est créé.",
+    "column": "Colonne",
+    "required": "Obligatoire",
+    "format": "Format",
+    "yes": "Oui",
+    "no": "Non",
+    "columns": {
+      "first_name": "Texte, 64 caractères au maximum",
+      "last_name": "Texte, 64 caractères au maximum",
+      "personal_email": "Adresse e-mail",
+      "phone": "Chiffres, espaces et + . - ( ), 6 à 24 caractères",
+      "poles": "Liste séparée par | parmi tech, velo, textile, mecanique, impression_3d, communication",
+      "site": "Identifiant de site (minuscules, chiffres, - et _)",
+      "status": "Clé d'un statut existant (actif par défaut)"
+    },
+    "file": "Fichier CSV",
+    "tooLarge": "Le fichier dépasse 1 Mio.",
+    "validate": "Vérifier le fichier",
+    "run_one": "Importer {{count}} membre",
+    "run_many": "Importer {{count}} membres",
+    "run_other": "Importer {{count}} membres",
+    "invalid_one": "{{count}} erreur : aucun membre n'a été créé.",
+    "invalid_many": "{{count}} erreurs : aucun membre n'a été créé.",
+    "invalid_other": "{{count}} erreurs : aucun membre n'a été créé.",
+    "lineError": "Ligne {{line}}, colonne {{column}} :",
+    "dryRunOk_one": "Fichier valide : {{count}} membre prêt à être importé.",
+    "dryRunOk_many": "Fichier valide : {{count}} membres prêts à être importés.",
+    "dryRunOk_other": "Fichier valide : {{count}} membres prêts à être importés.",
+    "done_one": "{{count}} membre importé.",
+    "done_many": "{{count}} membres importés.",
+    "done_other": "{{count}} membres importés.",
+    "lineFailed": "Ligne {{line}} : échec ({{error}}).",
+    "lead": "Créez plusieurs membres à partir d'un fichier CSV vérifié au préalable.",
+    "steps": "Étapes de l'import",
+    "stepNames": {
+      "file": "Fichier",
+      "check": "Vérification",
+      "import": "Import"
+    },
+    "fileHint": "CSV, 1 Mio et 500 lignes au maximum."
+  },
+  "provisioning": {
+    "pending": "La création des comptes est en cours. Réessayez dans quelques instants si elle ne se termine pas.",
+    "failed": "La création des comptes a échoué ({{step}}). Les étapes déjà réalisées ne seront pas refaites.",
+    "retry": "Relancer la création",
+    "errors": {
+      "workspace_failed": "compte Google Workspace",
+      "keycloak_failed": "compte de connexion",
+      "keycloak_link_failed": "liaison du compte de connexion",
+      "store_failed": "enregistrement du membre"
+    },
+    "title": "Création des comptes"
+  },
+  "tabs": {
+    "label": "Sections de la fiche",
+    "profile": "Profil",
+    "history": "Historique",
+    "mandates": "Mandats",
+    "trainings": "Formations",
+    "memberships": "Adhésions"
+  },
+  "private": {
+    "title": "Informations privées"
+  },
+  "edit": {
+    "title": "Modifier le profil",
+    "open": "Modifier",
+    "privateHint": "Affichez d'abord les informations privées pour pouvoir les modifier."
+  },
+  "history": {
+    "empty": "Aucun événement.",
+    "kinds": {
+      "member_created": "Membre créé",
+      "profile_updated": "Profil modifié",
+      "status_changed": "Statut modifié",
+      "member_deleted": "Départ lancé",
+      "member_restored": "Membre restauré",
+      "member_erased": "Membre effacé",
+      "membership_term": "Adhésion",
+      "mandate": "Mandat",
+      "training_validated": "Formation validée",
+      "training_revoked": "Formation révoquée",
+      "role_assigned": "Rôle attribué",
+      "role_unassigned": "Rôle retiré"
+    }
+  },
+  "mandates": {
+    "empty": "Aucun mandat.",
+    "add": "Ajouter un mandat",
+    "position": "Poste",
+    "starts_on": "Début",
+    "ends_on": "Fin",
+    "since": "depuis le {{from}}",
+    "deleteConfirm": "Supprimer le mandat « {{position}} » ?",
+    "added": "Mandat ajouté.",
+    "deleted": "Mandat supprimé.",
+    "deleteTitle": "Supprimer le mandat"
+  },
+  "terms": {
+    "empty": "Aucune adhésion.",
+    "year": "Année",
+    "period": "Période",
+    "source": "Origine",
+    "range": "du {{from}} au {{to}}",
+    "sources": {
+      "join": "Adhésion",
+      "renewal": "Renouvellement"
+    }
+  },
+  "trainings": {
+    "indicative": "Les formations sont indicatives : aucune machine n'est bloquée, chacun reste responsable de sa sécurité.",
+    "empty": "Aucune formation validée.",
+    "active": "Valide",
+    "inactive": "Expirée ou révoquée",
+    "validatedOn": "validée le {{date}}",
+    "expiresOn": "expire le {{date}}",
+    "revoke": "Révoquer",
+    "revokeConfirm": "Révoquer la formation « {{name}} » ?",
+    "validate": "Valider une formation",
+    "type": "Formation",
+    "date": "Date de validation",
+    "dateHint": "Aujourd'hui si vide ; ne peut pas être dans le futur.",
+    "state": "État",
+    "expires": "Expiration",
+    "validated": "Formation validée.",
+    "revoked": "Formation révoquée."
+  },
+  "departure": {
+    "title": "Départ",
+    "start": "Lancer le départ",
+    "startMessage": "Le compte Workspace sera suspendu et la connexion désactivée. Les données seront effacées dans 15 jours, sauf restauration.",
+    "restore": "Annuler le départ",
+    "force": "Effacer immédiatement",
+    "forceMessage": "Effacement définitif et immédiat : les données personnelles et le compte de connexion sont supprimés. Cette action est irréversible.",
+    "scheduled": "Départ en cours : effacement prévu le {{date}}.",
+    "started": "Départ lancé.",
+    "restored": "Départ annulé.",
+    "erased": "Membre effacé."
+  },
+  "detailTitle": "Fiche membre",
+  "passwordDone": "J'ai noté le mot de passe",
+  "statusChanged": "Statut modifié.",
+  "applyStatus": "Appliquer"
+}

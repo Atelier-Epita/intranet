@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { getItem } from '../../api/inventory';
 import { getLocation, listLocations, listLocationTypes } from '../../api/inventoryOps';
 import type { Item } from '../../api/inventoryTypes';
 
@@ -15,6 +16,29 @@ export const inventoryKeys = {
   settings: (site: string) => ['inventory', 'settings', site] as const,
 };
 
+/** URL overlays of the inventory page (`?modal=` / `?panel=`). */
+export const InventoryOverlays = {
+  item: 'item',
+  create: 'item-new',
+  edit: 'item-edit',
+  import: 'import',
+  locations: 'locations',
+} as const;
+
+/** Search params opening the slide-out of an item on the inventory page. */
+export function itemPanelSearch(id: string, tab?: string) {
+  return { panel: InventoryOverlays.item, id, tab };
+}
+
+/** An item (detail cache shared by the slide-out, the forms and the actions). */
+export function useItem(id: string | undefined) {
+  return useQuery({
+    queryKey: inventoryKeys.item(id ?? ''),
+    queryFn: ({ signal }) => getItem(id ?? '', signal),
+    enabled: Boolean(id),
+  });
+}
+
 /** Node types of a site, by order. */
 export function useLocationTypes(site: string | undefined) {
   return useQuery({
@@ -27,12 +51,12 @@ export function useLocationTypes(site: string | undefined) {
 }
 
 /** Children of a node (`root` for the root nodes), first 200. */
-export function useLocationChildren(site: string | undefined, parent: string) {
+export function useLocationChildren(site: string | undefined, parent: string, enabled = true) {
   return useQuery({
     queryKey: inventoryKeys.children(site ?? '', parent),
     queryFn: ({ signal }) => listLocations({ site, parent, limit: 200 }, signal),
     select: (page) => page.items,
-    enabled: Boolean(site),
+    enabled: Boolean(site) && enabled,
   });
 }
 

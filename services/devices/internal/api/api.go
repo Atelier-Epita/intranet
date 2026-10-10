@@ -38,7 +38,7 @@ type Authorizer interface {
 
 // Labels renders item labels.
 type Labels interface {
-	LabelSVG(ctx context.Context, itemID string) ([]byte, error)
+	LabelSVG(ctx context.Context, itemID, template string) ([]byte, error)
 }
 
 // Handler serves the API.

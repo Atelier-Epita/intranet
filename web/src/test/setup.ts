@@ -5,6 +5,13 @@ import { afterEach } from 'vitest';
 // findBy*/waitFor default to 1 s, too short under heavy CPU load.
 configure({ asyncUtilTimeout: 10_000 });
 
+// jsdom lacks pointer capture (used by toasts and drag interactions).
+if (!Element.prototype.setPointerCapture) {
+  Element.prototype.setPointerCapture = () => {};
+  Element.prototype.releasePointerCapture = () => {};
+  Element.prototype.hasPointerCapture = () => false;
+}
+
 afterEach(() => {
   cleanup();
 });

@@ -16,6 +16,7 @@ import (
 
 // LabelRequest is the payload of inventory.label.print_requested.
 type LabelRequest struct {
+	Template  string `json:"template"`
 	ItemID    string `json:"item_id"`
 	SiteID    string `json:"site_id"`
 	ShortCode string `json:"short_code"`
@@ -29,6 +30,9 @@ func LabelURL(jobID string) string { return "/v1/devices/agent/jobs/" + jobID + 
 
 // LabelRequested creates the print job of a label request (once per source event) and routes it.
 func (s *Service) LabelRequested(ctx context.Context, eventID string, r LabelRequest) (model.Job, error) {
+	if r.Template == "" {
+		r.Template = "medium"
+	}
 	if r.Copies < 1 || r.Copies > 50 {
 		r.Copies = 1
 	}
@@ -40,7 +44,7 @@ func (s *Service) LabelRequested(ctx context.Context, eventID string, r LabelReq
 	j := model.Job{ID: ids.New(), DeviceID: dev, SiteID: r.SiteID, Type: model.JobLabel, Status: model.JobQueued,
 		SourceID: eventID, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: now, UpdatedAt: now}
 	j.Payload = bson.M{"item_id": r.ItemID, "short_code": r.ShortCode, "qr_url": r.QRURL, "copies": r.Copies,
-		"label_url": LabelURL(j.ID)}
+		"label_url": LabelURL(j.ID), "template": r.Template}
 	err = s.insert(ctx, j, model.EventJobQueued)
 	if err != nil && mongox.IsDuplicate(err) {
 		return j, nil

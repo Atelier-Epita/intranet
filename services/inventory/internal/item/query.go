@@ -16,6 +16,7 @@ import (
 
 // Filter narrows an item list. Scope restricts results to what the caller may read.
 type Filter struct {
+	Sort           string
 	Query          string
 	Site           string
 	Location       string // subtree of this location

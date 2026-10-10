@@ -74,7 +74,8 @@ flowchart LR
 
 | Kind | Name | Notes |
 |---|---|---|
-| HTTP | `GET /v1/public/settings` | anonymous; organization and sites |
+| HTTP | `GET /v1/public/settings` | anonymous; organization and sites, contact email as image path and spoken FR/EN labels |
+| HTTP | `GET /v1/public/settings/contact-email.svg` | anonymous; configured contact address as SVG outlines, cached five minutes |
 | HTTP | `/v1/authz/*` | permissions catalogue, `me/*`, roles, project roles, role directory, API keys, logins, assignments, settings: [API reference](/dev/api/authz) |
 | RPC in | `authz.v1.AuthzService/*` | same port as REST, see [internal RPC](../api/rpc-authz.md) |
 | Kafka out | `authz.role.v1` | `created`, `updated`, `grants_replaced`, `deleted` (ID, name, scope, project, Keycloak role, grants) |

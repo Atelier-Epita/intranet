@@ -5,6 +5,7 @@ import { mockApi, page, problem, renderApp } from '../../test/app';
 import { imageFile, removeCamera } from '../../test/camera';
 import { sites } from '../../test/fixtures';
 import { person, stubObjectUrls } from '../../test/stockFixtures';
+import { chooseOption } from '../../test/ui';
 import { ExternalPersonForm } from './ExternalPersonForm';
 
 vi.mock('@tanstack/react-router', async () =>
@@ -27,6 +28,7 @@ describe('ExternalPersonForm', () => {
   it('reads the ID card, lets the user fix the fields and registers the person', async () => {
     const api = mockApi({
       'GET /v1/authz/settings/sites': page(sites),
+      'GET /v1/members/me': { site_ids: ['paris'] },
       [`POST ${B}/identity/extract`]: {
         document_type: 'fr_id_card',
         first_name: 'JEAN',
@@ -63,11 +65,10 @@ describe('ExternalPersonForm', () => {
     expect(submit).toBeDisabled();
     await userEvent.click(screen.getByLabelText(/a été informée/));
     await userEvent.click(submit);
-    expect(screen.getByText('Adresse e-mail invalide.')).toBeInTheDocument();
+    expect(await screen.findByText('Adresse e-mail invalide.')).toBeInTheDocument();
     await userEvent.clear(screen.getByLabelText(/^E-mail/));
     await userEvent.type(screen.getByLabelText(/^E-mail/), 'jean@example.org');
-    await screen.findByRole('option', { name: 'Lyon' });
-    fireEvent.change(screen.getByLabelText('Site'), { target: { value: 'lyon' } });
+    await chooseOption(userEvent, 'Site', 'Lyon');
     await userEvent.click(submit);
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith(person()));
     const form = api.find(`POST ${B}/persons`)[0]?.body as FormData;
@@ -82,6 +83,7 @@ describe('ExternalPersonForm', () => {
   it('requires the photo, keeps manual entry for other documents and survives OCR outages', async () => {
     const api = mockApi({
       'GET /v1/authz/settings/sites': page(sites),
+      'GET /v1/members/me': { site_ids: ['paris'] },
       [`POST ${B}/identity/extract`]: problem(503, 'vision_unavailable'),
       [`POST ${B}/persons`]: problem(422, 'identity_photo_required'),
     });
@@ -94,7 +96,7 @@ describe('ExternalPersonForm', () => {
     await userEvent.upload(screen.getByLabelText('Choisir une photo de la pièce'), imageFile());
     expect(await screen.findByText(/Saisissez les champs à la main/)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Pièce présentée'), { target: { value: 'other' } });
+    await chooseOption(userEvent, 'Pièce présentée', 'Autre document');
     expect(screen.getByText(/Photo seulement/)).toBeInTheDocument();
     await userEvent.upload(screen.getByLabelText('Choisir une photo de la pièce'), imageFile());
     expect(api.find(`POST ${B}/identity/extract`)).toHaveLength(1);
@@ -103,7 +105,7 @@ describe('ExternalPersonForm', () => {
     fireEvent.change(screen.getByLabelText(/^Date de naissance/), {
       target: { value: '1990-05-06' },
     });
-    await screen.findByRole('option', { name: 'Paris' });
+    await screen.findByRole('button', { name: /Paris/ });
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer la personne' }));
     expect(
       await screen.findByText(/photo de la pièce d'identité est obligatoire/),

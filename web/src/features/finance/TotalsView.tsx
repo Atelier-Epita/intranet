@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
 import { formatMoney, formatRate, type Totals } from '../../lib/money';
-import styles from './Finance.module.css';
 
 export interface TotalsViewProps {
   totals: Totals | undefined;
@@ -15,36 +14,38 @@ export function TotalsView({ totals, title, live }: TotalsViewProps) {
   const lang = i18n.language;
   const money = (c: number) => formatMoney(c, lang);
   if (!totals) return null;
+  const row = 'flex items-baseline justify-between gap-4';
   return (
-    <section className={styles.totals} aria-label={title} aria-live={live ? 'polite' : undefined}>
-      <h3 className="hint">{title}</h3>
-      <dl className="dl">
-        <div className="dl-row">
-          <dt>{t('finance.totals.net')}</dt>
-          <dd className={styles.amount}>{money(totals.net_cents)}</dd>
+    <section
+      className="ml-auto w-full max-w-sm rounded-xl bg-primary p-4 ring-1 ring-secondary"
+      aria-label={title}
+      aria-live={live ? 'polite' : undefined}
+      data-ui
+    >
+      <h3 className="mb-2 font-medium text-sm text-tertiary">{title}</h3>
+      <dl className="flex flex-col gap-1.5 text-sm">
+        <div className={row}>
+          <dt className="text-secondary">{t('finance.totals.net')}</dt>
+          <dd className="text-primary tabular-nums">{money(totals.net_cents)}</dd>
         </div>
         {totals.breakdown.map((b) => (
-          <div className="dl-row" key={b.rate_bp}>
-            <dt>
+          <div className={row} key={b.rate_bp}>
+            <dt className="text-tertiary">
               {t('finance.totals.vatAt', {
                 rate: formatRate(b.rate_bp, lang),
                 base: money(b.base_cents),
               })}
             </dt>
-            <dd className={styles.amount}>{money(b.vat_cents)}</dd>
+            <dd className="text-primary tabular-nums">{money(b.vat_cents)}</dd>
           </div>
         ))}
-        <div className="dl-row">
-          <dt>{t('finance.totals.vat')}</dt>
-          <dd className={styles.amount}>{money(totals.vat_cents)}</dd>
+        <div className={row}>
+          <dt className="text-secondary">{t('finance.totals.vat')}</dt>
+          <dd className="text-primary tabular-nums">{money(totals.vat_cents)}</dd>
         </div>
-        <div className="dl-row">
-          <dt>
-            <strong>{t('finance.totals.gross')}</strong>
-          </dt>
-          <dd className={styles.amount}>
-            <strong>{money(totals.gross_cents)}</strong>
-          </dd>
+        <div className={`${row} border-secondary border-t pt-2 font-semibold text-md`}>
+          <dt className="text-primary">{t('finance.totals.gross')}</dt>
+          <dd className="text-primary tabular-nums">{money(totals.gross_cents)}</dd>
         </div>
       </dl>
     </section>

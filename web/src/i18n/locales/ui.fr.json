@@ -1,0 +1,90 @@
+{
+  "shell": {
+    "closeMenu": "Fermer le menu"
+  },
+  "toast": {
+    "region": "Notifications de l'application",
+    "dismiss": "Fermer la notification"
+  },
+  "modal": {
+    "close": "Fermer",
+    "cancel": "Annuler"
+  },
+  "confirm": {
+    "title": "Confirmer l'action",
+    "confirm": "Confirmer",
+    "cancel": "Annuler"
+  },
+  "form": {
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "cancel": "Annuler",
+    "optional": "facultatif",
+    "fixErrors": "Corrigez les champs signalés puis réessayez.",
+    "choose": "Choisir…"
+  },
+  "table": {
+    "loading": "Chargement…",
+    "empty": "Aucun élément à afficher.",
+    "selectAll": "Tout sélectionner",
+    "selectRow": "Sélectionner la ligne",
+    "selected_one": "{{count}} élément sélectionné",
+    "selected_many": "{{count}} éléments sélectionnés",
+    "selected_other": "{{count}} éléments sélectionnés",
+    "clearSelection": "Désélectionner",
+    "rowActions": "Actions",
+    "loadMore": "Afficher plus",
+    "previous": "Page précédente",
+    "next": "Page suivante",
+    "pagination": "Pagination"
+  },
+  "filters": {
+    "label": "Filtres",
+    "reset": "Réinitialiser les filtres",
+    "all": "Tous"
+  },
+  "picker": {
+    "noResults": "Aucun résultat",
+    "loading": "Recherche…",
+    "typeToSearch": "Saisissez au moins {{count}} caractères",
+    "clear": "Effacer"
+  },
+  "upload": {
+    "drop": "ou glissez-déposez un fichier ici",
+    "browse": "Choisir un fichier",
+    "selected": "Fichier sélectionné : {{name}}",
+    "remove": "Retirer le fichier"
+  },
+  "date": {
+    "apply": "Appliquer",
+    "cancel": "Annuler",
+    "today": "Aujourd'hui",
+    "open": "Ouvrir le calendrier"
+  },
+  "status": {
+    "error": "Le chargement a échoué.",
+    "empty": "Rien à afficher pour le moment."
+  },
+  "calendar": {
+    "fullDay": "00:00 – 24:00 · Heure de Paris",
+    "legend": "Légende du calendrier",
+    "public": "Public",
+    "fiveDays": "5 jours",
+    "label": "Calendrier des événements",
+    "busy": "Réservé",
+    "views": {
+      "month": "Mois",
+      "week": "Semaine",
+      "day": "Jour",
+      "list": "Liste"
+    },
+    "newEvent": "Nouvel événement",
+    "loadError": "Impossible de charger les événements.",
+    "openEvent": "Ouvrir la fiche de l'événement",
+    "eventTitle": "Événement",
+    "hint": "Cliquez sur un créneau libre pour créer un événement."
+  },
+  "input": {
+    "togglePassword": "Afficher ou masquer le mot de passe"
+  }
+}

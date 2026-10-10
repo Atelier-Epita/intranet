@@ -1,8 +1,11 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { Camera01, QrCode01 } from '@untitledui/icons';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { codeFromQr, createQrDetector, hasLiveCamera } from '../lib/camera';
 import { useCamera } from '../lib/useCamera';
-import styles from './Camera.module.css';
+import { CameraViewer } from './CameraCapture';
+import { FilePickButton } from './FilePickButton';
 
 const SCAN_INTERVAL_MS = 400;
 const REPEAT_DELAY_MS = 2500;
@@ -21,7 +24,6 @@ export interface QrScannerProps {
  */
 export function QrScanner({ onCode, onPhoto, disabled }: QrScannerProps) {
   const { t } = useTranslation();
-  const id = useId();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [open, setOpen] = useState(false);
   const [last, setLast] = useState<string>();
@@ -58,59 +60,42 @@ export function QrScanner({ onCode, onPhoto, disabled }: QrScannerProps) {
   }, [open, state, detector]);
 
   const failed = state === 'denied' || state === 'unavailable';
+  let message = t('camera.scanHint');
+  if (failed) message = t(`camera.${state}`);
+  else if (last) message = t('camera.scanned', { code: last });
+
   return (
-    <div className={styles.capture}>
+    <div className="flex min-w-0 flex-col gap-3" data-ui>
       {detector && !open && (
-        <button
-          type="button"
-          className="button button-primary"
-          disabled={disabled}
-          onClick={() => setOpen(true)}
+        <Button
+          size="md"
+          iconLeading={QrCode01}
+          isDisabled={disabled}
+          className="self-start max-sm:w-full"
+          onPress={() => setOpen(true)}
         >
           {t('camera.scan')}
-        </button>
+        </Button>
       )}
       {open && (
-        <div className={styles.viewer}>
-          <video
-            ref={videoRef}
-            className={styles.video}
-            playsInline
-            muted
-            aria-label={t('camera.preview')}
-          />
-          <p role="status" aria-live="polite">
-            {failed
-              ? t(`camera.${state}`)
-              : last
-                ? t('camera.scanned', { code: last })
-                : t('camera.scanHint')}
-          </p>
-          <button type="button" className="button" onClick={() => setOpen(false)}>
+        <CameraViewer videoRef={videoRef} message={message} tone={failed ? 'warning' : 'info'}>
+          <Button size="sm" color="secondary" onPress={() => setOpen(false)}>
             {t('camera.done')}
-          </button>
-        </div>
+          </Button>
+        </CameraViewer>
       )}
-      {!detector && <p className="muted hint">{t('camera.noLiveScan')}</p>}
+      {!detector && <p className="text-sm text-tertiary">{t('camera.noLiveScan')}</p>}
       {onPhoto && (!detector || failed) && (
-        <div>
-          <label htmlFor={id} className="button">
-            {t('camera.scanPhoto')}
-          </label>
-          <input
-            id={id}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="visually-hidden"
-            disabled={disabled}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) onPhoto(file);
-              e.target.value = '';
-            }}
-          />
-        </div>
+        <FilePickButton
+          label={t('camera.scanPhoto')}
+          icon={Camera01}
+          capture="environment"
+          disabled={disabled}
+          className="self-start"
+          onFiles={(files) => {
+            if (files[0]) onPhoto(files[0]);
+          }}
+        />
       )}
     </div>
   );

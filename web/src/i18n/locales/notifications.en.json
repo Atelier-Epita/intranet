@@ -22,7 +22,10 @@
     "customised": "customised",
     "reset": "Defaults",
     "save": "Save preferences",
-    "saved": "Preferences saved."
+    "saved": "Preferences saved.",
+    "edit": "Edit preferences",
+    "none": "No channel",
+    "resetConfirm": "Go back to the default channels for every customised type?"
   },
   "channels": {
     "in_app": "Intranet",
@@ -108,7 +111,7 @@
     "rotateConfirm": "Generate a new secret for \"{{name}}\"? The previous one will be rejected.",
     "delete": "Delete",
     "deleteConfirm": "Delete the webhook \"{{name}}\"?",
-    "secretFor": "Signing secret of \"{{name}}\":",
+    "secretFor": "Signing secret of “{{name}}”",
     "secret": "Secret",
     "secretDone": "I copied the secret",
     "signature": "Each request is a signed JSON CloudEvent: header X-Atl-Signature = sha256=<HMAC-SHA256 of the body with the secret>.",
@@ -116,7 +119,9 @@
     "failures": "Consecutive failures",
     "never": "never",
     "empty": "No webhooks.",
-    "deliveries": "Delivery log"
+    "deliveries": "Delivery log",
+    "deleted": "Webhook deleted.",
+    "created": "Webhook created."
   },
   "deliveries": {
     "title": "Delivery log",
@@ -142,7 +147,8 @@
     "send": "Send the announcement",
     "sent": "Announcement sent.",
     "history": "Sent announcements",
-    "empty": "No announcements sent."
+    "empty": "No announcements sent.",
+    "new": "New announcement"
   },
   "admin": {
     "title": "Notifications"

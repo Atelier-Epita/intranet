@@ -1,10 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { BadgeWithButton } from '@ui/base/badges/badges';
+import { Checkbox } from '@ui/base/checkbox/checkbox';
 import { useTranslation } from 'react-i18next';
 import type { RoleEntry } from '../../api/authzTypes';
 import { listDirectory } from '../../api/members';
-import { NarrowSearch } from '../../components/NarrowSearch';
-import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import type { DirectoryEntry } from '../../api/memberTypes';
+import { AsyncPicker } from '../../components/form/AsyncPicker';
 import { memberKeys } from '../members/queries';
 import { MemberName, RoleName } from './labels';
 import { useDirectoryRoles } from './queries';
@@ -35,7 +35,7 @@ export function InviteesPicker({ value, onChange, projectId }: InviteesPickerPro
   const projectRoles = useDirectoryRoles(projectId, Boolean(projectId));
 
   return (
-    <div>
+    <div className="flex flex-col gap-4">
       <MemberInvitees ids={value.user_ids} onChange={(user_ids) => onChange({ user_ids })} />
       <RoleChecks
         legend={t('eventsApp.invitees.roles')}
@@ -67,25 +67,28 @@ interface RoleChecksProps {
 function RoleChecks({ legend, roles = [], selected, onChange, projectId }: RoleChecksProps) {
   const known = new Set(roles.map((r) => r.id));
   const unknown = selected.filter((id) => !known.has(id));
+  if (roles.length === 0 && unknown.length === 0) return null;
   return (
-    <fieldset className="checks">
-      <legend>{legend}</legend>
-      {roles.map((r) => (
-        <label key={r.id}>
-          <input
-            type="checkbox"
-            checked={selected.includes(r.id)}
-            onChange={(e) => onChange(toggle(selected, r.id, e.target.checked))}
-          />{' '}
-          {r.name}
-        </label>
-      ))}
-      {unknown.map((id) => (
-        <label key={id}>
-          <input type="checkbox" checked onChange={() => onChange(toggle(selected, id, false))} />{' '}
-          <RoleName id={id} projectId={projectId} />
-        </label>
-      ))}
+    <fieldset className="min-w-0">
+      <legend className="mb-2 font-medium text-secondary text-sm">{legend}</legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
+        {roles.map((r) => (
+          <Checkbox
+            key={r.id}
+            label={r.name}
+            isSelected={selected.includes(r.id)}
+            onChange={(on) => onChange(toggle(selected, r.id, on))}
+          />
+        ))}
+        {unknown.map((id) => (
+          <Checkbox
+            key={id}
+            label={<RoleName id={id} projectId={projectId} />}
+            isSelected
+            onChange={() => onChange(toggle(selected, id, false))}
+          />
+        ))}
+      </div>
     </fieldset>
   );
 }
@@ -97,38 +100,38 @@ interface MemberInviteesProps {
 
 function MemberInvitees({ ids, onChange }: MemberInviteesProps) {
   const { t } = useTranslation();
-  const [search, setSearch] = useState('');
-  const q = useDebouncedValue(search.trim(), 300);
-  const query = useQuery({
-    queryKey: [...memberKeys.all, 'directory', 'search', q],
-    queryFn: ({ signal }) => listDirectory({ q, limit: 10 }, signal),
-    enabled: q.length >= 2,
-  });
-  const results = (q.length >= 2 ? (query.data?.items ?? []) : []).filter(
-    (m) => !ids.includes(m.id),
-  );
   return (
-    <fieldset className="checks">
-      <legend>{t('eventsApp.invitees.members')}</legend>
-      <NarrowSearch
-        value={search}
-        onChange={setSearch}
+    <div className="flex flex-col gap-2">
+      <AsyncPicker<DirectoryEntry>
+        // Remounted after each pick so the search field empties.
+        key={ids.length}
         label={t('eventsApp.invitees.searchMembers')}
         placeholder={t('members.searchPlaceholder')}
-        count={q.length >= 2 ? results.length : undefined}
+        value=""
+        onChange={(id) => onChange(toggle(ids, id, true))}
+        search={async (q, signal) =>
+          (await listDirectory({ q, limit: 10 }, signal)).items.filter((m) => !ids.includes(m.id))
+        }
+        queryKey={[...memberKeys.all, 'directory', 'search', ids.join()]}
+        getId={(m) => m.id}
+        getLabel={(m) => m.display_name}
       />
-      {ids.map((id) => (
-        <label key={id}>
-          <input type="checkbox" checked onChange={() => onChange(toggle(ids, id, false))} />{' '}
-          <MemberName id={id} />
-        </label>
-      ))}
-      {results.map((m) => (
-        <label key={m.id}>
-          <input type="checkbox" checked={false} onChange={() => onChange([...ids, m.id])} />{' '}
-          {m.display_name}
-        </label>
-      ))}
-    </fieldset>
+      {ids.length > 0 && (
+        <ul aria-label={t('eventsApp.invitees.members')} className="flex flex-wrap gap-2">
+          {ids.map((id) => (
+            <li key={id}>
+              <BadgeWithButton
+                color="blue"
+                size="md"
+                buttonLabel={t('eventsApp.invitees.remove')}
+                onButtonClick={() => onChange(toggle(ids, id, false))}
+              >
+                <MemberName id={id} />
+              </BadgeWithButton>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

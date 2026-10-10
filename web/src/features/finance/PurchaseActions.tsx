@@ -1,149 +1,146 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button } from '@ui/base/buttons/button';
+import { CheckCircle, Edit01, PackageCheck, ShoppingCart01, XCircle } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
-import { financeArn } from '../../api/finance';
 import { movePurchase, type PurchaseAction } from '../../api/financeOps';
 import type { Purchase } from '../../api/financeOpsTypes';
-import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
-import { ConfirmAction } from '../../components/ConfirmAction';
 import { Permissions } from '../../lib/permissions';
 import { capable, paymentAccess } from './access';
-import { SensitiveHint } from './common';
-import { FileLink } from './FileLink';
-import { PaymentForm } from './PaymentForm';
-import { PurchaseReceiveForm } from './PurchaseReceiveForm';
+import { useActionModal, useEditorModal } from './overlays';
 import { financeKeys } from './queries';
-import { SupplierInvoiceForm } from './SupplierInvoiceForm';
+import { ActionRow } from './ui';
+import { useActionDialog } from './useActionDialog';
 
-/** Workflow actions of a purchase allowed to the caller. */
-export function PurchaseActions({
-  purchase,
-  requester,
-}: {
-  purchase: Purchase;
-  requester: boolean;
-}) {
-  const { t } = useTranslation();
-  const { can } = useSession();
-  const client = useQueryClient();
-  const id = useId();
-  const [comment, setComment] = useState('');
-  const [paying, setPaying] = useState(false);
-  const [receiving, setReceiving] = useState(false);
-  const move = useMutation({
-    mutationFn: (action: PurchaseAction) =>
-      movePurchase(purchase.id, action, comment.trim() || undefined),
-    onSuccess: (p) => {
-      client.setQueryData(financeKeys.detail('purchases', p.id), p);
-      void client.invalidateQueries({ queryKey: financeKeys.list('purchases') });
-    },
-  });
+/** Workflow actions of a purchase allowed to the caller (server capabilities first). */
+export function usePurchaseRights(purchase: Purchase) {
+  const { me, can } = useSession();
   const approver = can(Permissions.purchaseApprove);
-  const actor = requester || approver;
+  const actor = purchase.requested_by === me.id || approver;
   const s = purchase.status;
   const may = (action: string, fallback: boolean) => capable(purchase, action, fallback);
   const due = (purchase.totals?.gross_cents ?? 0) - (purchase.paid_cents ?? 0);
+  return {
+    edit: may('edit', s === 'requested' && actor),
+    decide: may('approve', s === 'requested' && approver),
+    order: may('order', s === 'approved' && actor),
+    receive: may(
+      'receive',
+      (s === 'approved' || s === 'ordered' || s === 'partially_received') && actor,
+    ),
+    cancel: may('cancel', (s === 'requested' || s === 'approved' || s === 'ordered') && actor),
+    attachInvoice: may('attach_invoice', s === 'received' && approver),
+    pay: may('record_payment', s === 'invoiced' && paymentAccess(can).record && due > 0),
+    due,
+  };
+}
+
+export interface PurchaseActionsProps {
+  purchase: Purchase;
+  rights: ReturnType<typeof usePurchaseRights>;
+}
+
+/** Buttons of the purchase slide-out; forms open in modals, simple moves are confirmed. */
+export function PurchaseActions({ purchase, rights }: PurchaseActionsProps) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const dialog = useActionDialog();
+  const editor = useEditorModal('purchase-edit');
+  const decision = useActionModal('purchase-decision');
+  const receive = useActionModal('purchase-receive');
+  const invoice = useActionModal('purchase-invoice');
+  const pay = useActionModal('purchase-payment');
+
+  function move(action: PurchaseAction, title: string, label: string, success: string) {
+    const destructive = action === 'cancel';
+    dialog.ask({
+      title,
+      confirmLabel: label,
+      destructive,
+      sensitive: true,
+      success,
+      run: async () => {
+        const p = await movePurchase(purchase.id, action);
+        client.setQueryData(financeKeys.detail('purchases', p.id), p);
+        await client.invalidateQueries({ queryKey: financeKeys.list('purchases') });
+      },
+    });
+  }
+
   return (
-    <div className="section">
-      {may('approve', s === 'requested' && approver) && (
-        <fieldset>
-          <legend>{t('finance.purchases.decision')}</legend>
-          <SensitiveHint />
-          <label htmlFor={`${id}-comment`}>{t('finance.comment')}</label>
-          <textarea
-            id={`${id}-comment`}
-            className="input"
-            rows={2}
-            maxLength={1000}
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-          />
-          <div className="actions">
-            <button
-              type="button"
-              className="button button-primary"
-              disabled={move.isPending}
-              onClick={() => move.mutate('approve')}
-            >
-              {t('finance.purchases.approve')}
-            </button>
-            <button
-              type="button"
-              className="button button-danger"
-              disabled={move.isPending}
-              onClick={() => move.mutate('refuse')}
-            >
-              {t('finance.purchases.refuse')}
-            </button>
-          </div>
-        </fieldset>
-      )}
-      <div className="actions">
-        {may('order', s === 'approved' && actor) && (
-          <button
-            type="button"
-            className="button"
-            disabled={move.isPending}
-            onClick={() => move.mutate('order')}
+    <>
+      <ActionRow>
+        {rights.decide && (
+          <Button size="sm" iconLeading={CheckCircle} onPress={() => decision.open()}>
+            {t('finance.purchases.decision')}
+          </Button>
+        )}
+        {rights.order && (
+          <Button
+            color="secondary"
+            size="sm"
+            iconLeading={ShoppingCart01}
+            onPress={() =>
+              move(
+                'order',
+                t('finance.purchases.orderConfirm'),
+                t('finance.purchases.order'),
+                t('finance.purchases.orderedToast'),
+              )
+            }
           >
             {t('finance.purchases.order')}
-          </button>
+          </Button>
         )}
-        {may(
-          'receive',
-          (s === 'approved' || s === 'ordered' || s === 'partially_received') && actor,
-        ) &&
-          !receiving && (
-            <button type="button" className="button" onClick={() => setReceiving(true)}>
-              {t('finance.purchases.receive')}
-            </button>
-          )}
-        {may('cancel', (s === 'requested' || s === 'approved' || s === 'ordered') && actor) && (
-          <ConfirmAction
-            danger
-            label={t('finance.purchases.cancel')}
-            message={t('finance.purchases.cancelConfirm')}
-            onConfirm={() => move.mutateAsync('cancel')}
-          />
+        {rights.receive && (
+          <Button
+            color="secondary"
+            size="sm"
+            iconLeading={PackageCheck}
+            onPress={() => receive.open()}
+          >
+            {t('finance.purchases.receive')}
+          </Button>
         )}
-      </div>
-      {move.isError && <ProblemAlert error={move.error} />}
-      {receiving && <PurchaseReceiveForm purchase={purchase} onDone={() => setReceiving(false)} />}
-      {purchase.supplier_invoice_ref && (
-        <p>
-          {t('finance.purchases.supplierInvoice')} : {purchase.supplier_invoice_ref}{' '}
-          {purchase.supplier_invoice_file_id && (
-            <FileLink
-              id={purchase.supplier_invoice_file_id}
-              label={t('finance.purchases.openFile')}
-            />
-          )}
-        </p>
-      )}
-      {may('attach_invoice', s === 'received' && approver) && (
-        <SupplierInvoiceForm
-          purchaseId={purchase.id}
-          owner={financeArn(purchase.site_id, 'purchase', purchase.id)}
-        />
-      )}
-      {may('record_payment', s === 'invoiced' && paymentAccess(can).record && due > 0) && (
-        <>
-          {!paying && (
-            <button type="button" className="button" onClick={() => setPaying(true)}>
-              {t('finance.purchases.pay')}
-            </button>
-          )}
-          {paying && (
-            <PaymentForm
-              site={purchase.site_id}
-              allocation={{ kind: 'purchase', id: purchase.id, amount_cents: due }}
-              incoming={false}
-              onDone={() => setPaying(false)}
-            />
-          )}
-        </>
-      )}
-    </div>
+        {rights.attachInvoice && (
+          <Button color="secondary" size="sm" onPress={() => invoice.open()}>
+            {t('finance.purchases.attachInvoice')}
+          </Button>
+        )}
+        {rights.pay && (
+          <Button color="secondary" size="sm" onPress={() => pay.open()}>
+            {t('finance.purchases.pay')}
+          </Button>
+        )}
+        {rights.edit && (
+          <Button
+            color="secondary"
+            size="sm"
+            iconLeading={Edit01}
+            onPress={() => editor.open({ doc: purchase.id })}
+          >
+            {t('common.edit')}
+          </Button>
+        )}
+        {rights.cancel && (
+          <Button
+            color="secondary-destructive"
+            size="sm"
+            iconLeading={XCircle}
+            onPress={() =>
+              move(
+                'cancel',
+                t('finance.purchases.cancelConfirm'),
+                t('finance.purchases.cancel'),
+                t('finance.purchases.cancelledToast'),
+              )
+            }
+          >
+            {t('finance.purchases.cancel')}
+          </Button>
+        )}
+      </ActionRow>
+      {dialog.element}
+    </>
   );
 }

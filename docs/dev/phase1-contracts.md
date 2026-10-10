@@ -64,6 +64,11 @@ that need a service identity), `AUTHZ_URL`, `CRYPTO_KEK_SOURCE` / `CRYPTO_KEK`.
 
 Upstreams come from env `GATEWAY_ROUTES` (`prefix=url,prefix=url`); an unconfigured upstream answers 503.
 
+Public settings return an empty legacy `contact_email`, an optional `contact_email_image` path and spoken
+FR/EN `contact_email_alt` labels. `/v1/public/settings/contact-email.svg` renders the configured address as
+glyph outlines (no text nodes), cached for five minutes. Authenticated organization settings retain the
+plain address for administration and finance; public pages link to their contact section instead of `mailto:`.
+
 ## Authorization model (authz)
 
 - Organization ARN: `atl:settings:*:organization/main`. Site ARN: `atl:settings:<site>:site/<site>`.

@@ -1,0 +1,60 @@
+{
+  "title": "Tableau de bord",
+  "greeting": "Bonjour {{name}}",
+  "lead": "Voici ce qui vous attend aujourd'hui, {{date}}.",
+  "seeAll": "Voir tout",
+  "quick": {
+    "title": "Actions rapides",
+    "event": "Créer un événement",
+    "borrowing": "Nouvel emprunt",
+    "issue": "Signaler un problème",
+    "project": "Nouveau projet",
+    "expense": "Note de frais"
+  },
+  "events": {
+    "title": "Événements à venir",
+    "lead": "Les 5 prochains jours",
+    "empty": "Aucun événement dans les 5 prochains jours.",
+    "allDay": "Toute la journée"
+  },
+  "borrowings": {
+    "title": "Mes emprunts",
+    "empty": "Aucun emprunt en cours.",
+    "due": "À rendre le {{date}}",
+    "overdue": "En retard",
+    "dueSoon": "Bientôt dû",
+    "items_one": "{{count}} objet",
+    "items_many": "{{count}} objets",
+    "items_other": "{{count}} objets"
+  },
+  "approvals": {
+    "title": "À valider",
+    "empty": "Rien à valider pour le moment.",
+    "sheets": "Fiches d'emprunt",
+    "purchases": "Achats",
+    "expenses": "Notes de frais"
+  },
+  "inventory": {
+    "title": "Inventaire",
+    "lowStock": "Stock bas",
+    "openIssues": "Problèmes ouverts",
+    "empty": "Aucune alerte."
+  },
+  "projects": {
+    "title": "Mes projets",
+    "empty": "Vous ne participez à aucun projet."
+  },
+  "finance": {
+    "title": "Finances",
+    "unpaid": "Factures impayées",
+    "unpaidDetail_one": "{{count}} facture, dont {{overdue}} en retard",
+    "unpaidDetail_many": "{{count}} factures, dont {{overdue}} en retard",
+    "unpaidDetail_other": "{{count}} factures, dont {{overdue}} en retard",
+    "approvals": "Approbations en attente",
+    "empty": "Aucun indicateur disponible."
+  },
+  "notifications": {
+    "title": "Notifications non lues",
+    "empty": "Vous êtes à jour."
+  }
+}

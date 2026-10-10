@@ -1,5 +1,7 @@
-import { type ReactNode, useId, useState } from 'react';
+import { Button } from '@ui/base/buttons/button';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ConfirmDialog } from './overlay/ConfirmDialog';
 
 export interface ConfirmActionProps {
   /** Label of the trigger and confirm buttons. */
@@ -13,7 +15,11 @@ export interface ConfirmActionProps {
   disabled?: boolean;
 }
 
-/** Button asking for an inline confirmation before running a destructive action. */
+/**
+ * Button opening a confirmation dialog before running a (destructive) action. The dialog
+ * closes once `onConfirm` settles; on failure the caller shows the error in the page.
+ * New code can also call `useConfirm()` directly.
+ */
 export function ConfirmAction({
   label,
   message,
@@ -24,56 +30,37 @@ export function ConfirmAction({
 }: ConfirmActionProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState('');
-  const [pending, setPending] = useState(false);
-  const id = useId();
-  const cls = danger ? 'button button-danger' : 'button';
-
-  if (!open) {
-    return (
-      <button type="button" className={cls} disabled={disabled} onClick={() => setOpen(true)}>
-        {label}
-      </button>
-    );
-  }
 
   async function confirm() {
-    setPending(true);
     try {
       await onConfirm();
-      setOpen(false);
-      setTyped('');
     } catch {
-      // The caller displays the error; keep the confirmation open to allow a retry.
+      // The caller shows the error (with its actions, e.g. step-up) in the page.
     } finally {
-      setPending(false);
+      setOpen(false);
     }
   }
 
-  const blocked = confirmText !== undefined && typed !== confirmText;
   return (
-    <fieldset aria-labelledby={`${id}-msg`} className="confirm">
-      <div id={`${id}-msg`}>{message}</div>
-      {confirmText !== undefined && (
-        <div className="field">
-          <label htmlFor={`${id}-input`}>{t('confirm.typeToConfirm', { text: confirmText })}</label>
-          <input
-            id={`${id}-input`}
-            className="input"
-            autoComplete="off"
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-          />
-        </div>
-      )}
-      <div className="actions">
-        <button type="button" className={cls} disabled={blocked || pending} onClick={confirm}>
-          {t('confirm.confirm', { action: label })}
-        </button>
-        <button type="button" className="button" onClick={() => setOpen(false)}>
-          {t('confirm.cancel')}
-        </button>
-      </div>
-    </fieldset>
+    <>
+      <Button
+        color={danger ? 'secondary-destructive' : 'secondary'}
+        size="sm"
+        isDisabled={disabled}
+        onPress={() => setOpen(true)}
+      >
+        {label}
+      </Button>
+      <ConfirmDialog
+        isOpen={open}
+        onCancel={() => setOpen(false)}
+        onConfirm={confirm}
+        title={label}
+        description={message}
+        confirmLabel={t('confirm.confirm', { action: label })}
+        destructive={danger}
+        typeToConfirm={confirmText}
+      />
+    </>
   );
 }

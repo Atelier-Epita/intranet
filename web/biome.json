@@ -17,15 +17,37 @@
   "javascript": {
     "formatter": { "quoteStyle": "single", "semicolons": "always", "trailingCommas": "all" }
   },
-  "css": { "parser": { "cssModules": true } },
+  "css": { "parser": { "cssModules": true, "tailwindDirectives": true } },
   "linter": {
     "enabled": true,
     "rules": {
       "preset": "recommended",
       "complexity": { "noImportantStyles": "off" },
       "style": { "noNonNullAssertion": "error" },
-      "correctness": { "noUnusedImports": "error", "noUnusedVariables": "error" }
+      "correctness": { "noUnusedImports": "error", "noUnusedVariables": "error" },
+      "nursery": {
+        "useSortedClasses": {
+          "level": "error",
+          "fix": "safe",
+          "options": { "functions": ["cx", "clsx"] }
+        }
+      }
     }
   },
+  "overrides": [
+    {
+      "includes": ["src/components/ui/**", "src/styles/untitled-theme.css"],
+      "linter": {
+        "rules": {
+          "nursery": { "useSortedClasses": "off" },
+          "a11y": "off",
+          "suspicious": { "noArrayIndexKey": "off", "noExplicitAny": "off" },
+          "style": { "noNonNullAssertion": "off" },
+          "complexity": { "noUselessFragments": "off" },
+          "correctness": { "useExhaustiveDependencies": "off" }
+        }
+      }
+    }
+  ],
   "assist": { "actions": { "source": { "organizeImports": "on" } } }
 }
