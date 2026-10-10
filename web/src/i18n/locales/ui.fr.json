@@ -1,4 +1,8 @@
 {
+  "address": {
+    "suggestions": "Adresses suggérées",
+    "source": "Adresses : IGN · Géoplateforme"
+  },
   "shell": {
     "closeMenu": "Fermer le menu"
   },

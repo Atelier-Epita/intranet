@@ -89,6 +89,17 @@ Expect low to medium traffic; preloading pages or images is acceptable, but neve
   all-day events); changing the start updates an automatic end and repairs an end before the start,
   while retaining a valid custom end. Calendar-slot prefill and time zones are respected.
 - Borrowing starts at creation/checkout; its initial due date is tomorrow at the same local time.
+- Address fields suggest French postal addresses directly from the anonymous IGN Géoplateforme completion
+  API (`type=StreetAddress`, five suggestions). Organization/host and site fields use the full address;
+  customer/supplier selection fills street (including house number), postal code, city and FR, preserving
+  the address complement. Manual and multiline entry remain available; non-French parties keep manual entry.
+- Lookups start after three characters and 400 ms of inactivity in an edited, focused field. Requests
+  share a serial queue (at most one per second) and a bounded five-minute in-memory cache. No SSR calls.
+  Readable `Retry-After` and quota/reset headers govern cooldowns; 429 without exposed headers waits at
+  least five seconds. Errors/timeouts retry silently with exponential backoff up to one minute, only while
+  the latest query remains active. Blur, hidden pages, edits and unmount cancel work. The provider currently
+  does not expose quota headers through CORS, so conservative fallback timing is necessary.
+  `VITE_ADDRESS_COMPLETION_URL` overrides the public endpoint at build time.
 
 ## Notifications
 

@@ -381,7 +381,11 @@ services:
 
   web:
     profiles: [apps]
-    build: {context: web, args: {VITE_API_URL: "http://${PUBLIC_HOST:-localhost}:8080"}}
+    build:
+      context: web
+      args:
+        VITE_API_URL: "http://${PUBLIC_HOST:-localhost}:8080"
+        VITE_ADDRESS_COMPLETION_URL: "${VITE_ADDRESS_COMPLETION_URL:-https://data.geopf.fr/geocodage/completion/}"
     ports: ["3000:3000"]
     environment:
       API_INTERNAL_URL: http://gateway:8080

@@ -5,6 +5,7 @@ import { createParty, getParty, updateParty } from '../../api/finance';
 import { PARTY_KINDS, type Party, type PartyRole } from '../../api/financeTypes';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
+import { AddressField } from '../../components/form/AddressField';
 import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextAreaField, TextInput } from '../../components/form/fields';
@@ -123,7 +124,22 @@ function PartyForm({
         <legend className="mb-3 font-semibold text-md text-primary">
           {t('finance.parties.address')}
         </legend>
-        {text('line1')}
+        <AddressField
+          label={t('finance.parties.fields.line1')}
+          value={v.line1}
+          onChange={(value) => set('line1', value)}
+          error={all.line1}
+          suggestionsEnabled={!v.country.trim() || v.country.trim().toUpperCase() === 'FR'}
+          onSelect={(address) =>
+            setV((current) => ({
+              ...current,
+              line1: address.line1,
+              postal_code: address.postalCode,
+              city: address.city,
+              country: 'FR',
+            }))
+          }
+        />
         {text('line2')}
         {text('postal_code', { autoComplete: 'postal-code' })}
         {text('city')}
