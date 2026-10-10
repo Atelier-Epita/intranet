@@ -30,6 +30,7 @@ const KNOWN = new Set([
   'item_deleted',
   'item_not_deleted',
   'item_not_found',
+  'label_too_small',
   'items_unavailable',
   'insufficient_stock',
   'not_consumable',

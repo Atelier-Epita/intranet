@@ -102,6 +102,9 @@ External devices only talk to the HTTP API (with API keys). Kafka is internal on
 - Locations: customisable tree. Default node types: site → room → furniture → shelf → bin.
   Items may be attached to any node (not necessarily a bin).
 - QR labels (label maker integration).
+  - Mini (20×20 mm), small (40×20 mm), medium (62×29 mm) and large (90×50 mm) SVG sticker templates.
+  - Every format keeps a QR and the complete short code. Names wrap; larger formats add the makerspace
+    logo and item details. The chosen template applies to preview, download and queued printing.
 - Consumables quantities with units (meters, grams, sheets, ...). Stock increases are computed from
   supplier invoices / purchase receipts.
 - Low-stock alerts available, **disabled by default**.

@@ -81,10 +81,15 @@ encrypted, in the `atelier-identity` bucket).
   (reported by any member with photos; status `open`, `in_progress`, `resolved`); history per item. Issue photos
   are files owned by the issue ARN (report first, upload with purpose `issue`, then `PATCH` the issue `photos`);
   files delegates their authorization to inventory (see Files service).
-- Labels: short code per item (`A-<base32>`), QR content `https://<public host>/q/<short code>`,
-  label rendering endpoint (SVG) with QR + human readable text; `GET /v1/inventory/resolve/:code`
-  → item (used by QR scans). Print jobs go to the devices service later (mock now: event
-  `inventory.label.print_requested`).
+- Labels: short code per item (`A-<base32>`), QR content `https://<public host>/q/<short code>`.
+  `GET /v1/inventory/label-templates` is cursor paginated. Formats: mini 20×20 mm (QR + complete code),
+  small 40×20 mm (+ name and logo), medium 62×29 mm (+ site and location, default), large 90×50 mm
+  (+ category, brand/model and serial when available). SVG dimensions are physical millimetres; text is
+  fitted to its column and the code is never shortened. Every QR includes a four-module quiet zone;
+  modules smaller than 0.3 mm return `422 label_too_small`. Preview: `GET /items/:id/label.svg?template=`;
+  print: `POST /items/:id/print-label` with `{template, copies}`. The template travels in
+  `inventory.label.print_requested` through devices to the printer. `GET /v1/inventory/resolve/:code`
+  returns the item scanned from a label.
 - Custody: item status changes on borrowing events (`borrowing.sheet.checked_out`,
   `borrowing.sheet.items_returned`) consumed from Kafka; inventory is the owner of item status.
 - Bulk: CSV import/export (items, consumables, locations), bulk edit/move/delete.

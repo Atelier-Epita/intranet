@@ -5,11 +5,8 @@ description: Items, consumables, locations, stock, maintenance, issues, labels a
 
 # inventory
 
-:::note Not implemented yet
-- No web screens: `/app/inventory` is still a placeholder page in `web/`.
-- Label printing only publishes `inventory.label.print_requested`; no service consumes it yet (the devices
-  service does not exist).
-:::
+The web inventory includes item slide-outs, stock, locations and printable sticker templates.
+Print requests are consumed by the [devices](./devices.md) service (mock printer driver).
 
 Runs in the `apps` compose profile on port `8085`; the [gateway](./gateway.md) routes `/v1/inventory` to it.
 OpenAPI: [API reference](/dev/api/inventory) (`services/inventory/openapi.yaml`).
@@ -19,8 +16,8 @@ each site, consumable stock, maintenance plans, issues and QR labels. Inventory 
 borrowing never writes it, it publishes checkout/return events that inventory applies.
 
 **Limits**: no borrowing logic (sheets, borrowers), no file storage (photos are [files](./files.md) IDs), no
-purchases (stock increases come from movements with a free `reference`), no label printer driver (print jobs are
-only published as events until the devices service exists). Training requirements are indicative only.
+purchases (stock increases come from movements with a free `reference`), no label printer driver (print jobs
+are routed through devices). Training requirements are indicative only.
 
 ## Model
 
@@ -88,7 +85,8 @@ each item separately and answer `200` with one `{id, ok, error}` result per item
 | POST | `/items/:id/restore` | `inventory.item.delete` |
 | GET | `/items/:id/history` | `inventory.item.read` |
 | GET, POST | `/items/:id/movements` | `inventory.item.read` / `inventory.stock.adjust` |
-| GET | `/items/:id/label.svg` | `inventory.item.read` |
+| GET | `/label-templates` | `inventory.item.read` scope; cursor-paginated physical formats |
+| GET | `/items/:id/label.svg?template=` | `inventory.item.read`; mini, small, medium (default), large |
 | POST | `/items/:id/print-label` | `inventory.label.print` (202, publishes the print request) |
 | POST | `/items/bulk` | per item: `inventory.item.update` (`update`, `move`, `status`; + `inventory.item.create` on the target site for a cross-site move) or `inventory.item.delete` (`delete`, `restore`; `force`: admin mode) |
 | POST | `/items/import`, `/consumables/import` | `inventory.item.create` on every row ([CSV formats](../csv-formats.md#inventory)) |
@@ -124,7 +122,7 @@ each item separately and answer `200` with one `{id, ok, error}` result per item
 | Kafka out | `inventory.location.v1` | `created`, `updated`, `moved`, `deleted` (subject and key = location ID, see below) |
 | Kafka out | `inventory.maintenance.v1` | `plan_created`, `plan_updated`, `plan_deleted`, `task_due`, `task_completed` |
 | Kafka out | `inventory.issue.v1` | `reported`, `updated`, `status_changed` |
-| Kafka out | `inventory.label.v1` | `print_requested` (item, short code, QR URL, copies, printer) |
+| Kafka out | `inventory.label.v1` | `print_requested` (item, short code, QR URL, template, copies, printer) |
 | Kafka out | `audit.records.v1` | `inventory.item.create/update/status_change/move/delete/restore/custody/purge`, `inventory.stock.in/out/adjust`, `inventory.label.print`, `inventory.location.create/update/delete/move/type_create/type_update/type_delete`, `inventory.settings.update`, `inventory.maintenance.plan_create/plan_update/plan_delete/task_due/task_complete`, `inventory.issue.report/update/status_change`, exports `inventory.item.export`, `inventory.location.export` |
 | Kafka in | `finance.purchase.v1` (`INVENTORY_PURCHASE_TOPIC`), group `inventory-purchases` | `finance.purchase.received`: one stock `in` movement per received line with an item (reference `purchase:<purchase>:<line>:<receipt_seq>`, legacy events without `receipt_seq` keep `purchase:<purchase>:<line>`; idempotent on redelivery; quantity in item units, `quantity_milli` preferred), weighted average `unit_cost` (euros, from `unit_cost_cents`); unknown, deleted or non-consumable items are skipped |
 | Kafka in | `borrowing.sheet.v1` (`INVENTORY_CUSTODY_TOPIC`), group `inventory-custody` | `checked_out` → `borrowed` (+1 use), `items_returned` → `available`; idempotent per sheet, unknown or deleted items and malformed events (or more than 500 items) are skipped |

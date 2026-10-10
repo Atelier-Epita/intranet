@@ -158,6 +158,27 @@
     "open": "Déplacer"
   },
   "label": {
+    "template": "Format de l'étiquette",
+    "download": "Télécharger le SVG",
+    "scaleHint": "Aperçu agrandi. Imprimez à 100 % sur le format choisi pour conserver la taille et la lisibilité du QR code.",
+    "templates": {
+      "mini": {
+        "name": "Mini",
+        "description": "20 × 20 mm · QR code et code complet, pour les très petits outils ou une étiquette attachée."
+      },
+      "small": {
+        "name": "Petit outil",
+        "description": "40 × 20 mm · QR code, code complet, nom et logo de L'Atelier."
+      },
+      "medium": {
+        "name": "Outil moyen",
+        "description": "62 × 29 mm · QR code, logo, code, nom, site et emplacement."
+      },
+      "large": {
+        "name": "Grand outil / machine",
+        "description": "90 × 50 mm · QR code, logo, code, nom, site, emplacement, catégorie, marque, modèle et numéro de série si renseignés."
+      }
+    },
     "alt": "Étiquette {{code}} de {{name}} avec QR code",
     "copies": "Nombre d'exemplaires",
     "print": "Imprimer l'étiquette",

@@ -80,7 +80,7 @@ func TestInventory(t *testing.T) {
 	if found, _ := inv.HasMovement(user, "i1", "r9"); found {
 		t.Fatal("has r9")
 	}
-	if svg, err := inv.LabelSVG(user, "i1"); err != nil || len(svg) == 0 {
+	if svg, err := inv.LabelSVG(user, "i1", "large"); err != nil || len(svg) == 0 {
 		t.Fatalf("label: %v", err)
 	}
 	cs := *calls
@@ -88,7 +88,7 @@ func TestInventory(t *testing.T) {
 	_ = json.Unmarshal([]byte(cs[1].body), &m)
 	if cs[0].token != "svc-devices-service" || cs[1].token != "user-token" || cs[2].token != "svc-devices-service" ||
 		cs[1].path != "/v1/inventory/items/i1/movements" || m.Reference != "r1" || cs[3].path != "/v1/inventory/items/i1/movements?limit=200" ||
-		cs[5].path != "/v1/inventory/items/i1/label.svg" {
+		cs[5].path != "/v1/inventory/items/i1/label.svg?template=large" {
 		t.Fatalf("calls %+v", cs)
 	}
 }
@@ -122,7 +122,7 @@ func TestStatusErrors(t *testing.T) {
 		t.Fatalf("unreachable: %v", err)
 	}
 	inv.Signer = signer{err: errors.New("no key")}
-	for _, err := range []error{inv.Move(ctx, "x", Movement{}, true), func() error { _, err := inv.LabelSVG(ctx, "x"); return err }(),
+	for _, err := range []error{inv.Move(ctx, "x", Movement{}, true), func() error { _, err := inv.LabelSVG(ctx, "x", ""); return err }(),
 		func() error { _, err := inv.HasMovement(ctx, "x", "r"); return err }()} {
 		if problem.From(err).Status != 500 {
 			t.Errorf("signer failure: %v", err)

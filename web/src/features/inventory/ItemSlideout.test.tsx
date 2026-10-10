@@ -33,6 +33,7 @@ const full = item({
 function base(extra: Record<string, unknown> = {}) {
   return {
     'GET /v1/authz/settings/sites': page(sites),
+    [`GET ${B}/label-templates`]: page([{ id: 'medium', width_mm: 62, height_mm: 29, logo: true }]),
     [`GET ${B}/items/i1`]: full,
     [`GET ${B}/locations/l2`]: {
       ...location({ id: 'l2', name: 'Armoire 1' }),

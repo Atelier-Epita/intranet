@@ -55,6 +55,26 @@ tags:
       gateway (which only proxies `/v1/...` prefixes) and are not part of the public API.
     x-internal: true
 paths:
+  /v1/inventory/label-templates:
+    get:
+      tags: [items]
+      operationId: listLabelTemplates
+      summary: Sticker formats in ascending physical size
+      x-permission: inventory.item.read (scope)
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: Available formats (medium is the default)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/LabelTemplate'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
   /internal/v1/attachments/authorize:
     post:
       tags: [internal]
@@ -283,8 +303,11 @@ paths:
     get:
       tags: [items]
       operationId: itemLabel
-      summary: Printable label (QR of https://<public host>/q/<short code>, code, name, site)
+      summary: Printable sticker with QR, complete code and size-dependent item details
+      description: Monochrome SVG with physical millimetre dimensions and a four-module QR quiet zone. A QR module smaller than 0.3 mm returns 422 label_too_small; choose a larger format.
       x-permission: inventory.item.read
+      parameters:
+        - {name: template, in: query, schema: {$ref: '#/components/schemas/LabelTemplateID'}}
       responses:
         '200': {description: SVG label, content: {image/svg+xml: {schema: {type: string}}}}
         default: {$ref: '#/components/responses/Problem'}
@@ -302,6 +325,7 @@ paths:
               type: object
               properties:
                 copies: {type: integer, minimum: 1, maximum: 50, default: 1}
+                template: {$ref: '#/components/schemas/LabelTemplateID'}
                 printer_id: {type: string, maxLength: 64}
       responses:
         '202':
@@ -316,6 +340,7 @@ paths:
                   short_code: {type: string}
                   qr_url: {type: string}
                   copies: {type: integer}
+                  template: {$ref: '#/components/schemas/LabelTemplateID'}
                   printer_id: {type: string}
         default: {$ref: '#/components/responses/Problem'}
   /v1/inventory/resolve/{code}:
@@ -849,6 +874,18 @@ components:
       description: Every line error; nothing was written
       content: {application/json: {schema: {$ref: '#/components/schemas/ImportReport'}}}
   schemas:
+    LabelTemplateID:
+      type: string
+      enum: [mini, small, medium, large]
+      default: medium
+    LabelTemplate:
+      type: object
+      required: [id, width_mm, height_mm, logo]
+      properties:
+        id: {$ref: '#/components/schemas/LabelTemplateID'}
+        width_mm: {type: integer, description: Physical width in millimetres}
+        height_mm: {type: integer, description: Physical height in millimetres}
+        logo: {type: boolean, description: Whether the format includes the makerspace logo}
     AttachmentAuthorization:
       type: object
       required: [owner, action]

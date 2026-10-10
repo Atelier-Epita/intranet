@@ -14,6 +14,7 @@ import (
 )
 
 func (h *Handler) registerItems(g *gin.RouterGroup) {
+	g.GET("/label-templates", h.labelTemplates)
 	g.GET("/items", h.listItems)
 	g.POST("/items", h.createItem)
 	g.POST("/items/bulk", h.bulk)

@@ -158,6 +158,27 @@
     "open": "Move"
   },
   "label": {
+    "template": "Label format",
+    "download": "Download SVG",
+    "scaleHint": "Enlarged preview. Print at 100% on the selected label size to preserve dimensions and QR readability.",
+    "templates": {
+      "mini": {
+        "name": "Mini",
+        "description": "20 × 20 mm · QR and complete code for very small tools or an attached tag."
+      },
+      "small": {
+        "name": "Small tool",
+        "description": "40 × 20 mm · QR, complete code, name and L'Atelier logo."
+      },
+      "medium": {
+        "name": "Medium tool",
+        "description": "62 × 29 mm · QR, logo, code, name, site and storage location."
+      },
+      "large": {
+        "name": "Large tool / machine",
+        "description": "90 × 50 mm · QR, logo, code, name, site, location, category, brand, model and serial number when available."
+      }
+    },
     "alt": "Label {{code}} of {{name}} with QR code",
     "copies": "Number of copies",
     "print": "Print the label",

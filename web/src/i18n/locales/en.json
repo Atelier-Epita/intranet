@@ -158,6 +158,7 @@
     "url": "Invalid HTTPS URL (Discord: https://discord.com/api/webhooks/…)."
   },
   "problem": {
+    "label_too_small": "The QR address is too long for this format. Choose a larger label.",
     "generic": "The operation failed. Please try again later.",
     "step_up_required": "This action involves sensitive data: confirm your identity with a passkey.",
     "stepUpAction": "Confirm with a passkey",

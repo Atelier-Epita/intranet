@@ -267,7 +267,17 @@ export interface InventoryImportReport {
 export type CsvDataset = 'items' | 'consumables' | 'locations';
 
 export interface PrintJob {
+  template?: LabelTemplateID;
   item_id: string;
   short_code: string;
   copies: number;
+}
+
+export type LabelTemplateID = 'mini' | 'small' | 'medium' | 'large';
+
+export interface LabelTemplate {
+  id: LabelTemplateID;
+  width_mm: number;
+  height_mm: number;
+  logo: boolean;
 }

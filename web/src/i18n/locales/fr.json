@@ -159,6 +159,7 @@
     "url": "Adresse HTTPS invalide (Discord : https://discord.com/api/webhooks/…)."
   },
   "problem": {
+    "label_too_small": "L'adresse du QR code est trop longue pour ce format. Choisissez une étiquette plus grande.",
     "generic": "L'opération a échoué. Merci de réessayer plus tard.",
     "step_up_required": "Cette action porte sur des données sensibles : validez votre identité avec une clé d'accès.",
     "stepUpAction": "Valider avec une clé d'accès",
