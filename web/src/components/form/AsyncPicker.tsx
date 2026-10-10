@@ -35,7 +35,7 @@ export interface AsyncPickerProps<T> {
 
 /**
  * Search-as-you-type picker (Untitled combobox on React Aria) for large server collections:
- * members, projects, items… 300 ms debounce, minimum characters, aborted stale requests.
+ * members, projects, items… Initial suggestions on focus, then debounced search and cancellation.
  */
 export function AsyncPicker<T>({
   label,
@@ -66,8 +66,8 @@ export function AsyncPicker<T>({
     setShownLabel(selectedLabel);
     setText(selectedLabel ?? '');
   }
-  const query = useDebouncedValue(text.trim(), 300);
-  const enabled = query.length >= minChars && query !== selectedLabel;
+  const query = useDebouncedValue(text === selectedLabel ? '' : text.trim(), 300);
+  const enabled = !isDisabled && (query === '' || query.length >= minChars);
   const results = useQuery({
     queryKey: [...queryKey, query],
     queryFn: ({ signal }) => search(query, signal),
@@ -104,7 +104,7 @@ export function AsyncPicker<T>({
         setText(item ? getLabel(item) : text);
         onChange(String(key), item);
       }}
-      menuTrigger="input"
+      menuTrigger="focus"
       allowsEmptyCollection
       isRequired={isRequired}
       isDisabled={isDisabled}

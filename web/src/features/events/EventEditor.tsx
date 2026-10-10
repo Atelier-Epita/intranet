@@ -9,6 +9,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { toast } from '../../components/toast';
 import { serverFieldErrors } from '../../lib/forms';
 import { EventFormFields } from './EventFormFields';
+import { suggestedEnd } from './eventDefaults';
 import {
   EMPTY_EVENT,
   type EventValues,
@@ -45,9 +46,13 @@ export function EventEditor({ eventId, initial, onClose, onSaved }: EventEditorP
   const editing = eventId !== undefined;
   const query = useEvent(eventId ?? '', editing);
   const event = editing ? query.data : undefined;
-  const [form, setForm] = useState<FormState | null>(() =>
-    editing ? null : { values: { ...EMPTY_EVENT, ...initial } },
-  );
+  const [form, setForm] = useState<FormState | null>(() => {
+    if (editing) return null;
+    const values = { ...EMPTY_EVENT, ...initial };
+    if (values.start && !values.end)
+      values.end = suggestedEnd(values.start, values.all_day, values.timezone);
+    return { values };
+  });
   const [conflict, setConflict] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   if (event && !event.busy && (!form || (conflict && form.version !== event.version))) {
@@ -81,6 +86,7 @@ export function EventEditor({ eventId, initial, onClose, onSaved }: EventEditorP
     body = (
       <>
         <EventFormFields
+          isNew={!editing}
           values={form.values}
           onChange={(values) => setForm({ ...form, values })}
           errors={fieldErrors}

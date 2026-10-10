@@ -32,8 +32,8 @@ export interface ProjectPickerProps {
 }
 
 /**
- * Project search-as-you-type picker (AsyncPicker): type at least two characters to search
- * projects by name or tag. The selected project's name is shown, falling back to its ID when it
+ * Project picker (AsyncPicker): browse initial suggestions or type to search by name or tag.
+ * The selected project's name is shown, falling back to its ID when it
  * cannot be read; a clear button removes the selection.
  */
 export function ProjectPicker({

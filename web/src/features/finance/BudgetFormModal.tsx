@@ -88,6 +88,7 @@ export function BudgetFormModal({ budget, onClose }: { budget?: Budget; onClose:
       <div className="grid gap-4 sm:grid-cols-2">
         {!budget && (
           <SiteField
+            defaultToMember
             value={v.site_id}
             onChange={(s) => set({ site_id: s })}
             isRequired

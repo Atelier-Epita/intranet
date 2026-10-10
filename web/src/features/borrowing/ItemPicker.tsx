@@ -6,7 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { listItems, resolveCode } from '../../api/inventory';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { NarrowSearch } from '../../components/NarrowSearch';
+import { Pagination } from '../../components/Pagination';
 import { QrScanner } from '../../components/QrScanner';
+import { useCursorPagination } from '../../lib/useCursorPagination';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { type PickedItem, pickedOf } from './queries';
 
@@ -29,10 +31,16 @@ export function ItemPicker({ items, onChange, site, onPhoto, disabled }: ItemPic
   const [notice, setNotice] = useState<string>();
   const [scanError, setScanError] = useState<unknown>(null);
   const q = useDebouncedValue(search.trim(), 300);
+  const pager = useCursorPagination(JSON.stringify([site, q]));
+  const browse = q === '' || q.length >= 2;
   const results = useQuery({
-    queryKey: ['inventory', 'list', 'picker', q, site],
-    queryFn: ({ signal }) => listItems({ q, site, status: 'available', limit: 10 }, signal),
-    enabled: q.length >= 2,
+    queryKey: ['inventory', 'list', 'picker', q, site, pager.cursor],
+    queryFn: ({ signal }) =>
+      listItems(
+        { q, site, status: 'available', sort: 'recent_usage', limit: 10, cursor: pager.cursor },
+        signal,
+      ),
+    enabled: browse && !disabled,
   });
   const ids = new Set(items.map((i) => i.id));
 
@@ -65,7 +73,7 @@ export function ItemPicker({ items, onChange, site, onPhoto, disabled }: ItemPic
     }
   }
 
-  const found = q.length >= 2 ? (results.data?.items ?? []) : [];
+  const found = browse ? (results.data?.items ?? []) : [];
   return (
     <div className="flex min-w-0 flex-col gap-4" data-ui>
       <QrScanner onCode={onCode} onPhoto={onPhoto} disabled={disabled} />
@@ -80,8 +88,20 @@ export function ItemPicker({ items, onChange, site, onPhoto, disabled }: ItemPic
         onChange={setSearch}
         label={t('borrowing.items.search')}
         placeholder={t('borrowing.items.searchPlaceholder')}
-        count={q.length >= 2 ? found.length : undefined}
+        count={results.isSuccess && browse ? found.length : undefined}
       />
+      {q === '' && <p className="text-sm text-tertiary">{t('borrowing.items.recent')}</p>}
+      {browse && results.isFetching && (
+        <p role="status" className="text-sm text-tertiary">
+          {t('common.loading')}
+        </p>
+      )}
+      {browse && results.isError && (
+        <ProblemAlert error={results.error} onRetry={() => results.refetch()} />
+      )}
+      {browse && results.isSuccess && found.length === 0 && (
+        <p className="text-sm text-tertiary">{t('ui.picker.noResults')}</p>
+      )}
       {found.length > 0 && (
         <ul
           className="divide-y divide-secondary overflow-hidden rounded-xl ring-1 ring-secondary"
@@ -106,6 +126,7 @@ export function ItemPicker({ items, onChange, site, onPhoto, disabled }: ItemPic
           ))}
         </ul>
       )}
+      {browse && <Pagination {...pager.props(results.data?.next_cursor)} />}
       <section aria-labelledby="picked-items" className="flex flex-col gap-2">
         <h3 id="picked-items" className="font-semibold text-primary text-sm">
           {t('borrowing.items.selected', { count: items.length })}

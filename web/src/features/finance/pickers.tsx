@@ -162,7 +162,8 @@ export function StockItemPicker({
       onChange={(id, item) => onChange(id, item?.name, item?.unit)}
       resolved={linked.data?.name}
       search={async (q, signal) =>
-        (await listItems({ q, site, kind: 'consumable', limit: 8 }, signal)).items
+        (await listItems({ q, site, kind: 'consumable', sort: 'recent_usage', limit: 8 }, signal))
+          .items
       }
       queryKey={['inventory', 'list', 'finance-picker', site]}
       getLabel={(i) => i.name}

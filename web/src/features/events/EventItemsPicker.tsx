@@ -38,7 +38,7 @@ export function EventItemsPicker({ value, onChange, site }: EventItemsPickerProp
           isDisabled={full}
           onChange={(id) => onChange([...new Set([...value, id])])}
           search={async (q, signal) =>
-            (await listItems({ q, site, limit: 10 }, signal)).items.filter(
+            (await listItems({ q, site, sort: 'recent_usage', limit: 10 }, signal)).items.filter(
               (item) => !value.includes(item.id),
             )
           }

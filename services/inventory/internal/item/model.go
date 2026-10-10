@@ -80,6 +80,7 @@ type Item struct {
 	LowStock     bool       `bson:"low_stock,omitempty" json:"low_stock,omitempty"`
 	Custody      *Custody   `bson:"custody,omitempty" json:"custody,omitempty"`
 	UseCount     int64      `bson:"use_count" json:"use_count"`
+	LastUsedAt   *time.Time `bson:"last_used_at,omitempty" json:"last_used_at,omitempty"`
 	SearchTerms  []string   `bson:"search_terms" json:"-"`
 	CreatedAt    time.Time  `bson:"created_at" json:"created_at"`
 	UpdatedAt    time.Time  `bson:"updated_at" json:"updated_at"`

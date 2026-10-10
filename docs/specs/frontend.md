@@ -33,6 +33,8 @@
 - Loading is asynchronous, the page must not wait for every resource before displaying
 - Text equivalent for every image (WCAG 2.2 AA target)
 - Use pagination
+- Selection pickers offer an initial page on focus without requiring text. Inventory suggestions
+  use recent borrowing/consumption activity, retain site and permission filters, and remain searchable.
 - Hide every button / action the user has no permission to use
 - Supported browsers: Chrome, Edge, Firefox, Brave (desktop and mobile)
 - Camera integration for borrowing photos and QR scanning (`getUserMedia` / file input with `capture`)
@@ -81,6 +83,12 @@ Expect low to medium traffic; preloading pages or images is acceptable, but neve
   hide sensitive fields behind a spoiler box.
 - Automatically interpret input files and convert them when needed (e.g. images).
 - CSV import forms show an info bubble describing the expected format.
+- Creation forms default their site to the first configured site attached to the current member
+  (or the sole site when no profile site is available). Existing values and manual choices take precedence.
+- New events are public by default. Choosing a start suggests an end one hour later (same day for
+  all-day events); changing the start updates an automatic end and repairs an end before the start,
+  while retaining a valid custom end. Calendar-slot prefill and time zones are respected.
+- Borrowing starts at creation/checkout; its initial due date is tomorrow at the same local time.
 
 ## Notifications
 

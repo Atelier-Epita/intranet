@@ -69,6 +69,10 @@ encrypted, in the `atelier-identity` bucket).
   (alerts disabled by default: setting per site), unit_cost.
 - Volume: 100k+ items, 150k+ consumables → every list filter backed by an index; narrowed search with a
   normalised token index; cursor pagination only.
+- Item pickers request `sort=recent_usage`: descending `last_used_at`, then descending ID. Usage is
+  recorded with checkout, return and stock-out writes; duplicate custody events do not move the timestamp.
+  Items without recorded usage follow by descending ID. Composite cursors include the timestamp and ID,
+  remain permission/site filtered, and are not interchangeable with the default ascending-ID cursors.
 - Locations: customisable tree per site (node types configurable; default `site`, `room`, `furniture`,
   `shelf`, `bin`), materialised path for subtree queries; items attach to any node.
 - Stock movements (consumables): `in` | `out` | `adjust`, quantity, reason, project_id, reference

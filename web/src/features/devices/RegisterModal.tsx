@@ -14,7 +14,7 @@ import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextInput } from '../../components/form/fields';
 import { AppModal } from '../../components/overlay/AppModal';
 import { toast } from '../../components/toast';
-import { useSites } from '../members/queries';
+import { SiteField } from '../common/SiteField';
 import { AgentSetup } from './AgentSetup';
 import { LocationField } from './pickers';
 import { deviceKeys } from './queries';
@@ -61,7 +61,6 @@ export interface RegisterModalProps {
 export function RegisterModal({ onClose, onOpenDevice }: RegisterModalProps) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const sites = useSites();
   const [v, setV] = useState<RegisterValues>({
     kind: 'label_printer',
     name: '',
@@ -115,12 +114,12 @@ export function RegisterModal({ onClose, onOpenDevice }: RegisterModalProps) {
         onChange={(name) => set({ name })}
         error={fieldErrors.name}
       />
-      <SelectField
+      <SiteField
+        defaultToMember
         label={t('devices.fields.site')}
         isRequired
         value={v.site_id}
         onChange={(site_id) => set({ site_id, location_id: '' })}
-        options={(sites.data ?? []).map((s) => ({ id: s.id, label: s.name }))}
         error={fieldErrors.site_id}
       />
       {v.site_id && (

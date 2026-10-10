@@ -17,20 +17,21 @@ export function CreateItemsStep({ draft, setDraft, sites }: StepProps & { sites:
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-4">
-      <ItemPicker
-        items={draft.items}
-        site={sites[0]}
-        onChange={(items) => setDraft((d) => ({ ...d, items }))}
-      />
-      <p className="text-sm text-tertiary">{t('borrowing.create.photoLater')}</p>
       {draft.items.length === 0 && (
         <SiteField
+          defaultToMember
           label={t('borrowing.create.site')}
           className="sm:max-w-xs"
           value={draft.site ?? ''}
           onChange={(site) => setDraft((d) => ({ ...d, site: site || undefined }))}
         />
       )}
+      <ItemPicker
+        items={draft.items}
+        site={sites[0] || draft.site}
+        onChange={(items) => setDraft((d) => ({ ...d, items }))}
+      />
+      <p className="text-sm text-tertiary">{t('borrowing.create.photoLater')}</p>
       {draft.items.length === 0 && (
         <p className="text-sm text-tertiary">{t('borrowing.create.noItemsHint')}</p>
       )}

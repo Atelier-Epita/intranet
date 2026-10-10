@@ -57,7 +57,9 @@ describe('ProjectPicker', () => {
     await userEvent.type(input, 'rob');
     expect(await screen.findByRole('option', { name: /Robe/ })).toBeInTheDocument();
     expect(api.find('GET /v1/projects')[0]?.query.get('site')).toBe('paris');
-    expect(api.find('GET /v1/projects')[0]?.query.get('q')).toBe('rob');
+    await waitFor(() =>
+      expect(api.find('GET /v1/projects').some((call) => call.query.get('q') === 'rob')).toBe(true),
+    );
     expect(input).toHaveAttribute('aria-expanded', 'true');
     await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     expect(onPick).toHaveBeenLastCalledWith('B');

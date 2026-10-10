@@ -37,7 +37,7 @@ export function EventModals({ canCreate }: { canCreate: boolean }) {
       )}
       {canCreate && create.isOpen && (
         <EventEditor
-          initial={{ start, end: create.get('end') ?? start, all_day: start.length === 10 }}
+          initial={{ start, end: create.get('end') ?? '', all_day: start.length === 10 }}
           onClose={create.close}
           onSaved={(saved) => showDetails(saved.id)}
         />

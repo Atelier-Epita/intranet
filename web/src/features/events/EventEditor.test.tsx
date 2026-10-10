@@ -35,6 +35,34 @@ function setTime(label: RegExp, value: string) {
 }
 
 describe('EventEditor (creation)', () => {
+  it('prefills the member site, a one-hour end and public visibility', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({
+      ...base,
+      'GET /v1/members/me': { site_ids: ['lyon'] },
+      'POST /v1/events': calEvent({ id: 'E10', visibility: 'public' }),
+    });
+    renderWithRouter(<EventModals canCreate />, {
+      url: '/app/events?modal=event-new&start=2026-10-31T23%3A30',
+      permissions: all,
+    });
+    await screen.findByRole('dialog', { name: 'Nouvel événement' });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Site/ })).toHaveTextContent('Lyon'),
+    );
+    expect(screen.getByRole('radio', { name: /^Public/ })).toBeChecked();
+    expect(screen.getByLabelText(/^Fin : heure/)).toHaveValue('00:30');
+    await user.type(screen.getByRole('textbox', { name: 'Titre' }), 'Atelier de nuit');
+    await user.click(screen.getByRole('button', { name: "Créer l'événement" }));
+    await waitFor(() => expect(api.find('POST /v1/events')).toHaveLength(1));
+    expect(api.find('POST /v1/events')[0]?.body).toMatchObject({
+      site_id: 'lyon',
+      visibility: 'public',
+      starts_at: '2026-10-31T23:30:00+01:00',
+      ends_at: '2026-11-01T00:30:00+01:00',
+    });
+  });
+
   it('validates then creates a private event with invitees, items and recurrence', async () => {
     const user = userEvent.setup();
     const api = mockApi({ ...base, 'POST /v1/events': calEvent({ id: 'E9' }) });
@@ -65,6 +93,7 @@ describe('EventEditor (creation)', () => {
     await chooseOption(user, 'Répétition', 'Toutes les semaines');
     await user.click(screen.getByRole('checkbox', { name: 'jeudi' }));
 
+    await user.click(screen.getByRole('radio', { name: /^Privé/ }));
     await user.type(screen.getByRole('combobox', { name: 'Rechercher un membre' }), 'gra');
     await user.click(await screen.findByRole('option', { name: 'Grace Hopper' }));
     expect(await screen.findByText('Grace Hopper')).toBeInTheDocument();
@@ -111,8 +140,7 @@ describe('EventEditor (creation)', () => {
     });
     await screen.findByRole('dialog', { name: 'New event' });
     expect(screen.queryByRole('combobox', { name: 'Search an item' })).not.toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Search a member' })).toBeInTheDocument();
-    expect(await screen.findByRole('checkbox', { name: 'Bureau' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /^Public/ })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'All day' })).toBeChecked();
     await user.click(screen.getByRole('radio', { name: /^Public/ }));
     expect(screen.queryByRole('combobox', { name: 'Search a member' })).not.toBeInTheDocument();

@@ -28,6 +28,7 @@ describe('ExternalPersonForm', () => {
   it('reads the ID card, lets the user fix the fields and registers the person', async () => {
     const api = mockApi({
       'GET /v1/authz/settings/sites': page(sites),
+      'GET /v1/members/me': { site_ids: ['paris'] },
       [`POST ${B}/identity/extract`]: {
         document_type: 'fr_id_card',
         first_name: 'JEAN',
@@ -82,6 +83,7 @@ describe('ExternalPersonForm', () => {
   it('requires the photo, keeps manual entry for other documents and survives OCR outages', async () => {
     const api = mockApi({
       'GET /v1/authz/settings/sites': page(sites),
+      'GET /v1/members/me': { site_ids: ['paris'] },
       [`POST ${B}/identity/extract`]: problem(503, 'vision_unavailable'),
       [`POST ${B}/persons`]: problem(422, 'identity_photo_required'),
     });

@@ -122,6 +122,8 @@ func TestListIndexes(t *testing.T) {
 	}
 	all := authzclient.Scope{All: true}
 	filters := []item.Filter{
+		{Sort: item.RecentUsage, Scope: all},
+		{Sort: item.RecentUsage, Site: "paris", Status: item.StatusAvailable, Scope: all},
 		{Scope: all}, {Site: "paris", Scope: all}, {Query: "per", Scope: all}, {Location: room.ID, Scope: all},
 		{Kinds: []string{item.KindConsumable}, Scope: all}, {Status: item.StatusLost, Scope: all},
 		{Category: "x", Scope: all}, {Tag: "bois", Scope: all}, {Project: "p1", Scope: all},
@@ -134,8 +136,12 @@ func TestListIndexes(t *testing.T) {
 			t.Fatal(err)
 		}
 		var res bson.Raw
+		sort := bson.D{{Key: "_id", Value: 1}}
+		if f.Sort == item.RecentUsage {
+			sort = bson.D{{Key: "last_used_at", Value: -1}, {Key: "_id", Value: -1}}
+		}
 		cmd := bson.D{{Key: "explain", Value: bson.D{{Key: "find", Value: "items"}, {Key: "filter", Value: d},
-			{Key: "sort", Value: bson.D{{Key: "_id", Value: 1}}}, {Key: "limit", Value: 26}}}}
+			{Key: "sort", Value: sort}, {Key: "limit", Value: 26}}}}
 		if err := e.Store.DB.RunCommand(context.Background(), cmd).Decode(&res); err != nil {
 			t.Fatal(err)
 		}

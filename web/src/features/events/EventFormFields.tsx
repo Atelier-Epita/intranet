@@ -5,10 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { VISIBILITIES, type Visibility } from '../../api/eventTypes';
 import { SelectField, TextAreaField, TextInput, ToggleField } from '../../components/form/fields';
 import { timeZones } from '../../lib/zonedTime';
-import { useSites } from '../members/queries';
+import { SiteField } from '../common/SiteField';
 import { ProjectPicker } from '../projects/ProjectPicker';
 import { DateTimeField } from './DateTimeField';
 import { EventItemsPicker } from './EventItemsPicker';
+import { withStart } from './eventDefaults';
 import { type EventValues, ULID, withAllDay } from './eventForm';
 import { InviteesPicker } from './InviteesPicker';
 import { RecurrenceEditor } from './RecurrenceEditor';
@@ -17,14 +18,19 @@ export interface EventFormFieldsProps {
   values: EventValues;
   onChange: (values: EventValues) => void;
   errors: Record<string, string>;
+  isNew?: boolean;
 }
 
 const ZONES = timeZones();
 
 /** Fields of the event form, laid out in two columns from tablet width. */
-export function EventFormFields({ values: v, onChange, errors }: EventFormFieldsProps) {
+export function EventFormFields({
+  values: v,
+  onChange,
+  errors,
+  isNew = false,
+}: EventFormFieldsProps) {
   const { t } = useTranslation();
-  const sites = useSites();
   const set = <K extends keyof EventValues>(key: K, value: EventValues[K]) =>
     onChange({ ...v, [key]: value });
   const recurrenceErrors = Object.fromEntries(
@@ -60,7 +66,7 @@ export function EventFormFields({ values: v, onChange, errors }: EventFormFields
         <DateTimeField
           label={t('eventsApp.fields.start')}
           value={v.start}
-          onChange={(start) => set('start', start)}
+          onChange={(start) => onChange(withStart(v, start))}
           dateOnly={v.all_day}
           error={errors.start}
           isRequired
@@ -75,12 +81,12 @@ export function EventFormFields({ values: v, onChange, errors }: EventFormFields
         />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <SelectField
+        <SiteField
+          defaultToMember={isNew}
           label={t('eventsApp.fields.site')}
           placeholder={t('eventsApp.fields.chooseSite')}
           value={v.site_id}
           onChange={(site) => set('site_id', site)}
-          options={(sites.data ?? []).map((s) => ({ id: s.id, label: s.name }))}
           error={errors.site_id}
           isRequired
         />

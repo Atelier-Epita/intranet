@@ -90,6 +90,10 @@ paths:
       summary: List items (scope of inventory.item.read)
       x-permission: inventory.item.read (scope); inventory.item.read_all with include_deleted
       parameters:
+        - name: sort
+          in: query
+          schema: {type: string, enum: [recent_usage]}
+          description: Latest checkout, return or consumption first; items without recorded usage follow by descending ID. Omit for ascending ID order. Cursors cannot be reused across sort modes.
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/cursor'
         - $ref: '#/components/parameters/q'
@@ -934,6 +938,7 @@ components:
             low_stock: {type: boolean}
             custody: {type: object, properties: {sheet_id: {type: string}, since: {type: string, format: date-time}}}
             use_count: {type: integer}
+            last_used_at: {type: string, format: date-time, description: Most recent recorded checkout, return or consumption}
             created_at: {type: string, format: date-time}
             updated_at: {type: string, format: date-time}
             deleted_at: {type: string, format: date-time}

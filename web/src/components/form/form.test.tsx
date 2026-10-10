@@ -153,6 +153,27 @@ describe('FileUpload', () => {
 });
 
 describe('AsyncPicker', () => {
+  it('offers a first page on focus before anything is typed', async () => {
+    const user = userEvent.setup();
+    const search = vi.fn(async () => [{ id: 'p1', name: 'Projet récent' }]);
+    const onChange = vi.fn();
+    renderApp(
+      <AsyncPicker
+        label="Projet"
+        value=""
+        onChange={onChange}
+        search={search}
+        queryKey={['default-picker']}
+        getId={(p) => p.id}
+        getLabel={(p) => p.name}
+      />,
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Projet' }));
+    await user.click(await screen.findByRole('option', { name: 'Projet récent' }));
+    expect(search).toHaveBeenCalledWith('', expect.any(AbortSignal));
+    expect(onChange).toHaveBeenCalledWith('p1', { id: 'p1', name: 'Projet récent' });
+  });
+
   it('searches after the minimum length and picks a result', async () => {
     const user = userEvent.setup();
     const search = vi.fn(async (q: string) => [{ id: 'p1', name: `Robot ${q}`, site: 'Paris' }]);

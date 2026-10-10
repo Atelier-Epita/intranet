@@ -6,10 +6,10 @@ import type { Project } from '../../api/projectTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
-import { SelectField, TextAreaField, TextInput } from '../../components/form/fields';
+import { TextAreaField, TextInput } from '../../components/form/fields';
 import { Skeleton } from '../../components/Skeleton';
 import { toast } from '../../components/toast';
-import { useSites } from '../members/queries';
+import { SiteField } from '../common/SiteField';
 import { capable, parseTags, projectKeys } from './queries';
 
 const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
@@ -65,7 +65,6 @@ export interface ProjectFormModalProps {
 export function ProjectFormModal({ projectId, onClose, onSaved }: ProjectFormModalProps) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const sites = useSites();
   const editing = projectId !== undefined;
   const query = useQuery({
     queryKey: projectKeys.detail(projectId ?? ''),
@@ -120,12 +119,12 @@ export function ProjectFormModal({ projectId, onClose, onSaved }: ProjectFormMod
           error={fieldErrors.name}
           isRequired
         />
-        <SelectField
+        <SiteField
+          defaultToMember={!editing}
           label={t('projects.fields.site')}
           placeholder={t('projects.chooseSite')}
           value={v.site_id}
           onChange={(site) => set('site_id', site)}
-          options={(sites.data ?? []).map((s) => ({ id: s.id, label: s.name }))}
           isDisabled={editing}
           error={fieldErrors.site_id}
           isRequired

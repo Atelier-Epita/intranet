@@ -79,6 +79,7 @@ export interface Item extends ItemFields {
   low_stock?: boolean;
   custody?: { sheet_id?: string; since?: string };
   use_count?: number;
+  last_used_at?: string;
   created_at?: string;
   updated_at?: string;
   deleted_at?: string;
@@ -86,6 +87,7 @@ export interface Item extends ItemFields {
 }
 
 export interface ItemFilters {
+  sort?: 'recent_usage';
   q?: string;
   site?: string;
   location?: string;

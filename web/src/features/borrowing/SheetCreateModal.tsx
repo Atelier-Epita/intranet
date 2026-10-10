@@ -118,6 +118,7 @@ function CreateFlow({ overlay }: { overlay: RouteOverlay }) {
             </Button>
             {draft.step === 'items' ? (
               <Button
+                key="next"
                 size="lg"
                 iconTrailing={ArrowRight}
                 isDisabled={!canContinue}
@@ -127,6 +128,7 @@ function CreateFlow({ overlay }: { overlay: RouteOverlay }) {
               </Button>
             ) : (
               <Button
+                key="create"
                 type="submit"
                 form={formId}
                 size="lg"

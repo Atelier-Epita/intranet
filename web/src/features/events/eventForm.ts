@@ -44,7 +44,7 @@ export const EMPTY_EVENT: EventValues = {
   location: '',
   item_ids: [],
   project_id: '',
-  visibility: 'private',
+  visibility: 'public',
   external_guests_allowed: false,
   user_ids: [],
   role_ids: [],

@@ -56,11 +56,11 @@ export function pickedOf(item: Item): PickedItem {
   };
 }
 
-/** Default due date: in 7 days at 18:00 (local `datetime-local` value). */
+/** Default return: tomorrow at the same local time (including across DST changes). */
 export function defaultDue(now = new Date()): string {
-  const d = new Date(now.getTime() + 7 * 86_400_000);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T18:00`;
+  const due = new Date(now);
+  due.setDate(due.getDate() + 1);
+  return isoToLocal(due.toISOString());
 }
 
 /** Converts a `datetime-local` value to an ISO instant (undefined when invalid). */

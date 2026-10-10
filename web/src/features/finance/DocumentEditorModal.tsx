@@ -119,6 +119,7 @@ function EditorForm({
       <div className="grid gap-4 sm:grid-cols-2">
         {!doc && (
           <SiteField
+            defaultToMember
             value={v.site_id}
             onChange={(s) => set('site_id', s)}
             isRequired

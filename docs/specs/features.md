@@ -20,6 +20,7 @@ The association hosts events and machine/room reservations in the makerspace.
 - Every member can create an event. **No approval**, overlapping events are allowed
   (a meeting and a machine booking can happen at the same time).
 - Event visibility:
+  - New events in the web creation form default to `public`.
   - `public`: listed on the main page, no authentication.
   - `private`: details visible only to invited people. Being authenticated is not enough.
     Invitations target specific members, groups (roles, including project roles) or everyone holding

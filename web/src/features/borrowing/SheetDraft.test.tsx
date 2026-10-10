@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBorrowingContext } from '../../lib/borrowingContext';
 import { Permissions } from '../../lib/permissions';
-import { problem } from '../../test/app';
+import { page, problem } from '../../test/app';
 import { imageFile, removeCamera } from '../../test/camera';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import { sheetApi } from '../../test/sheetApi';
@@ -83,6 +83,7 @@ describe('SheetSlideout draft', () => {
   it('shows the missing items error returned on submit next to the items', async () => {
     const user = userEvent.setup();
     const api = sheetApi(sheet({ lines: [] }), {
+      'GET /v1/inventory/items': page([]),
       'POST /v1/files': { id: 'sig' },
       [`POST ${B}/sheets/s1/submit`]: problem(422, 'validation_failed', {
         fields: { item_ids: 'required' },

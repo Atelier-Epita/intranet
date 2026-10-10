@@ -12,7 +12,6 @@ import { Notice } from '../../components/Notice';
 import { PATTERNS, pastDate } from '../../lib/forms';
 import { useObjectUrl } from '../../lib/useObjectUrl';
 import { SiteField } from '../common/SiteField';
-import { useSites } from '../members/queries';
 
 const EMPTY = { first_name: '', last_name: '', birth_date: '', email: '', phone: '' };
 type Values = typeof EMPTY;
@@ -34,7 +33,6 @@ function validate(v: Values): Record<string, string> {
  */
 export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => void }) {
   const { t } = useTranslation();
-  const sites = useSites();
   const [docType, setDocType] = useState<DocumentType>('fr_id_card');
   const [photo, setPhoto] = useState<File | null>(null);
   const preview = useObjectUrl(photo ?? undefined);
@@ -42,7 +40,7 @@ export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => vo
   const [site, setSite] = useState('');
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const siteId = site || sites.data?.[0]?.id || '';
+  const siteId = site;
 
   const extract = useMutation({
     mutationFn: (file: File) => extractIdentity(file, docType === 'other' ? 'auto' : docType),
@@ -165,7 +163,12 @@ export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => vo
           error={fieldErrors.birth_date}
           onChange={set('birth_date')}
         />
-        <SiteField label={t('inventory.fields.site')} value={siteId} onChange={setSite} />
+        <SiteField
+          defaultToMember
+          label={t('inventory.fields.site')}
+          value={siteId}
+          onChange={setSite}
+        />
         <TextInput
           label={t('borrowing.person.fields.email')}
           type="email"

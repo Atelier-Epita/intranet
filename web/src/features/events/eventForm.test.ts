@@ -81,7 +81,12 @@ describe('eventForm', () => {
       invitees: { user_ids: [], role_ids: [], project_role_ids: [] },
       show_as_busy: false,
     });
-    const priv = toInput({ ...filled, user_ids: ['u1'], invite_read_private_holders: true });
+    const priv = toInput({
+      ...filled,
+      visibility: 'private',
+      user_ids: ['u1'],
+      invite_read_private_holders: true,
+    });
     expect(priv).toMatchObject({
       recurrence: undefined,
       invitees: { user_ids: ['u1'] },

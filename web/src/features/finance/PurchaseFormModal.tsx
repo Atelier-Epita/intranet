@@ -102,6 +102,7 @@ function PurchaseForm({
       <div className="grid gap-4 sm:grid-cols-2">
         {!purchase && (
           <SiteField
+            defaultToMember
             value={v.site_id}
             onChange={(s) => set({ site_id: s, budget_id: '' })}
             isRequired

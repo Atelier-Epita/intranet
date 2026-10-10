@@ -11,6 +11,7 @@ import { SelectField } from '../../components/form/fields';
 import { StatusBadge } from '../../components/StatusBadge';
 import { saveDownload } from '../../lib/download';
 import { formatMoney } from '../../lib/money';
+import { useSiteDefault } from '../common/useSiteDefault';
 import { useSites } from '../members/queries';
 import { statusTone } from './queries';
 
@@ -132,6 +133,7 @@ export function useSiteName(): (id: string) => string {
 }
 
 export interface SiteFieldProps {
+  defaultToMember?: boolean;
   value: string;
   onChange: (site: string) => void;
   /** Adds an "all sites" option (filters). */
@@ -142,9 +144,18 @@ export interface SiteFieldProps {
 }
 
 /** Site select (sites from the organisation settings). */
-export function SiteField({ value, onChange, withAll, label, isRequired, error }: SiteFieldProps) {
+export function SiteField({
+  value,
+  onChange,
+  withAll,
+  label,
+  isRequired,
+  error,
+  defaultToMember = false,
+}: SiteFieldProps) {
   const { t } = useTranslation();
   const sites = useSites();
+  const change = useSiteDefault(value, onChange, sites.data, defaultToMember && !withAll);
   const options = [
     ...(withAll ? [{ id: ALL, label: t('finance.allSites') }] : []),
     ...(sites.data ?? []).map((s) => ({ id: s.id, label: s.name })),
@@ -154,7 +165,7 @@ export function SiteField({ value, onChange, withAll, label, isRequired, error }
       label={label ?? t('finance.fields.site')}
       options={options}
       value={withAll ? value || ALL : value}
-      onChange={(v) => onChange(v === ALL ? '' : v)}
+      onChange={(v) => change(v === ALL ? '' : v)}
       isRequired={isRequired}
       error={error}
     />

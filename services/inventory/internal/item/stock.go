@@ -100,6 +100,10 @@ func (s *Service) moveStock(ctx context.Context, id string, m Movement) (Item, S
 	}
 	expected := it.Version
 	it.Quantity, it.LowStock = &balance, low
+	if m.Type == MoveOut {
+		now := s.now()
+		it.LastUsedAt = &now
+	}
 	err = s.save(ctx, &it, expected, "inventory.stock."+m.Type, changes...)
 	return it, data, err
 }

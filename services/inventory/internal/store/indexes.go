@@ -32,6 +32,15 @@ func partial(key string, unique bool) mongo.IndexModel {
 	return mongo.IndexModel{Keys: bson.D{{Key: key, Value: 1}}, Options: o}
 }
 
+func recentIndex(keys ...string) mongo.IndexModel {
+	d := bson.D{{Key: "deleted_at", Value: 1}}
+	for _, key := range keys {
+		d = append(d, bson.E{Key: key, Value: 1})
+	}
+	d = append(d, bson.E{Key: "last_used_at", Value: -1}, bson.E{Key: "_id", Value: -1})
+	return mongo.IndexModel{Keys: d}
+}
+
 // EnsureIndexes creates every index (one per query path; list queries sort on _id).
 func (s *Store) EnsureIndexes(ctx context.Context) error {
 	sets := []struct {
@@ -44,6 +53,7 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 			idx(false, "kind", "_id"), idx(false, "status", "_id"), idx(false, "category", "_id"),
 			idx(false, "tags", "_id"), idx(false, "project_id", "_id"), idx(false, "search_terms", "_id"),
 			idx(false, "deleted_at", "_id"),
+			recentIndex(), recentIndex("site_id"), recentIndex("status"), recentIndex("site_id", "status"),
 			{Keys: bson.D{{Key: "low_stock", Value: 1}, {Key: "_id", Value: 1}},
 				Options: options.Index().SetPartialFilterExpression(bson.D{{Key: "low_stock", Value: true}})},
 		}},

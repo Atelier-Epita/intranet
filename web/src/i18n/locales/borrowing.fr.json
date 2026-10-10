@@ -120,6 +120,7 @@
     "created": "{{name}} enregistrée."
   },
   "items": {
+    "recent": "Objets disponibles, les plus récemment utilisés en premier.",
     "search": "Rechercher un objet disponible",
     "searchPlaceholder": "Nom ou code…",
     "results": "Objets trouvés",

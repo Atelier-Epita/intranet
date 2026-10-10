@@ -120,6 +120,7 @@
     "created": "{{name}} registered."
   },
   "items": {
+    "recent": "Available items, most recently used first.",
     "search": "Search an available item",
     "searchPlaceholder": "Name or code…",
     "results": "Items found",
