@@ -71,6 +71,9 @@ Expect low to medium traffic; preloading pages or images is acceptable, but neve
 ## Frontend style
 
 - Visual identity of the association [HERE](./style/visual_identity.md)
+- Reuse `BrandShape` / `BrandDecoration` for the association's angular linework. Keep yellow
+  restrained with low-opacity strokes; decorations must not block interaction or obscure text.
+- Accompany navigation and category labels with meaningful icons; language flags supplement visible language names.
 
 ## Inputs
 

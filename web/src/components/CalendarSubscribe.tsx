@@ -1,4 +1,5 @@
 import { Input } from '@ui/base/input/input';
+import { CalendarPlus01, ChevronDown } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import { CopyButton } from './CopyButton';
 
@@ -21,8 +22,13 @@ export function CalendarSubscribe({ url, hideUrl }: CalendarSubscribeProps) {
         <CopyButton value={url} label={t('calendar.copy')} />
       </div>
       <details className="group rounded-xl ring-1 ring-secondary">
-        <summary className="cursor-pointer select-none rounded-xl px-4 py-3 font-semibold text-secondary text-sm outline-focus-ring hover:bg-primary_hover focus-visible:outline-2">
+        <summary className="flex cursor-pointer select-none items-center gap-2 rounded-xl px-4 py-3 font-semibold text-secondary text-sm outline-focus-ring hover:bg-primary_hover focus-visible:outline-2">
+          <CalendarPlus01 className="size-4 shrink-0" aria-hidden="true" />
           {t('calendar.howTo')}
+          <ChevronDown
+            className="ml-auto size-4 shrink-0 transition-transform group-open:rotate-180"
+            aria-hidden="true"
+          />
         </summary>
         <div className="px-4 pb-4">
           <dl className="flex flex-col gap-3">

@@ -1,10 +1,11 @@
 import { Link } from '@tanstack/react-router';
+import { Calendar, HomeLine, LogIn01, Mail01 } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '../components/Logo';
 import { LanguageSwitcher, ThemeToggle } from '../components/PrefsControls';
 
 const navLink =
-  'inline-flex min-h-10 items-center whitespace-nowrap border-transparent border-b-2 px-1 font-semibold text-neutral-200 text-sm outline-brand-500 hover:border-brand-500 hover:text-white focus-visible:outline-2 aria-[current=page]:border-brand-500 aria-[current=page]:text-white';
+  'inline-flex min-h-10 items-center gap-2 whitespace-nowrap border-transparent border-b-2 px-1 font-semibold text-neutral-200 text-sm outline-brand-500 hover:border-brand-500 hover:text-white focus-visible:outline-2 aria-[current=page]:border-brand-500 aria-[current=page]:text-white';
 
 /** Public header (SSR): logo, navigation, language, theme and login. Wraps on narrow screens. */
 export function PublicHeader() {
@@ -24,8 +25,9 @@ export function PublicHeader() {
           <ThemeToggle />
           <Link
             to="/login"
-            className="inline-flex h-9 items-center rounded-lg bg-brand-500 px-3.5 font-semibold text-black text-sm shadow-xs outline-brand-500 outline-offset-2 hover:bg-brand-400 focus-visible:outline-2"
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-500 px-3.5 font-semibold text-black text-sm shadow-xs outline-brand-500 outline-offset-2 hover:bg-brand-400 focus-visible:outline-2"
           >
+            <LogIn01 className="size-4" aria-hidden="true" />
             {t('nav.login')}
           </Link>
         </div>
@@ -38,16 +40,19 @@ export function PublicHeader() {
                 activeProps={{ 'aria-current': 'page' }}
                 className={navLink}
               >
+                <HomeLine className="size-4" aria-hidden="true" />
                 {t('nav.home')}
               </Link>
             </li>
             <li>
               <Link to="/events" activeProps={{ 'aria-current': 'page' }} className={navLink}>
+                <Calendar className="size-4" aria-hidden="true" />
                 {t('nav.events')}
               </Link>
             </li>
             <li>
               <Link to="/" hash="contact" className={navLink}>
+                <Mail01 className="size-4" aria-hidden="true" />
                 {t('nav.contact')}
               </Link>
             </li>

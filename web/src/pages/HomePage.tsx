@@ -1,12 +1,32 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { ArrowRight, Mail01, MarkerPin01 } from '@untitledui/icons';
+import {
+  Announcement03,
+  ArrowRight,
+  Calendar,
+  CpuChip01,
+  Cube01,
+  Mail01,
+  MarkerPin01,
+  Scissors01,
+  Tool01,
+  Tool02,
+} from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import type { PublicEvent } from '../api/types';
+import { BrandDecoration } from '../components/brand/BrandDecoration';
 import { PublicContactEmail } from '../components/PublicContactEmail';
 import { PublicCalendar } from '../features/events/calendar/PublicCalendar';
 import { CTA_PRIMARY, PUBLIC_H2, PUBLIC_WRAP } from '../layouts/publicStyles';
 
 const POLES = ['tech', 'bike', 'textile', 'mechanics', 'printing_3d', 'communication'] as const;
+const POLE_ICONS = {
+  tech: CpuChip01,
+  bike: Tool02,
+  textile: Scissors01,
+  mechanics: Tool01,
+  printing_3d: Cube01,
+  communication: Announcement03,
+};
 
 const publicRoute = getRouteApi('/_public');
 
@@ -39,20 +59,23 @@ export function HomePage({ today, days, events, error, nextCursor }: HomePagePro
           <p className="mt-5 max-w-2xl text-lg text-neutral-200 sm:text-xl">{t('home.heroLead')}</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a className={CTA_PRIMARY} href="#poles">
+              <Cube01 className="size-5" aria-hidden="true" />
               {t('home.heroCta')}
             </a>
             <Link
               to="/events"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg px-5 font-semibold text-md text-white outline-brand-500 outline-offset-2 ring-1 ring-white/40 ring-inset hover:bg-white/10 focus-visible:outline-2"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 font-semibold text-md text-white outline-brand-500 outline-offset-2 ring-1 ring-white/40 ring-inset hover:bg-white/10 focus-visible:outline-2"
             >
+              <Calendar className="size-5" aria-hidden="true" />
               {t('home.heroEvents')}
             </Link>
           </div>
         </div>
-        {/* Decorative brand shape tinted through a mask (no hard-coded colour). */}
-        <div
-          aria-hidden="true"
-          className="absolute -top-24 -right-16 h-[38rem] w-[22rem] bg-brand-500 opacity-25 [mask:url('/brand-shape.svg')_no-repeat_center/contain] md:opacity-90"
+        <BrandDecoration
+          placement="right"
+          size="lg"
+          intensity="accent"
+          className="max-sm:left-1/2 max-sm:opacity-25"
         />
       </section>
 
@@ -72,18 +95,23 @@ export function HomePage({ today, days, events, error, nextCursor }: HomePagePro
           {t('home.polesTitle')}
         </h2>
         <ul className="atelier-poles mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {POLES.map((pole, index) => (
-            <li
-              key={pole}
-              className="atelier-pole flex flex-col gap-2 rounded-2xl p-6 shadow-xs ring-1 ring-secondary"
-            >
-              <span aria-hidden="true" className="mb-3 font-bold text-display-xs opacity-60">
-                0{index + 1}
-              </span>
-              <h3 className="font-semibold text-lg text-primary">{t(`home.poles.${pole}.name`)}</h3>
-              <p className="text-md text-tertiary">{t(`home.poles.${pole}.description`)}</p>
-            </li>
-          ))}
+          {POLES.map((pole) => {
+            const Icon = POLE_ICONS[pole];
+            return (
+              <li
+                key={pole}
+                className="atelier-pole flex flex-col gap-2 rounded-2xl p-6 shadow-xs ring-1 ring-secondary"
+              >
+                <span className="mb-3 inline-flex size-10 items-center justify-center rounded-lg bg-primary/70 ring-1 ring-current/10">
+                  <Icon className="size-6" aria-hidden="true" />
+                </span>
+                <h3 className="font-semibold text-lg text-primary">
+                  {t(`home.poles.${pole}.name`)}
+                </h3>
+                <p className="text-md text-tertiary">{t(`home.poles.${pole}.description`)}</p>
+              </li>
+            );
+          })}
         </ul>
       </section>
 

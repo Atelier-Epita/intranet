@@ -51,6 +51,12 @@
   --color-rose-ink: #974d39;
   --color-hero-glow: #365a78;
 
+  /* Flag artwork keeps its identifying colours in both themes. */
+  --color-flag-fr-blue: #002654;
+  --color-flag-fr-red: #ed2939;
+  --color-flag-uk-blue: #012169;
+  --color-flag-uk-red: #c8102e;
+
   --color-text-brand-primary: var(--color-neutral-950);
   --color-text-brand-secondary: var(--color-neutral-900);
   --color-text-brand-secondary_hover: var(--color-neutral-950);

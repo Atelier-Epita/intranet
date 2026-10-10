@@ -13,7 +13,7 @@ export const PROSE =
 
 /** Primary call to action link (yellow, black text). */
 export const CTA_PRIMARY =
-  'inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-500 px-5 font-semibold text-black text-md shadow-xs outline-focus-ring outline-offset-2 hover:bg-brand-400 focus-visible:outline-2';
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand-500 px-5 font-semibold text-black text-md shadow-xs outline-focus-ring outline-offset-2 hover:bg-brand-400 focus-visible:outline-2';
 
 /** Secondary call to action link. */
 export const CTA_SECONDARY =

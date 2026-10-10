@@ -2,6 +2,7 @@ import { Moon01, Sun } from '@untitledui/icons';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LANGS, type Lang } from '../lib/cookies';
+import { LanguageFlag } from './LanguageFlag';
 import { usePrefs } from './PrefsProvider';
 import { cx } from './ui/utils/cx';
 
@@ -11,13 +12,17 @@ export function LanguageSwitcher({ className }: { className?: string }) {
   const { lang, setLang } = usePrefs();
   const id = useId();
   return (
-    <div className={className}>
+    <div className={cx('relative', className)}>
+      <LanguageFlag
+        lang={lang}
+        className="pointer-events-none absolute top-1/2 left-2.5 z-10 -translate-y-1/2"
+      />
       <label htmlFor={id} className="sr-only">
         {t('prefs.language')}
       </label>
       <select
         id={id}
-        className="h-9 cursor-pointer rounded-lg bg-primary px-2.5 text-primary text-sm shadow-xs outline-focus-ring ring-1 ring-primary ring-inset focus-visible:outline-2"
+        className="h-9 cursor-pointer rounded-lg bg-primary pr-2.5 pl-10 text-primary text-sm shadow-xs outline-focus-ring ring-1 ring-primary ring-inset focus-visible:outline-2"
         value={lang}
         onChange={(e) => setLang(e.target.value as Lang)}
       >

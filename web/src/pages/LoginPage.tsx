@@ -7,14 +7,17 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { devLogin, loginUrl } from '../api/auth';
 import type { AuthConfig } from '../api/types';
+import { BrandDecoration } from '../components/brand/BrandDecoration';
 import { CTA_PRIMARY, PUBLIC_WRAP } from '../layouts/publicStyles';
 
 /** Login page (SSR): single sign-on button, plus a development login when enabled. */
 export function LoginPage({ config, redirect }: { config: AuthConfig; redirect: string }) {
   const { t } = useTranslation();
   return (
-    <div className={`${PUBLIC_WRAP} flex justify-center py-12 sm:py-20`} data-ui>
-      <div className="flex w-full max-w-md flex-col gap-6 rounded-2xl bg-primary p-6 shadow-lg ring-1 ring-secondary sm:p-8">
+    <div className={`${PUBLIC_WRAP} relative isolate flex justify-center py-12 sm:py-20`} data-ui>
+      <BrandDecoration placement="bottom-left" part="lower" tone="ink" size="md" />
+      <BrandDecoration placement="top-right" part="upper" size="md" intensity="soft" />
+      <div className="relative z-10 flex w-full max-w-md flex-col gap-6 rounded-2xl bg-primary p-6 shadow-lg ring-1 ring-secondary sm:p-8">
         <div className="flex flex-col items-center gap-4 text-center">
           <FeaturedIcon icon={LogIn01} color="brand" theme="light" size="lg" />
           <h1 className="font-semibold text-display-xs text-primary">{t('login.title')}</h1>

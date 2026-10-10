@@ -87,3 +87,27 @@ codes with `mergeFieldErrors(clientErrors, mutation.error)`. Feedback after a mu
 `PageHeader`, `FilterBar` (+ `NarrowSearch`), `Card`, `StatCard`, `StatusBadge`, `EmptyState`,
 `Pagination`, `QueryState`, `ProblemAlert`. Test URL-driven components with
 `renderWithRouter(ui, { url })` (`src/test/router.tsx`).
+
+### Brand decorations
+
+`BrandShape` preserves the 31 paths shared by `docs/specs/style/forme_graphique_*.svg`.
+Use `part="full" | "upper" | "lower"` and `tone="yellow" | "ink" | "white" | "inherit"`.
+It is decorative, scales with its view box, and introduces no global SVG styles or IDs.
+
+`BrandDecoration` positions and clips a shape inside a **relative** parent. Keep content above
+it with `relative z-10`; the decoration never intercepts clicks. It accepts `placement` (right
+or any corner), `size` (`sm`, `md`, `lg`), `mirrored`, and `intensity` (`subtle`, `soft`, `accent`).
+Default opacity is 14%; reserve the 40% accent for dark heroes, using one decoration per section.
+
+```tsx
+import { BrandDecoration } from './components/brand/BrandDecoration';
+
+<section className="relative rounded-xl bg-primary p-6">
+  <BrandDecoration part="upper" placement="top-right" size="sm" />
+  <div className="relative z-10">{/* title, text and actions */}</div>
+</section>
+```
+
+`PageHeader` includes a subtle decoration by default (`decorated={false}` opts out).
+`LanguageFlag` adds a small SVG flag to the native language picker; language names remain visible
+and accessible, with no dependency on emoji rendering or external flag images.
