@@ -1,34 +1,39 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Button } from '@ui/base/buttons/button';
 import { Input } from '@ui/base/input/input';
-import { FeaturedIcon } from '@ui/foundations/featured-icon/featured-icon';
-import { LogIn01 } from '@untitledui/icons';
+import { ArrowUpRight } from '@untitledui/icons';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { devLogin, loginUrl } from '../api/auth';
 import type { AuthConfig } from '../api/types';
-import { BrandDecoration } from '../components/brand/BrandDecoration';
-import { CTA_PRIMARY, PUBLIC_WRAP } from '../layouts/publicStyles';
+import { StoolPlan } from '../features/site/StoolPlan';
+import { CTA_PRIMARY, EYEBROW, PUBLIC_WRAP } from '../layouts/publicStyles';
 
 /** Login page (SSR): single sign-on button, plus a development login when enabled. */
 export function LoginPage({ config, redirect }: { config: AuthConfig; redirect: string }) {
   const { t } = useTranslation();
   return (
-    <div className={`${PUBLIC_WRAP} relative isolate flex justify-center py-12 sm:py-20`} data-ui>
-      <BrandDecoration placement="bottom-left" part="lower" tone="ink" size="md" />
-      <BrandDecoration placement="top-right" part="upper" size="md" intensity="soft" />
-      <div className="relative z-10 flex w-full max-w-md flex-col gap-6 rounded-2xl bg-primary p-6 shadow-lg ring-1 ring-secondary sm:p-8">
-        <div className="flex flex-col items-center gap-4 text-center">
-          <FeaturedIcon icon={LogIn01} color="brand" theme="light" size="lg" />
-          <h1 className="font-semibold text-display-xs text-primary">{t('login.title')}</h1>
-          <p className="text-md text-tertiary">{t('login.lead')}</p>
+    <div
+      className={`${PUBLIC_WRAP} grid items-center gap-10 py-10 sm:py-16 lg:grid-cols-[1fr_0.9fr] lg:gap-16`}
+      data-ui
+    >
+      <div className="flex w-full max-w-md flex-col gap-6 justify-self-center border border-paper-line bg-paper p-6 sm:p-8 lg:justify-self-start">
+        <div className="flex flex-col gap-4">
+          <p className={`${EYEBROW} paper-mark text-ink-muted`}>{t('kit.loginEyebrow')}</p>
+          <h1 className="font-bold text-[2rem] text-ink leading-[1.1] tracking-[-0.035em]">
+            {t('login.title')}
+          </h1>
+          <p className="text-ink-muted text-md">{t('login.lead')}</p>
         </div>
         {config.oidc && (
           <a className={`${CTA_PRIMARY} w-full`} href={loginUrl(redirect)}>
-            {t('login.sso')}
+            {t('login.sso')} <ArrowUpRight aria-hidden="true" />
           </a>
         )}
         {config.dev_login && <DevLoginForm redirect={redirect} />}
+      </div>
+      <div className="max-lg:hidden">
+        <StoolPlan />
       </div>
     </div>
   );
@@ -58,14 +63,14 @@ function DevLoginForm({ redirect }: { redirect: string }) {
 
   return (
     <section
-      className="flex flex-col gap-4 rounded-xl border border-secondary border-dashed p-4"
+      className="flex flex-col gap-4 border border-paper-line border-dashed p-4"
       aria-labelledby="dev-login-title"
     >
       <div>
-        <h2 id="dev-login-title" className="font-semibold text-md text-primary">
+        <h2 id="dev-login-title" className="font-bold text-ink text-md">
           {t('login.devTitle')}
         </h2>
-        <p className="text-sm text-tertiary">{t('login.devHint')}</p>
+        <p className="text-ink-muted text-sm">{t('login.devHint')}</p>
       </div>
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         <Input

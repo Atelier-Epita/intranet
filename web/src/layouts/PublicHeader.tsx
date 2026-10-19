@@ -1,63 +1,77 @@
 import { Link } from '@tanstack/react-router';
-import { Calendar, HomeLine, LogIn01, Mail01 } from '@untitledui/icons';
+import { ArrowUpRight } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '../components/Logo';
 import { LanguageSwitcher, ThemeToggle } from '../components/PrefsControls';
+import { CTA_SECONDARY, PUBLIC_WRAP } from './publicStyles';
 
 const navLink =
-  'inline-flex min-h-10 items-center gap-2 whitespace-nowrap border-transparent border-b-2 px-1 font-semibold text-neutral-200 text-sm outline-brand-500 hover:border-brand-500 hover:text-white focus-visible:outline-2 aria-[current=page]:border-brand-500 aria-[current=page]:text-white';
+  'inline-flex min-h-10 items-center whitespace-nowrap text-ink underline-offset-[5px] outline-focus-ring hover:underline focus-visible:outline-2 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:decoration-brand-500';
 
-/** Public header (SSR): logo, navigation, language, theme and login. Wraps on narrow screens. */
+/** Public header (SSR): logo, navigation, language, theme and member area. Wraps on phones. */
 export function PublicHeader() {
   const { t } = useTranslation();
   return (
-    <header className="border-brand-500 border-b-4 bg-neutral-950 text-white" data-ui>
-      <div className="mx-auto flex max-w-container flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
+    <header data-ui>
+      <div
+        className={`${PUBLIC_WRAP} flex flex-wrap items-center gap-x-6 gap-y-3 border-paper-line border-b py-4 lg:py-5`}
+      >
         <Link
           to="/"
-          className="inline-flex shrink-0 text-brand-500 outline-brand-500 focus-visible:outline-2"
+          className="inline-flex shrink-0 text-ink outline-focus-ring outline-offset-4 focus-visible:outline-2"
           aria-label={t('nav.home')}
         >
-          <Logo className="block h-auto w-28 max-w-full" title={t('common.logoAlt')} />
+          <Logo className="block h-auto w-24 lg:w-30" title={t('common.logoAlt')} />
         </Link>
-        <div className="ml-auto flex items-center gap-2 sm:order-last">
-          <LanguageSwitcher />
-          <ThemeToggle />
-          <Link
-            to="/login"
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-500 px-3.5 font-semibold text-black text-sm shadow-xs outline-brand-500 outline-offset-2 hover:bg-brand-400 focus-visible:outline-2"
-          >
-            <LogIn01 className="size-4" aria-hidden="true" />
-            {t('nav.login')}
-          </Link>
-        </div>
-        <nav aria-label={t('nav.label')} className="w-full overflow-x-auto sm:w-auto">
-          <ul className="flex gap-4">
+        <span className="hidden max-w-[7.5rem] text-ink-muted text-xs xl:block">
+          {t('kit.association')}
+        </span>
+        <nav
+          aria-label={t('nav.label')}
+          className="order-last w-full overflow-x-auto lg:order-none lg:ml-auto lg:w-auto"
+        >
+          <ul className="flex justify-between gap-4 font-bold text-sm sm:justify-start lg:gap-7">
             <li>
               <Link
                 to="/"
-                activeOptions={{ exact: true }}
-                activeProps={{ 'aria-current': 'page' }}
+                hash="workshops"
+                activeOptions={{ includeHash: true }}
                 className={navLink}
               >
-                <HomeLine className="size-4" aria-hidden="true" />
-                {t('nav.home')}
+                {t('kit.nav.workshops')}
               </Link>
             </li>
             <li>
               <Link to="/events" activeProps={{ 'aria-current': 'page' }} className={navLink}>
-                <Calendar className="size-4" aria-hidden="true" />
-                {t('nav.events')}
+                {t('kit.nav.agenda')}
               </Link>
             </li>
             <li>
-              <Link to="/" hash="contact" className={navLink}>
-                <Mail01 className="size-4" aria-hidden="true" />
+              <Link to="/" hash="contact" activeOptions={{ includeHash: true }} className={navLink}>
                 {t('nav.contact')}
+              </Link>
+            </li>
+            <li>
+              <Link to="/recruitment" activeProps={{ 'aria-current': 'page' }} className={navLink}>
+                {t('kit.join')}
               </Link>
             </li>
           </ul>
         </nav>
+        <div className="ml-auto flex items-center gap-2 lg:ml-0">
+          <LanguageSwitcher />
+          <ThemeToggle />
+          <Link to="/login" className={`${CTA_SECONDARY} ml-1 max-sm:hidden`}>
+            {t('kit.nav.members')} <ArrowUpRight aria-hidden="true" />
+          </Link>
+          <Link
+            to="/login"
+            className={`${CTA_SECONDARY} size-9 min-h-9 px-0 sm:hidden`}
+            aria-label={t('kit.nav.members')}
+          >
+            <ArrowUpRight aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     </header>
   );

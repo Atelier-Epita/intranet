@@ -37,8 +37,14 @@
   --color-neutral-900: #2a3043;
   --color-neutral-950: #222838;
 
-  /* Warm paper, cool blue, teal and violet provide depth without competing with the yellow. */
-  --color-canvas: #f7f7f2;
+  /* Drawing paper of every page (paper.css adds grain and the grid), with its ink and rules. */
+  --color-paper: #f4f6f8;
+  --color-paper-soft: #e4e9ee;
+  --color-paper-line: #b6c1cc;
+  --color-ink: #222838;
+  --color-ink-muted: #565c68;
+
+  /* Cool blue, teal and violet washes provide depth without competing with the yellow. */
   --color-warm-wash: #fff4d8;
   --color-warm-ink: #785214;
   --color-blue-wash: #eaf0fb;
@@ -49,7 +55,6 @@
   --color-violet-ink: #725197;
   --color-rose-wash: #fbece6;
   --color-rose-ink: #974d39;
-  --color-hero-glow: #365a78;
 
   /* Flag artwork keeps its identifying colours in both themes. */
   --color-flag-fr-blue: #002654;
@@ -81,7 +86,11 @@
 
 @layer base {
   :root[data-theme="dark"] {
-    --color-canvas: #191f2b;
+    --color-paper: #222838;
+    --color-paper-soft: #303d52;
+    --color-paper-line: #526078;
+    --color-ink: #f5f3ed;
+    --color-ink-muted: #c0c5d0;
     --color-warm-wash: #393021;
     --color-warm-ink: #f2cf8f;
     --color-blue-wash: #25354e;

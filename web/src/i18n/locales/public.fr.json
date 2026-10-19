@@ -2,13 +2,6 @@
   "home": {
     "metaTitle": "L'Atelier — Makerspace de l'EPITA",
     "metaDescription": "L'Atelier est l'association étudiante qui anime le makerspace de l'EPITA : fabrication, prototypage et culture maker.",
-    "heroTitle": "Le makerspace de l'EPITA",
-    "heroLead": "L'Atelier est l'association étudiante qui gère et anime le Maker Space de l'école, inauguré en 2022 en collaboration avec la direction. Un lieu de fabrication, d'innovation collaborative et de prototypage.",
-    "heroCta": "Découvrir nos pôles",
-    "heroEvents": "Voir les événements",
-    "aboutTitle": "Qui sommes-nous ?",
-    "aboutBody": "Association loi 1901 dédiée à la culture maker et à l'expérimentation technologique, L'Atelier est présente sur plusieurs campus de l'EPITA. Nos bénévoles entretiennent les machines, accompagnent les projets et transmettent leur savoir-faire.",
-    "polesTitle": "Nos pôles",
     "poles": {
       "tech": {
         "name": "Tech",
@@ -35,9 +28,6 @@
         "description": "Promotion de l'association, réseaux sociaux et recrutement de nouveaux membres."
       }
     },
-    "eventsTitle": "Prochains événements",
-    "eventsLead": "Les événements publics des 5 prochains jours.",
-    "seeMoreEvents": "Voir plus d'événements",
     "contactTitle": "Nous contacter",
     "contactBody": "Une question, un projet, envie de nous rejoindre ? Écrivez-nous ou passez nous voir sur l'un de nos sites.",
     "contactEmail": "Courriel :",

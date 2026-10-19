@@ -1,0 +1,138 @@
+/* Scroll-driven stool assembly (StoolPlan). Colours come from --stool-* so previews can retint it. */
+.scroll-stool {
+  --assembly-progress: 0.3;
+  --stool-ink: var(--color-ink);
+  --stool-paper: var(--color-paper);
+  --stool-soft: var(--color-paper-soft);
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  pointer-events: none;
+  view-timeline-name: --kit-assembly;
+  view-timeline-axis: block;
+}
+.stool-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--stool-ink);
+}
+.stool-grid {
+  opacity: 0.08;
+}
+.stool-guides {
+  opacity: 0.2;
+}
+.stool-part {
+  fill: var(--stool-paper);
+  stroke: var(--stool-ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.stool-seat {
+  stroke: var(--color-brand-500);
+  stroke-width: 2.5;
+  fill: var(--stool-soft);
+  transform: translateY(calc(var(--assembly-progress) * -64px));
+}
+.stool-legs {
+  transform: translateY(calc(var(--assembly-progress) * 56px));
+}
+.stool-braces {
+  transform: translate(
+    calc(var(--assembly-progress) * -45px),
+    calc(var(--assembly-progress) * 28px)
+  );
+}
+.stool-screws {
+  transform: translate(
+    calc(var(--assembly-progress) * 65px),
+    calc(var(--assembly-progress) * -36px)
+  );
+}
+.stool-seat-inset {
+  fill: none;
+  opacity: 0.45;
+}
+
+@media (min-width: 701px) {
+  .scroll-stool {
+    height: 380px;
+    aspect-ratio: auto;
+  }
+}
+
+@keyframes kit-seat {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-64px);
+  }
+}
+@keyframes kit-legs {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(56px);
+  }
+}
+@keyframes kit-braces {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(-45px, 28px);
+  }
+}
+@keyframes kit-screws {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(65px, -36px);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .stool-seat {
+      animation-name: kit-seat;
+    }
+    .stool-legs {
+      animation-name: kit-legs;
+    }
+    .stool-braces {
+      animation-name: kit-braces;
+    }
+    .stool-screws {
+      animation-name: kit-screws;
+    }
+    .scroll-stool .stool-part {
+      animation-duration: 1s;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --kit-assembly;
+      animation-range: entry 0% exit 100%;
+    }
+  }
+}
+
+/* Pole illustrations (PoleIllustration): registration marks and a yellow spot behind the drawing. */
+.kit-pole-illustration {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--stool-ink, var(--color-ink));
+}
+.kit-image-registration {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.4;
+}
+.kit-image-spot {
+  fill: var(--color-brand-500);
+  opacity: 0.08;
+}

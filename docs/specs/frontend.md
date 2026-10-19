@@ -51,8 +51,13 @@ Admin accounts are used as normal user accounts, like GitLab admin mode.
 ## Theme
 
 - Light theme by default, dark theme option.
-- Warm canvas and blue, teal and violet accents distinguish sections and event types; yellow remains the main brand accent.
-- Keep the main canvas gradient; use solid or lightly tinted component surfaces and a continuous header/logo surface.
+- Every page sits on drawing paper (`.paper`, `styles/paper.css`): a flat paper colour with a repeated SVG grain.
+  Public pages add the drafting grid (`data-grid`); the member area keeps the grain without the grid.
+  Textures are static tiles, never gradients. Paper, rules and ink are the `paper`, `paper-soft`, `paper-line`,
+  `ink` and `ink-muted` theme colours, with a dark counterpart.
+- Public pages follow the "graph paper" kit direction: ruled sections, square tickets and sheets, a scroll-driven
+  stool drawing (`features/site/StoolPlan`, frozen with reduced motion) and the yellow kept for actions and marks.
+- Blue, teal and violet accents distinguish event types and dashboard widgets; yellow remains the main brand accent.
 - Compatible with extensions like Dark Reader (no hard-coded colors in images, use `color-scheme`, tokens only).
 
 ## Image management

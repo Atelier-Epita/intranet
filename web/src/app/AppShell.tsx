@@ -41,7 +41,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
         {/* React Aria links (Untitled buttons with href, menus) navigate through the router. */}
         <AriaRouterProvider navigate={(href) => void navigate({ href })}>
           <ConfirmProvider>
-            <div className="atelier-canvas min-h-dvh" data-admin={adminMode}>
+            <div className="paper min-h-dvh" data-admin={adminMode}>
               <aside className="fixed inset-y-0 left-0 z-30 hidden w-sidebar lg:block">
                 <SideNav can={can} id={NAV_ID} />
               </aside>
@@ -63,7 +63,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
                     />
                     <AriaButton
                       slot="close"
-                      className="absolute top-4 right-3 inline-flex size-10 cursor-pointer items-center justify-center rounded-lg text-secondary hover:bg-secondary"
+                      className="absolute top-4 right-3 inline-flex size-10 cursor-pointer items-center justify-center text-ink hover:bg-paper-soft"
                     >
                       <XClose className="size-5" aria-hidden="true" />
                       <span className="sr-only">{t('ui.shell.closeMenu')}</span>
@@ -74,7 +74,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
 
               <div className="flex min-h-dvh flex-col lg:pl-sidebar">
                 <header
-                  className="atelier-topbar sticky top-0 z-20 flex h-topbar items-center gap-2 border-secondary border-b px-2 sm:gap-3 sm:px-4 lg:px-6"
+                  className="paper sticky top-0 z-20 flex h-topbar items-center gap-2 border-paper-line border-b px-2 sm:gap-3 sm:px-4 lg:px-6"
                   data-ui
                 >
                   <AriaButton
@@ -88,7 +88,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
                   </AriaButton>
                   <Link
                     to="/app"
-                    className="hidden shrink-0 text-primary sm:block lg:hidden"
+                    className="hidden shrink-0 text-ink sm:block lg:hidden"
                     aria-label={t('app.modules.dashboard')}
                   >
                     <Logo className="block h-auto w-24" title={t('common.logoAlt')} />

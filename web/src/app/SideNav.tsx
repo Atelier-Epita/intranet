@@ -18,11 +18,11 @@ interface SideNavProps {
 export function SideNav({ can, id, onNavigate }: SideNavProps) {
   const { t } = useTranslation();
   return (
-    <div className="atelier-sidebar flex h-full flex-col bg-neutral-950 text-neutral-200" data-ui>
+    <div className="paper flex h-full flex-col border-paper-line border-r text-ink" data-ui>
       <Link
         to="/app"
         activeOptions={{ exact: true }}
-        className="atelier-sidebar-brand flex h-topbar shrink-0 items-center justify-center px-12 py-1.5 outline-offset-[-2px]"
+        className="flex h-topbar shrink-0 items-center justify-center border-paper-line border-b px-12 py-1.5 text-ink outline-offset-[-2px]"
         aria-label={t('app.modules.dashboard')}
         onClick={onNavigate}
       >
@@ -39,9 +39,9 @@ export function SideNav({ can, id, onNavigate }: SideNavProps) {
                   activeOptions={{ exact: item.to === '/app' }}
                   activeProps={{ 'aria-current': 'page' }}
                   onClick={onNavigate}
-                  className="flex min-h-11 items-center gap-3 border-transparent border-l-4 px-4 py-2.5 font-semibold text-sm outline-offset-[-2px] transition-colors hover:bg-white/5 hover:text-white aria-[current=page]:border-brand-500 aria-[current=page]:bg-white/10 aria-[current=page]:text-white"
+                  className="group flex min-h-11 items-center gap-3 border-transparent border-l-4 px-4 py-2.5 font-bold text-ink-muted text-sm outline-offset-[-2px] transition-colors hover:bg-paper-soft hover:text-ink aria-[current=page]:border-brand-500 aria-[current=page]:bg-paper-soft aria-[current=page]:text-ink"
                 >
-                  <Icon className="size-5 shrink-0 text-neutral-400" aria-hidden="true" />
+                  <Icon className="size-5 shrink-0" aria-hidden="true" />
                   <span className="truncate">{t(`app.modules.${item.key}`)}</span>
                 </Link>
               </li>

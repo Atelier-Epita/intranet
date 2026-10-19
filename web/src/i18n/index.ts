@@ -7,6 +7,8 @@ import borrowingEn from './locales/borrowing.en.json';
 import borrowingFr from './locales/borrowing.fr.json';
 import dashboardEn from './locales/dashboard.en.json';
 import dashboardFr from './locales/dashboard.fr.json';
+import designsEn from './locales/designs.en.json';
+import designsFr from './locales/designs.fr.json';
 import devicesEn from './locales/devices.en.json';
 import devicesFr from './locales/devices.fr.json';
 import en from './locales/en.json';
@@ -17,6 +19,8 @@ import financeFr from './locales/finance.fr.json';
 import fr from './locales/fr.json';
 import inventoryEn from './locales/inventory.en.json';
 import inventoryFr from './locales/inventory.fr.json';
+import kitEn from './locales/kit.en.json';
+import kitFr from './locales/kit.fr.json';
 import membersEn from './locales/members.en.json';
 import membersFr from './locales/members.fr.json';
 import notificationsEn from './locales/notifications.en.json';
@@ -27,6 +31,8 @@ import projectsEn from './locales/projects.en.json';
 import projectsFr from './locales/projects.fr.json';
 import publicEn from './locales/public.en.json';
 import publicFr from './locales/public.fr.json';
+import recruitmentEn from './locales/recruitment.en.json';
+import recruitmentFr from './locales/recruitment.fr.json';
 import searchEn from './locales/search.en.json';
 import searchFr from './locales/search.fr.json';
 import uiEn from './locales/ui.en.json';
@@ -48,6 +54,9 @@ export const resources = {
       devices: devicesFr,
       ui: uiFr,
       dashboard: dashboardFr,
+      designs: designsFr,
+      kit: kitFr,
+      recruitment: recruitmentFr,
       eventsApp: eventsFr,
       projects: projectsFr,
       members: membersFr,
@@ -67,6 +76,9 @@ export const resources = {
       devices: devicesEn,
       ui: uiEn,
       dashboard: dashboardEn,
+      designs: designsEn,
+      kit: kitEn,
+      recruitment: recruitmentEn,
       eventsApp: eventsEn,
       projects: projectsEn,
       members: membersEn,
