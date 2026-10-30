@@ -3,6 +3,8 @@
 Specs live in `docs/specs/` (start with `project.md`). Read the relevant spec before changing a module.
 Answered design questions: `docs/specs/decisions/`.
 
+For any UI change, read `.agent/skills/design-consistency/SKILL.md` alongside the frontend and visual identity specifications.
+
 ## Git
 
 - Conventional commits; every commit signed (`git commit -S`).

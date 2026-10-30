@@ -56,5 +56,16 @@
   "notifications": {
     "title": "Notifications non lues",
     "empty": "Vous êtes à jour."
+  },
+  "navigation": {
+    "workspace": "Espace de travail",
+    "resources": "Matériel et ressources",
+    "management": "Gestion"
+  },
+  "sections": {
+    "priority": "À suivre maintenant",
+    "priorityLead": "Validations, emprunts et matériel à surveiller.",
+    "activity": "Vie de l'Atelier",
+    "activityLead": "Événements, projets et informations utiles."
   }
 }

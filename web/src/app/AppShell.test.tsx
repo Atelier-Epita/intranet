@@ -40,6 +40,8 @@ describe('AppShell', () => {
       'href',
       '/app/events',
     );
+    expect(within(nav).getByText('Espace de travail')).toBeInTheDocument();
+    expect(within(nav).queryByText('Gestion')).not.toBeInTheDocument();
     const main = screen.getByRole('main');
     expect(main).toHaveClass('legacy-flow');
     expect(within(main).getByTestId('outlet')).toBeInTheDocument();

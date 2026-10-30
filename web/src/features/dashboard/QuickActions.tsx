@@ -60,13 +60,20 @@ export function QuickActions() {
   return (
     <nav aria-label={t('dashboard.quick.title')} className="mb-6" data-ui>
       <ul className="flex flex-wrap gap-2 sm:gap-3">
-        {actions.map(({ key, icon: Icon, link }) => (
+        {actions.map(({ key, icon: Icon, link }, index) => (
           <li key={key}>
             <Link
               {...link}
-              className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3.5 py-2 font-semibold text-secondary text-sm shadow-xs outline-focus-ring ring-1 ring-primary ring-inset hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2"
+              className={
+                index === 0
+                  ? 'inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-solid px-4 py-2.5 font-semibold text-black text-sm shadow-xs outline-focus-ring transition-colors hover:bg-brand-solid_hover focus-visible:outline-2 focus-visible:outline-offset-2'
+                  : 'inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3.5 py-2.5 font-medium text-secondary text-sm outline-focus-ring ring-1 ring-primary ring-inset transition-colors hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2'
+              }
             >
-              <Icon className="size-5 text-fg-quaternary" aria-hidden="true" />
+              <Icon
+                className={index === 0 ? 'size-5 text-black' : 'size-5 text-fg-quaternary'}
+                aria-hidden="true"
+              />
               {t(`dashboard.quick.${key}`)}
             </Link>
           </li>

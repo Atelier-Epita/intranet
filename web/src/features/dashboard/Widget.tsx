@@ -90,16 +90,16 @@ export function WidgetRow({
   muted?: boolean;
 }) {
   return (
-    <li className="flex items-start justify-between gap-3 py-2.5">
+    <li className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5 py-3">
       <div className="min-w-0">
         <p
-          className={cx('truncate font-medium text-sm', muted ? 'text-quaternary' : 'text-primary')}
+          className={cx('break-words font-medium text-sm leading-5', muted ? 'text-quaternary' : 'text-primary')}
         >
           {title}
         </p>
         {meta && <p className="mt-0.5 text-sm text-tertiary">{meta}</p>}
       </div>
-      {aside && <div className="shrink-0">{aside}</div>}
+      {aside && <div className="shrink-0 self-start">{aside}</div>}
     </li>
   );
 }

@@ -75,6 +75,8 @@ describe('DashboardPage', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Bonjour Ada Lovelace' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'À suivre maintenant' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: "Vie de l'Atelier" })).toBeInTheDocument();
     const quick = screen.getByRole('navigation', { name: 'Actions rapides' });
     expect(within(quick).getAllByRole('link')).toHaveLength(5);
 
@@ -120,6 +122,7 @@ describe('DashboardPage', () => {
     expect(await screen.findByText('Vous êtes à jour.')).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Actions rapides' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('region')).toHaveLength(2);
+    expect(screen.queryByRole('heading', { name: 'À suivre maintenant' })).not.toBeInTheDocument();
   });
 
   it('loads widgets independently and retries failures', async () => {

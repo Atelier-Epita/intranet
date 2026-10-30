@@ -113,7 +113,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
                 <main
                   id="main"
                   tabIndex={-1}
-                  className="legacy-flow mx-auto w-full min-w-0 max-w-[90rem] flex-1 px-4 py-6 outline-hidden sm:px-6 lg:px-8 lg:py-8"
+                  className="legacy-flow mx-auto w-full min-w-0 max-w-[90rem] flex-1 px-4 py-5 outline-hidden sm:px-6 sm:py-7 lg:px-8 lg:py-8"
                 >
                   <Outlet />
                 </main>

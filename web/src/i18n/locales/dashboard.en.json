@@ -56,5 +56,16 @@
   "notifications": {
     "title": "Unread notifications",
     "empty": "You are all caught up."
+  },
+  "navigation": {
+    "workspace": "Workspace",
+    "resources": "Equipment and resources",
+    "management": "Management"
+  },
+  "sections": {
+    "priority": "Needs attention",
+    "priorityLead": "Approvals, borrowings and equipment to watch.",
+    "activity": "Atelier activity",
+    "activityLead": "Events, projects and useful updates."
   }
 }
