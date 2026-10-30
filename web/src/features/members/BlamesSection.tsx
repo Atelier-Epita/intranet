@@ -36,12 +36,20 @@ export function BlamesSection({ member }: { member: Member }) {
       </p>
       {manage && (
         <div className="flex flex-wrap gap-2">
-          <Button color="secondary" size="sm" onPress={() => mutation.mutate(-1)}
-            isDisabled={mutation.isPending || count === 0}>
+          <Button
+            color="secondary"
+            size="sm"
+            onPress={() => mutation.mutate(-1)}
+            isDisabled={mutation.isPending || count === 0}
+          >
             {t('members.blames.remove')}
           </Button>
-          <Button color="secondary" size="sm" onPress={() => mutation.mutate(1)}
-            isDisabled={mutation.isPending || count >= 9999}>
+          <Button
+            color="secondary"
+            size="sm"
+            onPress={() => mutation.mutate(1)}
+            isDisabled={mutation.isPending || count >= 9999}
+          >
             {t('members.blames.add')}
           </Button>
         </div>
