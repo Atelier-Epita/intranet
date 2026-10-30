@@ -14,6 +14,7 @@ import { Spoiler } from '../../components/Spoiler';
 import { toast } from '../../components/toast';
 import { formatDate } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
+import { BlamesSection } from './BlamesSection';
 import { DepartureActions } from './DepartureActions';
 import { useMemberEditModal } from './overlays';
 import { memberKeys, siteNames, statusLabel, useSites, useStatuses } from './queries';
@@ -65,6 +66,7 @@ export function ProfileTab({ member }: { member: Member }) {
           </Spoiler>
         </section>
       )}
+      {!member.erased && <BlamesSection member={member} />}
       {canUpdate && !member.erased && <StatusForm key={member.status} member={member} />}
       <DepartureActions member={member} />
     </div>

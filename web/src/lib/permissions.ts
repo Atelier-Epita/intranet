@@ -38,6 +38,7 @@ export const Permissions = {
   membersReadPrivate: 'members.member.read_private',
   membersExport: 'members.member.export',
   membersForceDelete: 'members.member.force_delete',
+  blamesManage: 'members.blame.manage',
   statusesManage: 'members.status.manage',
   trainingsManage: 'members.training.manage',
   trainingsValidate: 'members.training.validate',

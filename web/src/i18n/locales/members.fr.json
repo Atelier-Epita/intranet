@@ -13,6 +13,14 @@
   "export": "Exporter (CSV)",
   "exporting": "Export…",
   "departed": "Départ en cours",
+  "blames": {
+    "title": "Blâmes",
+    "count_one": "{{count}} blâme",
+    "count_other": "{{count}} blâmes",
+    "add": "Ajouter un blâme",
+    "remove": "Retirer un blâme",
+    "saved": "Compteur de blâmes mis à jour."
+  },
   "changeStatus": "Changer le statut",
   "fields": {
     "name": "Nom",
@@ -147,6 +155,7 @@
     "kinds": {
       "member_created": "Membre créé",
       "profile_updated": "Profil modifié",
+      "blame_changed": "Compteur de blâmes modifié",
       "status_changed": "Statut modifié",
       "member_deleted": "Départ lancé",
       "member_restored": "Membre restauré",

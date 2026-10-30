@@ -34,6 +34,7 @@ export interface Member {
   poles: Pole[];
   site_ids: string[];
   status: string;
+  blame_count?: number;
   avatar_key?: string;
   created_at?: string;
   updated_at?: string;
@@ -187,6 +188,7 @@ export type HistoryKind =
   | 'member_created'
   | 'profile_updated'
   | 'status_changed'
+  | 'blame_changed'
   | 'member_deleted'
   | 'member_restored'
   | 'member_erased'

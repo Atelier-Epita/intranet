@@ -62,6 +62,11 @@ export function updateMember(id: string, patch: MemberPatch): Promise<Member> {
   return request(`${BASE}/${enc(id)}`, { method: 'PATCH', body: patch });
 }
 
+/** Adds or removes one blame. Only authorised administrators may call this API. */
+export function adjustMemberBlames(id: string, delta: 1 | -1): Promise<Member> {
+  return request(`${BASE}/${enc(id)}/blames`, { method: 'POST', body: { delta } });
+}
+
 export function setMemberStatus(id: string, status: string): Promise<Member> {
   return request(`${BASE}/${enc(id)}/status`, { method: 'PUT', body: { status } });
 }

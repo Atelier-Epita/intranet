@@ -13,6 +13,14 @@
   "export": "Export (CSV)",
   "exporting": "Exporting…",
   "departed": "Leaving",
+  "blames": {
+    "title": "Warnings",
+    "count_one": "{{count}} warning",
+    "count_other": "{{count}} warnings",
+    "add": "Add a warning",
+    "remove": "Remove a warning",
+    "saved": "Warning count updated."
+  },
   "changeStatus": "Change status",
   "fields": {
     "name": "Name",
@@ -140,6 +148,7 @@
     "kinds": {
       "member_created": "Member created",
       "profile_updated": "Profile updated",
+      "blame_changed": "Warning count changed",
       "status_changed": "Status changed",
       "member_deleted": "Departure started",
       "member_restored": "Member restored",
