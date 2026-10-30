@@ -10,6 +10,13 @@ afterEach(() => {
 const B = '/v1/members';
 
 describe('members api', () => {
+  it('adjusts blames through the dedicated route', async () => {
+    const m = mockApi({ [`POST ${B}/m1/blames`]: { id: 'm1', blame_count: 1 } });
+    const result = await api.adjustMemberBlames('m1', 1);
+    expect(result.blame_count).toBe(1);
+    expect(m.calls[0]?.body).toEqual({ delta: 1 });
+  });
+
   it('lists and reads members with filters and private flag', async () => {
     const m = mockApi({
       [`GET ${B}`]: page([]),

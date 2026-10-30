@@ -44,6 +44,29 @@ async function panel() {
 }
 
 describe('MemberPanel profile', () => {
+  it('shows the blame count but not edit controls for ordinary staff', async () => {
+    setup({}, [], member({ blame_count: 2 }));
+    const dialog = await panel();
+    expect(within(dialog).getByText('2 blâmes')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Ajouter un blâme' })).toBeNull();
+  });
+
+  it('allows an administrator to add and correct a blame', async () => {
+    const user = userEvent.setup();
+    const { api } = setup({
+      'POST /v1/members/m1/blames': (c: { body: { delta: number } }) =>
+        member({ blame_count: c.body.delta > 0 ? 1 : 0 }),
+    }, [Permissions.blamesManage], member({ blame_count: 0 }));
+    const dialog = await panel();
+    expect(within(dialog).getByRole('button', { name: 'Retirer un blâme' })).toBeDisabled();
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter un blâme' }));
+    await waitFor(() => expect(api.find('POST /v1/members/m1/blames')).toHaveLength(1));
+    expect(api.find('POST /v1/members/m1/blames')[0]?.body).toEqual({ delta: 1 });
+    await user.click(within(dialog).getByRole('button', { name: 'Retirer un blâme' }));
+    await waitFor(() => expect(api.find('POST /v1/members/m1/blames')).toHaveLength(2));
+    expect(api.find('POST /v1/members/m1/blames')[1]?.body).toEqual({ delta: -1 });
+  });
+
   it('shows the profile, switches tabs and hides restricted sections', async () => {
     const user = userEvent.setup();
     const { router } = setup({ 'GET /v1/members/m1/history': page([]) }, []);
