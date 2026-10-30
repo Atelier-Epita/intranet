@@ -4,6 +4,7 @@ package seed
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
@@ -111,14 +112,30 @@ func Run(ctx context.Context, st *store.Store, rs *roles.Service, dev bool) erro
 		}
 	}
 	for _, in := range Roles() {
-		if _, found, err := st.RoleByName(ctx, in.Name, ""); err != nil {
-			return err
-		} else if !found {
-			if _, err := rs.Create(ctx, in, true); err != nil {
-				return fmt.Errorf("seed role %s: %w", in.Name, err)
-			}
-		}
-	}
+        existing, found, err := st.RoleByName(ctx, in.Name, "")
+        if err != nil {
+            return err
+        }
+        if !found {
+            if _, err := rs.Create(ctx, in, true); err != nil {
+                return fmt.Errorf("seed role %s: %w", in.Name, err)
+            }
+            continue
+        }
+        // Upgrade the existing seeded Bureau role without resetting customised grants.
+        if in.Name == AdminRole && existing.System {
+            perm := "members.blame.manage"
+            has := slices.ContainsFunc(existing.Grants, func(g model.Grant) bool { return g.Permission == perm })
+            if !has {
+                p, _ := catalog.Get(perm)
+                resource := fmt.Sprintf("atl:%s:*:%s/*", p.Service(), strings.TrimPrefix(p.ResourceType(), p.Service()+"_"))
+                grants := append(append([]model.Grant{}, existing.Grants...), model.Grant{Permission: perm, Resource: resource})
+                if _, err := rs.ReplaceGrants(ctx, existing.ID, grants); err != nil {
+                    return fmt.Errorf("upgrade Bureau grants: %w", err)
+                }
+            }
+        }
+    }
 	if !dev {
 		return nil
 	}

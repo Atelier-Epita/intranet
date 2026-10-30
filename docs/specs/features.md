@@ -47,6 +47,9 @@ Frontend for Keycloak and Google Workspace accounts, managed by association admi
 - Membership terms: renewed every year automatically; history of terms kept.
 - Member statuses are customisable in the UI (seed: active, alumni, honorary, board, ...).
 - Member history: membership terms, roles over time, poles, mandates (bureau positions), participation in projects and events.
+- Every staff member has a blame counter (initial value zero). A dedicated elevated administrator-only permission
+  allows adding or removing one blame at a time. Each change is audited and appears in the member timeline.
+  Additions notify the member by e-mail (through the existing notifications pipeline); corrections do not.
 - Trainings (formations):
   - Training types are configurable (name, related tools, validity duration, ...).
   - Validating a training is a permission that can be granted to any role.

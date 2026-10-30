@@ -60,6 +60,21 @@ func TestRun(t *testing.T) {
 	}
 }
 
+func TestBlameGrantOnlyInBureau(t *testing.T) {
+    found := false
+    for _, role := range seed.Roles() {
+        for _, grant := range role.Grants {
+            if grant.Permission == "members.blame.manage" {
+                if role.Name != seed.AdminRole {
+                    t.Fatalf("non-admin role %s can modify blames", role.Name)
+                }
+                found = true
+            }
+        }
+    }
+    if !found { t.Fatal("Bureau missing the blame grant") }
+}
+
 func TestPaymentGrants(t *testing.T) {
 	want := map[string]bool{"Bureau": true, "Trésorier": true}
 	for _, in := range seed.Roles() {

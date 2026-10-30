@@ -9,7 +9,7 @@ info:
     Permissions (checked through authz, deny by default): `members.member.read|create|update|delete`,
     `members.member.read_private` (sensitive), `members.member.export` (sensitive),
     `members.member.force_delete` (sensitive), `members.status.manage`, `members.training.manage`,
-    `members.training.validate`. A member can always read their own profile (with private fields) and update
+    `members.training.validate`, `members.blame.manage` (elevated, administrator only). A member can always read their own profile (with private fields) and update
     its basic fields (display name, pronouns, locale, personal e-mail, phone, birth date, avatar).
     Resource ARNs: `atl:members:*:member/<id>` (site parents passed from `site_ids`), `atl:members:*:training/<id>`,
     `atl:members:*:status/<id>`.
@@ -391,6 +391,24 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Member'}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/members/{id}/blames:
+    post:
+      operationId: adjustMemberBlames
+      summary: Add or remove one blame (members.blame.manage, elevated)
+      description: Every change is audited and reflected in history; an addition triggers an e-mail notification.
+      parameters: [{$ref: '#/components/parameters/id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [delta]
+              properties:
+                delta: {type: integer, enum: [-1, 1]}
+      responses:
+        '200': {$ref: '#/components/responses/Member'}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/members/{id}/history:
     get:
       operationId: getMemberHistory
@@ -661,6 +679,7 @@ components:
         poles: {type: array, items: {$ref: '#/components/schemas/Pole'}}
         site_ids: {type: array, items: {type: string}}
         status: {type: string}
+        blame_count: {type: integer, minimum: 0, maximum: 9999}
         avatar_key: {type: string}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
