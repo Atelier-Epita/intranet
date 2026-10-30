@@ -1,0 +1,174 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web / lint, types, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.3
+          run_install: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Biome
+        run: pnpm lint
+      - name: TypeScript
+        run: pnpm typecheck
+      - name: Vitest with coverage
+        run: pnpm test
+      - name: Production web build
+        run: pnpm build
+
+  go-lint:
+    name: Go / golangci-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
+          cache-dependency-path: |
+            go.work.sum
+            **/go.sum
+      - name: Lint every Go module
+        shell: bash
+        run: |
+          set -euo pipefail
+          for module in pkg services/*; do
+            if [[ -f "$module/go.mod" ]]; then
+              echo "::group::golangci-lint $module"
+              (cd "$module" && go tool golangci-lint run --config "$GITHUB_WORKSPACE/.golangci.yml" ./...)
+              echo "::endgroup::"
+            fi
+          done
+
+  go-test:
+    name: Go / tests (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: core
+            modules: pkg services/authz services/gateway services/members services/audit
+          - group: operations
+            modules: services/borrowing services/devices services/events services/files services/inventory
+          - group: finance-and-projects
+            modules: services/finance services/bank-sync services/projects
+          - group: platform
+            modules: services/notifications services/search
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
+          cache-dependency-path: |
+            go.work.sum
+            **/go.sum
+      - name: Check Docker (testcontainers dependency)
+        run: docker info --format 'Docker server: {{.ServerVersion}}'
+      - name: Run unit and integration tests with coverage
+        shell: bash
+        run: |
+          set -euo pipefail
+          for module in ${{ matrix.modules }}; do
+            echo "::group::go test $module"
+            (cd "$module" && go test -count=1 -cover ./...)
+            echo "::endgroup::"
+          done
+
+  go-build:
+    name: Go / production builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
+          cache-dependency-path: |
+            go.work.sum
+            **/go.sum
+      - name: Build every Go service
+        run: make build
+
+  browser:
+    name: Web / Playwright Chromium
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.3
+          run_install: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Set up Go (label renderer browser tests)
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
+          cache-dependency-path: |
+            go.work.sum
+            **/go.sum
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run browser tests
+        run: pnpm exec playwright test --project=chromium
+      - name: Upload browser diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-chromium
+          path: |
+            web/playwright-report/
+            web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
