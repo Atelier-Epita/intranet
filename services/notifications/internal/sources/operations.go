@@ -121,6 +121,20 @@ func eventCreated(ctx context.Context, h *Handler, ev cloudevent.Event) error {
 	return h.toUsers(ctx, m, users...)
 }
 
+// blameChanged only notifies the recipient when a blame is added, not corrected.
+func blameChanged(ctx context.Context, h *Handler, ev cloudevent.Event) error {
+    var d struct {
+        Delta int `json:"delta"`
+        To    int `json:"to"`
+    }
+    if !h.decode(ctx, ev, &d) || d.Delta != 1 || !validID(ev.Subject) || d.To < 1 {
+        return nil
+    }
+    m := message(ev, catalog.MembersBlameReceived, "", "/app/members?panel=member&id="+ev.Subject,
+        map[string]string{"count": strconv.Itoa(d.To)})
+    return h.toUsers(ctx, m, ev.Subject)
+}
+
 func memberErased(ctx context.Context, h *Handler, ev cloudevent.Event) error {
 	id := ev.Subject
 	if id == "" {
@@ -147,4 +161,5 @@ func init() {
 	on("projects.project.member_added", memberAdded)
 	on("events.event.created", eventCreated)
 	on("members.member.erased", memberErased)
+	on("members.member.blame_changed", blameChanged)
 }

@@ -60,6 +60,10 @@ func (d *Dispatcher) Dispatch(ctx context.Context, r Request) (Result, error) {
 		r.Message.Params = map[string]string{}
 	}
 	users := Recipients(r.Users, r.Message.ActorID)
+	// The recipient must get disciplinary notices, including when the actor is themself.
+	if r.Message.Type == catalog.MembersBlameReceived && r.Message.ActorID != "" && slices.Contains(r.Users, r.Message.ActorID) {
+		users = append(users, r.Message.ActorID)
+	}
 	chans, err := d.Prefs.Channels(ctx, users, t.ID)
 	if err != nil {
 		return Result{}, err

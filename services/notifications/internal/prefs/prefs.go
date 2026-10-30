@@ -77,6 +77,8 @@ func (s *Service) Set(ctx context.Context, userID string, changes map[string][]c
 	for typ, cs := range changes {
 		if _, ok := catalog.Get(typ); !ok {
 			fields["types."+typ] = "unknown"
+		} else if typ == catalog.MembersBlameReceived && cs != nil && !slices.Contains(cs, catalog.Email) {
+			fields["types."+typ] = "email_required"
 		} else if !catalog.ValidChannels(cs) || len(cs) > len(catalog.Channels) {
 			fields["types."+typ] = "channels"
 		}

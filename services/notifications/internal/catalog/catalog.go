@@ -72,6 +72,7 @@ const (
 	BankConsentExpiring   = "bank.consent_expiring"
 	BankConsentExpired    = "bank.consent_expired"
 	MembersTrainingExpiry = "members.training_expiring"
+	MembersBlameReceived = "members.blame_received"
 	ProjectsMemberAdded   = "projects.member_added"
 	EventsPublicCreated   = "events.public_event_created"
 	MonitoringAlert       = "monitoring.alert"
@@ -105,6 +106,7 @@ func init() {
 		Type{ID: BankConsentExpiring, Category: "finance", Defaults: mail, Org: true, Recipients: "holders of finance.account.manage on the site"},
 		Type{ID: BankConsentExpired, Category: "finance", Defaults: mail, Org: true, Recipients: "holders of finance.account.manage on the site"},
 		Type{ID: MembersTrainingExpiry, Category: "members", Defaults: mail, Recipients: "member"},
+		Type{ID: MembersBlameReceived, Category: "members", Defaults: mail, Recipients: "member receiving a blame"},
 		Type{ID: ProjectsMemberAdded, Category: "projects", Defaults: inbox, Recipients: "added member"},
 		Type{ID: EventsPublicCreated, Category: "events", OptIn: true, Org: true, Recipients: "users who opted in"},
 		Type{ID: MonitoringAlert, Category: "monitoring", Defaults: mail, Org: true, Recipients: "holders of notifications.broadcast.send and ALERT_EMAIL"},

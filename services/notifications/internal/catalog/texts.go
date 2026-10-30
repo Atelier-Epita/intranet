@@ -55,6 +55,10 @@ var texts = map[string]map[string]Text{
 		"fr": {"Accès bancaire expiré", "Le consentement de la connexion bancaire {{.provider}} a expiré : la synchronisation est arrêtée."},
 		"en": {"Bank access expired", "The consent of the {{.provider}} bank connection expired: synchronisation stopped."},
 	},
+	MembersBlameReceived: {
+        "fr": {"Un blâme vous a été attribué", "Vous avez reçu un blâme de l'Atelier. Votre compteur est désormais de {{.count}}. Vous pouvez consulter votre fiche dans l'intranet."},
+        "en": {"A warning has been issued to you", "You have received a warning from the Atelier. Your current count is {{.count}}. You can view your record on the intranet."},
+    },
 	MembersTrainingExpiry: {
 		"fr": {"Formation bientôt expirée", "Votre formation « {{.training}} » expire le {{date .expires_at}}."},
 		"en": {"Training expiring", "Your \"{{.training}}\" training expires on {{date .expires_at}}."},
