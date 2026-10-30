@@ -31,6 +31,7 @@ const (
 	PermStatus      = "members.status.manage"
 	PermTraining    = "members.training.manage"
 	PermValidate    = "members.training.validate"
+	PermBlameManage = "members.blame.manage"
 )
 
 // Authorizer asks authz for decisions.
@@ -69,6 +70,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.DELETE("/:id", h.delete)
 	g.POST("/:id/restore", h.restore)
 	g.PUT("/:id/status", h.setStatus)
+	g.POST("/:id/blames", h.adjustBlames)
 	g.GET("/:id/history", h.history)
 	g.GET("/:id/terms", h.terms)
 	h.registerMandates(g)

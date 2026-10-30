@@ -33,6 +33,7 @@ type Member struct {
 	Poles           []string   `bson:"poles"`
 	SiteIDs         []string   `bson:"site_ids"`
 	Status          string     `bson:"status"`
+	BlameCount      int        `bson:"blame_count"`
 	AvatarKey       string     `bson:"avatar_key,omitempty"`
 	CreatedAt       time.Time  `bson:"created_at"`
 	UpdatedAt       time.Time  `bson:"updated_at"`
@@ -60,6 +61,7 @@ type View struct {
 	Poles          []string   `json:"poles"`
 	SiteIDs        []string   `json:"site_ids"`
 	Status         string     `json:"status"`
+	BlameCount     int        `json:"blame_count"`
 	AvatarKey      string     `json:"avatar_key,omitempty"`
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
@@ -109,6 +111,9 @@ func ARN(id string) arn.ARN { return arn.New("members", arn.Wildcard, "member", 
 
 // Collection is the ARN covering every member.
 var Collection = ARN(arn.Wildcard)
+
+// BlameARN identifies a member counter for a dedicated permission.
+func BlameARN(id string) arn.ARN { return arn.New("members", arn.Wildcard, "blame", id) }
 
 // SiteParents returns the site ARNs of the given site IDs.
 func SiteParents(sites []string) []arn.ARN {

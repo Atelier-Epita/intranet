@@ -83,6 +83,7 @@ var eventKinds = map[string]string{
 	member.EventCreated: "member_created", member.EventStatusChanged: "status_changed",
 	member.EventUpdated: "profile_updated", member.EventDeleted: "member_deleted",
 	member.EventRestored: "member_restored", member.EventErased: "member_erased",
+	member.EventBlameChanged: "blame_changed",
 }
 
 // lifecycle holds the non-PII fields of member events.
@@ -120,6 +121,10 @@ func memberEvents(ctx context.Context, st *store.Store, id string) ([]Entry, err
 			}
 		case member.EventDeleted:
 			d["purge_at"] = l.PurgeAt
+		case member.EventBlameChanged:
+			var change member.BlameChangedData
+			_ = e.Decode(&change)
+			d["from"], d["to"], d["delta"] = change.From, change.To, change.Delta
 		}
 		out = append(out, Entry{ID: e.ID, Kind: eventKinds[e.Type], At: e.OccurredAt, Data: d})
 	}

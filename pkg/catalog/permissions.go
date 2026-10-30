@@ -36,6 +36,7 @@ var permissions = join(
 		{Name: "members.status.manage", Scope: Global},
 		{Name: "members.training.manage", Scope: Global},
 		{Name: "members.training.validate", Scope: Global},
+		{Name: "members.blame.manage", Scope: Global, Elevated: true},
 	},
 	// Audit.
 	[]Permission{{Name: "audit.record.read", Scope: Global, Sensitive: true}},

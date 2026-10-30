@@ -91,7 +91,8 @@ func (s *Service) View(ctx context.Context, m Member, withPrivate bool) (View, e
 	v := View{
 		ID: m.ID, FirstName: m.FirstName, LastName: m.LastName, DisplayName: m.DisplayName,
 		WorkspaceEmail: m.WorkspaceEmail, Pronouns: m.Pronouns, Locale: m.Locale, Poles: nonNil(m.Poles),
-		SiteIDs: nonNil(m.SiteIDs), Status: m.Status, AvatarKey: m.AvatarKey, CreatedAt: m.CreatedAt,
+		SiteIDs: nonNil(m.SiteIDs), Status: m.Status, BlameCount: m.BlameCount,
+		AvatarKey: m.AvatarKey, CreatedAt: m.CreatedAt,
 		UpdatedAt: m.UpdatedAt, DeletedAt: m.DeletedAt, PurgeAt: m.PurgeAt, Erased: m.ErasedAt != nil,
 	}
 	if !withPrivate || m.ErasedAt != nil {

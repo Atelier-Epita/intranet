@@ -10,6 +10,7 @@ const (
 	EventCreated       = "members.member.created"
 	EventUpdated       = "members.member.updated"
 	EventStatusChanged = "members.member.status_changed"
+	EventBlameChanged  = "members.member.blame_changed"
 	EventDeleted       = "members.member.deleted"
 	EventRestored      = "members.member.restored"
 	EventErased        = "members.member.erased"
@@ -57,6 +58,13 @@ type UpdatedData struct {
 type StatusChangedData struct {
 	From string `bson:"from" json:"from"`
 	To   string `bson:"to" json:"to"`
+}
+
+// BlameChangedData records a counter adjustment without personal information.
+type BlameChangedData struct {
+	From  int `bson:"from" json:"from"`
+	To    int `bson:"to" json:"to"`
+	Delta int `bson:"delta" json:"delta"`
 }
 
 // DeletedData is the payload of members.member.deleted.
