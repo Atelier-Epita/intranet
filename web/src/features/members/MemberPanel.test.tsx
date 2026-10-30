@@ -53,10 +53,14 @@ describe('MemberPanel profile', () => {
 
   it('allows an administrator to add and correct a blame', async () => {
     const user = userEvent.setup();
-    const { api } = setup({
-      'POST /v1/members/m1/blames': (c: { body: { delta: number } }) =>
-        member({ blame_count: c.body.delta > 0 ? 1 : 0 }),
-    }, [Permissions.blamesManage], member({ blame_count: 0 }));
+    const { api } = setup(
+      {
+        'POST /v1/members/m1/blames': (c: { body: { delta: number } }) =>
+          member({ blame_count: c.body.delta > 0 ? 1 : 0 }),
+      },
+      [Permissions.blamesManage],
+      member({ blame_count: 0 }),
+    );
     const dialog = await panel();
     expect(within(dialog).getByRole('button', { name: 'Retirer un blâme' })).toBeDisabled();
     await user.click(within(dialog).getByRole('button', { name: 'Ajouter un blâme' }));
