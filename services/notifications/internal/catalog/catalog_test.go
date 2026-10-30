@@ -19,7 +19,7 @@ func TestCatalogue(t *testing.T) {
 				"items": "2", "due_at": "2026-10-09T08:00:00Z", "amount_cents": "1234", "decision": "approved",
 				"title": "T", "body": "B", "alertname": "Down", "status": "resolved", "summary": "S", "instance": "i",
 				"expires_at": "2026-10-09T08:00:00Z", "starts_at": "2026-10-09T08:00:00Z", "training": "Laser", "number": "F-1",
-				"provider": "wise", "quantity": "1", "threshold": "2", "unit": "kg", "name": "P",
+				"provider": "wise", "quantity": "1", "threshold": "2", "unit": "kg", "name": "P", "count": "1",
 			})
 			if title == typ.ID || title == "" || strings.Contains(title+body, "<no value>") {
 				t.Errorf("%s/%s: %q %q", typ.ID, l, title, body)
