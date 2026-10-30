@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { SearchLg } from '@untitledui/icons';
-import { type KeyboardEvent, useId, useMemo, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SEARCH_MIN_CHARS, search } from '../api/search';
 import { ResultLabel } from '../features/search/ResultLabel';
@@ -24,6 +24,7 @@ export function SearchBar() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const id = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const listId = `${id}-results`;
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
@@ -37,6 +38,23 @@ export function SearchBar() {
   // The "see all" option follows the results.
   const seeAll = flat.length;
   const count = flat.length > 0 ? flat.length + 1 : 0;
+
+  useEffect(() => {
+    function onShortcut(event: globalThis.KeyboardEvent) {
+      if (
+        event.key.toLowerCase() !== 'k' ||
+        (!event.ctrlKey && !event.metaKey) ||
+        event.altKey ||
+        event.shiftKey
+      ) {
+        return;
+      }
+      event.preventDefault();
+      inputRef.current?.focus();
+    }
+    document.addEventListener('keydown', onShortcut);
+    return () => document.removeEventListener('keydown', onShortcut);
+  }, []);
 
   function go(href: string) {
     setOpen(false);
@@ -78,6 +96,7 @@ export function SearchBar() {
         aria-hidden="true"
       />
       <input
+        ref={inputRef}
         id={id}
         type="search"
         role="combobox"

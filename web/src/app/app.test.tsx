@@ -39,6 +39,16 @@ afterEach(() => {
 });
 
 describe('SearchBar', () => {
+  it('focuses global search with Ctrl+K or Cmd+K', () => {
+    renderWithI18n(<SearchBar />);
+    const input = screen.getByRole('combobox', { name: "Rechercher dans l'intranet" });
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    expect(input).toHaveFocus();
+    input.blur();
+    fireEvent.keyDown(document, { key: 'k', metaKey: true });
+    expect(input).toHaveFocus();
+  });
+
   it('shows results under the bar and navigates with the keyboard', async () => {
     vi.useFakeTimers();
     fetchMock.mockResolvedValue(
