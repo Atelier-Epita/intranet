@@ -10,6 +10,8 @@ COPY . .
 # Public API URL used by the browser; Vite inlines it at build time.
 ARG VITE_API_URL=http://localhost:8080
 ENV VITE_API_URL=${VITE_API_URL}
+ARG VITE_ADDRESS_COMPLETION_URL=https://data.geopf.fr/geocodage/completion/
+ENV VITE_ADDRESS_COMPLETION_URL=${VITE_ADDRESS_COMPLETION_URL}
 RUN pnpm build \
   && mkdir -p /out/node_modules \
   && cp -rL node_modules/srvx /out/node_modules/srvx \

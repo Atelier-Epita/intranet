@@ -1,0 +1,234 @@
+.design-preview[data-concept="house"] {
+  --d-paper: #f9f5ed;
+  --d-ink: #372f26;
+  --d-muted: #6b6155;
+  --d-line: #d8ccbb;
+  --d-soft: #eee4d4;
+  --d-display: "Atkinson Hyperlegible", sans-serif;
+}
+
+[data-theme="dark"] .design-preview[data-concept="house"] {
+  --d-paper: #29251f;
+  --d-ink: #f5ecdc;
+  --d-muted: #ccbeaa;
+  --d-line: #574c3f;
+  --d-soft: #3b3329;
+}
+.design-preview[data-concept="house"] .design-header {
+  border-bottom: 1px solid var(--d-line);
+}
+.design-preview[data-concept="house"] .design-member {
+  border-radius: 24px;
+}
+.house-hero {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  align-items: center;
+  gap: 88px;
+  padding-block: 80px 104px;
+}
+.house-collage {
+  position: relative;
+  padding: 16px 24px 56px 0;
+}
+.house-main-photo {
+  transform: rotate(-3deg);
+  background: var(--d-paper);
+  border: 1px solid var(--d-line);
+  padding: 12px;
+  box-shadow: 0 12px 20px #372f2614;
+}
+.house-main-photo img {
+  width: 100%;
+  height: 408px;
+  object-fit: cover;
+  object-position: center;
+  filter: saturate(0.55);
+}
+.house-main-photo figcaption {
+  padding-top: 16px;
+  padding-bottom: 4px;
+  color: var(--d-muted);
+  font-size: 12px;
+  text-align: center;
+}
+.house-note {
+  position: absolute;
+  right: -8px;
+  bottom: 0;
+  width: 224px;
+  padding: 24px;
+  background: var(--d-yellow);
+  color: var(--d-button-text);
+  transform: rotate(4deg);
+  box-shadow: 0 8px 12px #372f2614;
+}
+.house-note > span {
+  font-size: 32px;
+  line-height: 1;
+}
+.house-note p {
+  font-size: 20px;
+  font-weight: 700;
+  margin-top: 12px;
+  line-height: 1.2;
+}
+.house-linework {
+  position: absolute;
+  width: 136px;
+  height: 160px;
+  left: -48px;
+  bottom: -32px;
+  color: var(--d-muted);
+  opacity: 0.3;
+}
+.house-copy h1 {
+  max-width: 16ch;
+  font-size: clamp(48px, 5vw, 72px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+  margin-block: 24px;
+}
+.house-copy .design-button {
+  border-radius: 28px;
+}
+.house-places {
+  margin-top: 32px;
+  color: var(--d-muted);
+  font-size: 14px;
+}
+.design-preview[data-concept="house"] .design-workshops {
+  display: block;
+  padding-top: 48px;
+  border-top: 1px solid var(--d-line);
+}
+.design-preview[data-concept="house"] .design-section-intro {
+  max-width: 640px;
+}
+.design-preview[data-concept="house"] .design-section-intro > p:last-child {
+  max-width: 54ch;
+}
+.design-preview[data-concept="house"] .design-pole-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 56px;
+  margin-top: 40px;
+}
+.design-preview[data-concept="house"] .design-pole-list li:last-child {
+  border-bottom: 0;
+}
+.design-preview[data-concept="house"] .design-pole-list button {
+  grid-template-columns: 40px 1fr 24px;
+  gap: 20px;
+  padding-block: 28px;
+}
+.design-preview[data-concept="house"] .design-pole-number {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  border: 1px solid var(--d-line);
+  border-radius: 50%;
+}
+.house-invitation {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  background: var(--d-soft);
+  border-radius: 24px;
+  padding: 32px;
+  margin-bottom: 64px;
+}
+.house-asterisk {
+  font-size: 64px;
+  line-height: 1;
+  color: var(--d-ink);
+}
+.house-invitation h2 {
+  font-size: 24px;
+  font-weight: 700;
+}
+.house-invitation p {
+  margin-top: 12px;
+  max-width: 56ch;
+  color: var(--d-muted);
+}
+.house-invitation .design-text-link {
+  margin-left: auto;
+  max-width: 24ch;
+  flex-shrink: 0;
+}
+.design-preview[data-concept="house"] .design-visit h2 {
+  font-weight: 700;
+}
+
+@media (max-width: 1000px) {
+  .house-hero {
+    gap: 48px;
+    padding-block: 64px;
+  }
+  .house-main-photo img {
+    height: 360px;
+  }
+  .house-note {
+    right: -24px;
+    width: 192px;
+    padding: 20px;
+  }
+  .house-note p {
+    font-size: 18px;
+  }
+  .house-invitation {
+    flex-wrap: wrap;
+  }
+  .house-invitation .design-text-link {
+    margin-left: 96px;
+  }
+}
+
+@media (max-width: 700px) {
+  .house-hero {
+    grid-template-columns: 1fr;
+    gap: 40px;
+    padding-block: 40px 64px;
+  }
+  .house-copy {
+    order: -1;
+  }
+  .house-copy h1 {
+    font-size: 48px;
+  }
+  .house-collage {
+    margin: 8px 8px 0;
+    padding-bottom: 48px;
+  }
+  .house-main-photo img {
+    height: 320px;
+  }
+  .house-note {
+    right: -4px;
+  }
+  .house-linework {
+    left: -24px;
+    width: 100px;
+    height: 120px;
+  }
+  .design-preview[data-concept="house"] .design-pole-list {
+    grid-template-columns: 1fr;
+    margin-top: 32px;
+  }
+  .house-invitation {
+    padding: 24px;
+    gap: 20px;
+    margin-bottom: 48px;
+  }
+  .house-asterisk {
+    font-size: 48px;
+  }
+  .house-invitation .design-text-link {
+    margin-left: 0;
+  }
+}

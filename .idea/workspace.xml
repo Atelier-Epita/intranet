@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="ALL" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="bbea5e83-2808-4cae-8c48-637c1d8eef5b" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/go.work.sum" beforeDir="false" afterPath="$PROJECT_DIR$/go.work.sum" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="GOROOT" url="file:///usr/lib/go" />
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="ProjectColorInfo"><![CDATA[{
+  "associatedIndex": 1,
+  "fromUser": false
+}]]></component>
+  <component name="ProjectId" id="3KQ5XylQ1sHcGqR57jChVABphWR" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.GoLinterPluginOnboardingV2": "true",
+    "RunOnceActivity.GoLinterPluginStorageMigration": "true",
+    "RunOnceActivity.GoOptimizationToolWindowEnableInLayout.v333333": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.go.analysis.ui.options.defaults": "true",
+    "RunOnceActivity.go.formatter.settings.were.checked": "true",
+    "RunOnceActivity.go.modules.go.list.on.any.changes.was.set": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "codeWithMe.voiceChat.enabledByDefault": "false",
+    "git-widget-placeholder": "feat/ui-foundation",
+    "go.sdk.automatically.set": "true",
+    "last_opened_file_path": "/home/martin/Documents/Atelier/intranet2",
+    "nodejs_package_manager_path": "pnpm",
+    "run.configurations.included.in.services": "true"
+  }
+}]]></component>
+  <component name="RunDashboard">
+    <option name="configurationTypes">
+      <set>
+        <option value="GoApplicationRunConfiguration" />
+      </set>
+    </option>
+  </component>
+  <component name="RunManager" selected="Go Build.go build github.com/Atelier-Epita/intranet/services/audit/cmd/audit">
+    <configuration name="go build github.com/Atelier-Epita/intranet/services/audit/cmd/audit" type="GoApplicationRunConfiguration" factoryName="Go Application" nameIsGenerated="true">
+      <module name="intranet2" />
+      <working_directory value="$PROJECT_DIR$/services/audit" />
+      <kind value="PACKAGE" />
+      <package value="github.com/Atelier-Epita/intranet/services/audit/cmd/audit" />
+      <directory value="$PROJECT_DIR$" />
+      <auto_managed_config_id value="$PROJECT_DIR$/services/audit/cmd/audit" />
+      <method v="2" />
+    </configuration>
+    <configuration name="go build github.com/Atelier-Epita/intranet/services/authz/cmd/authz" type="GoApplicationRunConfiguration" factoryName="Go Application" nameIsGenerated="true">
+      <module name="intranet2" />
+      <working_directory value="$PROJECT_DIR$/services/authz" />
+      <kind value="PACKAGE" />
+      <package value="github.com/Atelier-Epita/intranet/services/authz/cmd/authz" />
+      <directory value="$PROJECT_DIR$" />
+      <auto_managed_config_id value="$PROJECT_DIR$/services/authz/cmd/authz" />
+      <method v="2" />
+    </configuration>
+    <configuration name="go build github.com/Atelier-Epita/intranet/services/bank-sync/cmd/bank-sync" type="GoApplicationRunConfiguration" factoryName="Go Application" nameIsGenerated="true">
+      <module name="intranet2" />
+      <working_directory value="$PROJECT_DIR$/services/bank-sync" />
+      <kind value="PACKAGE" />
+      <package value="github.com/Atelier-Epita/intranet/services/bank-sync/cmd/bank-sync" />
+      <directory value="$PROJECT_DIR$" />
+      <auto_managed_config_id value="$PROJECT_DIR$/services/bank-sync/cmd/bank-sync" />
+      <method v="2" />
+    </configuration>
+    <configuration name="go build github.com/Atelier-Epita/intranet/services/borrowing/cmd/borrowing" type="GoApplicationRunConfiguration" factoryName="Go Application" nameIsGenerated="true">
+      <module name="intranet2" />
+      <working_directory value="$PROJECT_DIR$/services/borrowing" />
+      <kind value="PACKAGE" />
+      <package value="github.com/Atelier-Epita/intranet/services/borrowing/cmd/borrowing" />
+      <directory value="$PROJECT_DIR$" />
+      <auto_managed_config_id value="$PROJECT_DIR$/services/borrowing/cmd/borrowing" />
+      <method v="2" />
+    </configuration>
+    <configuration name="go build github.com/Atelier-Epita/intranet/services/devices/cmd/devices-agent" type="GoApplicationRunConfiguration" factoryName="Go Application" nameIsGenerated="true">
+      <module name="intranet2" />
+      <working_directory value="$PROJECT_DIR$/services/devices" />
+      <kind value="PACKAGE" />
+      <package value="github.com/Atelier-Epita/intranet/services/devices/cmd/devices-agent" />
+      <directory value="$PROJECT_DIR$" />
+      <auto_managed_config_id value="$PROJECT_DIR$/services/devices/cmd/devices-agent" />
+      <method v="2" />
+    </configuration>
+    <configuration name="go build github.com/Atelier-Epita/intranet/services/devices/cmd/devices" type="GoApplicationRunConfiguration" factoryName="Go Application" nameIsGenerated="true">
+      <module name="intranet2" />
+      <working_directory value="$PROJECT_DIR$/services/devices" />
+      <kind value="PACKAGE" />
+      <package value="github.com/Atelier-Epita/intranet/services/devices/cmd/devices" />
+      <directory value="$PROJECT_DIR$" />
+      <auto_managed_config_id value="$PROJECT_DIR$/services/devices/cmd/devices" />
+      <method v="2" />
+    </configuration>
+    <configuration name="go build github.com/Atelier-Epita/intranet/services/events/cmd/events" type="GoApplicationRunConfiguration" factoryName="Go Application" nameIsGenerated="true">
+      <module name="intranet2" />
+      <working_directory value="$PROJECT_DIR$/services/events" />
+      <kind value="PACKAGE" />
+      <package value="github.com/Atelier-Epita/intranet/services/events/cmd/events" />
+      <directory value="$PROJECT_DIR$" />
+      <auto_managed_config_id value="$PROJECT_DIR$/services/events/cmd/events" />
+      <method v="2" />
+    </configuration>
+    <configuration name="go build github.com/Atelier-Epita/intranet/services/files/cmd/files" type="GoApplicationRunConfiguration" factoryName="Go Application" nameIsGenerated="true">
+      <module name="intranet2" />
+      <working_directory value="$PROJECT_DIR$/services/files" />
+      <kind value="PACKAGE" />
+      <package value="github.com/Atelier-Epita/intranet/services/files/cmd/files" />
+      <directory value="$PROJECT_DIR$" />
+      <auto_managed_config_id value="$PROJECT_DIR$/services/files/cmd/files" />
+      <method v="2" />
+    </configuration>
+    <configuration name="go build github.com/Atelier-Epita/intranet/services/finance/cmd/finance" type="GoApplicationRunConfiguration" factoryName="Go Application" nameIsGenerated="true">
+      <module name="intranet2" />
+      <working_directory value="$PROJECT_DIR$/services/finance" />
+      <kind value="PACKAGE" />
+      <package value="github.com/Atelier-Epita/intranet/services/finance/cmd/finance" />
+      <directory value="$PROJECT_DIR$" />
+      <auto_managed_config_id value="$PROJECT_DIR$/services/finance/cmd/finance" />
+      <method v="2" />
+    </configuration>
+    <configuration name="go build github.com/Atelier-Epita/intranet/services/gateway/cmd/gateway" type="GoApplicationRunConfiguration" factoryName="Go Application" nameIsGenerated="true">
+      <module name="intranet2" />
+      <working_directory value="$PROJECT_DIR$/services/gateway" />
+      <kind value="PACKAGE" />
+      <package value="github.com/Atelier-Epita/intranet/services/gateway/cmd/gateway" />
+      <directory value="$PROJECT_DIR$" />
+      <auto_managed_config_id value="$PROJECT_DIR$/services/gateway/cmd/gateway" />
+      <method v="2" />
+    </configuration>
+    <configuration name="go build github.com/Atelier-Epita/intranet/services/inventory/cmd/inventory" type="GoApplicationRunConfiguration" factoryName="Go Application" nameIsGenerated="true">
+      <module name="intranet2" />
+      <working_directory value="$PROJECT_DIR$/services/inventory" />
+      <kind value="PACKAGE" />
+      <package value="github.com/Atelier-Epita/intranet/services/inventory/cmd/inventory" />
+      <directory value="$PROJECT_DIR$" />
+      <auto_managed_config_id value="$PROJECT_DIR$/services/inventory/cmd/inventory" />
+      <method v="2" />
+    </configuration>
+    <configuration name="go build github.com/Atelier-Epita/intranet/services/members/cmd/members" type="GoApplicationRunConfiguration" factoryName="Go Application" nameIsGenerated="true">
+      <module name="intranet2" />
+      <working_directory value="$PROJECT_DIR$/services/members" />
+      <kind value="PACKAGE" />
+      <package value="github.com/Atelier-Epita/intranet/services/members/cmd/members" />
+      <directory value="$PROJECT_DIR$" />
+      <auto_managed_config_id value="$PROJECT_DIR$/services/members/cmd/members" />
+      <method v="2" />
+    </configuration>
+    <configuration name="go build github.com/Atelier-Epita/intranet/services/notifications/cmd/notifications" type="GoApplicationRunConfiguration" factoryName="Go Application" nameIsGenerated="true">
+      <module name="intranet2" />
+      <working_directory value="$PROJECT_DIR$/services/notifications" />
+      <kind value="PACKAGE" />
+      <package value="github.com/Atelier-Epita/intranet/services/notifications/cmd/notifications" />
+      <directory value="$PROJECT_DIR$" />
+      <auto_managed_config_id value="$PROJECT_DIR$/services/notifications/cmd/notifications" />
+      <method v="2" />
+    </configuration>
+    <configuration name="go build github.com/Atelier-Epita/intranet/services/projects/cmd/projects" type="GoApplicationRunConfiguration" factoryName="Go Application" nameIsGenerated="true">
+      <module name="intranet2" />
+      <working_directory value="$PROJECT_DIR$/services/projects" />
+      <kind value="PACKAGE" />
+      <package value="github.com/Atelier-Epita/intranet/services/projects/cmd/projects" />
+      <directory value="$PROJECT_DIR$" />
+      <auto_managed_config_id value="$PROJECT_DIR$/services/projects/cmd/projects" />
+      <method v="2" />
+    </configuration>
+    <configuration name="go build github.com/Atelier-Epita/intranet/services/search/cmd/search" type="GoApplicationRunConfiguration" factoryName="Go Application" nameIsGenerated="true">
+      <module name="intranet2" />
+      <working_directory value="$PROJECT_DIR$/services/search" />
+      <kind value="PACKAGE" />
+      <package value="github.com/Atelier-Epita/intranet/services/search/cmd/search" />
+      <directory value="$PROJECT_DIR$" />
+      <auto_managed_config_id value="$PROJECT_DIR$/services/search/cmd/search" />
+      <method v="2" />
+    </configuration>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-gosdk-63c95d513abe-08e7ff217c2b-org.jetbrains.plugins.go.sharedIndexes.bundled-GO-262.10968.67" />
+        <option value="bundled-js-predefined-d6986cc7102b-4abd2a77f808-JavaScript-GO-262.10968.67" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="bbea5e83-2808-4cae-8c48-637c1d8eef5b" name="Changes" comment="" />
+      <created>1791476994466</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1791476994466</updated>
+    </task>
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+</project>

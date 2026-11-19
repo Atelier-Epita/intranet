@@ -8,6 +8,7 @@ import type { Site } from '../../api/types';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
+import { AddressField } from '../../components/form/AddressField';
 import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { TextInput } from '../../components/form/fields';
@@ -160,7 +161,7 @@ function SiteFormModal({ site: initial, onClose }: { site?: Site; onClose: () =>
         error={fieldErrors.name}
         isRequired
       />
-      <TextInput
+      <AddressField
         label={t('organization.address')}
         value={site.address}
         onChange={(address) => setSite({ ...site, address })}

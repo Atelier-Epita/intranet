@@ -61,6 +61,11 @@ async function mockCalendarAPI(page: Page) {
   });
 }
 
+/** The landing page mounts its full calendar only once the disclosure is opened. */
+async function openLandingCalendar(page: Page) {
+  await page.getByText("J'ouvre le calendrier complet").click();
+}
+
 async function expectPageScrolling(page: Page) {
   const containers = page.locator('.sx__calendar-wrapper, .sx__view-container, .sx__list-wrapper');
   expect(
@@ -78,6 +83,7 @@ for (const path of ['/', '/events', '/app/events']) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await mockCalendarAPI(page);
     await page.goto(path);
+    if (path === '/') await openLandingCalendar(page);
     const grid = page.locator('.sx__week-grid');
     await expect(grid.getByText('Atelier de nuit', { exact: true })).toBeVisible();
     await expect(grid.getByText('Dernier créneau', { exact: true })).toBeVisible();
@@ -100,6 +106,7 @@ test('landing calendar advances five days and only opens public details', async 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await mockCalendarAPI(page);
   await page.goto('/');
+  await openLandingCalendar(page);
   await expect(page.locator('.sx__week-grid')).toBeVisible();
   const request = page.waitForRequest((r) => r.url().includes('/v1/public/events'));
   await page.getByRole('button', { name: 'Période suivante', exact: true }).click();

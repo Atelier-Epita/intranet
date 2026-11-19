@@ -51,8 +51,13 @@ Admin accounts are used as normal user accounts, like GitLab admin mode.
 ## Theme
 
 - Light theme by default, dark theme option.
-- Warm canvas and blue, teal and violet accents distinguish sections and event types; yellow remains the main brand accent.
-- Keep the main canvas gradient; use solid or lightly tinted component surfaces and a continuous header/logo surface.
+- Every page sits on drawing paper (`.paper`, `styles/paper.css`): a flat paper colour with a repeated SVG grain.
+  Public pages add the drafting grid (`data-grid`); the member area keeps the grain without the grid.
+  Textures are static tiles, never gradients. Paper, rules and ink are the `paper`, `paper-soft`, `paper-line`,
+  `ink` and `ink-muted` theme colours, with a dark counterpart.
+- Public pages follow the "graph paper" kit direction: ruled sections, square tickets and sheets, a scroll-driven
+  stool drawing (`features/site/StoolPlan`, frozen with reduced motion) and the yellow kept for actions and marks.
+- Blue, teal and violet accents distinguish event types and dashboard widgets; yellow remains the main brand accent.
 - Compatible with extensions like Dark Reader (no hard-coded colors in images, use `color-scheme`, tokens only).
 
 ## Image management
@@ -89,6 +94,20 @@ Expect low to medium traffic; preloading pages or images is acceptable, but neve
   all-day events); changing the start updates an automatic end and repairs an end before the start,
   while retaining a valid custom end. Calendar-slot prefill and time zones are respected.
 - Borrowing starts at creation/checkout; its initial due date is tomorrow at the same local time.
+- Address fields suggest French postal addresses directly from the anonymous IGN Géoplateforme completion
+  API (`type=StreetAddress`, five suggestions). Organization/host and site fields use the full address;
+  customer/supplier selection fills street (including house number), postal code, city and FR, preserving
+  the address complement. Manual and multiline entry remain available; non-French parties keep manual entry.
+- Customer/supplier lookups use a complete five-digit postal code as IGN's `zipcode` filter; otherwise
+  the city is appended to the search text. A complete postal code takes precedence over a stale city.
+  Locality changes refresh the active street lookup, cancel obsolete requests and use separate cache entries.
+- Lookups start after three characters and 400 ms of inactivity in an edited, focused field. Requests
+  share a serial queue (at most one per second) and a bounded five-minute in-memory cache. No SSR calls.
+  Readable `Retry-After` and quota/reset headers govern cooldowns; 429 without exposed headers waits at
+  least five seconds. Errors/timeouts retry silently with exponential backoff up to one minute, only while
+  the latest query remains active. Blur, hidden pages, edits and unmount cancel work. The provider currently
+  does not expose quota headers through CORS, so conservative fallback timing is necessary.
+  `VITE_ADDRESS_COMPLETION_URL` overrides the public endpoint at build time.
 
 ## Notifications
 

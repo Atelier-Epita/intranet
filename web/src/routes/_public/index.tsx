@@ -6,7 +6,7 @@ import { loaderSignal } from '../../lib/loaderSignal';
 import { HomePage } from '../../pages/HomePage';
 
 /** Number of days shown on the main page planning (today included). */
-const PLANNING_DAYS = 5;
+const PLANNING_DAYS = 7;
 
 export const Route = createFileRoute('/_public/')({
   head: pageHead('home', true),

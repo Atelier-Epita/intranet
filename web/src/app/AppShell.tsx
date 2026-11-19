@@ -41,7 +41,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
         {/* React Aria links (Untitled buttons with href, menus) navigate through the router. */}
         <AriaRouterProvider navigate={(href) => void navigate({ href })}>
           <ConfirmProvider>
-            <div className="atelier-canvas min-h-dvh" data-admin={adminMode}>
+            <div className="min-h-dvh bg-primary" data-admin={adminMode}>
               <aside className="fixed inset-y-0 left-0 z-30 hidden w-sidebar lg:block">
                 <SideNav can={can} id={NAV_ID} />
               </aside>
@@ -63,7 +63,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
                     />
                     <AriaButton
                       slot="close"
-                      className="absolute top-4 right-3 inline-flex size-10 cursor-pointer items-center justify-center rounded-lg text-secondary hover:bg-secondary"
+                      className="absolute top-4 right-3 inline-flex size-10 cursor-pointer items-center justify-center text-primary hover:bg-primary_hover"
                     >
                       <XClose className="size-5" aria-hidden="true" />
                       <span className="sr-only">{t('ui.shell.closeMenu')}</span>
@@ -74,7 +74,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
 
               <div className="flex min-h-dvh flex-col lg:pl-sidebar">
                 <header
-                  className="atelier-topbar sticky top-0 z-20 flex h-topbar items-center gap-2 border-secondary border-b px-2 sm:gap-3 sm:px-4 lg:px-6"
+                  className="sticky top-0 z-20 flex h-topbar items-center gap-2 border-secondary border-b bg-primary px-2 sm:gap-3 sm:px-4 lg:px-6"
                   data-ui
                 >
                   <AriaButton
@@ -110,13 +110,15 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
                     {t('user.adminModeOn')}
                   </p>
                 )}
-                <main
-                  id="main"
-                  tabIndex={-1}
-                  className="legacy-flow mx-auto w-full min-w-0 max-w-[90rem] flex-1 px-4 py-6 outline-hidden sm:px-6 lg:px-8 lg:py-8"
-                >
-                  <Outlet />
-                </main>
+                <div className="paper flex flex-1 flex-col">
+                  <main
+                    id="main"
+                    tabIndex={-1}
+                    className="legacy-flow mx-auto w-full min-w-0 max-w-[90rem] flex-1 px-4 py-6 outline-hidden sm:px-6 lg:px-8 lg:py-8"
+                  >
+                    <Outlet />
+                  </main>
+                </div>
               </div>
               <Toaster />
             </div>

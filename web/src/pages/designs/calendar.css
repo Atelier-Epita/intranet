@@ -1,0 +1,31 @@
+.design-preview .event-calendar {
+  --color-bg-primary: var(--d-paper);
+  --color-bg-secondary: var(--d-soft);
+  --color-bg-tertiary: var(--d-soft);
+  --color-text-primary: var(--d-ink);
+  --color-text-secondary: var(--d-muted);
+  --color-text-tertiary: var(--d-muted);
+  --color-border-primary: var(--d-line);
+  --color-border-secondary: var(--d-line);
+  --color-blue-wash: var(--d-soft);
+  --color-blue-ink: var(--d-ink);
+}
+
+.design-preview .event-calendar .sx__calendar-wrapper {
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+.design-preview .event-calendar .sx__time-grid-event {
+  color: var(--d-ink);
+  background: var(--d-soft);
+  border-inline-start: 3px solid var(--d-yellow);
+}
+
+.design-preview .calendar-key [data-tone="teal"]::before {
+  background: var(--d-yellow);
+}
+
+.design-preview .event-calendar .sx__calendar-header {
+  background: var(--d-soft);
+}

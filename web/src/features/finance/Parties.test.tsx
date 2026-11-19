@@ -97,7 +97,9 @@ describe('PartiesPage', () => {
     await user.click(await screen.findByRole('rowheader', { name: 'Leroy' }));
     const dialog = await screen.findByRole('dialog', { name: /Leroy/ });
     expect(within(dialog).queryByRole('textbox', { name: 'SIRET' })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('combobox')).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('combobox', { name: 'Lien avec un membre (facultatif)' }),
+    ).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     expect(await within(dialog).findByText('Valeur trop longue.')).toBeInTheDocument();
     fail = false;

@@ -25,6 +25,7 @@ import { isValidElement, useCallback, useContext, useRef, useState } from 'react
 import type {
   ComboBoxProps as AriaComboBoxProps,
   GroupProps as AriaGroupProps,
+  InputProps as AriaInputProps,
   ListBoxProps as AriaListBoxProps,
 } from 'react-aria-components';
 import {
@@ -45,10 +46,12 @@ interface ComboBoxProps
   shortcutClassName?: string;
   /** Leading icon component displayed before the input. */
   icon?: FC | ReactNode;
+  inputProps?: Pick<AriaInputProps, 'maxLength' | 'autoComplete'>;
   children: AriaListBoxProps<SelectItemType>['children'];
 }
 
 interface ComboBoxValueProps extends AriaGroupProps {
+  inputProps?: Pick<AriaInputProps, 'maxLength' | 'autoComplete'>;
   size: 'sm' | 'md' | 'lg';
   shortcut: boolean;
   placeholder?: string;
@@ -65,6 +68,7 @@ const ComboBoxValue = ({
   placeholder,
   shortcutClassName,
   icon: IconProp,
+  inputProps,
   ref,
   ...otherProps
 }: ComboBoxValueProps) => {
@@ -116,6 +120,7 @@ const ComboBoxValue = ({
         )}
 
         <AriaInput
+          {...inputProps}
           placeholder={placeholder}
           className={cx(
             'z-10 w-full appearance-none bg-transparent text-transparent caret-alpha-black/90 placeholder:text-placeholder focus:outline-hidden disabled:cursor-not-allowed',
@@ -152,6 +157,7 @@ export const ComboBox = ({
   items,
   shortcutClassName,
   icon,
+  inputProps,
   hideRequiredIndicator,
   ...otherProps
 }: ComboBoxProps) => {
@@ -175,7 +181,7 @@ export const ComboBox = ({
 
   return (
     <SelectContext.Provider value={{ size }}>
-      <AriaComboBox menuTrigger="focus" {...otherProps}>
+      <AriaComboBox menuTrigger="focus" items={items} {...otherProps}>
         {(state) => (
           <div className="flex flex-col gap-1.5">
             {otherProps.label && (
@@ -188,6 +194,7 @@ export const ComboBox = ({
             )}
 
             <ComboBoxValue
+              inputProps={inputProps}
               ref={placeholderRef}
               placeholder={placeholder}
               shortcut={shortcut}

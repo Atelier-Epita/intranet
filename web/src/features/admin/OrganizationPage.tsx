@@ -9,9 +9,10 @@ import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { Card } from '../../components/Card';
 import { DetailList } from '../../components/DetailList';
+import { AddressField } from '../../components/form/AddressField';
 import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
-import { TextAreaField, TextInput } from '../../components/form/fields';
+import { TextInput } from '../../components/form/fields';
 import { toast } from '../../components/toast';
 import { PATTERNS } from '../../lib/forms';
 import { Permissions } from '../../lib/permissions';
@@ -123,13 +124,13 @@ function OrganizationFormModal({ org, onClose }: { org: Organization; onClose: (
       <div className="grid gap-4 sm:grid-cols-2">
         {FIELDS.map((f) =>
           f.multiline ? (
-            <TextAreaField
+            <AddressField
               key={f.key}
               className="sm:col-span-2"
               label={t(`organization.${f.key}`)}
               value={values[f.key] ?? ''}
               onChange={(v) => setValues({ ...values, [f.key]: v })}
-              rows={2}
+              multiline
               error={fieldErrors[f.key]}
             />
           ) : (

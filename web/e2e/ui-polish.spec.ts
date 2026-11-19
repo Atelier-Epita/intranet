@@ -90,6 +90,8 @@ test('public pages show an accessible image instead of a plain email or mailto l
   page,
 }) => {
   await page.goto('/');
+  // The full calendar mounts in the browser only, once its disclosure is opened.
+  await page.getByText("J'ouvre le calendrier complet").click();
   await expect(page.locator('.event-calendar .sx__calendar')).toBeVisible();
   // Invalidate the public loader in the browser, where the API is mocked too.
   await Promise.all([
