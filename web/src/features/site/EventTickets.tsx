@@ -40,17 +40,17 @@ export function EventTickets({ events, sites, error }: EventTicketsProps) {
       <div className="border-paper-line border-t pt-6">
         <div className="flex flex-col items-start justify-between gap-5 lg:flex-row lg:items-end">
           <div>
-            <p className={EYEBROW}>{t('kit.agendaEyebrow')}</p>
+            <p className={EYEBROW}>{t('site.agendaEyebrow')}</p>
             <h2 id="agenda-title" className={`${PUBLIC_H2} mt-3`}>
-              {t('kit.agendaTitle')}
+              {t('site.agendaTitle')}
             </h2>
           </div>
           {sites.length > 1 && (
             <fieldset
               className="m-0 flex min-w-0 flex-wrap gap-1 border-0 p-0"
-              aria-label={t('kit.filterSite')}
+              aria-label={t('site.filterSite')}
             >
-              {[{ id: '', name: t('kit.allSites') }, ...sites].map((item) => (
+              {[{ id: '', name: t('site.allSites') }, ...sites].map((item) => (
                 <button
                   type="button"
                   key={item.id}
@@ -64,14 +64,14 @@ export function EventTickets({ events, sites, error }: EventTicketsProps) {
             </fieldset>
           )}
         </div>
-        <p className="mt-3 mb-5 text-ink-muted text-xs">{t('kit.agendaNote')}</p>
+        <p className="mt-3 mb-5 text-ink-muted text-xs">{t('site.agendaNote')}</p>
         {error ? (
           <p role="alert" className="border border-paper-line p-4 text-error-primary text-sm">
-            {t('kit.eventsError')}
+            {t('site.eventsError')}
           </p>
         ) : visible.length === 0 ? (
           <p className="border border-paper-line border-dashed p-4 text-ink-muted text-sm">
-            {t('kit.noEvents')}
+            {t('site.noEvents')}
           </p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
@@ -97,7 +97,7 @@ export function EventTickets({ events, sites, error }: EventTicketsProps) {
                       {event.title}
                     </strong>
                     <span className="mt-auto flex items-center justify-between gap-2 text-ink text-xs">
-                      {t('kit.eventAction')} <ArrowUpRight className="size-4" aria-hidden="true" />
+                      {t('site.eventAction')} <ArrowUpRight className="size-4" aria-hidden="true" />
                     </span>
                   </span>
                 </button>
@@ -107,7 +107,7 @@ export function EventTickets({ events, sites, error }: EventTicketsProps) {
         )}
         <p className="mt-6">
           <Link to="/events" className={TEXT_LINK}>
-            {t('kit.seeAgenda')} <ArrowRight aria-hidden="true" />
+            {t('site.seeAgenda')} <ArrowRight aria-hidden="true" />
           </Link>
         </p>
       </div>

@@ -8,7 +8,7 @@
   width: 100%;
   aspect-ratio: 4 / 3;
   pointer-events: none;
-  view-timeline-name: --kit-assembly;
+  view-timeline-name: --stool-assembly;
   view-timeline-axis: block;
 }
 .stool-art {
@@ -62,7 +62,7 @@
   }
 }
 
-@keyframes kit-seat {
+@keyframes stool-seat {
   from {
     transform: translateY(0);
   }
@@ -70,7 +70,7 @@
     transform: translateY(-64px);
   }
 }
-@keyframes kit-legs {
+@keyframes stool-legs {
   from {
     transform: translateY(0);
   }
@@ -78,7 +78,7 @@
     transform: translateY(56px);
   }
 }
-@keyframes kit-braces {
+@keyframes stool-braces {
   from {
     transform: translate(0, 0);
   }
@@ -86,7 +86,7 @@
     transform: translate(-45px, 28px);
   }
 }
-@keyframes kit-screws {
+@keyframes stool-screws {
   from {
     transform: translate(0, 0);
   }
@@ -98,41 +98,41 @@
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .stool-seat {
-      animation-name: kit-seat;
+      animation-name: stool-seat;
     }
     .stool-legs {
-      animation-name: kit-legs;
+      animation-name: stool-legs;
     }
     .stool-braces {
-      animation-name: kit-braces;
+      animation-name: stool-braces;
     }
     .stool-screws {
-      animation-name: kit-screws;
+      animation-name: stool-screws;
     }
     .scroll-stool .stool-part {
       animation-duration: 1s;
       animation-timing-function: linear;
       animation-fill-mode: both;
-      animation-timeline: --kit-assembly;
+      animation-timeline: --stool-assembly;
       animation-range: entry 0% exit 100%;
     }
   }
 }
 
 /* Pole illustrations (PoleIllustration): registration marks and a yellow spot behind the drawing. */
-.kit-pole-illustration {
+.pole-illustration {
   display: block;
   width: 100%;
   height: auto;
   color: var(--stool-ink, var(--color-ink));
 }
-.kit-image-registration {
+.pole-illustration-registration {
   fill: none;
   stroke: currentColor;
   stroke-width: 1;
   opacity: 0.4;
 }
-.kit-image-spot {
+.pole-illustration-spot {
   fill: var(--color-brand-500);
   opacity: 0.08;
 }

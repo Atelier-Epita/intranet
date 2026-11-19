@@ -49,25 +49,25 @@ export function HomePage({ today, days, events, error, nextCursor }: HomePagePro
         aria-labelledby="hero-title"
       >
         <div className="relative z-10">
-          <p className={`${EYEBROW} paper-mark max-w-[36ch] text-ink-muted`}>{t('kit.eyebrow')}</p>
+          <p className={`${EYEBROW} paper-mark max-w-[36ch] text-ink-muted`}>{t('site.eyebrow')}</p>
           <h1 id="hero-title" className={`${PUBLIC_H1} my-5`}>
-            {t('kit.hero')}
+            {t('site.hero')}
           </h1>
-          <p className={LEAD}>{t('kit.lead')}</p>
+          <p className={LEAD}>{t('site.lead')}</p>
           <div className="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-5">
             <Link to="/recruitment" className={CTA_PRIMARY}>
-              {t('kit.join')} <ArrowUpRight aria-hidden="true" />
+              {t('site.join')} <ArrowUpRight aria-hidden="true" />
             </Link>
             <a href="#agenda" className={TEXT_LINK}>
-              {t('kit.agendaLink')} <ArrowDown aria-hidden="true" />
+              {t('site.agendaLink')} <ArrowDown aria-hidden="true" />
             </a>
           </div>
         </div>
         <div className="pointer-events-none absolute top-3 -right-28 w-full opacity-10 md:pointer-events-auto md:relative md:top-auto md:right-auto md:min-w-0 md:opacity-100">
           <StoolPlan />
           <p className="flex flex-col gap-1 border-paper-line border-t pt-3 font-mono text-ink-muted text-xs max-md:hidden lg:flex-row lg:items-center lg:justify-between lg:gap-4">
-            <span>001 / {t('kit.objectName')}</span>
-            <span>{t('kit.scrollHint')} ↓</span>
+            <span>001 / {t('site.objectName')}</span>
+            <span>{t('site.scrollHint')} ↓</span>
           </p>
         </div>
       </section>
@@ -88,14 +88,14 @@ export function HomePage({ today, days, events, error, nextCursor }: HomePagePro
       <section className={PUBLIC_WRAP} aria-labelledby="join-title">
         <div className="flex flex-col items-start justify-between gap-6 border-paper-line border-y py-8 md:flex-row md:items-center md:gap-12 md:py-12">
           <div>
-            <p className={EYEBROW}>{t('kit.recruitmentEyebrow')}</p>
+            <p className={EYEBROW}>{t('site.recruitmentEyebrow')}</p>
             <h2 id="join-title" className={`${PUBLIC_H2} mt-4 max-w-[22ch] sm:text-[2.5rem]`}>
-              {t('kit.recruitmentTitle')}
+              {t('site.recruitmentTitle')}
             </h2>
-            <p className="mt-4 max-w-[52ch] text-ink-muted">{t('kit.recruitmentLead')}</p>
+            <p className="mt-4 max-w-[52ch] text-ink-muted">{t('site.recruitmentLead')}</p>
           </div>
           <Link to="/recruitment" className={`${CTA_PRIMARY} shrink-0`}>
-            {t('kit.join')} <ArrowUpRight aria-hidden="true" />
+            {t('site.join')} <ArrowUpRight aria-hidden="true" />
           </Link>
         </div>
       </section>
@@ -105,7 +105,7 @@ export function HomePage({ today, days, events, error, nextCursor }: HomePagePro
         className={`${PUBLIC_WRAP} scroll-mt-4 pt-12`}
         aria-labelledby="contact-title"
       >
-        <p className={EYEBROW}>{t('kit.contactEyebrow')}</p>
+        <p className={EYEBROW}>{t('site.contactEyebrow')}</p>
         <h2 id="contact-title" className={`${PUBLIC_H2} mt-4`}>
           {t('home.contactTitle')}
         </h2>
@@ -153,7 +153,7 @@ function FullCalendar(props: HomePageProps & { siteName: (id: string) => string 
     >
       <summary className="flex cursor-pointer list-none items-center gap-3 border-paper-line border-y py-5 font-bold text-ink outline-focus-ring focus-visible:outline-2 group-open:border-b-0">
         <Calendar className="size-5" aria-hidden="true" />
-        <span>{t('kit.fullCalendar')}</span>
+        <span>{t('site.fullCalendar')}</span>
         <ChevronDown
           className="ml-auto size-5 transition-transform group-open:rotate-180 motion-reduce:transition-none"
           aria-hidden="true"

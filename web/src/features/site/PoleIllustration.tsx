@@ -35,12 +35,12 @@ const DRAWINGS: Record<Pole, string[]> = {
 /** Branded image placeholder; can be replaced with a photo through the PoleSections image map. */
 export function PoleIllustration({ pole, label }: { pole: Pole; label: string }) {
   return (
-    <svg viewBox="0 0 560 420" role="img" aria-label={label} className="kit-pole-illustration">
+    <svg viewBox="0 0 560 420" role="img" aria-label={label} className="pole-illustration">
       <path
         d="M60 84h32m-16-16v32m390 210h32m-16-16v32M78 346h80m-80 8h50"
-        className="kit-image-registration"
+        className="pole-illustration-registration"
       />
-      <circle cx="295" cy="211" r="118" className="kit-image-spot" />
+      <circle cx="295" cy="211" r="118" className="pole-illustration-spot" />
       <g
         fill="none"
         stroke="currentColor"

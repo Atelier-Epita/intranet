@@ -19,7 +19,7 @@ export function LoginPage({ config, redirect }: { config: AuthConfig; redirect: 
     >
       <div className="flex w-full max-w-md flex-col gap-6 justify-self-center border border-paper-line bg-paper p-6 sm:p-8 lg:justify-self-start">
         <div className="flex flex-col gap-4">
-          <p className={`${EYEBROW} paper-mark text-ink-muted`}>{t('kit.loginEyebrow')}</p>
+          <p className={`${EYEBROW} paper-mark text-ink-muted`}>{t('site.loginEyebrow')}</p>
           <h1 className="font-bold text-[2rem] text-ink leading-[1.1] tracking-[-0.035em]">
             {t('login.title')}
           </h1>

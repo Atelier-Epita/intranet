@@ -1,7 +1,4 @@
 {
-  "lab": "Le kit · trois variantes",
-  "previous": "Essais précédents",
-  "latest": "Variantes du kit",
   "eyebrow": "L'Atelier · makerspace de l'EPITA",
   "lead": "Un vélo à réparer, une pièce à imprimer, un motif à broder. Des outils, des créneaux et des gens avec qui s'y mettre.",
   "join": "Rejoindre l'équipe",
@@ -11,7 +8,6 @@
   "polesEyebrow": "Six pôles, plein de façons de participer",
   "polesTitle": "Qu'est-ce qu'on fabrique ensemble ?",
   "poleNumber": "Pôle {{number}}",
-  "imagePlaceholder": "Image provisoire · à remplacer",
   "joinPole": "Ça me parle, je rejoins l'équipe",
   "poles": {
     "tech": "Les comptes, les serveurs et les services qui font tourner l'association. On prend soin de l'infrastructure et on apprend en la faisant évoluer.",
@@ -38,7 +34,6 @@
   "filterSite": "Filtrer par site",
   "allSites": "Partout",
   "eventAction": "Ça m'intéresse",
-  "reserved": "Créneau réservé",
   "noEvents": "Pas de rendez-vous public ces prochains jours. L'agenda complet montre les semaines suivantes.",
   "eventsError": "Impossible de charger les rendez-vous pour le moment.",
   "seeAgenda": "Voir tout l'agenda",

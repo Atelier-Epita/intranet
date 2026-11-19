@@ -1,7 +1,4 @@
 {
-  "lab": "The kit · three variations",
-  "previous": "Earlier studies",
-  "latest": "Kit variations",
   "eyebrow": "L'Atelier · EPITA's makerspace",
   "lead": "A bike to repair, a part to print, a design to embroider. Tools, sessions and people to make things with.",
   "join": "Join the team",
@@ -11,7 +8,6 @@
   "polesEyebrow": "Six workshops, plenty of ways to take part",
   "polesTitle": "What shall we make together?",
   "poleNumber": "Workshop {{number}}",
-  "imagePlaceholder": "Placeholder image · replace me",
   "joinPole": "Sounds like me. Join the team",
   "poles": {
     "tech": "The accounts, servers and services that keep the association running. We look after the infrastructure and learn as we improve it.",
@@ -38,7 +34,6 @@
   "filterSite": "Filter by site",
   "allSites": "Everywhere",
   "eventAction": "I'm interested",
-  "reserved": "Reserved slot",
   "noEvents": "No public sessions in the coming days. The full calendar shows the following weeks.",
   "eventsError": "Sessions can't be loaded right now.",
   "seeAgenda": "See the full calendar",

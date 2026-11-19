@@ -18,9 +18,9 @@ export function PoleSections() {
       aria-labelledby="workshops-title"
     >
       <div className="pb-8">
-        <p className={EYEBROW}>{t('kit.polesEyebrow')}</p>
+        <p className={EYEBROW}>{t('site.polesEyebrow')}</p>
         <h2 id="workshops-title" className={`${PUBLIC_H2} mt-4 max-w-[23ch] sm:text-[2.5rem]`}>
-          {t('kit.polesTitle')}
+          {t('site.polesTitle')}
         </h2>
       </div>
       {POLES.map((pole, i) => {
@@ -52,7 +52,7 @@ export function PoleSections() {
               </figcaption>
             </figure>
             <div className="border-paper-line border-l pl-4 sm:pl-6 lg:pl-10">
-              <p className={`${EYEBROW} font-mono`}>{t('kit.poleNumber', { number })}</p>
+              <p className={`${EYEBROW} font-mono`}>{t('site.poleNumber', { number })}</p>
               <h3
                 id={`pole-title-${pole}`}
                 className="mt-4 font-bold text-[2.25rem] text-ink leading-none tracking-[-0.035em] lg:text-[2.5rem]"
@@ -60,13 +60,13 @@ export function PoleSections() {
                 {name}
               </h3>
               <p className="mt-4 max-w-[42ch] text-pretty text-ink-muted text-md leading-normal md:mt-6 lg:min-h-[4.5em] lg:text-lg">
-                {t(`kit.poles.${pole}`)}
+                {t(`site.poles.${pole}`)}
               </p>
               <Link
                 to="/recruitment"
                 className="mt-4 inline-flex items-center gap-3 font-bold text-ink text-sm underline underline-offset-[5px] outline-focus-ring outline-offset-4 hover:decoration-2 focus-visible:outline-3 md:mt-7"
               >
-                {t('kit.joinPole')} <ArrowUpRight className="size-4" aria-hidden="true" />
+                {t('site.joinPole')} <ArrowUpRight className="size-4" aria-hidden="true" />
               </Link>
             </div>
           </section>

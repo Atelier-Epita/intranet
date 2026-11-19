@@ -18,7 +18,7 @@ export function PublicFooter({ settings }: { settings: PublicSettings | null }) 
       >
         <div className="space-y-1">
           <Logo className="mb-4 block h-auto w-20 text-ink" />
-          <p className="text-sm">{t('kit.tagline')}</p>
+          <p className="text-sm">{t('site.tagline')}</p>
           <p className="font-bold text-ink">{settings?.legal_name ?? name}</p>
           {settings ? (
             <>
@@ -35,7 +35,7 @@ export function PublicFooter({ settings }: { settings: PublicSettings | null }) 
           <ul className="flex flex-wrap gap-x-5 gap-y-2">
             <li>
               <Link to="/recruitment" className={footerLink}>
-                {t('kit.join')}
+                {t('site.join')}
               </Link>
             </li>
             <li>

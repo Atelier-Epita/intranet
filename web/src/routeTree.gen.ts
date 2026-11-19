@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as PublicRouteImport } from './routes/_public'
 import { Route as AppRouteImport } from './routes/app'
-import { Route as DesignsRouteImport } from './routes/designs'
 import { Route as PublicIndexRouteImport } from './routes/_public/index'
 import { Route as PublicEventsRouteImport } from './routes/_public/events'
 import { Route as PublicLegalNoticeRouteImport } from './routes/_public/legal-notice'
@@ -96,11 +95,6 @@ const PublicRoute = PublicRouteImport.update({
 const AppRoute = AppRouteImport.update({
   id: '/app',
   path: '/app',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DesignsRoute = DesignsRouteImport.update({
-  id: '/designs',
-  path: '/designs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PublicIndexRoute = PublicIndexRouteImport.update({
@@ -497,7 +491,6 @@ const AppProjectsProjectIdEditRoute =
 export interface FileRoutesByFullPath {
   '/': typeof PublicIndexRoute
   '/app': typeof AppRouteWithChildren
-  '/designs': typeof DesignsRoute
   '/events': typeof PublicEventsRoute
   '/legal-notice': typeof PublicLegalNoticeRoute
   '/login': typeof PublicLoginRoute
@@ -575,7 +568,6 @@ export interface FileRoutesByFullPath {
   '/app/finance/suppliers/': typeof AppFinanceSuppliersIndexRoute
 }
 export interface FileRoutesByTo {
-  '/designs': typeof DesignsRoute
   '/events': typeof PublicEventsRoute
   '/legal-notice': typeof PublicLegalNoticeRoute
   '/login': typeof PublicLoginRoute
@@ -654,7 +646,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_public': typeof PublicRouteWithChildren
   '/app': typeof AppRouteWithChildren
-  '/designs': typeof DesignsRoute
   '/_public/events': typeof PublicEventsRoute
   '/_public/legal-notice': typeof PublicLegalNoticeRoute
   '/_public/login': typeof PublicLoginRoute
@@ -737,7 +728,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/app'
-    | '/designs'
     | '/events'
     | '/legal-notice'
     | '/login'
@@ -815,7 +805,6 @@ export interface FileRouteTypes {
     | '/app/finance/suppliers/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/designs'
     | '/events'
     | '/legal-notice'
     | '/login'
@@ -893,7 +882,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_public'
     | '/app'
-    | '/designs'
     | '/_public/events'
     | '/_public/legal-notice'
     | '/_public/login'
@@ -975,7 +963,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   PublicRoute: typeof PublicRouteWithChildren
   AppRoute: typeof AppRouteWithChildren
-  DesignsRoute: typeof DesignsRoute
   QCodeRoute: typeof QCodeRoute
   FinanceBankCallbackRoute: typeof FinanceBankCallbackRoute
 }
@@ -994,13 +981,6 @@ declare module '@tanstack/react-router' {
       path: '/app'
       fullPath: '/app'
       preLoaderRoute: typeof AppRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/designs': {
-      id: '/designs'
-      path: '/designs'
-      fullPath: '/designs'
-      preLoaderRoute: typeof DesignsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_public/': {
@@ -1736,7 +1716,6 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   PublicRoute: PublicRouteWithChildren,
   AppRoute: AppRouteWithChildren,
-  DesignsRoute: DesignsRoute,
   QCodeRoute: QCodeRoute,
   FinanceBankCallbackRoute: FinanceBankCallbackRoute,
 }

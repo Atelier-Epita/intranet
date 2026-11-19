@@ -24,7 +24,7 @@ export function PublicHeader() {
           <Logo className="block h-auto w-24 lg:w-30" title={t('common.logoAlt')} />
         </Link>
         <span className="hidden max-w-[7.5rem] text-ink-muted text-xs xl:block">
-          {t('kit.association')}
+          {t('site.association')}
         </span>
         <nav
           aria-label={t('nav.label')}
@@ -38,12 +38,12 @@ export function PublicHeader() {
                 activeOptions={{ includeHash: true }}
                 className={navLink}
               >
-                {t('kit.nav.workshops')}
+                {t('site.nav.workshops')}
               </Link>
             </li>
             <li>
               <Link to="/events" activeProps={{ 'aria-current': 'page' }} className={navLink}>
-                {t('kit.nav.agenda')}
+                {t('site.nav.agenda')}
               </Link>
             </li>
             <li>
@@ -53,7 +53,7 @@ export function PublicHeader() {
             </li>
             <li>
               <Link to="/recruitment" activeProps={{ 'aria-current': 'page' }} className={navLink}>
-                {t('kit.join')}
+                {t('site.join')}
               </Link>
             </li>
           </ul>
@@ -62,12 +62,12 @@ export function PublicHeader() {
           <LanguageSwitcher />
           <ThemeToggle />
           <Link to="/login" className={`${CTA_SECONDARY} ml-1 max-sm:hidden`}>
-            {t('kit.nav.members')} <ArrowUpRight aria-hidden="true" />
+            {t('site.nav.members')} <ArrowUpRight aria-hidden="true" />
           </Link>
           <Link
             to="/login"
             className={`${CTA_SECONDARY} size-9 min-h-9 px-0 sm:hidden`}
-            aria-label={t('kit.nav.members')}
+            aria-label={t('site.nav.members')}
           >
             <ArrowUpRight aria-hidden="true" />
           </Link>

@@ -2,13 +2,11 @@ import 'i18next';
 import type adminFr from './locales/admin.fr.json';
 import type borrowingFr from './locales/borrowing.fr.json';
 import type dashboardFr from './locales/dashboard.fr.json';
-import type designsFr from './locales/designs.fr.json';
 import type devicesFr from './locales/devices.fr.json';
 import type eventsFr from './locales/events.fr.json';
 import type financeFr from './locales/finance.fr.json';
 import type fr from './locales/fr.json';
 import type inventoryFr from './locales/inventory.fr.json';
-import type kitFr from './locales/kit.fr.json';
 import type membersFr from './locales/members.fr.json';
 import type notificationsFr from './locales/notifications.fr.json';
 import type profileFr from './locales/profile.fr.json';
@@ -16,6 +14,7 @@ import type projectsFr from './locales/projects.fr.json';
 import type publicFr from './locales/public.fr.json';
 import type recruitmentFr from './locales/recruitment.fr.json';
 import type searchFr from './locales/search.fr.json';
+import type siteFr from './locales/site.fr.json';
 import type uiFr from './locales/ui.fr.json';
 
 declare module 'i18next' {
@@ -30,8 +29,7 @@ declare module 'i18next' {
           devices: typeof devicesFr;
           ui: typeof uiFr;
           dashboard: typeof dashboardFr;
-          designs: typeof designsFr;
-          kit: typeof kitFr;
+          site: typeof siteFr;
           recruitment: typeof recruitmentFr;
           eventsApp: typeof eventsFr;
           projects: typeof projectsFr;
