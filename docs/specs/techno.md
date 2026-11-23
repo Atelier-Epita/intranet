@@ -43,7 +43,7 @@ Only lightweight self-hosted models (old hardware, no GPU).
 - PostgreSQL (18.6) — Permify datastore only (production deployed with CloudNativePG)
 - Valkey (9.1.2)
 - Kafka (4.3.1, KRaft)
-- MongoDB (9.0.2 — 9.0.3 is not published)
+- MongoDB (9.0.8)
 - Immudb (1.11.2)
 - S3 API only (Ceph RADOS gateway in production, Garage locally)
 - OpenSearch (3.x) for search

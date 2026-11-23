@@ -64,8 +64,7 @@ jobs:
 
   gotest:
     needs: cfg
-    # mongo 8+ refuses the 24.04 runner kernel (SERVER-136848)
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:

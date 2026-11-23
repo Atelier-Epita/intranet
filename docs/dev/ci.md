@@ -28,9 +28,8 @@ Two GitHub Actions workflows live in `.github/workflows/`.
 The coverage threshold is 85% (repository variable `COV` overrides it). Go gates each module's total,
 web gates lines and statements, Python uses pytest-cov's total.
 
-`gotest` runs on `ubuntu-22.04`: MongoDB 8.0.21 and later (the tests use `mongo:9.0.2`) refuses to start on
-the `ubuntu-latest` kernel (`7.0.0-azure`, kernels 6.19 to 7.0.13 are rejected, SERVER-136848). Move it back to
-`ubuntu-latest` once that is fixed upstream.
+`gotest` runs `mongo:9.0.8` for its testcontainers: 9.0.2 misreads the `ubuntu-latest` kernel
+(`7.0.0-azure`) as broken and refuses to start (SERVER-121912 / SERVER-131779; fixed in 9.0.4).
 
 Caching: Go modules and build cache (`setup-go`), pnpm store (`setup-node`), uv cache, golangci-lint
 cache, Playwright browsers and Docker layers (`type=gha`, one scope per image).

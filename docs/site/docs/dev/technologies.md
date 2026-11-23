@@ -46,7 +46,7 @@ version is given). Library versions below come from the `go.mod`, `pyproject.tom
 
 | Technology | Version | Use |
 |---|---|---|
-| MongoDB | 9.0.2 | Main database, one database per service, replica set (transactions) |
+| MongoDB | 9.0.8 | Main database, one database per service, replica set (transactions) |
 | Kafka | 4.3.1 (KRaft) | Internal asynchronous messaging |
 | Valkey | 9.1.2 | Sessions, rate limits, caches |
 | immudb | 1.11.2 | Tamper-evident audit log |
