@@ -1,0 +1,259 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      profile:
+        type: choice
+        options: [fast, long]
+        default: fast
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  COV: ${{ vars.COV || 85 }}
+
+jobs:
+  cfg:
+    runs-on: ubuntu-latest
+    outputs:
+      long: ${{ github.event_name == 'push' || inputs.profile == 'long' }}
+      rel: ${{ startsWith(github.ref, 'refs/tags/v') }}
+      go: ${{ steps.m.outputs.go }}
+      img: ${{ steps.m.outputs.img }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: m
+        uses: ./.github/actions/mods
+
+  meta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/go
+      - run: go tool buf lint
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - run: find . -name Dockerfile -not -path '*/node_modules/*' -exec sh -c 'echo "$1"; docker run --rm -i hadolint/hadolint:v2.15.1 hadolint -t warning --ignore DL3008 --ignore DL3022 --ignore DL3025 - < "$1"' _ {} \;
+
+  golint:
+    needs: cfg
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        m: ${{ fromJSON(needs.cfg.outputs.go) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/go
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/golangci-lint
+          key: lint-${{ matrix.m }}-${{ hashFiles(format('{0}/**/*.go', matrix.m)) }}
+          restore-keys: lint-${{ matrix.m }}-
+      - working-directory: ${{ matrix.m }}
+        run: go tool golangci-lint run --config "$GITHUB_WORKSPACE/.golangci.yml" ./...
+
+  gotest:
+    needs: cfg
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        m: ${{ fromJSON(needs.cfg.outputs.go) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/go
+      - working-directory: ${{ matrix.m }}
+        env:
+          M: ${{ matrix.m }}
+          FLAGS: ${{ needs.cfg.outputs.long == 'true' && '-race' || '-short' }}
+        run: |
+          go test $FLAGS -covermode=atomic -coverprofile=c.out ./...
+          t=$(go tool cover -func=c.out | awk '/^total:/{print substr($3, 1, length($3) - 1)}')
+          echo "$M: $t%" >> "$GITHUB_STEP_SUMMARY"
+          awk -v t="$t" -v m="$COV" 'BEGIN{exit !(t >= m)}' || { echo "::error::$M coverage $t% < $COV%"; exit 1; }
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: cov-go-${{ strategy.job-index }}
+          path: ${{ matrix.m }}/c.out
+          if-no-files-found: ignore
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/node
+        with:
+          dir: web
+      - run: pnpm exec biome ci .
+      - run: pnpm typecheck
+      - run: >
+          pnpm test
+          --coverage.reporter=lcov --coverage.reporter=text-summary
+          --coverage.thresholds.lines="$COV" --coverage.thresholds.statements="$COV"
+      - run: pnpm build
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: cov-web
+          path: web/coverage/lcov.info
+          if-no-files-found: ignore
+
+  py:
+    needs: cfg
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/vision
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: services/vision/uv.lock
+      - if: needs.cfg.outputs.long == 'true'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra
+      - run: uv sync --frozen --extra otel
+      - run: uv run ruff check --output-format=github .
+      - run: uv run ruff format --check .
+      - run: uv run pytest --cov --cov-report=xml --cov-report=term --cov-fail-under="$COV"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: cov-py
+          path: services/vision/coverage.xml
+          if-no-files-found: ignore
+
+  docs:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs/site
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/node
+        with:
+          dir: docs/site
+      - run: pnpm typecheck
+      - run: pnpm build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docs
+          path: docs/site/build
+
+  e2e:
+    needs: [cfg, web]
+    if: needs.cfg.outputs.long == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        b: [chromium, firefox]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/go
+      - uses: ./.github/actions/node
+        with:
+          dir: web
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ matrix.b }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install --with-deps "${{ matrix.b }}"
+      - run: pnpm exec playwright test --project="${{ matrix.b }}"
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ matrix.b }}
+          path: |
+            web/playwright-report/
+            web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  img:
+    needs: cfg
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.cfg.outputs.img) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/img
+        with:
+          n: ${{ matrix.n }}
+          ctx: ${{ matrix.ctx }}
+          file: ${{ matrix.file }}
+          args: ${{ matrix.args }}
+          bc: ${{ matrix.bc }}
+
+  sonar:
+    needs: [cfg, gotest, web, py]
+    if: vars.SONAR_HOST_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cov-*
+          path: cov
+      - id: c
+        run: echo "go=$(find cov -name c.out | paste -sd, -)" >> "$GITHUB_OUTPUT"
+      - uses: SonarSource/sonarqube-scan-action@v8
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+        with:
+          args: >
+            -Dsonar.go.coverage.reportPaths=${{ steps.c.outputs.go }}
+            -Dsonar.qualitygate.wait=${{ needs.cfg.outputs.long }}
+
+  ok:
+    if: always()
+    needs: [meta, golint, gotest, web, py, docs, e2e, img]
+    runs-on: ubuntu-latest
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+
+  pub:
+    needs: [cfg, ok]
+    if: needs.cfg.outputs.rel == 'true' && needs.ok.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.cfg.outputs.img) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/img
+        with:
+          n: ${{ matrix.n }}
+          ctx: ${{ matrix.ctx }}
+          file: ${{ matrix.file }}
+          args: ${{ matrix.args }}
+          bc: ${{ matrix.bc }}
+          push: "true"

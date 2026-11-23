@@ -1,0 +1,19 @@
+name: node
+description: Set up pnpm and Node, then install dependencies
+inputs:
+  dir:
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+      with:
+        package_json_file: ${{ inputs.dir }}/package.json
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: pnpm
+        cache-dependency-path: ${{ inputs.dir }}/pnpm-lock.yaml
+    - shell: bash
+      working-directory: ${{ inputs.dir }}
+      run: pnpm install --frozen-lockfile
