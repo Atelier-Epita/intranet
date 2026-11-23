@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -18,15 +19,15 @@ import (
 	"github.com/Atelier-Epita/intranet/services/authz/internal/tuples"
 )
 
-type failingWriter struct{ applied, reconciled int }
+type failingWriter struct{ applied, reconciled atomic.Int64 }
 
 func (f *failingWriter) Apply(context.Context, []schema.Tuple, []schema.Tuple) error {
-	f.applied++
+	f.applied.Add(1)
 	return errors.New("down")
 }
 
 func (f *failingWriter) Reconcile(context.Context, []schema.Tuple) (int, int, error) {
-	f.reconciled++
+	f.reconciled.Add(1)
 	return 0, 0, nil
 }
 
@@ -45,19 +46,19 @@ func TestApplyFailureSchedulesReconcile(t *testing.T) {
 	s := tuples.New(w, emptySource{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	s.Apply(context.Background(), nil, nil)
 	s.Apply(context.Background(), []schema.Tuple{{}}, nil)
-	if w.applied != 1 {
-		t.Fatalf("applied: %d", w.applied)
+	if w.applied.Load() != 1 {
+		t.Fatalf("applied: %d", w.applied.Load())
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error)
 	go func() { done <- s.Run(ctx, time.Hour) }()
 	deadline := time.Now().Add(5 * time.Second)
-	for w.reconciled == 0 && time.Now().Before(deadline) {
+	for w.reconciled.Load() == 0 && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	cancel()
-	if err := <-done; err != nil || w.reconciled == 0 {
-		t.Fatalf("kick did not reconcile: %v %d", err, w.reconciled)
+	if err := <-done; err != nil || w.reconciled.Load() == 0 {
+		t.Fatalf("kick did not reconcile: %v %d", err, w.reconciled.Load())
 	}
 	if err := tuples.New(w, emptySource{err: errors.New("x")}, slog.Default()).Reconcile(context.Background()); err == nil {
 		t.Fatal("source error must surface")
