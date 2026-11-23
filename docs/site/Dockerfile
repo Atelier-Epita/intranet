@@ -11,7 +11,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
 COPY --from=services . /src/services
 COPY . .
-ARG DOCS_URL
+ARG DOCS_URL=https://docs.atelier-maker.fr
 ENV DOCS_URL=${DOCS_URL}
 RUN pnpm build
 
