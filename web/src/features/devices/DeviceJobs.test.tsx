@@ -6,6 +6,7 @@ import { mockApi, noContent, page, problem } from '../../test/app';
 import { device, deviceBase, job } from '../../test/deviceFixtures';
 import { chooseOption } from '../../test/fields';
 import { currentSearch, renderWithRouter } from '../../test/router';
+import { pickAsync } from '../../test/ui';
 import { DevicePanel } from './DevicePanel';
 import { logInput } from './JobModals';
 
@@ -99,11 +100,7 @@ describe('DevicePanel jobs', () => {
     await user.type(within(dialog).getByRole('textbox', { name: 'Quantité de la ligne 1' }), '3');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le travail' }));
     expect(within(dialog).getByText(/Chaque consommable/)).toBeInTheDocument();
-    await user.type(
-      within(dialog).getByRole('combobox', { name: /Consommable de la ligne 1/ }),
-      'Vin',
-    );
-    await user.click(await screen.findByRole('option', { name: /Vinyle/ }));
+    await pickAsync(user, /Consommable de la ligne 1/, 'Vin', /Vinyle/, dialog);
     await user.type(within(dialog).getByRole('textbox', { name: 'Notes' }), 'Autocollants');
     await user.click(within(dialog).getByRole('button', { name: 'Ajouter un consommable' }));
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le travail' }));

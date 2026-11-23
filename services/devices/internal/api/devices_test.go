@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/testenv"
 )
@@ -84,4 +85,23 @@ func TestDeviceRoutes(t *testing.T) {
 	}
 	x.authz.Fail = true
 	x.expect(x.call(http.MethodGet, "/v1/devices", manager, nil), http.StatusServiceUnavailable, nil)
+}
+
+func TestDeviceCredentialRoutesSurfaceKeyFailures(t *testing.T) {
+	x := newHarness(t)
+	x.authz.Grant(manager, PermRead, all)
+	x.authz.Grant(manager, PermUpdate, all)
+	x.authz.Grant(manager, PermDelete, all)
+	d := x.env.Register(t, model.KindCutter, "paris")
+	unknown := "/v1/devices/01JAAAAAAAAAAAAAAAAAAAAAAA"
+
+	x.expect(x.call(http.MethodPost, unknown+"/credentials/rotate", manager, nil), http.StatusNotFound, nil)
+	x.expect(x.call(http.MethodDelete, unknown, manager, nil), http.StatusNotFound, nil)
+	x.env.Keys.RotateErr = problem.Unavailable("authz down")
+	x.expect(x.call(http.MethodPost, "/v1/devices/"+d.ID+"/credentials/rotate", manager, nil), http.StatusServiceUnavailable, nil)
+	x.env.Keys.Err = problem.Unavailable("authz down")
+	x.expect(x.call(http.MethodDelete, "/v1/devices/"+d.ID, manager, nil), http.StatusServiceUnavailable, nil)
+	if got := x.env.Reload(t, d.ID); got.DeletedAt != nil {
+		t.Fatalf("device deleted although its keys were not revoked: %+v", got)
+	}
 }

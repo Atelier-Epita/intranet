@@ -1,0 +1,178 @@
+name: sec
+
+on:
+  workflow_dispatch:
+    inputs:
+      up:
+        description: Upload to code scanning
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  cfg:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.m.outputs.go }}
+      img: ${{ steps.m.outputs.img }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: m
+        uses: ./.github/actions/mods
+
+  codeql:
+    needs: cfg
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - l: go
+            b: manual
+          - l: javascript-typescript
+            b: none
+          - l: python
+            b: none
+          - l: actions
+            b: none
+    steps:
+      - uses: actions/checkout@v7
+      - if: matrix.l == 'go'
+        uses: ./.github/actions/go
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.l }}
+          build-mode: ${{ matrix.b }}
+          queries: security-extended
+      - if: matrix.b == 'manual'
+        env:
+          GO: ${{ needs.cfg.outputs.go }}
+        run: for m in $(jq -r '.[]' <<< "$GO"); do (cd "$m" && go build ./...); done
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: codeql-${{ matrix.l }}
+          upload: ${{ inputs.up && 'always' || 'never' }}
+
+  go:
+    needs: cfg
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        m: ${{ fromJSON(needs.cfg.outputs.go) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.m }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/go
+      - run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -fmt sarif -out gosec.sarif -stdout -verbose text ./...
+      - if: ${{ !cancelled() }}
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/sarif
+        with:
+          file: ${{ matrix.m }}/gosec.sarif
+          name: gosec-${{ strategy.job-index }}
+          up: ${{ inputs.up }}
+
+  osv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/go
+      - run: go run github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1 scan source -r --format sarif . > osv.sarif
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/sarif
+        with:
+          file: osv.sarif
+          name: osv
+          up: ${{ inputs.up }}
+
+  trivy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
+          format: sarif
+          output: trivy.sarif
+          exit-code: 1
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/sarif
+        with:
+          file: trivy.sarif
+          name: trivy-fs
+          up: ${{ inputs.up }}
+
+  img:
+    needs: cfg
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.cfg.outputs.img) }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: i
+        uses: ./.github/actions/img
+        with:
+          n: ${{ matrix.n }}
+          ctx: ${{ matrix.ctx }}
+          file: ${{ matrix.file }}
+          args: ${{ matrix.args }}
+          bc: ${{ matrix.bc }}
+          load: "true"
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ steps.i.outputs.ref }}
+          severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
+          ignore-unfixed: true
+          format: sarif
+          output: trivy.sarif
+          exit-code: 1
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/sarif
+        with:
+          file: trivy.sarif
+          name: trivy-${{ matrix.n }}
+          up: ${{ inputs.up }}
+
+  semgrep:
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep:1.186.0
+    steps:
+      - uses: actions/checkout@v7
+      - run: >
+          semgrep scan --metrics=off --error --sarif --output semgrep.sarif
+          --config p/default --config p/golang --config p/typescript
+          --config p/python --config p/dockerfile --config p/secrets
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/sarif
+        with:
+          file: semgrep.sarif
+          name: semgrep
+          up: ${{ inputs.up }}
+
+  leaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar xz gitleaks
+      - run: ./gitleaks git --redact --report-format sarif --report-path gitleaks.sarif .
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/sarif
+        with:
+          file: gitleaks.sarif
+          name: gitleaks
+          up: ${{ inputs.up }}

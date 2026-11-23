@@ -6,6 +6,7 @@ import { mockApi, noContent, page, problem } from '../../test/app';
 import { chooseOption } from '../../test/fields';
 import { financeBase, party } from '../../test/financeFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
+import { pickAsync } from '../../test/ui';
 import { PartiesPage } from './PartiesPage';
 
 vi.setConfig({ testTimeout: 90_000 });
@@ -63,11 +64,7 @@ describe('PartiesPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     expect(within(dialog).getByText('Le SIRET compte 14 chiffres.')).toBeInTheDocument();
     await user.clear(box(dialog, 'SIRET'));
-    await user.type(
-      within(dialog).getByRole('combobox', { name: 'Lien avec un membre (facultatif)' }),
-      'gra',
-    );
-    await user.click(await screen.findByRole('option', { name: /Grace Hopper/ }));
+    await pickAsync(user, 'Lien avec un membre (facultatif)', 'gra', /Grace Hopper/, dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(api.find('POST /v1/finance/customers')).toHaveLength(1));
     expect(api.find('POST /v1/finance/customers')[0]?.body).toMatchObject({

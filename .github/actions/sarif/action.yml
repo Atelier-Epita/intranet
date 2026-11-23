@@ -1,0 +1,22 @@
+name: sarif
+description: Publish a SARIF report as artifact and to code scanning
+inputs:
+  file:
+    required: true
+  name:
+    required: true
+  up:
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - uses: actions/upload-artifact@v7
+      with:
+        name: sarif-${{ inputs.name }}
+        path: ${{ inputs.file }}
+        if-no-files-found: ignore
+    - if: inputs.up == 'true' && hashFiles(inputs.file) != ''
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ inputs.file }}
+        category: ${{ inputs.name }}

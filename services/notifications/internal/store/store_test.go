@@ -2,10 +2,12 @@ package store_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/store"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/testenv"
@@ -50,5 +52,36 @@ func TestStore(t *testing.T) {
 	}
 	if _, err := store.Find[model.Notification](ctx, e.Store.Notifications, bson.D{{Key: "$where", Value: 1}}); err == nil {
 		t.Fatal("bad filter accepted")
+	}
+}
+
+func TestTxAuditsOnlyCommittedWrites(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testenv.As(testenv.Alice)
+	insert := func(id string) func(context.Context) error {
+		return func(ctx context.Context) error {
+			_, err := e.Store.Broadcasts.InsertOne(ctx, model.Broadcast{ID: id})
+			return err
+		}
+	}
+	if err := e.Store.Tx(ctx, []audit.Record{store.Record(ctx, "notifications.broadcast.create", "b1")}, insert("b1")); err != nil {
+		t.Fatal(err)
+	}
+	failed := errors.New("write failed")
+	err := e.Store.Tx(ctx, []audit.Record{store.Record(ctx, "notifications.broadcast.create", "b2")}, func(ctx context.Context) error {
+		if err := insert("b2")(ctx); err != nil {
+			return err
+		}
+		return failed
+	})
+	if !errors.Is(err, failed) {
+		t.Fatalf("Tx() = %v, want %v", err, failed)
+	}
+	if n := testenv.Count(t, e.Store.Broadcasts, bson.D{}); n != 1 {
+		t.Fatalf("broadcasts = %d, want the rolled back insert discarded", n)
+	}
+	recs := e.Audits(t, "notifications.broadcast.create")
+	if len(recs) != 1 || recs[0].Resource != "b1" || recs[0].ActorID != testenv.Alice || recs[0].Outcome != audit.Success {
+		t.Fatalf("audits: %+v", recs)
 	}
 }

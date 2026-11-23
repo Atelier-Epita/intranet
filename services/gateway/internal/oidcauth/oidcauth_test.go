@@ -89,6 +89,22 @@ func TestRejections(t *testing.T) {
 	}
 }
 
+func TestUsernameFallbackAndRevokeFailure(t *testing.T) {
+	ctx := context.Background()
+	p, f := setup(t)
+	f.Name = ""
+	verifier := oauth2.GenerateVerifier()
+	u, _ := p.AuthURL(ctx, "st", "n", verifier, false)
+	id, err := p.Exchange(ctx, authorize(t, u), verifier, "n")
+	if err != nil || id.Name != "ada" {
+		t.Fatalf("name must fall back to preferred_username: %v %+v", err, id)
+	}
+	f.Close()
+	if err := p.Revoke(ctx, "rt"); err == nil {
+		t.Fatal("revoke with provider down")
+	}
+}
+
 func TestDiscoveryFailure(t *testing.T) {
 	ctx := context.Background()
 	p := oidcauth.New(config.OIDC{IssuerURL: "http://127.0.0.1:1"}, nil)

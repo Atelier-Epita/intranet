@@ -15,7 +15,7 @@ import (
 )
 
 // TestImage is the MongoDB image used by integration tests.
-const TestImage = "mongo:9.0.2"
+const TestImage = "mongo:9.0.8"
 
 var (
 	once   sync.Once

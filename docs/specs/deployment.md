@@ -20,7 +20,7 @@ It will happen over Kubernetes and every service must be able to scale horizonta
 - Heavy usage of env vars for configuration.
 - No data on pod local volumes (only databases and S3). Backups are handled by Ceph.
 - Availability target 90–95%, no involuntary data loss.
-- CI/CD and image publishing are out of scope for now.
+- CI/CD: GitHub Actions, images published to GHCR on release tags (see `docs/dev/ci.md`).
 
 ## Docker images
 

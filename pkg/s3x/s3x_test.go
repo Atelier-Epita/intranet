@@ -14,22 +14,25 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 )
 
-// Runs against the local Garage of docker compose (or S3_TEST_* env vars).
+// Runs against a Garage testcontainer, or the S3 given by S3_TEST_* env vars.
 func testClient(t *testing.T) (*Client, string) {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("integration test")
 	}
 	cfg := Config{
-		Endpoint: envOr("S3_TEST_ENDPOINT", "http://localhost:3900"), Region: "garage",
+		Endpoint: os.Getenv("S3_TEST_ENDPOINT"), Region: "garage",
 		AccessKey: envOr("S3_TEST_ACCESS_KEY", "GK0123456789abcdef01234567"),
 		SecretKey: envOr("S3_TEST_SECRET_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),
 	}
+	bucket := envOr("S3_TEST_BUCKET", garageBucket)
+	if cfg.Endpoint == "" {
+		cfg.Endpoint = startGarage(t, cfg.AccessKey, cfg.SecretKey)
+	}
 	cfg.PublicEndpoint = cfg.Endpoint
 	c := New(cfg)
-	bucket := envOr("S3_TEST_BUCKET", "atelier-files")
 	if err := c.Ping(bucket)(context.Background()); err != nil {
-		t.Skipf("S3 not reachable: %v", err)
+		t.Fatalf("S3 not reachable: %v", err)
 	}
 	return c, bucket
 }
@@ -86,6 +89,35 @@ func TestObjects(t *testing.T) {
 	}
 	if _, err := c.Get(ctx, bucket, key); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("after delete: %v", err)
+	}
+}
+
+func TestMissingBucket(t *testing.T) {
+	c, _ := testClient(t)
+	ctx := context.Background()
+	const bucket = "no-such-bucket"
+	if err := c.Put(ctx, bucket, "k", "text/plain", strings.NewReader("x"), 1); err == nil {
+		t.Error("Put into a missing bucket succeeded")
+	}
+	if _, err := c.Get(ctx, bucket, "k"); err == nil || errors.Is(err, ErrNotFound) {
+		t.Errorf("Get from a missing bucket = %v, want a non-ErrNotFound error", err)
+	}
+	if err := c.Delete(ctx, bucket, "k"); err == nil {
+		t.Error("Delete in a missing bucket succeeded")
+	}
+	if err := c.Ping(bucket)(ctx); err == nil {
+		t.Error("Ping of a missing bucket succeeded")
+	}
+}
+
+func TestPresignRejectsEmptyKey(t *testing.T) {
+	c := New(Config{Endpoint: "http://s3.invalid", PublicEndpoint: "http://s3.invalid", Region: "garage", AccessKey: "a", SecretKey: "b"})
+	ctx := context.Background()
+	if _, err := c.PresignGet(ctx, "bucket", "", time.Minute); err == nil {
+		t.Error("PresignGet accepted an empty key")
+	}
+	if _, err := c.PresignPut(ctx, "bucket", "", "text/plain", time.Minute); err == nil {
+		t.Error("PresignPut accepted an empty key")
 	}
 }
 

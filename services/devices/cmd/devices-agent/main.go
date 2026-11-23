@@ -25,7 +25,10 @@ var version = "dev"
 
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	if err := run(log); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	err := run(ctx, log)
+	stop()
+	if err != nil {
 		log.Error("devices-agent stopped", "err", err)
 		os.Exit(1)
 	}
@@ -57,7 +60,8 @@ func output(path string) (io.Writer, func(), error) {
 	return f, func() { _ = f.Close() }, nil
 }
 
-func run(log *slog.Logger) error {
+// run reads the configuration from env and runs the agent until ctx ends.
+func run(ctx context.Context, log *slog.Logger) error {
 	url, key := env("DEVICES_API_URL", ""), env("DEVICES_API_KEY", "")
 	if f := env("DEVICES_API_KEY_FILE", ""); key == "" && f != "" {
 		raw, err := os.ReadFile(f) //nolint:gosec // operator-chosen path
@@ -85,8 +89,6 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	defer closeOut()
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 	log.Info("devices-agent started", "api", url, "version", version)
 	(&agent.Agent{Client: agent.NewClient(url, key), Driver: &agent.Mock{Out: out}, Wait: wait, Heartbeat: beat,
 		Retry: 5 * time.Second, Version: version, Log: log}).Run(ctx)

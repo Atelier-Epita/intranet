@@ -33,6 +33,10 @@ func engine(c *pubcache.Cache, calls *atomic.Int32) *gin.Engine {
 			return
 		case "private":
 			ctx.Header("Cache-Control", "private")
+		case "text":
+			ctx.Status(http.StatusOK)
+			_, _ = ctx.Writer.WriteString("hello")
+			return
 		case "big":
 			ctx.String(http.StatusOK, strings.Repeat("x", 100))
 			return
@@ -77,6 +81,10 @@ func TestCaching(t *testing.T) {
 	}
 	if w := get(e, http.MethodHead, "/v1/public/settings?a=1", "fr"); w.Code != 200 || w.Body.Len() != 0 || calls.Load() != 3 {
 		t.Fatalf("HEAD must be served from cache: %d calls=%d", w.Code, calls.Load())
+	}
+	get(e, http.MethodGet, "/v1/public/text", "")
+	if w := get(e, http.MethodGet, "/v1/public/text", ""); w.Header().Get("X-Cache") != "HIT" || w.Body.String() != "hello" {
+		t.Fatalf("WriteString body not cached: %v %q", w.Header(), w.Body)
 	}
 	for _, p := range []string{"/v1/public/cookie", "/v1/public/missing", "/v1/public/private", "/v1/public/big", "/v1/other"} {
 		before := calls.Load()

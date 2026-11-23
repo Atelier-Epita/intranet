@@ -56,6 +56,12 @@ func newFake(t *testing.T) (*Index, *fakeOS) {
 	return x, f
 }
 
+func TestNewInvalidAddress(t *testing.T) {
+	if _, err := New([]string{"://"}, "idx"); err == nil {
+		t.Fatal("invalid address must fail")
+	}
+}
+
 type failing struct{}
 
 func (failing) Perform(*http.Request) (*http.Response, error) { return nil, errors.New("down") }

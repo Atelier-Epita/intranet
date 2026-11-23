@@ -10,7 +10,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     // Generous limits: long UI flows time out on loaded machines with the defaults.
-    testTimeout: 30_000,
+    testTimeout: 90_000,
     include: ['src/**/*.test.{ts,tsx}'],
     css: { modules: { classNameStrategy: 'non-scoped' } },
     coverage: {

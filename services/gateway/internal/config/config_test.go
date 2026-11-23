@@ -92,6 +92,14 @@ func TestInvalidValues(t *testing.T) {
 	}
 }
 
+func TestNoWebOrigins(t *testing.T) {
+	setEnv(t, map[string]string{"APP_ENV": "development", "PRINCIPAL_SIGNING_KEY": key, "WEB_ORIGINS": ","})
+	c, err := Load()
+	if err != nil || len(c.WebOrigins) != 0 || c.WebURL != "" || c.OIDC.PostLogoutRedirectURL != "/" {
+		t.Fatalf("empty origins: %v %+v", err, c)
+	}
+}
+
 func TestParseRoutes(t *testing.T) {
 	r, err := ParseRoutes(" /v1/a=http://a:1 , /v1/a/b/=https://b , ")
 	if err != nil || len(r) != 2 || r[0].Prefix != "/v1/a/b" || r[0].Upstream.Host != "b" {

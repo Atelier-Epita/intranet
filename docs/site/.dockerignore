@@ -2,5 +2,6 @@ node_modules
 build
 .docusaurus
 .cache-loader
-docs/dev/api/*/
+docs/dev/api/*
+!docs/dev/api/*.md
 Dockerfile

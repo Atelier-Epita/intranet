@@ -144,7 +144,7 @@ func (p *Provider) tokens(nonce, acr string) map[string]any {
 	now := time.Now()
 	claims := jwt.MapClaims{
 		"iss": p.URL, "sub": p.Subject, "aud": p.ClientID, "iat": now.Unix(), "exp": now.Add(time.Hour).Unix(),
-		"auth_time": now.Unix(), "acr": acr, "email": p.Email, "name": p.Name, "locale": "en",
+		"auth_time": now.Unix(), "acr": acr, "email": p.Email, "name": p.Name, "preferred_username": "ada", "locale": "en",
 	}
 	if nonce != "" {
 		claims["nonce"] = nonce

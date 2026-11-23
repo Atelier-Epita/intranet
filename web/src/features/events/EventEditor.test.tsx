@@ -9,6 +9,7 @@ import { sites } from '../../test/fixtures';
 import { project } from '../../test/projectFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import { item } from '../../test/stockFixtures';
+import { pickAsync } from '../../test/ui';
 import { EventModals } from './calendar/EventModals';
 
 afterEach(() => {
@@ -82,20 +83,17 @@ describe('EventEditor (creation)', () => {
     setTime(/^Fin : heure/, '20:00');
     await chooseOption(user, 'Site', 'Paris');
     await user.type(screen.getByRole('textbox', { name: 'Lieu' }), 'Salle A');
-    await user.type(screen.getByRole('combobox', { name: 'Projet' }), 'rob');
-    await user.click(await screen.findByRole('option', { name: /Robot/ }));
+    await pickAsync(user, 'Projet', 'rob', /Robot/);
     await user.click(screen.getByRole('checkbox', { name: 'Ouvert aux personnes extérieures' }));
 
-    await user.type(screen.getByRole('combobox', { name: 'Rechercher un objet' }), 'las');
-    await user.click(await screen.findByRole('option', { name: /Laser/ }));
+    await pickAsync(user, 'Rechercher un objet', 'las', /Laser/);
     expect(await screen.findByRole('link', { name: /Laser/ })).toBeInTheDocument();
 
     await chooseOption(user, 'Répétition', 'Toutes les semaines');
     await user.click(screen.getByRole('checkbox', { name: 'jeudi' }));
 
     await user.click(screen.getByRole('radio', { name: /^Privé/ }));
-    await user.type(screen.getByRole('combobox', { name: 'Rechercher un membre' }), 'gra');
-    await user.click(await screen.findByRole('option', { name: 'Grace Hopper' }));
+    await pickAsync(user, 'Rechercher un membre', 'gra', 'Grace Hopper');
     expect(await screen.findByText('Grace Hopper')).toBeInTheDocument();
     await user.click(await screen.findByRole('checkbox', { name: 'Bureau' }));
     await user.click(await screen.findByRole('checkbox', { name: 'Équipe projet' }));
@@ -125,7 +123,7 @@ describe('EventEditor (creation)', () => {
     });
     // The creation modal turns into the details of the new event.
     await waitFor(() => expect(currentSearch(router)).toBe('?modal=event&id=E9'));
-  }, 60_000);
+  });
 
   it('prefills a clicked day, hides private fields when public and shows server errors', async () => {
     const user = userEvent.setup();
