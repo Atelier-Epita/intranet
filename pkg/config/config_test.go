@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -39,6 +40,37 @@ func TestLoader(t *testing.T) {
 	l.Require("MISSING")
 	if l.Err() == nil {
 		t.Fatal("expected errors")
+	}
+}
+
+func TestLoaderDefaultsAndParseErrors(t *testing.T) {
+	t.Setenv("BAD_BOOL", "maybe")
+	t.Setenv("BAD_DUR", "soon")
+	var l Loader
+	if got := l.Int("MISSING", 7); got != 7 {
+		t.Errorf("Int default = %d", got)
+	}
+	if got := l.Bool("MISSING", true); !got {
+		t.Error("Bool default = false")
+	}
+	if got := l.Duration("MISSING", time.Minute); got != time.Minute {
+		t.Errorf("Duration default = %v", got)
+	}
+	if got := l.List("MISSING", []string{"d"}); len(got) != 1 || got[0] != "d" {
+		t.Errorf("List default = %v", got)
+	}
+	if l.Err() != nil {
+		t.Fatalf("defaults recorded errors: %v", l.Err())
+	}
+	if got := l.Bool("BAD_BOOL", true); !got {
+		t.Error("Bool on parse error must return the default")
+	}
+	if got := l.Duration("BAD_DUR", time.Second); got != time.Second {
+		t.Errorf("Duration on parse error = %v", got)
+	}
+	err := l.Err()
+	if err == nil || !strings.Contains(err.Error(), "BAD_BOOL") || !strings.Contains(err.Error(), "BAD_DUR") {
+		t.Fatalf("Err() = %v, want both keys", err)
 	}
 }
 

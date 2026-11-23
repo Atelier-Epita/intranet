@@ -7,6 +7,8 @@ import (
 	"encoding/base64"
 	"testing"
 	"time"
+
+	"github.com/golang-jwt/jwt/v5"
 )
 
 func newPair(t *testing.T) (*Signer, *Verifier) {
@@ -70,6 +72,55 @@ func TestVerifyRejects(t *testing.T) {
 	}
 }
 
+func TestSignerKeyFormats(t *testing.T) {
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewSigner(base64.StdEncoding.EncodeToString(priv))
+	if err != nil {
+		t.Fatalf("full private key: %v", err)
+	}
+	if want := base64.StdEncoding.EncodeToString(priv.Public().(ed25519.PublicKey)); s.PublicKey() != want {
+		t.Errorf("PublicKey() = %s, want %s", s.PublicKey(), want)
+	}
+	if _, err := NewSigner("%%"); err == nil {
+		t.Error("accepted invalid base64")
+	}
+}
+
+func TestVerifyAnonymous(t *testing.T) {
+	s, v := newPair(t)
+	tok, err := s.Sign(Anonymous("10.0.0.1", "rid"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := v.Verify(tok)
+	if err != nil || p.Authenticated() || p.IP != "10.0.0.1" || p.RequestID != "rid" {
+		t.Fatalf("Verify(anonymous) = %+v, %v", p, err)
+	}
+}
+
+func TestClaims(t *testing.T) {
+	now := time.Now()
+	c := claims{Principal: Principal{ID: "u1"}, IssuedAt: jwt.NewNumericDate(now)}
+	if sub, _ := c.GetSubject(); sub != "u1" {
+		t.Errorf("GetSubject() = %q", sub)
+	}
+	if iat, _ := c.GetIssuedAt(); !iat.Equal(c.IssuedAt.Time) {
+		t.Errorf("GetIssuedAt() = %v", iat)
+	}
+}
+
+func TestToken(t *testing.T) {
+	if got := TokenFromContext(WithToken(context.Background(), "tok")); got != "tok" {
+		t.Errorf("TokenFromContext = %q", got)
+	}
+	if got := TokenFromContext(context.Background()); got != "" {
+		t.Errorf("TokenFromContext(empty) = %q", got)
+	}
+}
+
 func TestHelpers(t *testing.T) {
 	ctx := WithContext(context.Background(), Principal{ID: "k", Kind: KindAPIKey, OwnerKind: OwnerUser, OwnerID: "u"})
 	p := FromContext(ctx)
@@ -83,6 +134,9 @@ func TestHelpers(t *testing.T) {
 	u := Principal{ID: "u", Kind: KindUser, ACR: "passkey", AuthTime: now.Add(-time.Minute)}
 	if !u.SteppedUp("passkey", 5*time.Minute, now) || u.SteppedUp("passkey", time.Second, now) {
 		t.Fatal("step-up check")
+	}
+	if u.UserID() != "u" {
+		t.Fatal("user principal is its own user")
 	}
 	if (Principal{ID: "p", Kind: KindAPIKey, OwnerKind: OwnerProject}).UserID() != "" {
 		t.Fatal("project key has no user")

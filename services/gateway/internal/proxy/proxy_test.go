@@ -1,6 +1,7 @@
 package proxy_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -25,6 +26,7 @@ func upstream(t *testing.T, name string) *httptest.Server {
 		_ = json.NewEncoder(w).Encode(map[string]string{
 			"upstream": name, "path": r.URL.RequestURI(), "cookie": r.Header.Get("Cookie"),
 			"auth": r.Header.Get("Authorization"), "xff": r.Header.Get("X-Forwarded-For"),
+			"proto": r.Header.Get("X-Forwarded-Proto"),
 		})
 	}))
 	t.Cleanup(s.Close)
@@ -53,8 +55,11 @@ func engine(t *testing.T) *gin.Engine {
 }
 
 func call(e *gin.Engine, path string) (*testutil.Recorder, map[string]string) {
+	return send(e, httptest.NewRequest(http.MethodGet, path, nil))
+}
+
+func send(e *gin.Engine, r *http.Request) (*testutil.Recorder, map[string]string) {
 	w := testutil.NewRecorder()
-	r := httptest.NewRequest(http.MethodGet, path, nil)
 	r.Header.Set("Cookie", "atl_session=secret")
 	r.Header.Set("Authorization", "Bearer atl_x_y")
 	r.Header.Set("X-Forwarded-For", "1.2.3.4")
@@ -73,8 +78,20 @@ func TestRouting(t *testing.T) {
 	if _, out := call(e, "/v1/a/b/c"); out["upstream"] != "b" {
 		t.Fatalf("longest prefix: %v", out)
 	}
-	if _, out := call(e, "/v1/a"); out["upstream"] != "a" {
+	if _, out := call(e, "/v1/a"); out["upstream"] != "a" || out["proto"] != "http" {
 		t.Fatalf("exact prefix: %v", out)
+	}
+	if _, out := send(e, httptest.NewRequest(http.MethodGet, "https://gw.test/v1/a", nil)); out["proto"] != "https" {
+		t.Fatalf("tls: %v", out)
+	}
+}
+
+func TestCanceledClient(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	w, _ := send(engine(t), httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/a/x", nil))
+	if w.Code == http.StatusBadGateway || w.Header().Get("Content-Type") == "application/problem+json" {
+		t.Fatalf("canceled request must not get an upstream problem: %d %s", w.Code, w.Body)
 	}
 }
 

@@ -75,9 +75,9 @@ jobs:
       - working-directory: ${{ matrix.m }}
         env:
           M: ${{ matrix.m }}
-          FLAGS: ${{ needs.cfg.outputs.long == 'true' && '-race' || '-short' }}
+          FLAGS: ${{ needs.cfg.outputs.long == 'true' && '-race' || '-count=1' }}
         run: |
-          go test $FLAGS -covermode=atomic -coverprofile=c.out ./...
+          go test "$FLAGS" -covermode=atomic -coverprofile=c.out ./...
           t=$(go tool cover -func=c.out | awk '/^total:/{print substr($3, 1, length($3) - 1)}')
           echo "$M: $t%" >> "$GITHUB_STEP_SUMMARY"
           awk -v t="$t" -v m="$COV" 'BEGIN{exit !(t >= m)}' || { echo "::error::$M coverage $t% < $COV%"; exit 1; }
@@ -120,7 +120,7 @@ jobs:
         working-directory: services/vision
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: "3.14"
           enable-cache: true

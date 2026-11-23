@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/Atelier-Epita/intranet/pkg/config"
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
 )
 
@@ -43,6 +44,78 @@ func TestKEK(t *testing.T) {
 	}
 	if k.ID() == "" {
 		t.Fatal("empty id")
+	}
+}
+
+func TestLoadKEKSettings(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		want    KEKSettings
+		wantErr bool
+	}{
+		{name: "env default", env: map[string]string{"CRYPTO_KEK": "k"}, want: KEKSettings{Source: "env", EnvKey: "k"}},
+		{name: "env missing key", wantErr: true, want: KEKSettings{Source: "env"}},
+		{
+			name: "barbican",
+			env: map[string]string{
+				"CRYPTO_KEK_SOURCE": "barbican", "OS_AUTH_URL": "http://ks", "OS_APPLICATION_CREDENTIAL_ID": "id",
+				"OS_APPLICATION_CREDENTIAL_SECRET": "s", "OS_REGION_NAME": "r", "CRYPTO_KEK_BARBICAN_SECRET_ID": "sid",
+			},
+			want: KEKSettings{Source: "barbican", BarbicanAuthURL: "http://ks", BarbicanCredID: "id",
+				BarbicanSecret: "s", BarbicanRegion: "r", BarbicanSecretID: "sid"},
+		},
+		{name: "barbican missing credentials", env: map[string]string{"CRYPTO_KEK_SOURCE": "barbican"},
+			want: KEKSettings{Source: "barbican"}, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, k := range []string{"CRYPTO_KEK_SOURCE", "CRYPTO_KEK", "OS_AUTH_URL", "OS_APPLICATION_CREDENTIAL_ID",
+				"OS_APPLICATION_CREDENTIAL_SECRET", "OS_REGION_NAME", "CRYPTO_KEK_BARBICAN_SECRET_ID"} {
+				t.Setenv(k, tt.env[k])
+			}
+			var l config.Loader
+			if got := LoadKEKSettings(&l); got != tt.want {
+				t.Errorf("LoadKEKSettings() = %+v, want %+v", got, tt.want)
+			}
+			if (l.Err() != nil) != tt.wantErr {
+				t.Errorf("Err() = %v, wantErr %v", l.Err(), tt.wantErr)
+			}
+		})
+	}
+}
+
+// failingKEK refuses to wrap or unwrap.
+type failingKEK struct{}
+
+func (failingKEK) ID() string                    { return "failing" }
+func (failingKEK) Wrap([]byte) ([]byte, error)   { return nil, errKEK }
+func (failingKEK) Unwrap([]byte) ([]byte, error) { return nil, errKEK }
+
+var errKEK = errors.New("kek unavailable")
+
+func TestKeyringFailures(t *testing.T) {
+	_, db := mongotest.Start(t)
+	ctx := context.Background()
+	good := NewKeyring(db, newKEK(t))
+	sealed, err := good.SealString(ctx, "u1", "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := NewKeyring(db, failingKEK{})
+	if _, err := bad.SealString(ctx, "u-new", "x"); !errors.Is(err, errKEK) {
+		t.Errorf("Seal with failing Wrap = %v", err)
+	}
+	if _, err := bad.OpenString(ctx, "u1", sealed); !errors.Is(err, errKEK) {
+		t.Errorf("Open with failing Unwrap = %v", err)
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := bad.Seal(canceled, "u2", []byte("x")); !errors.Is(err, context.Canceled) {
+		t.Errorf("Seal with canceled context = %v", err)
+	}
+	if err := bad.Shred(canceled, "u1"); !errors.Is(err, context.Canceled) {
+		t.Errorf("Shred with canceled context = %v", err)
 	}
 }
 

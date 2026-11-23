@@ -6,6 +6,7 @@ import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem } from '../../test/app';
 import { catalog, member, role, sites } from '../../test/fixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
+import { pickAsync } from '../../test/ui';
 import { AssignmentsPage } from './AssignmentsPage';
 import { validateRole } from './RoleFormModal';
 import { RolesPage } from './RolesPage';
@@ -225,8 +226,7 @@ describe('role assignments', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Attribuer le rôle' });
     await user.click(within(dialog).getByRole('button', { name: 'Attribuer à 0 membre' }));
     expect(within(dialog).getByText('Ce champ est obligatoire.')).toBeInTheDocument();
-    await user.type(within(dialog).getByRole('combobox'), 'ala');
-    await user.click(await screen.findByRole('option', { name: /Alan Turing/ }));
+    await pickAsync(user, 'Rechercher des membres', 'ala', /Alan Turing/, dialog);
     expect(within(dialog).getByRole('button', { name: 'Retirer Alan Turing' })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Attribuer à 1 membre' }));
     await waitFor(() => expect(api.find('POST /v1/authz/roles/r1/assignments')).toHaveLength(1));

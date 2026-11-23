@@ -6,6 +6,7 @@ import { mockApi, page } from '../../test/app';
 import { chooseOption } from '../../test/fields';
 import { budget, financeBase, line, party, payment, purchase } from '../../test/financeFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
+import { pickAsync } from '../../test/ui';
 import { PurchasesPage } from './PurchasesPage';
 
 vi.setConfig({ testTimeout: 90_000 });
@@ -70,13 +71,8 @@ describe('PurchasesPage', () => {
     await chooseOption(user, /Choisir/, 'Paris');
     await user.type(within(dialog).getByRole('textbox', { name: /^Titre/ }), 'Filament');
     await chooseOption(user, /Budget/, 'Fonctionnement');
-    await user.type(within(dialog).getByRole('combobox', { name: 'Fournisseur' }), 'Fi');
-    await user.click(await screen.findByRole('option', { name: /Filimprimante/ }));
-    await user.type(
-      within(dialog).getByRole('combobox', { name: 'Article du stock (facultatif)' }),
-      'PLA',
-    );
-    await user.click(await screen.findByRole('option', { name: /PLA noir/ }));
+    await pickAsync(user, 'Fournisseur', 'Fi', /Filimprimante/, dialog);
+    await pickAsync(user, 'Article du stock (facultatif)', 'PLA', /PLA noir/, dialog);
     expect(within(dialog).getByLabelText('Désignation, ligne 1')).toHaveValue('PLA noir');
     await user.type(within(dialog).getByLabelText('Prix unitaire HT, ligne 1'), '25');
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer la demande' }));

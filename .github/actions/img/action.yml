@@ -17,7 +17,7 @@ inputs:
     default: "false"
 outputs:
   ref:
-    value: ${{ fromJSON(steps.m.outputs.json).tags[0] }}
+    value: ${{ steps.r.outputs.ref }}
 runs:
   using: composite
   steps:
@@ -53,3 +53,8 @@ runs:
         labels: ${{ steps.m.outputs.labels }}
         cache-from: type=gha,scope=${{ inputs.n }}
         cache-to: type=gha,mode=max,scope=${{ inputs.n }}
+    - id: r
+      shell: bash
+      env:
+        TAGS: ${{ steps.m.outputs.tags }}
+      run: echo "ref=$(head -n1 <<< "$TAGS")" >> "$GITHUB_OUTPUT"

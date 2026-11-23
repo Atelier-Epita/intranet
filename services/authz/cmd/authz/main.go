@@ -37,7 +37,10 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	err := run(ctx)
+	stop()
+	if err != nil {
 		slog.Error("authz stopped", "err", err)
 		os.Exit(1)
 	}
@@ -65,14 +68,13 @@ func openPermify(ctx context.Context, cfg config.Config) (*permify.Client, error
 	return pc, nil
 }
 
-func run() error {
+// run wires the service from env vars and serves until ctx is cancelled.
+func run(ctx context.Context) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
 	log := logging.New(cfg.Service, cfg.LogLevel)
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 
 	shutdown, err := telemetry.Setup(ctx, cfg.Common)
 	if err != nil {

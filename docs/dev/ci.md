@@ -15,7 +15,7 @@ Two GitHub Actions workflows live in `.github/workflows/`.
 | --- | --- | --- |
 | `meta` | buf lint, actionlint, hadolint | same |
 | `golint` | golangci-lint per Go module | same |
-| `gotest` | `go test -short` + coverage gate | `go test -race` (integration, testcontainers) + coverage gate |
+| `gotest` | `go test` (unit + testcontainers integration) + coverage gate | same with `-race` |
 | `web` | Biome, tsc, Vitest + coverage gate, Vite build | same |
 | `py` | ruff check/format, pytest + coverage gate | same, with tesseract installed |
 | `docs` | Docusaurus typecheck + build (artifact `docs`) | same |

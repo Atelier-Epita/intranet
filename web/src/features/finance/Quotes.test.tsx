@@ -6,6 +6,7 @@ import { mockApi, noContent, page, problem } from '../../test/app';
 import { chooseOption } from '../../test/fields';
 import { financeBase, invoice, party, quote } from '../../test/financeFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
+import { pickAsync } from '../../test/ui';
 import { QuotesPage } from './QuotesPage';
 
 vi.setConfig({ testTimeout: 90_000 });
@@ -63,8 +64,7 @@ describe('QuotesPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le brouillon' }));
     expect(within(dialog).getAllByText('Ce champ est obligatoire.').length).toBeGreaterThan(0);
     await chooseOption(user, /Choisir/, 'Paris');
-    await user.type(within(dialog).getByRole('combobox', { name: 'Client' }), 'EP');
-    await user.click(await screen.findByRole('option', { name: /EPITA/ }));
+    await pickAsync(user, 'Client', 'EP', /EPITA/, dialog);
     await user.type(within(dialog).getByLabelText('Désignation, ligne 1'), 'Formation');
     await user.type(within(dialog).getByLabelText('Prix unitaire HT, ligne 1'), '250');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le brouillon' }));

@@ -120,6 +120,22 @@ func TestUnavailable(t *testing.T) {
 	}
 }
 
+func TestCommandErrors(t *testing.T) {
+	ctx := context.Background()
+	c, m := testutil.Valkey(t)
+	st := session.NewStore(c, time.Hour, time.Hour)
+	m.SetError("boom")
+	if err := st.Create(ctx, &session.Session{UserID: "u"}); err == nil || errors.Is(err, session.ErrNotFound) {
+		t.Fatalf("save: %v", err)
+	}
+	if err := st.SaveFlow(ctx, "st", session.Flow{}, time.Minute); err == nil {
+		t.Fatal("save flow")
+	}
+	if _, err := st.TakeFlow(ctx, "st"); err == nil || errors.Is(err, session.ErrNotFound) {
+		t.Fatalf("take flow: %v", err)
+	}
+}
+
 func TestCorrupt(t *testing.T) {
 	ctx := context.Background()
 	c, m := testutil.Valkey(t)

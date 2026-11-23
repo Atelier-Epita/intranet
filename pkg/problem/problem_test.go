@@ -15,7 +15,7 @@ func TestFrom(t *testing.T) {
 	if got := From(p); got.Status != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d", got.Status)
 	}
-	if got := From(cause); got.Status != http.StatusInternalServerError || got.Detail != "" {
+	if got := From(cause); got.Status != http.StatusInternalServerError || got.Detail != "" || got.Error() != "internal" {
 		t.Fatalf("internal leaked: %+v", got)
 	}
 }

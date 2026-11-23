@@ -7,6 +7,7 @@ import { mockApi, noContent, page } from '../../test/app';
 import { apiKey, member, role } from '../../test/fixtures';
 import { PROJECT_ID, project } from '../../test/projectFixtures';
 import { renderWithRouter } from '../../test/router';
+import { pickAsync } from '../../test/ui';
 import { ApiKeysTab } from './ApiKeysTab';
 import { MembersTab } from './MembersTab';
 import { grantNames, projectGrants } from './ProjectPermissions';
@@ -97,8 +98,7 @@ describe('MembersTab', () => {
     await user.click(await screen.findByRole('button', { name: 'Actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Retirer' }));
     await waitFor(() => expect(api.find(`POST ${A}/roles/R1/assignments/remove`)).toHaveLength(1));
-    await user.type(screen.getByRole('combobox', { name: 'Rechercher des membres' }), 'ada');
-    await user.click(await screen.findByRole('option', { name: /Ada Byron/ }));
+    await pickAsync(user, 'Rechercher des membres', 'ada', /Ada Byron/);
     await waitFor(() => expect(api.find(`POST ${A}/roles/R1/assignments`)).toHaveLength(1));
     expect(api.find(`POST ${A}/roles/R1/assignments`)[0]?.body).toEqual({
       subjects: [{ kind: 'user', id: 'kc-7' }],

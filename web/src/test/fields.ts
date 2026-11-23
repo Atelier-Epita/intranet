@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
+import { popoverClosed } from './ui';
 
 /** Picks `option` in the Untitled select (React Aria) named `label`. */
 export async function chooseOption(
@@ -10,6 +11,7 @@ export async function chooseOption(
   const name = typeof label === 'string' ? new RegExp(escapeRegExp(label)) : label;
   await user.click(await screen.findByRole('button', { name }));
   await user.click(await screen.findByRole('option', { name: option }));
+  await popoverClosed();
 }
 
 /**
