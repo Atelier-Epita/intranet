@@ -190,6 +190,7 @@ jobs:
 
   img:
     needs: cfg
+    if: needs.cfg.outputs.rel != 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

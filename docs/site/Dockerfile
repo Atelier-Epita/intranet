@@ -4,7 +4,7 @@
 ARG NODE_IMAGE=node:22-alpine
 ARG NGINX_IMAGE=nginxinc/nginx-unprivileged:1.29-alpine
 
-FROM ${NODE_IMAGE} AS build
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS build
 RUN corepack enable
 WORKDIR /src/docs/site
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
