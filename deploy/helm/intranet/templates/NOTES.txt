@@ -1,0 +1,17 @@
+intranet {{ .Chart.AppVersion }} installed as {{ include "intranet.fullname" . }}.
+
+Web: {{ include "intranet.url.web" . }}   API: {{ include "intranet.url.api" . }}
+
+Secrets are not created by the chart. Expected Secrets (names can be changed under connections.* and secrets.*):
+  {{ include "intranet.fullname" . }}-mongodb   username, password
+  {{ include "intranet.fullname" . }}-principal signing-key, public-key
+  {{ include "intranet.fullname" . }}-crypto    kek
+  {{ include "intranet.fullname" . }}-apikey    pepper
+  {{ include "intranet.fullname" . }}-s3        access-key, secret-key
+  {{ include "intranet.fullname" . }}-oidc      client-secret
+  {{ include "intranet.fullname" . }}-immudb    username, password
+  {{ include "intranet.fullname" . }}-postgres  username, password   (Permify)
+{{- if not (or .Values.httpRoutes.web.enabled .Values.httpRoutes.api.enabled) }}
+
+No HTTPRoute is enabled: set httpRoutes.web.enabled and httpRoutes.api.enabled to expose the application.
+{{- end }}

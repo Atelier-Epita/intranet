@@ -1,0 +1,7 @@
+apiVersion: v2
+name: intranet
+description: Atelier intranet - gateway, domain services, vision, web and a self-managed Permify
+type: application
+version: 0.1.0
+appVersion: "0.0.3"
+kubeVersion: ">=1.27.0-0"

@@ -1,0 +1,41 @@
+{{- if .Values.monitoring.prometheusRule.enabled }}
+{{- $pr := .Values.monitoring.prometheusRule }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "intranet.fullname" . }}
+  labels:
+    {{- include "intranet.labels" (dict "root" . "name" "alerts") | nindent 4 }}
+    {{- with $pr.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: {{ include "intranet.fullname" . }}
+      rules:
+        {{- range $alert, $a := $pr.alerts }}
+        {{- if $a.enabled }}
+        - alert: {{ $alert }}
+          expr: |-
+            {{- tpl $a.expr $ | nindent 12 }}
+          for: {{ $a.for }}
+          labels:
+            severity: {{ $a.severity }}
+            {{- with $a.labels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: {{ default (printf "%s on {{ $labels.service }}" $alert) $a.summary | quote }}
+            {{- with $a.description }}
+            description: {{ . | quote }}
+            {{- end }}
+            {{- with $a.annotations }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+        {{- end }}
+        {{- end }}
+    {{- with $pr.additionalGroups }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}

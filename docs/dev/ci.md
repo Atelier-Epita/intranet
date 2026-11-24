@@ -34,6 +34,10 @@ web gates lines and statements, Python uses pytest-cov's total.
 Caching: Go modules and build cache (`setup-go`), pnpm store (`setup-node`), uv cache, golangci-lint
 cache, Playwright browsers and Docker layers (`type=gha`, one scope per image).
 
+## `helm`
+
+Runs on changes under `deploy/helm/` and on `v*` tags. `lint` runs `helm lint --strict` and `kubeconform` on the chart rendered with its defaults and with every file in `deploy/helm/intranet/ci/`. On `v*` tags, `pub` packages the chart with the tag as version and appVersion and pushes it to `oci://ghcr.io/<owner>/intranet`.
+
 ## `sec`
 
 Manual only (Actions > sec > Run workflow). The `up` input uploads results to GitHub code scanning

@@ -1,0 +1,208 @@
+{{/*
+Environment of a service. Each "intranet.env.<group>" helper returns a JSON list of env entries for a
+connection group listed in the service's "uses". Context: (dict "root" $ "name" <svc> "cfg" <config>).
+*/}}
+
+{{- define "intranet.secretEntry" -}}
+{{- if .ref.key -}}
+{{- $ref := dict "name" (include "intranet.secretName" (dict "root" .root "secret" .ref.secret "suffix" .suffix)) "key" .ref.key -}}
+{{- if .ref.optional -}}{{- $_ := set $ref "optional" true -}}{{- end -}}
+{{- list (dict "name" .env "valueFrom" (dict "secretKeyRef" $ref)) | toJson -}}
+{{- else -}}
+[]
+{{- end -}}
+{{- end -}}
+
+{{- define "intranet.hostPorts" -}}
+{{- $l := list -}}
+{{- range . -}}{{- $l = append $l (printf "%s:%d" .host (int .port)) -}}{{- end -}}
+{{- join "," $l -}}
+{{- end -}}
+
+{{- define "intranet.env.kafka" -}}
+{{- list (dict "name" "KAFKA_BROKERS" "value" (include "intranet.hostPorts" .root.Values.connections.kafka.brokers)) | toJson -}}
+{{- end -}}
+
+{{- define "intranet.env.mongodb" -}}
+{{- $m := .root.Values.connections.mongodb -}}
+{{- $own := .cfg.mongo | default dict -}}
+{{- $cred := mergeOverwrite (deepCopy $m.credentials) ($own.credentials | default dict) -}}
+{{- $out := list -}}
+{{- if $m.uriSecret.name -}}
+{{- $out = append $out (dict "name" "MONGO_URI" "valueFrom" (dict "secretKeyRef" (dict "name" $m.uriSecret.name "key" $m.uriSecret.key))) -}}
+{{- else -}}
+{{- $params := list -}}
+{{- with $m.replicaSet -}}{{- $params = append $params (printf "replicaSet=%s" .) -}}{{- end -}}
+{{- with $m.authSource -}}{{- $params = append $params (printf "authSource=%s" .) -}}{{- end -}}
+{{- if $m.tls -}}{{- $params = append $params "tls=true" -}}{{- end -}}
+{{- range $k, $v := $m.options -}}{{- $params = append $params (printf "%s=%v" $k $v) -}}{{- end -}}
+{{- $userinfo := "" -}}
+{{- if $cred.usernameKey -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "MONGO_USERNAME" "ref" (dict "secret" $cred.secret "key" $cred.usernameKey) "suffix" "mongodb") | fromJsonArray) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "MONGO_PASSWORD" "ref" (dict "secret" $cred.secret "key" $cred.passwordKey) "suffix" "mongodb") | fromJsonArray) -}}
+{{- $userinfo = "$(MONGO_USERNAME):$(MONGO_PASSWORD)@" -}}
+{{- end -}}
+{{- $query := ternary (printf "/?%s" (join "&" $params)) "/" (gt (len $params) 0) -}}
+{{- $out = append $out (dict "name" "MONGO_URI" "value" (printf "mongodb://%s%s%s" $userinfo (include "intranet.hostPorts" $m.hosts) $query)) -}}
+{{- end -}}
+{{- $out = append $out (dict "name" "MONGO_DATABASE" "value" (default .name $own.database)) -}}
+{{- toJson $out -}}
+{{- end -}}
+
+{{- define "intranet.env.valkey" -}}
+{{- $v := .root.Values.connections.valkey -}}
+{{- $out := list (dict "name" "VALKEY_ADDR" "value" (printf "%s:%d" $v.host (int $v.port))) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "VALKEY_PASSWORD" "ref" $v.credentials "suffix" "valkey") | fromJsonArray) -}}
+{{- toJson $out -}}
+{{- end -}}
+
+{{- define "intranet.env.immudb" -}}
+{{- $i := .root.Values.connections.immudb -}}
+{{- $out := list (dict "name" "IMMUDB_ADDRESS" "value" $i.host) (dict "name" "IMMUDB_PORT" "value" (printf "%d" (int $i.port))) (dict "name" "IMMUDB_DATABASE" "value" $i.database) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "IMMUDB_USER" "ref" (dict "secret" $i.credentials.secret "key" $i.credentials.usernameKey) "suffix" "immudb") | fromJsonArray) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "IMMUDB_PASSWORD" "ref" (dict "secret" $i.credentials.secret "key" $i.credentials.passwordKey) "suffix" "immudb") | fromJsonArray) -}}
+{{- toJson $out -}}
+{{- end -}}
+
+{{- define "intranet.env.s3" -}}
+{{- $s := .root.Values.connections.s3 -}}
+{{- $out := list (dict "name" "S3_ENDPOINT" "value" $s.endpoint) (dict "name" "S3_REGION" "value" $s.region) -}}
+{{- if $s.publicEndpoint -}}{{- $out = append $out (dict "name" "S3_PUBLIC_ENDPOINT" "value" $s.publicEndpoint) -}}{{- end -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "S3_ACCESS_KEY" "ref" (dict "secret" $s.credentials.secret "key" $s.credentials.accessKeyKey) "suffix" "s3") | fromJsonArray) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "S3_SECRET_KEY" "ref" (dict "secret" $s.credentials.secret "key" $s.credentials.secretKeyKey) "suffix" "s3") | fromJsonArray) -}}
+{{- toJson $out -}}
+{{- end -}}
+
+{{- define "intranet.env.opensearch" -}}
+{{- list (dict "name" "OPENSEARCH_URL" "value" .root.Values.connections.opensearch.url) | toJson -}}
+{{- end -}}
+
+{{- define "intranet.env.keycloak" -}}
+{{- $k := .root.Values.connections.keycloak -}}
+{{- if $k.url -}}
+{{- $out := list (dict "name" "KEYCLOAK_URL" "value" $k.url) (dict "name" "KEYCLOAK_REALM" "value" $k.realm) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "KEYCLOAK_CLIENT_ID" "ref" (dict "secret" $k.credentials.secret "key" $k.credentials.clientIdKey) "suffix" "keycloak") | fromJsonArray) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "KEYCLOAK_CLIENT_SECRET" "ref" (dict "secret" $k.credentials.secret "key" $k.credentials.clientSecretKey) "suffix" "keycloak") | fromJsonArray) -}}
+{{- toJson $out -}}
+{{- else -}}
+[]
+{{- end -}}
+{{- end -}}
+
+{{- define "intranet.env.oidc" -}}
+{{- $o := .root.Values.connections.oidc -}}
+{{- $out := list (dict "name" "OIDC_ISSUER_URL" "value" $o.issuerUrl) (dict "name" "OIDC_CLIENT_ID" "value" $o.clientId) (dict "name" "OIDC_REDIRECT_URL" "value" (printf "%s/v1/auth/callback" (include "intranet.url.api" .root))) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "OIDC_CLIENT_SECRET" "ref" (dict "secret" $o.credentials.secret "key" $o.credentials.clientSecretKey) "suffix" "oidc") | fromJsonArray) -}}
+{{- toJson $out -}}
+{{- end -}}
+
+{{- define "intranet.env.permify" -}}
+{{- $p := .root.Values.connections.permify -}}
+{{- $addr := default (printf "%s:%d" (include "intranet.svcName" (dict "root" .root "name" "permify")) (int (index .root.Values.services "permify").extraPorts.grpc)) $p.addr -}}
+{{- $out := list (dict "name" "PERMIFY_ADDR" "value" $addr) (dict "name" "PERMIFY_TENANT" "value" $p.tenant) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "PERMIFY_API_KEY" "ref" $p.apiKey "suffix" "permify") | fromJsonArray) -}}
+{{- toJson $out -}}
+{{- end -}}
+
+{{- define "intranet.env.principalSigningKey" -}}
+{{- $p := .root.Values.secrets.principal -}}
+{{- include "intranet.secretEntry" (dict "root" .root "env" "PRINCIPAL_SIGNING_KEY" "ref" (dict "secret" $p.secret "key" $p.signingKey) "suffix" "principal") -}}
+{{- end -}}
+
+{{- define "intranet.env.principalPublicKey" -}}
+{{- $p := .root.Values.secrets.principal -}}
+{{- include "intranet.secretEntry" (dict "root" .root "env" "PRINCIPAL_PUBLIC_KEY" "ref" (dict "secret" $p.secret "key" $p.publicKey) "suffix" "principal") -}}
+{{- end -}}
+
+{{- define "intranet.env.kek" -}}
+{{- $k := .root.Values.secrets.kek -}}
+{{- $out := list (dict "name" "CRYPTO_KEK_SOURCE" "value" $k.source) -}}
+{{- if eq $k.source "env" -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "CRYPTO_KEK" "ref" (dict "secret" $k.secret "key" $k.key) "suffix" "crypto") | fromJsonArray) -}}
+{{- end -}}
+{{- toJson $out -}}
+{{- end -}}
+
+{{- define "intranet.env.apikeyPepper" -}}
+{{- $p := .root.Values.secrets.apikeyPepper -}}
+{{- include "intranet.secretEntry" (dict "root" .root "env" "AUTHZ_APIKEY_PEPPER" "ref" $p "suffix" "apikey") -}}
+{{- end -}}
+
+{{/* Permify server: Postgres credentials (or a full URI secret) and the optional preshared key. */}}
+{{- define "intranet.env.permifyServer" -}}
+{{- $p := .root.Values.connections.postgres -}}
+{{- $out := list -}}
+{{- if $p.uriSecret.name -}}
+{{- $out = append $out (dict "name" "DB_URI" "valueFrom" (dict "secretKeyRef" (dict "name" $p.uriSecret.name "key" $p.uriSecret.key))) -}}
+{{- else if $p.credentials.usernameKey -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "DB_USERNAME" "ref" (dict "secret" $p.credentials.secret "key" $p.credentials.usernameKey) "suffix" "postgres") | fromJsonArray) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "DB_PASSWORD" "ref" (dict "secret" $p.credentials.secret "key" $p.credentials.passwordKey) "suffix" "postgres") | fromJsonArray) -}}
+{{- end -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" .root "env" "API_KEY" "ref" .root.Values.connections.permify.apiKey "suffix" "permify") | fromJsonArray) -}}
+{{- toJson $out -}}
+{{- end -}}
+
+{{/* Postgres URI for Permify, referencing the env entries above. */}}
+{{- define "intranet.postgres.uri" -}}
+{{- $p := .Values.connections.postgres -}}
+{{- if $p.uriSecret.name -}}
+$(DB_URI)
+{{- else -}}
+postgres://{{ if $p.credentials.usernameKey }}$(DB_USERNAME):$(DB_PASSWORD)@{{ end }}{{ $p.host }}:{{ int $p.port }}/{{ $p.database }}?sslmode={{ $p.sslmode }}
+{{- end -}}
+{{- end -}}
+
+{{/* Final env list (JSON) of a service: generated entries, then user "env" / "secretEnv" overriding by name. */}}
+{{- define "intranet.env" -}}
+{{- $cfg := .cfg -}}
+{{- $root := .root -}}
+{{- $ctx := dict "root" $root "name" .name "cfg" $cfg -}}
+{{- $out := list -}}
+{{- if $cfg.commonEnv -}}
+{{- $out = concat $out (list (dict "name" "APP_ENV" "value" $root.Values.app.env) (dict "name" "LOG_LEVEL" "value" $root.Values.app.logLevel)) -}}
+{{- if $root.Values.app.otlpEndpoint -}}{{- $out = append $out (dict "name" "OTEL_EXPORTER_OTLP_ENDPOINT" "value" $root.Values.app.otlpEndpoint) -}}{{- end -}}
+{{- end -}}
+{{- with $cfg.listenEnv -}}
+{{- if .name -}}
+{{- $out = append $out (dict "name" .name "value" (printf "%s%d" .prefix (int $cfg.port))) -}}
+{{- end -}}
+{{- end -}}
+{{- if $cfg.metricsPort -}}
+{{- $out = append $out (dict "name" "METRICS_ADDR" "value" (printf ":%d" (int $cfg.metricsPort))) -}}
+{{- end -}}
+{{- range $cfg.uses -}}
+{{- $out = concat $out (include (printf "intranet.env.%s" .) $ctx | fromJsonArray) -}}
+{{- end -}}
+{{- range $cfg.urls -}}
+{{- $out = append $out (dict "name" (printf "%s_URL" (upper . | replace "-" "_")) "value" (include "intranet.svc.url" (dict "root" $root "name" .))) -}}
+{{- end -}}
+{{- if $cfg.routes -}}
+{{- $r := list -}}
+{{- range $prefix, $s := $cfg.routes -}}{{- $r = append $r (printf "%s=%s" $prefix (include "intranet.svc.url" (dict "root" $root "name" $s))) -}}{{- end -}}
+{{- $out = append $out (dict "name" "GATEWAY_ROUTES" "value" (join "," $r)) -}}
+{{- end -}}
+{{- if $cfg.delegates -}}
+{{- $r := list -}}
+{{- range $cfg.delegates -}}{{- $r = append $r (printf "%s=%s" . (include "intranet.svc.url" (dict "root" $root "name" .))) -}}{{- end -}}
+{{- $out = append $out (dict "name" "FILES_DELEGATES" "value" (join "," $r)) -}}
+{{- end -}}
+{{- $user := dict -}}
+{{- range $k, $v := $cfg.env -}}
+{{- $_ := set $user $k (dict "name" $k "value" (tpl (include "intranet.scalar" $v) $root)) -}}
+{{- end -}}
+{{- range $k, $s := $cfg.secretEnv -}}
+{{- $ref := dict "name" $s.secret "key" $s.key -}}
+{{- if $s.optional -}}{{- $_ := set $ref "optional" true -}}{{- end -}}
+{{- $_ := set $user $k (dict "name" $k "valueFrom" (dict "secretKeyRef" $ref)) -}}
+{{- end -}}
+{{- $final := list -}}
+{{- $seen := dict -}}
+{{- range $out -}}
+{{- $final = append $final (get $user .name | default .) -}}
+{{- $_ := set $seen .name true -}}
+{{- end -}}
+{{- range $k, $e := $user -}}
+{{- if not (hasKey $seen $k) -}}{{- $final = append $final $e -}}{{- end -}}
+{{- end -}}
+{{- toJson $final -}}
+{{- end -}}

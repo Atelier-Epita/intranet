@@ -1,0 +1,61 @@
+{{- $np := .Values.networkPolicy.cilium }}
+{{- if $np.enabled }}
+{{- range $name, $_ := .Values.services }}
+{{- $cfg := include "intranet.svc" (dict "root" $ "name" $name) | fromJson }}
+{{- if and $cfg.enabled $cfg.networkPolicy.enabled }}
+{{- $ctx := dict "root" $ "name" $name "cfg" $cfg }}
+{{- $ingress := list }}
+{{- $egress := list }}
+{{- if $np.ingress.enabled }}
+{{- $ports := include "intranet.ciliumPorts" $ctx | fromJsonArray }}
+{{- $callers := include "intranet.callers" $ctx | fromJsonArray }}
+{{- if $callers }}
+{{- $from := list }}
+{{- range $callers }}
+{{- $from = append $from (dict "matchLabels" (include "intranet.selectorLabels" (dict "root" $ "name" .) | fromYaml)) }}
+{{- end }}
+{{- $ingress = append $ingress (dict "fromEndpoints" $from "toPorts" (list (dict "ports" $ports))) }}
+{{- end }}
+{{- if $cfg.exposed }}
+{{- range $np.ingress.gateway }}
+{{- $ingress = append $ingress (merge (deepCopy .) (dict "toPorts" (list (dict "ports" $ports)))) }}
+{{- end }}
+{{- end }}
+{{- $scrape := ternary $cfg.metricsPort $cfg.port (gt (int $cfg.metricsPort) 0) }}
+{{- if and $np.prometheus.enabled $.Values.monitoring.serviceMonitor.enabled $cfg.monitoring.enabled }}
+{{- $ingress = append $ingress (dict "fromEndpoints" (list (dict "matchLabels" $np.prometheus.selector)) "toPorts" (list (dict "ports" (list (dict "port" (printf "%d" (int $scrape)) "protocol" "TCP"))))) }}
+{{- end }}
+{{- $ingress = concat $ingress $cfg.networkPolicy.ingress }}
+{{- end }}
+{{- if $np.egress.enabled }}
+{{- if $np.dns.enabled }}
+{{- $egress = append $egress (dict "toEndpoints" (list (dict "matchLabels" $np.dns.selector)) "toPorts" (list (dict "ports" (list (dict "port" "53" "protocol" "ANY")) "rules" (dict "dns" (list (dict "matchPattern" "*")))))) }}
+{{- end }}
+{{- range include "intranet.callees" $ctx | fromJsonArray }}
+{{- $callee := include "intranet.svc" (dict "root" $ "name" .) | fromJson }}
+{{- $egress = append $egress (dict "toEndpoints" (list (dict "matchLabels" (include "intranet.selectorLabels" (dict "root" $ "name" .) | fromYaml))) "toPorts" (list (dict "ports" (include "intranet.ciliumPorts" (dict "root" $ "name" . "cfg" $callee) | fromJsonArray)))) }}
+{{- end }}
+{{- $egress = concat $egress (include "intranet.egress.connections" $ctx | fromJsonArray) $np.egress.extra $cfg.networkPolicy.egress }}
+{{- end }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ include "intranet.svcName" $ctx }}
+  labels:
+    {{- include "intranet.labels" $ctx | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "intranet.selectorLabels" $ctx | nindent 6 }}
+  {{- with $ingress }}
+  ingress:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $egress }}
+  egress:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,36 @@
+{{- range $name, $_ := .Values.services }}
+{{- $cfg := include "intranet.svc" (dict "root" $ "name" $name) | fromJson }}
+{{- if $cfg.enabled }}
+{{- $ctx := dict "root" $ "name" $name "cfg" $cfg }}
+{{- $fullName := include "intranet.svcName" $ctx }}
+{{- range $headless := ternary (list false true) (list false) (eq $cfg.kind "StatefulSet") }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullName }}{{ if $headless }}-headless{{ end }}
+  labels:
+    {{- include "intranet.labels" $ctx | nindent 4 }}
+    {{- with $cfg.service.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with $cfg.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if $headless }}
+  clusterIP: None
+  publishNotReadyAddresses: true
+  {{- else }}
+  type: {{ $cfg.service.type }}
+  {{- end }}
+  selector:
+    {{- include "intranet.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    {{- range include "intranet.ports" $ctx | fromJsonArray }}
+    - {name: {{ .name }}, port: {{ .port }}, targetPort: {{ .name }}, protocol: TCP}
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
