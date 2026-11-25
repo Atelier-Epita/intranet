@@ -1,0 +1,15 @@
+name: sarif
+description: Keep a SARIF report as artifact
+inputs:
+  file:
+    required: true
+  name:
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/upload-artifact@v7
+      with:
+        name: sarif-${{ inputs.name }}
+        path: ${{ inputs.file }}
+        if-no-files-found: ignore

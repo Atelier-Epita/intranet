@@ -1,6 +1,6 @@
 # CI/CD
 
-Two GitHub Actions workflows live in `.github/workflows/`.
+Three Forgejo Actions workflows live in `.forgejo/workflows/` (runs on <https://git.lemaker.fr/>). Third-party actions are referenced by full `https://github.com/...` URL because the instance only mirrors the `actions/*` ones.
 
 ## `ci`
 
@@ -23,7 +23,7 @@ Two GitHub Actions workflows live in `.github/workflows/`.
 | `img` | Every image built for amd64 (Go services, web, vision, docs) | same |
 | `sonar` | Only when `SONAR_HOST_URL` is set | same, waits for the quality gate |
 | `ok` | Single required check for branch protection | same |
-| `pub` | - | On `v*` tags only, after `ok`: amd64 + arm64 images pushed to `ghcr.io/<repo>/<name>` with SBOM and provenance |
+| `pub` | - | On `v*` tags only, after `ok`: amd64 + arm64 images pushed to `git.lemaker.fr/<repo>/<name>` with SBOM and provenance |
 
 The coverage threshold is 85% (repository variable `COV` overrides it). Go gates each module's total,
 web gates lines and statements, Python uses pytest-cov's total.
@@ -32,20 +32,20 @@ web gates lines and statements, Python uses pytest-cov's total.
 (`7.0.0-azure`) as broken and refuses to start (SERVER-121912 / SERVER-131779; fixed in 9.0.4).
 
 Caching: Go modules and build cache (`setup-go`), pnpm store (`setup-node`), uv cache, golangci-lint
-cache, Playwright browsers and Docker layers (`type=gha`, one scope per image).
+cache and Playwright browsers. Docker layers are read from the registry cache image `git.lemaker.fr/<repo>/cache:<name>` and written to it on release tags.
+
+Release publishing needs the secret `PKG_TOKEN`: a Forgejo access token with `write:package` scope, owned by the user who triggers the tag (the default job token cannot push packages).
 
 ## `helm`
 
-Runs on changes under `deploy/helm/` and on `v*` tags. `lint` runs `helm lint --strict` and `kubeconform` on the chart rendered with its defaults and with every file in `deploy/helm/intranet/ci/`. On `v*` tags, `pub` packages the chart with the tag as version and appVersion and pushes it to `oci://ghcr.io/<owner>/intranet`.
+Runs on changes under `deploy/helm/` and on `v*` tags. `lint` runs `helm lint --strict` and `kubeconform` on the chart rendered with its defaults and with every file in `deploy/helm/intranet/ci/`. On `v*` tags, `pub` packages the chart with the tag as version and appVersion and uploads it to the Forgejo Helm registry of the owner (`https://git.lemaker.fr/api/packages/<owner>/helm`). Install with `helm repo add intranet https://git.lemaker.fr/api/packages/<owner>/helm`.
 
 ## `sec`
 
-Manual only (Actions > sec > Run workflow). The `up` input uploads results to GitHub code scanning
-(needs code scanning enabled; disable it otherwise). SARIF reports are always kept as artifacts.
+Manual only (Actions > sec > Run workflow). SARIF reports are kept as artifacts; Forgejo has no code scanning.
 
 | Job | Tool |
 | --- | --- |
-| `codeql` | CodeQL (`security-extended`) for Go, TypeScript, Python, Actions |
 | `go` | gosec and govulncheck per Go module |
 | `osv` | osv-scanner on every lockfile |
 | `trivy` | Trivy filesystem scan (vulnerabilities, secrets, misconfigurations) |
@@ -56,7 +56,7 @@ Manual only (Actions > sec > Run workflow). The `up` input uploads results to Gi
 ## Self-hosted SonarQube
 
 1. Run SonarQube Community Build on your infrastructure and create a project with key `intranet`.
-2. Set the repository variable `SONAR_HOST_URL` and the secret `SONAR_TOKEN`.
+2. Set the repository variable `SONAR_HOST_URL` and the secret `SONAR_TOKEN` (Settings > Actions).
 
 The `sonar` job then imports Go, web and Python coverage from the test jobs (`sonar-project.properties`).
 

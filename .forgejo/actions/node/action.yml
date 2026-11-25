@@ -6,7 +6,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: pnpm/action-setup@v6
+    - uses: https://github.com/pnpm/action-setup@v6
       with:
         package_json_file: ${{ inputs.dir }}/package.json
     - uses: actions/setup-node@v7

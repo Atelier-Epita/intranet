@@ -2,10 +2,10 @@ name: helm
 
 on:
   pull_request:
-    paths: [deploy/helm/**, .github/workflows/helm.yml]
+    paths: [deploy/helm/**, .forgejo/workflows/helm.yml]
   push:
     branches: [main]
-    paths: [deploy/helm/**, .github/workflows/helm.yml]
+    paths: [deploy/helm/**, .forgejo/workflows/helm.yml]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/go
+      - uses: ./.forgejo/actions/go
       - run: |
           c=deploy/helm/intranet
           for v in /dev/null "$c"/ci/*.yaml; do
@@ -33,13 +33,9 @@ jobs:
     needs: lint
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     steps:
       - uses: actions/checkout@v7
-      - env:
-          TOKEN: ${{ github.token }}
-        run: helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
       - run: helm package deploy/helm/intranet --version "${GITHUB_REF_NAME#v}" --app-version "${GITHUB_REF_NAME#v}"
-      - run: helm push intranet-*.tgz "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+      - env:
+          TOKEN: ${{ secrets.PKG_TOKEN }}
+        run: curl -sSf --user "$GITHUB_ACTOR:$TOKEN" -X POST --upload-file intranet-*.tgz "${GITHUB_SERVER_URL}/api/packages/${GITHUB_REPOSITORY_OWNER}/helm/api/charts"

@@ -13,9 +13,9 @@ commonLabels: {}
 commonAnnotations: {}
 
 image:
-  registry: ghcr.io
+  registry: git.lemaker.fr
   # Images are <registry>/<prefix>/<service>:<tag> (see docs/dev/ci.md); the tag defaults to .Chart.appVersion.
-  prefix: atelier-epita/intranet
+  prefix: atelier/intranet
   tag: ""
   pullPolicy: IfNotPresent
   pullSecrets: []
