@@ -1,0 +1,56 @@
+{{- range $name, $_ := .Values.services }}
+{{- $cfg := include "intranet.svc" (dict "root" $ "name" $name) | fromJson }}
+{{- if $cfg.enabled }}
+{{- if not (has $cfg.kind (list "Deployment" "StatefulSet")) }}
+{{- fail (printf "services.%s.kind must be Deployment or StatefulSet" $name) }}
+{{- end }}
+{{- $ctx := dict "root" $ "name" $name "cfg" $cfg }}
+{{- $fullName := include "intranet.svcName" $ctx }}
+{{- $sts := eq $cfg.kind "StatefulSet" }}
+---
+apiVersion: apps/v1
+kind: {{ $cfg.kind }}
+metadata:
+  name: {{ $fullName }}
+  labels:
+    {{- include "intranet.labels" $ctx | nindent 4 }}
+    {{- with $cfg.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with merge (dict) $cfg.annotations $.Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if not $cfg.hpa.enabled }}
+  replicas: {{ int $cfg.replicas }}
+  {{- end }}
+  revisionHistoryLimit: {{ int $cfg.revisionHistoryLimit }}
+  minReadySeconds: {{ int $cfg.minReadySeconds }}
+  selector:
+    matchLabels:
+      {{- include "intranet.selectorLabels" $ctx | nindent 6 }}
+  {{- if $sts }}
+  serviceName: {{ $fullName }}-headless
+  podManagementPolicy: {{ $cfg.podManagementPolicy }}
+  updateStrategy:
+    {{- toYaml $cfg.updateStrategy | nindent 4 }}
+  {{- else }}
+  strategy:
+    {{- toYaml $cfg.strategy | nindent 4 }}
+  {{- end }}
+  template:
+    metadata:
+      labels:
+        {{- include "intranet.selectorLabels" $ctx | nindent 8 }}
+        {{- with merge (dict) $cfg.podLabels $cfg.labels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with $cfg.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- include "intranet.podSpec" $ctx | nindent 6 }}
+{{- end }}
+{{- end }}

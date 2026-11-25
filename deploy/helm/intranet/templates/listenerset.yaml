@@ -1,0 +1,43 @@
+{{- if .Values.listenerSet.enabled }}
+{{- $ls := .Values.listenerSet }}
+---
+apiVersion: {{ $ls.apiVersion }}
+kind: ListenerSet
+metadata:
+  name: {{ include "intranet.fullname" . }}
+  labels:
+    {{- include "intranet.labels" (dict "root" . "name" "routing") | nindent 4 }}
+  {{- with $ls.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  parentRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: {{ $ls.parentGateway.name }}
+    {{- with $ls.parentGateway.namespace }}
+    namespace: {{ . }}
+    {{- end }}
+  listeners:
+    {{- range $key, $l := $ls.listeners }}
+    {{- if $l.enabled }}
+    - name: {{ $key }}
+      {{- with tpl $l.hostname $ }}
+      hostname: {{ . | quote }}
+      {{- end }}
+      port: {{ int $l.port }}
+      protocol: {{ $l.protocol }}
+      {{- if or (eq $l.protocol "HTTPS") (eq $l.protocol "TLS") }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: {{ include "intranet.certSecret" (dict "root" $ "key" $l.certificate) }}
+      {{- end }}
+      {{- with $l.allowedRoutes }}
+      allowedRoutes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+    {{- end }}
+{{- end }}

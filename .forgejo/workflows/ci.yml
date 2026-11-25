@@ -33,15 +33,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: m
-        uses: ./.github/actions/mods
+        uses: ./.forgejo/actions/mods
 
   meta:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/go
+      - uses: ./.forgejo/actions/go
       - run: go tool buf lint
-      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -ignore 'in invalid format' .forgejo/workflows/*.yml
       - run: find . -name Dockerfile -not -path '*/node_modules/*' -exec sh -c 'echo "$1"; docker run --rm -i hadolint/hadolint:v2.15.1 hadolint -t warning --ignore DL3008 --ignore DL3022 --ignore DL3025 - < "$1"' _ {} \;
 
   golint:
@@ -53,7 +53,7 @@ jobs:
         m: ${{ fromJSON(needs.cfg.outputs.go) }}
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/go
+      - uses: ./.forgejo/actions/go
       - uses: actions/cache@v6
         with:
           path: ~/.cache/golangci-lint
@@ -71,7 +71,7 @@ jobs:
         m: ${{ fromJSON(needs.cfg.outputs.go) }}
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/go
+      - uses: ./.forgejo/actions/go
       - working-directory: ${{ matrix.m }}
         env:
           M: ${{ matrix.m }}
@@ -95,7 +95,7 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/node
+      - uses: ./.forgejo/actions/node
         with:
           dir: web
       - run: pnpm exec biome ci .
@@ -120,7 +120,7 @@ jobs:
         working-directory: services/vision
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: https://github.com/astral-sh/setup-uv@v10.4.0
         with:
           python-version: "3.14"
           enable-cache: true
@@ -145,7 +145,7 @@ jobs:
         working-directory: docs/site
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/node
+      - uses: ./.forgejo/actions/node
         with:
           dir: docs/site
       - run: pnpm typecheck
@@ -168,8 +168,8 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/go
-      - uses: ./.github/actions/node
+      - uses: ./.forgejo/actions/go
+      - uses: ./.forgejo/actions/node
         with:
           dir: web
       - uses: actions/cache@v6
@@ -198,7 +198,7 @@ jobs:
         include: ${{ fromJSON(needs.cfg.outputs.img) }}
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/img
+      - uses: ./.forgejo/actions/img
         with:
           n: ${{ matrix.n }}
           ctx: ${{ matrix.ctx }}
@@ -220,7 +220,7 @@ jobs:
           path: cov
       - id: c
         run: echo "go=$(find cov -name c.out | paste -sd, -)" >> "$GITHUB_OUTPUT"
-      - uses: SonarSource/sonarqube-scan-action@v8
+      - uses: https://github.com/SonarSource/sonarqube-scan-action@v8
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
@@ -241,16 +241,13 @@ jobs:
     needs: [cfg, ok]
     if: needs.cfg.outputs.rel == 'true' && needs.ok.result == 'success'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.cfg.outputs.img) }}
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/img
+      - uses: ./.forgejo/actions/img
         with:
           n: ${{ matrix.n }}
           ctx: ${{ matrix.ctx }}
@@ -258,3 +255,4 @@ jobs:
           args: ${{ matrix.args }}
           bc: ${{ matrix.bc }}
           push: "true"
+          tok: ${{ secrets.PKG_TOKEN }}

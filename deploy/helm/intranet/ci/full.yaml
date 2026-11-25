@@ -1,0 +1,28 @@
+connections:
+  keycloak:
+    url: https://keycloak.example.org
+  permify:
+    apiKey:
+      key: api-key
+listenerSet:
+  enabled: true
+  listeners:
+    http:
+      enabled: true
+certManager:
+  enabled: true
+httpRoutes:
+  web:
+    enabled: true
+  api:
+    enabled: true
+  redirect:
+    enabled: true
+monitoring:
+  serviceMonitor:
+    enabled: true
+  prometheusRule:
+    enabled: true
+networkPolicy:
+  cilium:
+    enabled: true

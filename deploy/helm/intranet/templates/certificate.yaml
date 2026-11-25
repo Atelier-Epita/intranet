@@ -1,0 +1,35 @@
+{{- if .Values.certManager.enabled }}
+{{- range $key, $c := .Values.certificates }}
+{{- if $c.enabled }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "intranet.fullname" $ }}-{{ $key }}
+  labels:
+    {{- include "intranet.labels" (dict "root" $ "name" "tls") | nindent 4 }}
+spec:
+  secretName: {{ include "intranet.certSecret" (dict "root" $ "key" $key) }}
+  dnsNames:
+    {{- range $c.dnsNames }}
+    - {{ tpl . $ | quote }}
+    {{- end }}
+  issuerRef:
+    {{- merge (dict) ($c.issuerRef | default dict) $.Values.certManager.issuerRef | toYaml | nindent 4 }}
+  {{- with $.Values.certManager.duration }}
+  duration: {{ . }}
+  {{- end }}
+  {{- with $.Values.certManager.renewBefore }}
+  renewBefore: {{ . }}
+  {{- end }}
+  {{- with $.Values.certManager.privateKey }}
+  privateKey:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $.Values.certManager.usages }}
+  usages:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

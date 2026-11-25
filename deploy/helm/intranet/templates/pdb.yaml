@@ -1,0 +1,25 @@
+{{- range $name, $_ := .Values.services }}
+{{- $cfg := include "intranet.svc" (dict "root" $ "name" $name) | fromJson }}
+{{- if and $cfg.enabled $cfg.pdb.enabled }}
+{{- $ctx := dict "root" $ "name" $name "cfg" $cfg }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "intranet.svcName" $ctx }}
+  labels:
+    {{- include "intranet.labels" $ctx | nindent 4 }}
+spec:
+  {{- if ne (toString $cfg.pdb.minAvailable) "" }}
+  minAvailable: {{ $cfg.pdb.minAvailable }}
+  {{- else }}
+  maxUnavailable: {{ $cfg.pdb.maxUnavailable }}
+  {{- end }}
+  {{- with $cfg.pdb.unhealthyPodEvictionPolicy }}
+  unhealthyPodEvictionPolicy: {{ . }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "intranet.selectorLabels" $ctx | nindent 6 }}
+{{- end }}
+{{- end }}

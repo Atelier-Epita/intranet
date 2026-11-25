@@ -17,10 +17,11 @@ Follow best practices for scaling and deployment, especially database read / wri
 Production deployment is outside the scope but should be easily customised.
 It will happen over Kubernetes and every service must be able to scale horizontally (stateless pods).
 
+- Helm chart: `deploy/helm/intranet` (see its README).
 - Heavy usage of env vars for configuration.
 - No data on pod local volumes (only databases and S3). Backups are handled by Ceph.
 - Availability target 90–95%, no involuntary data loss.
-- CI/CD: GitHub Actions, images published to GHCR on release tags (see `docs/dev/ci.md`).
+- CI/CD: Forgejo Actions on git.lemaker.fr, images and Helm chart published to its package registry on release tags (see `docs/dev/ci.md`).
 
 ## Docker images
 

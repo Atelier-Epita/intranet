@@ -1,0 +1,542 @@
+# Default values of the Atelier chart.
+# Databases and other stateful dependencies (MongoDB, Kafka, Valkey, PostgreSQL, immudb, S3, OpenSearch,
+# Keycloak) are NOT deployed here: describe them under "connections". Credentials always come from
+# existing Secrets; the chart never creates one. Permify is deployed by the chart (services.permify).
+#
+# Secret reference convention: { secret: <name>, <xxx>Key: <key> }. An empty secret name falls back to
+# <fullname>-<group> (mongodb, valkey, immudb, s3, keycloak, oidc, postgres, permify, principal, crypto, apikey).
+# An empty key disables the variable.
+
+nameOverride: ""
+fullnameOverride: ""
+commonLabels: {}
+commonAnnotations: {}
+
+image:
+  registry: git.lemaker.fr
+  # Images are <registry>/<prefix>/<service>:<tag> (see docs/dev/ci.md); the tag defaults to .Chart.appVersion.
+  prefix: atelier/intranet
+  tag: ""
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+
+app:
+  env: production
+  logLevel: info
+  otlpEndpoint: ""
+
+# Public host names, the single source of truth for URLs, CORS origins, OIDC callback, routes and certificates.
+hosts:
+  web: intranet.example.org
+  api: api.example.org
+publicTLS: true
+
+# ---------------------------------------------------------------------------------------------------------
+# External dependencies
+# ---------------------------------------------------------------------------------------------------------
+connections:
+  mongodb:
+    hosts:
+      - {host: mongodb.databases.svc.cluster.local, port: 27017}
+    replicaSet: rs0
+    authSource: admin
+    tls: false
+    # Extra connection string options, e.g. {readPreference: secondaryPreferred, retryWrites: "true"}.
+    options: {}
+    # The URI is built as mongodb://$(MONGO_USERNAME):$(MONGO_PASSWORD)@hosts/?options: passwords must be
+    # URL-safe. Otherwise provide the complete URI from a Secret (it then replaces everything above).
+    credentials: {secret: "", usernameKey: username, passwordKey: password}
+    uriSecret: {name: "", key: uri}
+    egress: {auto: true, rules: []}
+  kafka:
+    brokers:
+      - {host: kafka.databases.svc.cluster.local, port: 9092}
+    egress: {auto: true, rules: []}
+  valkey:
+    host: valkey.databases.svc.cluster.local
+    port: 6379
+    credentials: {secret: "", key: ""}
+    egress: {auto: true, rules: []}
+  immudb:
+    host: immudb.databases.svc.cluster.local
+    port: 3322
+    database: defaultdb
+    credentials: {secret: "", usernameKey: username, passwordKey: password}
+    egress: {auto: true, rules: []}
+  s3:
+    endpoint: http://s3.example.org:3900
+    # URL used by browsers for pre-signed links; defaults to the endpoint when empty.
+    publicEndpoint: ""
+    region: garage
+    credentials: {secret: "", accessKeyKey: access-key, secretKeyKey: secret-key}
+    egress: {auto: true, rules: []}
+  opensearch:
+    url: http://opensearch.databases.svc.cluster.local:9200
+    egress: {auto: true, rules: []}
+  keycloak:
+    # Admin API used by authz and members; leave the URL empty to disable.
+    url: ""
+    realm: atelier
+    credentials: {secret: "", clientIdKey: client-id, clientSecretKey: client-secret}
+    egress: {auto: true, rules: []}
+  oidc:
+    issuerUrl: https://keycloak.example.org/realms/atelier
+    clientId: intranet
+    credentials: {secret: "", clientSecretKey: client-secret}
+    egress: {auto: true, rules: []}
+  # PostgreSQL backing the chart-managed Permify.
+  postgres:
+    host: postgres.databases.svc.cluster.local
+    port: 5432
+    database: permify
+    sslmode: require
+    credentials: {secret: "", usernameKey: username, passwordKey: password}
+    uriSecret: {name: "", key: uri}
+    egress: {auto: true, rules: []}
+  permify:
+    # Set to use an external Permify (and disable services.permify); empty targets the chart's own.
+    addr: ""
+    tenant: t1
+    # Preshared key shared by authz and the chart's Permify; leave the key empty to run without authn.
+    apiKey: {secret: "", key: ""}
+    egress: {auto: true, rules: []}
+
+secrets:
+  principal: {secret: "", signingKey: signing-key, publicKey: public-key}
+  # source: env reads CRYPTO_KEK from the Secret; any other source is configured through service env vars.
+  kek: {source: env, secret: "", key: kek}
+  apikeyPepper: {secret: "", key: pepper}
+
+# ---------------------------------------------------------------------------------------------------------
+# Public routing (Gateway API) and certificates (cert-manager)
+# ---------------------------------------------------------------------------------------------------------
+gateway:
+  # Parent Gateway of the HTTPRoutes when listenerSet is disabled.
+  parentRefs:
+    - {name: public, namespace: gateway-system, sectionName: https}
+
+# Self-served listeners and TLS certificates attached to an existing Gateway (Gateway API >= 1.5).
+listenerSet:
+  enabled: false
+  apiVersion: gateway.networking.k8s.io/v1
+  annotations: {}
+  parentGateway: {name: public, namespace: gateway-system}
+  listeners:
+    web:
+      enabled: true
+      hostname: "{{ .Values.hosts.web }}"
+      port: 443
+      protocol: HTTPS
+      certificate: web
+      allowedRoutes: {namespaces: {from: Same}}
+    api:
+      enabled: true
+      hostname: "{{ .Values.hosts.api }}"
+      port: 443
+      protocol: HTTPS
+      certificate: api
+      allowedRoutes: {namespaces: {from: Same}}
+    http:
+      enabled: false
+      hostname: ""
+      port: 80
+      protocol: HTTP
+      certificate: ""
+      allowedRoutes: {namespaces: {from: Same}}
+
+certManager:
+  enabled: false
+  issuerRef: {name: letsencrypt, kind: ClusterIssuer, group: cert-manager.io}
+  duration: ""
+  renewBefore: ""
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  usages: []
+
+certificates:
+  web:
+    enabled: true
+    secretName: ""
+    dnsNames: ["{{ .Values.hosts.web }}"]
+    issuerRef: {}
+  api:
+    enabled: true
+    secretName: ""
+    dnsNames: ["{{ .Values.hosts.api }}"]
+    issuerRef: {}
+
+httpRoutes:
+  web:
+    enabled: false
+    listener: web
+    hostnames: ["{{ .Values.hosts.web }}"]
+    backend: web
+    # Custom parents; default: the ListenerSet listener when enabled, else gateway.parentRefs.
+    parentRefs: []
+    matches: [{path: {type: PathPrefix, value: /}}]
+    filters: []
+    timeouts: {}
+    rules: []
+    annotations: {}
+    labels: {}
+  api:
+    enabled: false
+    listener: api
+    hostnames: ["{{ .Values.hosts.api }}"]
+    backend: gateway
+    parentRefs: []
+    matches: [{path: {type: PathPrefix, value: /}}]
+    filters: []
+    timeouts: {}
+    rules: []
+    annotations: {}
+    labels: {}
+  redirect:
+    enabled: false
+    listener: http
+    hostnames: ["{{ .Values.hosts.web }}", "{{ .Values.hosts.api }}"]
+    backend: ""
+    parentRefs: []
+    matches: []
+    filters: []
+    timeouts: {}
+    rules:
+      - filters:
+          - type: RequestRedirect
+            requestRedirect: {scheme: https, statusCode: 301}
+    annotations: {}
+    labels: {}
+
+# ---------------------------------------------------------------------------------------------------------
+# Prometheus operator
+# ---------------------------------------------------------------------------------------------------------
+monitoring:
+  serviceMonitor:
+    enabled: false
+    labels: {}
+    interval: 30s
+    scrapeTimeout: 10s
+    scheme: http
+    relabelings: []
+    metricRelabelings: []
+  prometheusRule:
+    enabled: false
+    labels: {}
+    # Starting point, to be fine-tuned: disable an alert with enabled: false, override its fields or add alerts.
+    # expr is a template; .Release.Namespace and the "intranet.fullname" helper are available.
+    # summary and description are verbatim Prometheus templates (empty summary falls back to the alert name).
+    alerts:
+      ServiceDown:
+        enabled: true
+        expr: |-
+          up{namespace="{{ .Release.Namespace }}", service=~"{{ include "intranet.fullname" . }}-.+"} == 0
+        for: 2m
+        severity: critical
+        summary: ""
+      HighServerErrorRate:
+        enabled: true
+        expr: |-
+          sum by (service) (rate(http_server_request_duration_seconds_count{namespace="{{ .Release.Namespace }}", service=~"{{ include "intranet.fullname" . }}-.+", http_response_status_code=~"5.."}[5m]))
+          / sum by (service) (rate(http_server_request_duration_seconds_count{namespace="{{ .Release.Namespace }}", service=~"{{ include "intranet.fullname" . }}-.+"}[5m])) > 0.05
+        for: 5m
+        severity: warning
+        summary: ""
+      HighLatencyP95:
+        enabled: true
+        expr: |-
+          histogram_quantile(0.95, sum by (service, le) (rate(http_server_request_duration_seconds_bucket{namespace="{{ .Release.Namespace }}", service=~"{{ include "intranet.fullname" . }}-.+"}[5m]))) > 1
+        for: 10m
+        severity: warning
+        summary: ""
+      PodCrashLooping:
+        enabled: true
+        expr: |-
+          increase(kube_pod_container_status_restarts_total{namespace="{{ .Release.Namespace }}", pod=~"{{ include "intranet.fullname" . }}-.+"}[15m]) > 3
+        for: 0m
+        severity: warning
+        summary: "PodCrashLooping on {{ $labels.pod }}"
+      PodNotReady:
+        enabled: true
+        expr: |-
+          sum by (pod) (kube_pod_status_ready{namespace="{{ .Release.Namespace }}", pod=~"{{ include "intranet.fullname" . }}-.+", condition="false"}) > 0
+        for: 10m
+        severity: warning
+        summary: "PodNotReady on {{ $labels.pod }}"
+      HpaMaxedOut:
+        enabled: true
+        expr: |-
+          kube_horizontalpodautoscaler_status_current_replicas{namespace="{{ .Release.Namespace }}", horizontalpodautoscaler=~"{{ include "intranet.fullname" . }}-.+"}
+          == kube_horizontalpodautoscaler_spec_max_replicas{namespace="{{ .Release.Namespace }}", horizontalpodautoscaler=~"{{ include "intranet.fullname" . }}-.+"}
+        for: 30m
+        severity: warning
+        summary: ""
+    # Extra rule groups, appended verbatim.
+    additionalGroups: []
+
+# ---------------------------------------------------------------------------------------------------------
+# Cilium network policies (one CiliumNetworkPolicy per service, deny by default)
+# ---------------------------------------------------------------------------------------------------------
+networkPolicy:
+  cilium:
+    enabled: false
+    ingress:
+      enabled: true
+      # Peers allowed to reach services marked "exposed" (gateway, web); each entry is a CiliumNetworkPolicy
+      # ingress rule without toPorts. Replace with fromEndpoints when the Gateway is not Cilium's.
+      gateway:
+        - fromEntities: [ingress]
+    egress:
+      enabled: true
+      # Rules added to every service.
+      extra: []
+    dns:
+      enabled: true
+      selector:
+        k8s:io.kubernetes.pod.namespace: kube-system
+        k8s:k8s-app: kube-dns
+    prometheus:
+      enabled: true
+      selector:
+        k8s:io.kubernetes.pod.namespace: monitoring
+        k8s:app.kubernetes.io/name: prometheus
+
+# Additional manifests (maps or strings), rendered with tpl.
+extraObjects: []
+
+# ---------------------------------------------------------------------------------------------------------
+# Workloads. "defaults" apply to every entry of "services"; maps merge, lists and scalars replace.
+# ---------------------------------------------------------------------------------------------------------
+defaults:
+  enabled: true
+  kind: Deployment # Deployment | StatefulSet
+  replicas: 2
+  revisionHistoryLimit: 3
+  minReadySeconds: 0
+  terminationGracePeriodSeconds: 30
+  strategy: {type: RollingUpdate, rollingUpdate: {maxSurge: 25%, maxUnavailable: 0}}
+  updateStrategy: {type: RollingUpdate} # StatefulSet
+  podManagementPolicy: Parallel # StatefulSet
+
+  # Per-service overrides of image.{registry,repository,name,tag,digest,pullPolicy}.
+  image: {}
+  command: []
+  args: []
+
+  # Connection groups injected as environment: mongodb kafka valkey immudb s3 opensearch keycloak oidc permify
+  # principalSigningKey principalPublicKey kek apikeyPepper permifyServer.
+  uses: []
+  mongo: {} # {database: <name>, credentials: {secret, usernameKey, passwordKey}} (per-service DB user)
+  urls: [] # services whose <NAME>_URL is injected
+  calls: [] # other services called (network policies only)
+  routes: {} # gateway: URL prefix -> service
+  delegates: [] # files: delegate services
+  exposed: false # reachable from the public Gateway (network policies)
+  commonEnv: true # APP_ENV, LOG_LEVEL, OTEL_EXPORTER_OTLP_ENDPOINT
+  listenEnv: {name: HTTP_ADDR, prefix: ":"}
+  metricsPort: 9090 # 0 disables the metrics port and METRICS_ADDR
+  extraPorts: {}
+
+  # Plain variables (templated, overriding generated ones), secret variables and raw entries.
+  env: {}
+  secretEnv: {} # NAME: {secret: <name>, key: <key>, optional: false}
+  extraEnv: []
+  envFrom: []
+
+  probes:
+    startup: {enabled: true, type: http, path: /healthz, port: http, periodSeconds: 2, timeoutSeconds: 2, failureThreshold: 30}
+    liveness: {enabled: true, type: http, path: /healthz, port: http, periodSeconds: 10, timeoutSeconds: 2, failureThreshold: 3}
+    readiness: {enabled: true, type: http, path: /readyz, port: http, periodSeconds: 5, timeoutSeconds: 4, failureThreshold: 3}
+
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 256Mi}
+  podSecurityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+  securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+  tmp: {enabled: true, mountPath: /tmp, sizeLimit: 256Mi}
+
+  serviceAccount: {create: true, name: "", annotations: {}, automount: false}
+  service: {type: ClusterIP, annotations: {}, labels: {}}
+  annotations: {}
+  labels: {}
+  podAnnotations: {}
+  podLabels: {}
+  priorityClassName: ""
+  runtimeClassName: ""
+  nodeSelector: {}
+  tolerations: []
+  # A non-empty affinity replaces the preset below (soft | hard | none: spread over nodes).
+  affinity: {}
+  antiAffinity: soft
+  topologySpread: {enabled: true, maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway}
+  topologySpreadConstraints: []
+  initContainers: []
+  sidecars: []
+  volumes: []
+  volumeMounts: []
+  lifecycle: {}
+
+  hpa:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 75
+    targetMemoryUtilizationPercentage: 0
+    metrics: [] # replaces the CPU/memory targets when set
+    behavior: {}
+  pdb:
+    enabled: true
+    minAvailable: ""
+    maxUnavailable: 1
+    unhealthyPodEvictionPolicy: AlwaysAllow
+  monitoring: {enabled: true, portName: metrics, path: /metrics}
+  networkPolicy:
+    enabled: true
+    ingress: [] # extra CiliumNetworkPolicy ingress rules
+    egress: [] # extra egress rules
+
+services:
+  gateway:
+    port: 8080
+    exposed: true
+    uses: [kafka, valkey, principalSigningKey, oidc]
+    urls: [authz]
+    routes:
+      /v1/authz: authz
+      /v1/public/settings: authz
+      /v1/members: members
+      /v1/audit: audit
+      /v1/files: files
+      /v1/events: events
+      /v1/public/events: events
+      /v1/public/calendar: events
+      /v1/public/calendar.ics: events
+      /v1/inventory: inventory
+      /v1/borrowing: borrowing
+      /v1/projects: projects
+      /v1/finance: finance
+      /v1/bank: bank-sync
+      /v1/notifications: notifications
+      /v1/search: search
+      /v1/devices: devices
+    env:
+      WEB_URL: '{{ include "intranet.url.web" . }}'
+      WEB_ORIGINS: '{{ include "intranet.url.web" . }}'
+    hpa: {enabled: true}
+  authz:
+    port: 8081
+    uses: [mongodb, kafka, principalPublicKey, permify, keycloak, apikeyPepper]
+    env: {DEFAULT_ROLE_FOR_USERS: Membre}
+    hpa: {enabled: true}
+  members:
+    port: 8082
+    uses: [mongodb, kafka, principalPublicKey, keycloak, kek]
+    urls: [authz]
+  audit:
+    port: 8083
+    uses: [kafka, principalPublicKey, immudb]
+    urls: [authz]
+  files:
+    port: 8084
+    uses: [mongodb, kafka, principalPublicKey, s3]
+    urls: [authz]
+    delegates: [borrowing, inventory, projects, finance, devices]
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {memory: 512Mi}
+    hpa: {enabled: true}
+  inventory:
+    port: 8085
+    uses: [mongodb, kafka, principalPublicKey]
+    urls: [authz]
+    env: {INVENTORY_PUBLIC_URL: '{{ include "intranet.url.web" . }}'}
+  events:
+    port: 8086
+    uses: [mongodb, kafka, principalPublicKey, principalSigningKey]
+    urls: [authz]
+    env: {EVENTS_PUBLIC_URL: '{{ include "intranet.url.api" . }}'}
+  borrowing:
+    port: 8087
+    uses: [mongodb, kafka, principalPublicKey, principalSigningKey, s3, kek]
+    urls: [authz, inventory, vision, files]
+  projects:
+    port: 8088
+    uses: [mongodb, kafka, principalPublicKey, principalSigningKey]
+    urls: [authz, inventory]
+  notifications:
+    port: 8089
+    uses: [mongodb, kafka, principalPublicKey, principalSigningKey]
+    urls: [authz, members]
+    # SMTP_HOST, SMTP_PORT, SMTP_FROM, ALERT_EMAIL through env; SMTP_USER, SMTP_PASSWORD, ALERT_WEBHOOK_TOKEN
+    # through secretEnv.
+    env: {WEB_URL: '{{ include "intranet.url.web" . }}'}
+  finance:
+    port: 8091
+    uses: [mongodb, kafka, principalPublicKey, principalSigningKey]
+    urls: [authz, files]
+  bank-sync:
+    port: 8092
+    uses: [mongodb, kafka, principalPublicKey, kek]
+    urls: [authz]
+    mongo: {database: bank}
+    # Set BANK_PROVIDERS (the default is the mock provider) and provider credentials (WISE_SCA_PRIVATE_KEY,
+    # ENABLEBANKING_APP_ID, ENABLEBANKING_PRIVATE_KEY) through env / secretEnv.
+    env: {BANK_REDIRECT_URL: '{{ include "intranet.url.web" . }}/finance/bank/callback'}
+  search:
+    port: 8093
+    uses: [mongodb, kafka, principalPublicKey, principalSigningKey, opensearch]
+    urls: [authz, members, inventory, events, projects, borrowing, finance]
+  devices:
+    port: 8094
+    uses: [mongodb, kafka, principalPublicKey, principalSigningKey]
+    urls: [authz, inventory]
+  vision:
+    port: 8090
+    metricsPort: 0
+    listenEnv: {name: HTTP_PORT, prefix: ""}
+    uses: [principalPublicKey]
+    probes:
+      readiness: {path: /healthz}
+    monitoring: {portName: http}
+    podSecurityContext: {runAsUser: 10001, runAsGroup: 10001}
+    resources:
+      requests: {cpu: 250m, memory: 512Mi}
+      limits: {memory: 1Gi}
+  web:
+    port: 3000
+    metricsPort: 0
+    commonEnv: false
+    listenEnv: {name: PORT, prefix: ""}
+    exposed: true
+    calls: [gateway]
+    env:
+      HOST: 0.0.0.0
+      API_INTERNAL_URL: '{{ include "intranet.svc.url" (dict "root" . "name" "gateway") }}'
+      VITE_API_URL: '{{ include "intranet.url.api" . }}'
+    probes:
+      startup: {path: /favicon.svg}
+      liveness: {path: /favicon.svg}
+      readiness: {path: /favicon.svg}
+    monitoring: {enabled: false}
+    podSecurityContext: {runAsUser: 1000, runAsGroup: 1000}
+    hpa: {enabled: true}
+  # Permify authorization engine, deployed by the chart on the Postgres of connections.postgres.
+  permify:
+    port: 3476
+    extraPorts: {grpc: 3478}
+    metricsPort: 0
+    commonEnv: false
+    listenEnv: {name: ""}
+    uses: [permifyServer]
+    image: {registry: ghcr.io, repository: permify/permify, tag: v1.7.4}
+    args:
+      - serve
+      - --database-engine=postgres
+      - --database-uri={{ include "intranet.postgres.uri" . }}
+      - --database-auto-migrate=true
+      - '{{ if .Values.connections.permify.apiKey.key }}--authn-enabled=true{{ end }}'
+      - '{{ if .Values.connections.permify.apiKey.key }}--authn-method=preshared{{ end }}'
+      - '{{ if .Values.connections.permify.apiKey.key }}--authn-preshared-keys=$(API_KEY){{ end }}'
+    probes:
+      startup: {type: grpc, port: 3478}
+      liveness: {type: grpc, port: 3478}
+      readiness: {type: grpc, port: 3478}
+    monitoring: {enabled: false}
