@@ -1,5 +1,5 @@
 name: go
-description: Install Go from go.dev with cache
+description: Copy Go from the Harbor golang image, with cache
 runs:
   using: composite
   steps:
@@ -9,16 +9,19 @@ runs:
     - id: t
       uses: actions/cache@v6
       with:
-        path: /usr/local/go
+        path: ~/goroot
         key: go-${{ steps.v.outputs.v }}
     - if: steps.t.outputs.cache-hit != 'true'
       shell: bash
       env:
         V: ${{ steps.v.outputs.v }}
-      run: curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 --max-time 900 "https://go.dev/dl/go$V.linux-amd64.tar.gz" | tar -C /usr/local -xz
+      run: |
+        c=$(docker create "harbor.prod.atelier-maker.fr/dockerhub/library/golang:$V")
+        docker cp "$c:/usr/local/go" ~/goroot
+        docker rm "$c"
     - shell: bash
       run: |
-        echo /usr/local/go/bin >> "$GITHUB_PATH"
+        echo ~/goroot/bin >> "$GITHUB_PATH"
         echo GOTOOLCHAIN=local >> "$GITHUB_ENV"
     - uses: actions/cache@v6
       with:
