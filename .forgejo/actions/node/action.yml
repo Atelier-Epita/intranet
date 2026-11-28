@@ -1,19 +1,24 @@
 name: node
-description: Set up pnpm and Node, then install dependencies
+description: Enable pnpm through corepack and install dependencies
 inputs:
   dir:
     required: true
 runs:
   using: composite
   steps:
-    - uses: https://github.com/pnpm/action-setup@v6
+    - shell: bash
+      run: |
+        corepack enable
+        echo COREPACK_ENABLE_DOWNLOAD_PROMPT=0 >> "$GITHUB_ENV"
+    - id: s
+      shell: bash
+      working-directory: ${{ inputs.dir }}
+      run: echo "p=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
       with:
-        package_json_file: ${{ inputs.dir }}/package.json
-    - uses: actions/setup-node@v7
-      with:
-        node-version: 22
-        cache: pnpm
-        cache-dependency-path: ${{ inputs.dir }}/pnpm-lock.yaml
+        path: ${{ steps.s.outputs.p }}
+        key: pnpm-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.dir)) }}
+        restore-keys: pnpm-
     - shell: bash
       working-directory: ${{ inputs.dir }}
       run: pnpm install --frozen-lockfile

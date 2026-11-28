@@ -94,7 +94,7 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/dockerhub/library/node:22-bookworm
     defaults:
       run:
         working-directory: web
@@ -146,7 +146,7 @@ jobs:
 
   docs:
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/dockerhub/library/node:22-bookworm
     defaults:
       run:
         working-directory: docs/site
@@ -166,7 +166,7 @@ jobs:
     needs: [cfg, web]
     if: needs.cfg.outputs.long == 'true'
     runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
+    container: harbor.prod.atelier-maker.fr/dockerhub/library/node:22-bookworm
     strategy:
       fail-fast: false
       matrix:
