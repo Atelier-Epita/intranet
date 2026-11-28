@@ -1,32 +1,11 @@
 name: go
-description: Copy Go from the Harbor golang image, with cache
+description: Set up Go with cache
 runs:
   using: composite
   steps:
-    - id: v
-      shell: bash
-      run: echo "v=$(awk '/^go /{print $2}' go.work)" >> "$GITHUB_OUTPUT"
-    - id: t
-      uses: actions/cache@v6
+    - uses: actions/setup-go@v7
       with:
-        path: ~/goroot
-        key: go-${{ steps.v.outputs.v }}
-    - if: steps.t.outputs.cache-hit != 'true'
-      shell: bash
-      env:
-        V: ${{ steps.v.outputs.v }}
-      run: |
-        c=$(docker create "harbor.prod.atelier-maker.fr/dockerhub/library/golang:$V")
-        docker cp "$c:/usr/local/go" ~/goroot
-        docker rm "$c"
-    - shell: bash
-      run: |
-        echo ~/goroot/bin >> "$GITHUB_PATH"
-        echo GOTOOLCHAIN=local >> "$GITHUB_ENV"
-    - uses: actions/cache@v6
-      with:
-        path: |
-          ~/go/pkg/mod
-          ~/.cache/go-build
-        key: gomod-${{ runner.os }}-${{ hashFiles('go.work.sum', '**/go.sum') }}
-        restore-keys: gomod-${{ runner.os }}-
+        go-version-file: go.work
+        cache-dependency-path: |
+          go.work.sum
+          **/go.sum
