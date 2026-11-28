@@ -25,6 +25,7 @@ env:
 jobs:
   cfg:
     runs-on: ubuntu-latest
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
     outputs:
       long: ${{ github.event_name == 'push' || inputs.profile == 'long' }}
       rel: ${{ startsWith(github.ref, 'refs/tags/v') }}
@@ -37,6 +38,7 @@ jobs:
 
   meta:
     runs-on: ubuntu-latest
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: ./.forgejo/actions/go
@@ -47,6 +49,7 @@ jobs:
   golint:
     needs: cfg
     runs-on: ubuntu-latest
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -65,6 +68,7 @@ jobs:
   gotest:
     needs: cfg
     runs-on: ubuntu-latest
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -90,6 +94,7 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
     defaults:
       run:
         working-directory: web
@@ -115,6 +120,7 @@ jobs:
   py:
     needs: cfg
     runs-on: ubuntu-latest
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
     defaults:
       run:
         working-directory: services/vision
@@ -140,6 +146,7 @@ jobs:
 
   docs:
     runs-on: ubuntu-latest
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
     defaults:
       run:
         working-directory: docs/site
@@ -159,6 +166,7 @@ jobs:
     needs: [cfg, web]
     if: needs.cfg.outputs.long == 'true'
     runs-on: ubuntu-latest
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -210,6 +218,7 @@ jobs:
     needs: [cfg, gotest, web, py]
     if: vars.SONAR_HOST_URL != ''
     runs-on: ubuntu-latest
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -233,6 +242,7 @@ jobs:
     if: always()
     needs: [meta, golint, gotest, web, py, docs, e2e, img]
     runs-on: ubuntu-latest
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
