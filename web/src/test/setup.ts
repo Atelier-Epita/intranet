@@ -12,6 +12,9 @@ if (!Element.prototype.setPointerCapture) {
   Element.prototype.hasPointerCapture = () => false;
 }
 
+// jsdom logs "Not implemented" on every scrollTo call.
+window.scrollTo = () => {};
+
 afterEach(() => {
   cleanup();
 });
