@@ -1,11 +1,17 @@
 name: go
-description: Set up Go with cache
+description: Set up Go with a shared cache
 runs:
   using: composite
   steps:
     - uses: actions/setup-go@v7
       with:
         go-version-file: go.work
-        cache-dependency-path: |
-          go.work.sum
-          **/go.sum
+        cache: false
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+          ~/.cache/golangci-lint
+        key: go-${{ runner.os }}-${{ hashFiles('go.work', 'go.work.sum', '**/go.sum') }}
+        restore-keys: go-${{ runner.os }}-

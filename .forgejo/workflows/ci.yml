@@ -50,20 +50,19 @@ jobs:
     needs: cfg
     runs-on: ubuntu-latest
     container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        m: ${{ fromJSON(needs.cfg.outputs.go) }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.forgejo/actions/go
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/golangci-lint
-          key: lint-${{ matrix.m }}-${{ hashFiles(format('{0}/**/*.go', matrix.m)) }}
-          restore-keys: lint-${{ matrix.m }}-
-      - working-directory: ${{ matrix.m }}
-        run: go tool golangci-lint run --config "$GITHUB_WORKSPACE/.golangci.yml" ./...
+      - env:
+          MODS: ${{ needs.cfg.outputs.go }}
+        run: |
+          rc=0
+          for m in $(jq -r '.[]' <<< "$MODS"); do
+            echo "::group::$m"
+            (cd "$m" && go tool golangci-lint run --config "$GITHUB_WORKSPACE/.golangci.yml" ./...) || rc=1
+            echo "::endgroup::"
+          done
+          exit $rc
 
   gotest:
     needs: cfg
