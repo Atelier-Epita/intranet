@@ -64,7 +64,7 @@ func sharedURI(ctx context.Context) (string, error) {
 			return
 		}
 		if uri, uriErr = c.ConnectionString(ctx); uriErr == nil {
-			uri += "&directConnection=true"
+			uri += "?directConnection=true"
 		}
 	})
 	return uri, uriErr
