@@ -19,7 +19,7 @@ import (
 )
 
 // TestImage is the MongoDB image used by integration tests.
-const TestImage = "ghcr.io/hadkaz/psmdb-no-avx:8.0.34-15"
+const TestImage = "ghcr.io/hadkaz/psmdb-no-avx:8.0.38-16"
 
 var (
 	once   sync.Once
