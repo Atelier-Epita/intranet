@@ -22,9 +22,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.forgejo/actions/go
+      - uses: ./.forgejo/actions/helm
       - run: |
           c=deploy/helm/intranet
-          for v in /dev/null "$c"/ci/*.yaml; do
+          helm lint --strict "$c"
+          for v in "$c"/ci/*.yaml; do
             helm lint --strict "$c" -f "$v"
             helm template t "$c" -f "$v" | go run github.com/yannh/kubeconform/cmd/kubeconform@v0.7.0 -strict -ignore-missing-schemas -kubernetes-version 1.33.0 -summary
           done
@@ -35,6 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.forgejo/actions/helm
       - run: helm package deploy/helm/intranet --version "${GITHUB_REF_NAME#v}" --app-version "${GITHUB_REF_NAME#v}"
       - env:
           TOKEN: ${{ secrets.PKG_TOKEN }}

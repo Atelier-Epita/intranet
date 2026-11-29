@@ -38,7 +38,7 @@ Release publishing needs the secret `PKG_TOKEN`: a Forgejo access token with `wr
 
 ## `helm`
 
-Runs on changes under `deploy/helm/` and on `v*` tags. `lint` runs `helm lint --strict` and `kubeconform` on the chart rendered with its defaults and with every file in `deploy/helm/intranet/ci/`. On `v*` tags, `pub` packages the chart with the tag as version and appVersion and uploads it to the Forgejo Helm registry of the owner (`https://git.lemaker.fr/api/packages/<owner>/helm`). Install with `helm repo add intranet https://git.lemaker.fr/api/packages/<owner>/helm`.
+Runs on changes under `deploy/helm/` and on `v*` tags. `lint` runs `helm lint --strict` and `kubeconform` on the chart with its defaults and with every file in `deploy/helm/intranet/ci/`. Helm 4 is installed by `.forgejo/actions/helm` (from `get.helm.sh`), as the runner images do not ship it. On `v*` tags, `pub` packages the chart with the tag as version and appVersion and uploads it to the Forgejo Helm registry of the owner (`https://git.lemaker.fr/api/packages/<owner>/helm`). Install with `helm repo add intranet https://git.lemaker.fr/api/packages/<owner>/helm`.
 
 ## `sec`
 

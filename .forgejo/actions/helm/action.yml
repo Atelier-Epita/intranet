@@ -1,0 +1,12 @@
+name: helm
+description: Install Helm
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/helm"
+        curl -sSLf https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz | tar xz -C "$RUNNER_TEMP/helm" --strip-components=1 linux-amd64/helm
+        curl -sSLf https://github.com/mikefarah/yq/releases/download/v4.48.2/yq_linux_amd64 -o "$RUNNER_TEMP/helm/yq"
+        chmod +x "$RUNNER_TEMP/helm/yq"
+        echo "$RUNNER_TEMP/helm" >> "$GITHUB_PATH"
