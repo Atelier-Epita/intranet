@@ -307,7 +307,7 @@ Wraps the MongoDB driver with the project conventions.
 | `Ping(client) func(context.Context) error` | Readiness check for `httpx`. |
 
 `mongox/mongotest.Start(t testing.TB) (*mongo.Client, *mongo.Database)` starts a single-node replica set
-(`mongo:9.0.8`) for integration tests, or uses `MONGO_TEST_URI`, and returns a fresh database; it skips in
+(`ghcr.io/hadkaz/psmdb-no-avx:8.0.34-15`) for integration tests, or uses `MONGO_TEST_URI`, and returns a fresh database; it skips in
 `-short` mode. `mongotest.URI(t)` returns the connection string of that shared instance (for code that opens its
 own client).
 

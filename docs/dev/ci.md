@@ -28,8 +28,8 @@ Three Forgejo Actions workflows live in `.forgejo/workflows/` (runs on <https://
 The coverage threshold is 85% (repository variable `COV` overrides it). Go gates each module's total,
 web gates lines and statements, Python uses pytest-cov's total.
 
-`gotest` runs `mongo:9.0.8` for its testcontainers: 9.0.2 misreads the `ubuntu-latest` kernel
-(`7.0.0-azure`) as broken and refuses to start (SERVER-121912 / SERVER-131779; fixed in 9.0.4).
+`gotest` runs `ghcr.io/hadkaz/psmdb-no-avx:8.0.34-15` (Percona Server for MongoDB built without AVX) for its
+testcontainers: some runners and the production cluster have no AVX, which stock MongoDB 5.0+ requires.
 
 Caching: Go modules and build cache (`setup-go`), pnpm store (`setup-node`), uv cache, golangci-lint
 cache and Playwright browsers. Docker layers are read from the registry cache image `git.lemaker.fr/<repo>/cache:<name>` and written to it on release tags.

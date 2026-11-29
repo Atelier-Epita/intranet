@@ -7,15 +7,19 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/mongodb"
+	"github.com/testcontainers/testcontainers-go/wait"
+	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 )
 
 // TestImage is the MongoDB image used by integration tests.
-const TestImage = "mongo:9.0.8"
+const TestImage = "ghcr.io/hadkaz/psmdb-no-avx:8.0.34-15"
 
 var (
 	once   sync.Once
@@ -23,13 +27,38 @@ var (
 	uriErr error
 )
 
+// initiate makes the container a single-node replica set. The image ships no mongosh, so the
+// testcontainers WithReplicaSet option cannot be used: it initiates through an exec of mongosh.
+func initiate(ctx context.Context, c testcontainers.Container) error {
+	ip, err := c.ContainerIP(ctx)
+	if err != nil {
+		return err
+	}
+	endpoint, err := c.PortEndpoint(ctx, "27017/tcp", "")
+	if err != nil {
+		return err
+	}
+	client, err := mongo.Connect(options.Client().ApplyURI("mongodb://" + endpoint + "/?directConnection=true"))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = client.Disconnect(ctx) }()
+	cfg := bson.D{{Key: "_id", Value: "rs0"}, {Key: "members", Value: bson.A{bson.D{{Key: "_id", Value: 0}, {Key: "host", Value: ip + ":27017"}}}}}
+	return client.Database("admin").RunCommand(ctx, bson.D{{Key: "replSetInitiate", Value: cfg}}).Err()
+}
+
 // sharedURI starts one container per test binary (reaped by testcontainers when the binary exits).
 func sharedURI(ctx context.Context) (string, error) {
 	once.Do(func() {
 		if uri = os.Getenv("MONGO_TEST_URI"); uri != "" {
 			return
 		}
-		c, err := mongodb.Run(ctx, TestImage, mongodb.WithReplicaSet("rs0"))
+		c, err := mongodb.Run(ctx, TestImage,
+			testcontainers.WithCmdArgs("--replSet", "rs0", "--bind_ip_all"),
+			testcontainers.WithAdditionalWaitStrategy(wait.ForLog("Transition to primary complete")),
+			testcontainers.WithAdditionalLifecycleHooks(testcontainers.ContainerLifecycleHooks{
+				PostStarts: []testcontainers.ContainerHook{initiate},
+			}))
 		if err != nil {
 			uriErr = err
 			return
