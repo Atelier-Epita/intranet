@@ -29,8 +29,10 @@ func Start(t testing.TB) []string {
 	if b := os.Getenv("KAFKA_TEST_BROKERS"); b != "" {
 		return strings.Split(b, ",")
 	}
-	port := freePort(t)
 	ctx := context.Background()
+	host, bind := brokerHost(ctx, t)
+	port := freePort(t)
+	addr := net.JoinHostPort(host, fmt.Sprint(port))
 	c, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
 			Image:        Image,
@@ -39,7 +41,7 @@ func Start(t testing.TB) []string {
 				"KAFKA_NODE_ID":                                  "1",
 				"KAFKA_PROCESS_ROLES":                            "broker,controller",
 				"KAFKA_LISTENERS":                                "PLAINTEXT://:9092,CONTROLLER://:9093",
-				"KAFKA_ADVERTISED_LISTENERS":                     fmt.Sprintf("PLAINTEXT://127.0.0.1:%d", port),
+				"KAFKA_ADVERTISED_LISTENERS":                     "PLAINTEXT://" + addr,
 				"KAFKA_CONTROLLER_LISTENER_NAMES":                "CONTROLLER",
 				"KAFKA_LISTENER_SECURITY_PROTOCOL_MAP":           "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT",
 				"KAFKA_CONTROLLER_QUORUM_VOTERS":                 "1@localhost:9093",
@@ -50,7 +52,7 @@ func Start(t testing.TB) []string {
 			},
 			HostConfigModifier: func(hc *container.HostConfig) {
 				hc.PortBindings = network.PortMap{network.MustParsePort("9092/tcp"): {
-					{HostIP: netip.MustParseAddr("127.0.0.1"), HostPort: fmt.Sprint(port)},
+					{HostIP: bind, HostPort: fmt.Sprint(port)},
 				}}
 			},
 			WaitingFor: wait.ForLog("Kafka Server started").WithStartupTimeout(2 * time.Minute),
@@ -61,7 +63,27 @@ func Start(t testing.TB) []string {
 		t.Fatalf("start kafka: %v", err)
 	}
 	t.Cleanup(func() { _ = c.Terminate(context.Background()) })
-	return []string{fmt.Sprintf("127.0.0.1:%d", port)}
+	return []string{addr}
+}
+
+// brokerHost returns the address under which published container ports are reachable, resolved like
+// testcontainers does for Container.Host: loopback on a dev machine, the Docker host gateway from
+// inside a container. bind is the host IP to publish on (zero, meaning all interfaces, for a hostname).
+func brokerHost(ctx context.Context, t testing.TB) (host string, bind netip.Addr) {
+	t.Helper()
+	p, err := testcontainers.NewDockerProvider()
+	if err != nil {
+		t.Fatalf("docker provider: %v", err)
+	}
+	defer func() { _ = p.Close() }()
+	if host, err = p.DaemonHost(ctx); err != nil {
+		t.Fatalf("docker host: %v", err)
+	}
+	if host == "localhost" {
+		host = "127.0.0.1"
+	}
+	bind, _ = netip.ParseAddr(host)
+	return host, bind
 }
 
 func freePort(t testing.TB) int {

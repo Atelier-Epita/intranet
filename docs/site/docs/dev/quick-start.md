@@ -112,7 +112,7 @@ Service-specific variables are listed on each [service page](./services/index.md
 ## Tests
 
 - `go test -short ./...` in a module: unit tests with fakes.
-- `go test ./...`: integration tests with testcontainers (`mongo:9.0.8` single-node replica set shared per test
+- `go test ./...`: integration tests with testcontainers (`ghcr.io/hadkaz/psmdb-no-avx:8.0.38-16` single-node replica set shared per test
   binary, `apache/kafka:4.3.1`), or existing instances through `MONGO_TEST_URI` / `KAFKA_TEST_BROKERS`.
 - Coverage target 85–90 %.
 
