@@ -262,6 +262,9 @@ jobs:
     needs: [cfg, ok]
     if: needs.cfg.outputs.rel == 'true' && needs.ok.result == 'success'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -276,4 +279,4 @@ jobs:
           args: ${{ matrix.args }}
           bc: ${{ matrix.bc }}
           push: "true"
-          tok: ${{ secrets.PKG_TOKEN }}
+          tok: ${{ secrets.GITHUB_TOKEN }}
