@@ -43,6 +43,6 @@ jobs:
       - uses: ./.forgejo/actions/helm
       - run: helm package deploy/helm/intranet --version "${GITHUB_REF_NAME#v}" --app-version "${GITHUB_REF_NAME#v}"
       - run: |
-          curl -sSf -H "Authorization: token ${GITHUB_TOKEN}" -X POST \
-            --upload-file intranet-*.tgz \
-            "${FORGEJO_SERVER_URL}/api/packages/${FORGEJO_REPOSITORY_OWNER}/helm/api/charts"
+          curl --fail --user "${{ github.actor }}:${{ secrets.PACKAGE_TOKEN }}" \
+              -X POST --upload-file ./mychart-*.tgz \
+              ${{ github.server_url }}/api/packages/${{ github.repository_owner }}/helm/api/charts
