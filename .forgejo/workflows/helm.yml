@@ -42,6 +42,6 @@ jobs:
       - env:
           TOKEN: ${{ secrets.PKG_TOKEN }}
         run: |
-          curl -sSf --user "${FORGEJO_ACTOR}:${FORGEJO_TOKEN}" -X POST \
+          curl -sSf -H "Authorization: token ${TOKEN}" -X POST \
             --upload-file intranet-*.tgz \
             "${FORGEJO_SERVER_URL}/api/packages/${FORGEJO_REPOSITORY_OWNER}/helm/api/charts"
