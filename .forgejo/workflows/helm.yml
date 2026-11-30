@@ -41,4 +41,7 @@ jobs:
       - run: helm package deploy/helm/intranet --version "${GITHUB_REF_NAME#v}" --app-version "${GITHUB_REF_NAME#v}"
       - env:
           TOKEN: ${{ secrets.PKG_TOKEN }}
-        run: curl -sSf --user "$GITHUB_ACTOR:$TOKEN" -X POST --upload-file intranet-*.tgz "${GITHUB_SERVER_URL}/api/packages/${GITHUB_REPOSITORY_OWNER}/helm/api/charts"
+        run: |
+          curl -sSf --user "${FORGEJO_ACTOR}:${FORGEJO_TOKEN}" -X POST \
+            --upload-file intranet-*.tgz \
+            "${FORGEJO_SERVER_URL}/api/packages/${FORGEJO_REPOSITORY_OWNER}/helm/api/charts"
