@@ -44,5 +44,5 @@ jobs:
       - run: helm package deploy/helm/intranet --version "${GITHUB_REF_NAME#v}" --app-version "${GITHUB_REF_NAME#v}"
       - run: |
           curl --fail --user "${{ github.actor }}:${{ secrets.PACKAGE_TOKEN }}" \
-              -X POST --upload-file ./mychart-*.tgz \
+              -X POST --upload-file intranet-*.tgz \
               ${{ github.server_url }}/api/packages/${{ github.repository_owner }}/helm/api/charts
