@@ -37,14 +37,14 @@ runs:
     - id: m
       uses: https://github.com/docker/metadata-action@v6
       with:
-        images: git.lemaker.fr/${{ github.repository }}/${{ inputs.n }}
+        images: git.lemaker.fr/${{ github.repository }}-${{ inputs.n }}
         tags: |
           type=semver,pattern={{version}}
           type=semver,pattern={{major}}.{{minor}}
           type=sha
     - id: c
       shell: bash
-      run: echo "ref=git.lemaker.fr/${GITHUB_REPOSITORY,,}/cache:${{ inputs.n }}" >> "$GITHUB_OUTPUT"
+      run: echo "ref=git.lemaker.fr/${GITHUB_REPOSITORY,,}-cache:${{ inputs.n }}" >> "$GITHUB_OUTPUT"
     - uses: https://github.com/docker/build-push-action@v7
       with:
         context: ${{ inputs.ctx }}

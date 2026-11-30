@@ -83,12 +83,12 @@ app.kubernetes.io/part-of: atelier
 {{- printf "http://%s:%d" (include "intranet.svcName" .) (int $s.port) -}}
 {{- end -}}
 
-{{/* Container image of a service: <registry>/<prefix>/<name>:<tag> unless overridden. */}}
+{{/* Container image of a service: <registry>/<prefix>-<name>:<tag> unless overridden. */}}
 {{- define "intranet.image" -}}
 {{- $g := .root.Values.image -}}
 {{- $i := .cfg.image | default dict -}}
 {{- $reg := default $g.registry $i.registry -}}
-{{- $repo := default (printf "%s/%s" $g.prefix (default .name $i.name)) $i.repository -}}
+{{- $repo := default (printf "%s-%s" $g.prefix (default .name $i.name)) $i.repository -}}
 {{- $ref := ternary (printf "%s/%s" $reg $repo) $repo (ne $reg "") -}}
 {{- if $i.digest -}}
 {{- printf "%s@%s" $ref $i.digest -}}

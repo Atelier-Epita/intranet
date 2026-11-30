@@ -23,7 +23,7 @@ Three Forgejo Actions workflows live in `.forgejo/workflows/` (runs on <https://
 | `img` | Every image built for amd64 (Go services, web, vision, docs) | same |
 | `sonar` | Only when `SONAR_HOST_URL` is set | same, waits for the quality gate |
 | `ok` | Single required check for branch protection | same |
-| `pub` | - | On `v*` tags only, after `ok`: amd64 + arm64 images pushed to `git.lemaker.fr/<repo>/<name>` with SBOM and provenance |
+| `pub` | - | On `v*` tags only, after `ok`: amd64 + arm64 images pushed to `git.lemaker.fr/<repo>-<name>` with SBOM and provenance |
 
 The coverage threshold is 85% (repository variable `COV` overrides it). Go gates each module's total,
 web gates lines and statements, Python uses pytest-cov's total.
@@ -32,7 +32,7 @@ web gates lines and statements, Python uses pytest-cov's total.
 testcontainers: some runners and the production cluster have no AVX, which stock MongoDB 5.0+ requires.
 
 Caching: Go modules and build cache (`setup-go`), pnpm store (`setup-node`), uv cache, golangci-lint
-cache and Playwright browsers. Docker layers are read from the registry cache image `git.lemaker.fr/<repo>/cache:<name>` and written to it on release tags.
+cache and Playwright browsers. Docker layers are read from the registry cache image `git.lemaker.fr/<repo>-cache:<name>` and written to it on release tags.
 
 Release publishing needs the secret `PKG_TOKEN`: a Forgejo access token with `write:package` scope, owned by the user who triggers the tag (the default job token cannot push packages).
 

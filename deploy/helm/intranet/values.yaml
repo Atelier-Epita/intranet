@@ -14,7 +14,7 @@ commonAnnotations: {}
 
 image:
   registry: git.lemaker.fr
-  # Images are <registry>/<prefix>/<service>:<tag> (see docs/dev/ci.md); the tag defaults to .Chart.appVersion.
+  # Images are <registry>/<prefix>-<service>:<tag> (see docs/dev/ci.md); the tag defaults to .Chart.appVersion.
   prefix: atelier/intranet
   tag: ""
   pullPolicy: IfNotPresent
