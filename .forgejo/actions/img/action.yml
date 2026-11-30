@@ -40,6 +40,9 @@ runs:
           type=semver,pattern={{version}}
           type=semver,pattern={{major}}.{{minor}}
           type=sha
+    - id: c
+      shell: bash
+      run: echo "ref=git.lemaker.fr/${GITHUB_REPOSITORY,,}/cache:${{ inputs.n }}" >> "$GITHUB_OUTPUT"
     - uses: https://github.com/docker/build-push-action@v7
       with:
         context: ${{ inputs.ctx }}
@@ -53,8 +56,8 @@ runs:
         provenance: ${{ inputs.push == 'true' && 'mode=max' || 'false' }}
         tags: ${{ steps.m.outputs.tags }}
         labels: ${{ steps.m.outputs.labels }}
-        cache-from: type=registry,ref=git.lemaker.fr/${{ github.repository }}/cache:${{ inputs.n }}
-        cache-to: ${{ inputs.push == 'true' && format('type=registry,ref=git.lemaker.fr/{0}/cache:{1},mode=max,image-manifest=true,oci-mediatypes=true', github.repository, inputs.n) || '' }}
+        cache-from: type=registry,ref=${{ steps.c.outputs.ref }}
+        cache-to: ${{ inputs.push == 'true' && format('type=registry,ref={0},mode=max,image-manifest=true,oci-mediatypes=true', steps.c.outputs.ref) || '' }}
     - id: r
       shell: bash
       env:
