@@ -42,9 +42,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.forgejo/actions/helm
       - run: helm package deploy/helm/intranet --version "${GITHUB_REF_NAME#v}" --app-version "${GITHUB_REF_NAME#v}"
-      - env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          curl -sSf -H "Authorization: token ${TOKEN}" -X POST \
+      - run: |
+          curl -sSf -H "Authorization: token ${GITHUB_TOKEN}" -X POST \
             --upload-file intranet-*.tgz \
             "${FORGEJO_SERVER_URL}/api/packages/${FORGEJO_REPOSITORY_OWNER}/helm/api/charts"
