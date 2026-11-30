@@ -35,14 +35,11 @@ jobs:
     needs: lint
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     steps:
       - uses: actions/checkout@v7
       - uses: ./.forgejo/actions/helm
       - run: helm package deploy/helm/intranet --version "${GITHUB_REF_NAME#v}" --app-version "${GITHUB_REF_NAME#v}"
       - run: |
-          curl --fail --user "${{ github.actor }}:${{ secrets.PACKAGE_TOKEN }}" \
+          curl --fail --user "${{ secrets.PKG_USER }}:${{ secrets.PKG_TOKEN }}" \
               -X POST --upload-file intranet-*.tgz \
               ${{ github.server_url }}/api/packages/${{ github.repository_owner }}/helm/api/charts
