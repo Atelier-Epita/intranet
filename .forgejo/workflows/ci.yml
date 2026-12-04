@@ -33,8 +33,12 @@ jobs:
       img: ${{ steps.m.outputs.img }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - id: m
         uses: ./.forgejo/actions/mods
+        with:
+          base: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/v') && github.event.before || '' }}
 
   deps:
     runs-on: ubuntu-latest
@@ -78,6 +82,7 @@ jobs:
 
   gotest:
     needs: [cfg, deps]
+    if: needs.cfg.outputs.go != '[]'
     runs-on: ubuntu-latest
     container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
     strategy:
@@ -209,7 +214,7 @@ jobs:
 
   img:
     needs: cfg
-    if: needs.cfg.outputs.rel != 'true'
+    if: needs.cfg.outputs.rel != 'true' && needs.cfg.outputs.img != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

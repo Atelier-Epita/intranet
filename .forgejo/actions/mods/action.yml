@@ -1,5 +1,8 @@
 name: mods
-description: List Go modules and images
+description: List Go modules and images, only the changed ones when a base is given
+inputs:
+  base:
+    default: ""
 outputs:
   go:
     value: ${{ steps.m.outputs.go }}
@@ -10,12 +13,25 @@ runs:
   steps:
     - id: m
       shell: bash
+      env:
+        BASE: ${{ inputs.base }}
       run: |
-        echo "go=$(find pkg services -maxdepth 2 -name go.mod -printf '%h\n' | sort | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+        files=""
+        all=true
+        if [ -n "${BASE//0/}" ] && files=$(git diff --name-only "$BASE" HEAD 2>/dev/null); then
+          all=false
+          # Shared inputs rebuild everything.
+          grep -qE '^(pkg/|proto/|go\.work|services/Dockerfile|\.forgejo/actions/(mods|img|go)/)' <<< "$files" && all=true
+        fi
+        # changed <path-prefix>: true when the prefix has changes (or everything is selected).
+        changed() { $all || grep -q "^$1" <<< "$files"; }
+        mods=$(find pkg services -maxdepth 2 -name go.mod -printf '%h\n' | sort)
+        echo "go=$(while read -r m; do changed "$m/" && echo "$m"; done <<< "$mods" | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
         {
-          find services -mindepth 3 -maxdepth 3 -type d -path 'services/*/cmd/*' | awk -F/ '$2==$4{print $2}' | sort \
-            | jq -Rc '{n: ., ctx: ".", file: "services/Dockerfile", args: ("SERVICE=" + .)}'
-          echo '{"n":"web","ctx":"web","file":"web/Dockerfile"}'
-          echo '{"n":"vision","ctx":"services/vision","file":"services/vision/Dockerfile"}'
-          echo '{"n":"docs","ctx":"docs/site","file":"docs/site/Dockerfile","bc":"services=services"}'
+          for s in $(find services -mindepth 3 -maxdepth 3 -type d -path 'services/*/cmd/*' | awk -F/ '$2==$4{print $2}' | sort); do
+            changed "services/$s/" && jq -nc --arg n "$s" '{n: $n, ctx: ".", file: "services/Dockerfile", args: ("SERVICE=" + $n)}'
+          done
+          changed web/ && echo '{"n":"web","ctx":"web","file":"web/Dockerfile"}'
+          changed services/vision/ && echo '{"n":"vision","ctx":"services/vision","file":"services/vision/Dockerfile"}'
+          { changed docs/ || changed services/; } && echo '{"n":"docs","ctx":"docs/site","file":"docs/site/Dockerfile","bc":"services=services"}'
         } | jq -src '"img=\(tojson)"' >> "$GITHUB_OUTPUT"
