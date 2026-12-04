@@ -33,7 +33,7 @@ Without it, public pages render with "information unavailable" fallbacks.
 
 | Variable           | Where   | Description                                         |
 | ------------------ | ------- | --------------------------------------------------- |
-| `VITE_API_URL`     | build   | API base URL used by the browser                    |
+| `VITE_API_URL`     | runtime | API base URL used by the browser (the SSR server hands it to the page; the build-time value is only a fallback) |
 | `API_INTERNAL_URL` | runtime | API base URL used by the SSR server (optional)      |
 | `PORT`, `HOST`     | runtime | SSR server listen address (default `0.0.0.0:3000`)  |
 

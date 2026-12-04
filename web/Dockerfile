@@ -7,7 +7,7 @@ RUN npm install -g pnpm@11.28.3
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
-# Public API URL used by the browser; Vite inlines it at build time.
+# Fallback public API URL baked at build time; the runtime VITE_API_URL env var takes precedence.
 ARG VITE_API_URL=http://localhost:8080
 ENV VITE_API_URL=${VITE_API_URL}
 ARG VITE_ADDRESS_COMPLETION_URL=https://data.geopf.fr/geocodage/completion/

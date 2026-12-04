@@ -2,6 +2,7 @@ import { createRootRouteWithContext, HeadContent, Scripts } from '@tanstack/reac
 import type { ReactNode } from 'react';
 import { I18nProvider as AriaI18nProvider } from 'react-aria-components';
 import { I18nextProvider, useTranslation } from 'react-i18next';
+import { runtimeConfigScript } from '../api/config';
 import { PrefsProvider, usePrefs } from '../components/PrefsProvider';
 import { ariaLocale } from '../lib/locale';
 import type { RouterContext } from '../router';
@@ -18,6 +19,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { rel: 'stylesheet', href: globalCss },
       { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
     ],
+    scripts: [{ children: runtimeConfigScript() }],
   }),
   shellComponent: RootShell,
 });
