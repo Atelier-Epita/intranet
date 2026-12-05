@@ -2,6 +2,7 @@ import { getRouteApi, Link, useNavigate, useRouterState } from '@tanstack/react-
 import { ArrowUpRight } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import type { PublicEvent } from '../api/types';
+import { HeroGear } from '../features/site/HeroGear';
 import { NextEvent } from '../features/site/NextEvent';
 import { PoleOrbit } from '../features/site/PoleOrbit';
 import { POLES, type Pole } from '../features/site/poles';
@@ -47,6 +48,7 @@ export function HomePage({ now, events }: HomePageProps) {
             <h1 id="hero-title" className={`${PUBLIC_H1} my-3`}>
               {t('site.hero')}
             </h1>
+            <HeroGear />
             <p className={LEAD}>{t('site.lead')}</p>
             <p className="home-invite mt-2 max-w-[52ch] text-ink-muted text-sm">
               {t('site.recruitmentLead')}
