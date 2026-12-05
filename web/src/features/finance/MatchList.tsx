@@ -7,6 +7,7 @@ import {
   confirmMatch,
   ignoreMatch,
   listMatchTransactions,
+  reclassifyPage,
   setMatchCategory,
 } from '../../api/financeOps';
 import {
@@ -20,6 +21,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
 import { SelectField } from '../../components/form/fields';
 import { StatusBadge } from '../../components/StatusBadge';
+import { toast } from '../../components/toast';
 import { formatDate } from '../../lib/dates';
 import { CategoryFormModal, CategoryPickerModal, useCategories } from './CategoryModals';
 import { financeKeys } from './queries';
@@ -177,6 +179,26 @@ export function MatchList({ site }: { site: string }) {
     },
   ];
 
+  function reclassify() {
+    dialog.ask({
+      title: t('finance.payments.reclassify.title'),
+      description: t('finance.payments.reclassify.help'),
+      confirmLabel: t('finance.payments.reclassify.action'),
+      sensitive: true,
+      run: async () => {
+        let total = 0;
+        let cursor: string | undefined;
+        do {
+          const result = await reclassifyPage(site, cursor);
+          total += result.items.length;
+          cursor = result.next_cursor ?? undefined;
+        } while (cursor);
+        toast.success(t('finance.payments.reclassify.done', { count: total }));
+        await done();
+      },
+    });
+  }
+
   function validateCategory(tx: MatchTransaction) {
     dialog.ask({
       title: t('finance.payments.categories.validateTitle'),
@@ -246,6 +268,9 @@ export function MatchList({ site }: { site: string }) {
         />
         <Button color="secondary" size="md" onPress={() => setCreating(true)}>
           {t('finance.payments.categories.new')}
+        </Button>
+        <Button color="secondary" size="md" onPress={reclassify}>
+          {t('finance.payments.reclassify.action')}
         </Button>
       </FilterBar>
       <DataTable

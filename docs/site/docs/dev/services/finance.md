@@ -167,6 +167,18 @@ whole words after accent folding (45 + 15 per hit, at most 85); only scores of 4
 (`category_reviewed`, reviewer kept, audited). `GET /v1/finance/bank-transactions?review=pending` is the "to review"
 queue: not matched yet, or with an unreviewed category.
 
+**Provisional payments on invoices.** Invoices read through the API carry `provisional_paid_cents`: what the
+`suggested` transactions whose best suggestion is that invoice would settle, capped at the amount left to pay (never
+stored, so confirming or ignoring a transaction updates it at once). The web shows such an invoice in orange as
+*paid (to confirm)* (or partially paid) and no longer flags it overdue; `paid_cents`, the status and the ledger only
+change on confirmation.
+
+**Backfill.** A long history is imported with bank-sync (`POST /v1/bank/connections/{id}/backfill`); each imported
+transaction is classified and matched on arrival, oldest first. For transactions imported before the classification
+existed, or after the rules or invoices changed, `POST /v1/finance/bank-transactions/reclassify?site=` recomputes the
+categories (and, for open transactions, the suggestions) of one page of unreviewed transactions, oldest first, and
+returns `next_cursor` until the end; reviewed categories and matched transactions are never touched.
+
 ## Authorization
 
 authz maps `finance.<res>.<action>` to the Permify entity `finance_<res>`: checks target the document ARN with its
@@ -224,6 +236,7 @@ OpenAPI: [API reference](/dev/api/finance) (`services/finance/openapi.yaml`). Li
 | POST | `/v1/finance/bank-transactions/{id}/confirm`, `/ignore` | |
 | PUT | `/v1/finance/bank-transactions/{id}/category` | `{category}` |
 | GET, POST | `/v1/finance/categories` | `site` required |
+| POST | `/v1/finance/bank-transactions/reclassify` | `site` required, `limit`, `cursor` |
 | GET, POST | `/v1/finance/purchases` | `site`, `project`, `status` (comma list), `budget`, `mine`, `q` |
 | GET, PATCH | `/v1/finance/purchases/{id}` | |
 | POST | `/v1/finance/purchases/{id}/approve`, `/refuse`, `/order`, `/receive`, `/cancel`, `/invoice` | |

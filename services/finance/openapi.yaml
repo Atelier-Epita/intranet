@@ -453,6 +453,20 @@ paths:
       responses:
         '204': {description: Category recorded}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/bank-transactions/reclassify:
+    post:
+      tags: [payments]
+      operationId: reclassifyBankTransactions
+      summary: Recompute the categories (and, for open ones, the match suggestions) of one page of unreviewed transactions, oldest first
+      description: >
+        Backfill of a history imported before the classification existed, or after the rules or invoices
+        changed. Reviewed categories and matched transactions are left untouched. Call again with the
+        returned `next_cursor` until it is absent. `items` lists the transaction IDs handled.
+      x-permission: finance.payment.confirm (site, sensitive)
+      parameters: [{$ref: '#/components/parameters/siteRequired'}, {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200': {description: One page handled, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, properties: {id: {type: string}}}}, next_cursor: {type: string}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/finance/categories:
     get:
       tags: [payments]
@@ -966,6 +980,7 @@ components:
             due_date: {type: string, format: date}
             paid_cents: {type: integer}
             credited_cents: {type: integer}
+            provisional_paid_cents: {type: integer, description: "Amount provisionally matched bank transactions would settle once confirmed, never above the amount left to pay (absent when none); listed invoices only"}
             seller: {type: object, description: Frozen at issuance}
             buyer: {type: object, description: Frozen at issuance}
             mentions: {type: array, items: {type: object, properties: {code: {type: string}, text: {type: string}}}}

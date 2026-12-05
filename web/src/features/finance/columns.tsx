@@ -5,7 +5,7 @@ import type { Column } from '../../components/data-table/DataTable';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDate } from '../../lib/dates';
 import { amountDue, isOverdue } from './queries';
-import { FinanceStatus, Money } from './ui';
+import { FinanceStatus, InvoiceStatus, Money } from './ui';
 
 const AMOUNT = 'text-right whitespace-nowrap';
 const name = (text: string) => <span className="block max-w-36 truncate sm:max-w-64">{text}</span>;
@@ -84,7 +84,7 @@ export function invoiceColumns(t: TFunction, lang: string): Column<Invoice>[] {
     {
       id: 'status',
       header: t('finance.fields.status'),
-      cell: (inv) => <FinanceStatus kind="invoice" status={inv.status} />,
+      cell: (inv) => <InvoiceStatus invoice={inv} />,
     },
     {
       id: 'total',

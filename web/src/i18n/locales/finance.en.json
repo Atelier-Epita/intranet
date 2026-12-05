@@ -51,7 +51,9 @@
       "draft": "Draft",
       "issued": "Issued",
       "partially_paid": "Partially paid",
-      "paid": "Paid"
+      "paid": "Paid",
+      "provisional_full": "Paid (to confirm)",
+      "provisional_partial": "Partially paid (to confirm)"
     },
     "purchase": {
       "requested": "Requested",
@@ -230,6 +232,7 @@
     "issueCredit": "Issue the credit note",
     "issueWarning": "Issuing permanently assigns the next number of the site and year sequence (no gaps allowed), freezes the seller and customer identities and makes the document immutable: any correction will require a credit note. The document is archived for 10 years.",
     "immutable": "Issued document: it can no longer be changed. Use a credit note for any correction.",
+    "provisionalNote": "Provisionally matched bank transactions already settle this invoice, pending confirmation in the bank reconciliation:",
     "deleteConfirm": "Delete this draft?",
     "credit": "Create a credit note",
     "creditReason": "Credit note reason",
@@ -299,6 +302,13 @@
       "name": "name"
     },
     "toReview": "To review",
+    "reclassify": {
+      "action": "Reclassify the history",
+      "title": "Reclassify the history?",
+      "help": "Recomputes the suggested categories and match suggestions of the transactions nobody reviewed. Reviewed categories and matched transactions do not change.",
+      "done_one": "{{count}} transaction reclassified.",
+      "done_other": "{{count}} transactions reclassified."
+    },
     "provisionalMatch": "Provisional match: it still has to be confirmed.",
     "confirm": "Confirm",
     "ignore": "Ignore",
@@ -533,6 +543,10 @@
     },
     "sync": "Synchronise",
     "syncing": "Synchronising…",
+    "backfill": "Fetch the history",
+    "backfillTitle": "Fetch the history of “{{name}}”",
+    "backfillHelp": "Imports the transactions since this date; the ones already known are skipped. Banks sometimes limit how far back they answer.",
+    "backfillFrom": "Since",
     "synced_one": "{{accounts}} account(s) up to date, {{count}} new transaction.",
     "synced_other": "{{accounts}} account(s) up to date, {{count}} new transactions.",
     "resumeConsent": "Resume consent",

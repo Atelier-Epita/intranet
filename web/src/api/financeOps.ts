@@ -1,4 +1,4 @@
-import { type Download, download, request } from './client';
+import { type Download, download, pageQuery, request } from './client';
 import { FINANCE_BASE as BASE, listPage } from './finance';
 import type {
   Allocation,
@@ -18,7 +18,7 @@ import type {
   PurchaseInput,
   ReceiveLine,
 } from './financeOpsTypes';
-import type { PageParams } from './types';
+import type { Page, PageParams } from './types';
 
 const enc = encodeURIComponent;
 type Signal = AbortSignal | undefined;
@@ -53,6 +53,14 @@ export function confirmMatch(
 
 export function ignoreMatch(id: string): Promise<void> {
   return request(`${BASE}/bank-transactions/${enc(id)}/ignore`, { method: 'POST' });
+}
+
+/** Recomputes the categories and suggestions of one page of the unreviewed history. */
+export function reclassifyPage(site: string, cursor?: string): Promise<Page<{ id: string }>> {
+  return request(`${BASE}/bank-transactions/reclassify`, {
+    method: 'POST',
+    query: { site, ...pageQuery({ limit: 100, cursor }) },
+  });
 }
 
 export function listCategories(site: string, signal?: Signal) {

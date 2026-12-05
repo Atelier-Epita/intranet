@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type Connection,
@@ -11,6 +12,7 @@ import { type Column, DataTable, type RowAction } from '../../components/data-ta
 import { EmptyState } from '../../components/EmptyState';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
+import { BankBackfillModal } from './BankBackfillModal';
 import { bankKeys } from './queries';
 import { FinanceStatus, useSiteName } from './ui';
 import { useActionDialog } from './useActionDialog';
@@ -39,6 +41,7 @@ export function BankConnections({ site, manage }: { site: string; manage: boolea
   const client = useQueryClient();
   const siteName = useSiteName();
   const dialog = useActionDialog();
+  const [backfilling, setBackfilling] = useState<Connection | null>(null);
   const { query, pagination } = usePagedList(
     bankKeys.list('connections'),
     { site: site || undefined },
@@ -150,7 +153,14 @@ export function BankConnections({ site, manage }: { site: string; manage: boolea
               ]
             : []),
           ...(c.status === 'active'
-            ? [{ id: 'sync', label: t('finance.bank.sync'), onAction: () => sync(c) }]
+            ? [
+                { id: 'sync', label: t('finance.bank.sync'), onAction: () => sync(c) },
+                {
+                  id: 'backfill',
+                  label: t('finance.bank.backfill'),
+                  onAction: () => setBackfilling(c),
+                },
+              ]
             : []),
           ...(c.institution && consentState(c) !== 'ok'
             ? [
@@ -196,6 +206,9 @@ export function BankConnections({ site, manage }: { site: string; manage: boolea
         rowActions={manage ? actions : undefined}
         pagination={pagination}
       />
+      {backfilling && (
+        <BankBackfillModal connection={backfilling} onClose={() => setBackfilling(null)} />
+      )}
       {dialog.element}
     </>
   );

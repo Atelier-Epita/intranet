@@ -122,6 +122,13 @@ demande `finance.payment.confirm` (permissions sensibles du rôle Trésorier).
   Dans l'onglet de rapprochement, le filtre **À revoir** liste ce qu'il reste à vérifier ; *Catégoriser* corrige,
   *Valider la catégorie* confirme la proposition et *Nouvelle catégorie* en ajoute une (même permission
   `finance.payment.confirm`). La catégorie choisie pour un émetteur est proposée aux opérations suivantes.
+- **Factures payées à confirmer** : une facture dont le règlement n'est encore rapproché que de façon provisoire
+  s'affiche en orange, *Payée (à confirmer)* ou *Partiellement payée (à confirmer)*, et n'est plus signalée en
+  retard. Elle devient réellement payée quand le rapprochement est confirmé ; s'il est ignoré ou corrigé, la
+  facture retrouve son état.
+- **Historique** : sur la page Banque, *Récupérer l'historique* importe les opérations d'une connexion depuis une
+  date (la banque limite parfois la profondeur). Dans le rapprochement bancaire, *Reclasser l'historique* recalcule
+  les catégories et suggestions des opérations déjà importées qui n'ont pas été validées.
 
 Un paiement règle aussi les remboursements de notes de frais et les factures fournisseurs des achats. Il n'est
 pas modifiable une fois enregistré.

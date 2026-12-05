@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
@@ -23,7 +24,12 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 	g.POST("", h.createInvoice)
 	g.GET("/:id", func(c *gin.Context) {
 		if inv, ok := h.invoice(c, access.InvoiceRead); ok {
-			sendDoc(h, c, http.StatusOK, inv, nil, invoiceCaps)
+			invs := []invoice.Invoice{inv}
+			if err := h.withProvisional(c.Request.Context(), invs); err != nil {
+				httpx.Fail(c, err)
+				return
+			}
+			sendDoc(h, c, http.StatusOK, invs[0], nil, invoiceCaps)
 		}
 	})
 	g.PATCH("/:id", func(c *gin.Context) {
@@ -129,7 +135,30 @@ func (h *Handler) listInvoices(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
+	if err := h.withProvisional(ctx, items); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
 	sendPage(h, c, items, p.Limit, func(i invoice.Invoice) string { return i.ID }, invoiceCaps)
+}
+
+// withProvisional sets the provisionally settled amount of the open invoices, capped at what is
+// left to pay: bank transactions matched but not confirmed yet count as paid, flagged as such.
+func (h *Handler) withProvisional(ctx context.Context, invs []invoice.Invoice) error {
+	var ids []string
+	for _, inv := range invs {
+		if inv.Issued() && inv.Kind == invoice.KindInvoice && inv.DueCents() > 0 {
+			ids = append(ids, inv.ID)
+		}
+	}
+	provisional, err := h.Payments.Provisional(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range invs {
+		invs[i].ProvisionalPaidCents = min(provisional[invs[i].ID], invs[i].DueCents())
+	}
+	return nil
 }
 
 func (h *Handler) createInvoice(c *gin.Context) {

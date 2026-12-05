@@ -142,6 +142,7 @@ Replaces the "Abby" app. Every listed feature is a minimum.
 - Suppliers, purchase requests, purchase orders, receipts (linked to inventory and projects), approval by authorised persons.
 - Expense claims (notes de frais): requester → treasurer, receipt photo optional.
 - Bank accounts per site (LCL, Wise), read-only sync, consent renewal without losing accounts, automatic payment matching (transfers, SumUp payouts, instalments and several payers per invoice).
+- A long bank history can be backfilled from a date, and already imported transactions can be reclassified; invoices matched only provisionally show as paid in orange until confirmed.
 - Bank transactions are classified with an extensible French-association category tree; the most probable category and match count as effective until a person with `finance.payment.confirm` reviews them ("to review" queue).
   No payment integration in the app.
 - Budgets per site / project.

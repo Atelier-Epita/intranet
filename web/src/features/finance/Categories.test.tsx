@@ -134,6 +134,26 @@ describe('bank transaction categories', () => {
     expect(api.find('POST /v1/finance/categories')[0]?.query.get('site')).toBe('paris');
   });
 
+  it('reclassifies the history page by page', async () => {
+    let calls = 0;
+    const { api, user } = await openReconciliation({
+      'POST /v1/finance/bank-transactions/reclassify': () =>
+        ++calls === 1
+          ? { items: [{ id: 'a' }, { id: 'b' }], next_cursor: 'c1' }
+          : { items: [{ id: 'c' }] },
+    });
+    await user.click(await screen.findByRole('button', { name: "Reclasser l'historique" }));
+    const dialog = await screen.findByRole('dialog', { name: "Reclasser l'historique ?" });
+    await user.click(within(dialog).getByRole('button', { name: "Reclasser l'historique" }));
+    await waitFor(() =>
+      expect(api.find('POST /v1/finance/bank-transactions/reclassify')).toHaveLength(2),
+    );
+    const [first, second] = api.find('POST /v1/finance/bank-transactions/reclassify');
+    expect(first?.query.get('cursor')).toBeNull();
+    expect(second?.query.get('cursor')).toBe('c1');
+    expect(second?.query.get('site')).toBe('paris');
+  });
+
   it('lists the transactions to review', async () => {
     const { api, user } = await openReconciliation({});
     await chooseOption(user, 'Statut', 'À revoir');

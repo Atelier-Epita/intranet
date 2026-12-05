@@ -68,13 +68,21 @@ export function amountDue(inv: Pick<Invoice, 'totals' | 'paid_cents' | 'credited
   );
 }
 
-/** True for an issued, unsettled invoice past its due date. */
+/** How much of the amount due provisionally matched bank transactions cover, if any. */
+export function provisionalCover(inv: Invoice): 'full' | 'partial' | undefined {
+  const provisional = inv.provisional_paid_cents ?? 0;
+  if (provisional <= 0 || inv.kind === 'credit_note') return undefined;
+  return provisional >= amountDue(inv) ? 'full' : 'partial';
+}
+
+/** True for an issued, unsettled invoice past its due date that no provisional match covers. */
 export function isOverdue(inv: Invoice, today = isoDay(new Date())): boolean {
   return (
     inv.kind !== 'credit_note' &&
     (inv.status === 'issued' || inv.status === 'partially_paid') &&
     Boolean(inv.due_date) &&
-    (inv.due_date ?? '') < today
+    (inv.due_date ?? '') < today &&
+    provisionalCover(inv) !== 'full'
   );
 }
 

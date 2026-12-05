@@ -108,6 +108,14 @@ export function reconnectConnection(id: string): Promise<Connection> {
   return request(`${BASE}/connections/${enc(id)}/reconnect`, { method: 'POST' });
 }
 
+/** Imports the history of a connection since `from` (YYYY-MM-DD); transactions already known are skipped. */
+export function backfillConnection(
+  id: string,
+  from: string,
+): Promise<{ accounts: number; imported: number }> {
+  return request(`${BASE}/connections/${enc(id)}/backfill`, { method: 'POST', body: { from } });
+}
+
 export function syncConnection(id: string): Promise<{ accounts: number; imported: number }> {
   return request(`${BASE}/connections/${enc(id)}/sync`, { method: 'POST' });
 }

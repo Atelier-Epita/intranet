@@ -48,6 +48,7 @@ func (h *Handler) registerPayments(g *gin.RouterGroup) {
 			respond(c, http.StatusCreated, p, err)
 		}
 	})
+	t.POST("/reclassify", h.reclassify)
 	t.PUT("/:id/category", func(c *gin.Context) {
 		var b struct {
 			Category string `json:"category" binding:"required,max=64"`
@@ -72,6 +73,31 @@ func (h *Handler) registerPayments(g *gin.RouterGroup) {
 			c.Status(http.StatusNoContent)
 		}
 	})
+}
+
+// reclassify recomputes the categories and suggestions of one page of the unreviewed history.
+func (h *Handler) reclassify(c *gin.Context) {
+	p, after, ok := params(c)
+	if !ok {
+		return
+	}
+	site, ok := siteParam(c)
+	if !ok || !h.allowSite(c, access.PaymentConfirm, site) {
+		return
+	}
+	items, err := h.Payments.Reclassify(c.Request.Context(), site, after, p.Limit)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	type done struct {
+		ID string `json:"id"`
+	}
+	out := make([]done, len(items))
+	for i, t := range items {
+		out[i] = done{ID: t.ID}
+	}
+	page(c, out, p.Limit, func(d done) string { return d.ID })
 }
 
 func (h *Handler) listCategories(c *gin.Context) {
