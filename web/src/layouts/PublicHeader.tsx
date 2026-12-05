@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { ArrowUpRight } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
+import { loginUrl } from '../api/auth';
 import { Logo } from '../components/Logo';
 import { LanguageSwitcher, ThemeToggle } from '../components/PrefsControls';
 import { CTA_SECONDARY, PUBLIC_WRAP } from './publicStyles';
@@ -61,16 +62,16 @@ export function PublicHeader() {
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
           <LanguageSwitcher />
           <ThemeToggle />
-          <Link to="/login" className={`${CTA_SECONDARY} ml-1 max-sm:hidden`}>
+          <a href={loginUrl()} className={`${CTA_SECONDARY} ml-1 max-sm:hidden`}>
             {t('site.nav.members')} <ArrowUpRight aria-hidden="true" />
-          </Link>
-          <Link
-            to="/login"
+          </a>
+          <a
+            href={loginUrl()}
             className={`${CTA_SECONDARY} size-9 min-h-9 px-0 sm:hidden`}
             aria-label={t('site.nav.members')}
           >
             <ArrowUpRight aria-hidden="true" />
-          </Link>
+          </a>
         </div>
       </div>
     </header>

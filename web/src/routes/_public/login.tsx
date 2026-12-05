@@ -1,5 +1,6 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { getAuthConfig } from '../../api/auth';
+import { createFileRoute, redirect as redirectTo } from '@tanstack/react-router';
+import { getAuthConfig, loginUrl } from '../../api/auth';
+import type { AuthConfig } from '../../api/types';
 import { pageHead } from '../../lib/head';
 import { loaderSignal } from '../../lib/loaderSignal';
 import { safeRedirect } from '../../lib/redirect';
@@ -10,12 +11,18 @@ export const Route = createFileRoute('/_public/login')({
   validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
     redirect: search.redirect === undefined ? undefined : safeRedirect(search.redirect),
   }),
-  loader: async ({ abortController }) => {
+  loader: async ({ abortController, location }) => {
+    let config: AuthConfig;
     try {
-      return await getAuthConfig(loaderSignal(abortController));
+      config = await getAuthConfig(loaderSignal(abortController));
     } catch {
-      return { dev_login: false, oidc: true };
+      config = { dev_login: false, oidc: true };
     }
+    if (!config.dev_login) {
+      const { redirect } = location.search as { redirect?: string };
+      throw redirectTo({ href: loginUrl(redirect ?? '/app') });
+    }
+    return config;
   },
   component: Login,
 });
