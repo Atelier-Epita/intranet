@@ -10,7 +10,10 @@ export interface MockOptions {
 }
 
 /** Answers every API call; `permissions` signs Camille in, omitting it means no session. */
-export async function mockApi(page: Page, { permissions, routes = {}, devLogin = false }: MockOptions = {}) {
+export async function mockApi(
+  page: Page,
+  { permissions, routes = {}, devLogin = false }: MockOptions = {},
+) {
   const requests: URL[] = [];
   await page.route('**/v1/**', async (route) => {
     const url = new URL(route.request().url());
