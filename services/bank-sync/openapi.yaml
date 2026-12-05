@@ -105,6 +105,19 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Connection'}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/bank/connections/{id}/reconnect:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [connections]
+      operationId: reconnectBankConnection
+      summary: Start a new consent for an expiring, expired or rejected bank connection (409 not_renewable for token providers)
+      description: >
+        Returns the connection with a fresh `auth_url`. The current session keeps serving until the
+        callback replaces it; accounts and transactions are kept.
+      x-permission: finance.account.manage on the site
+      responses:
+        '200': {$ref: '#/components/responses/Connection'}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/bank/connections/{id}/sync:
     parameters: [$ref: '#/components/parameters/id']
     post:

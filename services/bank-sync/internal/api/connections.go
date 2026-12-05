@@ -115,6 +115,20 @@ func (h *Handler) callback(c *gin.Context) {
 	c.JSON(http.StatusOK, conn)
 }
 
+// reconnect starts a new consent for an expiring, expired or rejected connection.
+func (h *Handler) reconnect(c *gin.Context) {
+	conn, ok := h.load(c, PermManage)
+	if !ok {
+		return
+	}
+	conn, err := h.Bank.Reconnect(c.Request.Context(), conn)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, conn)
+}
+
 func (h *Handler) sync(c *gin.Context) {
 	conn, ok := h.load(c, PermManage)
 	if !ok {

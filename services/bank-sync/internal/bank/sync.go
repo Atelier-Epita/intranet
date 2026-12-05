@@ -101,8 +101,27 @@ func (s *Service) syncAccounts(ctx context.Context, c Connection) (SyncResult, e
 	return res, nil
 }
 
+// relink points the account a renewed session knows under a new reference at its existing record:
+// aggregators issue new account references per session, so the masked IBAN and currency identify it.
+func (s *Service) relink(ctx context.Context, c Connection, pa provider.Account) error {
+	masked := provider.MaskIBAN(pa.IBAN)
+	if masked == "" {
+		return nil
+	}
+	n, err := s.Store.Accounts.CountDocuments(ctx, bson.D{{Key: "connection_id", Value: c.ID}, {Key: "ref", Value: pa.Ref}})
+	if err != nil || n > 0 {
+		return err
+	}
+	_, err = s.Store.Accounts.UpdateOne(ctx, bson.D{{Key: "connection_id", Value: c.ID}, {Key: "iban_masked", Value: masked},
+		{Key: "currency", Value: pa.Currency}}, bson.D{{Key: "$set", Value: bson.D{{Key: "ref", Value: pa.Ref}}}})
+	return err
+}
+
 func (s *Service) upsertAccount(ctx context.Context, c Connection, pa provider.Account) (Account, error) {
 	now := s.now()
+	if err := s.relink(ctx, c, pa); err != nil {
+		return Account{}, unavailable(err)
+	}
 	set := bson.D{
 		{Key: "site_id", Value: c.SiteID}, {Key: "provider", Value: c.Provider}, {Key: "name", Value: pa.Name},
 		{Key: "iban_masked", Value: provider.MaskIBAN(pa.IBAN)}, {Key: "currency", Value: pa.Currency},
