@@ -67,6 +67,7 @@ jobs:
 
   golint:
     needs: [cfg, deps]
+    if: needs.cfg.outputs.go != '[]'
     runs-on: ubuntu-latest
     container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
     steps:
@@ -91,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        m: ${{ fromJSON(needs.cfg.outputs.go) }}
+        m: ${{ fromJSON(needs.cfg.outputs.go != '[]' && needs.cfg.outputs.go || '["."]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.forgejo/actions/go
@@ -229,7 +230,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.cfg.outputs.img) }}
+        include: ${{ fromJSON(needs.cfg.outputs.img != '[]' && needs.cfg.outputs.img || '[{"n":"-"}]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.forgejo/actions/img
@@ -280,7 +281,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.cfg.outputs.img) }}
+        include: ${{ fromJSON(needs.cfg.outputs.img != '[]' && needs.cfg.outputs.img || '[{"n":"-"}]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.forgejo/actions/img
