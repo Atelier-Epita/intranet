@@ -22,20 +22,6 @@
   }
 }
 
-/* Second event of a day, and the matching "+n" counts. */
-.home-more-short {
-  display: none !important;
-}
-@media (min-width: 1024px) and (max-height: 860px) {
-  .home-extra,
-  .home-more-tall {
-    display: none !important;
-  }
-  .home-more-short {
-    display: block !important;
-  }
-}
-
 /* Short desktop screens: tighter title so everything still fits. */
 @media (min-width: 1024px) and (max-height: 760px) {
   .home {
@@ -158,20 +144,6 @@
   --stool-ink: #222838;
   color: #222838;
 }
-.orbit-pause {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: none;
-  width: 2rem;
-  height: 2rem;
-  place-items: center;
-  cursor: pointer;
-  color: var(--color-ink-muted);
-}
-.orbit-pause svg {
-  width: 1.25rem;
-}
 .orbit-detail {
   text-align: center;
 }
@@ -233,13 +205,9 @@
   .gear-planet {
     animation: turn-back calc(var(--orbit-period) * 3 / 7) linear infinite;
   }
-  /* Everything holds still while being aimed at, and on demand. */
-  .orbit-ring:hover :is(.orbit-seats, .orbit-bubble, .gear),
-  .orbit-ring:focus-within :is(.orbit-seats, .orbit-bubble, .gear),
+  /* Holds still for keyboard users aiming at a gear; the mouse never stops it. */
+  .orbit-ring:has(:focus-visible) :is(.orbit-seats, .orbit-bubble, .gear),
   .pole-orbit[data-paused] :is(.orbit-seats, .orbit-bubble, .gear) {
     animation-play-state: paused;
-  }
-  .orbit-pause {
-    display: grid;
   }
 }

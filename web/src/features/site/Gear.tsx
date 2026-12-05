@@ -8,7 +8,7 @@ function point(radius: number, turn: number): string {
 }
 
 /** Closed outline with one tooth centred on each pitch, the first one pointing up. */
-function outline(teeth: number, root: number, tip: number): string {
+export function outline(teeth: number, root: number, tip: number): string {
   const profile = [
     [root, -0.32],
     [tip, -0.17],

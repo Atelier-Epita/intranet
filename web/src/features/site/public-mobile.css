@@ -7,13 +7,6 @@
   .public-shell header > div > a svg {
     width: 4.5rem;
   }
-  .public-shell header nav .nav-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
   /* The flag stands for the language; the names stay in the list and for screen readers. */
   .public-shell header select {
     width: 3.75rem;
@@ -25,7 +18,7 @@
   }
 }
 @media (max-width: 1023px) {
-  .public-shell header :is(nav a, select, button) {
+  .public-shell header :is(select, button) {
     min-width: 2.75rem;
     min-height: 2.75rem;
     justify-content: center;
@@ -50,8 +43,7 @@
     container-type: normal;
   }
   .orbit-ring .gear,
-  .orbit-hub,
-  .orbit-pause {
+  .orbit-hub {
     display: none;
   }
   .orbit-ring .orbit-seats {

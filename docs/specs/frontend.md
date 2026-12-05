@@ -11,7 +11,7 @@
   component over a hand-made one. Brand tokens (yellow #fab60a, dark blue #222838, Atkinson Hyperlegible) in the
   Tailwind theme.
 - Schedule-X for the events calendar (month / week / day / list).
-  - Shared by public planning and private planning. The landing page shows a five-day timeline instead.
+  - Shared by public planning and private planning. The landing page only shows the current or next public event.
   - Timed views cover 00:00–24:00 in a compact grid, using page scrolling instead of an internal vertical scrollbar.
   - Public pages keep server-rendered event content while the interactive calendar loads.
 - i18next / react-i18next (French default, English)

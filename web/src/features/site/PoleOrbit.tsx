@@ -1,4 +1,3 @@
-import { PauseCircle, PlayCircle } from '@untitledui/icons';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '../../components/Logo';
@@ -79,14 +78,6 @@ export function PoleOrbit({ selected, onSelect }: PoleOrbitProps) {
             ))}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setPaused((value) => !value)}
-          className="orbit-pause"
-          aria-label={t(paused ? 'site.playMotion' : 'site.pauseMotion')}
-        >
-          {paused ? <PlayCircle aria-hidden="true" /> : <PauseCircle aria-hidden="true" />}
-        </button>
       </div>
 
       <div className="orbit-detail" data-preview={selected ? undefined : true} aria-live="polite">
