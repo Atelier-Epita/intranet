@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -127,6 +128,31 @@ func (h *Handler) reconnect(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, conn)
+}
+
+// backfill imports the history of a connection since a date.
+func (h *Handler) backfill(c *gin.Context) {
+	conn, ok := h.load(c, PermManage)
+	if !ok {
+		return
+	}
+	var in struct {
+		From string `json:"from" binding:"required"`
+	}
+	if !httpx.BindJSON(c, &in) {
+		return
+	}
+	from, err := time.Parse(time.DateOnly, in.From)
+	if err != nil {
+		httpx.Fail(c, problem.Validation(map[string]string{"from": "date"}))
+		return
+	}
+	res, err := h.Bank.Backfill(c.Request.Context(), conn, from)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
 }
 
 func (h *Handler) sync(c *gin.Context) {

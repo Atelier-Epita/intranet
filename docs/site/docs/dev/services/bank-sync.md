@@ -121,6 +121,7 @@ All routes need an authenticated caller; see the [API reference](../api/index.md
 | GET | `/v1/bank/connections/{id}/callback?code&state` | complete the consent flow |
 | POST | `/v1/bank/connections/{id}/reconnect` | new consent for an expiring, expired or rejected connection → connection with a fresh `auth_url` |
 | POST | `/v1/bank/connections/{id}/sync` | synchronise now → `{accounts, imported}` |
+| POST | `/v1/bank/connections/{id}/backfill` | `{from}` (`YYYY-MM-DD`, at most 10 years back): import the history since `from` in provider calls of at most 90 days, same lease and de-duplication as a sync, `synced_until` only moves forward → `{accounts, imported}`; `422` for an invalid range |
 | GET | `/v1/bank/accounts?site&connection&status` | accounts (ascending ID cursor) |
 | GET | `/v1/bank/accounts/{id}` | one account |
 | GET | `/v1/bank/transactions?site&account&from&to&direction` | transactions, newest booking date first (cursor on booking date + ID) |

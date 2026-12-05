@@ -52,6 +52,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.GET("/connections/:id/callback", h.callback)
 	g.POST("/connections/:id/reconnect", h.reconnect)
 	g.POST("/connections/:id/sync", h.sync)
+	g.POST("/connections/:id/backfill", h.backfill)
 	g.GET("/accounts", h.listAccounts)
 	g.GET("/accounts/:id", h.getAccount)
 	g.GET("/transactions", h.listTransactions)
