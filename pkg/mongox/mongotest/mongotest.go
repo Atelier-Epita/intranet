@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/moby/moby/api/types/container"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/mongodb"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -20,6 +21,10 @@ import (
 
 // TestImage is the MongoDB image used by integration tests.
 const TestImage = "ghcr.io/hadkaz/psmdb-no-avx:8.0.38-16"
+
+// openFiles is the file descriptor limit of the container: WiredTiger opens a file per collection
+// and per index, and the databases of the tests of one binary pile up before they are reclaimed.
+const openFiles = 65536
 
 var (
 	once   sync.Once
@@ -55,6 +60,9 @@ func sharedURI(ctx context.Context) (string, error) {
 		}
 		c, err := mongodb.Run(ctx, TestImage,
 			testcontainers.WithCmdArgs("--replSet", "rs0", "--bind_ip_all"),
+			testcontainers.WithHostConfigModifier(func(hc *container.HostConfig) {
+				hc.Ulimits = []*container.Ulimit{{Name: "nofile", Soft: openFiles, Hard: openFiles}}
+			}),
 			testcontainers.WithAdditionalWaitStrategy(wait.ForLog("Transition to primary complete")),
 			testcontainers.WithAdditionalLifecycleHooks(testcontainers.ContainerLifecycleHooks{
 				PostStarts: []testcontainers.ContainerHook{initiate},
