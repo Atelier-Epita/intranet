@@ -31,6 +31,9 @@ jobs:
       rel: ${{ startsWith(github.ref, 'refs/tags/v') }}
       go: ${{ steps.m.outputs.go }}
       img: ${{ steps.m.outputs.img }}
+      web: ${{ steps.m.outputs.web }}
+      py: ${{ steps.m.outputs.py }}
+      docs: ${{ steps.m.outputs.docs }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -109,6 +112,8 @@ jobs:
           if-no-files-found: ignore
 
   web:
+    needs: cfg
+    if: needs.cfg.outputs.web == 'true'
     runs-on: ubuntu-latest
     container: harbor.prod.atelier-maker.fr/dockerhub/library/node:22-bookworm
     defaults:
@@ -135,6 +140,7 @@ jobs:
 
   py:
     needs: cfg
+    if: needs.cfg.outputs.py == 'true'
     runs-on: ubuntu-latest
     container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
     defaults:
@@ -161,6 +167,8 @@ jobs:
           if-no-files-found: ignore
 
   docs:
+    needs: cfg
+    if: needs.cfg.outputs.docs == 'true'
     runs-on: ubuntu-latest
     container: harbor.prod.atelier-maker.fr/dockerhub/library/node:22-bookworm
     defaults:
@@ -180,7 +188,9 @@ jobs:
 
   e2e:
     needs: [cfg, deps, web]
-    if: needs.cfg.outputs.long == 'true'
+    if: >-
+      !cancelled() && needs.cfg.outputs.long == 'true' && needs.deps.result == 'success' && needs.web.result != 'failure'
+      && (needs.cfg.outputs.web == 'true' || needs.cfg.outputs.go != '[]')
     runs-on: ubuntu-latest
     container: harbor.prod.atelier-maker.fr/dockerhub/library/node:22-bookworm
     strategy:

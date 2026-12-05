@@ -25,7 +25,7 @@ Three Forgejo Actions workflows live in `.forgejo/workflows/` (runs on <https://
 | `ok` | Single required check for branch protection | same |
 | `pub` | - | On `v*` tags only, after `ok`: amd64 + arm64 images pushed to `git.lemaker.fr/<repo>-<name>` with SBOM and provenance |
 
-`gotest`, `golint` and `img` only cover what changed: on pull requests the diff against the base branch, on pushes to `main` the diff against the previous head. A Go module, `web`, `vision` or `docs` is selected when its own directory changed (`docs` also when `services/` changed); changes to `pkg/`, `proto/`, `go.work*`, `services/Dockerfile` or the `mods`, `img` and `go` actions select everything. Manual runs and `v*` tags always select everything, so `pub` publishes every image.
+`gotest`, `golint`, `web`, `py`, `docs` and `img` only cover what changed (`e2e` runs when `web` or any Go module changed): on pull requests the diff against the base branch, on pushes to `main` the diff against the previous head. A Go module, `web`, `vision` (`py`) or `docs` is selected when its own directory changed (`docs` also when `services/` changed); changes to `pkg/`, `proto/`, `go.work*`, `services/Dockerfile`, `.forgejo/actions/` or `ci.yml` select everything. Manual runs and `v*` tags always select everything, so `pub` publishes every image.
 
 The coverage threshold is 85% (repository variable `COV` overrides it). Go gates each module's total,
 web gates lines and statements, Python uses pytest-cov's total.
