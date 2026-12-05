@@ -1,6 +1,6 @@
-/* Scroll-driven stool assembly (StoolPlan). Colours come from --stool-* so previews can retint it. */
+/* Stool assembly (StoolPlan). Colours come from --stool-* so previews can retint it. */
 .scroll-stool {
-  --assembly-progress: 0.3;
+  --assembly-progress: 0.15;
   --stool-ink: var(--color-ink);
   --stool-paper: var(--color-paper);
   --stool-soft: var(--color-paper-soft);
@@ -8,8 +8,6 @@
   width: 100%;
   aspect-ratio: 4 / 3;
   pointer-events: none;
-  view-timeline-name: --stool-assembly;
-  view-timeline-axis: block;
 }
 .stool-art {
   display: block;
@@ -55,67 +53,40 @@
   opacity: 0.45;
 }
 
-@media (min-width: 701px) {
-  .scroll-stool {
-    height: 380px;
-    aspect-ratio: auto;
-  }
-}
-
+/* Each part starts apart and settles into its resting offset. */
 @keyframes stool-seat {
   from {
-    transform: translateY(0);
-  }
-  to {
     transform: translateY(-64px);
   }
 }
 @keyframes stool-legs {
   from {
-    transform: translateY(0);
-  }
-  to {
     transform: translateY(56px);
   }
 }
 @keyframes stool-braces {
   from {
-    transform: translate(0, 0);
-  }
-  to {
     transform: translate(-45px, 28px);
   }
 }
 @keyframes stool-screws {
   from {
-    transform: translate(0, 0);
-  }
-  to {
     transform: translate(65px, -36px);
   }
 }
 
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .stool-seat {
-      animation-name: stool-seat;
-    }
-    .stool-legs {
-      animation-name: stool-legs;
-    }
-    .stool-braces {
-      animation-name: stool-braces;
-    }
-    .stool-screws {
-      animation-name: stool-screws;
-    }
-    .scroll-stool .stool-part {
-      animation-duration: 1s;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-timeline: --stool-assembly;
-      animation-range: entry 0% exit 100%;
-    }
+@media (prefers-reduced-motion: no-preference) {
+  .stool-seat {
+    animation: stool-seat 1.4s ease-out both;
+  }
+  .stool-legs {
+    animation: stool-legs 1.4s ease-out both;
+  }
+  .stool-braces {
+    animation: stool-braces 1.4s ease-out both;
+  }
+  .stool-screws {
+    animation: stool-screws 1.4s ease-out both;
   }
 }
 
@@ -135,4 +106,11 @@
 .pole-illustration-spot {
   fill: var(--color-brand-500);
   opacity: 0.08;
+}
+.pole-icon g {
+  stroke-width: 14;
+}
+.pole-icon .pole-illustration-registration,
+.pole-icon .pole-illustration-spot {
+  display: none;
 }

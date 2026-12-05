@@ -5,8 +5,8 @@ import { pageHead } from '../../lib/head';
 import { loaderSignal } from '../../lib/loaderSignal';
 import { HomePage } from '../../pages/HomePage';
 
-/** Number of days shown on the main page planning (today included). */
-const PLANNING_DAYS = 7;
+/** Number of days on the main page timeline (today included). */
+const PLANNING_DAYS = 5;
 
 export const Route = createFileRoute('/_public/')({
   head: pageHead('home', true),
@@ -19,9 +19,9 @@ export const Route = createFileRoute('/_public/')({
         { from: startOfDayIso(today), to: startOfDayIso(addDays(today, PLANNING_DAYS)), limit: 50 },
         loaderSignal(abortController),
       );
-      return { today, days, events: page.items, nextCursor: page.next_cursor, error: false };
+      return { now: new Date().toISOString(), days, events: page.items, error: false };
     } catch {
-      return { today, days, events: [], error: true };
+      return { now: new Date().toISOString(), days, events: [], error: true };
     }
   },
   component: Home,

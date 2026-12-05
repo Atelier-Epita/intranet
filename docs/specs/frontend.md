@@ -11,7 +11,7 @@
   component over a hand-made one. Brand tokens (yellow #fab60a, dark blue #222838, Atkinson Hyperlegible) in the
   Tailwind theme.
 - Schedule-X for the events calendar (month / week / day / list).
-  - Shared by the landing page (rolling five days), public planning and private planning.
+  - Shared by public planning and private planning. The landing page shows a five-day timeline instead.
   - Timed views cover 00:00–24:00 in a compact grid, using page scrolling instead of an internal vertical scrollbar.
   - Public pages keep server-rendered event content while the interactive calendar loads.
 - i18next / react-i18next (French default, English)
@@ -55,8 +55,8 @@ Admin accounts are used as normal user accounts, like GitLab admin mode.
   Public pages add the drafting grid (`data-grid`); the member area keeps the grain without the grid.
   Textures are static tiles, never gradients. Paper, rules and ink are the `paper`, `paper-soft`, `paper-line`,
   `ink` and `ink-muted` theme colours, with a dark counterpart.
-- Public pages follow the "graph paper" kit direction: ruled sections, square tickets and sheets, a scroll-driven
-  stool drawing (`features/site/StoolPlan`, frozen with reduced motion) and the yellow kept for actions and marks.
+- Public pages follow the "graph paper" kit direction: ruled sections, square tickets and sheets, poles floating
+  around the logo (`features/site/PoleOrbit`, still with reduced motion) and the yellow kept for actions and marks.
 - Blue, teal and violet accents distinguish event types and dashboard widgets; yellow remains the main brand accent.
 - Compatible with extensions like Dark Reader (no hard-coded colors in images, use `color-scheme`, tokens only).
 

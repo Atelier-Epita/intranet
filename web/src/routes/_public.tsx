@@ -26,7 +26,7 @@ export const Route = createFileRoute('/_public')({
 function PublicLayout() {
   const { settings } = Route.useLoaderData();
   return (
-    <div className="paper flex min-h-dvh flex-col text-ink" data-grid>
+    <div className="public-shell paper flex min-h-dvh flex-col text-ink" data-grid>
       <PublicHeader />
       <main id="main" tabIndex={-1} className="flex-1 outline-hidden">
         <Outlet />

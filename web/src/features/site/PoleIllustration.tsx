@@ -6,7 +6,7 @@ const DRAWINGS: Record<Pole, string[]> = {
     'M208 110h12m-12 74h12m-12 74h12m40-148h86m-86 74h86m-86 74h86M235 340v24h90v-24',
   ],
   bike: [
-    'M154 260a70 70 0 1 0 0 1m260-1a70 70 0 1 0 0 1',
+    'M224 260a70 70 0 1 0 0 1M484 260a70 70 0 1 0 0 1',
     'm154 260 92-145 64 145H154l73-108h133l54 108m-104 0 50-108-16-46m-4 0h40m-152 9h44',
     'M310 260h32m-52 0h20',
   ],
@@ -33,9 +33,23 @@ const DRAWINGS: Record<Pole, string[]> = {
 };
 
 /** Branded image placeholder; can be replaced with a photo through the PoleSections image map. */
-export function PoleIllustration({ pole, label }: { pole: Pole; label: string }) {
+export function PoleIllustration({
+  pole,
+  label,
+  compact = false,
+}: {
+  pole: Pole;
+  label: string;
+  /** Crops the empty margins, for small or framed uses. */
+  compact?: boolean;
+}) {
   return (
-    <svg viewBox="0 0 560 420" role="img" aria-label={label} className="pole-illustration">
+    <svg
+      viewBox={compact ? '70 40 430 340' : '0 0 560 420'}
+      role="img"
+      aria-label={label}
+      className="pole-illustration"
+    >
       <path
         d="M60 84h32m-16-16v32m390 210h32m-16-16v32M78 346h80m-80 8h50"
         className="pole-illustration-registration"

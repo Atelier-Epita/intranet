@@ -1,0 +1,267 @@
+/* Workshop sheet (PoleSheet) and its drawings (PoleScene). */
+.pole-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 24rem);
+  max-height: 100%;
+  min-height: 0;
+  margin-inline: auto;
+  border: 1px solid var(--color-ink);
+  background: var(--color-paper);
+  text-align: left;
+}
+.sheet-art {
+  flex: 0 1 15rem;
+  min-height: 4rem;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--color-ink);
+  --sheet-line: color-mix(in srgb, var(--color-paper-line) 45%, transparent);
+  background-image:
+    linear-gradient(var(--sheet-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sheet-line) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.sheet-art > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sheet-text {
+  flex: none;
+  padding: 0.75rem 1rem;
+}
+.sheet-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  border-top: 1px solid var(--color-ink);
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+}
+.sheet-bar span {
+  flex: 1;
+  padding-inline: 1rem;
+}
+.sheet-bar button {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  cursor: pointer;
+  border-left: 1px solid var(--color-ink);
+}
+.sheet-bar button:hover {
+  background: var(--color-paper-soft);
+}
+.sheet-bar svg {
+  width: 1.25rem;
+}
+
+.pole-scene {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.scene-accent {
+  fill: var(--color-brand-500);
+}
+.scene-head {
+  fill: var(--color-paper);
+}
+.scene-thread {
+  stroke: var(--color-brand-500);
+}
+.scene-pattern {
+  opacity: 0.25;
+}
+.scene-stitch {
+  stroke: var(--color-brand-500);
+  stroke-width: 5;
+  stroke-dasharray: 7 7;
+}
+.scene-reveal {
+  stroke: #fff;
+  stroke-width: 12;
+  stroke-dasharray: 1;
+}
+/* The needle follows the motif; it rests at the start when motion is off. */
+.scene-needle {
+  offset-rotate: 0deg;
+}
+.scene-wrench,
+.scene-bolt {
+  transform-origin: 150px 120px;
+}
+.scene-bolt {
+  rotate: -30deg;
+}
+.scene-wrench {
+  fill: var(--color-paper);
+  transform: rotate(-30deg);
+}
+.scene-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.scene-road {
+  stroke-dasharray: 18 14;
+}
+
+@keyframes scene-blink {
+  50% {
+    fill: transparent;
+  }
+}
+@keyframes scene-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes scene-road {
+  to {
+    stroke-dashoffset: 64;
+  }
+}
+@keyframes scene-needle {
+  0% {
+    offset-distance: 0%;
+  }
+  85%,
+  100% {
+    offset-distance: 100%;
+  }
+}
+@keyframes scene-reveal {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  85%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+/* Tighten a sixth of a turn, pull the wrench off, swing back, seat it again. */
+@keyframes scene-wrench {
+  0% {
+    transform: rotate(-30deg);
+  }
+  50% {
+    transform: rotate(30deg);
+  }
+  62% {
+    transform: rotate(30deg) translateX(48px);
+  }
+  86% {
+    transform: rotate(-30deg) translateX(48px);
+  }
+  100% {
+    transform: rotate(-30deg);
+  }
+}
+/* A hexagon turned by 60 degrees looks the same, so the loop restarts unnoticed. */
+@keyframes scene-bolt {
+  50%,
+  100% {
+    rotate: 30deg;
+  }
+}
+@keyframes scene-print {
+  from {
+    clip-path: inset(83.333% 0 0 0);
+  }
+  to {
+    clip-path: inset(-16.667% 0 0 0);
+  }
+}
+@keyframes scene-rise {
+  to {
+    translate: 0 -72px;
+  }
+}
+@keyframes scene-head {
+  from {
+    translate: -34px 0;
+  }
+  to {
+    translate: 34px 0;
+  }
+}
+@keyframes scene-wave {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-pause {
+    display: none !important;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene-blink {
+    animation: scene-blink 1.2s steps(1) infinite;
+  }
+  .scene-spin {
+    animation: scene-spin 3s linear infinite;
+  }
+  .scene-road {
+    animation: scene-road 0.8s linear infinite;
+  }
+  .scene-needle {
+    animation: scene-needle 8s linear infinite;
+  }
+  .scene-reveal {
+    animation: scene-reveal 8s linear infinite;
+  }
+  .scene-wrench {
+    animation: scene-wrench 2.8s ease-in-out infinite;
+  }
+  .scene-bolt {
+    animation: scene-bolt 2.8s ease-in-out infinite;
+  }
+  .scene-print {
+    animation: scene-print 7.2s steps(6) infinite;
+  }
+  .scene-rise {
+    animation: scene-rise 7.2s steps(6) infinite;
+  }
+  .scene-head {
+    animation: scene-head 1.2s ease-in-out infinite alternate;
+  }
+  .scene-wave {
+    animation: scene-wave 1.6s ease-in-out infinite;
+  }
+  .pole-orbit[data-paused] .pole-scene * {
+    animation-play-state: paused;
+  }
+}
+
+/* Phones: no room for both, so the sheet takes the place of the gears until closed. */
+@media (max-width: 1023px) {
+  .pole-orbit:has(.orbit-detail:not([data-preview])) .orbit-area,
+  .orbit-detail[data-preview] .pole-sheet,
+  .orbit-detail:not([data-preview]) .orbit-hint {
+    display: none;
+  }
+}
+@media (min-width: 1024px) {
+  .orbit-hint,
+  .sheet-pause,
+  .sheet-close {
+    display: none !important;
+  }
+}
+
+/* Phones show no sheet until a tap, so no tile is featured there. */
+@media (max-width: 1023px) {
+  .orbit-node[data-featured] .orbit-label {
+    --stool-ink: var(--color-ink);
+    color: var(--color-ink);
+  }
+}

@@ -13,6 +13,9 @@
 @import "./surfaces.css";
 @import "./paper.css";
 @import "../features/site/stool.css";
+@import "../features/site/home.css";
+@import "../features/site/sheet.css";
+@import "../features/site/public-mobile.css";
 
 @plugin "tailwindcss-react-aria-components";
 @plugin "tailwindcss-animate";
@@ -36,6 +39,12 @@
 }
 
 @layer base {
+  a,
+  button,
+  select {
+    touch-action: manipulation;
+  }
+
   html {
     -webkit-text-size-adjust: 100%;
   }

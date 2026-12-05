@@ -1,12 +1,10 @@
 import { useId } from 'react';
-import { useScrollAssembly } from './useScrollAssembly';
 
-/** Decorative stool assembly driven only by the page scroll; no interactive controls. */
+/** Decorative stool that assembles once on arrival; no interactive controls. */
 export function StoolPlan() {
   const id = useId();
-  const ref = useScrollAssembly();
   return (
-    <div ref={ref} className="scroll-stool" aria-hidden="true">
+    <div className="scroll-stool" aria-hidden="true">
       <svg viewBox="0 0 640 480" className="stool-art" aria-hidden="true" focusable="false">
         <defs>
           <pattern id={`${id}-grid`} width="32" height="32" patternUnits="userSpaceOnUse">
@@ -52,20 +50,6 @@ export function StoolPlan() {
               <path d="m-3-29 6 2" />
             </g>
           ))}
-        </g>
-        <g fill="currentColor" fontFamily="monospace" fontSize="11">
-          <text x="30" y="38">
-            L’ATELIER / 001
-          </text>
-          <text x="45" y="449">
-            X
-          </text>
-          <text x="574" y="449">
-            Y
-          </text>
-          <text x="488" y="40">
-            01:04
-          </text>
         </g>
       </svg>
     </div>

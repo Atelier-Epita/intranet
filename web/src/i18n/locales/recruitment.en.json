@@ -1,15 +1,16 @@
 {
   "metaTitle": "Join the team — L'Atelier",
-  "eyebrow": "Join us · volunteer with the association",
+  "eyebrow": "Volunteer with the association",
   "title": "Join L'Atelier.",
   "intro": "L'Atelier is a volunteer-run makerspace. We make things, repair them, share tools and learn from one another.",
   "togetherTitle": "What we do together",
   "togetherBody": "Help run a workshop, support a project, look after the machines or tell the association's stories. There are many ways to lend a hand.",
   "placeTitle": "Your place here",
   "placeBody": "Tell us what interests you and how much time you'd like to give. The team can introduce the workshops and help you find a first contribution.",
-  "nextEyebrow": "Getting started",
   "nextTitle": "Let's talk at the workshop.",
   "nextBody": "Find an open session in the calendar and meet the team. We'll explain how to take part in the association and what happens next.",
   "nextAction": "See open sessions",
-  "places": "Le Kremlin-Bicêtre · Strasbourg"
+  "writeAction": "Write to us",
+  "places": "Le Kremlin-Bicêtre and Strasbourg",
+  "stepsLabel": "How to join"
 }

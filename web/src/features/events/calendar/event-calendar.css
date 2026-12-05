@@ -168,3 +168,10 @@
 .event-calendar {
   isolation: isolate;
 }
+
+/* The month heading wraps rather than being cut off. */
+.event-calendar .sx__range-heading {
+  overflow: visible;
+  white-space: normal;
+  line-height: 1.2;
+}
