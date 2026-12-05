@@ -5,10 +5,12 @@ type Handler = unknown | ((url: URL) => unknown);
 export interface MockOptions {
   permissions?: string[];
   routes?: Record<string, Handler>;
+  /** Enables the dev login form; otherwise the login route redirects to the OIDC gateway. */
+  devLogin?: boolean;
 }
 
 /** Answers every API call; `permissions` signs Camille in, omitting it means no session. */
-export async function mockApi(page: Page, { permissions, routes = {} }: MockOptions = {}) {
+export async function mockApi(page: Page, { permissions, routes = {}, devLogin = false }: MockOptions = {}) {
   const requests: URL[] = [];
   await page.route('**/v1/**', async (route) => {
     const url = new URL(route.request().url());
@@ -37,7 +39,7 @@ export async function mockApi(page: Page, { permissions, routes = {} }: MockOpti
       });
     }
     if (url.pathname === '/v1/auth/config')
-      return route.fulfill({ json: { dev_login: false, oidc: true } });
+      return route.fulfill({ json: { dev_login: devLogin, oidc: true } });
     if (url.pathname === '/v1/notifications/unread-count')
       return route.fulfill({ json: { count: 0 } });
     const handler = routes[url.pathname];
