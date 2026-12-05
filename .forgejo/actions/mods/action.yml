@@ -45,4 +45,5 @@ runs:
           changed web/ && echo '{"n":"web","ctx":"web","file":"web/Dockerfile"}'
           changed services/vision/ && echo '{"n":"vision","ctx":"services/vision","file":"services/vision/Dockerfile"}'
           { changed docs/ || changed services/; } && echo '{"n":"docs","ctx":"docs/site","file":"docs/site/Dockerfile","bc":"services=services"}'
+          true
         } | jq -src '"img=\(tojson)"' >> "$GITHUB_OUTPUT"
