@@ -406,6 +406,7 @@ paths:
       summary: Bank transactions imported from bank-sync, with match suggestions
       x-permission: finance.payment.confirm (site, sensitive)
       parameters: [{$ref: '#/components/parameters/siteRequired'}, {name: status, in: query, schema: {type: string, enum: [new, suggested, matched, ignored]}},
+        {name: review, in: query, description: 'pending keeps the transactions still to review: not matched yet, or with a category nobody reviewed', schema: {type: string, enum: [pending]}},
         {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
       responses:
         '200': {description: Page of transactions, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/BankTransaction'}}, next_cursor: {type: string}}}}}}
@@ -440,6 +441,37 @@ paths:
       x-permission: finance.payment.confirm (site, sensitive)
       responses:
         '204': {description: Ignored}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/bank-transactions/{id}/category:
+    parameters: [{$ref: '#/components/parameters/txid'}]
+    put:
+      tags: [payments]
+      operationId: categorizeBankTransaction
+      summary: Record the reviewed category of a transaction (replaces the provisional one)
+      x-permission: finance.payment.confirm (site, sensitive)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [category], properties: {category: {type: string, description: Category ID}}}}}}
+      responses:
+        '204': {description: Category recorded}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/categories:
+    get:
+      tags: [payments]
+      operationId: listTransactionCategories
+      summary: Transaction categories (system and custom), sorted by group then name
+      x-permission: finance.payment.confirm (site, sensitive)
+      parameters: [{$ref: '#/components/parameters/siteRequired'}]
+      responses:
+        '200': {description: Every category, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Category'}}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [payments]
+      operationId: createTransactionCategory
+      summary: Create a custom category (409 category_exists when the name is taken in the group)
+      x-permission: finance.payment.confirm (site, sensitive)
+      parameters: [{$ref: '#/components/parameters/siteRequired'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [group, name, direction], properties: {group: {type: string, maxLength: 100}, name: {type: string, maxLength: 100}, direction: {type: string, enum: [debit, credit, both]}}}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Category'}}}}
         default: {$ref: '#/components/responses/Problem'}
   /v1/finance/purchases:
     get:
@@ -970,6 +1002,14 @@ components:
         - $ref: '#/components/schemas/PaymentInput'
         - type: object
           properties: {id: {type: string}, project_id: {type: string, description: Project shared by every settled document, if any}, created_by: {type: string}, created_at: {type: string, format: date-time}}
+    Category:
+      type: object
+      properties:
+        id: {type: string, description: Stable readable ID for system categories, ULID for custom ones}
+        group: {type: string, description: Coarse level used to sort categories for manual correction}
+        name: {type: string}
+        direction: {type: string, enum: [debit, credit, both]}
+        system: {type: boolean}
     BankTransaction:
       type: object
       properties:
@@ -984,7 +1024,12 @@ components:
         status: {type: string, enum: [new, suggested, matched, ignored]}
         suggestions:
           type: array
-          items: {type: object, properties: {kind: {type: string}, id: {type: string}, reference: {type: string}, amount_cents: {type: integer}, score: {type: integer}, reason: {type: string, description: "Matching criteria: amount, number or amount+number"}}}
+          items: {type: object, properties: {kind: {type: string}, id: {type: string}, reference: {type: string}, amount_cents: {type: integer}, score: {type: integer}, reason: {type: string, description: "Matching criteria joined by +: number, amount, installment, customer, name"}}}
+        category: {type: string, description: Effective category ID, the most probable one until category_reviewed}
+        category_suggestions:
+          type: array
+          items: {type: object, properties: {id: {type: string}, score: {type: integer}, reason: {type: string, description: "history, document:<kind> or keyword:<word>"}}}
+        category_reviewed: {type: boolean, description: True once a treasurer set or validated the category}
         payment_id: {type: string}
     PurchaseStatus: {type: string, enum: [requested, approved, rejected, ordered, partially_received, received, invoiced, paid, cancelled]}
     PurchaseInput:

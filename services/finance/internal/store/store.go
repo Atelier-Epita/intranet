@@ -32,6 +32,7 @@ type Store struct {
 	Invoices     *mongo.Collection
 	Payments     *mongo.Collection
 	Transactions *mongo.Collection
+	Categories   *mongo.Collection
 	Purchases    *mongo.Collection
 	Expenses     *mongo.Collection
 	Budgets      *mongo.Collection
@@ -49,7 +50,7 @@ func New(client *mongo.Client, db *mongo.Database) *Store {
 	return &Store{
 		Client: client, DB: db, outbox: outbox.New(db),
 		Customers: c("customers"), Suppliers: c("suppliers"), Quotes: c("quotes"), Invoices: c("invoices"),
-		Payments: c("payments"), Transactions: c("bank_transactions"), Purchases: c("purchases"),
+		Payments: c("payments"), Transactions: c("bank_transactions"), Categories: c("categories"), Purchases: c("purchases"),
 		Expenses: c("expenses"), Budgets: c("budgets"), Journal: c("journal_entries"),
 		Counters: c("counters"), Settings: c("settings"),
 	}
@@ -89,7 +90,8 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 			idx("site_id", "status", "gross_cents"), idx("pdf.state", "pdf.next_attempt_at"),
 			idx("status", "due_date", "_id"), idx("site_id", "status", "due_date"), idx("due_date", "_id"), idx("search_terms", "_id"))},
 		{s.Payments, []mongo.IndexModel{idx("site_id", "_id"), idx("allocations.id", "_id"), unique("bank_transaction_id")}},
-		{s.Transactions, []mongo.IndexModel{idx("site_id", "status", "_id"), idx("status", "_id")}},
+		{s.Transactions, []mongo.IndexModel{idx("site_id", "status", "_id"), idx("status", "_id"),
+			idx("site_id", "counterparty_key", "status")}},
 		{s.Purchases, scoped(idx("requested_by", "_id"), idx("budget_id"), idx("supplier_id", "_id"), idx("search_terms", "_id"))},
 		{s.Expenses, scoped(idx("requester_id", "_id"), idx("budget_id"))},
 		{s.Budgets, []mongo.IndexModel{idx("deleted_at", "_id"), idx("site_id", "_id"), idx("project_id", "_id")}},

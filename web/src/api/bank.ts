@@ -103,6 +103,11 @@ export function completeConnection(
   return request(`${BASE}/connections/${enc(id)}/callback`, { query: params });
 }
 
+/** Starts a new consent (expiring, expired or rejected connection): returns the `auth_url` to open. */
+export function reconnectConnection(id: string): Promise<Connection> {
+  return request(`${BASE}/connections/${enc(id)}/reconnect`, { method: 'POST' });
+}
+
 export function syncConnection(id: string): Promise<{ accounts: number; imported: number }> {
   return request(`${BASE}/connections/${enc(id)}/sync`, { method: 'POST' });
 }

@@ -87,7 +87,7 @@ func TestBankMatching(t *testing.T) {
 	if err := e.Payments.Ignore(ctx, none); code(err) != "transaction_not_open" {
 		t.Fatal("ignore twice")
 	}
-	list, _ := e.Payments.ListTransactions(ctx, []string{"paris"}, payment.TxReconciled, "", 10)
+	list, _ := e.Payments.ListTransactions(ctx, payment.TxFilter{Sites: []string{"paris"}, Status: payment.TxReconciled}, "", 10)
 	if len(list) != 2 {
 		t.Fatalf("reconciled %d", len(list))
 	}

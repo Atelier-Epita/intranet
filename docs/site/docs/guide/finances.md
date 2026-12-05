@@ -109,10 +109,19 @@ demande `finance.payment.confirm` (permissions sensibles du rôle Trésorier).
 - **Versements SumUp** : un seul paiement couvre plusieurs factures ; indiquez le montant net reçu et la
   commission dans **frais** (la répartition totalise montant + frais).
 - **Transactions bancaires** : les opérations importées des comptes de l'association apparaissent dans
-  *listBankTransactions* avec des **suggestions** (même montant qu'une facture, ou numéro de facture cité dans le
-  libellé ; pour les débits, un achat facturé ou une note de frais approuvée du même montant). Confirmez la
-  suggestion ou indiquez la répartition (*confirmBankTransaction*), ou ignorez l'opération (virement interne,
+  *listBankTransactions* avec des **suggestions** (même montant qu'une facture, numéro de facture cité dans le
+  libellé, échéance d'un paiement en plusieurs fois, nom du client, client déjà payé par le même émetteur ; pour
+  les débits, un achat facturé ou une note de frais approuvée du même montant). Une facture peut être réglée en
+  plusieurs paiements (plusieurs payeurs, échéances) : chacun est rapproché pour sa part. Un rapprochement suggéré
+  est **provisoire** : rien n'est écrit en comptabilité tant qu'une personne autorisée ne l'a pas confirmé
+  (*confirmBankTransaction*, avec la meilleure suggestion ou une répartition) ou ignoré (virement interne,
   frais… *ignoreBankTransaction*).
+- **Catégories** : chaque transaction reçoit une catégorie probable, comptée comme effective tant que personne ne
+  l'a revue (badge *Provisoire*). Les catégories d'association (achats, ventes, personnel, frais professionnels,
+  charges courantes, impôts et cotisations, trésorerie) sont classées par groupe pour faciliter la correction.
+  Dans l'onglet de rapprochement, le filtre **À revoir** liste ce qu'il reste à vérifier ; *Catégoriser* corrige,
+  *Valider la catégorie* confirme la proposition et *Nouvelle catégorie* en ajoute une (même permission
+  `finance.payment.confirm`). La catégorie choisie pour un émetteur est proposée aux opérations suivantes.
 
 Un paiement règle aussi les remboursements de notes de frais et les factures fournisseurs des achats. Il n'est
 pas modifiable une fois enregistré.

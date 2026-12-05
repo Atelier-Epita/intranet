@@ -18,7 +18,7 @@ reconciled from it.
 | `events`        | Go     | Events, recurrence, ICS feeds, Google Calendar push                                              |
 | `projects`      | Go     | Projects, project roles, needs, products, costs, files                                           |
 | `finance`       | Go     | Customers, suppliers, quotes, invoices, credit notes, Factur-X, purchases, expenses, budgets, FEC |
-| `bank-sync`     | Go     | Bank providers (Wise API, PSD2 aggregator for LCL), read-only sync, consent renewal, matching    |
+| `bank-sync`     | Go     | Bank providers (Wise API, PSD2 aggregator for LCL), read-only sync, consent renewal             |
 | `notifications` | Go     | In-app center, e-mail, Discord webhooks, signed generic webhooks, preferences                    |
 | `files`         | Go     | Presigned URLs, upload pipeline (webp conversion, EXIF strip, SVG sanitising)                    |
 | `search`        | Go     | OpenSearch indexing from Kafka, permission-filtered fuzzy search                                 |

@@ -4,8 +4,10 @@ import type {
   Allocation,
   Budget,
   BudgetInput,
+  CategoryInput,
   Expense,
   ExpenseInput,
+  FinanceCategory,
   JournalEntry,
   ListFilters,
   MatchStatus,
@@ -35,7 +37,7 @@ export function recordPayment(input: PaymentInput): Promise<Payment> {
 }
 
 export function listMatchTransactions(
-  filters: { site: string; status?: MatchStatus } & PageParams,
+  filters: { site: string; status?: MatchStatus; review?: 'pending' } & PageParams,
   signal?: Signal,
 ) {
   return listPage<MatchTransaction>('/bank-transactions', filters, signal);
@@ -51,6 +53,22 @@ export function confirmMatch(
 
 export function ignoreMatch(id: string): Promise<void> {
   return request(`${BASE}/bank-transactions/${enc(id)}/ignore`, { method: 'POST' });
+}
+
+export function listCategories(site: string, signal?: Signal) {
+  return request<{ items: FinanceCategory[] }>(`${BASE}/categories`, { query: { site }, signal });
+}
+
+export function createCategory(site: string, input: CategoryInput): Promise<FinanceCategory> {
+  return request(`${BASE}/categories`, { method: 'POST', query: { site }, body: input });
+}
+
+/** Records the reviewed category of a transaction (replaces the provisional one). */
+export function setMatchCategory(id: string, category: string): Promise<void> {
+  return request(`${BASE}/bank-transactions/${enc(id)}/category`, {
+    method: 'PUT',
+    body: { category },
+  });
 }
 
 // Purchases.

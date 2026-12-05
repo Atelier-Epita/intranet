@@ -20,6 +20,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/outbox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/category"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
@@ -62,21 +63,22 @@ func (c *Clock) Set(t time.Time) {
 
 // Env groups the services wired on a fresh database.
 type Env struct {
-	Store     *store.Store
-	Keys      *cryptox.Keyring
-	Customers *party.Service
-	Suppliers *party.Service
-	Settings  *settings.Service
-	Invoices  *invoice.Service
-	Quotes    *quote.Service
-	Payments  *payment.Service
-	Purchases *purchase.Service
-	Expenses  *expense.Service
-	Budgets   *budget.Service
-	Org       *Org
-	Files     *Files
-	Clock     *Clock
-	TZ        *time.Location
+	Store      *store.Store
+	Keys       *cryptox.Keyring
+	Customers  *party.Service
+	Suppliers  *party.Service
+	Settings   *settings.Service
+	Invoices   *invoice.Service
+	Quotes     *quote.Service
+	Payments   *payment.Service
+	Categories *category.Service
+	Purchases  *purchase.Service
+	Expenses   *expense.Service
+	Budgets    *budget.Service
+	Org        *Org
+	Files      *Files
+	Clock      *Clock
+	TZ         *time.Location
 }
 
 // Logger discards logs.
@@ -112,7 +114,11 @@ func New(t testing.TB) *Env {
 	e.Purchases = &purchase.Service{Store: st, Suppliers: e.Suppliers, Settings: e.Settings, Now: clock.Now}
 	e.Expenses = &expense.Service{Store: st, Settings: e.Settings, TZ: tz, Now: clock.Now}
 	e.Budgets = &budget.Service{Store: st, Now: clock.Now}
-	e.Payments = &payment.Service{Store: st, Settings: e.Settings, TZ: tz, Now: clock.Now, Settlers: map[string]payment.Settler{
+	e.Categories = &category.Service{Store: st, Now: clock.Now}
+	if err := e.Categories.Seed(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	e.Payments = &payment.Service{Store: st, Settings: e.Settings, Categories: e.Categories, TZ: tz, Now: clock.Now, Settlers: map[string]payment.Settler{
 		payment.KindInvoice: payment.Invoices{Invoices: e.Invoices}, payment.KindPurchase: e.Purchases, payment.KindExpense: e.Expenses}}
 	if _, err := e.Settings.Put(Service(), settings.Settings{VATNumber: "FR12123456789", PaymentTermsDays: 30, IBAN: "FR7630006000011234567890189"}); err != nil {
 		t.Fatal(err)

@@ -3,7 +3,12 @@ import { Button } from '@ui/base/buttons/button';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { confirmMatch, ignoreMatch, listMatchTransactions } from '../../api/financeOps';
+import {
+  confirmMatch,
+  ignoreMatch,
+  listMatchTransactions,
+  setMatchCategory,
+} from '../../api/financeOps';
 import {
   MATCH_STATUSES,
   type MatchStatus,
@@ -16,6 +21,7 @@ import { FilterBar } from '../../components/FilterBar';
 import { SelectField } from '../../components/form/fields';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDate } from '../../lib/dates';
+import { CategoryFormModal, CategoryPickerModal, useCategories } from './CategoryModals';
 import { financeKeys } from './queries';
 import { ALL, FinanceStatus, Money, SensitiveNotice } from './ui';
 import { useActionDialog } from './useActionDialog';
@@ -45,10 +51,18 @@ export function MatchList({ site }: { site: string }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const dialog = useActionDialog();
-  const [status, setStatus] = useState<MatchStatus | ''>('suggested');
+  const [status, setStatus] = useState<MatchStatus | 'review' | ''>('suggested');
+  const [picking, setPicking] = useState<MatchTransaction | null>(null);
+  const [creating, setCreating] = useState(false);
+  const categories = useCategories(site);
+  const known = categories.data?.items ?? [];
   const { query, pagination } = usePagedList(
     financeKeys.list('matches'),
-    { site, status: status || undefined },
+    {
+      site,
+      status: status && status !== 'review' ? status : undefined,
+      review: status === 'review' ? ('pending' as const) : undefined,
+    },
     listMatchTransactions,
   );
   const done = () => client.invalidateQueries({ queryKey: ['finance'] });
@@ -104,7 +118,34 @@ export function MatchList({ site }: { site: string }) {
       id: 'status',
       header: t('finance.fields.status'),
       hideBelow: 'sm',
-      cell: (tx) => <FinanceStatus kind="match" status={tx.status} />,
+      cell: (tx) => (
+        <span className="flex flex-col items-start gap-1 whitespace-normal">
+          <FinanceStatus kind="match" status={tx.status} />
+          {tx.status === 'suggested' && (
+            <span className="text-tertiary text-xs">{t('finance.payments.provisionalMatch')}</span>
+          )}
+        </span>
+      ),
+    },
+    {
+      id: 'category',
+      header: t('finance.payments.categories.column'),
+      hideBelow: 'lg',
+      cell: (tx) => {
+        const c = known.find((k) => k.id === tx.category);
+        if (!c) return t('finance.payments.categories.none');
+        return (
+          <span className="flex flex-col items-start gap-1 whitespace-normal">
+            <span className="text-primary">{c.name}</span>
+            <span className="text-tertiary text-xs">{c.group}</span>
+            {!tx.category_reviewed && (
+              <StatusBadge tone="warning">
+                {t('finance.payments.categories.provisional')}
+              </StatusBadge>
+            )}
+          </span>
+        );
+      },
     },
     {
       id: 'suggestions',
@@ -136,8 +177,21 @@ export function MatchList({ site }: { site: string }) {
     },
   ];
 
-  const actions = (tx: MatchTransaction): RowAction[] =>
-    open(tx)
+  function validateCategory(tx: MatchTransaction) {
+    dialog.ask({
+      title: t('finance.payments.categories.validateTitle'),
+      description: t('finance.payments.categories.validateHelp'),
+      confirmLabel: t('finance.payments.categories.validate'),
+      success: t('finance.payments.categories.validated'),
+      run: async () => {
+        await setMatchCategory(tx.id, tx.category ?? '');
+        await done();
+      },
+    });
+  }
+
+  const actions = (tx: MatchTransaction): RowAction[] => [
+    ...(open(tx)
       ? [
           {
             id: 'confirm',
@@ -159,7 +213,22 @@ export function MatchList({ site }: { site: string }) {
               }),
           },
         ]
-      : [];
+      : []),
+    ...(tx.category && !tx.category_reviewed
+      ? [
+          {
+            id: 'validate-category',
+            label: t('finance.payments.categories.validate'),
+            onAction: () => validateCategory(tx),
+          },
+        ]
+      : []),
+    {
+      id: 'categorize',
+      label: t('finance.payments.categories.categorize'),
+      onAction: () => setPicking(tx),
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-4">
@@ -168,12 +237,16 @@ export function MatchList({ site }: { site: string }) {
         <SelectField
           label={t('finance.fields.status')}
           value={status || ALL}
-          onChange={(s) => setStatus(s === ALL ? '' : (s as MatchStatus))}
+          onChange={(s) => setStatus(s === ALL ? '' : (s as MatchStatus | 'review'))}
           options={[
             { id: ALL, label: t('finance.all') },
+            { id: 'review', label: t('finance.payments.toReview') },
             ...MATCH_STATUSES.map((s) => ({ id: s, label: t(`finance.statuses.match.${s}`) })),
           ]}
         />
+        <Button color="secondary" size="md" onPress={() => setCreating(true)}>
+          {t('finance.payments.categories.new')}
+        </Button>
       </FilterBar>
       <DataTable
         label={t('finance.payments.tabs.match')}
@@ -187,6 +260,16 @@ export function MatchList({ site }: { site: string }) {
         rowActions={actions}
         pagination={pagination}
       />
+      {picking && (
+        <CategoryPickerModal tx={picking} categories={known} onClose={() => setPicking(null)} />
+      )}
+      {creating && (
+        <CategoryFormModal
+          site={site}
+          groups={[...new Set(known.map((c) => c.group))]}
+          onClose={() => setCreating(false)}
+        />
+      )}
       {dialog.element}
     </div>
   );

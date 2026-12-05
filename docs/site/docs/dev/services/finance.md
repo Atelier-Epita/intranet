@@ -141,12 +141,31 @@ ISO-8859-15, amounts with a decimal comma, `EcritureNum = <SITE>-<FY>-<NNNNNN>`,
 ## Bank matching
 
 Consumer group `finance-bank` on `bank.transaction.v1` (`bank.transaction.imported`): each transaction is stored
-once (`_id` = bank-sync transaction ID) with suggestions — incoming: issued invoices of the site whose amount due
-equals the amount (score 50) and/or whose number appears in the remittance text (spaces ignored, score +50);
-outgoing: invoiced purchases and approved expense claims of the same amount. A treasurer confirms
+once (`_id` = bank-sync transaction ID) with suggestions — incoming: the 200 latest open invoices of the site (plus
+those whose number the remittance quotes) scored from every signal: quoted number (+50, spaces ignored), amount equal
+to the amount due (+50), an instalment (the amount is 1/n of the invoice total or of what is left, n = 2..12, +25), a
+customer already paid by a transaction of the same counterparty (+30) and the buyer name found in the text (+30,
+not for sealed individual buyers); a booking before the issue date costs 20. Suggestions score at least 40, are
+capped to the amount due and kept best first, so several payers or instalments of one invoice each match their
+part. Outgoing: invoiced purchases and approved expense claims of the same amount. A transaction with suggestions is
+`suggested`: that match is provisional (nothing is written) until a treasurer confirms it
 (`POST /v1/finance/bank-transactions/{id}/confirm`, best suggestion by default or explicit allocations; the
 difference between allocations and an incoming amount is recorded as fees) or ignores it. The payment, the
-settlements, the bank entry and the reconciliation are written in one transaction.
+settlements, the bank entry and the reconciliation are written in one transaction. Payments are immutable, so a
+guess never posts accounting entries.
+
+## Transaction categories
+
+The `categories` collection holds about 80 system categories of a French association, seeded at startup
+(idempotent, renamed ones are kept) in seven groups: purchases and external charges, sales and income, staff,
+professional expenses, running costs, taxes and contributions, treasury movements. Treasurers add custom ones
+(`POST /v1/finance/categories`, unique per group and name, audited). Each imported transaction gets ranked category
+suggestions: the category a treasurer already chose for the same counterparty (score 90), the one implied by the best
+matching document (an expense claim category, or invoice goods/services, 70), then French keyword rules matched on
+whole words after accent folding (45 + 15 per hit, at most 85); only scores of 40 or more count. The best one is the
+**effective** `category` (not reviewed) until `PUT /v1/finance/bank-transactions/{id}/category` records a reviewed one
+(`category_reviewed`, reviewer kept, audited). `GET /v1/finance/bank-transactions?review=pending` is the "to review"
+queue: not matched yet, or with an unreviewed category.
 
 ## Authorization
 
@@ -161,7 +180,7 @@ site and project parents (project roles act on their project documents) or the c
 | Create, edit, delete drafts, convert | `finance.quote.create/update/delete`, `finance.invoice.create/update/delete` (+ `finance.invoice.create` to convert) |
 | Issue, archive | `finance.invoice.issue` (sensitive) |
 | Payments | read `finance.payment.read` on the payment (project scoped: a payment whose settled documents all belong to one project carries its `project_id`; lists use the Lookup scope); record `finance.payment.record` (sensitive) on `atl:finance:<site>:payment/*` |
-| Bank transactions | list, read, confirm, ignore `finance.payment.confirm` (sensitive) on `atl:finance:<site>:payment/*` |
+| Bank transactions and categories | list, read, confirm, ignore, categorize, list and create categories `finance.payment.confirm` (sensitive) on `atl:finance:<site>:payment/*` |
 | Purchases | request `finance.purchase.request`; read requester or `finance.purchase.read`; approve, refuse, supplier invoice `finance.purchase.approve` (sensitive); edit, order, receive, cancel requester or approver |
 | Expense claims | create and submit `finance.expense.submit` (requester only edits); read requester or `finance.expense.approve`; approve / refuse `finance.expense.approve` (sensitive), never the requester |
 | Budgets | `finance.budget.manage` (sensitive); project budgets readable with `finance.purchase.read` on the project |
@@ -201,8 +220,10 @@ OpenAPI: [API reference](/dev/api/finance) (`services/finance/openapi.yaml`). Li
 | GET | `/v1/finance/invoices/{id}/pdf`, `/facturx.xml` | |
 | GET, POST | `/v1/finance/payments` | `site` required, `document` |
 | GET | `/v1/finance/payments/{id}` | |
-| GET | `/v1/finance/bank-transactions`, `/{id}` | `site` required, `status` |
+| GET | `/v1/finance/bank-transactions`, `/{id}` | `site` required, `status`, `review=pending` |
 | POST | `/v1/finance/bank-transactions/{id}/confirm`, `/ignore` | |
+| PUT | `/v1/finance/bank-transactions/{id}/category` | `{category}` |
+| GET, POST | `/v1/finance/categories` | `site` required |
 | GET, POST | `/v1/finance/purchases` | `site`, `project`, `status` (comma list), `budget`, `mine`, `q` |
 | GET, PATCH | `/v1/finance/purchases/{id}` | |
 | POST | `/v1/finance/purchases/{id}/approve`, `/refuse`, `/order`, `/receive`, `/cancel`, `/invoice` | |
@@ -247,7 +268,8 @@ and only lines with an inventory item; `quantity` in item units, `unit_cost_cent
 |---|---|
 | `customers`, `suppliers` | parties (`search_terms`, `user_id`) |
 | `quotes`, `invoices`, `purchases`, `expenses`, `budgets` | versioned documents (`site_id`, `project_id`, `status` with `_id`; unique `invoices.number`; `search_terms`; invoices `status`+`due_date`, `site_id`+`status`+`due_date`, `due_date`) |
-| `payments`, `bank_transactions` | payments (unique `bank_transaction_id`), imported transactions |
+| `payments`, `bank_transactions` | payments (unique `bank_transaction_id`), imported transactions (`site_id`+`counterparty_key`+`status` serves the history lookups) |
+| `categories` | system and custom transaction categories (`group`, `name`, `direction`, `system`) |
 | `journal_entries` | journal (`site_id`, `fiscal_year`, `number`) |
 | `counters` | gap-free sequences (invoices, credit notes, quotes, journal) |
 | `settings` | finance settings |

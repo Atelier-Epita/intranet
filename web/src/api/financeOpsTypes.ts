@@ -49,6 +49,30 @@ export interface MatchSuggestion {
   reason?: string;
 }
 
+export const CATEGORY_DIRECTIONS = ['debit', 'credit', 'both'] as const;
+export type CategoryDirection = (typeof CATEGORY_DIRECTIONS)[number];
+
+/** Transaction category: system ones are seeded, the others are created by treasurers. */
+export interface FinanceCategory {
+  id: string;
+  group: string;
+  name: string;
+  direction: CategoryDirection;
+  system: boolean;
+}
+
+export interface CategoryInput {
+  group: string;
+  name: string;
+  direction: CategoryDirection;
+}
+
+export interface CategorySuggestion {
+  id: string;
+  score: number;
+  reason?: string;
+}
+
 export interface MatchTransaction {
   id: string;
   account_id: string;
@@ -60,6 +84,10 @@ export interface MatchTransaction {
   remittance?: string;
   status: MatchStatus;
   suggestions?: MatchSuggestion[];
+  /** Effective category: the most probable one until `category_reviewed`. */
+  category?: string;
+  category_suggestions?: CategorySuggestion[];
+  category_reviewed?: boolean;
   payment_id?: string;
 }
 

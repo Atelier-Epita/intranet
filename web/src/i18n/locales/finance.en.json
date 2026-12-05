@@ -293,8 +293,13 @@
     },
     "reasons": {
       "amount": "amount",
-      "number": "reference number"
+      "number": "reference number",
+      "installment": "instalment",
+      "customer": "known customer",
+      "name": "name"
     },
+    "toReview": "To review",
+    "provisionalMatch": "Provisional match: it still has to be confirmed.",
     "confirm": "Confirm",
     "ignore": "Ignore",
     "searchDocument": "Search a document",
@@ -305,7 +310,35 @@
     "confirmBest": "The payment will be recorded against the best suggestion.",
     "confirmBestAction": "Confirm the best suggestion",
     "ignoreTitle": "Ignore this transaction?",
-    "ignored": "Transaction ignored."
+    "ignored": "Transaction ignored.",
+    "categories": {
+      "column": "Category",
+      "none": "Uncategorised",
+      "provisional": "Provisional",
+      "categorize": "Categorise",
+      "validate": "Validate the category",
+      "validateTitle": "Validate the category?",
+      "validateHelp": "The suggested category is already applied; validating it makes it final and feeds the next suggestions.",
+      "validated": "Category validated.",
+      "new": "New category",
+      "newTitle": "New transaction category",
+      "create": "Create",
+      "created": "Category created.",
+      "pickTitle": "Transaction category",
+      "field": "Category",
+      "save": "Save",
+      "saved": "Category saved.",
+      "suggestedScore": "Suggested ({{score}})",
+      "name": "Name",
+      "group": "Group",
+      "groupHint": "Existing groups: {{groups}}",
+      "direction": "Direction",
+      "directions": {
+        "debit": "Expenses",
+        "credit": "Income",
+        "both": "Expenses and income"
+      }
+    }
   },
   "budgets": {
     "new": "New budget",
@@ -503,6 +536,9 @@
     "synced_one": "{{accounts}} account(s) up to date, {{count}} new transaction.",
     "synced_other": "{{accounts}} account(s) up to date, {{count}} new transactions.",
     "resumeConsent": "Resume consent",
+    "reconnect": "Renew consent",
+    "reconnectTitle": "Renew “{{name}}”",
+    "reconnectHelp": "You will be redirected to the bank to renew access. Accounts and transactions are kept.",
     "disconnect": "Disconnect",
     "disconnectConfirm": "Disconnect “{{name}}”? Credentials are destroyed; accounts and transactions are kept.",
     "consentOk": "The bank is connected.",

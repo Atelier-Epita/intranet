@@ -26,6 +26,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/telemetry"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/api"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/category"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/config"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
@@ -89,6 +90,10 @@ func run() error {
 	if err := st.EnsureIndexes(ctx); err != nil {
 		return err
 	}
+	categories := &category.Service{Store: st}
+	if err := categories.Seed(ctx); err != nil {
+		return err
+	}
 	kek, err := loadKEK(ctx, cfg.KEK)
 	if err != nil {
 		return err
@@ -118,7 +123,7 @@ func run() error {
 	quotes := &quote.Service{Store: st, Invoices: invoices, TZ: cfg.Timezone}
 	purchases := &purchase.Service{Store: st, Suppliers: suppliers, Settings: sets}
 	expenses := &expense.Service{Store: st, Settings: sets, TZ: cfg.Timezone}
-	payments := &payment.Service{Store: st, Settings: sets, TZ: cfg.Timezone, Settlers: map[string]payment.Settler{
+	payments := &payment.Service{Store: st, Settings: sets, Categories: categories, TZ: cfg.Timezone, Settlers: map[string]payment.Settler{
 		payment.KindInvoice: payment.Invoices{Invoices: invoices}, payment.KindPurchase: purchases, payment.KindExpense: expenses}}
 	budgets := &budget.Service{Store: st, StartMonth: func(ctx context.Context) int {
 		s, err := sets.Get(ctx)
@@ -144,7 +149,7 @@ func run() error {
 	srv.AddCheck("kafka", producer.Ping)
 	srv.Engine.Use(principal.Middleware(verifier))
 	(&api.Handler{Store: st, Settings: sets, Customers: customers, Suppliers: suppliers, Quotes: quotes, Invoices: invoices,
-		Payments: payments, Purchases: purchases, Expenses: expenses, Budgets: budgets, Authz: authzclient.New(cfg.AuthzURL)}).Register(srv.Engine)
+		Payments: payments, Categories: categories, Purchases: purchases, Expenses: expenses, Budgets: budgets, Authz: authzclient.New(cfg.AuthzURL)}).Register(srv.Engine)
 
 	g, ctx := errgroup.WithContext(ctx)
 	svc := principal.WithContext(ctx, principal.Principal{ID: clients.ServiceID, Kind: principal.KindService})
