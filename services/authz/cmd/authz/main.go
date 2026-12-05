@@ -144,7 +144,7 @@ func run(ctx context.Context) error {
 	g.Go(func() error { return syncer.Run(ctx, cfg.ReconcileEvery) })
 	if k := cfg.Keycloak; k.Enabled() {
 		ks := &keycloak.Sync{
-			Source: keycloak.New(keycloak.Config{URL: k.URL, Realm: k.Realm, ClientID: k.ClientID, ClientSecret: k.ClientSecret}),
+			Source: keycloak.New(keycloak.Config{URL: k.URL, Realm: k.Realm, ClientID: k.ClientID, ClientSecret: k.ClientSecret, RoleClient: k.RoleClient}),
 			Store:  st, Assigner: roleSvc, Log: log, Logins: k.Logins,
 		}
 		g.Go(func() error { return ks.Run(ctx, k.SyncEvery) })

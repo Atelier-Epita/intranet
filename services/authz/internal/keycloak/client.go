@@ -15,12 +15,15 @@ import (
 
 const pageSize = 100
 
-// Config holds the service account settings (needs view-users and view-events).
+// Config holds the service account settings (needs view-users and view-events, plus
+// view-clients when RoleClient is set).
 type Config struct {
 	URL          string
 	Realm        string
 	ClientID     string
 	ClientSecret string
+	// RoleClient is the clientId owning the mapped roles; empty means realm roles.
+	RoleClient string
 }
 
 // Client calls the Keycloak admin API with a client-credentials token.
@@ -31,6 +34,8 @@ type Client struct {
 	mu     sync.Mutex
 	token  string
 	expiry time.Time
+
+	roleClientUUID string
 }
 
 // New returns a client.
@@ -93,15 +98,46 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, dst any) er
 	return nil
 }
 
-// RoleMembers returns the IDs of the users holding a realm role.
+// rolesPath returns the admin path of the roles collection: the realm roles, or the roles of
+// RoleClient (whose internal UUID is looked up once).
+func (c *Client) rolesPath(ctx context.Context) (string, error) {
+	if c.cfg.RoleClient == "" {
+		return "/roles/", nil
+	}
+	c.mu.Lock()
+	id := c.roleClientUUID
+	c.mu.Unlock()
+	if id == "" {
+		var cs []struct {
+			ID string `json:"id"`
+		}
+		if err := c.get(ctx, "/clients", url.Values{"clientId": {c.cfg.RoleClient}, "search": {"false"}}, &cs); err != nil {
+			return "", err
+		}
+		if len(cs) != 1 {
+			return "", fmt.Errorf("keycloak: client %q not found", c.cfg.RoleClient)
+		}
+		id = cs[0].ID
+		c.mu.Lock()
+		c.roleClientUUID = id
+		c.mu.Unlock()
+	}
+	return "/clients/" + url.PathEscape(id) + "/roles/", nil
+}
+
+// RoleMembers returns the IDs of the users holding a role (a realm role, or a role of RoleClient).
 func (c *Client) RoleMembers(ctx context.Context, role string) ([]string, error) {
+	base, err := c.rolesPath(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var out []string
 	for first := 0; ; first += pageSize {
 		var users []struct {
 			ID string `json:"id"`
 		}
 		q := url.Values{"first": {strconv.Itoa(first)}, "max": {strconv.Itoa(pageSize)}, "briefRepresentation": {"true"}}
-		if err := c.get(ctx, "/roles/"+url.PathEscape(role)+"/users", q, &users); err != nil {
+		if err := c.get(ctx, base+url.PathEscape(role)+"/users", q, &users); err != nil {
 			return nil, err
 		}
 		for _, u := range users {

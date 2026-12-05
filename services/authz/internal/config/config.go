@@ -35,6 +35,7 @@ type Keycloak struct {
 	Realm        string
 	ClientID     string
 	ClientSecret string
+	RoleClient   string
 	SyncEvery    time.Duration
 	Logins       bool
 }
@@ -63,6 +64,7 @@ func Load() (Config, error) {
 			Realm:        l.String("KEYCLOAK_REALM", "atelier"),
 			ClientID:     l.String("KEYCLOAK_CLIENT_ID", ""),
 			ClientSecret: l.String("KEYCLOAK_CLIENT_SECRET", ""),
+			RoleClient:   l.String("KEYCLOAK_ROLE_CLIENT", ""),
 			SyncEvery:    l.Duration("KEYCLOAK_SYNC_INTERVAL", 5*time.Minute),
 			Logins:       l.Bool("KEYCLOAK_LOGIN_EVENTS", true),
 		},

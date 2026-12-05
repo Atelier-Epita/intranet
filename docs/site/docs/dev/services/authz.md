@@ -161,6 +161,7 @@ catalogue types `settings_organization`, `settings_site` and `projects_project` 
 | `KEYCLOAK_URL` | empty | Enables the Keycloak sync |
 | `KEYCLOAK_REALM` | `atelier` | Realm |
 | `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | empty | Service account; required with `KEYCLOAK_URL` |
+| `KEYCLOAK_ROLE_CLIENT` | empty | `clientId` owning the mapped roles (e.g. `intranet`); empty means realm roles. The service account then also needs `view-clients` |
 | `KEYCLOAK_SYNC_INTERVAL` | `5m` | Role sync and login import period |
 | `KEYCLOAK_LOGIN_EVENTS` | `true` | Import Keycloak login events |
 

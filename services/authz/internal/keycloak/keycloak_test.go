@@ -77,6 +77,36 @@ func TestClient(t *testing.T) {
 	}
 }
 
+func TestClientRoleMembers(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /realms/atelier/protocol/openid-connect/token", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 300})
+	})
+	mux.HandleFunc("GET /admin/realms/atelier/clients", func(w http.ResponseWriter, r *http.Request) {
+		var out []map[string]string
+		if r.URL.Query().Get("clientId") == "intranet" {
+			out = append(out, map[string]string{"id": "uuid-1"})
+		}
+		_ = json.NewEncoder(w).Encode(out)
+	})
+	mux.HandleFunc("GET /admin/realms/atelier/clients/uuid-1/roles/intranet-admin/users", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode([]map[string]string{{"id": "u1"}})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	ctx := context.Background()
+
+	c := New(Config{URL: srv.URL, Realm: "atelier", ClientID: "c", ClientSecret: "s", RoleClient: "intranet"})
+	ids, err := c.RoleMembers(ctx, "intranet-admin")
+	if err != nil || len(ids) != 1 || ids[0] != "u1" {
+		t.Fatalf("members: %v %v", ids, err)
+	}
+	missing := New(Config{URL: srv.URL, Realm: "atelier", ClientID: "c", ClientSecret: "s", RoleClient: "nope"})
+	if _, err := missing.RoleMembers(ctx, "intranet-admin"); err == nil {
+		t.Fatal("unknown client must fail")
+	}
+}
+
 type fakeStore struct {
 	roles   []model.Role
 	assigns []model.Assignment
