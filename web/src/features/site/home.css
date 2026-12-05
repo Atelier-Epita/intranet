@@ -1,24 +1,49 @@
-/* Main page on one screen (HomePage). Short or narrow viewports keep normal scrolling. */
-@media (min-width: 1024px) and (min-height: 640px) {
-  .public-shell:has(.home) {
-    height: 100dvh;
-  }
+/*
+ * Wide screens: the main page fills the viewport at any height. The stage height is definite
+ * (.pole-orbit resolves `height: 100%` against it) and follows the viewport within bounds; the
+ * page scrolls normally when the content is taller than the screen.
+ */
+@media (min-width: 1024px) {
   .public-shell:has(.home) > main {
     display: flex;
-    min-height: 0;
     flex-direction: column;
-    overflow-y: auto;
   }
   .home {
-    flex: 1;
-    min-height: 0;
-  }
-  .home-intro {
-    flex: 1 1 0;
+    flex: 1 0 auto;
+    justify-content: center;
   }
   .home-stage {
-    height: 100%;
-    min-height: 18.25rem;
+    height: clamp(18.25rem, calc(100dvh - 12rem), 42rem);
+  }
+}
+
+/* Very large screens: scale the whole public page instead of leaving it tiny in the middle. */
+@media (min-width: 2200px) and (min-height: 1200px) {
+  :root:has(.public-shell) {
+    font-size: 125%;
+  }
+}
+@media (min-width: 3200px) and (min-height: 1800px) {
+  :root:has(.public-shell) {
+    font-size: 175%;
+  }
+}
+
+/*
+ * Below lg the gear is its own screen (see HomePage) and this tab is just the text column, which
+ * is often far shorter than the viewport (e.g. a desktop window resized narrower than 1024px,
+ * not just a phone) - center it instead of pinning it to the top and leaving the rest of the
+ * screen blank above the tab bar. `safe` falls back to the normal top-aligned flow when the
+ * content doesn't fit, so short/narrow phones still scroll normally.
+ */
+@media (max-width: 1023px) {
+  .public-shell:has(.home) > main {
+    display: flex;
+    flex-direction: column;
+  }
+  .public-shell:has(.home) .home {
+    flex: 1;
+    justify-content: safe center;
   }
 }
 
@@ -122,13 +147,13 @@
 }
 .orbit-label {
   position: absolute;
-  inset: 12%;
+  inset: 12% 4%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   color: var(--color-ink);
-  font-size: clamp(0.5625rem, 2.7cqw, 0.8rem);
+  font-size: clamp(0.5rem, 2.7cqw, 0.8rem);
   font-weight: 700;
   line-height: 1.1;
 }

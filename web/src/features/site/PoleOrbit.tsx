@@ -4,17 +4,7 @@ import { Logo } from '../../components/Logo';
 import { PlanetGear, RingGear, SunGear } from './Gear';
 import { PoleIllustration } from './PoleIllustration';
 import { PoleSheet } from './PoleSheet';
-import { POLES, type Pole } from './poles';
-
-/** Node centres on the orbit, in percent of the ring, clockwise from the top. */
-const SEATS = [
-  [50, 18.5],
-  [77.28, 34.25],
-  [77.28, 65.75],
-  [50, 81.5],
-  [22.72, 65.75],
-  [22.72, 34.25],
-] as const;
+import { POLES, type Pole, SEATS } from './poles';
 
 /** Shown on wide screens until a pole is picked, so the page is alive on arrival. */
 const FEATURED: Pole = 'printing_3d';

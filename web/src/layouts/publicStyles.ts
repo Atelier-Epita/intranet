@@ -7,7 +7,7 @@ export const EYEBROW = 'font-bold text-ink text-sm leading-normal';
 
 /** Page title of the public pages. */
 export const PUBLIC_H1 =
-  'max-w-[14ch] text-balance font-bold text-[3rem] text-ink leading-none tracking-[-0.055em] lg:text-[clamp(3rem,5vw,4.5rem)]';
+  'max-w-[14ch] text-balance font-bold text-[clamp(2rem,12vw,3rem)] text-ink leading-none [overflow-wrap:anywhere] tracking-[-0.055em] lg:text-[clamp(3rem,5vw,4.5rem)]';
 
 /** Section title of the public pages. */
 export const PUBLIC_H2 =
