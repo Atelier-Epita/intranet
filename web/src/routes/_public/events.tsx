@@ -22,6 +22,8 @@ export const Route = createFileRoute('/_public/events')({
   loader: async ({ deps, abortController }) => {
     const today = isoDay(new Date());
     const from = deps.from ?? today;
+    // Only the current period can announce what is on now.
+    const now = from === today ? new Date().toISOString() : undefined;
     const days = dayRange(from, EVENTS_PERIOD_DAYS);
     try {
       const page = await listPublicEvents(
@@ -32,9 +34,17 @@ export const Route = createFileRoute('/_public/events')({
         },
         loaderSignal(abortController),
       );
-      return { today, from, days, events: page.items, nextCursor: page.next_cursor, error: false };
+      return {
+        today,
+        now,
+        from,
+        days,
+        events: page.items,
+        nextCursor: page.next_cursor,
+        error: false,
+      };
     } catch {
-      return { today, from, days, events: [], nextCursor: undefined, error: true };
+      return { today, now, from, days, events: [], nextCursor: undefined, error: true };
     }
   },
   component: Events,

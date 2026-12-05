@@ -1,27 +1,26 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { listPublicEvents } from '../../api/public';
-import { addDays, dayRange, isoDay, startOfDayIso } from '../../lib/dates';
+import { addDays, isoDay, startOfDayIso } from '../../lib/dates';
 import { pageHead } from '../../lib/head';
 import { loaderSignal } from '../../lib/loaderSignal';
 import { HomePage } from '../../pages/HomePage';
 
-/** Number of days shown on the main page planning (today included). */
-const PLANNING_DAYS = 7;
+/** How far ahead the main page looks for the next event, in days (today included). */
+const PLANNING_DAYS = 5;
 
 export const Route = createFileRoute('/_public/')({
   head: pageHead('home', true),
   staleTime: 60_000,
   loader: async ({ abortController }) => {
     const today = isoDay(new Date());
-    const days = dayRange(today, PLANNING_DAYS);
     try {
       const page = await listPublicEvents(
         { from: startOfDayIso(today), to: startOfDayIso(addDays(today, PLANNING_DAYS)), limit: 50 },
         loaderSignal(abortController),
       );
-      return { today, days, events: page.items, nextCursor: page.next_cursor, error: false };
+      return { now: new Date().toISOString(), events: page.items };
     } catch {
-      return { today, days, events: [], error: true };
+      return { now: new Date().toISOString(), events: [] };
     }
   },
   component: Home,

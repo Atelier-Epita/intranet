@@ -17,12 +17,14 @@ export function mockRouterModule() {
       to,
       children,
       onClick,
+      'aria-current': current,
     }: {
       to: string;
       children: ReactNode;
       onClick?: () => void;
+      'aria-current'?: 'page';
     }) => (
-      <a href={to} onClick={onClick}>
+      <a href={to} onClick={onClick} aria-current={current}>
         {children}
       </a>
     ),

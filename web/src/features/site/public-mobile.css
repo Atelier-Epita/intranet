@@ -1,0 +1,86 @@
+/* Phones and tablets: one-row header, 44px targets, still pole tiles, a sheet that fits. */
+@media (max-width: 639px) {
+  .public-shell header > div {
+    column-gap: 0.375rem;
+    padding-block: 0.5rem;
+  }
+  .public-shell header > div > a svg {
+    width: 4.5rem;
+  }
+  /* The flag stands for the language; the names stay in the list and for screen readers. */
+  .public-shell header select {
+    width: 3.75rem;
+    padding-right: 0;
+    color: transparent;
+  }
+  .public-shell header option {
+    color: var(--color-ink);
+  }
+}
+@media (max-width: 1023px) {
+  .public-shell header :is(select, button) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    justify-content: center;
+  }
+  .public-shell footer :is(a, button) {
+    min-height: 2.75rem;
+  }
+  .public-shell header > div > a {
+    min-height: 2.75rem;
+    align-items: center;
+  }
+  .home :is(button, a) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  /* Below the desktop layout the poles are a still grid of tiles: no moving targets. */
+  .orbit-ring {
+    width: 100%;
+    aspect-ratio: auto;
+    overflow: visible;
+    border-radius: 0;
+    container-type: normal;
+  }
+  .orbit-ring .gear,
+  .orbit-hub {
+    display: none;
+  }
+  .orbit-ring .orbit-seats {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    animation: none;
+  }
+  .orbit-ring .orbit-node {
+    position: static;
+    width: auto;
+    aspect-ratio: auto;
+    min-height: 6.5rem;
+    transform: none;
+    border: 1px solid var(--color-ink);
+    border-radius: 0.5rem;
+    background: var(--color-paper);
+  }
+  .orbit-ring .orbit-node[aria-pressed="true"] {
+    background: var(--color-brand-500);
+  }
+  .orbit-ring .orbit-bubble {
+    animation: none;
+  }
+  .orbit-ring .orbit-label {
+    position: static;
+    height: 100%;
+    gap: 0.25rem;
+    padding: 0.5rem;
+    font-size: 0.9375rem;
+  }
+  .orbit-ring .orbit-label .pole-icon {
+    width: 3.5rem;
+  }
+  .sheet-art {
+    flex-basis: 10rem;
+    height: 10rem;
+  }
+}

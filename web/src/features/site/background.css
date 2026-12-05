@@ -1,0 +1,49 @@
+/* Faint turning gear pairs behind the public pages (BackgroundGears). */
+.bg-gears {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .public-shell {
+    isolation: isolate;
+  }
+  .bg-gears {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    display: block;
+    overflow: hidden;
+    pointer-events: none;
+    fill: none;
+    stroke: var(--color-ink);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    opacity: 0.12;
+  }
+  .bg-gears svg {
+    position: absolute;
+    overflow: visible;
+  }
+  .bg-gears [data-corner="top"] {
+    top: 4rem;
+    right: 1rem;
+  }
+  .bg-gears [data-corner="bottom"] {
+    bottom: 1rem;
+    left: 2rem;
+  }
+}
+
+@keyframes bg-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bg-wheel {
+    animation: bg-turn calc(var(--teeth) * 2s) linear infinite;
+  }
+  /* The pinion is the second of each pair and turns the other way. */
+  .bg-gears svg > g:last-child .bg-wheel {
+    animation-direction: reverse;
+  }
+}

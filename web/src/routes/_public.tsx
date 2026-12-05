@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 import { getPublicSettings } from '../api/public';
+import { BackgroundGears } from '../features/site/BackgroundGears';
 import { PublicFooter } from '../layouts/PublicFooter';
 import { PublicHeader } from '../layouts/PublicHeader';
 import { loaderSignal } from '../lib/loaderSignal';
@@ -26,7 +27,8 @@ export const Route = createFileRoute('/_public')({
 function PublicLayout() {
   const { settings } = Route.useLoaderData();
   return (
-    <div className="paper flex min-h-dvh flex-col text-ink" data-grid>
+    <div className="public-shell paper flex min-h-dvh flex-col text-ink" data-grid>
+      <BackgroundGears />
       <PublicHeader />
       <main id="main" tabIndex={-1} className="flex-1 outline-hidden">
         <Outlet />

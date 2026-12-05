@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { PublicEvent } from '../../../api/types';
 import { AppModal } from '../../../components/overlay/AppModal';
@@ -28,6 +29,12 @@ export default function PublicEventDialog({
         {event.external_guests_allowed && (
           <p className="font-medium text-sm text-teal-ink">{t('events.externalGuests')}</p>
         )}
+        <Link
+          to="/recruitment"
+          className="inline-flex min-h-11 items-center font-bold underline underline-offset-4"
+        >
+          {t('site.joinFromEvent')}
+        </Link>
       </div>
     </AppModal>
   );

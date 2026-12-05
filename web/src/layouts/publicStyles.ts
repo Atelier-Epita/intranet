@@ -2,9 +2,8 @@
 export const PUBLIC_WRAP =
   'mx-auto w-[min(100%-2.5rem,80rem)] sm:w-[min(100%-3rem,80rem)] lg:w-[min(100%-6rem,80rem)]';
 
-/** Small uppercase label above a title; add `paper-mark` for the yellow drafting mark. */
-export const EYEBROW =
-  'font-bold text-[0.75rem] text-ink uppercase leading-normal tracking-[0.08em]';
+/** Small label above a title; add `paper-mark` for the yellow drafting mark. */
+export const EYEBROW = 'font-bold text-ink text-sm leading-normal';
 
 /** Page title of the public pages. */
 export const PUBLIC_H1 =

@@ -1,42 +1,30 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { PublicSettings } from '../api/types';
-import { Logo } from '../components/Logo';
+import { RouteModal } from '../components/overlay/RouteModal';
+import { useRouteOverlay } from '../components/overlay/useRouteOverlay';
+import { ContactPanel } from '../features/site/ContactPanel';
 import { PUBLIC_WRAP } from './publicStyles';
 
 const footerLink =
-  'text-ink underline underline-offset-4 outline-focus-ring hover:decoration-2 focus-visible:outline-2';
+  'inline-flex min-h-8 cursor-pointer items-center text-ink underline underline-offset-4 outline-focus-ring hover:decoration-2 focus-visible:outline-2';
 
-/** Lower bar with legal information built from the public settings. */
+/** Lower bar: contact (URL-driven modal), legal pages and rights. */
 export function PublicFooter({ settings }: { settings: PublicSettings | null }) {
   const { t } = useTranslation();
+  const contact = useRouteOverlay('contact');
   const name = settings?.association_name ?? t('common.appName');
   return (
-    <footer className="mt-16" data-ui>
+    <footer data-ui>
       <div
-        className={`${PUBLIC_WRAP} flex flex-wrap justify-between gap-x-10 gap-y-6 border-paper-line border-t py-8 text-ink-muted text-xs`}
+        className={`${PUBLIC_WRAP} flex flex-wrap items-center justify-between gap-x-8 gap-y-1 border-paper-line border-t py-2 text-ink-muted text-xs`}
       >
-        <div className="space-y-1">
-          <Logo className="mb-4 block h-auto w-20 text-ink" />
-          <p className="text-sm">{t('site.tagline')}</p>
-          <p className="font-bold text-ink">{settings?.legal_name ?? name}</p>
-          {settings ? (
-            <>
-              <p>{settings.address}</p>
-              <p>
-                {t('legal.rna')} {settings.rna} · {t('legal.siret')} {settings.siret}
-              </p>
-            </>
-          ) : (
-            <p>{t('common.unavailable')}</p>
-          )}
-        </div>
-        <nav aria-label={t('footer.label')} className="self-end">
-          <ul className="flex flex-wrap gap-x-5 gap-y-2">
+        <nav aria-label={t('footer.label')}>
+          <ul className="flex flex-wrap gap-x-5">
             <li>
-              <Link to="/recruitment" className={footerLink}>
-                {t('site.join')}
-              </Link>
+              <button type="button" className={footerLink} onClick={() => contact.open()}>
+                {t('footer.contact')}
+              </button>
             </li>
             <li>
               <Link to="/legal-notice" className={footerLink}>
@@ -48,19 +36,13 @@ export function PublicFooter({ settings }: { settings: PublicSettings | null }) 
                 {t('footer.privacy')}
               </Link>
             </li>
-            {settings?.contact_email_image && (
-              <li>
-                <Link to="/" hash="contact" className={footerLink}>
-                  {t('footer.contact')}
-                </Link>
-              </li>
-            )}
           </ul>
         </nav>
-        <p className="basis-full border-paper-line border-t pt-4">
-          {t('footer.rights', { year: new Date().getFullYear(), name })}
-        </p>
+        <p>{t('footer.rights', { year: new Date().getFullYear(), name })}</p>
       </div>
+      <RouteModal name="contact" title={t('home.contactTitle')}>
+        <ContactPanel settings={settings} />
+      </RouteModal>
     </footer>
   );
 }

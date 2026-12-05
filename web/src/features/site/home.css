@@ -1,0 +1,213 @@
+/* Main page on one screen (HomePage). Short or narrow viewports keep normal scrolling. */
+@media (min-width: 1024px) and (min-height: 640px) {
+  .public-shell:has(.home) {
+    height: 100dvh;
+  }
+  .public-shell:has(.home) > main {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .home {
+    flex: 1;
+    min-height: 0;
+  }
+  .home-intro {
+    flex: 1 1 0;
+  }
+  .home-stage {
+    height: 100%;
+    min-height: 18.25rem;
+  }
+}
+
+/* Short desktop screens: tighter title so everything still fits. */
+@media (min-width: 1024px) and (max-height: 760px) {
+  .home {
+    gap: 0.375rem;
+    padding-block: 0.1875rem;
+  }
+  .home h1 {
+    margin-block: 0.25rem 0.5rem;
+    font-size: 2.5rem;
+  }
+  .home-intro a {
+    margin-top: 0.5rem;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 680px) {
+  .home-invite {
+    display: none;
+  }
+}
+
+/* Poles on a planetary gear train (PoleOrbit). Sizes follow the ring through container units. */
+.pole-orbit {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 1rem;
+}
+.orbit-area {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.orbit-ring {
+  /* The turning layers are squares: their corners must not widen the page. */
+  overflow: clip;
+  border-radius: 50%;
+  position: relative;
+  width: min(100%, 20.25rem);
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+.gear {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke: var(--color-ink);
+  stroke-width: 1px;
+  stroke-linejoin: round;
+}
+.gear path {
+  vector-effect: non-scaling-stroke;
+}
+.gear-ring,
+.gear-sun {
+  position: absolute;
+  inset: 0;
+}
+.gear-ring {
+  fill: var(--color-paper-soft);
+}
+.gear-sun {
+  fill: var(--color-ink);
+}
+.orbit-hub {
+  position: absolute;
+  inset: 34%;
+  display: grid;
+  place-items: center;
+  color: var(--color-paper);
+}
+.orbit-seats {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.orbit-node {
+  position: absolute;
+  width: 29.4%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  border-radius: 50%;
+}
+.orbit-bubble {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.gear-planet {
+  fill: var(--color-paper);
+}
+.orbit-label {
+  position: absolute;
+  inset: 12%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink);
+  font-size: clamp(0.5625rem, 2.7cqw, 0.8rem);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.orbit-node:hover .gear-planet {
+  stroke-width: 2px;
+}
+.orbit-node[aria-pressed="true"] .gear-planet,
+.orbit-node[data-featured] .gear-planet {
+  fill: var(--color-brand-500);
+}
+.orbit-node[aria-pressed="true"] .orbit-label,
+.orbit-node[data-featured] .orbit-label {
+  --stool-ink: #222838;
+  color: #222838;
+}
+.orbit-detail {
+  text-align: center;
+}
+
+@media (min-width: 1024px) {
+  .pole-orbit {
+    height: 100%;
+    min-height: 18.25rem;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
+  }
+  .orbit-area {
+    height: 100%;
+    container-type: size;
+  }
+  .orbit-ring {
+    width: min(100cqw, 100cqh, 32rem);
+  }
+  .orbit-detail {
+    /* The sheet adapts to the stage, never the other way round. */
+    contain: size;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 100%;
+    min-height: 0;
+    text-align: left;
+  }
+}
+
+@keyframes turn {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes turn-back {
+  to {
+    rotate: -360deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /*
+   * Fixed ring: with the carrier turning once in T, the sun turns once in T * 2/7 and each planet
+   * once backwards in T * 3/7. Labels counter-rotate the carrier so they stay upright.
+   */
+  .orbit-ring {
+    --orbit-period: 90s;
+  }
+  .orbit-seats {
+    animation: turn var(--orbit-period) linear infinite;
+  }
+  .orbit-bubble {
+    animation: turn-back var(--orbit-period) linear infinite;
+  }
+  .gear-sun {
+    animation: turn calc(var(--orbit-period) * 2 / 7) linear infinite;
+  }
+  .gear-planet {
+    animation: turn-back calc(var(--orbit-period) * 3 / 7) linear infinite;
+  }
+  /* Holds still for keyboard users aiming at a gear; the mouse never stops it. */
+  .orbit-ring:has(:focus-visible) :is(.orbit-seats, .orbit-bubble, .gear),
+  .pole-orbit[data-paused] :is(.orbit-seats, .orbit-bubble, .gear) {
+    animation-play-state: paused;
+  }
+}

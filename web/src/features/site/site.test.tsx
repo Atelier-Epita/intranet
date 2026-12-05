@@ -1,16 +1,24 @@
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PublicEvent } from '../../api/types';
+import { PublicNav } from '../../layouts/PublicNav';
 import { RecruitmentPage } from '../../pages/RecruitmentPage';
 import { renderWithI18n } from '../../test/render';
-import { EventTickets } from './EventTickets';
-import { PoleSections } from './PoleSections';
+import { NextEvent } from './NextEvent';
+import { PoleOrbit } from './PoleOrbit';
 import { StoolPlan } from './StoolPlan';
 
-vi.mock('@tanstack/react-router', async () =>
-  (await import('../../test/routerMock')).mockRouterModule(),
-);
+vi.mock('@tanstack/react-router', async () => ({
+  ...(await import('../../test/routerMock')).mockRouterModule(),
+  useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
+    select({ location: { pathname: '/events', search: {} } }),
+}));
+
+const openContact = vi.hoisted(() => vi.fn());
+vi.mock('../../components/overlay/useRouteOverlay', () => ({
+  useRouteOverlay: () => ({ open: openContact }),
+}));
 
 const SITES = [
   { id: 'kb', name: 'Kremlin-Bicêtre', address: '14 rue Voltaire' },
@@ -30,59 +38,61 @@ const event = (id: string, site: string, extra: Partial<PublicEvent> = {}): Publ
   ...extra,
 });
 
-describe('EventTickets', () => {
-  it('lists public events, hides reserved slots and filters by site', async () => {
-    const user = userEvent.setup();
-    renderWithI18n(
-      <EventTickets
-        events={[event('a', 'kb'), event('b', 'sxb'), event('c', 'kb', { busy: true })]}
-        sites={SITES}
-        error={false}
-      />,
-    );
-    const list = screen.getByRole('list');
-    expect(within(list).getAllByRole('button')).toHaveLength(2);
-    expect(screen.getByText('Kremlin-Bicêtre · Salle maker')).toBeVisible();
-    expect(screen.queryByText('Event c')).toBeNull();
-
-    await user.click(screen.getByRole('button', { name: 'Strasbourg' }));
-    expect(screen.getByRole('button', { name: 'Strasbourg' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.queryByText('Event a')).toBeNull();
-    expect(screen.getByText('Event b')).toBeVisible();
-  });
-
-  it('opens the event details', async () => {
-    const user = userEvent.setup();
-    renderWithI18n(<EventTickets events={[event('a', 'kb')]} sites={SITES} error={false} />);
-    await user.click(screen.getByRole('button', { name: /Event a/ }));
-    expect(await screen.findByRole('dialog', { name: 'Event a' })).toBeVisible();
-    expect(screen.getByText('About a')).toBeVisible();
-  });
-
-  it('shows the empty and error states, without a filter for a single site', () => {
+describe('NextEvent', () => {
+  it('highlights the running event, else the next one, else nothing', () => {
+    const events = [event('a', 'kb')];
     const { unmount } = renderWithI18n(
-      <EventTickets events={[]} sites={SITES.slice(0, 1)} error={false} />,
+      <NextEvent events={events} sites={SITES} now="2026-10-19T17:00:00Z" />,
     );
-    expect(screen.getByText(/Pas de rendez-vous public/)).toBeVisible();
-    expect(screen.queryByRole('group')).toBeNull();
+    expect(screen.getByRole('button', { name: /En ce moment.*Event a/ })).toBeVisible();
     unmount();
-    renderWithI18n(<EventTickets events={[]} sites={[]} error />);
-    expect(screen.getByRole('alert')).toHaveTextContent('Impossible de charger');
+    const next = renderWithI18n(
+      <NextEvent events={events} sites={SITES} now="2026-10-18T10:00:00Z" />,
+    );
+    expect(screen.getByRole('button', { name: /Prochain rendez-vous/ })).toBeVisible();
+    next.unmount();
+    renderWithI18n(<NextEvent events={events} sites={SITES} now="2026-10-20T10:00:00Z" />);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('NextEvent on the main page', () => {
+  it('leads to the agenda', () => {
+    renderWithI18n(
+      <NextEvent events={[event('a', 'kb')]} sites={SITES} now="2026-10-19T17:00:00Z" toAgenda />,
+    );
+    expect(screen.getByRole('link', { name: /Event a/ })).toHaveAttribute('href', '/events');
   });
 });
 
 describe('site sections', () => {
-  it('renders one sheet per pole linking to recruitment', () => {
-    renderWithI18n(<PoleSections />);
-    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(6);
-    expect(screen.getByRole('img', { name: 'Vélo' })).toBeVisible();
-    expect(screen.getAllByRole('link', { name: /je rejoins l'équipe/ })[0]).toHaveAttribute(
-      'href',
-      '/recruitment',
-    );
+  it('picks a pole around the logo, describes it and pauses the motion', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    renderWithI18n(<PoleOrbit selected="bike" onSelect={onSelect} />);
+    expect(screen.getByRole('heading', { name: 'Vélo' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Textile' }));
+    expect(onSelect).toHaveBeenCalledWith('textile');
+    await user.click(screen.getByRole('button', { name: 'Vélo' }));
+    expect(onSelect).toHaveBeenLastCalledWith(null);
+    await user.click(screen.getByRole('button', { name: 'Pôle suivant' }));
+    expect(onSelect).toHaveBeenLastCalledWith('textile');
+    await user.click(screen.getByRole('button', { name: 'Pôle précédent' }));
+    expect(onSelect).toHaveBeenLastCalledWith('tech');
+    await user.click(screen.getByRole('button', { name: /en pause/ }));
+    expect(screen.getByRole('button', { name: /Relancer/ })).toBeVisible();
+  });
+
+  it('offers the same four destinations and marks the current one', () => {
+    renderWithI18n(<PublicNav />);
+    const links = screen.getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Accueil',
+      'Pôles',
+      'Agenda',
+      'Rejoindre',
+    ]);
+    expect(screen.getByRole('link', { name: 'Agenda' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('keeps the stool drawing decorative', () => {
@@ -90,12 +100,14 @@ describe('site sections', () => {
     expect(container.querySelector('.scroll-stool')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('renders the recruitment page in English', () => {
+  it('renders the recruitment page in English', async () => {
     renderWithI18n(<RecruitmentPage />, 'en');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent("Join L'Atelier.");
     expect(screen.getByRole('link', { name: /See open sessions/ })).toHaveAttribute(
       'href',
       '/events',
     );
+    await userEvent.setup().click(screen.getByRole('button', { name: /Write to us/ }));
+    expect(openContact).toHaveBeenCalled();
   });
 });

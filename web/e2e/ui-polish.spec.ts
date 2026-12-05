@@ -90,9 +90,6 @@ test('public pages show an accessible image instead of a plain email or mailto l
   page,
 }) => {
   await page.goto('/');
-  // The full calendar mounts in the browser only, once its disclosure is opened.
-  await page.getByText("J'ouvre le calendrier complet").click();
-  await expect(page.locator('.event-calendar .sx__calendar')).toBeVisible();
   // Invalidate the public loader in the browser, where the API is mocked too.
   await Promise.all([
     page.waitForResponse((response) => response.url().endsWith('/v1/public/settings')),
@@ -105,7 +102,11 @@ test('public pages show an accessible image instead of a plain email or mailto l
         path === '/legal-notice' ? 'Legal notice' : 'Privacy policy',
       );
     }
-    const image = page.locator('main img[src$="/contact-email.svg"]');
+    // On the main page the address lives in the contact modal.
+    if (path === '/') await page.locator('footer button').first().click();
+    const image = page.locator(
+      `${path === '/' ? '[role="dialog"]' : 'main'} img[src$="/contact-email.svg"]`,
+    );
     await image.scrollIntoViewIfNeeded();
     await expect(image).toBeVisible();
     await expect(image).toHaveAttribute('alt', 'contact at atelier dot example');
@@ -114,5 +115,6 @@ test('public pages show an accessible image instead of a plain email or mailto l
       .toBeGreaterThan(0);
     await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
     expect(await page.content()).not.toContain('contact@atelier.example');
+    if (path === '/') await page.keyboard.press('Escape');
   }
 });

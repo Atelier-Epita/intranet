@@ -61,11 +61,6 @@ async function mockCalendarAPI(page: Page) {
   });
 }
 
-/** The landing page mounts its full calendar only once the disclosure is opened. */
-async function openLandingCalendar(page: Page) {
-  await page.getByText("J'ouvre le calendrier complet").click();
-}
-
 async function expectPageScrolling(page: Page) {
   const containers = page.locator('.sx__calendar-wrapper, .sx__view-container, .sx__list-wrapper');
   expect(
@@ -76,14 +71,13 @@ async function expectPageScrolling(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
-for (const path of ['/', '/events', '/app/events']) {
+for (const path of ['/events', '/app/events']) {
   test(`${path} shows a full day without a nested scrollbar, including on phones`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await mockCalendarAPI(page);
     await page.goto(path);
-    if (path === '/') await openLandingCalendar(page);
     const grid = page.locator('.sx__week-grid');
     await expect(grid.getByText('Atelier de nuit', { exact: true })).toBeVisible();
     await expect(grid.getByText('Dernier créneau', { exact: true })).toBeVisible();
@@ -102,19 +96,18 @@ for (const path of ['/', '/events', '/app/events']) {
   });
 }
 
-test('landing calendar advances five days and only opens public details', async ({ page }) => {
+test('public calendar advances a week and only opens public details', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await mockCalendarAPI(page);
-  await page.goto('/');
-  await openLandingCalendar(page);
+  await page.goto('/events');
   await expect(page.locator('.sx__week-grid')).toBeVisible();
   const request = page.waitForRequest((r) => r.url().includes('/v1/public/events'));
   await page.getByRole('button', { name: 'Période suivante', exact: true }).click();
   const url = new URL((await request).url());
   const length =
     Date.parse(url.searchParams.get('to') ?? '') - Date.parse(url.searchParams.get('from') ?? '');
-  expect(length / 3_600_000).toBeGreaterThanOrEqual(119);
-  expect(length / 3_600_000).toBeLessThanOrEqual(121);
+  expect(length / 3_600_000).toBeGreaterThanOrEqual(167);
+  expect(length / 3_600_000).toBeLessThanOrEqual(169);
   await page.locator('.sx__time-grid-event').filter({ hasText: 'Réservé' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.locator('.sx__time-grid-event').filter({ hasText: 'Atelier de nuit' }).click();
