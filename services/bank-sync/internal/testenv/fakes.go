@@ -22,10 +22,11 @@ type Fake struct {
 	// Accs and Txs (per account ref) are returned by Accounts and Transactions.
 	Accs []provider.Account
 	Txs  map[string][]provider.Transaction
-	// Err fails every data call; StartErr fails Start; RevokeErr fails Revoke.
-	Err, StartErr, RevokeErr error
-	// Expires is the consent end of completed sessions.
-	Expires *time.Time
+	// Err fails every data call; TxErr fails Transactions only; StartErr fails Start; RevokeErr fails Revoke.
+	Err, TxErr, StartErr, RevokeErr error
+	// Expires is the consent end of completed sessions and SessionSecret their credential.
+	Expires       *time.Time
+	SessionSecret string
 	// LastStart is the last Start input; Windows records the requested date ranges.
 	LastStart provider.Start
 	Windows   [][2]time.Time
@@ -33,7 +34,9 @@ type Fake struct {
 }
 
 // NewFake returns a fake provider with no data.
-func NewFake() *Fake { return &Fake{Txs: map[string][]provider.Transaction{}} }
+func NewFake() *Fake {
+	return &Fake{Txs: map[string][]provider.Transaction{}, SessionSecret: "session-secret"}
+}
 
 // Name implements provider.Provider.
 func (f *Fake) Name() string { return FakeName }
@@ -51,7 +54,7 @@ func (f *Fake) Complete(_ context.Context, code string) (provider.Session, error
 	if code != "ok" {
 		return provider.Session{}, provider.ErrConsent
 	}
-	return provider.Session{Secret: "session-secret", ExpiresAt: f.Expires}, nil
+	return provider.Session{Secret: f.SessionSecret, ExpiresAt: f.Expires}, nil
 }
 
 // Accounts implements provider.Provider.
@@ -66,6 +69,9 @@ func (f *Fake) Transactions(_ context.Context, _ provider.Session, ref string, f
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Windows = append(f.Windows, [2]time.Time{from, to})
+	if f.TxErr != nil {
+		return nil, f.TxErr
+	}
 	return f.Txs[ref], f.Err
 }
 

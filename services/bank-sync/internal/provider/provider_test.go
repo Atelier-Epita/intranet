@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"crypto"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -12,6 +13,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -74,6 +76,14 @@ func TestKeys(t *testing.T) {
 		if err != nil || !got.Equal(k) {
 			t.Fatalf("parse: %v", err)
 		}
+	}
+	edDER, _ := x509.MarshalPKCS8PrivateKey(ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize)))
+	if _, err := ParseRSAPrivateKey(string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: edDER}))); err == nil ||
+		!strings.Contains(err.Error(), "not RSA") {
+		t.Fatalf("ed25519 key: %v", err)
+	}
+	if _, err := SignRS256(&rsa.PrivateKey{}, []byte("data")); err == nil {
+		t.Fatal("unusable key signed")
 	}
 	notPEM := base64.StdEncoding.EncodeToString([]byte("nope"))
 	badDER := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: []byte("x")}))
@@ -153,6 +163,28 @@ func TestClientRetries(t *testing.T) {
 	c.Sleep = func(context.Context, time.Duration) error { return errors.New("cancelled") }
 	if err := c.Do(context.Background(), Request{Method: http.MethodGet, URL: srv.URL + "/down"}, nil); err == nil {
 		t.Fatal("cancel")
+	}
+}
+
+func TestClientBodies(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/truncated" {
+			w.Header().Set("Content-Length", "10")
+			_, _ = w.Write([]byte("{"))
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler)
+		}
+	}))
+	defer srv.Close()
+	c := testClient()
+	c.Retries = 0
+	var out struct{ OK bool }
+	if err := c.Do(context.Background(), Request{Method: http.MethodGet, URL: srv.URL + "/empty"}, &out); err != nil || out.OK {
+		t.Fatalf("empty answer: %v %v", err, out)
+	}
+	err := c.Do(context.Background(), Request{Method: http.MethodGet, URL: srv.URL + "/truncated"}, &out)
+	if err == nil || !strings.Contains(err.Error(), "read answer") {
+		t.Fatalf("truncated answer: %v", err)
 	}
 }
 

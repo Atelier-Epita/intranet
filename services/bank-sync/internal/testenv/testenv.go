@@ -128,6 +128,24 @@ func (e *Env) Reload(t testing.TB, id string) bank.Connection {
 	return c
 }
 
+// Never is a validator no document satisfies: Reject(t, coll, Never) fails every write to coll.
+var Never = bson.D{{Key: "$expr", Value: false}}
+
+// Reject makes the writes to an existing collection that do not satisfy validator fail.
+func (e *Env) Reject(t testing.TB, collection string, validator bson.D) {
+	t.Helper()
+	cmd := bson.D{{Key: "collMod", Value: collection}, {Key: "validator", Value: validator}, {Key: "validationAction", Value: "error"}}
+	if err := e.Store.DB.RunCommand(context.Background(), cmd).Err(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// RejectTopic makes the outbox refuse the messages of topic.
+func (e *Env) RejectTopic(t testing.TB, topic string) {
+	t.Helper()
+	e.Reject(t, outbox.Collection, bson.D{{Key: "topic", Value: bson.D{{Key: "$ne", Value: topic}}}})
+}
+
 func (e *Env) values(t testing.TB, topic string) [][]byte {
 	t.Helper()
 	filter := bson.D{}
