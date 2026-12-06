@@ -70,7 +70,14 @@ const config: Config = {
   ],
 
   plugins: [['docusaurus-plugin-openapi-docs', openapi as unknown as Record<string, unknown>]],
-  themes: ['@docusaurus/theme-mermaid', 'docusaurus-theme-openapi-docs'],
+  themes: [
+    '@docusaurus/theme-mermaid',
+    'docusaurus-theme-openapi-docs',
+    [
+      '@easyops-cn/docusaurus-search-local',
+      {hashed: true, language: ['fr', 'en'], docsRouteBasePath: '/', indexBlog: false},
+    ],
+  ],
 
   themeConfig: {
     image: 'img/logo-yellow.svg',
