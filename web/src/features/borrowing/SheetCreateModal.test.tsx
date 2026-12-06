@@ -36,6 +36,14 @@ function open(url = '/app/borrowing?modal=sheet-new') {
 
 const due = () => screen.getByLabelText(/^Date de retour prévue/);
 
+/** Types in the item search and waits for the debounced request, so stale results are gone. */
+async function searchItems(api: ReturnType<typeof mockApi>, dialog: HTMLElement, term: string) {
+  fireEvent.change(within(dialog).getByRole('searchbox'), { target: { value: term } });
+  await waitFor(() =>
+    expect(api.find(`GET ${I}/items`).some((c) => c.query.get('q') === term)).toBe(true),
+  );
+}
+
 describe('SheetCreateModal', () => {
   it('creates a draft without items on a chosen site', async () => {
     const user = userEvent.setup();
@@ -75,7 +83,7 @@ describe('SheetCreateModal', () => {
       within(dialog).getByRole('button', { name: 'Emprunter en mon nom (Ada Lovelace)' }),
     );
     expect(within(dialog).getByText('Emprunteur : Ada Lovelace.')).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByRole('searchbox'), { target: { value: 'perc' } });
+    await searchItems(api, dialog, 'perc');
     await user.click(await within(dialog).findByRole('button', { name: 'Ajouter' }));
     expect(within(dialog).getByText('Perceuse ajouté.')).toBeInTheDocument();
     expect(api.find(`GET ${I}/items`)[0]?.query.get('status')).toBe('available');
@@ -143,7 +151,7 @@ describe('SheetCreateModal', () => {
 
   it('picks an existing external person and reports creation errors', async () => {
     const user = userEvent.setup();
-    mockApi({
+    const api = mockApi({
       [`GET ${B}/persons`]: page([person()]),
       [`GET ${I}/items`]: page([item()]),
       [`POST ${B}/sheets`]: problem(409, 'items_unavailable'),
@@ -156,7 +164,7 @@ describe('SheetCreateModal', () => {
     ).toBeInTheDocument();
     await pickAsync(user, 'Rechercher une personne externe', 'dup', /Jean Dupont/);
     expect(within(dialog).getByText('Emprunteur : Jean Dupont.')).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByRole('searchbox'), { target: { value: 'perc' } });
+    await searchItems(api, dialog, 'perc');
     await user.click(await within(dialog).findByRole('button', { name: 'Ajouter' }));
     await user.click(within(dialog).getByRole('button', { name: 'Continuer' }));
     fireEvent.change(due(), { target: { value: '2000-01-01T18:00' } });

@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { toast } from 'sonner';
+import { afterEach, vi } from 'vitest';
 
 // findBy*/waitFor default to 1 s, too short under heavy CPU load.
 configure({ asyncUtilTimeout: 10_000 });
@@ -15,6 +16,13 @@ if (!Element.prototype.setPointerCapture) {
 // jsdom logs "Not implemented" on every scrollTo call.
 window.scrollTo = () => {};
 
+// Test files share a worker (see vitest.config.ts): reset what survives `cleanup()`.
 afterEach(() => {
   cleanup();
+  toast.dismiss();
+  document.querySelector('[data-live-announcer]')?.remove();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  sessionStorage.clear();
 });
