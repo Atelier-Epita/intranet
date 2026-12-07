@@ -34,7 +34,31 @@
   "poleCount": "Workshop {{current}} of {{total}}",
   "prevPole": "Previous workshop",
   "nextPole": "Next workshop",
-  "closePole": "Back to the workshops",
+  "closePole": "Close the sheet",
   "joinFromEvent": "Want to take part? Join the team",
-  "pickPole": "Tap a workshop to see what happens there."
+  "pickPole": "Tap a workshop to see what happens there.",
+  "canTitle": "Here you can…",
+  "joinPole": "Join this workshop",
+  "switchPole": "Switch workshop",
+  "showPole": "Show the {{name}} sheet",
+  "can": {
+    "tech": [
+      "Look after accounts and servers",
+      "Improve the association's services",
+      "Learn infrastructure by doing"
+    ],
+    "bike": [
+      "Adjust a brake",
+      "Track down a noise and get your bike back on the road",
+      "Repair a scooter, electric or not"
+    ],
+    "textile": ["Embroider a design", "Cut a heat transfer", "Customise a garment"],
+    "mechanics": ["Cut wood", "Fit a part", "Explore the CNC and the laser cutter"],
+    "printing_3d": [
+      "Prepare a model for printing",
+      "Run the machines",
+      "Tune test prints until the part is right"
+    ],
+    "communication": ["Take photos", "Design posters", "Tell the story of what gets made"]
+  }
 }

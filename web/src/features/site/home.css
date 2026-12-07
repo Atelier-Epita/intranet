@@ -45,6 +45,9 @@
     flex: 1;
     justify-content: safe center;
   }
+  .public-shell:has(.home) .home:has(.orbit-detail:not([data-preview])) {
+    justify-content: flex-start;
+  }
 }
 
 /* Short desktop screens: tighter title so everything still fits. */

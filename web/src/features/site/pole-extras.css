@@ -1,0 +1,123 @@
+/* Phone and tablet additions to the workshop sheet (PoleSheetExtras). */
+.sheet-actions {
+  padding: 0 1rem 1rem;
+}
+.sheet-actions ul {
+  margin-block: 0.5rem 1rem;
+}
+.sheet-actions li {
+  position: relative;
+  padding-block: 0.25rem;
+  padding-left: 1.25rem;
+  color: var(--color-ink);
+  font-size: 0.875rem;
+}
+.sheet-actions li::before {
+  content: "";
+  position: absolute;
+  top: 0.65rem;
+  left: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1px solid var(--color-ink);
+  background: var(--color-brand-500);
+}
+.pole-switcher {
+  /* Gear width: the staggered train of six spans 4.8 gears. */
+  --cog: calc(min(100vw - 2.5rem, 20rem) / 4.8);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-width: 0;
+  margin: 0.75rem auto 0;
+  padding: 0 0 calc(var(--cog) * 0.5);
+  border: 0;
+}
+.pole-switcher button {
+  position: relative;
+  flex: none;
+  width: var(--cog);
+  height: var(--cog);
+  margin-inline: calc(var(--cog) * -0.12);
+  cursor: pointer;
+  border-radius: 50%;
+  color: var(--color-ink);
+}
+/* Every other gear drops, close enough for the teeth to mesh. */
+.pole-switcher button:nth-of-type(even) {
+  top: calc(var(--cog) * 0.5);
+}
+/* Starting angles that put each tooth in its neighbour's gap. */
+.pole-switcher button:nth-of-type(1) {
+  --phase: 0deg;
+}
+.pole-switcher button:nth-of-type(2) {
+  --phase: 16.7deg;
+}
+.pole-switcher button:nth-of-type(3) {
+  --phase: 6.6deg;
+}
+.pole-switcher button:nth-of-type(4) {
+  --phase: 10.1deg;
+}
+.pole-switcher button:nth-of-type(5) {
+  --phase: 13.2deg;
+}
+.pole-switcher button:nth-of-type(6) {
+  --phase: 3.5deg;
+}
+.pole-switcher .gear-planet {
+  rotate: var(--phase);
+}
+@keyframes cog {
+  from {
+    rotate: var(--phase);
+  }
+  to {
+    rotate: calc(var(--phase) + 360deg);
+  }
+}
+@keyframes cog-back {
+  from {
+    rotate: var(--phase);
+  }
+  to {
+    rotate: calc(var(--phase) - 360deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pole-switcher button .gear-planet {
+    animation: cog 12s linear infinite;
+  }
+  .pole-switcher button:nth-of-type(even) .gear-planet {
+    animation-name: cog-back;
+  }
+}
+.pole-switcher button > span {
+  position: absolute;
+  inset: 24%;
+  display: grid;
+  place-items: center;
+  --stool-ink: var(--color-ink);
+}
+/* The drawings are very thin at this size. */
+.pole-switcher .pole-illustration g {
+  stroke-width: 16;
+}
+.pole-switcher button[aria-pressed="true"] {
+  color: #222838;
+}
+.pole-switcher button[aria-pressed="true"] > span {
+  --stool-ink: #222838;
+}
+.pole-switcher button[aria-pressed="true"] .gear-planet {
+  fill: var(--color-brand-500);
+}
+@media (max-width: 1023px) {
+  .sheet-bar .sheet-step {
+    display: none;
+  }
+  .sheet-bar {
+    justify-content: flex-end;
+  }
+}

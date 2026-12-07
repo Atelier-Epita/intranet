@@ -26,7 +26,7 @@ export function HeroGear() {
             <Link
               key={pole}
               to="/"
-              search={{ view: 'poles', pole } as never}
+              search={{ view: 'poles', pole, from: 'home' } as never}
               className="orbit-node"
               style={{ left: `${SEATS[i]?.[0]}%`, top: `${SEATS[i]?.[1]}%` } as CSSProperties}
             >

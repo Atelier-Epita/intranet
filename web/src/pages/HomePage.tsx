@@ -30,8 +30,11 @@ export function HomePage({ now, events }: HomePageProps) {
   const notOnPoles = onPoles ? 'max-lg:hidden' : '';
 
   function select(next: Pole | null) {
+    // A sheet opened from the home gears closes back onto the home page.
+    const fromHome = search.from === 'home';
     const params = new URLSearchParams();
-    if (onPoles) params.set('view', 'poles');
+    if (onPoles && (next || !fromHome)) params.set('view', 'poles');
+    if (next && fromHome) params.set('from', 'home');
     if (next) params.set('pole', next);
     const query = params.toString();
     void navigate({ href: query ? `/?${query}` : '/', replace: true, resetScroll: false });
@@ -42,22 +45,28 @@ export function HomePage({ now, events }: HomePageProps) {
       {onPoles && <h1 className="font-bold text-2xl text-ink lg:hidden">{t('site.nav.poles')}</h1>}
 
       <div className="home-intro flex flex-col gap-4 lg:grid lg:grid-cols-[0.75fr_1.25fr] lg:items-center lg:gap-8">
-        <section aria-labelledby="hero-title" className={notOnPoles}>
-          <div>
+        <section
+          aria-labelledby="hero-title"
+          className={`max-lg:flex max-lg:flex-col ${notOnPoles}`}
+        >
+          <div className="max-lg:contents">
             <p className={`${EYEBROW} text-ink-muted`}>{t('site.eyebrow')}</p>
             <h1 id="hero-title" className={`${PUBLIC_H1} my-3`}>
               {t('site.hero')}
             </h1>
             <HeroGear />
-            <p className={LEAD}>{t('site.lead')}</p>
-            <p className="home-invite mt-2 max-w-[52ch] text-ink-muted text-sm">
+            <p className={`${LEAD} max-lg:order-2 max-lg:mt-3`}>{t('site.lead')}</p>
+            <p className="home-invite mt-2 max-w-[52ch] text-ink-muted text-sm max-lg:hidden">
               {t('site.recruitmentLead')}
             </p>
           </div>
-          <div className="mt-3">
+          <div className="mt-3 max-lg:order-1 max-lg:mt-0">
             <NextEvent events={events} sites={settings?.sites ?? []} now={now} toAgenda />
           </div>
-          <Link to="/recruitment" className={`${CTA_PRIMARY} mt-3 max-lg:w-full max-lg:max-w-md`}>
+          <Link
+            to="/recruitment"
+            className={`${CTA_PRIMARY} mt-3 max-lg:order-3 max-lg:w-full max-lg:max-w-md`}
+          >
             {t('site.join')} <ArrowUpRight aria-hidden="true" />
           </Link>
         </section>

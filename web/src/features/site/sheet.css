@@ -245,7 +245,7 @@
 /* Phones: no room for both, so the sheet takes the place of the gears until closed. */
 @media (max-width: 1023px) {
   .pole-orbit:has(.orbit-detail:not([data-preview])) .orbit-area,
-  .orbit-detail[data-preview] .pole-sheet,
+  .orbit-detail[data-preview] :is(.pole-sheet, .pole-switcher),
   .orbit-detail:not([data-preview]) .orbit-hint {
     display: none;
   }

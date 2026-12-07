@@ -34,7 +34,31 @@
   "poleCount": "Pôle {{current}} sur {{total}}",
   "prevPole": "Pôle précédent",
   "nextPole": "Pôle suivant",
-  "closePole": "Revenir aux pôles",
+  "closePole": "Fermer la fiche",
   "joinFromEvent": "Envie de participer ? Rejoindre l'équipe",
-  "pickPole": "Touche un pôle pour voir ce qu’on y fait."
+  "pickPole": "Touche un pôle pour voir ce qu’on y fait.",
+  "canTitle": "Ici, tu peux…",
+  "joinPole": "Rejoindre ce pôle",
+  "switchPole": "Changer de pôle",
+  "showPole": "Voir la fiche {{name}}",
+  "can": {
+    "tech": [
+      "Prendre soin des comptes et des serveurs",
+      "Faire évoluer les services de l'association",
+      "Apprendre l'infrastructure en pratiquant"
+    ],
+    "bike": [
+      "Régler un frein",
+      "Comprendre un bruit et remettre ton vélo sur la route",
+      "Réparer une trottinette, électrique ou non"
+    ],
+    "textile": ["Broder un motif", "Découper un flocage", "Personnaliser un vêtement"],
+    "mechanics": ["Découper du bois", "Ajuster une pièce", "Explorer la CNC et la découpe laser"],
+    "printing_3d": [
+      "Préparer un modèle à imprimer",
+      "Lancer les machines",
+      "Ajuster les essais jusqu'à la bonne pièce"
+    ],
+    "communication": ["Prendre des photos", "Créer des affiches", "Raconter ce qui se fabrique"]
+  }
 }
