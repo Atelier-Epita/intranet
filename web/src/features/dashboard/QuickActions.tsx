@@ -51,14 +51,19 @@ const ACTIONS: readonly QuickAction[] = [
   },
 ];
 
+/** Creations the user is allowed to start. */
+export function visibleQuickActions(can: (permission?: string) => boolean) {
+  return ACTIONS.filter((action) => can(action.permission));
+}
+
 /** Shortcuts to the most common creations, filtered by permission. */
 export function QuickActions() {
   const { t } = useTranslation();
   const { can } = useSession();
-  const actions = ACTIONS.filter((a) => can(a.permission));
+  const actions = visibleQuickActions(can);
   if (actions.length === 0) return null;
   return (
-    <nav aria-label={t('dashboard.quick.title')} className="mb-6" data-ui>
+    <nav aria-label={t('dashboard.quick.title')} className="mb-6 max-lg:hidden" data-ui>
       <ul className="flex flex-wrap gap-2 sm:gap-3">
         {actions.map(({ key, icon: Icon, link }) => (
           <li key={key}>

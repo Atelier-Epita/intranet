@@ -156,6 +156,7 @@ export function InventoryPage({ initial = {} }: InventoryPageProps) {
               color="secondary"
               size="md"
               iconLeading={Download01}
+              className="max-sm:hidden"
               isLoading={exporting}
               onPress={onExport}
             >
@@ -167,6 +168,7 @@ export function InventoryPage({ initial = {} }: InventoryPageProps) {
                   color="secondary"
                   size="md"
                   iconLeading={Upload01}
+                  className="max-sm:hidden"
                   onPress={() => importModal.open()}
                 >
                   {t('inventory.import.open')}

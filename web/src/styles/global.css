@@ -18,6 +18,7 @@
 @import "../features/site/public-mobile.css";
 @import "../layouts/public-nav.css";
 @import "../features/site/background.css";
+@import "../app/mobile.css";
 
 @plugin "tailwindcss-react-aria-components";
 @plugin "tailwindcss-animate";

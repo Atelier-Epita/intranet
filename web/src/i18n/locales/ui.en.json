@@ -44,7 +44,8 @@
   "filters": {
     "label": "Filters",
     "reset": "Reset filters",
-    "all": "All"
+    "all": "All",
+    "toggle": "Filters"
   },
   "picker": {
     "noResults": "No results",
@@ -89,5 +90,16 @@
   },
   "input": {
     "togglePassword": "Show or hide the password"
+  },
+  "mobile": {
+    "bar": "Quick access",
+    "act": "Scan / Create",
+    "menu": "Menu",
+    "title": "What do you want to do?",
+    "scanTitle": "Got an item in hand?",
+    "code": "Label code",
+    "open": "Open",
+    "codeError": "This code is not recognised.",
+    "noLiveScan": "Scan the label with the phone camera, or type its code."
   }
 }

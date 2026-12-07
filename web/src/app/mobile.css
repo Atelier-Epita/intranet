@@ -1,0 +1,7 @@
+/* Phone and tablet adjustments of the member area (MobileBar). */
+@media (max-width: 1023px) {
+  /* Messages must not hide behind the bottom bar. */
+  [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(5rem + env(safe-area-inset-bottom)) !important;
+  }
+}

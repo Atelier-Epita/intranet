@@ -62,7 +62,11 @@ export function ItemActions({ item, onPurged }: { item: Item; onPurged: () => vo
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2" data-ui>
+    <div
+      // Phones: the actions stay under the thumb, at the bottom of the item panel.
+      className="flex flex-wrap items-center gap-2 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-10 max-sm:justify-center max-sm:border-secondary max-sm:border-t max-sm:bg-primary max-sm:px-2 max-sm:pt-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      data-ui
+    >
       {canUpdate && (
         <>
           <Button

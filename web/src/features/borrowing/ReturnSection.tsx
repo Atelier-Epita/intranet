@@ -163,7 +163,8 @@ export function ReturnSection({ sheet, added, onAdded }: ReturnSectionProps) {
         <Button
           type="submit"
           size="lg"
-          className="max-sm:w-full sm:self-start"
+          // Phones: once something is ticked, the button follows the thumb.
+          className={`max-sm:w-full sm:self-start ${ticked.size > 0 ? 'max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:shadow-lg' : ''}`}
           isDisabled={ticked.size === 0}
           isLoading={mutation.isPending}
         >

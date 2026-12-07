@@ -9,20 +9,29 @@ interface SideNavProps {
   id: string;
   /** Called after a link is followed (closes the mobile drawer). */
   onNavigate?: () => void;
+  /** Inside the phone bottom sheet: no logo header, no side border. */
+  inSheet?: boolean;
 }
 
 /**
  * Sidebar content: logo and module links. Items are deliberately rectangular (full-width rows,
  * no rounded pills); the active item gets a yellow left bar.
  */
-export function SideNav({ can, id, onNavigate }: SideNavProps) {
+export function SideNav({ can, id, onNavigate, inSheet }: SideNavProps) {
   const { t } = useTranslation();
   return (
-    <div className="flex h-full flex-col border-secondary border-r bg-primary text-primary" data-ui>
+    <div
+      className={`flex h-full flex-col bg-primary text-primary ${inSheet ? '-mx-4' : 'border-secondary border-r'}`}
+      data-ui
+    >
       <Link
         to="/app"
         activeOptions={{ exact: true }}
-        className="flex h-topbar shrink-0 items-center justify-center border-secondary border-b px-12 py-1.5 text-primary outline-offset-[-2px]"
+        className={
+          inSheet
+            ? 'hidden'
+            : 'flex h-topbar shrink-0 items-center justify-center border-secondary border-b px-12 py-1.5 text-primary outline-offset-[-2px]'
+        }
         aria-label={t('app.modules.dashboard')}
         onClick={onNavigate}
       >

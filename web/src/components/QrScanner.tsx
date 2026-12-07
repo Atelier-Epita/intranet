@@ -16,13 +16,15 @@ export interface QrScannerProps {
   /** Fallback without live detection: a photo to analyse server-side. */
   onPhoto?: (file: File) => void;
   disabled?: boolean;
+  /** Replaces the "no live scan" message when no photo fallback is offered. */
+  unsupportedHint?: string;
 }
 
 /**
  * Live QR label scanner (Barcode Detection API + camera). Browsers without the API, or a
  * refused camera, fall back to a photo handed to `onPhoto` for server-side detection.
  */
-export function QrScanner({ onCode, onPhoto, disabled }: QrScannerProps) {
+export function QrScanner({ onCode, onPhoto, disabled, unsupportedHint }: QrScannerProps) {
   const { t } = useTranslation();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [open, setOpen] = useState(false);
@@ -84,7 +86,9 @@ export function QrScanner({ onCode, onPhoto, disabled }: QrScannerProps) {
           </Button>
         </CameraViewer>
       )}
-      {!detector && <p className="text-sm text-tertiary">{t('camera.noLiveScan')}</p>}
+      {!detector && (
+        <p className="text-sm text-tertiary">{unsupportedHint ?? t('camera.noLiveScan')}</p>
+      )}
       {onPhoto && (!detector || failed) && (
         <FilePickButton
           label={t('camera.scanPhoto')}

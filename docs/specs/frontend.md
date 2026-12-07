@@ -21,6 +21,8 @@
 
 - Modern design with rounded components (cards, inputs, buttons, modals); the **sidebar keeps rectangular items**.
 - Fully responsive, no overlapping elements at any width from 360 px phones to wide screens.
+- Member area below `lg` is built for one hand: a bottom bar (home, two modules, scan / create hub, menu),
+  panels rising from the bottom, list filters folded, and the actions of a panel pinned under the thumb.
 - Module list pages are the only full pages; details, create / edit forms and confirmations open in **modals or
   slide-out panels** whose state lives in the URL (search params) so they can be linked and closed with Back.
 - Clicking the backdrop dismisses modals and slide-outs, including forms; Escape and close buttons also dismiss them.

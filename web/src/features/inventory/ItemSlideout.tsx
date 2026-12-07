@@ -61,6 +61,7 @@ export function ItemSlideout() {
       name={InventoryOverlays.item}
       keys={['tab']}
       size="lg"
+      bodyClassName="max-sm:pb-24"
       title={<PanelTitle />}
       description={<PanelMeta />}
     >

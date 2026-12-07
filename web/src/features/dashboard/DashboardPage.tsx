@@ -42,9 +42,9 @@ export function DashboardPage() {
       />
       <QuickActions />
       <div className="atelier-widgets grid items-start gap-4 sm:gap-6 md:grid-cols-2 2xl:grid-cols-3">
-        {can(Permissions.eventsRead) && <EventsWidget />}
         {borrowing && <BorrowingsWidget />}
         <ApprovalsWidget />
+        {can(Permissions.eventsRead) && <EventsWidget />}
         {can(Permissions.inventoryRead) && <InventoryWidget />}
         {can(Permissions.projectsRead) && <ProjectsWidget />}
         {finance && <FinanceWidget />}

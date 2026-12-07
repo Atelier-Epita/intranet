@@ -10,6 +10,8 @@ export const routerMock = {
 export function mockRouterModule() {
   return {
     useNavigate: () => routerMock.navigate,
+    useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
+      select({ location: { pathname: '/app', search: {} } }),
     useRouter: () => ({ invalidate: routerMock.invalidate }),
     redirect: fakeRedirect,
     Outlet: () => <div data-testid="outlet" />,

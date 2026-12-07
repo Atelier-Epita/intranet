@@ -45,7 +45,8 @@
   "filters": {
     "label": "Filtres",
     "reset": "Réinitialiser les filtres",
-    "all": "Tous"
+    "all": "Tous",
+    "toggle": "Filtres"
   },
   "picker": {
     "noResults": "Aucun résultat",
@@ -90,5 +91,16 @@
   },
   "input": {
     "togglePassword": "Afficher ou masquer le mot de passe"
+  },
+  "mobile": {
+    "bar": "Accès rapide",
+    "act": "Scanner / Créer",
+    "menu": "Menu",
+    "title": "Que veux-tu faire ?",
+    "scanTitle": "Un objet sous la main ?",
+    "code": "Code de l’étiquette",
+    "open": "Ouvrir",
+    "codeError": "Ce code n’est pas reconnu.",
+    "noLiveScan": "Scanne l’étiquette avec l’appareil photo du téléphone, ou tape son code."
   }
 }
