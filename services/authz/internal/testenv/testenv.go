@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"testing"
 
+	"go.mongodb.org/mongo-driver/v2/mongo"
+
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
@@ -31,6 +33,8 @@ const (
 
 // Env holds wired services.
 type Env struct {
+	// Mongo is the database client; tests disconnect it to simulate an outage.
+	Mongo   *mongo.Client
 	Store   *store.Store
 	Permify *permify.Client
 	Sync    *tuples.Syncer
@@ -65,7 +69,7 @@ func New(t testing.TB, defaultRole string) *Env {
 		t.Fatal(err)
 	}
 	return &Env{
-		Store: st, Permify: pc, Sync: sync, Roles: rs, Keys: apikeys.New(st, sync, rs, Pepper),
+		Mongo: client, Store: st, Permify: pc, Sync: sync, Roles: rs, Keys: apikeys.New(st, sync, rs, Pepper),
 		Authz: authorizer.New(st, pc, authorizer.Options{DefaultRole: defaultRole}), MFA: m, Keyring: keyring, Log: log,
 	}
 }
