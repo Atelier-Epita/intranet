@@ -5,19 +5,10 @@
   justify-items: center;
   margin-block: 0.5rem 1rem;
 }
-.hero-gear-link {
-  display: grid;
-  width: min(100%, 26rem, max(16rem, 58svh));
-  justify-items: center;
-  gap: 0.5rem;
-  border-radius: 0.5rem;
-  outline-color: var(--color-focus-ring);
-  outline-offset: 4px;
-}
 .hero-gear-train {
   position: relative;
+  width: min(100%, 26rem, max(16rem, 58svh));
   display: block;
-  width: 100%;
   aspect-ratio: 1;
   overflow: clip;
   border-radius: 50%;
@@ -42,14 +33,24 @@
 .hero-gear .pole-icon {
   --stool-ink: var(--color-ink);
 }
+.hero-gear .orbit-node {
+  border-radius: 50%;
+  outline-offset: -4px;
+}
+.hero-gear .orbit-node:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+}
 .hero-gear-hint {
+  margin-top: 0.5rem;
   color: var(--color-ink);
   font-size: 0.875rem;
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 5px;
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* Holds still while a planet is being aimed at with the keyboard. */
+  .hero-gear-train:has(:focus-visible) :is(.orbit-seats, .orbit-bubble, .gear) {
+    animation-play-state: paused;
+  }
   .hero-gear-train {
     animation: hero-arrive 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
