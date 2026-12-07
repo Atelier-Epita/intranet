@@ -14,9 +14,9 @@ description: Permissions, règles de validation, création des comptes, adhésio
 | `members.member.create` | Créer, importer, synchroniser des membres ; voir et relancer les créations en échec | — |
 | `members.member.update` | Modifier prénom, nom, pôles, sites, statut, mandats | — |
 | `members.member.delete` | Faire partir un membre, annuler un départ, voir les membres supprimés | — |
-| `members.member.read_private` | Voir e-mail personnel, téléphone, date de naissance d'un autre membre | Sensible (passkey) |
-| `members.member.export` | Exporter la liste en CSV | Sensible (passkey) |
-| `members.member.force_delete` | Effacer immédiatement un membre | Sensible (passkey) |
+| `members.member.read_private` | Voir e-mail personnel, téléphone, date de naissance d'un autre membre | Sensible (second facteur) |
+| `members.member.export` | Exporter la liste en CSV | Sensible (second facteur) |
+| `members.member.force_delete` | Effacer immédiatement un membre | Sensible (second facteur) |
 | `members.status.manage` | Créer, modifier, supprimer des statuts | — |
 | `members.training.manage` | Gérer les types de formation | — |
 | `members.training.validate` | Valider ou révoquer une formation | — |

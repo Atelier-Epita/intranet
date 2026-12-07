@@ -1,6 +1,6 @@
 {
   "navLabel": "Sections des finances",
-  "sensitiveHint": "Action sensible : une validation avec votre clé d'accès peut être demandée.",
+  "sensitiveHint": "Action sensible : une validation par second facteur (clé d'accès ou application TOTP) peut être demandée.",
   "all": "Tous",
   "none": "Aucun",
   "create": "Créer",

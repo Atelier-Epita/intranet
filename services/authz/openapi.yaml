@@ -3,7 +3,8 @@ info:
   title: Authz API
   version: 1.0.0
   description: |
-    Permission catalogue, roles, grants, assignments, API keys, login history and organization settings.
+    Permission catalogue, roles, grants, assignments, API keys, second factors (TOTP, WebAuthn), login history
+    and organization settings.
     Every `/v1/authz/*` route requires authentication; permissions are checked through the authz decision
     engine (elevated permissions need admin mode, sensitive ones a recent passkey step-up).
     Internal decisions are served by ConnectRPC on the same port (`/authz.v1.AuthzService/*`, see proto/authz/v1).
@@ -262,6 +263,90 @@ paths:
     post:
       operationId: rotateMyAPIKey
       responses: {'200': {$ref: '#/components/responses/CreatedAPIKey'}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/me/mfa:
+    get:
+      operationId: listMyFactors
+      summary: Confirmed second factors of the caller (users only)
+      parameters: [{$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200':
+          description: Page
+          content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Factor'}}, next_cursor: {type: string}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/authz/me/mfa/totp:
+    post:
+      operationId: createMyTOTP
+      summary: Start the registration of a TOTP app (pending until confirmed, 15 minutes)
+      description: |
+        The secret is returned once. The first factor only needs a session; further factors need a step-up
+        less than 15 minutes old (403 `step_up_required`). At most 10 factors (409 `mfa_factor_limit`).
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/FactorName'}}}}
+      responses:
+        '201':
+          description: Pending factor
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, secret, otpauth_uri]
+                properties:
+                  id: {type: string}
+                  secret: {type: string, description: Base32 secret (SHA1, 6 digits, 30 s)}
+                  otpauth_uri: {type: string, description: '`otpauth://totp/...` URI to render as a QR code'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/authz/me/mfa/totp/{id}/confirm:
+    parameters: [{$ref: '#/components/parameters/factor'}]
+    post:
+      operationId: confirmMyTOTP
+      summary: Confirm a pending TOTP factor with a first code
+      description: Same step-up rule as the creation. A wrong code gives 422 with `fields.code = invalid`.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [code], properties: {code: {type: string, maxLength: 16}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Factor'}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/me/mfa/webauthn/begin:
+    post:
+      operationId: beginMyWebAuthn
+      summary: Start the registration of a security key or passkey
+      description: |
+        Same step-up rule as TOTP. Returns a single-use ceremony (5 minutes) and the
+        PublicKeyCredentialCreationOptionsJSON for navigator.credentials.create (resident key and user
+        verification preferred, registered keys excluded).
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/FactorName'}}}}
+      responses:
+        '200':
+          description: Ceremony
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challenge_id, options]
+                properties:
+                  challenge_id: {type: string}
+                  options: {type: object, description: PublicKeyCredentialCreationOptionsJSON}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/authz/me/mfa/webauthn/finish:
+    post:
+      operationId: finishMyWebAuthn
+      summary: Verify the browser registration response and store the key
+      description: |
+        Same step-up rule. Unknown or expired ceremony: 404 `mfa_challenge_not_found`; invalid response: 422
+        `fields.credential = invalid`; key already registered: 409 `mfa_factor_exists`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge_id, credential]
+              properties:
+                challenge_id: {type: string, maxLength: 64}
+                credential: {type: object, description: RegistrationResponseJSON returned by navigator.credentials.create}
+      responses: {'201': {$ref: '#/components/responses/Factor'}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/authz/me/mfa/{id}:
+    parameters: [{$ref: '#/components/parameters/factor'}]
+    delete:
+      operationId: deleteMyFactor
+      summary: Delete a second factor (step-up required)
+      responses: {'204': {description: Deleted}, default: {$ref: '#/components/responses/Problem'}}
   /v1/authz/projects/{id}/api-keys:
     parameters: [{$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/site'}]
     get:
@@ -396,6 +481,7 @@ components:
     cursor: {name: cursor, in: query, schema: {type: string}}
     role: {name: role, in: path, required: true, schema: {type: string}}
     key: {name: key, in: path, required: true, schema: {type: string}}
+    factor: {name: id, in: path, required: true, schema: {type: string}}
     project: {name: id, in: path, required: true, schema: {type: string}}
     site: {name: site, in: query, description: Site of the project, so that site-level grants apply, schema: {type: string}}
   responses:
@@ -403,6 +489,7 @@ components:
       description: Error (RFC 9457); 403 codes include `admin_mode_required` and `step_up_required`
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
     Role: {description: Role, content: {application/json: {schema: {$ref: '#/components/schemas/Role'}}}}
+    Factor: {description: Second factor, content: {application/json: {schema: {$ref: '#/components/schemas/Factor'}}}}
     RolePage:
       description: Page
       content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Role'}}, next_cursor: {type: string}}}}}
@@ -551,6 +638,20 @@ components:
         revoked_at: {type: string, format: date-time}
         version: {type: integer}
         created_at: {type: string, format: date-time}
+    FactorName:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 64, description: Label chosen by the user (trimmed)}
+    Factor:
+      type: object
+      required: [id, kind, name, created_at]
+      properties:
+        id: {type: string}
+        kind: {type: string, enum: [totp, webauthn]}
+        name: {type: string}
+        created_at: {type: string, format: date-time}
+        last_used_at: {type: string, format: date-time}
     Login:
       type: object
       properties:

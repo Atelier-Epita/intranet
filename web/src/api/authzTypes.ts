@@ -80,6 +80,31 @@ export interface ApiKeyInput {
   expires_at?: string;
 }
 
+/** Second factor kind: authenticator application (TOTP) or passkey (WebAuthn). */
+export type MfaKind = 'totp' | 'webauthn';
+
+/** A confirmed second factor of the caller. */
+export interface MfaFactor {
+  id: string;
+  kind: MfaKind;
+  name: string;
+  created_at: string;
+  last_used_at?: string;
+}
+
+/** TOTP factor awaiting its first code; the secret is returned only here. */
+export interface TotpEnrolment {
+  id: string;
+  secret: string;
+  otpauth_uri: string;
+}
+
+/** Passkey registration ceremony started by the server. */
+export interface PasskeyRegistration {
+  challenge_id: string;
+  options: PublicKeyCredentialCreationOptionsJSON;
+}
+
 export interface Login {
   id: string;
   user_id: string;

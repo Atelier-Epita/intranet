@@ -1,5 +1,5 @@
-// Command authz serves authorization decisions (ConnectRPC), roles, API keys, login history
-// and organization settings (REST), backed by MongoDB and Permify.
+// Command authz serves authorization decisions and step-up verification (ConnectRPC), roles, API
+// keys, second factors, login history and organization settings (REST), backed by MongoDB and Permify.
 package main
 
 import (
@@ -13,6 +13,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/Atelier-Epita/intranet/pkg/cryptox"
+	"github.com/Atelier-Epita/intranet/pkg/cryptox/barbican"
 	"github.com/Atelier-Epita/intranet/pkg/gen/authz/v1/authzv1connect"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/kafkax"
@@ -27,6 +29,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/authz/internal/config"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/consumer"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/keycloak"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/mfa"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/permify"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/roles"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/rpc"
@@ -68,6 +71,15 @@ func openPermify(ctx context.Context, cfg config.Config) (*permify.Client, error
 	return pc, nil
 }
 
+// loadKEK returns the key encryption key of the TOTP secrets.
+func loadKEK(ctx context.Context, s cryptox.KEKSettings) (cryptox.KEK, error) {
+	if s.Source == "barbican" {
+		return barbican.LoadKEK(ctx, barbican.Config{AuthURL: s.BarbicanAuthURL, CredentialID: s.BarbicanCredID,
+			Secret: s.BarbicanSecret, Region: s.BarbicanRegion, SecretID: s.BarbicanSecretID})
+	}
+	return cryptox.NewAESKEKFromBase64(s.EnvKey)
+}
+
 // run wires the service from env vars and serves until ctx is cancelled.
 func run(ctx context.Context) error {
 	cfg, err := config.Load()
@@ -100,6 +112,16 @@ func run(ctx context.Context) error {
 	syncer := tuples.New(pc, st, log)
 	roleSvc := roles.New(st, syncer)
 	keySvc := apikeys.New(st, syncer, roleSvc, cfg.APIKeyPepper)
+	kek, err := loadKEK(ctx, cfg.KEK)
+	if err != nil {
+		return err
+	}
+	mfaSvc, err := mfa.New(st, cryptox.NewKeyring(db, kek), mfa.Config{
+		RPID: cfg.WebAuthn.RPID, RPName: cfg.WebAuthn.RPName, Origins: cfg.WebAuthn.Origins,
+	})
+	if err != nil {
+		return err
+	}
 	svcCtx := consumer.ServiceContext(ctx)
 	if err := seed.Run(svcCtx, st, roleSvc, cfg.Env == "development"); err != nil {
 		return err
@@ -122,7 +144,7 @@ func run(ctx context.Context) error {
 		return err
 	}
 	defer producer.Close()
-	erasure := consumer.Erasure{Keys: keySvc, Roles: roleSvc, Logins: st}
+	erasure := consumer.Erasure{Keys: keySvc, Roles: roleSvc, Logins: st, MFA: mfaSvc}
 	cons, err := kafkax.NewConsumer(kcfg, cfg.Service, consumer.Topics, consumer.Handler(st, erasure, log), log)
 	if err != nil {
 		return err
@@ -133,8 +155,11 @@ func run(ctx context.Context) error {
 	srv.AddCheck("permify", pc.Ping)
 	srv.AddCheck("kafka", producer.Ping)
 	srv.Engine.Use(principal.Middleware(verifier))
-	(&api.Handler{Authz: authz, Roles: roleSvc, Keys: keySvc, Store: st}).Register(srv.Engine)
-	path, h := authzv1connect.NewAuthzServiceHandler(&rpc.Handler{Decider: authz, Keys: keySvc, Verifier: verifier})
+	(&api.Handler{
+		Authz: authz, Roles: roleSvc, Keys: keySvc, Store: st, MFA: mfaSvc,
+		StepUp: api.StepUp{ACR: cfg.StepUpACR, MaxAge: cfg.StepUpMaxAge},
+	}).Register(srv.Engine)
+	path, h := authzv1connect.NewAuthzServiceHandler(&rpc.Handler{Decider: authz, Keys: keySvc, Verifier: verifier, MFA: mfaSvc})
 	srv.Engine.POST(path+"*method", gin.WrapH(h))
 
 	g, ctx := errgroup.WithContext(ctx)

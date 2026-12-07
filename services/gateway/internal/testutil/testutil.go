@@ -52,6 +52,17 @@ type Authz struct {
 	KeyCalls atomic.Int32
 	// LastToken is the last principal token received.
 	LastToken string
+	// StepUp configures the step-up RPCs.
+	StepUp StepUp
+}
+
+// StepUp is the second factor state of the fake authz: a user with TOTP and/or WebAuthn accepts
+// Code or ChallengeID; Locked rejects every verification.
+type StepUp struct {
+	TOTP, WebAuthn, Locked bool
+	Code, ChallengeID      string
+	// LastUser is the user ID of the last step-up call.
+	LastUser string
 }
 
 // StartAuthz serves a fake authz and returns it with a client.
@@ -90,6 +101,55 @@ func (a *Authz) AuthenticateAPIKey(_ context.Context, r *connect.Request[authzv1
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("unknown key"))
 	}
 	return connect.NewResponse(k), nil
+}
+
+// StepUpChallenge implements the RPC.
+func (a *Authz) StepUpChallenge(_ context.Context, r *connect.Request[authzv1.StepUpChallengeRequest]) (*connect.Response[authzv1.StepUpChallengeResponse], error) {
+	if a.Fail.Load() {
+		return nil, connect.NewError(connect.CodeUnavailable, errDown)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.LastToken, a.StepUp.LastUser = r.Msg.GetPrincipalToken(), r.Msg.GetUserId()
+	res := &authzv1.StepUpChallengeResponse{HasFactors: a.StepUp.TOTP || a.StepUp.WebAuthn, Totp: a.StepUp.TOTP}
+	if a.StepUp.WebAuthn {
+		res.WebauthnChallengeId, res.WebauthnOptionsJson = a.StepUp.ChallengeID, `{"challenge":"abc"}`
+	}
+	return connect.NewResponse(res), nil
+}
+
+// StepUpVerify implements the RPC.
+func (a *Authz) StepUpVerify(_ context.Context, r *connect.Request[authzv1.StepUpVerifyRequest]) (*connect.Response[authzv1.StepUpVerifyResponse], error) {
+	if a.Fail.Load() {
+		return nil, connect.NewError(connect.CodeUnavailable, errDown)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	m, s := r.Msg, a.StepUp
+	a.LastToken, a.StepUp.LastUser = m.GetPrincipalToken(), m.GetUserId()
+	switch {
+	case s.Locked:
+		return nil, connect.NewError(connect.CodeResourceExhausted, errors.New("locked"))
+	case !s.TOTP && !s.WebAuthn:
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("no factor"))
+	}
+	ok := (m.GetKind() == "totp" && s.TOTP && m.GetCode() == s.Code) ||
+		(m.GetKind() == "webauthn" && s.WebAuthn && m.GetChallengeId() == s.ChallengeID && m.GetCredentialJson() != "")
+	return connect.NewResponse(&authzv1.StepUpVerifyResponse{Ok: ok}), nil
+}
+
+// SetStepUp replaces the second factor state.
+func (a *Authz) SetStepUp(s StepUp) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.StepUp = s
+}
+
+// StepUpState returns the second factor state and the last token received.
+func (a *Authz) StepUpState() (StepUp, string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.StepUp, a.LastToken
 }
 
 // SetKey registers a key.

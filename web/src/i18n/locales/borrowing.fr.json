@@ -227,7 +227,7 @@
   },
   "identity": {
     "title": "Identité",
-    "notice": "Donnée sensible : l'affichage demande une validation par clé d'accès et chaque consultation est journalisée.",
+    "notice": "Donnée sensible : l'affichage demande une validation par second facteur et chaque consultation est journalisée.",
     "showPhoto": "Afficher la photo de la pièce",
     "replacePhoto": "Remplacer la photo de la pièce",
     "photoReplaced": "Photo remplacée.",

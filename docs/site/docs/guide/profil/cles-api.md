@@ -17,8 +17,8 @@ Une **clé d'API** permet à un script, un Raspberry Pi ou une machine d'appeler
   *autorisations de la clé* **∩** *permissions du propriétaire*. Si vous perdez un droit, vos clés le perdent aussi.
 - Une clé de projet ne peut recevoir que des permissions de projet, sur ce projet uniquement.
 - Options : **date d'expiration**, **liste d'adresses IP autorisées** (notation CIDR, ex. `192.0.2.0/24`).
-- Une clé ne peut pas utiliser les permissions *sensibles* (elles exigent une validation par passkey,
-  impossible sans navigateur).
+- Une clé ne peut pas utiliser les permissions *sensibles* (elles exigent une validation par second
+  facteur, impossible sans navigateur).
 
 ## Créer une clé
 

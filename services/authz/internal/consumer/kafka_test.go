@@ -82,7 +82,7 @@ func TestKafka(t *testing.T) {
 	})
 
 	// Consumed: gateway sessions and member erasure.
-	erasure := consumer.Erasure{Keys: e.Keys, Roles: e.Roles, Logins: e.Store}
+	erasure := consumer.Erasure{Keys: e.Keys, Roles: e.Roles, Logins: e.Store, MFA: e.MFA}
 	cons, err := kafkax.NewConsumer(cfg, "authz-test-"+ids.New(), consumer.Topics, consumer.Handler(e.Store, erasure, e.Log), e.Log)
 	if err != nil {
 		t.Fatal(err)

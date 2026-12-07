@@ -63,7 +63,10 @@ func setupRole(t *testing.T, defaultRole string) (client, *testenv.Env) {
 	verifier, _ := principal.NewVerifier(signer.PublicKey())
 	srv := httpx.New(config.Common{Service: "authz", Env: config.EnvTest}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	srv.Engine.Use(principal.Middleware(verifier))
-	(&api.Handler{Authz: e.Authz, Roles: e.Roles, Keys: e.Keys, Store: e.Store}).Register(srv.Engine)
+	(&api.Handler{
+		Authz: e.Authz, Roles: e.Roles, Keys: e.Keys, Store: e.Store, MFA: e.MFA,
+		StepUp: api.StepUp{ACR: "passkey", MaxAge: 15 * time.Minute},
+	}).Register(srv.Engine)
 	return client{t: t, h: srv.Engine, signer: signer}, e
 }
 

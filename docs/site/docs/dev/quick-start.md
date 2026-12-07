@@ -44,7 +44,9 @@ Log in with the **dev login** `admin` / `admin`. It exists only when `APP_ENV=de
 `AUTH_DEV_LOGIN=true`; the gateway refuses to start with dev login and `APP_ENV=production`. The dev user has
 the fixed ID `00000000-0000-4000-8000-000000000001` and authz assigns it the seeded **Bureau** role in
 development. Dev sessions are created already "stepped up" (ACR `passkey`), so sensitive endpoints work for
-15 minutes after login; `GET /v1/auth/step-up` refreshes it.
+15 minutes after login; `GET /v1/auth/step-up` refreshes it without second factor (dev sessions only). Outside
+dev login, step-up uses a TOTP app or WebAuthn key registered under `/v1/authz/me/mfa` (WebAuthn needs
+`WEBAUTHN_RP_ID` / `WEBAUTHN_ORIGINS` to match the web host, `localhost` / `http://localhost:3000` by default).
 
 :::note Ports
 The default `HTTP_ADDR` of the shared config is `:8080`, and `METRICS_ADDR` defaults to `:9090` for every Go

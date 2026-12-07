@@ -7,10 +7,12 @@ import (
 	"log/slog"
 	"testing"
 
+	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/apikeys"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/authorizer"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/mfa"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/permify"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/permify/permifytest"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/roles"
@@ -18,8 +20,14 @@ import (
 	"github.com/Atelier-Epita/intranet/services/authz/internal/tuples"
 )
 
-// Pepper is the API key pepper used in tests.
-const Pepper = "test-pepper"
+// Test settings.
+const (
+	// Pepper is the API key pepper.
+	Pepper = "test-pepper"
+	// RPID and Origin are the WebAuthn relying party.
+	RPID   = "localhost"
+	Origin = "http://localhost:3000"
+)
 
 // Env holds wired services.
 type Env struct {
@@ -29,6 +37,8 @@ type Env struct {
 	Roles   *roles.Service
 	Keys    *apikeys.Service
 	Authz   *authorizer.Authorizer
+	MFA     *mfa.Service
+	Keyring *cryptox.Keyring
 	Log     *slog.Logger
 }
 
@@ -45,9 +55,18 @@ func New(t testing.TB, defaultRole string) *Env {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	sync := tuples.New(pc, st, log)
 	rs := roles.New(st, sync)
+	kek, err := cryptox.NewAESKEK(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyring := cryptox.NewKeyring(db, kek)
+	m, err := mfa.New(st, keyring, mfa.Config{RPID: RPID, RPName: "L'Atelier", Origins: []string{Origin}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	return &Env{
 		Store: st, Permify: pc, Sync: sync, Roles: rs, Keys: apikeys.New(st, sync, rs, Pepper),
-		Authz: authorizer.New(st, pc, authorizer.Options{DefaultRole: defaultRole}), Log: log,
+		Authz: authorizer.New(st, pc, authorizer.Options{DefaultRole: defaultRole}), MFA: m, Keyring: keyring, Log: log,
 	}
 }
 

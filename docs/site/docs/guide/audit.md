@@ -25,9 +25,10 @@ Jamais de nom, d'e-mail ni de texte libre : le journal est donc conservé même 
 
 ## Consulter le journal
 
-Permission : `audit.record.read` (**sensible** : validation par passkey requise). Ouvrez
-**Administration** → **Journal d'audit** (`/app/admin/audit-log`). Si la passkey est demandée,
-cliquez sur **Valider avec une clé d'accès**, puis revenez sur la page.
+Permission : `audit.record.read` (**sensible** : validation par second facteur requise). Ouvrez
+**Administration** → **Journal d'audit** (`/app/admin/audit-log`). Si la validation est demandée,
+cliquez sur **Valider mon identité** et confirmez avec votre clé d'accès ou votre code TOTP : le journal
+se recharge ensuite.
 
 - **Rechercher** (*listAuditRecords*, du plus récent au plus ancien) : remplissez un ou plusieurs filtres,
   **Acteur** (identifiant de l'utilisateur ou de la clé), **Ressource** (ARN exact), **Action**,

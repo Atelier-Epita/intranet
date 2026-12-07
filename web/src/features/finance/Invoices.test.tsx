@@ -114,6 +114,7 @@ describe('InvoicesPage', () => {
         return current;
       },
       'GET /v1/finance/payments': page([]),
+      'POST /v1/auth/step-up/challenge': { methods: ['totp'] },
     });
     render('/app/finance/invoices?panel=invoice&id=I1');
     expect(await screen.findByRole('dialog', { name: 'Facture (brouillon)' })).toBeInTheDocument();
@@ -123,7 +124,11 @@ describe('InvoicesPage', () => {
       within(confirm).getByText(/attribue définitivement le prochain numéro/),
     ).toBeInTheDocument();
     await user.click(within(confirm).getByRole('button', { name: 'Émettre la facture' }));
-    expect(await within(confirm).findByRole('link', { name: /clé d'accès/ })).toBeInTheDocument();
+    const stepUpDialog = await screen.findByRole('dialog', { name: 'Valider votre identité' });
+    await user.click(within(stepUpDialog).getByRole('button', { name: 'Annuler' }));
+    expect(
+      await within(confirm).findByRole('button', { name: 'Valider mon identité' }),
+    ).toBeInTheDocument();
     stepUp = false;
     await user.click(within(confirm).getByRole('button', { name: 'Émettre la facture' }));
     expect(

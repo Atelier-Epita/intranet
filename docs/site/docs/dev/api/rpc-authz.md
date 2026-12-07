@@ -21,6 +21,8 @@ The gateway only routes `/v1/*` prefixes, so these paths are not reachable from 
 | `SubjectRoles` | Global and project roles the principal belongs to (event invitations) | required | as `Check` |
 | `LookupSubjects` | Users holding a permission on a resource (notification recipients) | service principal | as `Check`; `permission_denied` (not a service), `invalid_argument` (unknown permission, bad target) |
 | `AuthenticateAPIKey` | Validate a raw API key | none | `unauthenticated` (unknown, revoked, expired or malformed key), `unavailable` |
+| `StepUpChallenge` | Second factors of a user, and a WebAuthn assertion request when it has security keys | gateway service principal | `unauthenticated`, `permission_denied` (not the `gateway` service), `invalid_argument` (no `user_id`), `unavailable` |
+| `StepUpVerify` | Check a TOTP code or WebAuthn assertion of a user; failures count toward the lockout | gateway service principal | as `StepUpChallenge`; `resource_exhausted` (5 failures in 5 minutes), `failed_precondition` (no factor), `invalid_argument` (unknown kind). A wrong proof is `ok=false`, not an error |
 
 A denial is **not** an error: `Check` answers `allowed=false` with a reason.
 
@@ -51,7 +53,7 @@ A denial is **not** an error: `Check` answers `allowed=false` with a reason.
 | `REASON_UNSPECIFIED` | not returned |
 | `REASON_ALLOWED` | allowed |
 | `REASON_DENIED` | no grant, anonymous principal, unusable API key or target that does not match the permission |
-| `REASON_STEP_UP_REQUIRED` | sensitive permission without a recent passkey validation |
+| `REASON_STEP_UP_REQUIRED` | sensitive permission without a recent second factor validation |
 | `REASON_ADMIN_MODE_REQUIRED` | elevated permission without admin mode |
 | `REASON_UNKNOWN_PERMISSION` | permission absent from `pkg/catalog` |
 
@@ -118,6 +120,22 @@ permission, not its possession). Computed from the MongoDB grants. `authzclient.
 A successful call also updates the key `last_used_at` (at most once a minute). Expiry and CIDR checks on the
 response are enforced by the gateway.
 
+### StepUpChallenge / StepUpVerify
+
+| Message | Field | Type | Description |
+|---|---|---|---|
+| `StepUpChallengeRequest` | `principal_token` | string | Token of the `gateway` service principal |
+| | `user_id` | string | Keycloak ID of the user to step up |
+| `StepUpChallengeResponse` | `has_factors` | bool | False without confirmed factor |
+| | `totp` | bool | The user has a TOTP factor |
+| | `webauthn_challenge_id` | string | Single-use ceremony (5 minutes), empty without security key |
+| | `webauthn_options_json` | string | PublicKeyCredentialRequestOptionsJSON |
+| `StepUpVerifyRequest` | `principal_token`, `user_id` | string | As above |
+| | `kind` | string | `webauthn` or `totp` |
+| | `challenge_id`, `credential_json` | string | WebAuthn ceremony ID and AuthenticationResponseJSON |
+| | `code` | string | TOTP code |
+| `StepUpVerifyResponse` | `ok` | bool | True when the factor is valid |
+
 ## Authentication of internal calls
 
 ```mermaid
@@ -144,7 +162,7 @@ sequenceDiagram
 
 | Caller | RPCs | Through |
 |---|---|---|
-| gateway | `AuthenticateAPIKey` (results cached in Valkey), `EffectivePermissions` (`/v1/auth/me`) | raw client `authzclient.New(AUTHZ_URL).RPC()` |
+| gateway | `AuthenticateAPIKey` (results cached in Valkey), `EffectivePermissions` (`/v1/auth/me`), `StepUpChallenge` / `StepUpVerify` (`/v1/auth/step-up/*`, service token) | raw client `authzclient.New(AUTHZ_URL).RPC()` |
 | members, audit, files, events | `Check`, `LookupResources` | `authzclient.Client` |
 | notifications | `LookupSubjects` (recipient resolution, service token) | `authzclient.Client.Subjects` |
 | inventory | `Check`, `LookupResources` (handler interfaces) | `authzclient.Scope`; not wired in a `main` yet |

@@ -1,3 +1,5 @@
+import type { MfaKind } from './authzTypes';
+
 /** RFC 9457 problem details returned by the API on error. */
 export interface Problem {
   type: string;
@@ -72,6 +74,17 @@ export interface Me {
   permissions: string[];
   can_admin_mode: boolean;
 }
+
+/** Second factors accepted by a step-up, with the passkey assertion to sign when available. */
+export interface StepUpChallenge {
+  methods: MfaKind[];
+  webauthn?: { challenge_id: string; options: PublicKeyCredentialRequestOptionsJSON };
+}
+
+/** Proof completing a step-up. */
+export type StepUpProof =
+  | { kind: 'webauthn'; challenge_id: string; credential: AuthenticationResponseJSON }
+  | { kind: 'totp'; code: string };
 
 export interface SearchResult {
   type: string;

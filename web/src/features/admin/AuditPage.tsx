@@ -32,7 +32,7 @@ export function rangeToIso(range: DateRange | null): { from?: string; to?: strin
   return { from: new Date(`${range.start}T00:00:00`).toISOString(), to: to.toISOString() };
 }
 
-/** Audit log viewer (sensitive: may require a passkey step-up); records open in a modal. */
+/** Audit log viewer (sensitive: may require a step-up); records open in a modal. */
 export function AuditPage() {
   const { t, i18n } = useTranslation();
   const details = useRouteOverlay('audit-record');

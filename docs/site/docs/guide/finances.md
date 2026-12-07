@@ -11,8 +11,9 @@ ensuite) : les noms d'opérations de l'[API Finance](/dev/api/finance) sont indi
 scripts. L'association est **assujettie à la TVA** ; vos clients peuvent l'être ou non.
 
 La plupart des actions financières sont **sensibles** : émettre une facture, enregistrer un paiement, approuver
-un achat ou une note de frais, gérer les budgets, exporter la comptabilité demandent une validation récente par
-passkey.
+un achat ou une note de frais, gérer les budgets, exporter la comptabilité demandent une
+[validation récente par second facteur](./roles/mode-admin.md#validation-par-second-facteur) (clé d'accès ou
+application TOTP).
 
 ## Tableau de bord
 

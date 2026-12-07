@@ -7,8 +7,8 @@ import (
 	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
 )
 
-// Erasure revokes the API keys, removes the role assignments and deletes the login history
-// of an erased user.
+// Erasure revokes the API keys, removes the role assignments and deletes the login history and
+// the second factors of an erased user.
 type Erasure struct {
 	Keys interface {
 		RevokeOwner(ctx context.Context, owner principal.OwnerKind, ownerID string) error
@@ -18,6 +18,9 @@ type Erasure struct {
 	}
 	Logins interface {
 		DeleteLogins(ctx context.Context, userID string) error
+	}
+	MFA interface {
+		Erase(ctx context.Context, userID string) error
 	}
 }
 
@@ -29,5 +32,8 @@ func (e Erasure) Erase(ctx context.Context, userID string) error {
 	if err := e.Roles.RemoveSubject(ctx, model.SubjectUser, userID); err != nil {
 		return err
 	}
-	return e.Logins.DeleteLogins(ctx, userID)
+	if err := e.Logins.DeleteLogins(ctx, userID); err != nil {
+		return err
+	}
+	return e.MFA.Erase(ctx, userID)
 }

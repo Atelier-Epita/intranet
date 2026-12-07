@@ -29,7 +29,8 @@ principal) → rate limit → API key audit → `/v1/auth/*` handlers, or route 
 
 ## Dependencies
 
-- Services: **authz** (ConnectRPC `AuthenticateAPIKey`, `EffectivePermissions`), every routed upstream.
+- Services: **authz** (ConnectRPC `AuthenticateAPIKey`, `EffectivePermissions`, `StepUpChallenge`,
+  `StepUpVerify`), every routed upstream.
 - Infrastructure: Valkey, Kafka, Keycloak (OIDC, optional in development).
 - Libraries: `authzclient`, `httpx`, `kafkax`, `principal`, `audit`, `cloudevent`, `outbox`, `problem`, `config`,
   `logging`, `telemetry`.
@@ -38,10 +39,10 @@ principal) → rate limit → API key audit → `/v1/auth/*` handlers, or route 
 
 | Kind | Name | Notes |
 |---|---|---|
-| HTTP | `/v1/auth/config`, `login`, `callback`, `step-up`, `me`, `logout`, `dev-login` | [API reference](/dev/api/gateway) |
+| HTTP | `/v1/auth/config`, `login`, `callback`, `step-up/challenge`, `step-up/verify`, `step-up` (dev only), `me`, `logout`, `dev-login` | [API reference](/dev/api/gateway) |
 | HTTP | every other `/v1/*` path | proxied according to `GATEWAY_ROUTES` |
-| RPC out | `authz.v1.AuthzService/AuthenticateAPIKey`, `EffectivePermissions` | |
-| Kafka out | `gateway.session.v1` | `created`, `failed`, `ended` (user ID, IP, user agent ≤ 256 chars, method, reason) |
+| RPC out | `authz.v1.AuthzService/AuthenticateAPIKey`, `EffectivePermissions`, `StepUpChallenge`, `StepUpVerify` | step-up RPCs signed as the `gateway` service principal |
+| Kafka out | `gateway.session.v1` | `created`, `failed`, `ended` (user ID, IP, user agent ≤ 256 chars, method, reason); `step_up=true` on step-ups and step-up failures (`step_up_failed`, `step_up_locked`) |
 | Kafka out | `audit.records.v1` | `gateway.session.create/login/end`, `gateway.apikey.authenticate` (denied), `gateway.apikey.request` (every API key call) |
 | Kafka in | `authz.apikey.v1` | `revoked`, `rotated`, `deleted` → drop cached validations |
 
@@ -79,7 +80,7 @@ Kafka publishing is asynchronous through a bounded buffer (`EVENT_BUFFER`); over
 | `OIDC_REDIRECT_URL` | `http://localhost:8080/v1/auth/callback` | Callback URL |
 | `OIDC_POST_LOGOUT_REDIRECT_URL` | `WEB_URL/` | After IdP logout |
 | `OIDC_SCOPES` | `openid,profile,email` | Requested scopes |
-| `OIDC_STEP_UP_ACR` | `passkey` | ACR required by step-up |
+| `OIDC_STEP_UP_ACR` | `passkey` | Session ACR set by a second factor step-up (must match authz `STEP_UP_ACR`) |
 | `SESSION_IDLE_TIMEOUT`, `SESSION_ABSOLUTE_LIFETIME` | `2h`, `12h` | Session lifetimes |
 | `SESSION_COOKIE_SECURE` | `true` except development | Must stay `true` in production |
 | `AUTH_FLOW_TTL` | `10m` | Pending login lifetime |

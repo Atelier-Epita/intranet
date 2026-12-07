@@ -22,7 +22,7 @@ forme d'onglets en haut de page.
 | **Journal d'audit** | `/app/admin/audit-log` | `audit.record.read` (sensible) | Historique vérifiable des actions |
 
 Seule la section **Clés d'API** demande le [mode administrateur](./roles/mode-admin.md) ; le
-**Journal d'audit** demande une [validation par passkey](./roles/mode-admin.md#validation-par-passkey).
+**Journal d'audit** demande une [validation par second facteur](./roles/mode-admin.md#validation-par-second-facteur).
 
 Les rôles et attributions sont décrits dans [rôles : tâches courantes](./roles/taches.md), le journal
 dans [journal d'audit](./audit.md).

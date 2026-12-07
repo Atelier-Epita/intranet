@@ -24,6 +24,7 @@ import { memberKeys } from '../members/queries';
 import { NotificationSettings, SETTINGS_ANCHOR } from '../notifications/NotificationSettings';
 import { ApiKeysSection } from './ApiKeysSection';
 import { LoginHistory } from './LoginHistory';
+import { TwoFactorSection } from './TwoFactorSection';
 
 export const PROFILE_TABS = ['profile', 'security', 'notifications'] as const;
 export type ProfileTab = (typeof PROFILE_TABS)[number];
@@ -92,6 +93,9 @@ export function ProfilePage() {
         )}
         {tab === 'security' && (
           <>
+            <Card title={t('profile.mfa.title')}>
+              <TwoFactorSection />
+            </Card>
             <Card title={t('apiKeys.title')}>
               <ApiKeysSection />
             </Card>

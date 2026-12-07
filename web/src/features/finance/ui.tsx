@@ -49,7 +49,7 @@ export function InvoiceStatus({ invoice }: { invoice: Invoice }) {
   );
 }
 
-/** Notice next to sensitive actions (a passkey step-up may be requested). */
+/** Notice next to sensitive actions (a second factor may be requested). */
 export function SensitiveNotice({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
   return (

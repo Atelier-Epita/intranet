@@ -55,13 +55,13 @@ func TestOIDCLogin(t *testing.T) {
 	}
 	e.cookie = second
 
-	// Step-up re-authenticates with acr_values and refreshes ACR / auth_time.
-	if loc := e.oidcLogin("/v1/auth/step-up?redirect=/app/finance"); loc != webOrigin+"/app/finance" {
-		t.Fatalf("step-up redirect: %s", loc)
-	}
+	// An OIDC login is not a step-up: the provider ACR is kept.
 	e.do(http.MethodGet, "/v1/members", "", nil)
-	if p := e.upstreamPrincipal(); p.ACR != "passkey" || !p.SteppedUp("passkey", 15*time.Minute, time.Now()) {
-		t.Fatalf("step-up principal: %+v", p)
+	if p := e.upstreamPrincipal(); p.SteppedUp("passkey", 15*time.Minute, time.Now()) {
+		t.Fatalf("login stepped up: %+v", p)
+	}
+	if w := e.do(http.MethodGet, "/v1/auth/step-up", "", nil); w.Code != http.StatusNotFound {
+		t.Fatalf("OIDC step-up redirect still served: %d", w.Code)
 	}
 
 	w := e.do(http.MethodPost, "/v1/auth/logout", "", nil)
@@ -69,8 +69,8 @@ func TestOIDCLogin(t *testing.T) {
 	if w.Code != http.StatusOK || !strings.HasPrefix(out.EndSessionURL, e.idp.URL+"/logout?") || len(e.idp.Revoked) != 1 {
 		t.Fatalf("logout: %d %+v", w.Code, out)
 	}
-	evs := e.waitMessages("gateway.session.v1", 4)
-	if evs[0]["data"].(map[string]any)["method"] != "oidc" || evs[3]["type"] != "gateway.session.ended" {
+	evs := e.waitMessages("gateway.session.v1", 3)
+	if evs[0]["data"].(map[string]any)["method"] != "oidc" || evs[2]["type"] != "gateway.session.ended" {
 		t.Fatalf("events: %v", evs)
 	}
 }
@@ -94,14 +94,10 @@ func TestOIDCFailures(t *testing.T) {
 	if w := e.do(http.MethodGet, "/v1/auth/callback?code=bad&state="+state, "", nil); w.Header().Get("Location") != failed {
 		t.Fatal("bad code")
 	}
-	e.idp.StepUpACR = "1"
-	if loc := e.oidcLogin("/v1/auth/step-up"); loc != failed {
-		t.Fatalf("weak step-up accepted: %s", loc)
-	}
 	if e.cookie != "" {
 		t.Fatal("session created on failure")
 	}
-	e.waitMessages("gateway.session.v1", 4)
+	e.waitMessages("gateway.session.v1", 3)
 
 	down := newEnv(t, func(c *config.Config) { c.OIDC.IssuerURL = "http://127.0.0.1:1" })
 	if w := down.do(http.MethodGet, "/v1/auth/login", "", nil); w.Code != http.StatusServiceUnavailable {

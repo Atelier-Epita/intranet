@@ -116,7 +116,7 @@ describe('AccountingPage', () => {
   it('reports a step-up requirement', async () => {
     mockApi({ ...financeBase, 'GET /v1/finance/journal': () => problem(403, 'step_up_required') });
     renderWithRouter(<AccountingPage />, { permissions: [Permissions.exportRun] });
-    expect(await screen.findByRole('link', { name: /clé d'accès/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Valider mon identité' })).toBeInTheDocument();
   });
 });
 

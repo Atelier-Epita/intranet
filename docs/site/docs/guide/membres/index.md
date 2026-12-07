@@ -31,7 +31,7 @@ Sur la fiche d'un membre, ces informations sont réparties en onglets : **Profil
 
 L'e-mail personnel, le téléphone et la date de naissance ne sont visibles que par le membre lui-même et par
 les personnes ayant la permission sensible `members.member.read_private` (après
-[validation par passkey](../roles/mode-admin.md#validation-par-passkey)). À l'écran, elles sont masquées
+[validation par second facteur](../roles/mode-admin.md#validation-par-second-facteur)). À l'écran, elles sont masquées
 sous **Informations privées** jusqu'à ce que vous cliquiez sur **Afficher**. Chaque consultation de ces
 données par un tiers est enregistrée dans le [journal d'audit](../audit.md).
 Ces données sont chiffrées avec une clé propre à chaque membre.

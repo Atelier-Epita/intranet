@@ -1,8 +1,9 @@
-import { AlertCircle } from '@untitledui/icons';
+import { AlertCircle, CheckCircle } from '@untitledui/icons';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { stepUpUrl } from '../api/auth';
 import { ApiError } from '../api/client';
 import { useSession } from './SessionContext';
+import { useStepUp } from './stepUp';
 import { useAdminMode } from './useAdminMode';
 
 const KNOWN = new Set([
@@ -82,6 +83,17 @@ const KNOWN = new Set([
   'authorisation_failed',
   'not_active',
   'not_pending',
+  // Second factors.
+  'mfa_invalid',
+  'mfa_locked',
+  'mfa_not_enrolled',
+  'mfa_factor_limit',
+  'mfa_factor_not_found',
+  'mfa_factor_exists',
+  'mfa_factor_confirmed',
+  'mfa_challenge_not_found',
+  'authz_unavailable',
+  'session_unavailable',
 ]);
 
 function messageKey(err: unknown): string {
@@ -108,24 +120,29 @@ const BUTTON =
 const PRIMARY = `${BUTTON} bg-brand-solid text-black hover:bg-brand-solid_hover`;
 const SECONDARY = `${BUTTON} bg-primary text-secondary ring-1 ring-primary ring-inset hover:bg-primary_hover`;
 
-function currentPath(): string {
-  return `${window.location.pathname}${window.location.search}`;
-}
-
 export interface ProblemAlertProps {
   error: unknown;
   onRetry?: () => void;
 }
 
 /**
- * Displays an API error. `step_up_required` offers a passkey validation and
- * `admin_mode_required` offers to enable admin mode; technical details are never shown.
+ * Displays an API error. `step_up_required` opens the second factor dialog, then offers the
+ * retry; `admin_mode_required` offers to enable admin mode; technical details are never shown.
  */
 export function ProblemAlert({ error, onRetry }: ProblemAlertProps) {
   const { t } = useTranslation();
   const { me } = useSession();
   const [, setAdminMode] = useAdminMode();
+  const stepUp = useStepUp();
+  // The error the identity was confirmed for: a new refusal asks again.
+  const [confirmedFor, setConfirmedFor] = useState<unknown>();
   const key = messageKey(error);
+
+  async function confirmIdentity() {
+    if (await stepUp()) setConfirmedFor(error);
+  }
+
+  if (key === 'step_up_required' && confirmedFor === error) return <StepUpDone onRetry={onRetry} />;
 
   return (
     <div
@@ -142,9 +159,14 @@ export function ProblemAlert({ error, onRetry }: ProblemAlertProps) {
         onRetry) && (
         <div className="flex flex-wrap gap-2">
           {key === 'step_up_required' && (
-            <a className={PRIMARY} href={stepUpUrl(currentPath())}>
+            <button
+              type="button"
+              className={PRIMARY}
+              aria-haspopup="dialog"
+              onClick={() => void confirmIdentity()}
+            >
               {t('problem.stepUpAction')}
-            </a>
+            </button>
           )}
           {key === 'admin_mode_required' && me.can_admin_mode && (
             <button type="button" className={SECONDARY} onClick={() => setAdminMode(true)}>
@@ -156,6 +178,41 @@ export function ProblemAlert({ error, onRetry }: ProblemAlertProps) {
               {t('common.retry')}
             </button>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Shown once the identity is confirmed; focus moves to the retry button (or the message). */
+function StepUpDone({ onRetry }: { onRetry?: () => void }) {
+  const { t } = useTranslation();
+  const retry = useRef<HTMLButtonElement>(null);
+  const message = useRef<HTMLParagraphElement>(null);
+  // Layout effect: runs before React Aria restores focus to the (removed) step-up button.
+  useLayoutEffect(() => {
+    (retry.current ?? message.current)?.focus();
+  }, []);
+
+  return (
+    <div
+      role="status"
+      className="flex flex-col gap-3 rounded-xl bg-success-primary p-4 text-sm ring-1 ring-success_subtle sm:flex-row sm:items-start"
+      data-ui
+    >
+      <CheckCircle className="size-5 shrink-0 text-fg-success-primary" aria-hidden="true" />
+      <p
+        ref={message}
+        tabIndex={-1}
+        className="min-w-0 flex-1 font-medium text-success-primary outline-hidden"
+      >
+        {t('problem.stepUpDone')}
+      </p>
+      {onRetry && (
+        <div className="flex flex-wrap gap-2">
+          <button ref={retry} type="button" className={PRIMARY} onClick={onRetry}>
+            {t('common.retry')}
+          </button>
         </div>
       )}
     </div>

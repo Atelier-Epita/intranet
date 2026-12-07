@@ -108,9 +108,7 @@ describe('ApiKeysSection', () => {
         name: 'Révoquer',
       }),
     );
-    expect(
-      await screen.findByRole('link', { name: "Valider avec une clé d'accès" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Valider mon identité' })).toBeInTheDocument();
     expect(api.find('DELETE /v1/authz/me/api-keys/k1')).toHaveLength(1);
   });
 });

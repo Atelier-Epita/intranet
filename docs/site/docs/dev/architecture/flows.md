@@ -20,7 +20,7 @@ sequenceDiagram
   U->>G: GET /v1/auth/login?redirect=/app
   G->>V: store flow (state, nonce, PKCE verifier), TTL 10 min
   G-->>U: 302 to Keycloak authorize URL
-  U->>K: authenticate (Google only, MFA / passkey)
+  U->>K: authenticate (Google only)
   K-->>U: 302 /v1/auth/callback?code&state
   U->>G: GET /v1/auth/callback
   G->>V: consume flow (single use)

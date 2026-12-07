@@ -1,6 +1,6 @@
 {
   "navLabel": "Finance sections",
-  "sensitiveHint": "Sensitive action: you may be asked to confirm with your passkey.",
+  "sensitiveHint": "Sensitive action: you may be asked to confirm with your second factor (passkey or TOTP app).",
   "all": "All",
   "none": "None",
   "create": "Create",

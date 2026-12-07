@@ -1,7 +1,7 @@
 ---
 title: Mon profil
 sidebar_label: Aperçu
-description: Consulter et modifier son profil, télécharger ses données, voir son historique de connexion.
+description: Consulter et modifier son profil, télécharger ses données, gérer ses seconds facteurs, voir son historique de connexion.
 ---
 
 # Mon profil
@@ -10,8 +10,8 @@ Votre profil est créé lors de votre inscription (ou automatiquement à votre p
 Il contient vos informations d'identité, vos coordonnées privées, vos pôles, vos sites et votre statut.
 
 Ouvrez-le depuis le menu utilisateur (votre nom, en haut à droite) → **Mon profil** (`/app/profile`).
-La page comporte cinq parties : votre profil, **Mes données**, **Notifications**, **Mes clés d'API** et
-**Historique de connexion**.
+La page comporte trois onglets : **Profil** (votre profil et **Mes données**), **Sécurité**
+(**Authentification à deux facteurs**, **Mes clés d'API** et **Historique de connexion**) et **Notifications**.
 
 ## Consulter et modifier son profil
 
@@ -36,6 +36,40 @@ utilisateur (voir [démarrage rapide](../demarrage-rapide.md#changer-la-langue-e
 
 **Télécharger mes données** produit un fichier `my-data.json` avec tout ce qui vous concerne (RGPD).
 Voir [mes données personnelles](./donnees-personnelles.md).
+
+## Authentification à deux facteurs
+
+Onglet **Sécurité**. Une **clé d'accès** (passkey) ou une **application TOTP** confirme votre identité avant
+les actions sensibles (données privées, finances, audit…), voir la
+[validation par second facteur](../roles/mode-admin.md#validation-par-second-facteur). Enregistrez-en au moins
+deux (par exemple la clé d'accès de votre ordinateur et une application sur votre téléphone) pour ne pas
+être bloqué si vous perdez un appareil ; vous pouvez en avoir 10 au maximum.
+
+**Ajouter une clé d'accès** :
+
+1. Cliquez sur **Ajouter une clé d'accès (passkey)**.
+2. Donnez-lui un **Nom** (ex. « Ordinateur portable », 64 caractères max), puis cliquez sur
+   **Créer la clé d'accès**.
+3. Le navigateur vous demande votre empreinte, votre visage, le code de l'appareil ou votre clé de sécurité.
+
+Le bouton est grisé si le navigateur ne gère pas les clés d'accès : utilisez une version récente de Chrome,
+Edge, Firefox ou Brave, ou une application TOTP.
+
+**Ajouter une application TOTP** (Aegis, 2FAS, Google Authenticator, Bitwarden…) :
+
+1. Cliquez sur **Ajouter une application TOTP**, donnez-lui un **Nom** (ex. « Téléphone »), puis
+   **Continuer**.
+2. Ajoutez le compte à votre application : depuis votre téléphone, touchez
+   **Ouvrir dans l'application d'authentification** ; sinon, affichez la **Clé secrète** (**Afficher**, puis
+   **Copier**) et saisissez-la dans l'application. Cette clé n'est affichée qu'une seule fois.
+3. Saisissez le **Code à 6 chiffres** affiché par l'application, puis cliquez sur **Valider**. Sans code
+   valide dans les 15 minutes, l'ajout expire : recommencez.
+
+À partir du deuxième facteur, l'ajout demande d'abord de valider votre identité avec un facteur existant.
+
+Le tableau liste vos facteurs : **Nom**, **Type** (« Clé d'accès » ou « Application TOTP »), **Ajouté le** et
+**Dernière utilisation**. Pour en retirer un : menu **Actions** de la ligne → **Supprimer**, confirmez, puis
+validez votre identité (une validation récente est toujours exigée).
 
 ## Historique de connexion
 

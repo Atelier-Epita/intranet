@@ -6,8 +6,9 @@ description: Authorization decisions, roles, grants, API keys, login history and
 # authz
 
 **Role**: the single authorization decision point. It answers `Check`, `CheckMany`, `LookupResources`,
-`EffectivePermissions`, `SubjectRoles`, `LookupSubjects` and `AuthenticateAPIKey` over [internal RPC](../api/rpc-authz.md), and exposes a REST API
-for roles, grants, assignments, API keys, login history and organization / site settings. MongoDB is the source
+`EffectivePermissions`, `SubjectRoles`, `LookupSubjects`, `AuthenticateAPIKey`, `StepUpChallenge` and `StepUpVerify` over
+[internal RPC](../api/rpc-authz.md), and exposes a REST API for roles, grants, assignments, API keys, second factors,
+login history and organization / site settings. MongoDB is the source
 of truth; **Permify** evaluates relationship checks from tuples that authz derives from MongoDB. See the
 [authorization model](../architecture/authorization.md).
 
@@ -34,6 +35,24 @@ assignments only); events uses it for role invitations. `LookupSubjects` (servic
 whose roles grant a permission on a resource, from the same grants; notifications uses it to resolve recipients.
 
 The REST handlers use the same authorizer in process (no RPC round trip).
+
+## Second factors
+
+Users register their second factors in the intranet (Keycloak only does the Google login):
+
+- **TOTP** (`/v1/authz/me/mfa/totp`): SHA1, 6 digits, 30 s. The factor stays pending (invisible, deleted after
+  15 minutes by a TTL index) until a first code confirms it. The secret is sealed with the user's data key
+  (`cryptox` keyring, subject = user ID) and returned once with an `otpauth://` URI.
+- **WebAuthn** security keys and passkeys (`/v1/authz/me/mfa/webauthn/begin` then `finish`, go-webauthn):
+  resident key and user verification preferred, already registered keys excluded; the credential (public key,
+  sign counter, flags) is stored as go-webauthn JSON. The user handle is the Keycloak ID; no name or e-mail is
+  sent to the authenticator, which shows the factor name.
+- The first factor only needs a user session; registering more and deleting one need a step-up less than
+  `STEP_UP_MAX_AGE` old (`403 step_up_required`). At most 10 factors per user.
+- Step-up verification (`StepUpChallenge` / `StepUpVerify`, gateway service principal only): codes are accepted
+  within one time step and a used step is never accepted again; assertions consume a single-use ceremony (5 minutes)
+  and are refused on sign counter regression. Five failures within 5 minutes lock verification for the user
+  (`RESOURCE_EXHAUSTED`, persisted in `mfa_failures`); a success clears the failures.
 
 ## Permify synchronisation
 
@@ -66,7 +85,8 @@ flowchart LR
 ## Dependencies
 
 - Services: none called. Callers: gateway and every service through `authzclient` (see [internal RPC](../api/rpc-authz.md)).
-- Infrastructure: MongoDB (replica set, transactions), Permify (gRPC), Kafka, Keycloak admin API (optional).
+- Infrastructure: MongoDB (replica set, transactions), Permify (gRPC), Kafka, Keycloak admin API (optional),
+  Barbican (KEK, production).
 - Libraries: `catalog`, `arn`, `principal`, `eventstore`, `outbox`, `audit`, `cloudevent`, `kafkax`, `mongox`,
   `httpx`, `problem`, `ids`, `config`, `logging`, `telemetry` (see [libraries](../libraries.md)).
 
@@ -81,9 +101,9 @@ flowchart LR
 | Kafka out | `authz.role.v1` | `created`, `updated`, `grants_replaced`, `deleted` (ID, name, scope, project, Keycloak role, grants) |
 | Kafka out | `authz.assignment.v1` | `created`, `removed` (ID, role, subject kind / ID, source); consumed by members (history) |
 | Kafka out | `authz.apikey.v1` | `created`, `rotated`, `revoked` (ID, `key_id`, prefix, owner, grants, CIDRs, expiry; never the hash); consumed by the gateway |
-| Kafka out | `audit.records.v1` | `authz.role.create/update/delete/assign/unassign`, `authz.apikey.create/rotate/revoke`, `settings.organization.update`, `settings.site.manage`, `settings.site.delete` |
+| Kafka out | `audit.records.v1` | `authz.role.create/update/delete/assign/unassign`, `authz.apikey.create/rotate/revoke`, `authz.mfa.create/confirm/delete/erase`, `authz.mfa.verify` (success or denied; refs `user_id`, `kind` only), `settings.organization.update`, `settings.site.manage`, `settings.site.delete` |
 | Kafka in | `gateway.session.v1` | `created`, `failed` → login history (source `gateway`, user agent ≤ 200 chars) |
-| Kafka in | `members.member.v1` | `erased` → revoke the user's API keys, remove their assignments, delete their login history |
+| Kafka in | `members.member.v1` | `erased` → revoke the user's API keys, remove their assignments, delete their login history and second factors, shred their data key |
 
 Events and audit records go through the transactional outbox (see [Kafka](../architecture/kafka.md) and
 [CQRS](../architecture/cqrs.md)). The consumer group is `authz`; malformed events are logged and skipped.
@@ -99,7 +119,8 @@ Events and audit records go through the transactional outbox (see [Kafka](../arc
 | `authz.login.read` (sensitive) | `/v1/authz/logins` |
 | `settings.organization.update`, `settings.site.manage`, `settings.site.delete` | settings writes |
 
-`/v1/authz/me/*` routes need an authenticated user principal only.
+`/v1/authz/me/*` routes need an authenticated user principal only (plus a step-up for `/me/mfa` writes once a
+factor exists, see [second factors](#second-factors)).
 
 `GET /v1/authz/directory/roles?scope=global|project&project_id=` lists role cards (`id`, `name`, `scope`,
 `project_id`; no grants, no assignments) for pickers such as event invitations. Global roles need an
@@ -114,6 +135,10 @@ the caller holds `projects.project.read` on the project or is assigned one of it
 | `assignments` | `role_id`, `subject_kind` (`user`/`api_key`), `subject_id`, `source` (`manual`/`keycloak`), `active`, `removed_at` | unique (`role_id`, `subject_kind`, `subject_id`) where `active`; (`subject_kind`, `subject_id`, `active`); (`role_id`, `active`, `_id`) |
 | `api_keys` | `prefix`, `hash` (HMAC-SHA256 with the pepper), `owner_kind`, `owner_id`, `name`, `grants[]`, `allowed_cidrs`, `expires_at`, `last_used_at` (updated at most once a minute), `revoked_at` | unique `prefix`; (`owner_kind`, `owner_id`, `_id`) |
 | `logins` | `event_id`, `user_id`, `time`, `ip`, `user_agent`, `outcome`, `reason`, `source` (`gateway`/`keycloak`) | unique `event_id`; (`user_id`, `_id`) |
+| `mfa_factors` | `user_id`, `kind` (`totp`/`webauthn`), `name`, `created_at`, `last_used_at`, `pending`, `pending_until`, `secret` (sealed), `last_step`, `credential_id`, `credential` (go-webauthn JSON) | (`user_id`, `pending`, `_id`); unique `credential_id`; TTL `pending_until` |
+| `mfa_ceremonies` | single-use WebAuthn sessions: `user_id`, `purpose` (`register`/`step_up`), `name`, `session`, `expires_at` | TTL `expires_at` |
+| `mfa_failures` | `user_id`, `at` | (`user_id`, `at`); TTL 5 minutes on `at` |
+| `data_keys` | wrapped per-user keys of the TOTP secrets (`cryptox`) | |
 | `settings` | `organization` document, `watermark:keycloak_events` | |
 | `sites` | `_id`, `name`, `address` | |
 | `events` | event store (roles, assignments, keys) | unique (`aggregate_id`, `version`); (`type`, `_id`) |
@@ -156,7 +181,11 @@ catalogue types `settings_organization`, `settings_site` and `projects_project` 
 | `PERMIFY_API_KEY` | empty | Bearer token sent to Permify |
 | `AUTHZ_APIKEY_PEPPER` | dev pepper outside production | HMAC pepper for API key hashes; required in production |
 | `DEFAULT_ROLE_FOR_USERS` | empty | Name of a global role implicitly held by every user |
-| `STEP_UP_ACR`, `STEP_UP_MAX_AGE` | `passkey`, `15m` | Step-up requirement for sensitive permissions |
+| `STEP_UP_ACR`, `STEP_UP_MAX_AGE` | `passkey`, `15m` | Step-up requirement for sensitive permissions and second factor management |
+| `WEBAUTHN_RP_ID` | `localhost`; required in production | WebAuthn relying party ID (the web host name) |
+| `WEBAUTHN_RP_NAME` | `L'Atelier` | Relying party name, also the TOTP issuer |
+| `WEBAUTHN_ORIGINS` | `http://localhost:3000`; required in production | Comma-separated origins allowed in WebAuthn responses |
+| `CRYPTO_KEK_SOURCE`, `CRYPTO_KEK` | `env`, required | KEK of the per-user keys sealing TOTP secrets (or Barbican, see [libraries](../libraries.md)) |
 | `AUTHZ_RECONCILE_INTERVAL` | `5m` | Full Permify reconciliation period |
 | `KEYCLOAK_URL` | empty | Enables the Keycloak sync |
 | `KEYCLOAK_REALM` | `atelier` | Realm |

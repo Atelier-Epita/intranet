@@ -32,7 +32,7 @@ dans les attributions : il s'ajoute automatiquement aux rôles de chacun.
 2. L'intranet cherche une autorisation couvrant la ressource (ou l'un de ses parents : site, projet).
 3. Pour une **clé d'API personnelle**, la clé **et** son propriétaire doivent tous deux avoir le droit.
 4. Si la permission est **élevée**, le mode administrateur doit être actif (`admin_mode_required`).
-5. Si elle est **sensible**, une validation par passkey de moins de 15 minutes est nécessaire
+5. Si elle est **sensible**, une validation par second facteur de moins de 15 minutes est nécessaire
    (`step_up_required`).
 
 Tout ce qui n'est pas explicitement autorisé est refusé.

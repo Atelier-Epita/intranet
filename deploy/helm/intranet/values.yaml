@@ -423,8 +423,12 @@ services:
     hpa: {enabled: true}
   authz:
     port: 8081
-    uses: [mongodb, kafka, principalPublicKey, permify, keycloak, apikeyPepper]
-    env: {DEFAULT_ROLE_FOR_USERS: Membre}
+    uses: [mongodb, kafka, principalPublicKey, permify, keycloak, apikeyPepper, kek]
+    env:
+      DEFAULT_ROLE_FOR_USERS: Membre
+      WEBAUTHN_RP_ID: '{{ .Values.hosts.web }}'
+      WEBAUTHN_RP_NAME: L'Atelier
+      WEBAUTHN_ORIGINS: '{{ include "intranet.url.web" . }}'
     hpa: {enabled: true}
   members:
     port: 8082

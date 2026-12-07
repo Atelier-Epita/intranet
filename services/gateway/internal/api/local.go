@@ -142,9 +142,9 @@ func (g *Gateway) devLogin(c *gin.Context) {
 	}
 	s := &session.Session{
 		UserID: DevUserID, DisplayName: "Admin", Email: "admin@atelier.localhost", Locale: "fr",
-		Method: session.MethodDev, ACR: g.Cfg.OIDC.StepUpACR, AuthTime: time.Now().UTC(),
+		Method: session.MethodDev, ACR: g.Cfg.StepUpACR, AuthTime: time.Now().UTC(),
 	}
-	if g.startSession(c, s, false) {
+	if g.startSession(c, s) {
 		c.Status(http.StatusNoContent)
 	}
 }

@@ -11,9 +11,14 @@ func TestLoad(t *testing.T) {
 		t.Fatal("missing PRINCIPAL_PUBLIC_KEY must fail")
 	}
 	t.Setenv("PRINCIPAL_PUBLIC_KEY", "k")
+	if _, err := Load(); err == nil {
+		t.Fatal("missing CRYPTO_KEK must fail")
+	}
+	t.Setenv("CRYPTO_KEK", "kek")
 	c, err := Load()
 	if err != nil || c.HTTPAddr != ":8081" || c.PermifyTenant != "t1" || c.APIKeyPepper != devPepper ||
-		c.StepUpMaxAge != 15*time.Minute || c.Keycloak.Enabled() || c.Service != "authz" {
+		c.StepUpMaxAge != 15*time.Minute || c.Keycloak.Enabled() || c.Service != "authz" ||
+		c.WebAuthn.RPID != "localhost" || c.WebAuthn.Origins[0] != "http://localhost:3000" || c.KEK.EnvKey != "kek" {
 		t.Fatalf("defaults: %+v %v", c, err)
 	}
 	t.Setenv("KEYCLOAK_URL", "http://kc")
@@ -36,7 +41,12 @@ func TestLoad(t *testing.T) {
 		t.Fatal("production requires a pepper")
 	}
 	t.Setenv("AUTHZ_APIKEY_PEPPER", "pepper")
-	if c, err := Load(); err != nil || c.APIKeyPepper != "pepper" {
+	if _, err := Load(); err == nil {
+		t.Fatal("production requires the WebAuthn relying party")
+	}
+	t.Setenv("WEBAUTHN_RP_ID", "intranet.example.org")
+	t.Setenv("WEBAUTHN_ORIGINS", "https://intranet.example.org")
+	if c, err := Load(); err != nil || c.APIKeyPepper != "pepper" || c.WebAuthn.RPID != "intranet.example.org" {
 		t.Fatalf("production: %v", err)
 	}
 }

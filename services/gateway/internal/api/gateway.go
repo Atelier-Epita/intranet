@@ -37,7 +37,7 @@ const AdminModeHeader = "X-Atl-Admin-Mode"
 
 // OIDC is the identity provider client (oidcauth.Provider).
 type OIDC interface {
-	AuthURL(ctx context.Context, state, nonce, verifier string, stepUp bool) (string, error)
+	AuthURL(ctx context.Context, state, nonce, verifier string) (string, error)
 	Exchange(ctx context.Context, code, verifier, nonce string) (oidcauth.Identity, error)
 	Refresh(ctx context.Context, t oidcauth.Tokens) (oidcauth.Tokens, error)
 	Revoke(ctx context.Context, refresh string) error
@@ -76,7 +76,9 @@ func (g *Gateway) Register(e *gin.Engine) {
 	a.GET("/config", g.config)
 	a.GET("/login", g.login)
 	a.GET("/callback", g.callback)
-	a.GET("/step-up", g.stepUp)
+	a.GET("/step-up", g.devStepUp)
+	a.POST("/step-up/challenge", g.stepUpChallenge)
+	a.POST("/step-up/verify", g.stepUpVerify)
 	a.GET("/me", g.me)
 	a.POST("/logout", g.logout)
 	a.POST("/dev-login", g.devLogin)

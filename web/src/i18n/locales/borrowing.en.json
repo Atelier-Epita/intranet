@@ -227,7 +227,7 @@
   },
   "identity": {
     "title": "Identity",
-    "notice": "Sensitive data: displaying it requires a passkey validation and every access is logged.",
+    "notice": "Sensitive data: displaying it requires a second factor confirmation and every access is logged.",
     "showPhoto": "Show the document photo",
     "replacePhoto": "Replace the document photo",
     "photoReplaced": "Photo replaced.",

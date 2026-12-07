@@ -20,7 +20,7 @@ func setup(t *testing.T) (*oidcauth.Provider, *fakeoidc.Provider) {
 	t.Cleanup(f.Close)
 	p := oidcauth.New(config.OIDC{
 		IssuerURL: f.URL, ClientID: "intranet", ClientSecret: "secret", RedirectURL: "http://gw/v1/auth/callback",
-		PostLogoutRedirectURL: "http://web/", Scopes: []string{"openid"}, StepUpACR: "passkey",
+		PostLogoutRedirectURL: "http://web/", Scopes: []string{"openid"},
 	}, nil)
 	return p, f
 }
@@ -41,15 +41,15 @@ func TestFlow(t *testing.T) {
 	ctx := context.Background()
 	p, f := setup(t)
 	verifier := oauth2.GenerateVerifier()
-	u, err := p.AuthURL(ctx, "st", "no", verifier, true)
-	if err != nil || !strings.Contains(u, "acr_values=passkey") || !strings.Contains(u, "code_challenge=") {
+	u, err := p.AuthURL(ctx, "st", "no", verifier)
+	if err != nil || strings.Contains(u, "acr_values") || !strings.Contains(u, "code_challenge=") {
 		t.Fatalf("auth url: %v %s", err, u)
 	}
 	id, err := p.Exchange(ctx, authorize(t, u), verifier, "no")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id.Subject != f.Subject || id.Email != f.Email || id.ACR != "passkey" || id.AuthTime.IsZero() || id.Tokens.Refresh == "" {
+	if id.Subject != f.Subject || id.Email != f.Email || id.ACR != f.ACR || id.AuthTime.IsZero() || id.Tokens.Refresh == "" {
 		t.Fatalf("identity: %+v", id)
 	}
 	tok, err := p.Refresh(ctx, id.Tokens)
@@ -76,14 +76,11 @@ func TestRejections(t *testing.T) {
 	ctx := context.Background()
 	p, _ := setup(t)
 	verifier := oauth2.GenerateVerifier()
-	u, _ := p.AuthURL(ctx, "st", "nonce", verifier, false)
-	if strings.Contains(u, "acr_values") {
-		t.Fatal("acr without step-up")
-	}
+	u, _ := p.AuthURL(ctx, "st", "nonce", verifier)
 	if _, err := p.Exchange(ctx, authorize(t, u), oauth2.GenerateVerifier(), "nonce"); err == nil {
 		t.Fatal("wrong PKCE verifier accepted")
 	}
-	u, _ = p.AuthURL(ctx, "st", "nonce", verifier, false)
+	u, _ = p.AuthURL(ctx, "st", "nonce", verifier)
 	if _, err := p.Exchange(ctx, authorize(t, u), verifier, "other"); err == nil {
 		t.Fatal("nonce mismatch accepted")
 	}
@@ -94,7 +91,7 @@ func TestUsernameFallbackAndRevokeFailure(t *testing.T) {
 	p, f := setup(t)
 	f.Name = ""
 	verifier := oauth2.GenerateVerifier()
-	u, _ := p.AuthURL(ctx, "st", "n", verifier, false)
+	u, _ := p.AuthURL(ctx, "st", "n", verifier)
 	id, err := p.Exchange(ctx, authorize(t, u), verifier, "n")
 	if err != nil || id.Name != "ada" {
 		t.Fatalf("name must fall back to preferred_username: %v %+v", err, id)
@@ -108,7 +105,7 @@ func TestUsernameFallbackAndRevokeFailure(t *testing.T) {
 func TestDiscoveryFailure(t *testing.T) {
 	ctx := context.Background()
 	p := oidcauth.New(config.OIDC{IssuerURL: "http://127.0.0.1:1"}, nil)
-	if _, err := p.AuthURL(ctx, "s", "n", "v", false); err == nil {
+	if _, err := p.AuthURL(ctx, "s", "n", "v"); err == nil {
 		t.Fatal("expected discovery error")
 	}
 	if _, err := p.Exchange(ctx, "c", "v", "n"); err == nil {

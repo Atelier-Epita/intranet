@@ -6,12 +6,15 @@ import type {
   CreatedApiKey,
   Grant,
   Login,
+  MfaFactor,
   Organization,
+  PasskeyRegistration,
   Role,
   RoleEntry,
   RoleInput,
   RolePatch,
   Subject,
+  TotpEnrolment,
 } from './authzTypes';
 import { pageQuery, request } from './client';
 import type { Page, PageParams, Site } from './types';
@@ -130,6 +133,37 @@ export function listApiKeys(
 
 export function revokeApiKey(id: string): Promise<void> {
   return request(`${BASE}/api-keys/${enc(id)}`, { method: 'DELETE' });
+}
+
+export function listMyMfaFactors(page: PageParams, signal?: Signal) {
+  return request<Page<MfaFactor>>(`${BASE}/me/mfa`, { query: pageQuery(page), signal });
+}
+
+/** Starts a TOTP enrolment; the factor counts once a code confirms it. */
+export function enrolTotp(name: string): Promise<TotpEnrolment> {
+  return request(`${BASE}/me/mfa/totp`, { method: 'POST', body: { name } });
+}
+
+export function confirmTotp(id: string, code: string): Promise<MfaFactor> {
+  return request(`${BASE}/me/mfa/totp/${enc(id)}/confirm`, { method: 'POST', body: { code } });
+}
+
+export function beginPasskey(name: string): Promise<PasskeyRegistration> {
+  return request(`${BASE}/me/mfa/webauthn/begin`, { method: 'POST', body: { name } });
+}
+
+export function finishPasskey(
+  challengeId: string,
+  credential: RegistrationResponseJSON,
+): Promise<MfaFactor> {
+  return request(`${BASE}/me/mfa/webauthn/finish`, {
+    method: 'POST',
+    body: { challenge_id: challengeId, credential },
+  });
+}
+
+export function deleteMyMfaFactor(id: string): Promise<void> {
+  return request(`${BASE}/me/mfa/${enc(id)}`, { method: 'DELETE' });
 }
 
 export function listMyLogins(page: PageParams, signal?: Signal) {

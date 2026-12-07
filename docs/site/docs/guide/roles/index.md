@@ -55,9 +55,9 @@ objets de Paris ; un droit sur un projet couvre les ressources de ce projet.
 ## Deux protections supplémentaires
 
 - Certaines permissions sont **élevées** : elles ne s'appliquent qu'en [mode administrateur](./mode-admin.md).
-- Certaines permissions sont **sensibles** : elles exigent une [validation récente par passkey](./mode-admin.md#validation-par-passkey).
+- Certaines permissions sont **sensibles** : elles exigent une [validation récente par second facteur](./mode-admin.md#validation-par-second-facteur).
 
 ## Pour aller plus loin
 
 - [Tâches courantes](./taches.md) · [Les ARN expliqués simplement](./arn.md) ·
-  [Mode administrateur et passkey](./mode-admin.md) · [Détails et rôles par défaut](./details.md)
+  [Mode administrateur et second facteur](./mode-admin.md) · [Détails et rôles par défaut](./details.md)

@@ -52,6 +52,12 @@ const (
 	// AuthzServiceLookupSubjectsProcedure is the fully-qualified name of the AuthzService's
 	// LookupSubjects RPC.
 	AuthzServiceLookupSubjectsProcedure = "/authz.v1.AuthzService/LookupSubjects"
+	// AuthzServiceStepUpChallengeProcedure is the fully-qualified name of the AuthzService's
+	// StepUpChallenge RPC.
+	AuthzServiceStepUpChallengeProcedure = "/authz.v1.AuthzService/StepUpChallenge"
+	// AuthzServiceStepUpVerifyProcedure is the fully-qualified name of the AuthzService's StepUpVerify
+	// RPC.
+	AuthzServiceStepUpVerifyProcedure = "/authz.v1.AuthzService/StepUpVerify"
 )
 
 // AuthzServiceClient is a client for the authz.v1.AuthzService service.
@@ -73,6 +79,13 @@ type AuthzServiceClient interface {
 	// LookupSubjects returns the users holding a permission on a resource
 	// (used to resolve notification recipients). Service principals only.
 	LookupSubjects(context.Context, *connect.Request[v1.LookupSubjectsRequest]) (*connect.Response[v1.LookupSubjectsResponse], error)
+	// StepUpChallenge lists the second factors of a user and starts a WebAuthn assertion when the user
+	// has security keys. Gateway service principal only.
+	StepUpChallenge(context.Context, *connect.Request[v1.StepUpChallengeRequest]) (*connect.Response[v1.StepUpChallengeResponse], error)
+	// StepUpVerify checks a second factor of a user. Failures count toward a lockout (5 in 5 minutes);
+	// a locked user gets RESOURCE_EXHAUSTED, a user without factor FAILED_PRECONDITION.
+	// Gateway service principal only.
+	StepUpVerify(context.Context, *connect.Request[v1.StepUpVerifyRequest]) (*connect.Response[v1.StepUpVerifyResponse], error)
 }
 
 // NewAuthzServiceClient constructs a client for the authz.v1.AuthzService service. By default, it
@@ -128,6 +141,18 @@ func NewAuthzServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(authzServiceMethods.ByName("LookupSubjects")),
 			connect.WithClientOptions(opts...),
 		),
+		stepUpChallenge: connect.NewClient[v1.StepUpChallengeRequest, v1.StepUpChallengeResponse](
+			httpClient,
+			baseURL+AuthzServiceStepUpChallengeProcedure,
+			connect.WithSchema(authzServiceMethods.ByName("StepUpChallenge")),
+			connect.WithClientOptions(opts...),
+		),
+		stepUpVerify: connect.NewClient[v1.StepUpVerifyRequest, v1.StepUpVerifyResponse](
+			httpClient,
+			baseURL+AuthzServiceStepUpVerifyProcedure,
+			connect.WithSchema(authzServiceMethods.ByName("StepUpVerify")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -140,6 +165,8 @@ type authzServiceClient struct {
 	authenticateAPIKey   *connect.Client[v1.AuthenticateAPIKeyRequest, v1.AuthenticateAPIKeyResponse]
 	subjectRoles         *connect.Client[v1.SubjectRolesRequest, v1.SubjectRolesResponse]
 	lookupSubjects       *connect.Client[v1.LookupSubjectsRequest, v1.LookupSubjectsResponse]
+	stepUpChallenge      *connect.Client[v1.StepUpChallengeRequest, v1.StepUpChallengeResponse]
+	stepUpVerify         *connect.Client[v1.StepUpVerifyRequest, v1.StepUpVerifyResponse]
 }
 
 // Check calls authz.v1.AuthzService.Check.
@@ -177,6 +204,16 @@ func (c *authzServiceClient) LookupSubjects(ctx context.Context, req *connect.Re
 	return c.lookupSubjects.CallUnary(ctx, req)
 }
 
+// StepUpChallenge calls authz.v1.AuthzService.StepUpChallenge.
+func (c *authzServiceClient) StepUpChallenge(ctx context.Context, req *connect.Request[v1.StepUpChallengeRequest]) (*connect.Response[v1.StepUpChallengeResponse], error) {
+	return c.stepUpChallenge.CallUnary(ctx, req)
+}
+
+// StepUpVerify calls authz.v1.AuthzService.StepUpVerify.
+func (c *authzServiceClient) StepUpVerify(ctx context.Context, req *connect.Request[v1.StepUpVerifyRequest]) (*connect.Response[v1.StepUpVerifyResponse], error) {
+	return c.stepUpVerify.CallUnary(ctx, req)
+}
+
 // AuthzServiceHandler is an implementation of the authz.v1.AuthzService service.
 type AuthzServiceHandler interface {
 	// Check reports whether the principal may use a permission on a resource.
@@ -196,6 +233,13 @@ type AuthzServiceHandler interface {
 	// LookupSubjects returns the users holding a permission on a resource
 	// (used to resolve notification recipients). Service principals only.
 	LookupSubjects(context.Context, *connect.Request[v1.LookupSubjectsRequest]) (*connect.Response[v1.LookupSubjectsResponse], error)
+	// StepUpChallenge lists the second factors of a user and starts a WebAuthn assertion when the user
+	// has security keys. Gateway service principal only.
+	StepUpChallenge(context.Context, *connect.Request[v1.StepUpChallengeRequest]) (*connect.Response[v1.StepUpChallengeResponse], error)
+	// StepUpVerify checks a second factor of a user. Failures count toward a lockout (5 in 5 minutes);
+	// a locked user gets RESOURCE_EXHAUSTED, a user without factor FAILED_PRECONDITION.
+	// Gateway service principal only.
+	StepUpVerify(context.Context, *connect.Request[v1.StepUpVerifyRequest]) (*connect.Response[v1.StepUpVerifyResponse], error)
 }
 
 // NewAuthzServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -247,6 +291,18 @@ func NewAuthzServiceHandler(svc AuthzServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(authzServiceMethods.ByName("LookupSubjects")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authzServiceStepUpChallengeHandler := connect.NewUnaryHandler(
+		AuthzServiceStepUpChallengeProcedure,
+		svc.StepUpChallenge,
+		connect.WithSchema(authzServiceMethods.ByName("StepUpChallenge")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authzServiceStepUpVerifyHandler := connect.NewUnaryHandler(
+		AuthzServiceStepUpVerifyProcedure,
+		svc.StepUpVerify,
+		connect.WithSchema(authzServiceMethods.ByName("StepUpVerify")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/authz.v1.AuthzService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AuthzServiceCheckProcedure:
@@ -263,6 +319,10 @@ func NewAuthzServiceHandler(svc AuthzServiceHandler, opts ...connect.HandlerOpti
 			authzServiceSubjectRolesHandler.ServeHTTP(w, r)
 		case AuthzServiceLookupSubjectsProcedure:
 			authzServiceLookupSubjectsHandler.ServeHTTP(w, r)
+		case AuthzServiceStepUpChallengeProcedure:
+			authzServiceStepUpChallengeHandler.ServeHTTP(w, r)
+		case AuthzServiceStepUpVerifyProcedure:
+			authzServiceStepUpVerifyHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -298,4 +358,12 @@ func (UnimplementedAuthzServiceHandler) SubjectRoles(context.Context, *connect.R
 
 func (UnimplementedAuthzServiceHandler) LookupSubjects(context.Context, *connect.Request[v1.LookupSubjectsRequest]) (*connect.Response[v1.LookupSubjectsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("authz.v1.AuthzService.LookupSubjects is not implemented"))
+}
+
+func (UnimplementedAuthzServiceHandler) StepUpChallenge(context.Context, *connect.Request[v1.StepUpChallengeRequest]) (*connect.Response[v1.StepUpChallengeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("authz.v1.AuthzService.StepUpChallenge is not implemented"))
+}
+
+func (UnimplementedAuthzServiceHandler) StepUpVerify(context.Context, *connect.Request[v1.StepUpVerifyRequest]) (*connect.Response[v1.StepUpVerifyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("authz.v1.AuthzService.StepUpVerify is not implemented"))
 }
