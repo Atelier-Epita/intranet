@@ -2,22 +2,20 @@ package payment
 
 import (
 	"context"
-	"regexp"
-	"strings"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/category"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 )
 
-// Bank transaction statuses.
+// Bank transaction statuses. A suggested transaction is provisionally matched to its best
+// suggestion until a treasurer confirms or corrects it.
 const (
 	TxNew        = "new"
 	TxSuggested  = "suggested"
@@ -39,117 +37,39 @@ type Suggestion struct {
 	AmountCents int64  `bson:"amount_cents" json:"amount_cents"`
 	Score       int    `bson:"score" json:"score"`
 	Reason      string `bson:"reason" json:"reason"`
+	// CategoryHint is the category the document suggests for the transaction.
+	CategoryHint string `bson:"category_hint,omitempty" json:"-"`
 }
 
-// Transaction is a bank transaction imported from bank-sync.
+// Transaction is a bank transaction imported from bank-sync. Category is the effective category:
+// the most probable one until a treasurer reviews it (CategoryReviewed).
 type Transaction struct {
-	ID           string       `bson:"_id" json:"id"`
-	AccountID    string       `bson:"account_id" json:"account_id"`
-	SiteID       string       `bson:"site_id" json:"site_id"`
-	AmountCents  int64        `bson:"amount_cents" json:"amount_cents"`
-	Currency     string       `bson:"currency" json:"currency"`
-	BookingDate  string       `bson:"booking_date" json:"booking_date"`
-	Counterparty string       `bson:"counterparty" json:"counterparty"`
-	Remittance   string       `bson:"remittance" json:"remittance"`
-	Status       string       `bson:"status" json:"status"`
-	Suggestions  []Suggestion `bson:"suggestions" json:"suggestions"`
-	PaymentID    string       `bson:"payment_id,omitempty" json:"payment_id,omitempty"`
-	ImportedAt   time.Time    `bson:"imported_at" json:"imported_at"`
+	ID                  string                `bson:"_id" json:"id"`
+	AccountID           string                `bson:"account_id" json:"account_id"`
+	SiteID              string                `bson:"site_id" json:"site_id"`
+	AmountCents         int64                 `bson:"amount_cents" json:"amount_cents"`
+	Currency            string                `bson:"currency" json:"currency"`
+	BookingDate         string                `bson:"booking_date" json:"booking_date"`
+	Counterparty        string                `bson:"counterparty" json:"counterparty"`
+	CounterpartyKey     string                `bson:"counterparty_key,omitempty" json:"-"`
+	Remittance          string                `bson:"remittance" json:"remittance"`
+	Status              string                `bson:"status" json:"status"`
+	Suggestions         []Suggestion          `bson:"suggestions" json:"suggestions"`
+	Category            string                `bson:"category,omitempty" json:"category,omitempty"`
+	CategorySuggestions []category.Suggestion `bson:"category_suggestions" json:"category_suggestions"`
+	CategoryReviewed    bool                  `bson:"category_reviewed" json:"category_reviewed"`
+	CategoryReviewedBy  string                `bson:"category_reviewed_by,omitempty" json:"category_reviewed_by,omitempty"`
+	PaymentID           string                `bson:"payment_id,omitempty" json:"payment_id,omitempty"`
+	ImportedAt          time.Time             `bson:"imported_at" json:"imported_at"`
 }
 
-var numberRe = regexp.MustCompile(`^([FA])-?([A-Z0-9_-]+?)-?(20\d{2})-?(\d{4,6})`)
-
-// invoiceNumbers extracts the invoice numbers a remittance text may quote, normalised. Spaces
-// are dropped, so every F or A is tried as a start (bounded to 20 candidates).
-func invoiceNumbers(remittance string) []string {
-	s := strings.ToUpper(strings.ReplaceAll(remittance, " ", ""))
-	out := []string{}
-	for i := 0; i < len(s) && len(out) < 20; i++ {
-		if s[i] != 'F' && s[i] != 'A' {
-			continue
-		}
-		if m := numberRe.FindStringSubmatch(s[i:]); m != nil {
-			out = append(out, m[1]+"-"+m[2]+"-"+m[3]+"-"+m[4])
-		}
-	}
-	return out
-}
-
-// Suggest returns candidate documents for t: issued invoices whose amount due equals an incoming
-// amount or whose number appears in the remittance text; for outgoing amounts, invoiced
-// purchases and approved expense claims of the same amount.
-func (s *Service) Suggest(ctx context.Context, t Transaction) ([]Suggestion, error) {
-	out := []Suggestion{}
-	if t.Currency != "EUR" || t.AmountCents == 0 {
-		return out, nil
-	}
-	if t.AmountCents < 0 {
-		return s.suggestOutgoing(ctx, t, -t.AmountCents)
-	}
-	nums := invoiceNumbers(t.Remittance)
-	f := bson.D{{Key: "site_id", Value: t.SiteID}, {Key: "kind", Value: invoice.KindInvoice},
-		{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{invoice.StatusIssued, invoice.StatusPartiallyPaid}}}},
-		{Key: "$or", Value: bson.A{bson.D{{Key: "gross_cents", Value: t.AmountCents}}, bson.D{{Key: "number", Value: bson.D{{Key: "$in", Value: nums}}}}}}}
-	invs, err := store.Find[invoice.Invoice](ctx, s.Store.Invoices, f, options.Find().SetLimit(20))
-	if err != nil {
-		return nil, err
-	}
-	for _, inv := range invs {
-		sg := Suggestion{Kind: KindInvoice, ID: inv.ID, Reference: inv.Number, AmountCents: min(inv.DueCents(), t.AmountCents)}
-		if inv.DueCents() == t.AmountCents {
-			sg.Score, sg.Reason = 50, "amount"
-		}
-		for _, n := range nums {
-			if n == inv.Number {
-				sg.Score, sg.Reason = sg.Score+50, strings.TrimPrefix(sg.Reason+"+number", "+")
-			}
-		}
-		if sg.Score > 0 && sg.AmountCents > 0 {
-			out = append(out, sg)
-		}
-	}
-	sortSuggestions(out)
-	return out, nil
-}
-
-func (s *Service) suggestOutgoing(ctx context.Context, t Transaction, amount int64) ([]Suggestion, error) {
-	type doc struct {
-		ID    string `bson:"_id"`
-		Title string `bson:"title"`
-	}
-	out := []Suggestion{}
-	for _, q := range []struct {
-		kind, status, field string
-	}{{kind: KindPurchase, status: purchaseInvoiced, field: "gross_cents"}, {kind: KindExpense, status: expenseApproved, field: "amount_cents"}} {
-		c := s.Store.Purchases
-		if q.kind == KindExpense {
-			c = s.Store.Expenses
-		}
-		docs, err := store.Find[doc](ctx, c, mongox.NotDeleted(bson.D{{Key: "site_id", Value: t.SiteID}, {Key: "status", Value: q.status},
-			{Key: q.field, Value: amount}}), options.Find().SetLimit(10))
-		if err != nil {
-			return nil, err
-		}
-		for _, d := range docs {
-			out = append(out, Suggestion{Kind: q.kind, ID: d.ID, Reference: d.Title, AmountCents: amount, Score: 50, Reason: "amount"})
-		}
-	}
-	return out, nil
-}
-
-func sortSuggestions(s []Suggestion) {
-	for i := 1; i < len(s); i++ {
-		for j := i; j > 0 && s[j].Score > s[j-1].Score; j-- {
-			s[j], s[j-1] = s[j-1], s[j]
-		}
-	}
-}
-
-// Ingest stores a bank transaction once (idempotent on its ID) with its suggestions.
+// Ingest stores a bank transaction once (idempotent on its ID) with its suggested matches and
+// categories.
 func (s *Service) Ingest(ctx context.Context, t Transaction) error {
 	if _, found, err := store.Get[Transaction](ctx, s.Store.Transactions, store.ByID(t.ID)); err != nil || found {
 		return err
 	}
+	t.CounterpartyKey = category.Normalize(t.Counterparty)
 	sg, err := s.Suggest(ctx, t)
 	if err != nil {
 		return err
@@ -157,6 +77,12 @@ func (s *Service) Ingest(ctx context.Context, t Transaction) error {
 	t.Suggestions, t.Status, t.ImportedAt = sg, TxNew, s.now()
 	if len(sg) > 0 {
 		t.Status = TxSuggested
+	}
+	if t.CategorySuggestions, err = s.classify(ctx, t); err != nil {
+		return err
+	}
+	if len(t.CategorySuggestions) > 0 {
+		t.Category = t.CategorySuggestions[0].ID
 	}
 	if _, err := s.Store.Transactions.InsertOne(ctx, t); err != nil && !mongox.IsDuplicate(err) {
 		return err
@@ -238,14 +164,28 @@ func (s *Service) Ignore(ctx context.Context, t Transaction) error {
 	return nil
 }
 
-// ListTransactions returns a page of transactions of the given sites (nil: all) and status.
-func (s *Service) ListTransactions(ctx context.Context, sites []string, status, after string, limit int) ([]Transaction, error) {
+// TxFilter narrows a transaction list. PendingReview keeps the transactions a treasurer still has
+// to look at: not matched yet, or with a category nobody reviewed.
+type TxFilter struct {
+	Sites         []string
+	Status        string
+	PendingReview bool
+}
+
+// ListTransactions returns a page of transactions matching f.
+func (s *Service) ListTransactions(ctx context.Context, f TxFilter, after string, limit int) ([]Transaction, error) {
 	d := bson.D{}
-	if sites != nil {
-		d = append(d, bson.E{Key: "site_id", Value: bson.D{{Key: "$in", Value: sites}}})
+	if f.Sites != nil {
+		d = append(d, bson.E{Key: "site_id", Value: bson.D{{Key: "$in", Value: f.Sites}}})
 	}
-	if status != "" {
-		d = append(d, bson.E{Key: "status", Value: status})
+	if f.Status != "" {
+		d = append(d, bson.E{Key: "status", Value: f.Status})
+	}
+	if f.PendingReview {
+		d = append(d, bson.E{Key: "$or", Value: bson.A{
+			bson.D{{Key: "category_reviewed", Value: bson.D{{Key: "$ne", Value: true}}}},
+			bson.D{{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{TxNew, TxSuggested}}}}},
+		}})
 	}
 	out, err := store.Page[Transaction](ctx, s.Store.Transactions, d, after, limit)
 	if err != nil {

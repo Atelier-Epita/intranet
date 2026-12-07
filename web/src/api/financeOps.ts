@@ -1,11 +1,13 @@
-import { type Download, download, request } from './client';
+import { type Download, download, pageQuery, request } from './client';
 import { FINANCE_BASE as BASE, listPage } from './finance';
 import type {
   Allocation,
   Budget,
   BudgetInput,
+  CategoryInput,
   Expense,
   ExpenseInput,
+  FinanceCategory,
   JournalEntry,
   ListFilters,
   MatchStatus,
@@ -16,7 +18,7 @@ import type {
   PurchaseInput,
   ReceiveLine,
 } from './financeOpsTypes';
-import type { PageParams } from './types';
+import type { Page, PageParams } from './types';
 
 const enc = encodeURIComponent;
 type Signal = AbortSignal | undefined;
@@ -35,7 +37,7 @@ export function recordPayment(input: PaymentInput): Promise<Payment> {
 }
 
 export function listMatchTransactions(
-  filters: { site: string; status?: MatchStatus } & PageParams,
+  filters: { site: string; status?: MatchStatus; review?: 'pending' } & PageParams,
   signal?: Signal,
 ) {
   return listPage<MatchTransaction>('/bank-transactions', filters, signal);
@@ -51,6 +53,30 @@ export function confirmMatch(
 
 export function ignoreMatch(id: string): Promise<void> {
   return request(`${BASE}/bank-transactions/${enc(id)}/ignore`, { method: 'POST' });
+}
+
+/** Recomputes the categories and suggestions of one page of the unreviewed history. */
+export function reclassifyPage(site: string, cursor?: string): Promise<Page<{ id: string }>> {
+  return request(`${BASE}/bank-transactions/reclassify`, {
+    method: 'POST',
+    query: { site, ...pageQuery({ limit: 100, cursor }) },
+  });
+}
+
+export function listCategories(site: string, signal?: Signal) {
+  return request<{ items: FinanceCategory[] }>(`${BASE}/categories`, { query: { site }, signal });
+}
+
+export function createCategory(site: string, input: CategoryInput): Promise<FinanceCategory> {
+  return request(`${BASE}/categories`, { method: 'POST', query: { site }, body: input });
+}
+
+/** Records the reviewed category of a transaction (replaces the provisional one). */
+export function setMatchCategory(id: string, category: string): Promise<void> {
+  return request(`${BASE}/bank-transactions/${enc(id)}/category`, {
+    method: 'PUT',
+    body: { category },
+  });
 }
 
 // Purchases.

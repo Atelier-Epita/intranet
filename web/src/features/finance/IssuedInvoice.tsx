@@ -41,6 +41,11 @@ export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
   return (
     <>
       <Callout>{t('finance.invoices.immutable')}</Callout>
+      {(invoice.provisional_paid_cents ?? 0) > 0 && (
+        <Callout>
+          {t('finance.invoices.provisionalNote')} <Money cents={invoice.provisional_paid_cents} />
+        </Callout>
+      )}
       <ActionRow>
         <DownloadButton label={t('finance.invoices.pdf')} fetch={() => invoicePdf(invoice.id)} />
         <DownloadButton

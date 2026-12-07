@@ -2,10 +2,16 @@
 
 ## Authentication
 
-- Keycloak handles authentication, sessions, MFA and login events. Keycloak only logs in through Google
-  (Workspace accounts); it is an extra internal layer.
-- Step-up authentication: sensitive data (ID documents, finance, member PII exports) may require a passkey
-  (WebAuthn) validation, checked by the gateway with the token `acr` claim and `auth_time` freshness.
+- Keycloak handles the first-factor login, its sessions and login events. Keycloak only logs in through Google
+  (Workspace accounts); it is an extra internal layer. Keycloak holds no second factor.
+- Second factors are intranet-native: users register TOTP apps and WebAuthn security keys / passkeys in the
+  intranet (`authz`, `/v1/authz/me/mfa`). TOTP secrets are encrypted with the user's data key (crypto-shredded
+  at erasure). The first factor needs a session; adding more or deleting one needs a fresh step-up.
+- Step-up authentication: sensitive data (ID documents, finance, member PII exports) requires a second factor
+  validation less than 15 minutes old. The gateway verifies the factor through authz
+  (`/v1/auth/step-up/challenge` and `/verify`), then sets the session `acr` (`passkey`) and `auth_time` that
+  services check. Five failed verifications in 5 minutes lock step-up for the user (persisted). TOTP codes
+  cannot be replayed.
 - Login history is ingested from Keycloak events and stored.
 - Local development: Keycloak is optional, a dev login (`admin` / `admin`) issues locally signed tokens.
   The gateway refuses to start if dev login is enabled with `APP_ENV=production`.

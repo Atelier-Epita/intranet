@@ -17,6 +17,7 @@ func TestARNs(t *testing.T) {
 	for _, tc := range []struct{ got, want string }{
 		{Role{ID: "r1"}.ARN().String(), "atl:authz:*:role/r1"},
 		{AssignmentARN("a1").String(), "atl:authz:*:assignment/a1"},
+		{FactorARN("f1").String(), "atl:authz:*:mfa/f1"},
 		{APIKeyARN("k1").String(), "atl:authz:*:apikey/k1"},
 		{SiteARN("s1").String(), "atl:settings:s1:site/s1"},
 		{ProjectARN("*", "p1").String(), "atl:projects:*:project/p1"},

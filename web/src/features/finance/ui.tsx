@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Download } from '../../api/client';
 import { fileUrl } from '../../api/files';
+import type { Invoice } from '../../api/financeTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { SelectField } from '../../components/form/fields';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -13,7 +14,7 @@ import { saveDownload } from '../../lib/download';
 import { formatMoney } from '../../lib/money';
 import { useSiteDefault } from '../common/useSiteDefault';
 import { useSites } from '../members/queries';
-import { statusTone } from './queries';
+import { provisionalCover, statusTone } from './queries';
 
 /** Value of the "all" option of the filter selects. */
 export const ALL = 'all';
@@ -38,7 +39,17 @@ export function FinanceStatus({ kind, status }: { kind: StatusKind; status: stri
   );
 }
 
-/** Notice next to sensitive actions (a passkey step-up may be requested). */
+/** Invoice status: orange when the payment is only matched provisionally and still to confirm. */
+export function InvoiceStatus({ invoice }: { invoice: Invoice }) {
+  const { t } = useTranslation();
+  const cover = provisionalCover(invoice);
+  if (!cover) return <FinanceStatus kind="invoice" status={invoice.status} />;
+  return (
+    <StatusBadge tone="warning">{t(`finance.statuses.invoice.provisional_${cover}`)}</StatusBadge>
+  );
+}
+
+/** Notice next to sensitive actions (a second factor may be requested). */
 export function SensitiveNotice({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
   return (

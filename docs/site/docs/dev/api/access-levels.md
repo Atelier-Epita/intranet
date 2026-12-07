@@ -14,7 +14,7 @@ decision is taken by authz (deny by default) — see [authorization](../architec
 | **Authenticated** | any signed-in user or API key | the service (`pkg/principal` middleware or `authzclient`) refuses anonymous calls with `401 unauthenticated`; self-service endpoints (`/me`) need no permission | `session` / `apiKey` |
 | **Permission** | callers holding a permission on the resource (or a parent: site, project) | authz `Check` → `403 forbidden` | permission named in the summary |
 | **Elevated** (admin) | callers holding an *elevated* permission **and** in admin mode | header `X-Atl-Admin-Mode: 1` → principal claim `adm`; otherwise `403 admin_mode_required` | "elevated" in the summary |
-| **Sensitive** | callers holding a *sensitive* permission **and** a passkey step-up less than 15 minutes old | principal ACR `passkey` + auth time; otherwise `403 step_up_required` (the web app then calls `/v1/auth/step-up`). API keys never get sensitive permissions | "sensitive" in the summary |
+| **Sensitive** | callers holding a *sensitive* permission **and** a second factor step-up (TOTP or WebAuthn key registered in the intranet) less than 15 minutes old | principal ACR `passkey` + auth time; otherwise `403 step_up_required` (the web app then calls `POST /v1/auth/step-up/challenge` and `/verify`). API keys never get sensitive permissions | "sensitive" in the summary |
 
 Elevated and sensitive flags are declared in the permission catalogue (`pkg/catalog/permissions.go`).
 
@@ -29,8 +29,10 @@ Elevated and sensitive flags are declared in the permission catalogue (`pkg/cata
 
 ## Authenticated, no permission (self-service)
 
-`GET /v1/auth/me`, `POST /v1/auth/logout`, `GET /v1/auth/step-up`, `GET /v1/authz/me/permissions`,
-`GET /v1/authz/me/assignments`, `GET /v1/authz/me/logins`, `/v1/authz/me/api-keys` (users only),
+`GET /v1/auth/me`, `POST /v1/auth/logout`, `POST /v1/auth/step-up/challenge`, `POST /v1/auth/step-up/verify`,
+`GET /v1/auth/step-up` (dev login only), `GET /v1/authz/me/permissions`, `GET /v1/authz/me/assignments`,
+`GET /v1/authz/me/logins`, `/v1/authz/me/api-keys` (users only), `/v1/authz/me/mfa` (users only; once a factor
+exists, adding or deleting one needs a step-up),
 `GET /v1/members/me`, `GET /v1/members/me/export` (GDPR export of the caller's own data). Members can also
 read and partly update their own profile (`GET`/`PATCH /v1/members/{id}` on themselves).
 
@@ -45,7 +47,7 @@ read and partly update their own profile (`GET`/`PATCH /v1/members/{id}` on them
 | `borrowing.sheet.read_all` | borrowing (in progress) |
 | `projects.project.read_all` | projects (not started) |
 
-## Sensitive permissions (passkey step-up)
+## Sensitive permissions (second factor step-up)
 
 | Permission | Endpoints |
 |---|---|

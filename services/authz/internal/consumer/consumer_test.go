@@ -100,8 +100,9 @@ func TestHandler(t *testing.T) {
 
 func TestErasure(t *testing.T) {
 	f := &fakes{}
-	e := Erasure{Keys: f, Roles: f, Logins: f}
-	if err := e.Erase(context.Background(), "u1"); err != nil || f.revoked[0] != "u1" || f.removed[0] != "u1" || f.deleted[0] != "u1" {
+	e := Erasure{Keys: f, Roles: f, Logins: f, MFA: f}
+	if err := e.Erase(context.Background(), "u1"); err != nil || f.revoked[0] != "u1" || f.removed[0] != "u1" || f.deleted[0] != "u1" ||
+		f.erased[0] != "u1" {
 		t.Fatalf("erase: %v %+v", err, f)
 	}
 	f.err = errors.New("down")

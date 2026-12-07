@@ -163,6 +163,8 @@ services:
       MONGO_DATABASE: authz
       PERMIFY_ADDR: permify:3478
       DEFAULT_ROLE_FOR_USERS: Membre
+      WEBAUTHN_RP_ID: ${PUBLIC_HOST:-localhost}
+      WEBAUTHN_ORIGINS: http://${PUBLIC_HOST:-localhost}:3000
     depends_on: {mongo: {condition: service_healthy}, kafka: {condition: service_healthy}, permify: {condition: service_healthy}}
 
   members:

@@ -26,7 +26,8 @@ Without it, public pages render with "information unavailable" fallbacks.
 | `pnpm lint`      | Biome lint + format check                 |
 | `pnpm format`    | Biome format (write)                      |
 | `pnpm typecheck` | TypeScript                                |
-| `pnpm test`      | Vitest unit tests with coverage           |
+| `pnpm test`      | Vitest unit tests (files share a worker)  |
+| `pnpm test:cov`  | Vitest unit tests with coverage           |
 | `pnpm test:e2e`  | Playwright smoke test (`npx playwright install` first) |
 
 ## Environment

@@ -51,17 +51,55 @@ paths:
         '302': {description: Redirect to the web app, with a new session cookie on success}
         '404': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
+  /v1/auth/step-up/challenge:
+    post:
+      operationId: stepUpChallenge
+      summary: Start a step-up with a second factor registered in the intranet
+      description: |
+        Lists the second factors of the user (`/v1/authz/me/mfa`) and, when the user has security keys,
+        starts a single-use WebAuthn assertion (5 minutes) to pass to `navigator.credentials.get`.
+        Requires a session; no body.
+      responses:
+        '200':
+          description: Available methods
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StepUpChallenge'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '409': {description: 'No second factor registered (code `mfa_not_enrolled`)', content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/auth/step-up/verify:
+    post:
+      operationId: stepUpVerify
+      summary: Verify a second factor and step up the session
+      description: |
+        On success rotates the session with ACR `passkey` (`OIDC_STEP_UP_ACR`) and a fresh auth time;
+        services require it within 15 minutes for sensitive data. Five failures within 5 minutes lock
+        verification for the user (429, `Retry-After`). Requires a session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StepUpInput'}
+      responses:
+        '204': {description: Stepped up; a new session cookie is set}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {description: 'Wrong code or assertion (code `mfa_invalid`)', content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '409': {description: 'No second factor registered (code `mfa_not_enrolled`)', content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '422': {$ref: '#/components/responses/Problem'}
+        '429': {description: 'Too many failures (code `mfa_locked`), see `Retry-After`', content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '503': {$ref: '#/components/responses/Problem'}
   /v1/auth/step-up:
     get:
-      operationId: stepUp
-      summary: Re-authenticate with a passkey (acr_values=passkey, max_age=0)
+      operationId: devStepUp
+      summary: Step up a dev login session without second factor (development only)
       description: |
-        Updates the session ACR and auth_time; services require ACR `passkey` within 15 minutes for
-        sensitive data. With dev login and no OIDC, refreshes the dev session directly.
+        Only served with dev login (`AUTH_DEV_LOGIN`, `APP_ENV=development`) for a dev session: sets ACR
+        `passkey` and a fresh auth time, then redirects to the web app. Otherwise 404 `dev_step_up_disabled`.
       parameters:
         - $ref: '#/components/parameters/redirect'
       responses:
-        '302': {description: Redirect to the identity provider or back to the web app}
+        '302': {description: Redirect back to the web app with a new session cookie}
         '404': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
   /v1/auth/me:
@@ -161,3 +199,26 @@ components:
         locale: {type: string}
         permissions: {type: array, items: {type: string}}
         can_admin_mode: {type: boolean}
+    StepUpChallenge:
+      type: object
+      required: [methods]
+      properties:
+        methods:
+          type: array
+          description: Registered factor kinds, `webauthn` first when present
+          items: {type: string, enum: [webauthn, totp]}
+        webauthn:
+          type: object
+          description: Present when the user has security keys
+          required: [challenge_id, options]
+          properties:
+            challenge_id: {type: string, description: Single-use ceremony ID (5 minutes)}
+            options: {type: object, description: PublicKeyCredentialRequestOptionsJSON for navigator.credentials.get}
+    StepUpInput:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [webauthn, totp]}
+        challenge_id: {type: string, maxLength: 64, description: 'webauthn: ID returned by the challenge'}
+        credential: {type: object, description: 'webauthn: AuthenticationResponseJSON returned by the browser'}
+        code: {type: string, maxLength: 16, description: 'totp: 6-digit code'}

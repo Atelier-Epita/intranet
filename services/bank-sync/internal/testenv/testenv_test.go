@@ -52,12 +52,22 @@ func TestFakeAndEnv(t *testing.T) {
 	if _, err := f.Complete(ctx, "ko"); err == nil {
 		t.Fatal("bad code")
 	}
+	if s, err := f.Complete(ctx, "ok"); err != nil || s.Secret != "session-secret" {
+		t.Fatalf("complete %+v %v", s, err)
+	}
+	if st, err := f.Start(ctx, provider.Start{State: "s"}); err != nil || st.AuthURL == "" || f.LastStart.State != "s" {
+		t.Fatalf("start %+v %v", st, err)
+	}
 	f.Accs = []provider.Account{{Ref: "r"}}
 	if accs, _ := f.Accounts(ctx, provider.Session{}); len(accs) != 1 {
 		t.Fatal("accounts")
 	}
 	if _, err := f.Transactions(ctx, provider.Session{}, "r", time.Time{}, time.Time{}); err != nil || len(f.Windows) != 1 {
 		t.Fatal("transactions")
+	}
+	f.TxErr = provider.ErrConsent
+	if _, err := f.Transactions(ctx, provider.Session{}, "r", time.Time{}, time.Time{}); err == nil {
+		t.Fatal("transactions error")
 	}
 	if f.Revoke(ctx, provider.Session{Secret: "s"}) != nil || f.Revoked[0] != "s" {
 		t.Fatal("revoke")

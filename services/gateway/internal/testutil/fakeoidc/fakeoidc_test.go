@@ -100,7 +100,7 @@ func TestDiscoveryAndKeys(t *testing.T) {
 
 func TestAuthorizationCode(t *testing.T) {
 	p := start(t)
-	code, status := authorize(t, p, authQuery(map[string]string{"acr_values": "passkey"}))
+	code, status := authorize(t, p, authQuery(nil))
 	if status != http.StatusFound || code == "" {
 		t.Fatalf("authorize: %d", status)
 	}
@@ -112,7 +112,7 @@ func TestAuthorizationCode(t *testing.T) {
 	if _, _, err := jwt.NewParser().ParseUnverified(out["id_token"].(string), claims); err != nil {
 		t.Fatal(err)
 	}
-	if claims["sub"] != p.Subject || claims["nonce"] != "n1" || claims["acr"] != "passkey" || claims["aud"] != "intranet" {
+	if claims["sub"] != p.Subject || claims["nonce"] != "n1" || claims["acr"] != p.ACR || claims["aud"] != "intranet" {
 		t.Fatalf("claims: %v", claims)
 	}
 	if st, _ := token(t, p, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "code_verifier": {verifier}}, true); st != http.StatusBadRequest {

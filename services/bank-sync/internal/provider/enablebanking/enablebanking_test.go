@@ -216,3 +216,86 @@ func TestCredentials(t *testing.T) {
 		t.Fatalf("wrong key: %v", err)
 	}
 }
+
+// serveRoutes points e at a server answering 200 with routes["METHOD /path"] and 500 otherwise.
+func serveRoutes(t *testing.T, e *EnableBanking, routes map[string]string) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, ok := routes[r.Method+" "+r.URL.Path]
+		if !ok {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	e.BaseURL = srv.URL
+}
+
+func TestUnusableKey(t *testing.T) {
+	e, _ := setup(t)
+	e.Key = &rsa.PrivateKey{}
+	in := provider.Start{State: "st", RedirectURL: "https://intranet/cb", Institution: provider.Institution{Name: "LCL", Country: "FR"}}
+	if _, err := e.Start(context.Background(), in); err == nil || errors.Is(err, provider.ErrCredentials) {
+		t.Fatalf("unsignable token: %v", err)
+	}
+}
+
+func TestIncompleteAnswers(t *testing.T) {
+	e, _ := setup(t)
+	ctx := context.Background()
+	in := provider.Start{State: "st", RedirectURL: "https://intranet/cb", Institution: provider.Institution{Name: "LCL", Country: "FR"}}
+	serveRoutes(t, e, map[string]string{"POST /auth": `{}`, "POST /sessions": `{}`})
+	if _, err := e.Start(ctx, in); err == nil || !strings.Contains(err.Error(), "authorisation URL") {
+		t.Fatalf("no url: %v", err)
+	}
+	if _, err := e.Complete(ctx, "good"); err == nil || !strings.Contains(err.Error(), "session ID") {
+		t.Fatalf("no session: %v", err)
+	}
+	serveRoutes(t, e, nil)
+	if _, err := e.Start(ctx, in); provider.HTTPStatus(err) != http.StatusInternalServerError {
+		t.Fatalf("start failure: %v", err)
+	}
+}
+
+func TestAccountFailures(t *testing.T) {
+	e, _ := setup(t)
+	ctx := context.Background()
+	s := provider.Session{Secret: "s1"}
+	session := `{"accounts":["acc-1"]}`
+	details := `{"name":"Compte","currency":"EUR"}`
+	for name, routes := range map[string]map[string]string{
+		"details":  {"GET /sessions/s1": session},
+		"balances": {"GET /sessions/s1": session, "GET /accounts/acc-1/details": details},
+		"amount": {"GET /sessions/s1": session, "GET /accounts/acc-1/details": details,
+			"GET /accounts/acc-1/balances": `{"balances":[{"balance_amount":{"amount":"x","currency":"EUR"},"balance_type":"CLBD"}]}`},
+	} {
+		serveRoutes(t, e, routes)
+		if _, err := e.Accounts(ctx, s); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestTransactionFailures(t *testing.T) {
+	e, _ := setup(t)
+	ctx := context.Background()
+	from := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	serveRoutes(t, e, map[string]string{"GET /accounts/acc-1/transactions": `{"transactions":[
+		{"transaction_amount":{"amount":"x","currency":"EUR"},"status":"BOOK","booking_date":"2026-09-02"}]}`})
+	if _, err := e.Transactions(ctx, provider.Session{}, "acc-1", from, now); err == nil {
+		t.Fatal("bad booked transaction")
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"continuation_key":"` + r.URL.Query().Get("continuation_key") + `x","transactions":[]}`))
+	}))
+	t.Cleanup(srv.Close)
+	e.BaseURL = srv.URL
+	if _, err := e.Transactions(ctx, provider.Session{}, "acc-1", from, now); err == nil || !strings.Contains(err.Error(), "transaction pages") {
+		t.Fatalf("endless continuation: %v", err)
+	}
+	neg, err := (transaction{Amount: amount{Amount: "-5.00"}, Indicator: "CRDT", BookingDate: "2026-09-02"}).convert()
+	if err != nil || neg.AmountCents != 500 {
+		t.Fatalf("negative credit: %+v %v", neg, err)
+	}
+}

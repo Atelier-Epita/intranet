@@ -119,6 +119,8 @@ export interface Invoice extends InvoiceInput {
   due_date?: string;
   paid_cents?: number;
   credited_cents?: number;
+  /** Settled by bank transactions matched but not confirmed yet (never exceeds what is left to pay). */
+  provisional_paid_cents?: number;
   mentions?: { code: string; text: string }[];
   pdf?: InvoicePdf;
   issued_at?: string;

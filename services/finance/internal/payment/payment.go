@@ -18,6 +18,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/category"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
@@ -123,11 +124,12 @@ type Settler interface {
 
 // Service records payments.
 type Service struct {
-	Store    *store.Store
-	Settings *settings.Service
-	Settlers map[string]Settler
-	TZ       *time.Location
-	Now      func() time.Time
+	Store      *store.Store
+	Settings   *settings.Service
+	Settlers   map[string]Settler
+	Categories *category.Service
+	TZ         *time.Location
+	Now        func() time.Time
 }
 
 func (s *Service) now() time.Time {

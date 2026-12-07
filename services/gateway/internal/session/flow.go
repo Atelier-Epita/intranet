@@ -14,7 +14,6 @@ type Flow struct {
 	Verifier string `json:"verifier"`
 	Nonce    string `json:"nonce"`
 	Redirect string `json:"redirect"`
-	StepUp   bool   `json:"step_up,omitempty"`
 }
 
 // SaveFlow stores f under state for ttl.

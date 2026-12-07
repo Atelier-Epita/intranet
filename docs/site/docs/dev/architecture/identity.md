@@ -46,9 +46,30 @@ Services forward the raw token to authz in every RPC (`principal_token`), so aut
 ## Step-up
 
 Sensitive permissions require `kind=user`, `acr == "passkey"` (`OIDC_STEP_UP_ACR` / `STEP_UP_ACR`) and an
-`auth_time` within 15 minutes (`STEP_UP_MAX_AGE`). `GET /v1/auth/step-up` restarts the OIDC flow with
-`acr_values=passkey` and `max_age=0`, then updates the session ACR and auth time. API keys can never satisfy
-step-up.
+`auth_time` within 15 minutes (`STEP_UP_MAX_AGE`). API keys can never satisfy step-up.
+
+Second factors are registered and verified in the intranet, never in Keycloak (Google login only):
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant G as gateway
+  participant A as authz
+  B->>A: /v1/authz/me/mfa (register TOTP or WebAuthn key)
+  B->>G: POST /v1/auth/step-up/challenge
+  G->>A: StepUpChallenge(user)
+  A-->>G: methods, WebAuthn request options
+  G-->>B: {methods, webauthn}
+  B->>G: POST /v1/auth/step-up/verify (TOTP code or assertion)
+  G->>A: StepUpVerify(user, proof)
+  A-->>G: ok / locked
+  G-->>B: 204, rotated session with ACR passkey and new auth_time
+```
+
+authz stores factors in `mfa_factors` (TOTP secret sealed with the user's data key, WebAuthn credential with its
+sign counter), counts failures in `mfa_failures` (5 in 5 minutes lock verification) and rejects reused TOTP time
+steps. The step-up RPCs only accept the gateway service principal. In development, `GET /v1/auth/step-up` steps
+up a dev login session without second factor.
 
 ## Sessions
 

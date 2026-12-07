@@ -1,12 +1,13 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isAdminMode, setAdminMode } from '../api/adminMode';
 import { ApiError } from '../api/client';
 import { PrefsProvider } from '../components/PrefsProvider';
+import { createI18n } from '../i18n';
 import { Permissions } from '../lib/permissions';
-import { renderApp, testMe } from '../test/app';
+import { mockApi, noContent, renderApp, testMe } from '../test/app';
 import { routerMock } from '../test/routerMock';
 import { guardAny } from './guard';
 import { visibleNavItems } from './nav';
@@ -29,17 +30,34 @@ function apiError(status: number, code?: string) {
   return new ApiError({ type: 'about:blank', title: 't', status, code });
 }
 
+const fr = createI18n('fr');
+
 describe('ProblemAlert', () => {
-  it('offers a passkey step-up back to the current page', () => {
-    window.history.replaceState(null, '', '/app/members/m1?tab=profile');
+  it('confirms the identity in the step-up dialog, then offers the retry', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({
+      'POST /v1/auth/step-up/challenge': { methods: ['totp'] },
+      'POST /v1/auth/step-up/verify': noContent,
+    });
     const onRetry = vi.fn();
     renderApp(<ProblemAlert error={apiError(403, 'step_up_required')} onRetry={onRetry} />);
-    const link = screen.getByRole('link', { name: "Valider avec une clé d'accès" });
-    expect(link).toHaveAttribute(
-      'href',
-      'http://localhost:8080/v1/auth/step-up?redirect=%2Fapp%2Fmembers%2Fm1%3Ftab%3Dprofile',
-    );
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+    const action = screen.getByRole('button', { name: 'Valider mon identité' });
+    await user.click(action);
+    let dialog = await screen.findByRole('dialog', { name: 'Valider votre identité' });
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+    await user.click(action);
+    dialog = await screen.findByRole('dialog', { name: 'Valider votre identité' });
+    const code = await within(dialog).findByRole('textbox', { name: /Code de l'application/ });
+    await user.type(code, '123456{Enter}');
+    const retry = await screen.findByRole('button', { name: 'Réessayer' });
+    expect(screen.getByRole('status')).toHaveTextContent(fr.t('problem.stepUpDone'));
+    await waitFor(() => expect(retry).toHaveFocus());
+    await user.click(retry);
+    expect(onRetry).toHaveBeenCalled();
+    expect(api.find('POST /v1/auth/step-up/verify')).toHaveLength(1);
   });
 
   it('enables admin mode when allowed', async () => {

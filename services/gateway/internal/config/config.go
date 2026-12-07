@@ -36,7 +36,6 @@ type OIDC struct {
 	RedirectURL           string
 	PostLogoutRedirectURL string
 	Scopes                []string
-	StepUpACR             string
 }
 
 // Enabled reports whether OIDC login is configured.
@@ -56,21 +55,23 @@ type RateLimits struct {
 // Config is the gateway configuration.
 type Config struct {
 	config.Common
-	ValkeyAddr       string
-	ValkeyPassword   string
-	KafkaBrokers     []string
-	SigningKey       string
-	AuthzURL         string
-	Routes           []Route
-	UpstreamTimeout  time.Duration
-	WebOrigins       []string
-	WebURL           string
-	TrustedProxies   []string
-	MaxBodyBytes     int64
-	DevLogin         bool
-	DevUsername      string
-	DevPassword      string
-	OIDC             OIDC
+	ValkeyAddr      string
+	ValkeyPassword  string
+	KafkaBrokers    []string
+	SigningKey      string
+	AuthzURL        string
+	Routes          []Route
+	UpstreamTimeout time.Duration
+	WebOrigins      []string
+	WebURL          string
+	TrustedProxies  []string
+	MaxBodyBytes    int64
+	DevLogin        bool
+	DevUsername     string
+	DevPassword     string
+	OIDC            OIDC
+	// StepUpACR is the session ACR set by a successful second factor step-up.
+	StepUpACR        string
 	SessionIdle      time.Duration
 	SessionAbsolute  time.Duration
 	CookieSecure     bool
@@ -110,8 +111,8 @@ func Load() (Config, error) {
 		RedirectURL:           l.String("OIDC_REDIRECT_URL", "http://localhost:8080/v1/auth/callback"),
 		PostLogoutRedirectURL: l.String("OIDC_POST_LOGOUT_REDIRECT_URL", c.WebURL+"/"),
 		Scopes:                l.List("OIDC_SCOPES", []string{"openid", "profile", "email"}),
-		StepUpACR:             l.String("OIDC_STEP_UP_ACR", "passkey"),
 	}
+	c.StepUpACR = l.String("OIDC_STEP_UP_ACR", "passkey")
 	c.SessionIdle = l.Duration("SESSION_IDLE_TIMEOUT", 2*time.Hour)
 	c.SessionAbsolute = l.Duration("SESSION_ABSOLUTE_LIFETIME", 12*time.Hour)
 	c.CookieSecure = l.Bool("SESSION_COOKIE_SECURE", c.Env != config.EnvDevelopment)

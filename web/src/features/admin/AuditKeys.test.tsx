@@ -96,11 +96,13 @@ describe('AuditPage', () => {
     expect(await within(dialog).findByText('Non vérifié')).toBeInTheDocument();
   });
 
-  it('offers a passkey step-up', async () => {
+  it('offers a step-up', async () => {
     mockApi({ 'GET /v1/audit/records': () => problem(403, 'step_up_required') });
     renderAudit();
-    const link = await screen.findByRole('link', { name: "Valider avec une clé d'accès" });
-    expect(link.getAttribute('href')).toContain('/v1/auth/step-up?redirect=');
+    expect(await screen.findByRole('button', { name: 'Valider mon identité' })).toHaveAttribute(
+      'aria-haspopup',
+      'dialog',
+    );
   });
 });
 

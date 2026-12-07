@@ -166,3 +166,24 @@ func TestProjectRolesAndKeys(t *testing.T) {
 		t.Fatalf("revoked key keeps assignments: %+v", as)
 	}
 }
+
+func TestHoldsProjectRole(t *testing.T) {
+	e := testenv.New(t, "")
+	ctx := testenv.Admin()
+	r, err := e.Roles.Create(ctx, roles.Input{Name: "Lead", Scope: model.ScopeProject, ProjectID: "p1"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub := []roles.Subject{{Kind: model.SubjectUser, ID: "u1"}}
+	if _, err := e.Roles.Assign(ctx, r.ID, sub, model.SourceManual); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		user, project string
+		want          bool
+	}{{"u1", "p1", true}, {"u1", "p2", false}, {"u2", "p1", false}} {
+		if got, err := e.Roles.HoldsProjectRole(ctx, model.SubjectUser, tc.user, tc.project); err != nil || got != tc.want {
+			t.Errorf("%s in %s = %v %v, want %v", tc.user, tc.project, got, err, tc.want)
+		}
+	}
+}

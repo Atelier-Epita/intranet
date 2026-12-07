@@ -1,6 +1,6 @@
 {
   "navLabel": "Finance sections",
-  "sensitiveHint": "Sensitive action: you may be asked to confirm with your passkey.",
+  "sensitiveHint": "Sensitive action: you may be asked to confirm with your second factor (passkey or TOTP app).",
   "all": "All",
   "none": "None",
   "create": "Create",
@@ -51,7 +51,9 @@
       "draft": "Draft",
       "issued": "Issued",
       "partially_paid": "Partially paid",
-      "paid": "Paid"
+      "paid": "Paid",
+      "provisional_full": "Paid (to confirm)",
+      "provisional_partial": "Partially paid (to confirm)"
     },
     "purchase": {
       "requested": "Requested",
@@ -230,6 +232,7 @@
     "issueCredit": "Issue the credit note",
     "issueWarning": "Issuing permanently assigns the next number of the site and year sequence (no gaps allowed), freezes the seller and customer identities and makes the document immutable: any correction will require a credit note. The document is archived for 10 years.",
     "immutable": "Issued document: it can no longer be changed. Use a credit note for any correction.",
+    "provisionalNote": "Provisionally matched bank transactions already settle this invoice, pending confirmation in the bank reconciliation:",
     "deleteConfirm": "Delete this draft?",
     "credit": "Create a credit note",
     "creditReason": "Credit note reason",
@@ -293,8 +296,20 @@
     },
     "reasons": {
       "amount": "amount",
-      "number": "reference number"
+      "number": "reference number",
+      "installment": "instalment",
+      "customer": "known customer",
+      "name": "name"
     },
+    "toReview": "To review",
+    "reclassify": {
+      "action": "Reclassify the history",
+      "title": "Reclassify the history?",
+      "help": "Recomputes the suggested categories and match suggestions of the transactions nobody reviewed. Reviewed categories and matched transactions do not change.",
+      "done_one": "{{count}} transaction reclassified.",
+      "done_other": "{{count}} transactions reclassified."
+    },
+    "provisionalMatch": "Provisional match: it still has to be confirmed.",
     "confirm": "Confirm",
     "ignore": "Ignore",
     "searchDocument": "Search a document",
@@ -305,7 +320,35 @@
     "confirmBest": "The payment will be recorded against the best suggestion.",
     "confirmBestAction": "Confirm the best suggestion",
     "ignoreTitle": "Ignore this transaction?",
-    "ignored": "Transaction ignored."
+    "ignored": "Transaction ignored.",
+    "categories": {
+      "column": "Category",
+      "none": "Uncategorised",
+      "provisional": "Provisional",
+      "categorize": "Categorise",
+      "validate": "Validate the category",
+      "validateTitle": "Validate the category?",
+      "validateHelp": "The suggested category is already applied; validating it makes it final and feeds the next suggestions.",
+      "validated": "Category validated.",
+      "new": "New category",
+      "newTitle": "New transaction category",
+      "create": "Create",
+      "created": "Category created.",
+      "pickTitle": "Transaction category",
+      "field": "Category",
+      "save": "Save",
+      "saved": "Category saved.",
+      "suggestedScore": "Suggested ({{score}})",
+      "name": "Name",
+      "group": "Group",
+      "groupHint": "Existing groups: {{groups}}",
+      "direction": "Direction",
+      "directions": {
+        "debit": "Expenses",
+        "credit": "Income",
+        "both": "Expenses and income"
+      }
+    }
   },
   "budgets": {
     "new": "New budget",
@@ -500,9 +543,16 @@
     },
     "sync": "Synchronise",
     "syncing": "Synchronising…",
+    "backfill": "Fetch the history",
+    "backfillTitle": "Fetch the history of “{{name}}”",
+    "backfillHelp": "Imports the transactions since this date; the ones already known are skipped. Banks sometimes limit how far back they answer.",
+    "backfillFrom": "Since",
     "synced_one": "{{accounts}} account(s) up to date, {{count}} new transaction.",
     "synced_other": "{{accounts}} account(s) up to date, {{count}} new transactions.",
     "resumeConsent": "Resume consent",
+    "reconnect": "Renew consent",
+    "reconnectTitle": "Renew “{{name}}”",
+    "reconnectHelp": "You will be redirected to the bank to renew access. Accounts and transactions are kept.",
     "disconnect": "Disconnect",
     "disconnectConfirm": "Disconnect “{{name}}”? Credentials are destroyed; accounts and transactions are kept.",
     "consentOk": "The bank is connected.",

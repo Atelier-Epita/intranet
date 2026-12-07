@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockApi, noContent, page } from '../test/app';
 import { getAuditRecord, listAuditRecords } from './audit';
-import { stepUpUrl } from './auth';
+import { startStepUp, verifyStepUp } from './auth';
 import * as api from './authz';
 import { download, request } from './client';
 
@@ -86,6 +86,30 @@ describe('authz api', () => {
     expect(m.calls[6]?.query.get('limit')).toBe('20');
   });
 
+  it('manages second factors', async () => {
+    const credential = { id: 'c1' } as unknown as RegistrationResponseJSON;
+    const m = mockApi({
+      [`GET ${B}/me/mfa`]: page([]),
+      [`POST ${B}/me/mfa/totp`]: { id: 'f1', secret: 'S', otpauth_uri: 'otpauth://totp/x' },
+      [`POST ${B}/me/mfa/totp/f1/confirm`]: { id: 'f1' },
+      [`POST ${B}/me/mfa/webauthn/begin`]: { challenge_id: 'ch1', options: {} },
+      [`POST ${B}/me/mfa/webauthn/finish`]: { id: 'f2' },
+      [`DELETE ${B}/me/mfa/f1`]: noContent,
+    });
+    await api.listMyMfaFactors({ cursor: 'c' });
+    expect((await api.enrolTotp('Phone')).secret).toBe('S');
+    await api.confirmTotp('f1', '123456');
+    expect((await api.beginPasskey('Laptop')).challenge_id).toBe('ch1');
+    await api.finishPasskey('ch1', credential);
+    await api.deleteMyMfaFactor('f1');
+    expect(m.calls[0]?.query.get('cursor')).toBe('c');
+    expect(m.calls[1]?.body).toEqual({ name: 'Phone' });
+    expect(m.calls[2]?.body).toEqual({ code: '123456' });
+    expect(m.calls[3]?.body).toEqual({ name: 'Laptop' });
+    expect(m.calls[4]?.body).toEqual({ challenge_id: 'ch1', credential: { id: 'c1' } });
+    expect(m.calls[5]?.method).toBe('DELETE');
+  });
+
   it('manages organisation settings and sites', async () => {
     const m = mockApi({
       [`GET ${B}/settings/organization`]: {},
@@ -120,10 +144,14 @@ describe('audit api', () => {
 });
 
 describe('client download and auth helpers', () => {
-  it('builds the step-up URL', () => {
-    expect(stepUpUrl('/app/members?x=1')).toBe(
-      'http://localhost:8080/v1/auth/step-up?redirect=%2Fapp%2Fmembers%3Fx%3D1',
-    );
+  it('starts and verifies a step-up', async () => {
+    const m = mockApi({
+      'POST /v1/auth/step-up/challenge': { methods: ['totp'] },
+      'POST /v1/auth/step-up/verify': noContent,
+    });
+    expect((await startStepUp()).methods).toEqual(['totp']);
+    await verifyStepUp({ kind: 'totp', code: '123456' });
+    expect(m.calls[1]?.body).toEqual({ kind: 'totp', code: '123456' });
   });
 
   it('parses encoded file names and falls back', async () => {

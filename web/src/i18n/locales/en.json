@@ -117,6 +117,24 @@
   "secret": {
     "once": "This value will never be shown again. Copy it now and keep it somewhere safe."
   },
+  "passkey": {
+    "unsupported": "This browser does not support passkeys: use a recent Chrome, Edge, Firefox or Brave, or a TOTP app.",
+    "cancelled": "Cancelled or timed out. You can try again.",
+    "duplicate": "This device already holds a passkey for your account.",
+    "failed": "The browser could not use the passkey. Try again or use another device.",
+    "rejected": "This passkey was not accepted: try again, or use another passkey or a TOTP app."
+  },
+  "stepUp": {
+    "title": "Confirm your identity",
+    "lead": "This action involves sensitive data: confirm your identity with one of your second factors. The confirmation stays valid for a few minutes.",
+    "passkey": "Use my passkey",
+    "or": "or",
+    "code": "TOTP app code",
+    "codeHint": "The 6 digits shown by your authenticator app.",
+    "submit": "Verify the code",
+    "notEnrolled": "No second factor is registered on your account. Add a passkey or a TOTP app in your profile, then try the action again.",
+    "enrol": "Add a second factor"
+  },
   "validation": {
     "invalid": "Invalid value.",
     "required": "This field is required.",
@@ -155,13 +173,26 @@
     "count": "Invalid number of items.",
     "iban": "Invalid IBAN.",
     "account": "Invalid account number (digits).",
-    "url": "Invalid HTTPS URL (Discord: https://discord.com/api/webhooks/…)."
+    "url": "Invalid HTTPS URL (Discord: https://discord.com/api/webhooks/…).",
+    "otp": "Enter the 6 digits of the code.",
+    "otp_invalid": "Wrong or expired code: enter the code shown right now."
   },
   "problem": {
     "label_too_small": "The QR address is too long for this format. Choose a larger label.",
     "generic": "The operation failed. Please try again later.",
-    "step_up_required": "This action involves sensitive data: confirm your identity with a passkey.",
-    "stepUpAction": "Confirm with a passkey",
+    "step_up_required": "This action involves sensitive data: confirm your identity with your second factor.",
+    "stepUpAction": "Confirm my identity",
+    "stepUpDone": "Identity confirmed: you can run the action again.",
+    "mfa_invalid": "Second factor refused: check the code or the passkey, then try again.",
+    "mfa_locked": "Too many failed attempts: confirmation is blocked for a few minutes.",
+    "mfa_not_enrolled": "No second factor is registered on your account: add a passkey or a TOTP app in your profile.",
+    "mfa_factor_limit": "You reached the maximum number of second factors: delete one before adding another.",
+    "mfa_factor_not_found": "This second factor no longer exists or its registration expired: start again.",
+    "mfa_factor_exists": "This passkey is already registered on your account.",
+    "mfa_factor_confirmed": "This second factor is already confirmed.",
+    "mfa_challenge_not_found": "The request expired: start again.",
+    "authz_unavailable": "The authorization service is temporarily unavailable. Try again in a moment.",
+    "session_unavailable": "The session service is temporarily unavailable. Try again in a moment.",
     "admin_mode_required": "This action requires admin mode.",
     "adminModeAction": "Enable admin mode",
     "forbidden": "You are not allowed to perform this action.",

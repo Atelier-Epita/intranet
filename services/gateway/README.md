@@ -27,7 +27,7 @@ rate limiting, public cache, security headers and routing to services. API: `ope
 | `OIDC_REDIRECT_URL` | `http://localhost:8080/v1/auth/callback` | Callback URL |
 | `OIDC_POST_LOGOUT_REDIRECT_URL` | `WEB_URL/` | Where the IdP returns after logout |
 | `OIDC_SCOPES` | `openid,profile,email` | Requested scopes |
-| `OIDC_STEP_UP_ACR` | `passkey` | ACR required by step-up |
+| `OIDC_STEP_UP_ACR` | `passkey` | Session ACR set by a second factor step-up (must match authz `STEP_UP_ACR`) |
 | `SESSION_IDLE_TIMEOUT`, `SESSION_ABSOLUTE_LIFETIME` | `2h`, `12h` | Session lifetimes |
 | `SESSION_COOKIE_SECURE` | `true` except development | Must stay `true` in production |
 | `AUTH_FLOW_TTL` | `10m` | Lifetime of a pending login (state, nonce, PKCE verifier) |

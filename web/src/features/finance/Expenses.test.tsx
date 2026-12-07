@@ -120,13 +120,20 @@ describe('ExpensesPage', () => {
     expect(api.calls.some((c) => c.path.endsWith('/submit'))).toBe(false);
   });
 
-  it('lets another treasurer approve, never the requester', async () => {
+  it('lets another treasurer approve after a step-up, never the requester', async () => {
     const user = userEvent.setup();
+    let steppedUp = false;
     const api = mockApi({
       ...financeBase,
       'GET /v1/finance/expenses': page([]),
       'GET /v1/finance/expenses/E1': expense({ receipt_file_ids: ['F1'] }),
-      'POST /v1/finance/expenses/E1/approve': () => problem(403, 'step_up_required'),
+      'POST /v1/finance/expenses/E1/approve': () =>
+        steppedUp ? expense({ status: 'approved' }) : problem(403, 'step_up_required'),
+      'POST /v1/auth/step-up/challenge': { methods: ['totp'] },
+      'POST /v1/auth/step-up/verify': () => {
+        steppedUp = true;
+        return noContent();
+      },
     });
     render('/app/finance/expenses?panel=expense&id=E1', [Permissions.expenseApprove]);
     expect(
@@ -135,8 +142,13 @@ describe('ExpensesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Décision' }));
     const decision = await screen.findByRole('dialog', { name: 'Décision' });
     await user.click(within(decision).getByRole('button', { name: 'Approuver' }));
-    expect(await within(decision).findByRole('link', { name: /clé d'accès/ })).toBeInTheDocument();
-    expect(api.find('POST /v1/finance/expenses/E1/approve')).toHaveLength(1);
+    const stepUp = await screen.findByRole('dialog', { name: 'Valider votre identité' });
+    await user.type(
+      await within(stepUp).findByRole('textbox', { name: /Code de l'application/ }),
+      '123456{Enter}',
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Décision' })).toBeNull());
+    expect(api.find('POST /v1/finance/expenses/E1/approve')).toHaveLength(2);
   });
 
   it('lets the requester edit and delete a draft', async () => {

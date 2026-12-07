@@ -103,6 +103,19 @@ export function completeConnection(
   return request(`${BASE}/connections/${enc(id)}/callback`, { query: params });
 }
 
+/** Starts a new consent (expiring, expired or rejected connection): returns the `auth_url` to open. */
+export function reconnectConnection(id: string): Promise<Connection> {
+  return request(`${BASE}/connections/${enc(id)}/reconnect`, { method: 'POST' });
+}
+
+/** Imports the history of a connection since `from` (YYYY-MM-DD); transactions already known are skipped. */
+export function backfillConnection(
+  id: string,
+  from: string,
+): Promise<{ accounts: number; imported: number }> {
+  return request(`${BASE}/connections/${enc(id)}/backfill`, { method: 'POST', body: { from } });
+}
+
 export function syncConnection(id: string): Promise<{ accounts: number; imported: number }> {
   return request(`${BASE}/connections/${enc(id)}/sync`, { method: 'POST' });
 }

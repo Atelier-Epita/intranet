@@ -20,6 +20,10 @@ La connexion passe par le serveur d'authentification de l'association (Keycloak)
 Google de l'association. Votre session reste ouverte **2 heures sans activité** et au maximum **12 heures**
 (valeurs par défaut) ; ensuite il faut vous reconnecter.
 
+Les actions sensibles demandent en plus un second facteur : enregistrez dès maintenant une clé d'accès ou
+une application TOTP dans **Mon profil** → **Sécurité** (voir
+[authentification à deux facteurs](./profil/index.md#authentification-à-deux-facteurs)).
+
 :::note Environnement de développement
 En local, un encadré **Connexion de développement** (champs **Identifiant** et **Mot de passe**) permet de se
 connecter avec `admin` / `admin`. Il n'existe que dans l'environnement de développement et ne peut pas être
@@ -61,7 +65,7 @@ directement (par exemple toutes les clés d'API). Un bandeau **Mode administrate
 sous la barre du haut. Désactivé, l'intranet vous montre uniquement votre périmètre habituel.
 
 Le mode administrateur est mémorisé pour l'onglet du navigateur uniquement : il est désactivé quand vous
-fermez l'onglet ou vous déconnectez. Voir [mode administrateur et validation par passkey](./roles/mode-admin.md).
+fermez l'onglet ou vous déconnectez. Voir [mode administrateur et validation par second facteur](./roles/mode-admin.md).
 
 :::tip
 Laissez le mode administrateur désactivé au quotidien : vos listes restent courtes et vous évitez

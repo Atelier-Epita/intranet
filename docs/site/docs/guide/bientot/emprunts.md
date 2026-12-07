@@ -43,7 +43,7 @@ Une fiche peut être annulée tant qu'elle n'est pas validée.
 
 - Les données d'identité des non-membres et la photo de la pièce sont **chiffrées**, séparément du reste de
   l'intranet.
-- Consulter une pièce d'identité demande une permission particulière et une **validation récente par passkey** ;
+- Consulter une pièce d'identité demande une permission particulière et une **validation récente par second facteur** ;
   chaque consultation est enregistrée dans le journal d'audit.
 - La photo de la pièce et les coordonnées sont supprimées **1 jour après le dernier retour** (ou l'annulation) ;
   le nom et la date de naissance sont archivés **5 ans** par défaut, puis effacés définitivement.

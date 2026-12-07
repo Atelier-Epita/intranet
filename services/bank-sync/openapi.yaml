@@ -105,6 +105,43 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Connection'}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/bank/connections/{id}/reconnect:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [connections]
+      operationId: reconnectBankConnection
+      summary: Start a new consent for an expiring, expired or rejected bank connection (409 not_renewable for token providers)
+      description: >
+        Returns the connection with a fresh `auth_url`. The current session keeps serving until the
+        callback replaces it; accounts and transactions are kept.
+      x-permission: finance.account.manage on the site
+      responses:
+        '200': {$ref: '#/components/responses/Connection'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/bank/connections/{id}/backfill:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [connections]
+      operationId: backfillBankConnection
+      summary: Import the history of an active connection since a date (422 outside the last ten years or in the future)
+      description: >
+        Reads every account from `from` to today in provider calls of at most 90 days and imports the
+        transactions not known yet; finance classifies and matches them as for any import. Banks may
+        limit how far back they answer.
+      x-permission: finance.account.manage on the site
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [from], properties: {from: {type: string, format: date}}}}}}
+      responses:
+        '200':
+          description: Outcome
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accounts, imported]
+                properties:
+                  accounts: {type: integer}
+                  imported: {type: integer, description: New transactions}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/bank/connections/{id}/sync:
     parameters: [$ref: '#/components/parameters/id']
     post:

@@ -92,18 +92,13 @@ func (p *Provider) discover(ctx context.Context) (*discovered, error) {
 	return p.d, nil
 }
 
-// AuthURL returns the authorization URL; stepUp requests a fresh passkey authentication.
-func (p *Provider) AuthURL(ctx context.Context, state, nonce, verifier string, stepUp bool) (string, error) {
+// AuthURL returns the authorization URL.
+func (p *Provider) AuthURL(ctx context.Context, state, nonce, verifier string) (string, error) {
 	d, err := p.discover(ctx)
 	if err != nil {
 		return "", err
 	}
-	opts := []oauth2.AuthCodeOption{oauth2.S256ChallengeOption(verifier), oidc.Nonce(nonce)}
-	if stepUp {
-		opts = append(opts, oauth2.SetAuthURLParam("acr_values", p.cfg.StepUpACR),
-			oauth2.SetAuthURLParam("max_age", "0"), oauth2.SetAuthURLParam("prompt", "login"))
-	}
-	return d.oauth.AuthCodeURL(state, opts...), nil
+	return d.oauth.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier), oidc.Nonce(nonce)), nil
 }
 
 type idClaims struct {

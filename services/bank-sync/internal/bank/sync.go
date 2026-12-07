@@ -24,6 +24,10 @@ const (
 	syncLease = 30 * time.Minute
 	// batch is the number of transactions imported per database transaction.
 	batch = 500
+	// periodDays is the longest date range asked from a provider in one call.
+	periodDays = 90
+	// maxBackfill is how far back a history import may start.
+	maxBackfill = 3650 * 24 * time.Hour
 )
 
 // SyncResult summarises a synchronisation.
@@ -37,6 +41,20 @@ var errProviderDisabled = errors.New("bank: provider disabled")
 // Sync imports the accounts, balances and new transactions of an active connection. Only one sync
 // per connection runs at a time (lease).
 func (s *Service) Sync(ctx context.Context, c Connection) (SyncResult, error) {
+	return s.sync(ctx, c, nil)
+}
+
+// Backfill imports the transactions booked since from (at most ten years back) that are not known
+// yet, in provider calls of at most periodDays. Banks may limit how far back they answer.
+func (s *Service) Backfill(ctx context.Context, c Connection, from time.Time) (SyncResult, error) {
+	from, today := provider.Day(from), provider.Day(s.now())
+	if from.After(today) || from.Before(today.Add(-maxBackfill)) {
+		return SyncResult{}, problem.Validation(map[string]string{"from": "range"})
+	}
+	return s.sync(ctx, c, &from)
+}
+
+func (s *Service) sync(ctx context.Context, c Connection, backfillFrom *time.Time) (SyncResult, error) {
 	if c.Status != StatusActive {
 		return SyncResult{}, problem.Conflict("not_active", "only active connections can be synchronised")
 	}
@@ -49,7 +67,7 @@ func (s *Service) Sync(ctx context.Context, c Connection) (SyncResult, error) {
 		return SyncResult{}, problem.Conflict("sync_in_progress", "a synchronisation of this connection is running")
 	}
 	defer func() { _ = l.Release(context.WithoutCancel(ctx)) }()
-	res, serr := s.syncAccounts(ctx, c)
+	res, serr := s.syncAccounts(ctx, c, backfillFrom)
 	if err := s.finish(ctx, c, serr); err != nil {
 		return res, err
 	}
@@ -72,7 +90,7 @@ func syncProblem(err error) error {
 	return problem.BadGateway("bank provider unavailable").Wrap(err)
 }
 
-func (s *Service) syncAccounts(ctx context.Context, c Connection) (SyncResult, error) {
+func (s *Service) syncAccounts(ctx context.Context, c Connection, backfillFrom *time.Time) (SyncResult, error) {
 	var res SyncResult
 	p, ok := s.Providers.Get(c.Provider)
 	if !ok {
@@ -91,7 +109,7 @@ func (s *Service) syncAccounts(ctx context.Context, c Connection) (SyncResult, e
 		if err != nil {
 			return res, err
 		}
-		n, err := s.importAccount(ctx, p, sess, a)
+		n, err := s.importAccount(ctx, p, sess, a, backfillFrom)
 		res.Imported += n
 		if err != nil {
 			return res, err
@@ -101,8 +119,27 @@ func (s *Service) syncAccounts(ctx context.Context, c Connection) (SyncResult, e
 	return res, nil
 }
 
+// relink points the account a renewed session knows under a new reference at its existing record:
+// aggregators issue new account references per session, so the masked IBAN and currency identify it.
+func (s *Service) relink(ctx context.Context, c Connection, pa provider.Account) error {
+	masked := provider.MaskIBAN(pa.IBAN)
+	if masked == "" {
+		return nil
+	}
+	n, err := s.Store.Accounts.CountDocuments(ctx, bson.D{{Key: "connection_id", Value: c.ID}, {Key: "ref", Value: pa.Ref}})
+	if err != nil || n > 0 {
+		return err
+	}
+	_, err = s.Store.Accounts.UpdateOne(ctx, bson.D{{Key: "connection_id", Value: c.ID}, {Key: "iban_masked", Value: masked},
+		{Key: "currency", Value: pa.Currency}}, bson.D{{Key: "$set", Value: bson.D{{Key: "ref", Value: pa.Ref}}}})
+	return err
+}
+
 func (s *Service) upsertAccount(ctx context.Context, c Connection, pa provider.Account) (Account, error) {
 	now := s.now()
+	if err := s.relink(ctx, c, pa); err != nil {
+		return Account{}, unavailable(err)
+	}
 	set := bson.D{
 		{Key: "site_id", Value: c.SiteID}, {Key: "provider", Value: c.Provider}, {Key: "name", Value: pa.Name},
 		{Key: "iban_masked", Value: provider.MaskIBAN(pa.IBAN)}, {Key: "currency", Value: pa.Currency},
@@ -122,35 +159,63 @@ func (s *Service) upsertAccount(ctx context.Context, c Connection, pa provider.A
 	return a, nil
 }
 
-// window returns the dates to read: from the last synced date minus the overlap, or the lookback.
-func (s *Service) window(a Account) (from, to time.Time) {
+// window returns the dates to read: from backfillFrom when set, else from the last synced date
+// minus the overlap, else the lookback.
+func (s *Service) window(a Account, backfillFrom *time.Time) (from, to time.Time) {
 	to = provider.Day(s.now())
-	from = to.Add(-s.Settings.Lookback)
-	if a.SyncedUntil != nil {
+	switch {
+	case backfillFrom != nil:
+		from = *backfillFrom
+	case a.SyncedUntil != nil:
 		from = provider.Day(a.SyncedUntil.Add(-s.Settings.Overlap))
+	default:
+		from = to.Add(-s.Settings.Lookback)
 	}
 	return from, to
 }
 
+// periods splits [from, to] into consecutive date ranges of at most periodDays days.
+func periods(from, to time.Time) [][2]time.Time {
+	var out [][2]time.Time
+	for start := from; !start.After(to); {
+		end := start.AddDate(0, 0, periodDays-1)
+		if end.After(to) {
+			end = to
+		}
+		out = append(out, [2]time.Time{start, end})
+		start = end.AddDate(0, 0, 1)
+	}
+	if len(out) == 0 {
+		out = append(out, [2]time.Time{from, to})
+	}
+	return out
+}
+
 // importAccount reads the transactions of a and imports the unknown ones with their events.
-func (s *Service) importAccount(ctx context.Context, p provider.Provider, sess provider.Session, a Account) (int, error) {
-	from, to := s.window(a)
-	txs, err := p.Transactions(ctx, sess, a.Ref, from, to)
-	if err != nil {
-		return 0, err
-	}
-	fresh, err := s.unknown(ctx, a, txs)
-	if err != nil {
-		return 0, err
-	}
+func (s *Service) importAccount(ctx context.Context, p provider.Provider, sess provider.Session, a Account, backfillFrom *time.Time) (int, error) {
+	from, to := s.window(a, backfillFrom)
+	ranges := periods(from, to)
 	imported := 0
-	for i := 0; i == 0 || i < len(fresh); i += batch {
-		chunk := fresh[i:min(i+batch, len(fresh))]
-		last := i+batch >= len(fresh)
-		if err := s.importBatch(ctx, a, chunk, last, to); err != nil {
+	for n, r := range ranges {
+		txs, err := p.Transactions(ctx, sess, a.Ref, r[0], r[1])
+		if err != nil {
 			return imported, err
 		}
-		imported += len(chunk)
+		fresh, err := s.unknown(ctx, a, txs)
+		if err != nil {
+			return imported, err
+		}
+		for i := 0; i == 0 || i < len(fresh); i += batch {
+			chunk := fresh[i:min(i+batch, len(fresh))]
+			last := n == len(ranges)-1 && i+batch >= len(fresh)
+			if len(chunk) == 0 && !last {
+				continue
+			}
+			if err := s.importBatch(ctx, a, chunk, last, to); err != nil {
+				return imported, err
+			}
+			imported += len(chunk)
+		}
 	}
 	return imported, nil
 }

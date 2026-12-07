@@ -19,7 +19,7 @@ import (
 )
 
 type grant struct {
-	challenge, nonce, acr string
+	challenge, nonce string
 }
 
 // Provider is a fake OIDC provider.
@@ -28,8 +28,8 @@ type Provider struct {
 	key *rsa.PrivateKey
 
 	mu sync.Mutex
-	// Subject, Email, Name and ACR are put in issued ID tokens; StepUpACR is used when acr_values is requested.
-	Subject, Email, Name, ACR, StepUpACR string
+	// Subject, Email, Name and ACR are put in issued ID tokens.
+	Subject, Email, Name, ACR string
 	// ClientID and ClientSecret are the accepted client credentials.
 	ClientID, ClientSecret string
 	// ExpiresIn is the access token lifetime in seconds.
@@ -49,7 +49,7 @@ func New() *Provider {
 		panic(err)
 	}
 	p := &Provider{key: key, Subject: "11111111-1111-4111-8111-111111111111", Email: "ada@example.org",
-		Name: "Ada", ACR: "1", StepUpACR: "passkey", ClientID: "intranet", ClientSecret: "secret",
+		Name: "Ada", ACR: "1", ClientID: "intranet", ClientSecret: "secret",
 		ExpiresIn: 300, codes: map[string]grant{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", p.discovery)
@@ -94,11 +94,7 @@ func (p *Provider) authorize(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	p.seq++
 	code := "code-" + time.Now().Format("150405.000000000") + string(rune('a'+p.seq%26))
-	acr := p.ACR
-	if q.Get("acr_values") != "" {
-		acr = p.StepUpACR
-	}
-	p.codes[code] = grant{challenge: q.Get("code_challenge"), nonce: q.Get("nonce"), acr: acr}
+	p.codes[code] = grant{challenge: q.Get("code_challenge"), nonce: q.Get("nonce")}
 	p.mu.Unlock()
 	u, _ := url.Parse(q.Get("redirect_uri"))
 	back := u.Query()
@@ -128,23 +124,23 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant"})
 			return
 		}
-		writeJSON(w, http.StatusOK, p.tokens(g.nonce, g.acr))
+		writeJSON(w, http.StatusOK, p.tokens(g.nonce))
 	case "refresh_token":
 		if p.FailRefresh || r.FormValue("refresh_token") == "" {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant"})
 			return
 		}
-		writeJSON(w, http.StatusOK, p.tokens("", p.ACR))
+		writeJSON(w, http.StatusOK, p.tokens(""))
 	default:
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unsupported_grant_type"})
 	}
 }
 
-func (p *Provider) tokens(nonce, acr string) map[string]any {
+func (p *Provider) tokens(nonce string) map[string]any {
 	now := time.Now()
 	claims := jwt.MapClaims{
 		"iss": p.URL, "sub": p.Subject, "aud": p.ClientID, "iat": now.Unix(), "exp": now.Add(time.Hour).Unix(),
-		"auth_time": now.Unix(), "acr": acr, "email": p.Email, "name": p.Name, "preferred_username": "ada", "locale": "en",
+		"auth_time": now.Unix(), "acr": p.ACR, "email": p.Email, "name": p.Name, "preferred_username": "ada", "locale": "en",
 	}
 	if nonce != "" {
 		claims["nonce"] = nonce

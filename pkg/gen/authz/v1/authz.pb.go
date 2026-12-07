@@ -958,6 +958,265 @@ func (x *LookupSubjectsResponse) GetDefaultRole() bool {
 	return false
 }
 
+type StepUpChallengeRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Signed principal token of the gateway (KindService).
+	PrincipalToken string `protobuf:"bytes,1,opt,name=principal_token,json=principalToken,proto3" json:"principal_token,omitempty"`
+	// Keycloak ID of the user to step up.
+	UserId        string `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StepUpChallengeRequest) Reset() {
+	*x = StepUpChallengeRequest{}
+	mi := &file_authz_v1_authz_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StepUpChallengeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StepUpChallengeRequest) ProtoMessage() {}
+
+func (x *StepUpChallengeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_authz_v1_authz_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StepUpChallengeRequest.ProtoReflect.Descriptor instead.
+func (*StepUpChallengeRequest) Descriptor() ([]byte, []int) {
+	return file_authz_v1_authz_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *StepUpChallengeRequest) GetPrincipalToken() string {
+	if x != nil {
+		return x.PrincipalToken
+	}
+	return ""
+}
+
+func (x *StepUpChallengeRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type StepUpChallengeResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// False when the user has no confirmed second factor.
+	HasFactors bool `protobuf:"varint,1,opt,name=has_factors,json=hasFactors,proto3" json:"has_factors,omitempty"`
+	// True when the user has a TOTP factor.
+	Totp bool `protobuf:"varint,2,opt,name=totp,proto3" json:"totp,omitempty"`
+	// Single-use WebAuthn ceremony ID, empty without security key.
+	WebauthnChallengeId string `protobuf:"bytes,3,opt,name=webauthn_challenge_id,json=webauthnChallengeId,proto3" json:"webauthn_challenge_id,omitempty"`
+	// PublicKeyCredentialRequestOptionsJSON to pass to navigator.credentials.get.
+	WebauthnOptionsJson string `protobuf:"bytes,4,opt,name=webauthn_options_json,json=webauthnOptionsJson,proto3" json:"webauthn_options_json,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *StepUpChallengeResponse) Reset() {
+	*x = StepUpChallengeResponse{}
+	mi := &file_authz_v1_authz_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StepUpChallengeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StepUpChallengeResponse) ProtoMessage() {}
+
+func (x *StepUpChallengeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_authz_v1_authz_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StepUpChallengeResponse.ProtoReflect.Descriptor instead.
+func (*StepUpChallengeResponse) Descriptor() ([]byte, []int) {
+	return file_authz_v1_authz_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *StepUpChallengeResponse) GetHasFactors() bool {
+	if x != nil {
+		return x.HasFactors
+	}
+	return false
+}
+
+func (x *StepUpChallengeResponse) GetTotp() bool {
+	if x != nil {
+		return x.Totp
+	}
+	return false
+}
+
+func (x *StepUpChallengeResponse) GetWebauthnChallengeId() string {
+	if x != nil {
+		return x.WebauthnChallengeId
+	}
+	return ""
+}
+
+func (x *StepUpChallengeResponse) GetWebauthnOptionsJson() string {
+	if x != nil {
+		return x.WebauthnOptionsJson
+	}
+	return ""
+}
+
+type StepUpVerifyRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Signed principal token of the gateway (KindService).
+	PrincipalToken string `protobuf:"bytes,1,opt,name=principal_token,json=principalToken,proto3" json:"principal_token,omitempty"`
+	UserId         string `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// "webauthn" or "totp".
+	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	// WebAuthn: ceremony ID returned by StepUpChallenge.
+	ChallengeId string `protobuf:"bytes,4,opt,name=challenge_id,json=challengeId,proto3" json:"challenge_id,omitempty"`
+	// WebAuthn: AuthenticationResponseJSON returned by the browser.
+	CredentialJson string `protobuf:"bytes,5,opt,name=credential_json,json=credentialJson,proto3" json:"credential_json,omitempty"`
+	// TOTP: 6-digit code.
+	Code          string `protobuf:"bytes,6,opt,name=code,proto3" json:"code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StepUpVerifyRequest) Reset() {
+	*x = StepUpVerifyRequest{}
+	mi := &file_authz_v1_authz_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StepUpVerifyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StepUpVerifyRequest) ProtoMessage() {}
+
+func (x *StepUpVerifyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_authz_v1_authz_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StepUpVerifyRequest.ProtoReflect.Descriptor instead.
+func (*StepUpVerifyRequest) Descriptor() ([]byte, []int) {
+	return file_authz_v1_authz_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *StepUpVerifyRequest) GetPrincipalToken() string {
+	if x != nil {
+		return x.PrincipalToken
+	}
+	return ""
+}
+
+func (x *StepUpVerifyRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *StepUpVerifyRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *StepUpVerifyRequest) GetChallengeId() string {
+	if x != nil {
+		return x.ChallengeId
+	}
+	return ""
+}
+
+func (x *StepUpVerifyRequest) GetCredentialJson() string {
+	if x != nil {
+		return x.CredentialJson
+	}
+	return ""
+}
+
+func (x *StepUpVerifyRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+type StepUpVerifyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ok            bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StepUpVerifyResponse) Reset() {
+	*x = StepUpVerifyResponse{}
+	mi := &file_authz_v1_authz_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StepUpVerifyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StepUpVerifyResponse) ProtoMessage() {}
+
+func (x *StepUpVerifyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_authz_v1_authz_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StepUpVerifyResponse.ProtoReflect.Descriptor instead.
+func (*StepUpVerifyResponse) Descriptor() ([]byte, []int) {
+	return file_authz_v1_authz_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *StepUpVerifyResponse) GetOk() bool {
+	if x != nil {
+		return x.Ok
+	}
+	return false
+}
+
 var File_authz_v1_authz_proto protoreflect.FileDescriptor
 
 const file_authz_v1_authz_proto_rawDesc = "" +
@@ -1023,14 +1282,32 @@ const file_authz_v1_authz_proto_rawDesc = "" +
 	"\bresource\x18\x03 \x01(\v2\x12.authz.v1.ResourceR\bresource\"V\n" +
 	"\x16LookupSubjectsResponse\x12\x19\n" +
 	"\buser_ids\x18\x01 \x03(\tR\auserIds\x12!\n" +
-	"\fdefault_role\x18\x02 \x01(\bR\vdefaultRole*\xa3\x01\n" +
+	"\fdefault_role\x18\x02 \x01(\bR\vdefaultRole\"Z\n" +
+	"\x16StepUpChallengeRequest\x12'\n" +
+	"\x0fprincipal_token\x18\x01 \x01(\tR\x0eprincipalToken\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\"\xb6\x01\n" +
+	"\x17StepUpChallengeResponse\x12\x1f\n" +
+	"\vhas_factors\x18\x01 \x01(\bR\n" +
+	"hasFactors\x12\x12\n" +
+	"\x04totp\x18\x02 \x01(\bR\x04totp\x122\n" +
+	"\x15webauthn_challenge_id\x18\x03 \x01(\tR\x13webauthnChallengeId\x122\n" +
+	"\x15webauthn_options_json\x18\x04 \x01(\tR\x13webauthnOptionsJson\"\xcb\x01\n" +
+	"\x13StepUpVerifyRequest\x12'\n" +
+	"\x0fprincipal_token\x18\x01 \x01(\tR\x0eprincipalToken\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12!\n" +
+	"\fchallenge_id\x18\x04 \x01(\tR\vchallengeId\x12'\n" +
+	"\x0fcredential_json\x18\x05 \x01(\tR\x0ecredentialJson\x12\x12\n" +
+	"\x04code\x18\x06 \x01(\tR\x04code\"&\n" +
+	"\x14StepUpVerifyResponse\x12\x0e\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok*\xa3\x01\n" +
 	"\x06Reason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eREASON_ALLOWED\x10\x01\x12\x11\n" +
 	"\rREASON_DENIED\x10\x02\x12\x1b\n" +
 	"\x17REASON_STEP_UP_REQUIRED\x10\x03\x12\x1e\n" +
 	"\x1aREASON_ADMIN_MODE_REQUIRED\x10\x04\x12\x1d\n" +
-	"\x19REASON_UNKNOWN_PERMISSION\x10\x052\xd2\x04\n" +
+	"\x19REASON_UNKNOWN_PERMISSION\x10\x052\xf9\x05\n" +
 	"\fAuthzService\x128\n" +
 	"\x05Check\x12\x16.authz.v1.CheckRequest\x1a\x17.authz.v1.CheckResponse\x12D\n" +
 	"\tCheckMany\x12\x1a.authz.v1.CheckManyRequest\x1a\x1b.authz.v1.CheckManyResponse\x12V\n" +
@@ -1038,7 +1315,9 @@ const file_authz_v1_authz_proto_rawDesc = "" +
 	"\x14EffectivePermissions\x12%.authz.v1.EffectivePermissionsRequest\x1a&.authz.v1.EffectivePermissionsResponse\x12_\n" +
 	"\x12AuthenticateAPIKey\x12#.authz.v1.AuthenticateAPIKeyRequest\x1a$.authz.v1.AuthenticateAPIKeyResponse\x12M\n" +
 	"\fSubjectRoles\x12\x1d.authz.v1.SubjectRolesRequest\x1a\x1e.authz.v1.SubjectRolesResponse\x12S\n" +
-	"\x0eLookupSubjects\x12\x1f.authz.v1.LookupSubjectsRequest\x1a .authz.v1.LookupSubjectsResponseB\x97\x01\n" +
+	"\x0eLookupSubjects\x12\x1f.authz.v1.LookupSubjectsRequest\x1a .authz.v1.LookupSubjectsResponse\x12V\n" +
+	"\x0fStepUpChallenge\x12 .authz.v1.StepUpChallengeRequest\x1a!.authz.v1.StepUpChallengeResponse\x12M\n" +
+	"\fStepUpVerify\x12\x1d.authz.v1.StepUpVerifyRequest\x1a\x1e.authz.v1.StepUpVerifyResponseB\x97\x01\n" +
 	"\fcom.authz.v1B\n" +
 	"AuthzProtoP\x01Z:github.com/Atelier-Epita/intranet/pkg/gen/authz/v1;authzv1\xa2\x02\x03AXX\xaa\x02\bAuthz.V1\xca\x02\bAuthz\\V1\xe2\x02\x14Authz\\V1\\GPBMetadata\xea\x02\tAuthz::V1b\x06proto3"
 
@@ -1055,7 +1334,7 @@ func file_authz_v1_authz_proto_rawDescGZIP() []byte {
 }
 
 var file_authz_v1_authz_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_authz_v1_authz_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_authz_v1_authz_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_authz_v1_authz_proto_goTypes = []any{
 	(Reason)(0),                          // 0: authz.v1.Reason
 	(*Resource)(nil),                     // 1: authz.v1.Resource
@@ -1074,6 +1353,10 @@ var file_authz_v1_authz_proto_goTypes = []any{
 	(*SubjectRolesResponse)(nil),         // 14: authz.v1.SubjectRolesResponse
 	(*LookupSubjectsRequest)(nil),        // 15: authz.v1.LookupSubjectsRequest
 	(*LookupSubjectsResponse)(nil),       // 16: authz.v1.LookupSubjectsResponse
+	(*StepUpChallengeRequest)(nil),       // 17: authz.v1.StepUpChallengeRequest
+	(*StepUpChallengeResponse)(nil),      // 18: authz.v1.StepUpChallengeResponse
+	(*StepUpVerifyRequest)(nil),          // 19: authz.v1.StepUpVerifyRequest
+	(*StepUpVerifyResponse)(nil),         // 20: authz.v1.StepUpVerifyResponse
 }
 var file_authz_v1_authz_proto_depIdxs = []int32{
 	1,  // 0: authz.v1.CheckRequest.resource:type_name -> authz.v1.Resource
@@ -1089,15 +1372,19 @@ var file_authz_v1_authz_proto_depIdxs = []int32{
 	11, // 10: authz.v1.AuthzService.AuthenticateAPIKey:input_type -> authz.v1.AuthenticateAPIKeyRequest
 	13, // 11: authz.v1.AuthzService.SubjectRoles:input_type -> authz.v1.SubjectRolesRequest
 	15, // 12: authz.v1.AuthzService.LookupSubjects:input_type -> authz.v1.LookupSubjectsRequest
-	3,  // 13: authz.v1.AuthzService.Check:output_type -> authz.v1.CheckResponse
-	6,  // 14: authz.v1.AuthzService.CheckMany:output_type -> authz.v1.CheckManyResponse
-	8,  // 15: authz.v1.AuthzService.LookupResources:output_type -> authz.v1.LookupResourcesResponse
-	10, // 16: authz.v1.AuthzService.EffectivePermissions:output_type -> authz.v1.EffectivePermissionsResponse
-	12, // 17: authz.v1.AuthzService.AuthenticateAPIKey:output_type -> authz.v1.AuthenticateAPIKeyResponse
-	14, // 18: authz.v1.AuthzService.SubjectRoles:output_type -> authz.v1.SubjectRolesResponse
-	16, // 19: authz.v1.AuthzService.LookupSubjects:output_type -> authz.v1.LookupSubjectsResponse
-	13, // [13:20] is the sub-list for method output_type
-	6,  // [6:13] is the sub-list for method input_type
+	17, // 13: authz.v1.AuthzService.StepUpChallenge:input_type -> authz.v1.StepUpChallengeRequest
+	19, // 14: authz.v1.AuthzService.StepUpVerify:input_type -> authz.v1.StepUpVerifyRequest
+	3,  // 15: authz.v1.AuthzService.Check:output_type -> authz.v1.CheckResponse
+	6,  // 16: authz.v1.AuthzService.CheckMany:output_type -> authz.v1.CheckManyResponse
+	8,  // 17: authz.v1.AuthzService.LookupResources:output_type -> authz.v1.LookupResourcesResponse
+	10, // 18: authz.v1.AuthzService.EffectivePermissions:output_type -> authz.v1.EffectivePermissionsResponse
+	12, // 19: authz.v1.AuthzService.AuthenticateAPIKey:output_type -> authz.v1.AuthenticateAPIKeyResponse
+	14, // 20: authz.v1.AuthzService.SubjectRoles:output_type -> authz.v1.SubjectRolesResponse
+	16, // 21: authz.v1.AuthzService.LookupSubjects:output_type -> authz.v1.LookupSubjectsResponse
+	18, // 22: authz.v1.AuthzService.StepUpChallenge:output_type -> authz.v1.StepUpChallengeResponse
+	20, // 23: authz.v1.AuthzService.StepUpVerify:output_type -> authz.v1.StepUpVerifyResponse
+	15, // [15:24] is the sub-list for method output_type
+	6,  // [6:15] is the sub-list for method input_type
 	6,  // [6:6] is the sub-list for extension type_name
 	6,  // [6:6] is the sub-list for extension extendee
 	0,  // [0:6] is the sub-list for field type_name
@@ -1114,7 +1401,7 @@ func file_authz_v1_authz_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_authz_v1_authz_proto_rawDesc), len(file_authz_v1_authz_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   16,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

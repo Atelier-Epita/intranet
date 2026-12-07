@@ -51,6 +51,7 @@ func TestRun(t *testing.T) {
 		"APP_ENV": "development", "HTTP_ADDR": addr, "METRICS_ADDR": freeAddr(t), "KAFKA_BROKERS": "127.0.0.1:1",
 		"PRINCIPAL_PUBLIC_KEY": base64.StdEncoding.EncodeToString(pub), "MONGO_URI": uri, "MONGO_DATABASE": dbName,
 		"PERMIFY_ADDR": permifyAddr, "PERMIFY_TENANT": "cmd-" + ids.New(), "KEYCLOAK_URL": "",
+		"CRYPTO_KEK": base64.StdEncoding.EncodeToString(make([]byte, 32)),
 	} {
 		t.Setenv(k, v)
 	}

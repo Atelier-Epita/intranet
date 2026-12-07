@@ -27,6 +27,7 @@ version is given). Library versions below come from the `go.mod`, `pyproject.tom
 | Valkey client | valkey-go |
 | JWT | golang-jwt v5 (Ed25519 principal tokens) |
 | OIDC | coreos/go-oidc v3 + x/oauth2 (gateway) |
+| Second factors | go-webauthn/webauthn v0.18 (WebAuthn), pquerna/otp v1.5 (TOTP) (authz) |
 | Google Workspace | Admin SDK Directory API (`google.golang.org/api`) |
 | OpenStack | gophercloud v2 (Barbican) |
 | S3 | aws-sdk-go-v2 |
@@ -38,7 +39,7 @@ version is given). Library versions below come from the `go.mod`, `pyproject.tom
 
 | Technology | Version | Use |
 |---|---|---|
-| Keycloak | 26.8.0 | Authentication (Google only), sessions, MFA, passkeys, login events |
+| Keycloak | 26.8.0 | Authentication (Google only), sessions, login events; second factors live in authz |
 | Permify | 1.7.4 | Relationship-based authorization engine (schema generated from the permission catalogue) |
 | OpenStack Barbican | — | KMS holding the key encryption key (KEK) |
 

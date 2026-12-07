@@ -41,6 +41,17 @@ field names (Wise statement details, Enable Banking `accounts` shape) and the En
 registration on the first real connection.
 :::
 
+### Enable Banking application
+
+Register an application in the [Enable Banking control panel](https://enablebanking.com/cp/applications) and keep
+the generated private key (`ENABLEBANKING_PRIVATE_KEY`) and application ID (`ENABLEBANKING_APP_ID`). Whitelist the
+redirect URL `<web origin>/finance/bank/callback` (`http://localhost:3000/finance/bank/callback` in development,
+the value of `BANK_REDIRECT_URL` elsewhere); it must match exactly. Without a signed contract, create a production
+application and use *Activate by linking accounts*: the application then runs in restricted mode and the API only
+returns the accounts linked there (any other account of the same consent is dropped, giving an empty account list).
+Each bank connection of the intranet (one per bank login, any number of accounts, any number per site) is a separate
+consent that must be renewed before its `valid_until` (at most 180 days).
+
 ## Connections
 
 Fields: `id`, `site_id`, `provider`, `name`, `institution` (`{name, country}`, aggregators), `status`
@@ -59,7 +70,11 @@ messages), `created_by`.
 - **Consent expiry**: the lease job `bank-sync-consents` (every `BANK_CONSENT_CHECK_INTERVAL`) publishes
   `bank.connection.consent_expiring` once, `BANK_CONSENT_NOTICE` (7 days) before `expires_at`, and moves expired
   connections to `expired` with `bank.connection.consent_expired`. A provider refusing the consent during a sync
-  has the same effect. Renewal = delete and recreate the connection.
+  has the same effect. Renewal = `POST /v1/bank/connections/{id}/reconnect`: a new consent for the same institution
+  (the state, `auth_url` and the callback are reused; the current session keeps serving until the callback
+  replaces it, then it is revoked). Aggregators issue new account references per session, so a renewed account is
+  matched to its existing record by masked IBAN and currency: accounts, history and `synced_until` are kept. Token
+  providers (Wise) answer `409 not_renewable`.
 
 ## Synchronisation
 
@@ -104,7 +119,9 @@ All routes need an authenticated caller; see the [API reference](../api/index.md
 | GET | `/v1/bank/connections/{id}` | one connection |
 | DELETE | `/v1/bank/connections/{id}` | revoke, shred, soft delete → `204` |
 | GET | `/v1/bank/connections/{id}/callback?code&state` | complete the consent flow |
+| POST | `/v1/bank/connections/{id}/reconnect` | new consent for an expiring, expired or rejected connection → connection with a fresh `auth_url` |
 | POST | `/v1/bank/connections/{id}/sync` | synchronise now → `{accounts, imported}` |
+| POST | `/v1/bank/connections/{id}/backfill` | `{from}` (`YYYY-MM-DD`, at most 10 years back): import the history since `from` in provider calls of at most 90 days, same lease and de-duplication as a sync, `synced_until` only moves forward → `{accounts, imported}`; `422` for an invalid range |
 | GET | `/v1/bank/accounts?site&connection&status` | accounts (ascending ID cursor) |
 | GET | `/v1/bank/accounts/{id}` | one account |
 | GET | `/v1/bank/transactions?site&account&from&to&direction` | transactions, newest booking date first (cursor on booking date + ID) |

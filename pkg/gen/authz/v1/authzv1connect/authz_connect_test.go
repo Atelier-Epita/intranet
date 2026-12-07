@@ -47,6 +47,14 @@ func (echoHandler) LookupSubjects(_ context.Context, r *connect.Request[v1.Looku
 	return connect.NewResponse(&v1.LookupSubjectsResponse{UserIds: []string{r.Msg.GetResource().GetArn()}}), nil
 }
 
+func (echoHandler) StepUpChallenge(_ context.Context, r *connect.Request[v1.StepUpChallengeRequest]) (*connect.Response[v1.StepUpChallengeResponse], error) {
+	return connect.NewResponse(&v1.StepUpChallengeResponse{WebauthnChallengeId: r.Msg.GetUserId()}), nil
+}
+
+func (echoHandler) StepUpVerify(_ context.Context, r *connect.Request[v1.StepUpVerifyRequest]) (*connect.Response[v1.StepUpVerifyResponse], error) {
+	return connect.NewResponse(&v1.StepUpVerifyResponse{Ok: r.Msg.GetCode() != ""}), nil
+}
+
 func newClient(t *testing.T, h AuthzServiceHandler) AuthzServiceClient {
 	t.Helper()
 	path, handler := NewAuthzServiceHandler(h)
@@ -89,6 +97,14 @@ func TestClientHandlerRoundTrip(t *testing.T) {
 	if err != nil || !slices.Equal(subjects.Msg.GetUserIds(), []string{"arn"}) {
 		t.Errorf("LookupSubjects = %v, %v", subjects, err)
 	}
+	ch, err := c.StepUpChallenge(ctx, connect.NewRequest(&v1.StepUpChallengeRequest{UserId: "u1"}))
+	if err != nil || ch.Msg.GetWebauthnChallengeId() != "u1" {
+		t.Errorf("StepUpChallenge = %v, %v", ch, err)
+	}
+	verify, err := c.StepUpVerify(ctx, connect.NewRequest(&v1.StepUpVerifyRequest{Code: "123456"}))
+	if err != nil || !verify.Msg.GetOk() {
+		t.Errorf("StepUpVerify = %v, %v", verify, err)
+	}
 }
 
 func TestUnimplementedHandler(t *testing.T) {
@@ -118,6 +134,14 @@ func TestUnimplementedHandler(t *testing.T) {
 		},
 		"LookupSubjects": func() error {
 			_, err := c.LookupSubjects(ctx, connect.NewRequest(&v1.LookupSubjectsRequest{}))
+			return err
+		},
+		"StepUpChallenge": func() error {
+			_, err := c.StepUpChallenge(ctx, connect.NewRequest(&v1.StepUpChallengeRequest{}))
+			return err
+		},
+		"StepUpVerify": func() error {
+			_, err := c.StepUpVerify(ctx, connect.NewRequest(&v1.StepUpVerifyRequest{}))
 			return err
 		},
 	}

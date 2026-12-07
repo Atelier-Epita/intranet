@@ -2,6 +2,7 @@ import { Button } from '@ui/base/buttons/button';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProblemAlert } from '../../app/ProblemAlert';
+import { useStepUpRetry } from '../../app/stepUp';
 import { AppModal } from '../../components/overlay/AppModal';
 import { toast } from '../../components/toast';
 import { SensitiveNotice } from './ui';
@@ -11,7 +12,7 @@ export interface ActionOptions {
   description?: ReactNode;
   confirmLabel: string;
   destructive?: boolean;
-  /** Shows the step-up notice (passkey validation may be requested). */
+  /** Shows the step-up notice (a second factor may be requested). */
   sensitive?: boolean;
   /** Toast shown on success. */
   success?: string;
@@ -21,10 +22,12 @@ export interface ActionOptions {
 
 /**
  * Confirmation dialog running an API action: unlike `useConfirm` it stays open on failure and
- * shows the problem (including the passkey step-up offer of sensitive actions).
+ * shows the problem. An action refused for lack of a step-up asks for a second factor, then runs
+ * again.
  */
 export function useActionDialog() {
   const { t } = useTranslation();
+  const retry = useStepUpRetry();
   const [action, setAction] = useState<ActionOptions | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -39,7 +42,7 @@ export function useActionDialog() {
     setBusy(true);
     setError(null);
     try {
-      await action.run();
+      await retry(action.run);
       if (action.success) toast.success(action.success);
       setAction(null);
       action.onDone?.();

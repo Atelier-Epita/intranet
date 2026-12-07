@@ -17,6 +17,45 @@
       "failure": "Échouée"
     }
   },
+  "mfa": {
+    "title": "Authentification à deux facteurs",
+    "lead": "Une clé d'accès ou une application TOTP confirme votre identité avant les actions sensibles (données privées, finances, audit…). Enregistrez-en au moins deux pour ne pas être bloqué si vous perdez un appareil.",
+    "empty": "Aucun second facteur enregistré.",
+    "emptyHint": "Ajoutez une clé d'accès ou une application TOTP pour valider les actions sensibles.",
+    "name": "Nom",
+    "kind": "Type",
+    "kinds": {
+      "webauthn": "Clé d'accès",
+      "totp": "Application TOTP"
+    },
+    "createdAt": "Ajouté le",
+    "lastUsed": "Dernière utilisation",
+    "never": "Jamais",
+    "addPasskey": "Ajouter une clé d'accès (passkey)",
+    "addTotp": "Ajouter une application TOTP",
+    "delete": "Supprimer",
+    "deleteConfirm": "Supprimer « {{name}} » ? Ce facteur ne pourra plus valider votre identité.",
+    "deleted": "Second facteur supprimé.",
+    "passkey": {
+      "title": "Nouvelle clé d'accès",
+      "lead": "Votre navigateur va vous demander de créer une clé d'accès : empreinte, visage, code de l'appareil ou clé de sécurité.",
+      "placeholder": "Ex. : ordinateur portable, clé USB",
+      "submit": "Créer la clé d'accès",
+      "added": "Clé d'accès ajoutée."
+    },
+    "totp": {
+      "title": "Nouvelle application TOTP",
+      "lead": "Utilisez une application d'authentification : Aegis, 2FAS, Google Authenticator, Bitwarden…",
+      "placeholder": "Ex. : téléphone",
+      "next": "Continuer",
+      "setup": "Ajoutez ce compte à votre application : ouvrez le lien depuis votre téléphone ou saisissez la clé secrète, puis entrez le code à 6 chiffres affiché.",
+      "secret": "Clé secrète",
+      "open": "Ouvrir dans l'application d'authentification",
+      "code": "Code à 6 chiffres",
+      "submit": "Valider",
+      "added": "Application TOTP ajoutée."
+    }
+  },
   "identity": "Identité",
   "tabs": {
     "label": "Sections du profil",

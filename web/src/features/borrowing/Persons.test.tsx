@@ -76,7 +76,7 @@ describe('PersonsPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('asks for a passkey step-up before showing the identity', async () => {
+  it('asks for a step-up before showing the identity', async () => {
     const user = userEvent.setup();
     mockApi({
       [`GET ${B}/persons`]: page([]),
@@ -88,7 +88,7 @@ describe('PersonsPage', () => {
     const panel = await screen.findByRole('dialog', { name: 'Jean Dupont' });
     await user.click(await within(panel).findByRole('button', { name: /Afficher\s+Identité/ }));
     expect(
-      await within(panel).findByRole('link', { name: "Valider avec une clé d'accès" }),
+      await within(panel).findByRole('button', { name: 'Valider mon identité' }),
     ).toBeInTheDocument();
   });
 

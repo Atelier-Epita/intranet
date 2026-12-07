@@ -21,6 +21,13 @@ service AuthzService {
   // LookupSubjects returns the users holding a permission on a resource
   // (used to resolve notification recipients). Service principals only.
   rpc LookupSubjects(LookupSubjectsRequest) returns (LookupSubjectsResponse);
+  // StepUpChallenge lists the second factors of a user and starts a WebAuthn assertion when the user
+  // has security keys. Gateway service principal only.
+  rpc StepUpChallenge(StepUpChallengeRequest) returns (StepUpChallengeResponse);
+  // StepUpVerify checks a second factor of a user. Failures count toward a lockout (5 in 5 minutes);
+  // a locked user gets RESOURCE_EXHAUSTED, a user without factor FAILED_PRECONDITION.
+  // Gateway service principal only.
+  rpc StepUpVerify(StepUpVerifyRequest) returns (StepUpVerifyResponse);
 }
 
 // Resource identifies the target of a check.
@@ -136,4 +143,40 @@ message LookupSubjectsResponse {
   // True when the default user role grants the permission on the resource: every user holds it,
   // and user_ids only lists the explicit holders.
   bool default_role = 2;
+}
+
+message StepUpChallengeRequest {
+  // Signed principal token of the gateway (KindService).
+  string principal_token = 1;
+  // Keycloak ID of the user to step up.
+  string user_id = 2;
+}
+
+message StepUpChallengeResponse {
+  // False when the user has no confirmed second factor.
+  bool has_factors = 1;
+  // True when the user has a TOTP factor.
+  bool totp = 2;
+  // Single-use WebAuthn ceremony ID, empty without security key.
+  string webauthn_challenge_id = 3;
+  // PublicKeyCredentialRequestOptionsJSON to pass to navigator.credentials.get.
+  string webauthn_options_json = 4;
+}
+
+message StepUpVerifyRequest {
+  // Signed principal token of the gateway (KindService).
+  string principal_token = 1;
+  string user_id = 2;
+  // "webauthn" or "totp".
+  string kind = 3;
+  // WebAuthn: ceremony ID returned by StepUpChallenge.
+  string challenge_id = 4;
+  // WebAuthn: AuthenticationResponseJSON returned by the browser.
+  string credential_json = 5;
+  // TOTP: 6-digit code.
+  string code = 6;
+}
+
+message StepUpVerifyResponse {
+  bool ok = 1;
 }

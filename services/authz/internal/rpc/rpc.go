@@ -43,6 +43,7 @@ type Handler struct {
 	Decider  Decider
 	Keys     Authenticator
 	Verifier Verifier
+	MFA      StepUpper
 }
 
 var _ authzv1connect.AuthzServiceHandler = (*Handler)(nil)

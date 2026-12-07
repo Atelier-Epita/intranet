@@ -128,7 +128,7 @@ jobs:
       - run: pnpm exec biome ci .
       - run: pnpm typecheck
       - run: >
-          pnpm test --maxWorkers=4
+          pnpm test --coverage --maxWorkers=4
           --coverage.reporter=lcov --coverage.reporter=text-summary
           --coverage.thresholds.lines="$COV" --coverage.thresholds.statements="$COV"
       - run: pnpm build

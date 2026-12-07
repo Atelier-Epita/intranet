@@ -1,4 +1,5 @@
-// Package store persists roles, assignments, API keys, login history and settings in MongoDB.
+// Package store persists roles, assignments, API keys, login history, settings and second factors
+// in MongoDB.
 package store
 
 import (
@@ -27,6 +28,9 @@ type Store struct {
 	Logins      *mongo.Collection
 	Settings    *mongo.Collection
 	Sites       *mongo.Collection
+	Factors     *mongo.Collection
+	Ceremonies  *mongo.Collection
+	MFAFailures *mongo.Collection
 	outbox      *outbox.Outbox
 }
 
@@ -36,7 +40,8 @@ func New(client *mongo.Client, db *mongo.Database) *Store {
 		Client: client, DB: db, Events: eventstore.New(client, db, model.Service),
 		Roles: db.Collection("roles"), Assignments: db.Collection("assignments"), Keys: db.Collection("api_keys"),
 		Logins: db.Collection("logins"), Settings: db.Collection("settings"), Sites: db.Collection("sites"),
-		outbox: outbox.New(db),
+		Factors: db.Collection("mfa_factors"), Ceremonies: db.Collection("mfa_ceremonies"),
+		MFAFailures: db.Collection("mfa_failures"), outbox: outbox.New(db),
 	}
 }
 
@@ -63,6 +68,14 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 		},
 		s.Keys:   {{Keys: keys("prefix"), Options: options.Index().SetUnique(true)}, {Keys: keys("owner_kind", "owner_id", "_id")}},
 		s.Logins: {{Keys: keys("event_id"), Options: options.Index().SetUnique(true)}, {Keys: keys("user_id", "_id")}},
+		s.Factors: {
+			{Keys: keys("user_id", "pending", "_id")},
+			{Keys: keys("credential_id"), Options: options.Index().SetUnique(true).
+				SetPartialFilterExpression(bson.D{{Key: "credential_id", Value: bson.D{{Key: "$type", Value: "string"}}}})},
+			{Keys: keys("pending_until"), Options: options.Index().SetExpireAfterSeconds(0)},
+		},
+		s.Ceremonies:  {{Keys: keys("expires_at"), Options: options.Index().SetExpireAfterSeconds(0)}},
+		s.MFAFailures: {{Keys: keys("user_id", "at")}, {Keys: keys("at"), Options: options.Index().SetExpireAfterSeconds(int32(MFAFailureWindow.Seconds()))}},
 	}
 	for c, models := range idx {
 		if err := mongox.EnsureIndexes(ctx, c, models...); err != nil {

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/config"
+	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 )
 
 // devPepper is only accepted outside production.
@@ -27,6 +28,15 @@ type Config struct {
 	StepUpMaxAge   time.Duration
 	ReconcileEvery time.Duration
 	Keycloak       Keycloak
+	KEK            cryptox.KEKSettings
+	WebAuthn       WebAuthn
+}
+
+// WebAuthn holds the relying party settings of security key registration and step-up.
+type WebAuthn struct {
+	RPID    string
+	RPName  string
+	Origins []string
 }
 
 // Keycloak holds the optional Keycloak sync settings; disabled when URL is empty.
@@ -68,14 +78,23 @@ func Load() (Config, error) {
 			SyncEvery:    l.Duration("KEYCLOAK_SYNC_INTERVAL", 5*time.Minute),
 			Logins:       l.Bool("KEYCLOAK_LOGIN_EVENTS", true),
 		},
+		KEK: cryptox.LoadKEKSettings(&l),
 	}
+	c.WebAuthn.RPName = l.String("WEBAUTHN_RP_NAME", "L'Atelier")
 	// authz listens on 8081 unless HTTP_ADDR is set.
 	c.HTTPAddr = l.String("HTTP_ADDR", ":8081")
 	var errs []error
 	if c.IsProduction() {
 		c.APIKeyPepper = l.Require("AUTHZ_APIKEY_PEPPER")
+		c.WebAuthn.RPID = l.Require("WEBAUTHN_RP_ID")
+		c.WebAuthn.Origins = l.List("WEBAUTHN_ORIGINS", nil)
+		if len(c.WebAuthn.Origins) == 0 {
+			errs = append(errs, errors.New("WEBAUTHN_ORIGINS is required in production"))
+		}
 	} else {
 		c.APIKeyPepper = l.String("AUTHZ_APIKEY_PEPPER", devPepper)
+		c.WebAuthn.RPID = l.String("WEBAUTHN_RP_ID", "localhost")
+		c.WebAuthn.Origins = l.List("WEBAUTHN_ORIGINS", []string{"http://localhost:3000"})
 	}
 	if c.Keycloak.Enabled() && (c.Keycloak.ClientID == "" || c.Keycloak.ClientSecret == "") {
 		errs = append(errs, errors.New("KEYCLOAK_CLIENT_ID and KEYCLOAK_CLIENT_SECRET are required with KEYCLOAK_URL"))

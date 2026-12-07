@@ -1,6 +1,6 @@
 import { request } from './client';
 import { publicApiUrl } from './config';
-import type { AuthConfig, Me } from './types';
+import type { AuthConfig, Me, StepUpChallenge, StepUpProof } from './types';
 
 /** Browser-facing gateway URL (never the internal SSR one) for top-level navigations. */
 function navigationUrl(path: string, redirect: string): string {
@@ -30,7 +30,12 @@ export function getMe(signal?: AbortSignal): Promise<Me> {
   return request('/v1/auth/me', { signal });
 }
 
-/** URL of the passkey step-up flow; the gateway redirects back to `redirect` afterwards. */
-export function stepUpUrl(redirect: string): string {
-  return navigationUrl('/v1/auth/step-up', redirect);
+/** Starts a step-up: the second factors to choose from (409 `mfa_not_enrolled` without any). */
+export function startStepUp(signal?: AbortSignal): Promise<StepUpChallenge> {
+  return request('/v1/auth/step-up/challenge', { method: 'POST', signal });
+}
+
+/** Checks a second factor; the session is then stepped up and sensitive actions can be retried. */
+export function verifyStepUp(proof: StepUpProof): Promise<void> {
+  return request('/v1/auth/step-up/verify', { method: 'POST', body: proof });
 }

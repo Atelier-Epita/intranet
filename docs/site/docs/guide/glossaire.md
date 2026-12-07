@@ -16,10 +16,12 @@ description: Définitions des termes utilisés dans l'intranet.
 - **Keycloak** : Serveur d'authentification de l'association ; la connexion passe par Google.
 - **Mandat** : Poste au bureau occupé par un membre pendant une période.
 - **Mode administrateur** : Interrupteur activant les permissions élevées. Voir [mode administrateur](./roles/mode-admin.md).
-- **Passkey** : Clé d'accès WebAuthn (empreinte, code de l'appareil, clé de sécurité) utilisée pour la validation renforcée.
-- **Permission** : Action élémentaire nommée `<module>.<objet>.<action>`. **Élevée** : seulement en mode administrateur. **Sensible** : passkey récente requise.
+- **Passkey (clé d'accès)** : Second facteur WebAuthn (empreinte, visage, code de l'appareil, clé de sécurité) enregistré dans votre profil. Voir [authentification à deux facteurs](./profil/index.md#authentification-à-deux-facteurs).
+- **Permission** : Action élémentaire nommée `<module>.<objet>.<action>`. **Élevée** : seulement en mode administrateur. **Sensible** : validation récente par second facteur requise.
 - **Pôle** : Étiquette thématique d'un membre (Tech, Vélo, Textile, Mécanique, Impression 3D, Communication). Ne donne aucun droit.
 - **Rôle** : Ensemble nommé d'autorisations, global ou de projet.
+- **Second facteur** : Clé d'accès ou application TOTP qui confirme votre identité avant une action sensible (validation valable 15 minutes). Voir [validation par second facteur](./roles/mode-admin.md#validation-par-second-facteur).
 - **Site** : Lieu de l'association (`paris`, `strasbourg`) ; presque toutes les données y sont rattachées.
 - **Statut** : État d'un membre (actif, bureau, alumni…), personnalisable.
+- **TOTP** : Code à 6 chiffres renouvelé toutes les 30 secondes par une application d'authentification (Aegis, 2FAS, Google Authenticator…), utilisable comme second facteur.
 - **Workspace** : Google Workspace de l'association ; chaque membre y a un compte `prenom.nom@…`.

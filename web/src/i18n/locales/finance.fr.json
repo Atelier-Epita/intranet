@@ -1,6 +1,6 @@
 {
   "navLabel": "Sections des finances",
-  "sensitiveHint": "Action sensible : une validation avec votre clé d'accès peut être demandée.",
+  "sensitiveHint": "Action sensible : une validation par second facteur (clé d'accès ou application TOTP) peut être demandée.",
   "all": "Tous",
   "none": "Aucun",
   "create": "Créer",
@@ -51,7 +51,9 @@
       "draft": "Brouillon",
       "issued": "Émise",
       "partially_paid": "Partiellement payée",
-      "paid": "Payée"
+      "paid": "Payée",
+      "provisional_full": "Payée (à confirmer)",
+      "provisional_partial": "Partiellement payée (à confirmer)"
     },
     "purchase": {
       "requested": "Demandé",
@@ -230,6 +232,7 @@
     "issueCredit": "Émettre l'avoir",
     "issueWarning": "L'émission attribue définitivement le prochain numéro de la séquence du site et de l'année (sans trou possible), fige les identités du vendeur et du client et rend le document non modifiable : toute correction passera par un avoir. Le document sera archivé 10 ans.",
     "immutable": "Document émis : il ne peut plus être modifié. Utilisez un avoir pour toute correction.",
+    "provisionalNote": "Des transactions bancaires rapprochées provisoirement règlent déjà cette facture, en attente de confirmation dans le rapprochement bancaire :",
     "deleteConfirm": "Supprimer ce brouillon ?",
     "credit": "Créer un avoir",
     "creditReason": "Motif de l'avoir",
@@ -293,8 +296,20 @@
     },
     "reasons": {
       "amount": "montant",
-      "number": "numéro"
+      "number": "numéro",
+      "installment": "échéance",
+      "customer": "client connu",
+      "name": "nom"
     },
+    "toReview": "À revoir",
+    "reclassify": {
+      "action": "Reclasser l'historique",
+      "title": "Reclasser l'historique ?",
+      "help": "Recalcule les catégories proposées et les suggestions de rapprochement des transactions non validées. Les catégories déjà validées et les transactions rapprochées ne changent pas.",
+      "done_one": "{{count}} transaction reclassée.",
+      "done_other": "{{count}} transactions reclassées."
+    },
+    "provisionalMatch": "Rapprochement provisoire : il reste à confirmer.",
     "confirm": "Confirmer",
     "ignore": "Ignorer",
     "searchDocument": "Rechercher un document",
@@ -305,7 +320,35 @@
     "confirmBest": "Le paiement sera enregistré sur la meilleure suggestion.",
     "confirmBestAction": "Confirmer la meilleure suggestion",
     "ignoreTitle": "Ignorer cette transaction ?",
-    "ignored": "Transaction ignorée."
+    "ignored": "Transaction ignorée.",
+    "categories": {
+      "column": "Catégorie",
+      "none": "Non catégorisée",
+      "provisional": "Provisoire",
+      "categorize": "Catégoriser",
+      "validate": "Valider la catégorie",
+      "validateTitle": "Valider la catégorie ?",
+      "validateHelp": "La catégorie proposée est déjà appliquée ; la valider la rend définitive et sert aux prochaines suggestions.",
+      "validated": "Catégorie validée.",
+      "new": "Nouvelle catégorie",
+      "newTitle": "Nouvelle catégorie de transaction",
+      "create": "Créer",
+      "created": "Catégorie créée.",
+      "pickTitle": "Catégorie de la transaction",
+      "field": "Catégorie",
+      "save": "Enregistrer",
+      "saved": "Catégorie enregistrée.",
+      "suggestedScore": "Suggérée ({{score}})",
+      "name": "Nom",
+      "group": "Groupe",
+      "groupHint": "Groupes existants : {{groups}}",
+      "direction": "Sens",
+      "directions": {
+        "debit": "Dépenses",
+        "credit": "Recettes",
+        "both": "Dépenses et recettes"
+      }
+    }
   },
   "budgets": {
     "new": "Nouveau budget",
@@ -500,9 +543,16 @@
     },
     "sync": "Synchroniser",
     "syncing": "Synchronisation…",
+    "backfill": "Récupérer l'historique",
+    "backfillTitle": "Récupérer l'historique de « {{name}} »",
+    "backfillHelp": "Importe les opérations depuis cette date ; celles déjà connues sont ignorées. La banque limite parfois la profondeur de l'historique accessible.",
+    "backfillFrom": "Depuis le",
     "synced_one": "{{accounts}} compte(s) à jour, {{count}} nouvelle transaction.",
     "synced_other": "{{accounts}} compte(s) à jour, {{count}} nouvelles transactions.",
     "resumeConsent": "Reprendre le consentement",
+    "reconnect": "Renouveler le consentement",
+    "reconnectTitle": "Renouveler « {{name}} »",
+    "reconnectHelp": "Vous allez être redirigé vers la banque pour renouveler l'accès. Comptes et transactions sont conservés.",
     "disconnect": "Déconnecter",
     "disconnectConfirm": "Déconnecter « {{name}} » ? Les identifiants sont détruits ; comptes et transactions sont conservés.",
     "consentOk": "La banque est connectée.",

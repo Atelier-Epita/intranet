@@ -26,6 +26,7 @@ type fake struct {
 	sca        bool
 	statements int
 	badDate    bool
+	balances   string
 }
 
 func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -41,8 +42,15 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		_, _ = w.Write([]byte(`[{"id":21,"currency":"EUR","amount":{"value":1234.5,"currency":"EUR"}},
+		switch f.balances {
+		case "fail":
+			w.WriteHeader(http.StatusInternalServerError)
+		case "badAmount":
+			_, _ = w.Write([]byte(`[{"id":21,"currency":"EUR","amount":{"value":1.234,"currency":"EUR"}}]`))
+		default:
+			_, _ = w.Write([]byte(`[{"id":21,"currency":"EUR","amount":{"value":1234.5,"currency":"EUR"}},
 			{"id":22,"currency":"GBP","name":"Pounds","amount":{"value":-3,"currency":"GBP"}}]`))
+		}
 	case strings.HasPrefix(r.URL.Path, "/v1/profiles/11/balance-statements/21/statement.json"):
 		f.statement(w, r)
 	default:
@@ -127,6 +135,19 @@ func TestStartAndAccounts(t *testing.T) {
 	}
 }
 
+func TestAccountsFailures(t *testing.T) {
+	w, f := setup(t, false, nil)
+	s := provider.Session{Secret: "good"}
+	f.balances = "fail"
+	if _, err := w.Accounts(context.Background(), s); provider.HTTPStatus(err) != http.StatusInternalServerError {
+		t.Fatalf("balances failure: %v", err)
+	}
+	f.balances = "badAmount"
+	if _, err := w.Accounts(context.Background(), s); err == nil {
+		t.Fatal("bad balance amount")
+	}
+}
+
 func TestTransactions(t *testing.T) {
 	w, f := setup(t, false, nil)
 	ctx := context.Background()
@@ -182,6 +203,16 @@ func TestSCA(t *testing.T) {
 	}
 	if err := w.approve(ctx, provider.Request{}, errors.New("plain"), nil); err == nil || err.Error() != "plain" {
 		t.Fatal("non status error")
+	}
+	broken, _ := setup(t, true, &rsa.PrivateKey{})
+	if _, err := broken.Transactions(ctx, s, "11/21/EUR", day, day); err == nil || provider.HTTPStatus(err) != 0 {
+		t.Fatalf("unsignable challenge: %v", err)
+	}
+	challenge := &provider.StatusError{Provider: Name, Status: http.StatusForbidden,
+		Header: http.Header{"X-2fa-Approval-Result": {"REJECTED"}, "X-2fa-Approval": {ott}}}
+	replay := provider.Request{Method: http.MethodGet, URL: w.BaseURL + "/v2/profiles"}
+	if err := w.approve(ctx, replay, challenge, nil); provider.HTTPStatus(err) != http.StatusUnauthorized {
+		t.Fatalf("replay without headers: %v", err)
 	}
 }
 

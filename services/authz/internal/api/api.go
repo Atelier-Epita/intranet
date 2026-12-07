@@ -15,6 +15,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/apikeys"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/mfa"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/roles"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/store"
 )
@@ -27,10 +28,12 @@ type Authorizer interface {
 
 // Handler serves the API.
 type Handler struct {
-	Authz Authorizer
-	Roles *roles.Service
-	Keys  *apikeys.Service
-	Store *store.Store
+	Authz  Authorizer
+	Roles  *roles.Service
+	Keys   *apikeys.Service
+	Store  *store.Store
+	MFA    *mfa.Service
+	StepUp StepUp
 }
 
 // Collection ARNs.
@@ -55,6 +58,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	h.registerRoles(g.Group("/roles"), roleRoutes{h: h})
 	h.registerRoles(g.Group("/projects/:id/roles"), roleRoutes{h: h, project: true})
 	h.registerKeys(g)
+	h.registerMFA(g)
 	h.registerSettings(g.Group("/settings"))
 	h.registerDeviceKeys(r)
 }

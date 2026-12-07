@@ -27,41 +27,14 @@ func (g *Gateway) login(c *gin.Context) {
 		httpx.Fail(c, oidcDisabled())
 		return
 	}
-	g.startFlow(c, SafeRedirect(c.Query("redirect")), false)
-}
-
-// stepUp re-authenticates the user with a passkey (acr_values) and refreshes auth_time.
-func (g *Gateway) stepUp(c *gin.Context) {
-	redirect := SafeRedirect(c.Query("redirect"))
-	if g.OIDC != nil {
-		g.startFlow(c, redirect, true)
-		return
-	}
-	s, _ := c.Get(ctxSession)
-	sess, ok := s.(*session.Session)
-	if !g.Cfg.DevLoginEnabled() || !ok || sess.Method != session.MethodDev {
-		httpx.Fail(c, oidcDisabled())
-		return
-	}
-	sess.ACR, sess.AuthTime = g.Cfg.OIDC.StepUpACR, time.Now().UTC()
-	if err := g.Sessions.Rotate(c.Request.Context(), sess); err != nil {
-		httpx.Fail(c, unavailable("session_unavailable", "session store unavailable", err))
-		return
-	}
-	g.setCookie(c, sess.ID, g.Cfg.SessionAbsolute)
-	g.sessionEvent(c, events.SessionCreated, sess.UserID, session.MethodDev, "", true)
-	c.Redirect(http.StatusFound, g.webURL(redirect))
-}
-
-func (g *Gateway) startFlow(c *gin.Context, redirect string, stepUp bool) {
 	ctx := c.Request.Context()
 	state, nonce, verifier := session.NewID(), session.NewID(), oauth2.GenerateVerifier()
-	f := session.Flow{Verifier: verifier, Nonce: nonce, Redirect: redirect, StepUp: stepUp}
+	f := session.Flow{Verifier: verifier, Nonce: nonce, Redirect: SafeRedirect(c.Query("redirect"))}
 	if err := g.Sessions.SaveFlow(ctx, state, f, g.Cfg.FlowTTL); err != nil {
 		httpx.Fail(c, unavailable("session_unavailable", "session store unavailable", err))
 		return
 	}
-	u, err := g.OIDC.AuthURL(ctx, state, nonce, verifier, stepUp)
+	u, err := g.OIDC.AuthURL(ctx, state, nonce, verifier)
 	if err != nil {
 		httpx.Fail(c, unavailable("idp_unavailable", "identity provider unavailable", err))
 		return
@@ -82,21 +55,17 @@ func (g *Gateway) callback(c *gin.Context) {
 			httpx.Fail(c, unavailable("session_unavailable", "session store unavailable", err))
 			return
 		}
-		g.loginFailed(c, "invalid_state", false)
+		g.loginFailed(c, "invalid_state")
 		return
 	}
 	if c.Query("error") != "" || c.Query("code") == "" {
-		g.loginFailed(c, "provider_error", f.StepUp)
+		g.loginFailed(c, "provider_error")
 		return
 	}
 	id, err := g.OIDC.Exchange(ctx, c.Query("code"), f.Verifier, f.Nonce)
 	if err != nil {
 		g.Log.WarnContext(ctx, "oidc exchange failed", "err", err)
-		g.loginFailed(c, "exchange_failed", f.StepUp)
-		return
-	}
-	if f.StepUp && id.ACR != g.Cfg.OIDC.StepUpACR {
-		g.loginFailed(c, "step_up_acr", true)
+		g.loginFailed(c, "exchange_failed")
 		return
 	}
 	authTime := id.AuthTime
@@ -108,14 +77,14 @@ func (g *Gateway) callback(c *gin.Context) {
 		Method: session.MethodOIDC, ACR: id.ACR, AuthTime: authTime,
 		AccessToken: id.Tokens.Access, RefreshToken: id.Tokens.Refresh, IDToken: id.Tokens.ID, TokenExpiry: id.Tokens.Expiry,
 	}
-	if !g.startSession(c, s, f.StepUp) {
+	if !g.startSession(c, s) {
 		return
 	}
 	c.Redirect(http.StatusFound, g.webURL(f.Redirect))
 }
 
 // startSession replaces any current session by s (rotation) and sets the cookie.
-func (g *Gateway) startSession(c *gin.Context, s *session.Session, stepUp bool) bool {
+func (g *Gateway) startSession(c *gin.Context, s *session.Session) bool {
 	ctx := c.Request.Context()
 	if ck, err := c.Request.Cookie(CookieName); err == nil {
 		_ = g.Sessions.Delete(ctx, ck.Value)
@@ -125,11 +94,11 @@ func (g *Gateway) startSession(c *gin.Context, s *session.Session, stepUp bool) 
 		return false
 	}
 	g.setCookie(c, s.ID, g.Cfg.SessionAbsolute)
-	g.sessionEvent(c, events.SessionCreated, s.UserID, s.Method, "", stepUp)
+	g.sessionEvent(c, events.SessionCreated, s.UserID, s.Method, "", false)
 	return true
 }
 
-func (g *Gateway) loginFailed(c *gin.Context, why string, stepUp bool) {
-	g.sessionEvent(c, events.SessionFailed, "", session.MethodOIDC, why, stepUp)
+func (g *Gateway) loginFailed(c *gin.Context, why string) {
+	g.sessionEvent(c, events.SessionFailed, "", session.MethodOIDC, why, false)
 	c.Redirect(http.StatusFound, g.webURL(loginFailedPath))
 }

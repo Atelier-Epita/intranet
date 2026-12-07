@@ -74,7 +74,7 @@ func TestIdleAndRotate(t *testing.T) {
 func TestFlowsAndLocks(t *testing.T) {
 	ctx := context.Background()
 	st, _ := newStore(t)
-	f := session.Flow{Verifier: "v", Nonce: "n", Redirect: "/app", StepUp: true}
+	f := session.Flow{Verifier: "v", Nonce: "n", Redirect: "/app"}
 	if err := st.SaveFlow(ctx, "state", f, time.Minute); err != nil {
 		t.Fatal(err)
 	}

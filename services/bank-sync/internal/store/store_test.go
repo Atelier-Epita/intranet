@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
@@ -68,6 +69,9 @@ func TestStore(t *testing.T) {
 		Site int `bson:"site_id"`
 	}](ctx, s.Connections, bson.D{}); err == nil {
 		t.Fatal("decode error")
+	}
+	if err := s.Audit(ctx, audit.Record{Time: time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)}); err == nil {
+		t.Fatal("unencodable audit record")
 	}
 	_ = client.Disconnect(ctx)
 	if err := s.EnsureIndexes(ctx); err == nil {

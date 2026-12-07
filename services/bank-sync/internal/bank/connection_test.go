@@ -112,6 +112,43 @@ func TestRedirectFlow(t *testing.T) {
 	}
 }
 
+func TestReconnect(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testenv.As(testenv.Treasurer)
+	if _, err := e.Bank.Reconnect(ctx, e.Connect(t, "paris")); problem.From(err).Code != "not_renewable" {
+		t.Fatalf("token connection: %v", err)
+	}
+	c, err := e.Bank.Create(ctx, bank.Input{SiteID: "paris", Provider: testenv.FakeName, Name: "LCL",
+		Institution: &provider.Institution{Name: "LCL", Country: "FR"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _ = e.Bank.Callback(ctx, c, "ok", e.Fake.LastStart.State)
+	e.Fake.Accs = []provider.Account{{Ref: "old", Name: "Compte", IBAN: "FR7630002000000000000001234", Currency: "EUR"}}
+	if _, err := e.Bank.Sync(testenv.Service(), c); err != nil {
+		t.Fatal(err)
+	}
+	c = e.Reload(t, c.ID)
+	re, err := e.Bank.Reconnect(ctx, c)
+	if err != nil || re.Status != bank.StatusActive || !strings.HasPrefix(re.AuthURL, "https://bank.example") {
+		t.Fatalf("reconnect %+v %v", re, err)
+	}
+	if e.Fake.LastStart.Institution.Name != "LCL" || !strings.HasPrefix(e.Fake.LastStart.State, c.ID+".") {
+		t.Fatalf("start %+v", e.Fake.LastStart)
+	}
+	if _, err := e.Bank.Callback(ctx, re, "ok", e.Fake.LastStart.State); err != nil {
+		t.Fatal(err)
+	}
+	e.Fake.Accs[0].Ref = "new"
+	if _, err := e.Bank.Sync(testenv.Service(), e.Reload(t, c.ID)); err != nil {
+		t.Fatal(err)
+	}
+	accs, _ := e.Bank.Accounts(ctx, bank.AccountFilter{Scope: all, Connection: c.ID}, "", 10)
+	if len(accs) != 1 || len(e.Audits(t, "bank.connection.reconnect")) != 1 {
+		t.Fatalf("accounts duplicated: %+v", accs)
+	}
+}
+
 func TestDelete(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.As(testenv.Treasurer)

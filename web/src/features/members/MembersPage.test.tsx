@@ -142,9 +142,7 @@ describe('MembersPage', () => {
     expect(api.find('GET /v1/members/export.csv')).toHaveLength(1);
     fail = true;
     await user.click(screen.getByRole('button', { name: 'Exporter (CSV)' }));
-    expect(
-      await screen.findByRole('link', { name: "Valider avec une clé d'accès" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Valider mon identité' })).toBeInTheDocument();
   });
 
   it('opens the slide-out from a row and the edit modal from the row menu', async () => {

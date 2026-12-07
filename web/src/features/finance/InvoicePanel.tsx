@@ -16,7 +16,7 @@ import { LinesTable } from './LinesTable';
 import { useEditorModal, useFinancePanel } from './overlays';
 import { financeKeys } from './queries';
 import { TotalsView } from './TotalsView';
-import { ActionRow, Callout, DownloadButton, FinanceStatus } from './ui';
+import { ActionRow, Callout, DownloadButton, InvoiceStatus } from './ui';
 import { useActionDialog } from './useActionDialog';
 
 const LINK = 'font-medium text-brand-secondary text-sm hover:underline';
@@ -50,7 +50,7 @@ export function InvoicePanel() {
             )
           : t('finance.sections.invoices')
       }
-      description={inv && <FinanceStatus kind="invoice" status={inv.status} />}
+      description={inv && <InvoiceStatus invoice={inv} />}
     >
       <QueryState query={query} lines={8}>
         {(invoice) => <InvoiceDetails invoice={invoice} onDeleted={panel.close} />}

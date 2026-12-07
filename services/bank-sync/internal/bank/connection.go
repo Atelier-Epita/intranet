@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -120,9 +121,35 @@ func (s *Service) activate(ctx context.Context, c *Connection, sess provider.Ses
 	return nil
 }
 
-// Callback completes a pending consent flow after checking the state.
+// Reconnect starts a new consent for a redirect connection whose consent expired, was rejected or
+// is about to end. The current session keeps serving until the callback replaces it; accounts and
+// their history are kept.
+func (s *Service) Reconnect(ctx context.Context, c Connection) (Connection, error) {
+	if c.Institution == nil {
+		return c, problem.Conflict("not_renewable", "only bank consent connections can be reconnected")
+	}
+	p, ok := s.Providers.Get(c.Provider)
+	if !ok {
+		return c, problem.Conflict("provider_disabled", "the provider of this connection is disabled")
+	}
+	state, err := newState(c.ID)
+	if err != nil {
+		return c, problem.Internal(err)
+	}
+	now := s.now()
+	started, err := p.Start(ctx, provider.Start{ConnectionID: c.ID, State: state, RedirectURL: s.Settings.RedirectURL,
+		Institution: *c.Institution, ValidUntil: now.Add(s.Settings.ConsentDuration)})
+	if err != nil {
+		return c, providerErr(err)
+	}
+	exp := now.Add(s.Settings.StateTTL)
+	c.AuthURL, c.StateHash, c.StateExpiresAt, c.UpdatedAt = started.AuthURL, hashState(state), &exp, now
+	return c, s.saveConn(ctx, c, false, "", "bank.connection.reconnect")
+}
+
+// Callback completes a pending consent flow (creation or reconnection) after checking the state.
 func (s *Service) Callback(ctx context.Context, c Connection, code, state string) (Connection, error) {
-	if c.Status != StatusPending {
+	if c.StateHash == "" {
 		return c, problem.Conflict("not_pending", "the connection is not waiting for a consent")
 	}
 	ok := subtle.ConstantTimeCompare([]byte(hashState(state)), []byte(c.StateHash)) == 1
@@ -137,13 +164,24 @@ func (s *Service) Callback(ctx context.Context, c Connection, code, state string
 	if err != nil {
 		return c, providerErr(err)
 	}
+	old, oldErr := provider.Session{}, errors.New("no previous session")
+	if c.Secret != "" {
+		old, oldErr = s.session(ctx, c)
+	}
 	if err := s.activate(ctx, &c, sess); err != nil {
 		return c, err
 	}
 	c.UpdatedAt = s.now()
 	if err := s.saveConn(ctx, c, false, EventAuthorized, "bank.connection.authorize"); err != nil {
-		_ = s.Keys.Shred(context.WithoutCancel(ctx), c.ID)
+		if oldErr != nil {
+			_ = s.Keys.Shred(context.WithoutCancel(ctx), c.ID)
+		}
 		return c, err
+	}
+	if oldErr == nil && old.Secret != sess.Secret {
+		if err := p.Revoke(ctx, old); err != nil {
+			s.Log.WarnContext(ctx, "replaced session not revoked", "connection", c.ID, "err", err)
+		}
 	}
 	return c, nil
 }

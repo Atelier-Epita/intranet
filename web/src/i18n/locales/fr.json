@@ -118,6 +118,24 @@
   "secret": {
     "once": "Cette valeur ne sera plus jamais affichée. Copiez-la maintenant et conservez-la en lieu sûr."
   },
+  "passkey": {
+    "unsupported": "Ce navigateur ne prend pas en charge les clés d'accès : utilisez une version récente de Chrome, Edge, Firefox ou Brave, ou une application TOTP.",
+    "cancelled": "Opération annulée ou délai dépassé. Vous pouvez réessayer.",
+    "duplicate": "Cet appareil contient déjà une clé d'accès pour votre compte.",
+    "failed": "Le navigateur n'a pas pu utiliser la clé d'accès. Réessayez ou utilisez un autre appareil.",
+    "rejected": "Cette clé d'accès n'a pas été acceptée : réessayez, ou utilisez une autre clé d'accès ou une application TOTP."
+  },
+  "stepUp": {
+    "title": "Valider votre identité",
+    "lead": "Cette action porte sur des données sensibles : confirmez votre identité avec l'un de vos seconds facteurs. La validation reste valable quelques minutes.",
+    "passkey": "Utiliser ma clé d'accès",
+    "or": "ou",
+    "code": "Code de l'application TOTP",
+    "codeHint": "Les 6 chiffres affichés par votre application d'authentification.",
+    "submit": "Valider le code",
+    "notEnrolled": "Aucun second facteur n'est enregistré sur votre compte. Ajoutez une clé d'accès ou une application TOTP dans votre profil, puis recommencez l'action.",
+    "enrol": "Ajouter un second facteur"
+  },
   "validation": {
     "invalid": "Valeur invalide.",
     "required": "Ce champ est obligatoire.",
@@ -156,13 +174,26 @@
     "count": "Nombre d'éléments invalide.",
     "iban": "IBAN invalide.",
     "account": "Numéro de compte invalide (chiffres).",
-    "url": "Adresse HTTPS invalide (Discord : https://discord.com/api/webhooks/…)."
+    "url": "Adresse HTTPS invalide (Discord : https://discord.com/api/webhooks/…).",
+    "otp": "Saisissez les 6 chiffres du code.",
+    "otp_invalid": "Code incorrect ou expiré : saisissez le code affiché en ce moment."
   },
   "problem": {
     "label_too_small": "L'adresse du QR code est trop longue pour ce format. Choisissez une étiquette plus grande.",
     "generic": "L'opération a échoué. Merci de réessayer plus tard.",
-    "step_up_required": "Cette action porte sur des données sensibles : validez votre identité avec une clé d'accès.",
-    "stepUpAction": "Valider avec une clé d'accès",
+    "step_up_required": "Cette action porte sur des données sensibles : validez votre identité avec votre second facteur.",
+    "stepUpAction": "Valider mon identité",
+    "stepUpDone": "Identité validée : vous pouvez relancer l'action.",
+    "mfa_invalid": "Second facteur refusé : vérifiez le code ou la clé d'accès, puis réessayez.",
+    "mfa_locked": "Trop de tentatives échouées : la validation est bloquée pendant quelques minutes.",
+    "mfa_not_enrolled": "Aucun second facteur n'est enregistré sur votre compte : ajoutez une clé d'accès ou une application TOTP dans votre profil.",
+    "mfa_factor_limit": "Vous avez atteint le nombre maximal de seconds facteurs : supprimez-en un avant d'en ajouter un autre.",
+    "mfa_factor_not_found": "Ce second facteur n'existe plus ou son ajout a expiré : recommencez.",
+    "mfa_factor_exists": "Cette clé d'accès est déjà enregistrée sur votre compte.",
+    "mfa_factor_confirmed": "Ce second facteur est déjà confirmé.",
+    "mfa_challenge_not_found": "La demande a expiré : recommencez.",
+    "authz_unavailable": "Le service d'autorisation est momentanément indisponible. Réessayez dans quelques instants.",
+    "session_unavailable": "Le service de session est momentanément indisponible. Réessayez dans quelques instants.",
     "admin_mode_required": "Cette action nécessite le mode administrateur.",
     "adminModeAction": "Activer le mode administrateur",
     "forbidden": "Vous n'avez pas la permission d'effectuer cette action.",

@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 import type { Me } from '../api/types';
 import { SessionProvider } from '../app/SessionContext';
+import { StepUpProvider } from '../app/StepUpDialog';
 import { ConfirmProvider } from '../components/overlay/ConfirmDialog';
 import type { Lang } from '../lib/cookies';
 import { createCan } from '../lib/permissions';
@@ -35,7 +36,9 @@ export function renderApp(ui: ReactElement, options: AppRenderOptions = {}) {
   const result = renderWithI18n(
     <QueryClientProvider client={client}>
       <SessionProvider value={session}>
-        <ConfirmProvider>{ui}</ConfirmProvider>
+        <ConfirmProvider>
+          <StepUpProvider>{ui}</StepUpProvider>
+        </ConfirmProvider>
       </SessionProvider>
     </QueryClientProvider>,
     options.lang,

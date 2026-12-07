@@ -1,10 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Connection, deleteConnection, listConnections, syncConnection } from '../../api/bank';
+import {
+  type Connection,
+  deleteConnection,
+  listConnections,
+  reconnectConnection,
+  syncConnection,
+} from '../../api/bank';
 import { type Column, DataTable, type RowAction } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
+import { BankBackfillModal } from './BankBackfillModal';
 import { bankKeys } from './queries';
 import { FinanceStatus, useSiteName } from './ui';
 import { useActionDialog } from './useActionDialog';
@@ -33,6 +41,7 @@ export function BankConnections({ site, manage }: { site: string; manage: boolea
   const client = useQueryClient();
   const siteName = useSiteName();
   const dialog = useActionDialog();
+  const [backfilling, setBackfilling] = useState<Connection | null>(null);
   const { query, pagination } = usePagedList(
     bankKeys.list('connections'),
     { site: site || undefined },
@@ -48,6 +57,18 @@ export function BankConnections({ site, manage }: { site: string; manage: boolea
         const res = await syncConnection(c.id);
         toast.success(t('finance.bank.synced', { accounts: res.accounts, count: res.imported }));
         await client.invalidateQueries({ queryKey: bankKeys.all });
+      },
+    });
+  }
+
+  function reconnect(c: Connection) {
+    dialog.ask({
+      title: t('finance.bank.reconnectTitle', { name: c.name }),
+      description: t('finance.bank.reconnectHelp'),
+      confirmLabel: t('finance.bank.reconnect'),
+      run: async () => {
+        const renewed = await reconnectConnection(c.id);
+        if (renewed.auth_url) consentRedirect.go(renewed.auth_url);
       },
     });
   }
@@ -132,7 +153,23 @@ export function BankConnections({ site, manage }: { site: string; manage: boolea
               ]
             : []),
           ...(c.status === 'active'
-            ? [{ id: 'sync', label: t('finance.bank.sync'), onAction: () => sync(c) }]
+            ? [
+                { id: 'sync', label: t('finance.bank.sync'), onAction: () => sync(c) },
+                {
+                  id: 'backfill',
+                  label: t('finance.bank.backfill'),
+                  onAction: () => setBackfilling(c),
+                },
+              ]
+            : []),
+          ...(c.institution && consentState(c) !== 'ok'
+            ? [
+                {
+                  id: 'reconnect',
+                  label: t('finance.bank.reconnect'),
+                  onAction: () => reconnect(c),
+                },
+              ]
             : []),
           {
             id: 'disconnect',
@@ -169,6 +206,9 @@ export function BankConnections({ site, manage }: { site: string; manage: boolea
         rowActions={manage ? actions : undefined}
         pagination={pagination}
       />
+      {backfilling && (
+        <BankBackfillModal connection={backfilling} onClose={() => setBackfilling(null)} />
+      )}
       {dialog.element}
     </>
   );

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createI18n } from '../../i18n';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, page, problem } from '../../test/app';
 import { member } from '../../test/fixtures';
@@ -11,6 +12,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+const fr = createI18n('fr');
 
 const me = member({
   id: 'kc-1',
@@ -23,6 +26,7 @@ const base = {
   'GET /v1/members/me': me,
   'GET /v1/authz/me/api-keys': page([]),
   'GET /v1/authz/me/logins': page([]),
+  'GET /v1/authz/me/mfa': page([]),
   'GET /v1/members/statuses': page([]),
   'GET /v1/authz/settings/sites': page([]),
   'GET /v1/notifications/preferences': { types: [] },
@@ -55,6 +59,7 @@ describe('ProfilePage', () => {
     await user.click(screen.getByRole('tab', { name: 'Sécurité' }));
     expect(await screen.findByText('Aucune connexion enregistrée.')).toBeInTheDocument();
     expect(screen.getByText("Aucune clé d'API.")).toBeInTheDocument();
+    expect(await screen.findByText(fr.t('profile.mfa.empty'))).toBeInTheDocument();
     expect(currentSearch(router)).toBe('?tab=security');
   });
 

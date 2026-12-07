@@ -62,8 +62,8 @@ cinq onglets : **Profil**, **Historique**, **Mandats**, **Formations**, **Adhés
 
 Les **Informations privées** (e-mail personnel, téléphone, date de naissance) sont masquées : cliquez sur
 **Afficher**. Pour un autre membre que vous, il faut `members.member.read_private` et une
-[validation par passkey](../roles/mode-admin.md#validation-par-passkey) récente (bouton
-**Valider avec une clé d'accès** si besoin). Chaque consultation est enregistrée dans le journal d'audit.
+[validation par second facteur](../roles/mode-admin.md#validation-par-second-facteur) récente (bouton
+**Valider mon identité** si besoin). Chaque consultation est enregistrée dans le journal d'audit.
 
 ## Modifier un profil
 
@@ -114,7 +114,7 @@ la liste des échecs. **Définir les pôles** et **Définir les sites** remplace
   S'il n'y a aucune erreur, cliquez sur **Importer N membres**. Sinon, chaque erreur est listée
   (« Ligne …, colonne … »). Format détaillé : [import CSV](../import-csv.md#membres).
 - **Export** (*exportMembersCSV*) : bouton **Exporter (CSV)**, permission sensible `members.member.export`
-  (passkey requise). Le fichier `members.csv` reprend la recherche et les filtres en cours. Chaque export
+  (second facteur requis). Le fichier `members.csv` reprend la recherche et les filtres en cours. Chaque export
   est enregistré dans l'audit.
 
 ## Faire partir un membre

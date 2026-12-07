@@ -16,6 +16,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/category"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
@@ -35,17 +36,18 @@ type Authorizer interface {
 
 // Handler serves the API.
 type Handler struct {
-	Store     *store.Store
-	Settings  *settings.Service
-	Customers *party.Service
-	Suppliers *party.Service
-	Quotes    *quote.Service
-	Invoices  *invoice.Service
-	Payments  *payment.Service
-	Purchases *purchase.Service
-	Expenses  *expense.Service
-	Budgets   *budget.Service
-	Authz     Authorizer
+	Store      *store.Store
+	Settings   *settings.Service
+	Customers  *party.Service
+	Suppliers  *party.Service
+	Quotes     *quote.Service
+	Invoices   *invoice.Service
+	Payments   *payment.Service
+	Categories *category.Service
+	Purchases  *purchase.Service
+	Expenses   *expense.Service
+	Budgets    *budget.Service
+	Authz      Authorizer
 }
 
 // Register mounts the routes under /v1/finance and the internal ones under /internal/v1.

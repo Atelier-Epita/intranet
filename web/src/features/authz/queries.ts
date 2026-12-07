@@ -11,6 +11,7 @@ export const authzKeys = {
   myKeys: ['authz', 'me', 'api-keys'] as const,
   allKeys: ['authz', 'api-keys'] as const,
   myLogins: ['authz', 'me', 'logins'] as const,
+  myMfa: ['authz', 'me', 'mfa'] as const,
   organization: ['settings', 'organization'] as const,
 };
 

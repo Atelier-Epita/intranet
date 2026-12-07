@@ -3,6 +3,7 @@ import { Button } from '@ui/base/buttons/button';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProblemAlert } from '../../app/ProblemAlert';
+import { useStepUpRetry } from '../../app/stepUp';
 import { TextAreaField } from '../../components/form/fields';
 import { AppModal } from '../../components/overlay/AppModal';
 import { toast } from '../../components/toast';
@@ -15,12 +16,17 @@ export interface DecisionModalProps {
   onClose: () => void;
 }
 
-/** Approval / refusal of a purchase request or an expense claim, with a comment (sensitive). */
+/**
+ * Approval / refusal of a purchase request or an expense claim, with a comment (sensitive: asks
+ * for a second factor when the session needs a step-up).
+ */
 export function DecisionModal({ title, decide, onClose }: DecisionModalProps) {
   const { t } = useTranslation();
+  const retry = useStepUpRetry();
   const [comment, setComment] = useState('');
   const move = useMutation({
-    mutationFn: (action: 'approve' | 'refuse') => decide(action, comment.trim() || undefined),
+    mutationFn: (action: 'approve' | 'refuse') =>
+      retry(() => decide(action, comment.trim() || undefined)),
     onSuccess: (_, action) => {
       toast.success(t(action === 'approve' ? 'finance.approved' : 'finance.refused'));
       onClose();

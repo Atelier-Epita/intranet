@@ -64,7 +64,7 @@ describe('MemberPanel profile', () => {
     expect(within(dialog).getByText(/effacement prévu le/)).toBeInTheDocument();
   });
 
-  it('reveals private fields on demand, with a passkey step-up when required', async () => {
+  it('reveals private fields on demand', async () => {
     const user = userEvent.setup();
     const { api } = setup({}, [Permissions.membersReadPrivate]);
     const dialog = await panel();
@@ -86,7 +86,7 @@ describe('MemberPanel profile', () => {
     const dialog = await panel();
     await user.click(within(dialog).getByRole('button', { name: /Afficher/ }));
     expect(
-      await within(dialog).findByRole('link', { name: "Valider avec une clé d'accès" }),
+      await within(dialog).findByRole('button', { name: 'Valider mon identité' }),
     ).toBeInTheDocument();
   });
 

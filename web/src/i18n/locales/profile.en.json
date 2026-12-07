@@ -17,6 +17,45 @@
       "failure": "Failed"
     }
   },
+  "mfa": {
+    "title": "Two-factor authentication",
+    "lead": "A passkey or a TOTP app confirms your identity before sensitive actions (private data, finance, audit…). Register at least two so you are not locked out if you lose a device.",
+    "empty": "No second factor registered.",
+    "emptyHint": "Add a passkey or a TOTP app to confirm sensitive actions.",
+    "name": "Name",
+    "kind": "Type",
+    "kinds": {
+      "webauthn": "Passkey",
+      "totp": "TOTP app"
+    },
+    "createdAt": "Added on",
+    "lastUsed": "Last used",
+    "never": "Never",
+    "addPasskey": "Add a passkey",
+    "addTotp": "Add a TOTP app",
+    "delete": "Delete",
+    "deleteConfirm": "Delete “{{name}}”? It will no longer confirm your identity.",
+    "deleted": "Second factor deleted.",
+    "passkey": {
+      "title": "New passkey",
+      "lead": "Your browser will ask you to create a passkey: fingerprint, face, device PIN or security key.",
+      "placeholder": "E.g. laptop, USB key",
+      "submit": "Create the passkey",
+      "added": "Passkey added."
+    },
+    "totp": {
+      "title": "New TOTP app",
+      "lead": "Use an authenticator app: Aegis, 2FAS, Google Authenticator, Bitwarden…",
+      "placeholder": "E.g. phone",
+      "next": "Continue",
+      "setup": "Add this account to your app: open the link on your phone or type the secret key, then enter the 6-digit code shown.",
+      "secret": "Secret key",
+      "open": "Open in the authenticator app",
+      "code": "6-digit code",
+      "submit": "Verify",
+      "added": "TOTP app added."
+    }
+  },
   "identity": "Identity",
   "tabs": {
     "label": "Profile sections",
