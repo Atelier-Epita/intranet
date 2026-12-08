@@ -75,6 +75,9 @@ var permissions = join(
 		{Name: "projects.apikey.manage", Scope: Project},
 		{Name: "projects.file.read", Scope: Project},
 		{Name: "projects.file.write", Scope: Project},
+		{Name: "projects.order.read", Scope: Project},
+		{Name: "projects.order.manage", Scope: Project},
+		{Name: "projects.order.produce", Scope: Project},
 	},
 	// Finance.
 	crud("finance.customer", Global),

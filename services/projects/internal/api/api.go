@@ -13,6 +13,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/projects/internal/order"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/project"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/work"
 )
@@ -28,6 +29,10 @@ const (
 	PermAPIKeys     = "projects.apikey.manage"
 	PermFileRead    = "projects.file.read"
 	PermFileWrite   = "projects.file.write"
+
+	PermOrderRead    = "projects.order.read"
+	PermOrderManage  = "projects.order.manage"
+	PermOrderProduce = "projects.order.produce"
 )
 
 // Authorizer asks authz for decisions.
@@ -40,6 +45,7 @@ type Authorizer interface {
 type Handler struct {
 	Projects *project.Service
 	Work     *work.Service
+	Orders   *order.Service
 	Authz    Authorizer
 }
 
@@ -54,6 +60,8 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.POST("/:id/status", h.status)
 	g.POST("/:id/provision", h.provision)
 	h.registerWork(g)
+	h.registerOrders(g)
+	h.registerIntake(r, g)
 	r.Group("/internal/v1", principal.RequireAuth()).POST("/attachments/authorize", h.authorizeAttachment)
 }
 

@@ -377,7 +377,7 @@ services:
         /v1/authz=http://authz:8081,/v1/members=http://members:8082,/v1/audit=http://audit:8083,
         /v1/public/settings=http://authz:8081,/v1/files=http://files:8084,/v1/events=http://events:8086,
         /v1/public/events=http://events:8086,/v1/public/calendar=http://events:8086,/v1/public/calendar.ics=http://events:8086,
-        /v1/inventory=http://inventory:8085,/v1/borrowing=http://borrowing:8087,/v1/projects=http://projects:8088,
+        /v1/inventory=http://inventory:8085,/v1/borrowing=http://borrowing:8087,/v1/projects=http://projects:8088,/v1/public/orders=http://projects:8088,
         /v1/finance=http://finance:8091,/v1/bank=http://bank-sync:8092,/v1/notifications=http://notifications:8089,
         /v1/search=http://search:8093,/v1/devices=http://devices:8094
     depends_on: [authz, members, audit, files, events, inventory, borrowing, projects, finance, bank-sync, notifications, search, devices]

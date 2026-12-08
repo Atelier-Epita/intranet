@@ -83,7 +83,7 @@ func Roles() []roles.Input {
 			Grants: everywhere("events.event.read", "events.event.read_private", "events.event.create", "projects.project.read",
 				"projects.project.create", "borrowing.sheet.create", "inventory.item.read", "inventory.location.read",
 				"inventory.issue.report", "inventory.issue.handle", "finance.expense.submit", "finance.purchase.request", "members.member.read",
-				"devices.device.read", "devices.job.submit")},
+				"devices.device.read", "devices.job.submit", "projects.order.read", "projects.order.produce")},
 		{Name: "Invité", Description: "Accès minimal en lecture.",
 			Grants: everywhere("events.event.read", "inventory.item.read", "inventory.location.read")},
 	}

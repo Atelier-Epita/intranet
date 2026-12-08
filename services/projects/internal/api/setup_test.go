@@ -14,6 +14,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/config"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/services/projects/internal/order"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/project"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/testenv"
 )
@@ -41,7 +42,7 @@ func newHarness(t *testing.T) *harness {
 		ctx := principal.WithToken(principal.WithContext(c.Request.Context(), p), "token")
 		c.Request = c.Request.WithContext(ctx)
 	})
-	(&Handler{Projects: env.Projects, Work: env.Work, Authz: x.authz}).Register(s.Engine)
+	(&Handler{Projects: env.Projects, Work: env.Work, Orders: &order.Service{Store: env.Work.Store}, Authz: x.authz}).Register(s.Engine)
 	x.srv = s.Engine
 	return x
 }

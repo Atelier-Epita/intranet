@@ -30,6 +30,11 @@ type Store struct {
 	Needs    *mongo.Collection
 	Products *mongo.Collection
 	Costs    *mongo.Collection
+	// OrderArticles, OrderItems and OrderTasks track the production of textile orders.
+	OrderArticles *mongo.Collection
+	OrderItems    *mongo.Collection
+	OrderTasks    *mongo.Collection
+	OrderLinks    *mongo.Collection
 	// Roles maps authz project role IDs to their project.
 	Roles *mongo.Collection
 	// Memberships mirrors the authz assignments of project roles to users.
@@ -42,7 +47,9 @@ func New(client *mongo.Client, db *mongo.Database) *Store {
 		Client: client, DB: db, Events: eventstore.New(client, db, Service), outbox: outbox.New(db),
 		Projects: db.Collection("projects"), Needs: db.Collection("needs"), Products: db.Collection("products"),
 		Costs: db.Collection("cost_entries"), Roles: db.Collection("project_roles"),
-		Memberships: db.Collection("memberships"),
+		Memberships: db.Collection("memberships"), OrderArticles: db.Collection("order_articles"),
+		OrderItems: db.Collection("order_items"), OrderTasks: db.Collection("order_tasks"),
+		OrderLinks: db.Collection("order_links"),
 	}
 }
 
@@ -72,6 +79,16 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 		{s.Needs, []mongo.IndexModel{idx("project_id", "_id"), idx("project_id", "status", "_id")}},
 		{s.Products, []mongo.IndexModel{idx("project_id", "_id")}},
 		{s.Costs, []mongo.IndexModel{idx("project_id", "_id")}},
+		{s.OrderArticles, []mongo.IndexModel{idx("project_id", "_id")}},
+		{s.OrderItems, []mongo.IndexModel{
+			idx("project_id", "_id"), idx("project_id", "article_id", "_id"), idx("project_id", "status", "_id"),
+			idx("project_id", "search_terms"),
+		}},
+		{s.OrderTasks, []mongo.IndexModel{
+			idx("project_id", "_id"), idx("project_id", "operation_id", "_id"), idx("project_id", "item_id"),
+			idx("project_id", "assignee_id", "_id"), idx("project_id", "status", "operation_id"),
+		}},
+		{s.OrderLinks, []mongo.IndexModel{idx("hash")}},
 		{s.Roles, []mongo.IndexModel{idx("project_id")}},
 		{s.Memberships, []mongo.IndexModel{idx("project_id", "active"), idx("user_id"), idx("role_id")}},
 	}
