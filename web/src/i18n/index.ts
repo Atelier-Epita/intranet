@@ -21,6 +21,8 @@ import membersEn from './locales/members.en.json';
 import membersFr from './locales/members.fr.json';
 import notificationsEn from './locales/notifications.en.json';
 import notificationsFr from './locales/notifications.fr.json';
+import ordersEn from './locales/orders.en.json';
+import ordersFr from './locales/orders.fr.json';
 import profileEn from './locales/profile.en.json';
 import profileFr from './locales/profile.fr.json';
 import projectsEn from './locales/projects.en.json';
@@ -56,6 +58,7 @@ export const resources = {
       recruitment: recruitmentFr,
       eventsApp: eventsFr,
       projects: projectsFr,
+      orders: ordersFr,
       members: membersFr,
       profile: profileFr,
       search: searchFr,
@@ -77,6 +80,7 @@ export const resources = {
       recruitment: recruitmentEn,
       eventsApp: eventsEn,
       projects: projectsEn,
+      orders: ordersEn,
       members: membersEn,
       profile: profileEn,
       search: searchEn,
