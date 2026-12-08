@@ -104,7 +104,7 @@ func sumIf(cond any, value any) bson.D {
 }
 
 // progress groups the tasks matching match by operation.
-func (s *Service) progress(ctx context.Context, match bson.D, userID string, extra ...bson.D) ([]OperationProgress, error) {
+func (s *Service) progress(ctx context.Context, match bson.D, userID string) ([]OperationProgress, error) {
 	is := func(status string) bson.D { return bson.D{{Key: "$eq", Value: bson.A{"$status", status}}} }
 	mine := bson.D{{Key: "$and", Value: bson.A{is(TaskClaimed), bson.D{{Key: "$eq", Value: bson.A{"$assignee_id", userID}}}}}}
 	open := bson.D{{Key: "$ne", Value: bson.A{"$status", TaskDone}}}
@@ -127,7 +127,6 @@ func (s *Service) progress(ctx context.Context, match bson.D, userID string, ext
 		}}},
 		{{Key: "$sort", Value: bson.D{{Key: "_id", Value: 1}}}},
 	}
-	pipeline = append(pipeline, extra...)
 	cur, err := s.Store.OrderTasks.Aggregate(ctx, pipeline)
 	if err != nil {
 		return nil, unavailable(err)
@@ -177,50 +176,6 @@ func (s *Service) Summary(ctx context.Context, p project.Project, userID string)
 	}
 	for _, r := range rows {
 		out.Items[r.Status] = r.N
-	}
-	return out, nil
-}
-
-// TodoGroup is the open work of one operation: one machine setup.
-type TodoGroup struct {
-	OperationProgress
-	ProjectName string    `json:"project_name"`
-	Article     string    `json:"article"`
-	Color       string    `json:"color,omitempty"`
-	Operation   Operation `json:"operation"`
-}
-
-// Todo returns the operations with open tasks among the given projects, after an operation ID.
-func (s *Service) Todo(ctx context.Context, projects map[string]project.Project, userID, after string, limit int) ([]TodoGroup, error) {
-	match := bson.D{
-		{Key: "project_id", Value: bson.D{{Key: "$in", Value: keys(projects)}}},
-		{Key: "status", Value: bson.D{{Key: "$ne", Value: TaskDone}}},
-	}
-	if after != "" {
-		match = append(match, bson.E{Key: "operation_id", Value: bson.D{{Key: "$gt", Value: after}}})
-	}
-	rows, err := s.progress(ctx, match, userID, bson.D{{Key: "$limit", Value: limit}})
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]string, len(rows))
-	for i, r := range rows {
-		ids[i] = r.ArticleID
-	}
-	articles, err := store.Find[Article](ctx, s.Store.OrderArticles, bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: ids}}}})
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	byID := map[string]Article{}
-	for _, a := range articles {
-		byID[a.ID] = a
-	}
-	out := make([]TodoGroup, len(rows))
-	for i, r := range rows {
-		a := byID[r.ArticleID]
-		op, _ := a.Operation(r.OperationID)
-		out[i] = TodoGroup{OperationProgress: r, ProjectName: projects[r.ProjectID].Name,
-			Article: a.Label, Color: a.Color, Operation: op}
 	}
 	return out, nil
 }

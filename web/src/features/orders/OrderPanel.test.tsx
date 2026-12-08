@@ -152,4 +152,66 @@ describe('OrderPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Fermer le lien' }));
     await waitFor(() => expect(api.find(`DELETE ${P}/order/link`)).toHaveLength(1));
   });
+
+  it('shows managers the time spent, the forecast and the log', async () => {
+    mockApi({
+      ...base,
+      [`GET ${P}/order`]: summary({ status: 'in_progress' }),
+      [`GET ${P}/order/stats`]: {
+        done: 3,
+        remaining: 4,
+        failures: 1,
+        spent_minutes: 75,
+        planned_minutes: 80,
+        forecast_minutes: 95,
+        operations: [
+          {
+            operation_id: 'O1',
+            article: 'Pull',
+            label: 'Logo dos',
+            planned: 20,
+            average: 26.5,
+            samples: 2,
+            done: 2,
+            remaining: 2,
+            failures: 1,
+          },
+          {
+            operation_id: 'O2',
+            article: 'Pull',
+            label: 'Quote',
+            planned: 10,
+            average: 0,
+            samples: 0,
+            done: 1,
+            remaining: 2,
+            failures: 0,
+          },
+        ],
+        days: [{ day: '2026-12-08', done: 3, minutes: 75 }],
+      },
+      [`GET ${P}/order/log`]: page(
+        [
+          {
+            id: 'E1',
+            item_id: 'I1',
+            operation_id: 'O1',
+            user_id: 'kc-1',
+            type: 'reserve',
+            minutes: 0,
+            timed: false,
+            at: '2026-12-08T10:00:00Z',
+          },
+        ],
+        'next',
+      ),
+    });
+    render('stats');
+    expect(await screen.findByText('1 h 35')).toBeInTheDocument();
+    expect(screen.getByText('26,5 min')).toBeInTheDocument();
+    expect(screen.getByText('pas encore mesuré')).toBeInTheDocument();
+    expect(screen.getByText(/3 faits/)).toBeInTheDocument();
+    expect(await screen.findByText(/a réservé/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Afficher plus' }));
+  });
 });

@@ -4,7 +4,7 @@ import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { listOrders, listTodo } from '../../api/orders';
+import { listOrders } from '../../api/orders';
 import type { ProjectStatus } from '../../api/projectTypes';
 import type { Page, PageParams } from '../../api/types';
 import { ProblemAlert } from '../../app/ProblemAlert';
@@ -17,10 +17,12 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { type TabItem, Tabs, tabPanelProps } from '../../components/Tabs';
 import { Permissions } from '../../lib/permissions';
 import { ProjectFormModal } from '../projects/ProjectFormModal';
+import { GarmentList } from './GarmentList';
+import { GarmentPanel } from './GarmentPanel';
 import { OrderPanel } from './OrderPanel';
-import { useOrderPanel, useTodoPanel } from './overlays';
-import { duration, orderKeys, Progress } from './shared';
-import { TodoPanel } from './TodoPanel';
+import { useOrderPanel } from './overlays';
+import { orderKeys, Progress } from './shared';
+import { TechniqueTimes } from './TechniqueTimes';
 
 type View = 'todo' | 'orders';
 
@@ -62,9 +64,16 @@ export function OrdersPage() {
         idPrefix="orders"
       />
       <div {...tabPanelProps('orders', view)} className="mt-4 outline-hidden">
-        {view === 'todo' ? <TodoList /> : <OrderList />}
+        {view === 'todo' ? (
+          <GarmentList />
+        ) : (
+          <>
+            <OrderList />
+            <TechniqueTimes />
+          </>
+        )}
       </div>
-      <TodoPanel />
+      <GarmentPanel />
       <OrderPanel />
       {create.isOpen && (
         <ProjectFormModal
@@ -120,59 +129,6 @@ function Cards<T>({
         </Button>
       )}
     </div>
-  );
-}
-
-function TodoList() {
-  const { t } = useTranslation();
-  const panel = useTodoPanel();
-  return (
-    <Cards
-      queryKey={orderKeys.todo()}
-      fetch={listTodo}
-      empty={<EmptyState title={t('orders.todo.empty')} description={t('orders.todo.emptyHint')} />}
-      render={(g) => (
-        <li key={g.operation_id} className="flex">
-          <button
-            type="button"
-            className={CARD}
-            onClick={() => panel.open({ id: g.project_id, operation: g.operation_id })}
-          >
-            <span className="flex items-start justify-between gap-3">
-              <span className="min-w-0">
-                <span className="block font-bold text-lg text-primary">{g.operation.label}</span>
-                <span className="block text-secondary text-sm">
-                  {[g.article, g.color].filter(Boolean).join(' ')}, {g.project_name}
-                </span>
-              </span>
-              <span className="font-bold text-display-xs text-primary tabular-nums">
-                {g.todo + g.failed}
-              </span>
-            </span>
-            <span className="flex flex-wrap items-center gap-2">
-              <StatusBadge dot={false} tone="brand">
-                {t(`orders.techniques.${g.operation.technique}`)}
-              </StatusBadge>
-              <StatusBadge dot={false}>{t(`orders.zones.${g.operation.zone}`)}</StatusBadge>
-              {g.mine > 0 && (
-                <StatusBadge tone="blue">{t('orders.todo.mine', { count: g.mine })}</StatusBadge>
-              )}
-              {g.unprepared > 0 && (
-                <StatusBadge tone="warning">
-                  {t('orders.todo.unprepared', { count: g.unprepared })}
-                </StatusBadge>
-              )}
-              {g.failed > 0 && (
-                <StatusBadge tone="error">
-                  {t('orders.todo.failed', { count: g.failed })}
-                </StatusBadge>
-              )}
-              <span className="text-sm text-tertiary">{duration(g.remaining_minutes, t)}</span>
-            </span>
-          </button>
-        </li>
-      )}
-    />
   );
 }
 

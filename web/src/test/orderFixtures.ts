@@ -1,4 +1,4 @@
-import type { Article, Counts, OrderSummary, Task } from '../api/orderTypes';
+import type { Article, Counts, Garment, Marking, OrderSummary, Task } from '../api/orderTypes';
 import { PROJECT_ID } from './projectFixtures';
 
 export const article: Article = {
@@ -66,6 +66,44 @@ export function task(overrides: Partial<Task> = {}): Task {
     text: 'Salut',
     minutes: 80,
     status: 'todo',
+    ...overrides,
+  };
+}
+
+export function marking(overrides: Partial<Marking> = {}): Marking {
+  const operation = article.operations[0] as Marking['operation'];
+  return {
+    ...task({ id: 'T1', operation_id: 'O1', text: undefined, minutes: 20 }),
+    operation,
+    ...overrides,
+  };
+}
+
+export function garment(overrides: Partial<Garment> = {}): Garment {
+  return {
+    id: 'I1',
+    project_id: PROJECT_ID,
+    project_name: 'Sweats BDE',
+    project_status: 'in_progress',
+    article_id: 'A1',
+    article: 'Pull',
+    color: 'Noir',
+    sheet_file_id: 'F-sheet',
+    mockup_file_ids: ['F-mockup'],
+    recipient: 'Ada',
+    size: 'M',
+    texts: { O2: 'Salut' },
+    status: 'not_started',
+    markings: [
+      marking(),
+      marking({
+        id: 'T2',
+        operation_id: 'O2',
+        operation: article.operations[1] as Marking['operation'],
+        text: 'Salut',
+        minutes: 80,
+      }),
+    ],
     ...overrides,
   };
 }

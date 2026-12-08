@@ -106,6 +106,9 @@ func (s *Service) saveTasks(ctx context.Context, p project.Project, a Article, i
 		}
 	}
 	it.Status = itemStatus(it.GivenAt != nil, tasks)
+	if !slices.ContainsFunc(tasks, pending) {
+		it.free()
+	}
 	return nil
 }
 
@@ -203,7 +206,7 @@ func (s *Service) untouched(ctx context.Context, p project.Project, it Item) err
 	if err != nil {
 		return err
 	}
-	if it.GivenAt != nil || slices.ContainsFunc(tasks, func(t Task) bool { return t.Status != TaskTodo }) {
+	if it.GivenAt != nil || it.ReservedBy != "" || slices.ContainsFunc(tasks, func(t Task) bool { return t.Status != TaskTodo }) {
 		return problem.Conflict("item_started", "production already started on this item")
 	}
 	return nil

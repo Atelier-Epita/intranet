@@ -2,17 +2,21 @@ import { download, pageQuery, request } from './client';
 import type {
   Article,
   ArticleInput,
+  Garment,
   ImportReport,
   ItemInput,
   ItemStatus,
   LinkState,
+  OrderEvent,
   OrderItem,
   OrderRow,
+  OrderStats,
   OrderSummary,
   PublicOrder,
   Task,
   TaskActionName,
-  TodoGroup,
+  Technique,
+  TechniqueStats,
 } from './orderTypes';
 import type { Page, PageParams } from './types';
 
@@ -23,8 +27,47 @@ const of = (id: string) => `${BASE}/${enc(id)}/order`;
 
 type Signal = AbortSignal | undefined;
 
-export function listTodo(page: PageParams, signal?: Signal) {
-  return request<Page<TodoGroup>>(`${BASE}/orders/todo`, { query: pageQuery(page), signal });
+export interface GarmentFilters extends PageParams {
+  project?: string;
+  technique?: Technique;
+  q?: string;
+}
+
+/** Garments with work left that nobody reserved. */
+export function listGarments(filters: GarmentFilters, signal?: Signal) {
+  const { project, technique, q, ...rest } = filters;
+  return request<Page<Garment>>(`${BASE}/orders/garments`, {
+    query: { project, technique, q, ...pageQuery(rest) },
+    signal,
+  });
+}
+
+export function getReservation(signal?: Signal) {
+  return request<{ garment: Garment | null }>(`${BASE}/orders/reservation`, { signal });
+}
+
+export function getGarment(id: string, itemId: string, signal?: Signal) {
+  return request<Garment>(`${of(id)}/items/${enc(itemId)}`, { signal });
+}
+
+export function reserveItem(id: string, itemId: string) {
+  return request<void>(`${of(id)}/items/${enc(itemId)}/reserve`, { method: 'POST' });
+}
+
+export function releaseItem(id: string, itemId: string) {
+  return request<void>(`${of(id)}/items/${enc(itemId)}/reserve`, { method: 'DELETE' });
+}
+
+export function getStats(id: string, signal?: Signal) {
+  return request<OrderStats>(`${of(id)}/stats`, { signal });
+}
+
+export function listLog(id: string, page: PageParams, signal?: Signal) {
+  return request<Page<OrderEvent>>(`${of(id)}/log`, { query: pageQuery(page), signal });
+}
+
+export function getTechniqueStats(signal?: Signal) {
+  return request<{ techniques: TechniqueStats[] }>(`${BASE}/orders/stats`, { signal });
 }
 
 export function listOrders(page: PageParams & { status?: string }, signal?: Signal) {
@@ -77,22 +120,15 @@ export function handoverItem(id: string, itemId: string, given: boolean) {
   });
 }
 
-export function listTasks(
+export function actOnTask(
   id: string,
-  filters: PageParams & { operation: string },
-  signal?: Signal,
+  action: TaskActionName,
+  taskId: string,
+  detail: { reason?: string; comment?: string; minutes?: number } = {},
 ) {
-  const { operation, ...rest } = filters;
-  return request<Page<Task>>(`${of(id)}/tasks`, {
-    query: { operation, open: true, ...pageQuery(rest) },
-    signal,
-  });
-}
-
-export function actOnTasks(id: string, action: TaskActionName, ids: string[], reason?: string) {
   return request<Page<Task>>(`${of(id)}/tasks/actions`, {
     method: 'POST',
-    body: { action, ids, reason },
+    body: { action, ids: [taskId], ...detail },
   });
 }
 

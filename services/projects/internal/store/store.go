@@ -35,6 +35,8 @@ type Store struct {
 	OrderItems    *mongo.Collection
 	OrderTasks    *mongo.Collection
 	OrderLinks    *mongo.Collection
+	// OrderEvents is the progress log of the orders.
+	OrderEvents *mongo.Collection
 	// Roles maps authz project role IDs to their project.
 	Roles *mongo.Collection
 	// Memberships mirrors the authz assignments of project roles to users.
@@ -49,7 +51,7 @@ func New(client *mongo.Client, db *mongo.Database) *Store {
 		Costs: db.Collection("cost_entries"), Roles: db.Collection("project_roles"),
 		Memberships: db.Collection("memberships"), OrderArticles: db.Collection("order_articles"),
 		OrderItems: db.Collection("order_items"), OrderTasks: db.Collection("order_tasks"),
-		OrderLinks: db.Collection("order_links"),
+		OrderLinks: db.Collection("order_links"), OrderEvents: db.Collection("order_events"),
 	}
 }
 
@@ -83,7 +85,11 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 		{s.OrderItems, []mongo.IndexModel{
 			idx("project_id", "_id"), idx("project_id", "article_id", "_id"), idx("project_id", "status", "_id"),
 			idx("project_id", "search_terms"),
+			// One reserved garment per member.
+			{Keys: bson.D{{Key: "reserved_by", Value: 1}}, Options: options.Index().SetUnique(true).
+				SetPartialFilterExpression(bson.D{{Key: "reserved_by", Value: bson.D{{Key: "$exists", Value: true}}}})},
 		}},
+		{s.OrderEvents, []mongo.IndexModel{idx("project_id", "_id"), idx("item_id", "_id")}},
 		{s.OrderTasks, []mongo.IndexModel{
 			idx("project_id", "_id"), idx("project_id", "operation_id", "_id"), idx("project_id", "item_id"),
 			idx("project_id", "assignee_id", "_id"), idx("project_id", "status", "operation_id"),

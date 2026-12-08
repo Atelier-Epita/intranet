@@ -12,9 +12,10 @@ import { type TabItem, Tabs, tabPanelProps } from '../../components/Tabs';
 import { ItemsTab } from './ItemsTab';
 import { useOrderPanel } from './overlays';
 import { SetupTab } from './SetupTab';
+import { StatsTab } from './StatsTab';
 import { orderKeys, Progress } from './shared';
 
-type Tab = 'progress' | 'items' | 'setup';
+type Tab = 'progress' | 'items' | 'stats' | 'setup';
 
 /** Order slide-out: progress, garments and (for managers) the setup. */
 export function OrderPanel() {
@@ -64,7 +65,7 @@ function Content({
   const keys: Tab[] = [
     'progress',
     'items',
-    ...(order.capabilities.manage ? ['setup' as const] : []),
+    ...(order.capabilities.manage ? (['stats', 'setup'] as const) : []),
   ];
   const tabs: TabItem<Tab>[] = keys.map((key) => ({ key, label: t(`orders.tabs.${key}`) }));
   const active = keys.find((k) => k === tab) ?? 'progress';
@@ -82,6 +83,7 @@ function Content({
       <div {...tabPanelProps(prefix, active)} className="mt-4 outline-hidden">
         {active === 'progress' && <ProgressTab order={order} />}
         {active === 'items' && <ItemsTab id={id} order={order} />}
+        {active === 'stats' && <StatsTab id={id} order={order} />}
         {active === 'setup' && <SetupTab id={id} order={order} />}
       </div>
     </>

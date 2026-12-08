@@ -8,7 +8,10 @@ import type { StatusTone } from '../../components/StatusBadge';
 /** Query keys of the textile orders module. */
 export const orderKeys = {
   all: ['orders'] as const,
-  todo: () => ['orders', 'todo'] as const,
+  garments: () => ['orders', 'garments'] as const,
+  garment: (id: string, item: string) => ['orders', 'detail', id, 'garment', item] as const,
+  reservation: () => ['orders', 'reservation'] as const,
+  techniques: () => ['orders', 'techniques'] as const,
   list: () => ['orders', 'list'] as const,
   detail: (id: string) => ['orders', 'detail', id] as const,
   sub: (id: string, kind: string) => ['orders', 'detail', id, kind] as const,

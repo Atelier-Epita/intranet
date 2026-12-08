@@ -102,8 +102,7 @@ func TestArticles(t *testing.T) {
 		t.Fatalf("tasks: %+v", tasks)
 	}
 	// Not once somebody works on it.
-	claim := order.Action{Action: order.ActionClaim, IDs: []string{tasks[0].ID}}
-	if _, err := f.s.Act(f.ctx, f.p, claim, order.Actor{UserID: testenv.Member}); err != nil {
+	if _, err := f.s.Reserve(f.ctx, f.p, tasks[0].ItemID, testenv.Member); err != nil {
 		t.Fatal(err)
 	}
 	in.Operations = []order.Operation{{Label: "Autre", Zone: "front", Technique: "print"}}
@@ -171,78 +170,4 @@ func TestItems(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantStatus(t, f.s.DeleteItem(f.ctx, f.p, it.ID), http.StatusNotFound)
-}
-
-func TestTasksAndProgress(t *testing.T) {
-	f := setup(t)
-	item := f.add(t, f.input("Ada", "Hello"))[0]
-	tasks := f.tasks(t, order.TaskFilter{Open: true})
-	if len(tasks) != 2 {
-		t.Fatalf("tasks: %+v", tasks)
-	}
-	me, other := order.Actor{UserID: testenv.Member}, order.Actor{UserID: testenv.Stranger}
-	manager := order.Actor{UserID: testenv.Owner, Manager: true}
-	all := []string{tasks[0].ID, tasks[1].ID}
-	act := func(who order.Actor, action, reason string, id ...string) error {
-		_, err := f.s.Act(f.ctx, f.p, order.Action{Action: action, Reason: reason, IDs: id}, who)
-		return err
-	}
-	status := func() string {
-		out, err := f.s.Items(f.ctx, f.p, order.ItemFilter{}, "", 10)
-		if err != nil || len(out) != 1 {
-			t.Fatalf("items: %v %v", out, err)
-		}
-		return out[0].Status
-	}
-	step := func(err error, want string) {
-		t.Helper()
-		if err != nil || status() != want {
-			t.Fatalf("status %s, want %s (%v)", status(), want, err)
-		}
-	}
-	wantStatus(t, act(me, "x", "", all...), http.StatusUnprocessableEntity)
-	wantStatus(t, act(me, order.ActionFail, " ", all...), http.StatusUnprocessableEntity)
-	wantStatus(t, act(me, order.ActionClaim, "", ids.New()), http.StatusNotFound)
-	closed := f.p
-	closed.Status = project.StatusDraft
-	_, err := f.s.Act(f.ctx, closed, order.Action{Action: order.ActionClaim, IDs: all}, me)
-	wantStatus(t, err, http.StatusConflict)
-
-	step(act(me, order.ActionClaim, "", tasks[0].ID), order.ItemStarted)
-	wantStatus(t, act(other, order.ActionDone, "", tasks[0].ID), http.StatusConflict)
-	wantStatus(t, act(me, order.ActionReopen, "", tasks[0].ID), http.StatusConflict)
-	step(act(manager, order.ActionRelease, "", tasks[0].ID), order.ItemNotStarted)
-	step(act(me, order.ActionDone, "", tasks[0].ID), order.ItemPartial)
-	step(act(me, order.ActionFail, "Fil cassé", tasks[1].ID), order.ItemFailed)
-
-	sum, err := f.s.Summary(f.ctx, f.p, testenv.Member)
-	if err != nil || sum.Total.Done != 1 || sum.Total.Failed != 1 || sum.Items[order.ItemFailed] != 1 {
-		t.Fatalf("summary: %+v %v", sum, err)
-	}
-	step(act(me, order.ActionDone, "", tasks[1].ID), order.ItemFinished)
-	step(act(me, order.ActionReopen, "", all...), order.ItemNotStarted)
-	step(act(me, order.ActionClaim, "", all...), order.ItemStarted)
-
-	projects := map[string]project.Project{f.p.ID: f.p}
-	todo, err := f.s.Todo(f.ctx, projects, testenv.Member, "", 10)
-	if err != nil || len(todo) != 2 || todo[0].Article != "Pull" || todo[0].Mine != 1 {
-		t.Fatalf("todo: %+v %v", todo, err)
-	}
-	next, err := f.s.Todo(f.ctx, projects, testenv.Member, todo[0].OperationID, 10)
-	if err != nil || len(next) != 1 {
-		t.Fatalf("todo page: %+v %v", next, err)
-	}
-	empty := f.env.Create(t, testenv.Owner, "Vide")
-	rows, err := f.s.Overview(f.ctx, []project.Project{f.p, empty}, testenv.Member)
-	if err != nil || len(rows) != 2 || rows[0].Claimed != 2 || rows[1].Claimed != 0 {
-		t.Fatalf("overview: %+v %v", rows, err)
-	}
-	orders, err := f.s.OrderIDs(f.ctx)
-	if err != nil || len(orders) != 1 || orders[0] != f.p.ID {
-		t.Fatalf("order ids: %v %v", orders, err)
-	}
-	mine := f.tasks(t, order.TaskFilter{AssigneeID: testenv.Member, Status: order.TaskClaimed, OperationID: f.logo})
-	if len(mine) != 1 || mine[0].ItemID != item.ID {
-		t.Fatalf("mine: %+v", mine)
-	}
 }

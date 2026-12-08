@@ -11,6 +11,7 @@ export const Permissions = {
   projectsCreate: 'projects.project.create',
   projectsReadAll: 'projects.project.read_all',
   ordersRead: 'projects.order.read',
+  ordersProduce: 'projects.order.produce',
   inventoryRead: 'inventory.item.read',
   inventoryCreate: 'inventory.item.create',
   inventoryUpdate: 'inventory.item.update',

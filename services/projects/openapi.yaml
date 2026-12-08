@@ -304,17 +304,38 @@ paths:
       responses:
         '200': {description: OK, content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/OrderCounts'}}, next_cursor: {type: string}}}}}}
         default: {$ref: '#/components/responses/Problem'}
-  /v1/projects/orders/todo:
+  /v1/projects/orders/garments:
     get:
       tags: [orders]
-      operationId: listOrderTodo
-      summary: Operations with open tasks, on orders in progress
+      operationId: listAvailableGarments
+      summary: Garments with work left that nobody reserved, on orders in production
       x-permission: projects.order.produce (scope)
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/cursor'
+        - {name: project, in: query, schema: {type: string}}
+        - {name: technique, in: query, schema: {type: string, enum: [embroidery, flex, print, other]}}
+        - {name: q, in: query, schema: {type: string}}
       responses:
-        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/OrderCounts'}}, next_cursor: {type: string}}}}}}
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/OrderGarment'}}, next_cursor: {type: string}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/orders/reservation:
+    get:
+      tags: [orders]
+      operationId: getReservation
+      summary: The garment the caller reserved, null when none
+      x-permission: signed in
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {garment: {$ref: '#/components/schemas/OrderGarment'}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/orders/stats:
+    get:
+      tags: [orders]
+      operationId: getTechniqueStats
+      summary: Observed time by technique and zone, across managed orders
+      x-permission: projects.order.manage (scope)
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {techniques: {type: array, items: {type: object}}}}}}}
         default: {$ref: '#/components/responses/Problem'}
   /v1/projects/{id}/order:
     parameters: [$ref: '#/components/parameters/id']
@@ -362,6 +383,29 @@ paths:
       responses:
         '204': {description: OK}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/order/stats:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [orders]
+      operationId: getOrderStats
+      summary: Progress, time spent and forecast
+      x-permission: projects.order.manage or member
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/order/log:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [orders]
+      operationId: listOrderLog
+      summary: Progress log, newest first
+      x-permission: projects.order.manage or member
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/OrderEvent'}}, next_cursor: {type: string}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/projects/{id}/order/items:
     parameters: [$ref: '#/components/parameters/id']
     get:
@@ -392,6 +436,14 @@ paths:
         default: {$ref: '#/components/responses/Problem'}
   /v1/projects/{id}/order/items/{sub}:
     parameters: [$ref: '#/components/parameters/id', $ref: '#/components/parameters/sub']
+    get:
+      tags: [orders]
+      operationId: getOrderGarment
+      summary: A garment with its instructions, files and history
+      x-permission: projects.order.read or member
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/OrderGarment'}}}}
+        default: {$ref: '#/components/responses/Problem'}
     put:
       tags: [orders]
       operationId: updateOrderItem
@@ -411,6 +463,24 @@ paths:
       x-permission: projects.order.manage or member
       responses:
         '204': {description: OK}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/order/items/{sub}/reserve:
+    parameters: [$ref: '#/components/parameters/id', $ref: '#/components/parameters/sub']
+    post:
+      tags: [orders]
+      operationId: reserveOrderItem
+      summary: Reserve a garment; one at a time per member (409 already_reserving, item_reserved)
+      x-permission: projects.order.produce or member
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [orders]
+      operationId: releaseOrderItem
+      summary: Release a garment (its holder or a manager)
+      x-permission: projects.order.produce or member
+      responses:
+        '204': {description: Done}
         default: {$ref: '#/components/responses/Problem'}
   /v1/projects/{id}/order/items/{sub}/handover:
     parameters: [$ref: '#/components/parameters/id', $ref: '#/components/parameters/sub']
@@ -474,7 +544,7 @@ paths:
     post:
       tags: [orders]
       operationId: actOnOrderTasks
-      summary: Claim, release, finish, fail or reopen tasks
+      summary: Finish, fail or reopen tasks (reserve the garment first)
       x-permission: projects.order.produce or member
       requestBody:
         required: true
@@ -641,6 +711,8 @@ components:
         size: {type: string}
         texts: {type: object, additionalProperties: {type: string}}
         status: {type: string, enum: [not_started, started, partial, finished, failed, given]}
+        reserved_by: {type: string}
+        reserved_at: {type: string, format: date-time}
     OrderTask:
       type: object
       properties:
@@ -658,9 +730,39 @@ components:
       type: object
       required: [action, ids]
       properties:
-        action: {type: string, enum: [claim, release, done, fail, reopen]}
+        action: {type: string, enum: [done, fail, reopen]}
         ids: {type: array, maxItems: 100, items: {type: string}}
         reason: {type: string, maxLength: 200}
+        comment: {type: string, maxLength: 200}
+        minutes: {type: integer, maximum: 600, description: Time spent on a single task; measured when absent.}
+    OrderGarment:
+      allOf:
+        - $ref: '#/components/schemas/OrderItem'
+        - type: object
+          properties:
+            project_name: {type: string}
+            project_status: {type: string}
+            article: {type: string}
+            color: {type: string}
+            sheet_file_id: {type: string}
+            mockup_file_ids: {type: array, items: {type: string}}
+            markings: {type: array, items: {$ref: '#/components/schemas/OrderTask'}}
+            history: {type: array, items: {$ref: '#/components/schemas/OrderEvent'}}
+    OrderEvent:
+      type: object
+      properties:
+        id: {type: string}
+        item_id: {type: string}
+        task_id: {type: string}
+        operation_id: {type: string}
+        user_id: {type: string}
+        type: {type: string, enum: [reserve, release, done, fail, reopen]}
+        minutes: {type: integer}
+        timed: {type: boolean}
+        planned: {type: integer}
+        comment: {type: string}
+        void: {type: boolean}
+        at: {type: string, format: date-time}
     Problem:
       type: object
       required: [title, status, code]

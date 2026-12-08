@@ -13,17 +13,24 @@ import (
 	"github.com/Atelier-Epita/intranet/services/projects/internal/project"
 )
 
-// maxRunning bounds the orders in production considered by the to-do list.
+// maxRunning bounds the orders considered by the garment list and the statistics.
 const maxRunning = 200
 
 func (h *Handler) registerOrders(g *gin.RouterGroup) {
 	g.GET("/orders", h.orders)
-	g.GET("/orders/todo", h.todo)
+	g.GET("/orders/garments", h.availableGarments)
+	g.GET("/orders/reservation", h.reservation)
+	g.GET("/orders/stats", h.techniqueStats)
 	g.GET("/:id/order", h.orderSummary)
 	g.POST("/:id/order/articles", h.createArticle)
 	g.PUT("/:id/order/articles/:sub", h.updateArticle)
 	g.DELETE("/:id/order/articles/:sub", h.deleteOrderSub(h.Orders.DeleteArticle))
+	g.GET("/:id/order/stats", h.orderStats)
+	g.GET("/:id/order/log", h.orderLog)
 	g.GET("/:id/order/items", h.listItems)
+	g.GET("/:id/order/items/:sub", h.garment)
+	g.POST("/:id/order/items/:sub/reserve", h.reserve)
+	g.DELETE("/:id/order/items/:sub/reserve", h.release)
 	g.POST("/:id/order/items", h.createItems)
 	g.PUT("/:id/order/items/:sub", h.updateItem)
 	g.DELETE("/:id/order/items/:sub", h.deleteOrderSub(h.Orders.DeleteItem))
@@ -79,29 +86,6 @@ func (h *Handler) orders(c *gin.Context) {
 		return
 	}
 	page(c, rows, p.Limit, func(r order.OrderRow) string { return r.ProjectID })
-}
-
-func (h *Handler) todo(c *gin.Context) {
-	p, after, ok := params(c)
-	if !ok {
-		return
-	}
-	ctx := c.Request.Context()
-	running, err := h.visibleOrders(ctx, PermOrderProduce, project.StatusOngoing, "", maxRunning)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	byID := map[string]project.Project{}
-	for _, v := range running {
-		byID[v.ID] = v
-	}
-	groups, err := h.Orders.Todo(ctx, byID, uid(ctx), after, p.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	page(c, groups, p.Limit, func(g order.TodoGroup) string { return g.OperationID })
 }
 
 // orderCapabilities tells what the caller may do on an order.
@@ -227,9 +211,9 @@ func (h *Handler) listTasks(c *gin.Context) {
 func (h *Handler) actOnTasks(c *gin.Context) {
 	mutation(h, h.canOrder(PermOrderProduce), http.StatusOK,
 		func(ctx context.Context, p project.Project, _ string, b order.Action) (pagination.Page[order.Task], error) {
-			who := order.Actor{UserID: uid(ctx), Manager: h.canOrder(PermOrderManage)(ctx, p) == nil}
-			if who.UserID == "" {
-				return pagination.Page[order.Task]{}, problem.Forbidden("a user account is required")
+			who, err := h.actor(ctx, p)
+			if err != nil {
+				return pagination.Page[order.Task]{}, err
 			}
 			tasks, err := h.Orders.Act(ctx, p, b, who)
 			return pagination.Page[order.Task]{Items: tasks}, err

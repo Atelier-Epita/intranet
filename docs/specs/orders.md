@@ -23,10 +23,21 @@ Files (DST, mockups, production sheet) are project files; the `files` service al
 
 ## Member area
 
-- **To do**: open tasks grouped by order and operation, so a batch of the same design is run on one machine setup.
-  A member takes some, sees the file and instructions, marks them done or failed, or releases them.
+- **To do**: one line per garment left to make, on orders in production, filtered by order, technique or name.
+  Its sheet gathers size, personal texts, machine files, mockups, notes and history.
+- **Reservation**: a member reserves **one garment at a time**, across all orders; it shows on their home page.
+  They validate each marking (time spent, comment) or report a failure; the reservation ends when nothing is
+  left, or when they release it (a manager may too). Orders leaving production release it.
 - **Orders**: progress and remaining time per order, then per operation; who is working on what.
 - **Order detail**: items with search and filters, handover, article and operation setup, files.
+- **Statistics** (managers): done and remaining work, time spent, forecast from the measured averages, failures,
+  daily activity and log; across orders, the average time per technique and zone, to budget the next ones.
+
+## Progress log
+
+Each reservation, release, completion, failure and reopening is logged with its author and time. The time of a
+marking is what the member declares, else the time since the reservation or the previous marking; under a minute or
+over ten hours it is ignored. Reopening cancels the matching completion. The log holds no recipient name.
 
 ## Client intake
 
@@ -40,7 +51,7 @@ Items stay editable until production starts on them.
 
 ## Decisions (2026-12-07)
 
-- Every member can see the open tasks and take some, on any order in progress.
+- Every member can see the garments left and reserve one, on any order in progress.
 - Payment is followed per order (quotes and invoices), not per recipient.
 
 ## Security and data

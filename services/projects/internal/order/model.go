@@ -100,6 +100,11 @@ type Item struct {
 	Texts   map[string]string `bson:"texts" json:"texts"`
 	Status  string            `bson:"status" json:"status"`
 	GivenAt *time.Time        `bson:"given_at,omitempty" json:"given_at,omitempty"`
+	// ReservedBy is the member working on the garment: one garment per member at a time.
+	ReservedBy string     `bson:"reserved_by,omitempty" json:"reserved_by,omitempty"`
+	ReservedAt *time.Time `bson:"reserved_at,omitempty" json:"reserved_at,omitempty"`
+	// StepAt is when the work on the next marking started, to measure the time spent.
+	StepAt *time.Time `bson:"step_at,omitempty" json:"step_at,omitempty"`
 	// Source is SourceLink for garments sent by the client, empty otherwise.
 	Source      string    `bson:"source,omitempty" json:"source,omitempty"`
 	SearchTerms []string  `bson:"search_terms" json:"-"`
