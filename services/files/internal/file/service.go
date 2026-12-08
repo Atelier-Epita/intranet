@@ -17,6 +17,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/files/internal/delegate"
 	"github.com/Atelier-Epita/intranet/services/files/internal/media"
 	"github.com/Atelier-Epita/intranet/services/files/internal/storage"
 	"github.com/Atelier-Epita/intranet/services/files/internal/store"
@@ -37,7 +38,7 @@ type Checker interface {
 // Delegate asks the service owning a resource whether the caller may read or write its files.
 type Delegate interface {
 	Handles(service string) bool
-	Authorize(ctx context.Context, service, owner string, parents []string, write bool) error
+	Authorize(ctx context.Context, service, owner string, parents []string, action string) error
 }
 
 // Service implements the files use cases.
@@ -82,7 +83,19 @@ func (s *Service) now() time.Time {
 // authz errors) and the owner service has a delegate, the delegate decides; its denial keeps
 // the original problem.
 func (s *Service) authorize(ctx context.Context, a Access, write bool) error {
-	perm, err := Permission(a.Owner, write)
+	if write {
+		return s.authorizeAs(ctx, a, delegate.ActionWrite)
+	}
+	return s.authorizeAs(ctx, a, delegate.ActionRead)
+}
+
+// authorizeAs is authorize for a delegate action. Delegates other than projects know no create
+// action and are asked to write.
+func (s *Service) authorizeAs(ctx context.Context, a Access, action string) error {
+	if action == delegate.ActionCreate && a.Owner.Service != "projects" {
+		action = delegate.ActionWrite
+	}
+	perm, err := Permission(a.Owner, action != delegate.ActionRead)
 	if err == nil {
 		err = s.Authz.Check(ctx, perm, a.Owner, a.Parents...)
 	}
@@ -90,7 +103,7 @@ func (s *Service) authorize(ctx context.Context, a Access, write bool) error {
 		problem.From(err).Status != http.StatusForbidden || !principal.FromContext(ctx).Authenticated() {
 		return err
 	}
-	derr := s.Delegate.Authorize(ctx, a.Owner.Service, a.Owner.String(), a.Strings(), write)
+	derr := s.Delegate.Authorize(ctx, a.Owner.Service, a.Owner.String(), a.Strings(), action)
 	if derr != nil && problem.From(derr).Status == http.StatusForbidden {
 		return err
 	}
@@ -106,7 +119,7 @@ func (s *Service) Upload(ctx context.Context, in Upload) (File, error) {
 	if in.Purpose != "" && !purposeRe.MatchString(in.Purpose) {
 		return File{}, invalid("purpose", "invalid")
 	}
-	if err := s.authorize(ctx, a, true); err != nil {
+	if err := s.authorizeAs(ctx, a, delegate.ActionCreate); err != nil {
 		return File{}, err
 	}
 	switch {

@@ -39,7 +39,8 @@ Some owners carry business rules authz cannot express (a borrower on their own s
 inventory issue). When the derived check is **denied** (403; authz errors and anonymous callers are never
 delegated) and the owner service has a delegate in `FILES_DELEGATES`, files calls
 `POST <delegate>/internal/v1/attachments/authorize` with `{"owner": "<ARN>", "parents": [...], "action":
-"read" | "write"}` and the caller `X-Atl-Principal` token (timeout `FILES_DELEGATE_TIMEOUT`, no caching):
+"read" | "write" | "create"}` and the caller `X-Atl-Principal` token (timeout `FILES_DELEGATE_TIMEOUT`, no caching).
+`create` is an upload and is sent to the projects delegate only (other delegates get `write`):
 
 | Delegate answer | Files answer |
 |---|---|

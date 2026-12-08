@@ -22,6 +22,8 @@ const Path = "/internal/v1/attachments/authorize"
 const (
 	ActionRead  = "read"
 	ActionWrite = "write"
+	// ActionCreate adds a file without changing the others; only the projects delegate takes it.
+	ActionCreate = "create"
 )
 
 // Request is the body sent to a delegate.
@@ -48,14 +50,10 @@ func (c *Client) Handles(service string) bool { return c != nil && c.URLs[servic
 
 // Authorize returns nil when the delegate of service allows the action, a 403 problem when it
 // denies it (401/403/404) and a 503 problem when it cannot answer.
-func (c *Client) Authorize(ctx context.Context, service, owner string, parents []string, write bool) error {
+func (c *Client) Authorize(ctx context.Context, service, owner string, parents []string, action string) error {
 	base := c.URLs[service]
 	if base == "" {
 		return problem.Forbidden("permission denied")
-	}
-	action := ActionRead
-	if write {
-		action = ActionWrite
 	}
 	if parents == nil {
 		parents = []string{}

@@ -11,8 +11,9 @@ info:
     **Delegated authorization**: when that check is denied (403, not on authz errors) and the owner service has a
     delegate (`FILES_DELEGATES`, e.g. `borrowing=http://borrowing:8087,inventory=http://inventory:8085`), files
     calls the internal endpoint `POST <delegate>/internal/v1/attachments/authorize` with
-    `{"owner": "<ARN>", "parents": [...], "action": "read" | "write"}` and the caller `X-Atl-Principal` token
-    (timeout `FILES_DELEGATE_TIMEOUT`, no caching). 204 allows; 401/403/404 deny (the original 403 is returned);
+    `{"owner": "<ARN>", "parents": [...], "action": "read" | "write" | "create"}` and the caller `X-Atl-Principal` token
+    (timeout `FILES_DELEGATE_TIMEOUT`, no caching). `create` is an upload, sent to the projects delegate only
+    (other delegates get `write`). 204 allows; 401/403/404 deny (the original 403 is returned);
     any other answer or a timeout answers 503. Delegates: borrowing sheets (`atl:borrowing:<site>:sheet/<id>`:
     borrower and creator), inventory issues (`atl:inventory:<site>:issue/<id>`: reporter, handlers). The
     internal endpoints are not routed by the gateway.
