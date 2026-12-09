@@ -180,3 +180,48 @@ func TestItemsAuthz(t *testing.T) {
 	e.user.ID = ""
 	e.expect(http.StatusUnauthorized, http.MethodGet, "/v1/inventory/items", nil)
 }
+
+func TestReservationsAPI(t *testing.T) {
+	e := newAPI(t)
+	id := e.id("/v1/inventory/items", map[string]any{"kind": "consumable", "name": "Sweat blanc", "site_id": "paris", "unit": "piece",
+		"quantity": 10})
+	base := "/v1/inventory/items/" + id + "/reservations"
+
+	r := e.expect(http.StatusOK, http.MethodPost, base, map[string]any{"key": "order/1", "quantity": 6}).m()
+	if r["held"] != float64(6) || r["item"].(map[string]any)["reserved"] != float64(6) {
+		t.Fatal(r)
+	}
+	if e.authz.Last().Perm != PermStockReserve || !strings.Contains(e.authz.Last().Target, ":stock/") {
+		t.Fatalf("reserve check %+v", e.authz.Last())
+	}
+	e.expect(http.StatusConflict, http.MethodPost, base, map[string]any{"key": "order/2", "quantity": 6})
+	r = e.expect(http.StatusOK, http.MethodPost, base, map[string]any{"key": "order/2", "quantity": 6, "partial": true}).m()
+	if r["held"] != float64(4) || r["short"] != float64(2) {
+		t.Fatal(r)
+	}
+	e.expect(http.StatusUnprocessableEntity, http.MethodPost, base, map[string]any{"key": "", "quantity": 1})
+	e.expect(http.StatusBadRequest, http.MethodPost, base, "x")
+	e.expect(http.StatusNotFound, http.MethodPost, "/v1/inventory/items/missing/reservations", map[string]any{"key": "k", "quantity": 1})
+	e.expect(http.StatusConflict, http.MethodPost, "/v1/inventory/items/"+id+"/movements", map[string]any{"type": "out", "quantity": 1})
+
+	var list struct {
+		Items     []item.Reservation `json:"items"`
+		Available float64            `json:"available"`
+	}
+	e.expect(http.StatusOK, http.MethodGet, base, nil).json(&list)
+	if len(list.Items) != 2 || list.Available != 0 {
+		t.Fatalf("reservations %+v", list)
+	}
+	e.expect(http.StatusNotFound, http.MethodPost, base+"/consume", map[string]any{"key": "missing"})
+	r = e.expect(http.StatusOK, http.MethodPost, base+"/consume", map[string]any{"key": "order/1", "reason": "livraison"}).m()
+	if r["movement"].(map[string]any)["reference"] != "order/1" || r["item"].(map[string]any)["quantity"] != float64(4) {
+		t.Fatal(r)
+	}
+	r = e.expect(http.StatusOK, http.MethodPost, base+"/release", map[string]any{"key": "order/2"}).m()
+	if _, held := r["reserved"]; held {
+		t.Fatalf("still reserved %v", r)
+	}
+	e.expect(http.StatusOK, http.MethodPost, base+"/release", map[string]any{"key": "order/2"})
+	e.expect(http.StatusUnprocessableEntity, http.MethodPost, base+"/release", map[string]any{})
+	e.expect(http.StatusOK, http.MethodGet, base, nil)
+}

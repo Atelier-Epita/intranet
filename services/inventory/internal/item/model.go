@@ -73,19 +73,22 @@ type Item struct {
 	ID           string `bson:"_id" json:"id"`
 	Version      int64  `bson:"version" json:"version"`
 	Fields       `bson:",inline"`
-	Status       string     `bson:"status" json:"status"`
-	ShortCode    string     `bson:"short_code" json:"short_code"`
-	LocationPath string     `bson:"location_path" json:"-"`
-	Quantity     *float64   `bson:"quantity,omitempty" json:"quantity,omitempty"`
-	LowStock     bool       `bson:"low_stock,omitempty" json:"low_stock,omitempty"`
-	Custody      *Custody   `bson:"custody,omitempty" json:"custody,omitempty"`
-	UseCount     int64      `bson:"use_count" json:"use_count"`
-	LastUsedAt   *time.Time `bson:"last_used_at,omitempty" json:"last_used_at,omitempty"`
-	SearchTerms  []string   `bson:"search_terms" json:"-"`
-	CreatedAt    time.Time  `bson:"created_at" json:"created_at"`
-	UpdatedAt    time.Time  `bson:"updated_at" json:"updated_at"`
-	DeletedAt    *time.Time `bson:"deleted_at,omitempty" json:"deleted_at,omitempty"`
-	PurgeAt      *time.Time `bson:"purge_at,omitempty" json:"purge_at,omitempty"`
+	Status       string   `bson:"status" json:"status"`
+	ShortCode    string   `bson:"short_code" json:"short_code"`
+	LocationPath string   `bson:"location_path" json:"-"`
+	Quantity     *float64 `bson:"quantity,omitempty" json:"quantity,omitempty"`
+	// Reserved is the quantity held by open reservations (available = quantity − reserved).
+	Reserved     *float64      `bson:"reserved,omitempty" json:"reserved,omitempty"`
+	Reservations []Reservation `bson:"reservations,omitempty" json:"reservations,omitempty"`
+	LowStock     bool          `bson:"low_stock,omitempty" json:"low_stock,omitempty"`
+	Custody      *Custody      `bson:"custody,omitempty" json:"custody,omitempty"`
+	UseCount     int64         `bson:"use_count" json:"use_count"`
+	LastUsedAt   *time.Time    `bson:"last_used_at,omitempty" json:"last_used_at,omitempty"`
+	SearchTerms  []string      `bson:"search_terms" json:"-"`
+	CreatedAt    time.Time     `bson:"created_at" json:"created_at"`
+	UpdatedAt    time.Time     `bson:"updated_at" json:"updated_at"`
+	DeletedAt    *time.Time    `bson:"deleted_at,omitempty" json:"deleted_at,omitempty"`
+	PurgeAt      *time.Time    `bson:"purge_at,omitempty" json:"purge_at,omitempty"`
 }
 
 // Input describes an item to create.

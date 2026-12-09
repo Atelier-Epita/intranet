@@ -42,7 +42,10 @@ func (m Movement) Validate() error {
 	return f.err()
 }
 
-var errInsufficient = problem.Conflict("insufficient_stock", "stock would become negative")
+var (
+	errInsufficient = problem.Conflict("insufficient_stock", "stock would become negative")
+	errReserved     = problem.Conflict("stock_reserved", "the remaining stock is reserved for other uses")
+)
 
 func round(v float64) float64 { return math.Round(v*1e6) / 1e6 }
 
@@ -70,11 +73,17 @@ func (s *Service) moveStock(ctx context.Context, id string, m Movement) (Item, S
 	if err != nil {
 		return it, StockMovedData{}, err
 	}
-	if !it.IsConsumable() {
-		return it, StockMovedData{}, problem.Conflict("not_consumable", "only consumables have a stock")
-	}
 	if m.Version != nil && *m.Version != it.Version {
 		return it, StockMovedData{}, errVersion
+	}
+	return s.move(ctx, it, m, "")
+}
+
+// move applies m to the loaded consumable. A non-empty key also ends that reservation in the same
+// write (its consumption); an out movement may not take what other reservations hold.
+func (s *Service) move(ctx context.Context, it Item, m Movement, key string) (Item, StockMovedData, error) {
+	if !it.IsConsumable() {
+		return it, StockMovedData{}, problem.Conflict("not_consumable", "only consumables have a stock")
 	}
 	delta := m.Quantity
 	if m.Type == MoveOut {
@@ -83,6 +92,11 @@ func (s *Service) moveStock(ctx context.Context, id string, m Movement) (Item, S
 	balance := round(*it.Quantity + delta)
 	if balance < 0 && m.Type != MoveAdjust {
 		return it, StockMovedData{}, errInsufficient
+	}
+	expected := it.Version
+	rest := it.without(key)
+	if m.Type == MoveOut && balance < total(rest) {
+		return it, StockMovedData{}, errReserved
 	}
 	data := StockMovedData{ItemID: it.ID, SiteID: it.SiteID, Type: m.Type, Quantity: m.Quantity, Delta: delta,
 		Balance: balance, Unit: it.Unit, UnitCost: it.UnitCost, ProjectID: m.ProjectID, Reference: m.Reference, Reason: m.Reason}
@@ -98,12 +112,12 @@ func (s *Service) moveStock(ctx context.Context, id string, m Movement) (Item, S
 				SiteID: it.SiteID, Quantity: balance, Threshold: *it.LowStockThreshold, Unit: it.Unit}})
 		}
 	}
-	expected := it.Version
+	it.setReservations(rest)
 	it.Quantity, it.LowStock = &balance, low
 	if m.Type == MoveOut {
 		now := s.now()
 		it.LastUsedAt = &now
 	}
-	err = s.save(ctx, &it, expected, "inventory.stock."+m.Type, changes...)
+	err := s.save(ctx, &it, expected, "inventory.stock."+m.Type, changes...)
 	return it, data, err
 }

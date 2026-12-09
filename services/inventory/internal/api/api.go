@@ -61,6 +61,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	h.registerInternal(r)
 	g := r.Group("/v1/inventory", principal.RequireAuth())
 	h.registerItems(g)
+	h.registerReservations(g)
 	h.registerLocations(g)
 	h.registerMaintenance(g)
 	h.registerIssues(g)

@@ -33,7 +33,7 @@ info:
     (purpose `issue`): report the issue first, upload the photos, then `PATCH /v1/inventory/issues/{id}` with
     `photos`. The files service delegates their authorization to `POST /internal/v1/attachments/authorize`.
 
-    Events: `inventory.item.v1`, `inventory.stock.v1` (`moved`, `low`), `inventory.location.v1` (`created`,
+    Events: `inventory.item.v1`, `inventory.stock.v1` (`moved`, `low`, `reserved`, `released`), `inventory.location.v1` (`created`,
     `updated`, `moved`, `deleted`; subject = location ID), `inventory.maintenance.v1`, `inventory.issue.v1`,
     `inventory.label.v1` (`print_requested`). A location move publishes one `moved` event per node of the
     moved subtree; a rename also publishes `updated` (`changed: [ancestors]`) for every descendant.
@@ -291,6 +291,95 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MovementInput'}}}}
       responses:
         '201':
+          description: Updated item and recorded movement
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {item: {$ref: '#/components/schemas/Item'}, movement: {$ref: '#/components/schemas/Movement'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/items/{id}/reservations:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [stock]
+      operationId: listReservations
+      summary: Open reservations of a consumable with its quantity, reserved and available stock
+      x-permission: inventory.item.read
+      responses:
+        '200':
+          description: Reservations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Reservation'}}
+                  quantity: {type: number}
+                  reserved: {type: number}
+                  available: {type: number}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [stock]
+      operationId: reserveStock
+      summary: Set the reservation of a key (a quantity of 0 releases it)
+      description: |
+        A reservation holds a quantity of a consumable for a use identified by an opaque `key` (a sales order
+        line, for example). Setting the same key again replaces its quantity. Stock held by reservations cannot
+        be taken by a manual `out` movement (409 `stock_reserved`); an `adjust` may go below it. Without
+        `partial`, a quantity above the available stock fails with 409 `insufficient_stock`; with it, what is
+        available is held and `short` reports the rest. At most 200 open reservations per item.
+      x-permission: inventory.stock.reserve on atl:inventory:<site>:stock/<item id>
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, quantity]
+              properties:
+                key: {type: string, minLength: 1, maxLength: 128}
+                quantity: {type: number, minimum: 0}
+                reason: {type: string, maxLength: 500}
+                partial: {type: boolean}
+      responses:
+        '200':
+          description: The item and what is held
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item: {$ref: '#/components/schemas/Item'}
+                  key: {type: string}
+                  requested: {type: number}
+                  held: {type: number}
+                  short: {type: number}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/items/{id}/reservations/release:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [stock]
+      operationId: releaseReservation
+      summary: End a reservation without a movement (a missing one is not an error)
+      x-permission: inventory.stock.reserve on atl:inventory:<site>:stock/<item id>
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ReservationKey'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Item'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/items/{id}/reservations/consume:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [stock]
+      operationId: consumeReservation
+      summary: Turn a reservation into a stock out of the held quantity
+      description: |
+        Records an `out` movement (reference = the key) and ends the reservation in one write. 404
+        `reservation_not_found` when the key holds nothing; 409 `insufficient_stock` when an adjustment took
+        the stock below the held quantity.
+      x-permission: inventory.stock.reserve on atl:inventory:<site>:stock/<item id>
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ReservationKey'}}}}
+      responses:
+        '200':
           description: Updated item and recorded movement
           content:
             application/json:
@@ -969,6 +1058,8 @@ components:
           properties:
             id: {type: string}
             version: {type: integer}
+            reserved: {type: number, description: Quantity held by open reservations (available = quantity − reserved)}
+            reservations: {type: array, items: {$ref: '#/components/schemas/Reservation'}}
             status: {$ref: '#/components/schemas/Status'}
             short_code: {type: string, examples: [A-7K3QZ0MD]}
             quantity: {type: number}
@@ -990,6 +1081,21 @@ components:
         project_id: {type: string, description: Charged project (out)}
         reference: {type: string, maxLength: 200, description: e.g. purchase receipt ID}
         version: {type: integer}
+    Reservation:
+      type: object
+      required: [key, quantity]
+      properties:
+        key: {type: string}
+        quantity: {type: number}
+        reason: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    ReservationKey:
+      type: object
+      required: [key]
+      properties:
+        key: {type: string, minLength: 1, maxLength: 128}
+        reason: {type: string, maxLength: 500}
     Movement:
       type: object
       properties:

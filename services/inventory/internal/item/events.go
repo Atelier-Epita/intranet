@@ -13,6 +13,8 @@ const (
 	EventPurged        = "inventory.item.purged"
 	EventStockMoved    = "inventory.stock.moved"
 	EventStockLow      = "inventory.stock.low"
+	EventStockReserved = "inventory.stock.reserved"
+	EventStockReleased = "inventory.stock.released"
 	EventLabelPrint    = "inventory.label.print_requested"
 )
 
@@ -95,4 +97,26 @@ type LabelPrintData struct {
 	QRURL     string `json:"qr_url"`
 	Copies    int    `json:"copies"`
 	PrinterID string `json:"printer_id,omitempty"`
+}
+
+// StockReservedData is the payload of inventory.stock.reserved: a reservation was set or changed.
+type StockReservedData struct {
+	ItemID    string  `bson:"item_id" json:"item_id"`
+	SiteID    string  `bson:"site_id" json:"site_id"`
+	Key       string  `bson:"key" json:"key"`
+	Requested float64 `bson:"requested" json:"requested"`
+	Held      float64 `bson:"held" json:"held"`
+	Reserved  float64 `bson:"reserved" json:"reserved"`
+	Unit      string  `bson:"unit" json:"unit"`
+}
+
+// StockReleasedData is the payload of inventory.stock.released: a reservation ended without a
+// movement (a consumed reservation is a stock.moved out carrying the key as reference).
+type StockReleasedData struct {
+	ItemID   string  `bson:"item_id" json:"item_id"`
+	SiteID   string  `bson:"site_id" json:"site_id"`
+	Key      string  `bson:"key" json:"key"`
+	Released float64 `bson:"released" json:"released"`
+	Reserved float64 `bson:"reserved" json:"reserved"`
+	Unit     string  `bson:"unit" json:"unit"`
 }

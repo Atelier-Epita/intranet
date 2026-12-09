@@ -47,6 +47,7 @@ var permissions = join(
 	[]Permission{
 		{Name: "inventory.item.read_all", Scope: Global, Elevated: true},
 		{Name: "inventory.stock.adjust", Scope: Project},
+		{Name: "inventory.stock.reserve", Scope: Project},
 		{Name: "inventory.maintenance.manage", Scope: Global},
 		{Name: "inventory.issue.report", Scope: Project},
 		{Name: "inventory.issue.handle", Scope: Global},
