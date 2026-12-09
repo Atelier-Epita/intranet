@@ -7,11 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
 
@@ -27,9 +28,14 @@ const PurgeDelay = 24 * time.Hour
 
 // Env groups the services wired on a fresh database.
 type Env struct {
-	Store   *store.Store
-	Catalog *catalog.Service
-	Clock   *Clock
+	Store      *store.Store
+	Catalog    *catalog.Service
+	Promotions *promotion.Service
+	Orders     *order.Service
+	Production *production.Service
+	Finance    *Finance
+	Projects   *Projects
+	Clock      *Clock
 }
 
 // Clock is a settable time source.
@@ -61,52 +67,19 @@ func New(t testing.TB) *Env {
 		t.Fatal(err)
 	}
 	clock := &Clock{T: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)}
-	return &Env{Store: st, Clock: clock, Catalog: &catalog.Service{Store: st, PurgeDelay: PurgeDelay, Now: clock.Now}}
+	e := &Env{Store: st, Clock: clock, Catalog: &catalog.Service{Store: st, PurgeDelay: PurgeDelay, Now: clock.Now},
+		Promotions: &promotion.Service{Store: st, Now: clock.Now}, Finance: NewFinance(), Projects: &Projects{}}
+	paris, err := time.LoadLocation("Europe/Paris")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Orders = &order.Service{Store: st, Catalog: e.Catalog, Promotions: e.Promotions, Finance: e.Finance, Location: paris, Now: clock.Now}
+	e.Production = &production.Service{Store: st, Orders: e.Orders, Catalog: e.Catalog, Projects: e.Projects,
+		PublicURL: "https://intranet.test", Now: clock.Now}
+	return e
 }
 
 // As returns ctx carrying a user principal.
 func As(userID string) context.Context {
 	return principal.WithContext(context.Background(), principal.Principal{ID: userID, Kind: principal.KindUser, RequestID: "req-1"})
-}
-
-// Authz is a fake authorizer granting permissions per user ("*" for everyone).
-type Authz struct {
-	mu     sync.Mutex
-	grants map[string]map[string]bool
-	// Fail makes every call fail with a dependency error.
-	Fail bool
-	// Targets records the checked targets.
-	Targets []string
-}
-
-// NewAuthz returns a fake with no grants.
-func NewAuthz() *Authz { return &Authz{grants: map[string]map[string]bool{}} }
-
-// Grant gives perms to user.
-func (a *Authz) Grant(user string, perms ...string) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.grants[user] == nil {
-		a.grants[user] = map[string]bool{}
-	}
-	for _, p := range perms {
-		a.grants[user][p] = true
-	}
-}
-
-// Check implements api.Authorizer.
-func (a *Authz) Check(ctx context.Context, perm string, target arn.ARN, _ ...arn.ARN) error {
-	p := principal.FromContext(ctx)
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.Targets = append(a.Targets, target.String())
-	switch {
-	case a.Fail:
-		return problem.Unavailable("authorization service unavailable")
-	case !p.Authenticated():
-		return problem.Unauthorized("authentication required")
-	case a.grants[p.ID][perm] || a.grants["*"][perm]:
-		return nil
-	}
-	return problem.Forbidden("permission denied")
 }

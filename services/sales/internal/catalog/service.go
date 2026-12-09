@@ -5,7 +5,6 @@ package catalog
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -60,7 +59,7 @@ func ARN(typ, id string) arn.ARN { return arn.New(store.Service, arn.Wildcard, t
 // catalogue permissions are checked.
 func Collection(typ string) arn.ARN { return arn.New(store.Service, arn.Wildcard, typ, arn.Wildcard) }
 
-func unavailable(err error) error { return problem.Unavailable("sales store unavailable").Wrap(err) }
+func unavailable(err error) error { return store.Unavailable(err) }
 
 func notFound(typ string) error { return problem.NotFound(typ+"_not_found", typ+" not found") }
 
@@ -101,20 +100,7 @@ func effects(ctx context.Context, w write) store.Effects {
 	}
 }
 
-func writeError(typ string, err error) error {
-	var p *problem.Problem
-	switch {
-	case err == nil:
-		return nil
-	case errors.Is(err, store.ErrConflict):
-		return problem.Conflict("concurrent_modification", typ+" was modified concurrently, retry")
-	case errors.Is(err, store.ErrDuplicate):
-		return problem.Conflict(typ+"_exists", "a "+typ+" with the same unique key already exists")
-	case errors.As(err, &p):
-		return p
-	}
-	return unavailable(err)
-}
+func writeError(typ string, err error) error { return store.WriteError(typ, err) }
 
 // load reads a document by ID; deleted documents are only returned with withDeleted.
 func load[T any](ctx context.Context, c *mongo.Collection, typ, id string, withDeleted bool) (T, error) {

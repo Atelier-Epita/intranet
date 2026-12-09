@@ -8,10 +8,14 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
 )
 
 // Permissions (see pkg/catalog). Catalogue permissions are global: they are checked on the
@@ -26,17 +30,33 @@ const (
 	PermAssetCreate   = "sales.asset.create"
 	PermAssetUpdate   = "sales.asset.update"
 	PermAssetDelete   = "sales.asset.delete"
+
+	PermPromotionRead   = "sales.promotion.read"
+	PermPromotionCreate = "sales.promotion.create"
+	PermPromotionUpdate = "sales.promotion.update"
+	PermPromotionDelete = "sales.promotion.delete"
+
+	// Production items: project permissions, checked on the item with its site and project as parents.
+	PermItemRead          = "sales.item.read"
+	PermItemUpdate        = "sales.item.update"
+	PermItemUpdateTask    = "sales.item.update_task"
+	PermItemReportFailure = "sales.item.report_failure"
+	PermItemPrint         = "sales.item.print"
 )
 
 // Authorizer asks authz for decisions.
 type Authorizer interface {
 	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
+	Lookup(ctx context.Context, permission string) (authzclient.Scope, error)
 }
 
 // Handler serves the API.
 type Handler struct {
-	Catalog *catalog.Service
-	Authz   Authorizer
+	Catalog    *catalog.Service
+	Promotions *promotion.Service
+	Orders     *order.Service
+	Production *production.Service
+	Authz      Authorizer
 }
 
 // Register mounts the routes under /v1/sales.
@@ -44,6 +64,9 @@ func (h *Handler) Register(r gin.IRouter) {
 	g := r.Group("/v1/sales", principal.RequireAuth())
 	h.registerCategories(g.Group("/categories"))
 	h.registerProducts(g.Group("/products"))
+	h.registerPromotions(g.Group("/promotions"))
+	h.registerOrders(g.Group("/orders"))
+	h.registerProduction(g)
 }
 
 // allow checks a global permission on the collection of typ; false when a response was sent.
