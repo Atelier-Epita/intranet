@@ -175,7 +175,7 @@
   },
   "apiKeys": {
     "title": "My API keys",
-    "lead": "API keys access the API on your behalf, limited to the chosen permissions and to yours.",
+    "lead": "API keys access the API on your behalf, limited to the chosen permissions and to yours. They can also connect an AI assistant (Claude, ChatGPT): see the documentation, “AI assistants”.",
     "empty": "No API key.",
     "create": "New key",
     "createSubmit": "Create the key",

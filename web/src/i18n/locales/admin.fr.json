@@ -180,7 +180,7 @@
   },
   "apiKeys": {
     "title": "Mes clés d'API",
-    "lead": "Les clés d'API donnent accès à l'API en votre nom, limitées aux permissions choisies et aux vôtres.",
+    "lead": "Les clés d'API donnent accès à l'API en votre nom, limitées aux permissions choisies et aux vôtres. Elles peuvent aussi connecter un assistant IA (Claude, ChatGPT) : voir la documentation, « Assistants IA ».",
     "empty": "Aucune clé d'API.",
     "create": "Nouvelle clé",
     "createSubmit": "Créer la clé",
