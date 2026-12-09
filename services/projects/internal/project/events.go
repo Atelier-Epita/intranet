@@ -22,6 +22,7 @@ type CreatedData struct {
 	OwnerID    string   `bson:"owner_id" json:"owner_id"`
 	Status     string   `bson:"status" json:"status"`
 	CustomerID string   `bson:"customer_id,omitempty" json:"customer_id,omitempty"`
+	OrderID    string   `bson:"order_id,omitempty" json:"order_id,omitempty"`
 	Tags       []string `bson:"tags" json:"tags"`
 }
 

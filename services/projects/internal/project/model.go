@@ -86,15 +86,17 @@ type Capabilities struct {
 
 // Project is the current-state document.
 type Project struct {
-	ID              string        `bson:"_id" json:"id"`
-	Version         int64         `bson:"version" json:"version"`
-	SiteID          string        `bson:"site_id" json:"site_id"`
-	Name            string        `bson:"name" json:"name"`
-	Description     string        `bson:"description" json:"description"`
-	OwnerID         string        `bson:"owner_id" json:"owner_id"`
-	OwnerErased     bool          `bson:"owner_erased,omitempty" json:"owner_erased,omitempty"`
-	Status          string        `bson:"status" json:"status"`
-	CustomerID      string        `bson:"customer_id,omitempty" json:"customer_id,omitempty"`
+	ID          string `bson:"_id" json:"id"`
+	Version     int64  `bson:"version" json:"version"`
+	SiteID      string `bson:"site_id" json:"site_id"`
+	Name        string `bson:"name" json:"name"`
+	Description string `bson:"description" json:"description"`
+	OwnerID     string `bson:"owner_id" json:"owner_id"`
+	OwnerErased bool   `bson:"owner_erased,omitempty" json:"owner_erased,omitempty"`
+	Status      string `bson:"status" json:"status"`
+	CustomerID  string `bson:"customer_id,omitempty" json:"customer_id,omitempty"`
+	// OrderID is the sales order the project was created from (fixed at creation).
+	OrderID         string        `bson:"order_id,omitempty" json:"order_id,omitempty"`
 	Tags            []string      `bson:"tags" json:"tags"`
 	MemberIDs       []string      `bson:"member_ids" json:"member_ids"`
 	Roles           Roles         `bson:"roles" json:"roles"`
@@ -164,6 +166,7 @@ type Input struct {
 	Description string   `json:"description" binding:"max=5000"`
 	SiteID      string   `json:"site_id" binding:"required,max=64"`
 	CustomerID  string   `json:"customer_id" binding:"max=32"`
+	OrderID     string   `json:"order_id" binding:"max=26"`
 	Tags        []string `json:"tags" binding:"max=20"`
 }
 
@@ -191,6 +194,9 @@ func validate(p *Project) error {
 	}
 	if p.CustomerID != "" && !ids.Valid(p.CustomerID) {
 		fields["customer_id"] = "invalid"
+	}
+	if p.OrderID != "" && !ids.Valid(p.OrderID) {
+		fields["order_id"] = "invalid"
 	}
 	tags, ok := normalizeTags(p.Tags)
 	if !ok {

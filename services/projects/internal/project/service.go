@@ -78,7 +78,7 @@ func (s *Service) Prepare(ctx context.Context, in Input) (Project, error) {
 	now := s.now()
 	p := Project{
 		ID: eventstore.NewID(), SiteID: in.SiteID, Name: in.Name, Description: in.Description, OwnerID: uid,
-		Status: StatusDraft, CustomerID: in.CustomerID, Tags: in.Tags, MemberIDs: []string{uid},
+		Status: StatusDraft, CustomerID: in.CustomerID, OrderID: in.OrderID, Tags: in.Tags, MemberIDs: []string{uid},
 		Roles: Roles{State: RolesPending, NextAttemptAt: &now}, CreatedAt: now,
 	}
 	return p, validate(&p)
@@ -88,7 +88,7 @@ func (s *Service) Prepare(ctx context.Context, in Input) (Project, error) {
 func (s *Service) Create(ctx context.Context, p Project) (Project, error) {
 	err := s.save(ctx, &p, 0, "create", eventstore.Change{Type: EventCreated, Data: CreatedData{
 		ProjectID: p.ID, SiteID: p.SiteID, Name: p.Name, OwnerID: p.OwnerID, Status: p.Status,
-		CustomerID: p.CustomerID, Tags: p.Tags,
+		CustomerID: p.CustomerID, OrderID: p.OrderID, Tags: p.Tags,
 	}})
 	if err != nil {
 		return p, err

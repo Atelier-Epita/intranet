@@ -340,6 +340,7 @@ components:
         description: {type: string, maxLength: 5000}
         site_id: {type: string}
         customer_id: {type: string, description: Finance customer ULID (optional)}
+        order_id: {type: string, description: Sales order ULID the project is created from (optional, fixed at creation)}
         tags: {type: array, maxItems: 20, items: {type: string, maxLength: 32}}
     ProjectPatch:
       type: object
@@ -383,6 +384,7 @@ components:
         owner_erased: {type: boolean}
         status: {$ref: '#/components/schemas/ProjectStatus'}
         customer_id: {type: string}
+        order_id: {type: string, description: Sales order the project was created from}
         tags: {type: array, items: {type: string}}
         member_ids: {type: array, items: {type: string}}
         roles: {$ref: '#/components/schemas/Roles'}
