@@ -96,6 +96,9 @@ var permissions = join(
 		{Name: "finance.account.manage", Scope: Global, Sensitive: true},
 		{Name: "finance.export.run", Scope: Global, Sensitive: true},
 	},
+	// Sales (the catalogue is organisation-wide: categories use the product permissions).
+	crud("sales.product", Global),
+	crud("sales.asset", Global),
 	// Devices.
 	crud("devices.device", Global),
 	[]Permission{{Name: "devices.job.submit", Scope: Project}, {Name: "devices.file.manage", Scope: Project}},

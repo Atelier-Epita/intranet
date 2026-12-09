@@ -234,3 +234,45 @@ id,site,path,type,description,parent_id
 01J…A,paris,Salle A,room,Atelier bois,
 01J…B,paris,Salle A/Armoire 1,furniture,,01J…A
 ```
+
+## Sales products
+
+### Import
+
+`POST /v1/sales/products/import` (multipart field `file`, `dry_run=true` to validate only). Needs
+`sales.product.create` and `sales.product.update`. Same limits and upload errors as the inventory imports
+(5 MiB, 5000 rows). Each line **creates** a product, or **updates** the live product whose SKU matches (a variant
+SKU is refused: `sku` / `variant_sku`). Nothing is written when a line is invalid. Line outcome: `line`, `id`,
+`status` (`created` or `updated`), `error`.
+
+| Column | Required | Format |
+|---|---|---|
+| `sku` | yes | `[A-Za-z0-9][A-Za-z0-9._-]{0,39}`, upper-cased; once per file (`duplicate_in_file`) |
+| `name` | yes | ≤ 200 characters |
+| `price` | yes | euros, ≥ 0, at most two decimals, `.` or `,` (`15,50`, `12.05 €`) |
+| `kind` | no | `good` (default), `service`, `design` |
+| `unit` | no | ≤ 16 characters |
+| `vat_rate` | no | percent: `20` (default), `10`, `5.5`, `2.1`, `0` |
+| `cost_price` | no | euros, like `price` |
+| `category` | no | category name (case and accent insensitive); unknown → `category` / `not_found` |
+| `active` | no | `true` / `false` (also `1`/`0`, `oui`/`non`, `yes`/`no`); default `true` |
+| `description` | no | ≤ 5000 characters |
+| `supplier_id`, `supplier_ref` | no | finance supplier ULID and its catalogue reference |
+| `inventory_item_id` | no | inventory item ULID |
+| `attributes` | no | default values `key=value\|key=value`, checked against the category schema |
+
+On update, empty cells keep the current value, and variants, bundle components and task templates are kept (they
+are edited in the web app).
+
+```csv
+sku;name;price;vat_rate;category;attributes;kind
+POLO-NAVY;Polo navy;15,50;20;Vêtements;colour=navy;
+DIGIT;Digitalisation d'un motif;30;20;;;service
+```
+
+### Export
+
+`GET /v1/sales/products/export.csv` → `produits.csv`, live products, audited as `sales.product.export`. Columns:
+`id`, `sku`, `name`, `kind`, `unit`, `price`, `vat_rate`, `cost_price`, `category`, `active`, `description`,
+`supplier_id`, `supplier_ref`, `inventory_item_id`, `attributes` (keys sorted). Amounts use `.` and two decimals.
+The file can be re-imported as is (`id` is ignored).
