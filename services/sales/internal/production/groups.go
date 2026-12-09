@@ -133,9 +133,7 @@ func (s *Service) Ungroup(ctx context.Context, it Item) error {
 			k.Version++
 			return store.Put(ctx, s.Store.Items, k.ID, k.Version, k)
 		}
-		groupID := cur.ParentID
 		if cur.Kind == KindGroup {
-			groupID = cur.ID
 			kids, err := store.Find[Item](ctx, s.Store.Items, bson.D{{Key: "parent_id", Value: cur.ID}})
 			if err != nil {
 				return store.Effects{}, store.Unavailable(err)
@@ -156,7 +154,7 @@ func (s *Service) Ungroup(ctx context.Context, it Item) error {
 			if err := detach(cur); err != nil {
 				return store.Effects{}, err
 			}
-			if err := s.refresh(ctx, map[string]bool{groupID: true}); err != nil {
+			if err := s.refresh(ctx, map[string]bool{cur.ParentID: true}); err != nil {
 				return store.Effects{}, err
 			}
 		}

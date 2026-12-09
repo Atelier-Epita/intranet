@@ -25,12 +25,12 @@ func TestNewCode(t *testing.T) {
 }
 
 func TestNormalizeCode(t *testing.T) {
-	for in, want := range map[string]string{
-		"p-7k3qz0md": "P-7K3QZ0MD", " P-7K3QZ0MD ": "P-7K3QZ0MD", "P7K3QZ0MD": "P-7K3QZ0MD",
-		"P-7K3QZOMD": "P-7K3QZ0MD", "p-7k3qzlmd": "P-7K3QZ1MD", "P-7K3QZIMD": "P-7K3QZ1MD",
+	for _, c := range [][2]string{
+		{"p-7k3qz0md", "P-7K3QZ0MD"}, {" P-7K3QZ0MD ", "P-7K3QZ0MD"}, {"P7K3QZ0MD", "P-7K3QZ0MD"},
+		{"P-7K3QZOMD", "P-7K3QZ0MD"}, {"p-7k3qzlmd", "P-7K3QZ1MD"}, {"P-7K3QZIMD", "P-7K3QZ1MD"},
 	} {
-		if got := production.NormalizeCode(in); got != want {
-			t.Errorf("NormalizeCode(%q) = %q, want %q", in, got, want)
+		if got := production.NormalizeCode(c[0]); got != c[1] {
+			t.Errorf("NormalizeCode(%q) = %q, want %q", c[0], got, c[1])
 		}
 	}
 }
