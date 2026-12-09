@@ -37,7 +37,8 @@
     "total": "Total TTC",
     "budget": "Budget",
     "year": "Exercice",
-    "title": "Titre"
+    "title": "Titre",
+    "order": "Commande"
   },
   "statuses": {
     "quote": {
@@ -584,5 +585,6 @@
   "yes": "Oui",
   "no": "Non",
   "searchDocuments": "Numéro, objet, client…",
-  "searchPurchases": "Titre, référence, fournisseur…"
+  "searchPurchases": "Titre, référence, fournisseur…",
+  "seeOrder": "Voir la commande"
 }
