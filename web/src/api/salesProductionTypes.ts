@@ -43,6 +43,9 @@ export interface ProductionItem {
   attributes: Record<string, string>;
   notes?: string;
   status: ItemStatus;
+  replaces_id?: string;
+  failure_reason?: string;
+  asset_ids?: string[];
   tasks: ProductionTask[];
   children?: ProductionItem[];
   /** What the caller may do on this item (update, update_task, report_failure, print). */
@@ -89,4 +92,94 @@ export interface PrintInput {
   template: string;
   copies: number;
   printer_id?: string;
+}
+
+export interface FailureInput {
+  reason: string;
+  task_id?: string;
+  replace?: boolean;
+  rebuy?: boolean;
+}
+
+export interface Failure {
+  item: ProductionItem;
+  replacement?: ProductionItem;
+  need_id?: string;
+  need_failed?: boolean;
+}
+
+export type DesignScope = 'order' | 'line' | 'items';
+
+export interface Design {
+  id: string;
+  version: number;
+  order_id: string;
+  asset_id: string;
+  scope: DesignScope;
+  line_id?: string;
+  item_ids?: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DesignInput {
+  asset_id?: string;
+  scope?: DesignScope;
+  line_id?: string;
+  item_ids?: string[];
+  mapping?: { code: string; asset_id: string }[];
+}
+
+export interface PurchaseLink {
+  id: string;
+  order_id: string;
+  line_id?: string;
+  item_id?: string;
+  kind: 'purchase' | 'need';
+  ref_id: string;
+  title?: string;
+  status?: string;
+  amount_cents: number;
+  note?: string;
+  created_at: string;
+}
+
+export interface PurchaseLinkInput {
+  kind: 'purchase' | 'need';
+  ref_id: string;
+  line_id?: string;
+  item_id?: string;
+  note?: string;
+}
+
+export interface OrderMargin {
+  revenue_cents: number;
+  purchases_cents: number;
+  margin_cents: number;
+  margin_bp: number;
+  units: number;
+  failed_units: number;
+  rework_bp: number;
+  links: number;
+  pending: number;
+}
+
+export interface OrderTrace {
+  order_id: string;
+  documents: { id: string; kind: string; number?: string; status: string }[];
+  lines: {
+    line_id: string;
+    description: string;
+    net_cents: number;
+    failed: number;
+    items: {
+      id: string;
+      code: string;
+      status: ItemStatus;
+      replaces_id?: string;
+      failure_reason?: string;
+    }[];
+    purchases: PurchaseLink[];
+  }[];
+  unassigned: PurchaseLink[];
 }

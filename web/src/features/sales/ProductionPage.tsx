@@ -16,8 +16,10 @@ import { PageHeader } from '../../components/PageHeader';
 import { Permissions as P } from '../../lib/permissions';
 import { usePagedList } from '../finance/usePagedList';
 import { salesKeys } from './access';
+import { DesignsPanel } from './DesignsPanel';
 import { ItemPanel } from './ItemPanel';
 import { GroupModal, PrintModal } from './ProductionDialogs';
+import { PurchasesPanel } from './PurchasesPanel';
 import { ItemStatusBadge, itemTitle, taskCount } from './productionUi';
 
 const ALL = 'all';
@@ -65,6 +67,8 @@ export function ProductionPage() {
   const client = useQueryClient();
   const panel = useRouteOverlay('item', { param: 'panel' });
   const dialog = useRouteOverlay('production-dialog', { idKey: 'doc' });
+  const designsPanel = useRouteOverlay('designs', { param: 'panel' });
+  const purchasesPanel = useRouteOverlay('purchases', { param: 'panel' });
   const { order } = useSearch({ strict: false }) as { order?: string };
   const [status, setStatus] = useState('');
   const [roots, setRoots] = useState(false);
@@ -102,6 +106,16 @@ export function ProductionPage() {
             {canGroup && (
               <Button color="secondary" onPress={() => dialog.open({ doc: 'group' })}>
                 {t('sales.production.group')}
+              </Button>
+            )}
+            {can(P.salesItemUpdate) && order && (
+              <Button color="secondary" onPress={() => designsPanel.open()}>
+                {t('sales.designs.open')}
+              </Button>
+            )}
+            {can(P.salesDashboardRead) && order && (
+              <Button color="secondary" onPress={() => purchasesPanel.open()}>
+                {t('sales.purchases.open')}
               </Button>
             )}
             {can(P.salesItemPrint) && orderId && (
@@ -167,6 +181,8 @@ export function ProductionPage() {
         pagination={pagination}
       />
       <ItemPanel />
+      {order && <DesignsPanel order={order} selected={[...selected]} />}
+      {order && <PurchasesPanel order={order} />}
       {dialog.isOpen && dialog.id === 'group' && order && (
         <GroupModal order={order} itemIds={[...selected]} onClose={dialog.close} onDone={refresh} />
       )}
