@@ -101,7 +101,7 @@ var permissions = join(
 	crud("sales.asset", Global),
 	crud("sales.promotion", Global),
 	crud("sales.order", Global),
-	[]Permission{{Name: "sales.order.confirm", Scope: Global}, {Name: "sales.order.cancel", Scope: Global}},
+	[]Permission{{Name: "sales.order.confirm", Scope: Global}, {Name: "sales.order.cancel", Scope: Global}, {Name: "sales.dashboard.read", Scope: Global}},
 	// Production items and tasks: project roles grant them on their own project.
 	[]Permission{
 		{Name: "sales.item.read", Scope: Project},
