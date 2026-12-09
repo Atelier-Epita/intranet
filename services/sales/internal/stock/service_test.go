@@ -129,6 +129,7 @@ func TestAmendingAndDelivering(t *testing.T) {
 		t.Fatalf("reserved %+v", r)
 	}
 	in := s.input(7)
+	in.Lines[0].ID = o.Lines[0].ID
 	in.Reason = "le client en veut plus"
 	o, err := s.Orders.Update(ctx, o, in)
 	if err != nil {

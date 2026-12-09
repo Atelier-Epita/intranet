@@ -76,3 +76,12 @@ func TestStore(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestUnavailableKeepsNil(t *testing.T) {
+	if err := store.Unavailable(nil); err != nil {
+		t.Fatalf("nil became %v", err)
+	}
+	if err := store.Unavailable(errors.New("boom")); err == nil {
+		t.Fatal("a failure must stay an error")
+	}
+}

@@ -6,8 +6,13 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
-// Unavailable wraps a storage failure.
-func Unavailable(err error) error { return problem.Unavailable("sales store unavailable").Wrap(err) }
+// Unavailable wraps a storage failure; a nil error stays nil so that it can wrap a result unconditionally.
+func Unavailable(err error) error {
+	if err == nil {
+		return nil
+	}
+	return problem.Unavailable("sales store unavailable").Wrap(err)
+}
 
 // WriteError maps a write error on a document of type typ to a problem: concurrent changes and
 // duplicate unique keys are conflicts, problems pass through, anything else is unavailability.

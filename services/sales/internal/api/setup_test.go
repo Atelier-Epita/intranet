@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -91,13 +92,15 @@ func (x *harness) upload(path, user, csv string) *httptest.ResponseRecorder {
 	return x.do(req, user)
 }
 
-// expect fails unless the response has the given status, and decodes the body into out.
+// expect fails unless the response has the given status, and decodes the body into out, which
+// is reset first: json.Unmarshal keeps the fields and elements the body omits (omitempty).
 func (x *harness) expect(w *httptest.ResponseRecorder, status int, out any) {
 	x.t.Helper()
 	if w.Code != status {
 		x.t.Fatalf("status %d, want %d: %s", w.Code, status, w.Body)
 	}
 	if out != nil {
+		reflect.ValueOf(out).Elem().SetZero()
 		if err := json.Unmarshal(w.Body.Bytes(), out); err != nil {
 			x.t.Fatal(err)
 		}

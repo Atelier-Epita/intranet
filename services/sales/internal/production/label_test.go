@@ -24,7 +24,8 @@ func TestLabel(t *testing.T) {
 	if err != nil || template != "large" || !strings.Contains(string(large), "C-PARIS-2026-0001") || !strings.Contains(string(large), "marine · M") {
 		t.Fatalf("large label %q %v: %s", template, err, large)
 	}
-	field(t, mustFail(s.Production.Label(ctx, v.Item, "huge")), "template", "oneof")
+	_, _, err = s.Production.Label(ctx, v.Item, "huge")
+	field(t, err, "template", "oneof")
 	if got := s.Production.QRURL(v.Code); got != "https://intranet.test/q/"+v.Code {
 		t.Fatalf("QR URL %s", got)
 	}

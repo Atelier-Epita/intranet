@@ -73,7 +73,7 @@ func TestCategories(t *testing.T) {
 	if err != nil || c.Version != 2 || len(c.Attributes) != 3 {
 		t.Fatalf("update: %+v %v", c, err)
 	}
-	_, err = e.Catalog.UpdateCategory(ctx, catalog.Category{ID: c.ID, Version: 1}, catalog.CategoryInput{Name: "Old"})
+	_, err = e.Catalog.UpdateCategory(ctx, catalog.Category{ID: c.ID, Version: 1}, catalog.CategoryInput{Name: "Old", Attributes: c.Attributes})
 	code(t, err, "concurrent_modification")
 	code(t, e.Catalog.DeleteCategory(ctx, c), "category_in_use")
 

@@ -68,7 +68,9 @@ func TestValues(t *testing.T) {
 	if f := fields(func(f map[string]string) { clothing.ValidateValues(map[string]string{}, false, "", f) }); len(f) > 0 {
 		t.Fatalf("incomplete values rejected: %v", f)
 	}
-	if c := cleanValues(map[string]string{" a ": " 1 ", "b": " "}); len(c) != 1 || c["a"] != "1" {
+	raw := map[string]string{"b": " "}
+	raw[" a "] = " 1 "
+	if c := cleanValues(raw); len(c) != 1 || c["a"] != "1" {
 		t.Fatalf("clean: %v", c)
 	}
 }

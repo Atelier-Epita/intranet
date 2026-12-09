@@ -52,7 +52,7 @@ func TestPlanFollowsTheOrder(t *testing.T) {
 		{LineID: "L8", ItemID: "I8", Status: stock.Released},
 	}
 	// L5 changed item (released then reserved again), L9 has no line any more, L8 is already over.
-	if got := ops(stock.Plan(o, recs)); got != "res:L1 rel:L5 res:L5 rel:L9 " {
+	if got := ops(stock.Plan(o, recs)); got != "rel:L5 rel:L9 res:L1 res:L5 " {
 		t.Fatalf("amended: %q", got)
 	}
 	for _, st := range []string{order.StatusInProduction, order.StatusReady} {

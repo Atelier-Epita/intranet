@@ -51,23 +51,26 @@ func Plan(o order.Order, recs []Reservation) []Step {
 			}
 		}
 	default:
+		// Releases come first so that the stock they free can be held by the reservations that follow.
+		var releases, reserves []Step
 		wanted := map[string]bool{}
 		for _, w := range Wanted(o) {
 			wanted[w.LineID] = true
 			r, ok := byLine[w.LineID]
 			if ok && r.Open() && r.ItemID != w.ItemID {
-				steps = append(steps, Step{Op: OpRelease, Rec: r})
+				releases = append(releases, Step{Op: OpRelease, Rec: r})
 			}
 			if ok && r.Status == Consumed {
 				continue
 			}
-			steps = append(steps, Step{Op: OpReserve, Rec: r, Want: w})
+			reserves = append(reserves, Step{Op: OpReserve, Rec: r, Want: w})
 		}
 		for _, r := range recs {
 			if !wanted[r.LineID] && r.Open() {
-				steps = append(steps, Step{Op: OpRelease, Rec: r})
+				releases = append(releases, Step{Op: OpRelease, Rec: r})
 			}
 		}
+		steps = slices.Concat(releases, reserves)
 	}
 	return slices.DeleteFunc(steps, func(s Step) bool { return s.Op == OpReserve && s.Want.Quantity <= 0 })
 }
