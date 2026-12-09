@@ -9,7 +9,6 @@ import type fr from './locales/fr.json';
 import type inventoryFr from './locales/inventory.fr.json';
 import type membersFr from './locales/members.fr.json';
 import type notificationsFr from './locales/notifications.fr.json';
-import type ordersFr from './locales/orders.fr.json';
 import type profileFr from './locales/profile.fr.json';
 import type projectsFr from './locales/projects.fr.json';
 import type publicFr from './locales/public.fr.json';
@@ -34,7 +33,6 @@ declare module 'i18next' {
           recruitment: typeof recruitmentFr;
           eventsApp: typeof eventsFr;
           projects: typeof projectsFr;
-          orders: typeof ordersFr;
           members: typeof membersFr;
           profile: typeof profileFr;
           search: typeof searchFr;

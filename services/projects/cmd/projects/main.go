@@ -25,7 +25,6 @@ import (
 	"github.com/Atelier-Epita/intranet/services/projects/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/config"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/consumer"
-	"github.com/Atelier-Epita/intranet/services/projects/internal/order"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/project"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/store"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/work"
@@ -103,7 +102,7 @@ func run() error {
 	srv.AddCheck("mongo", mongox.Ping(client))
 	srv.AddCheck("kafka", producer.Ping)
 	srv.Engine.Use(principal.Middleware(verifier))
-	(&api.Handler{Projects: projects, Work: works, Orders: &order.Service{Store: st}, Authz: authzclient.New(cfg.AuthzURL)}).Register(srv.Engine)
+	(&api.Handler{Projects: projects, Work: works, Authz: authzclient.New(cfg.AuthzURL)}).Register(srv.Engine)
 
 	g, ctx := errgroup.WithContext(ctx)
 	svc := principal.WithContext(ctx, principal.Principal{ID: clients.ServiceID, Kind: principal.KindService})

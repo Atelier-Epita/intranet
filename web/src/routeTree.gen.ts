@@ -13,7 +13,6 @@ import { Route as PublicRouteImport } from './routes/_public'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as KitRouteImport } from './routes/kit'
 import { Route as PublicIndexRouteImport } from './routes/_public/index'
-import { Route as PublicCommandeRouteImport } from './routes/_public/commande'
 import { Route as PublicEventsRouteImport } from './routes/_public/events'
 import { Route as PublicLegalNoticeRouteImport } from './routes/_public/legal-notice'
 import { Route as PublicLoginRouteImport } from './routes/_public/login'
@@ -57,7 +56,6 @@ import { Route as AppInventoryNewRouteImport } from './routes/app/inventory/new'
 import { Route as AppMembersIndexRouteImport } from './routes/app/members/index'
 import { Route as AppMembersMemberIdRouteImport } from './routes/app/members/$memberId'
 import { Route as AppMembersNewRouteImport } from './routes/app/members/new'
-import { Route as AppOrdersIndexRouteImport } from './routes/app/orders/index'
 import { Route as AppProjectsIndexRouteImport } from './routes/app/projects/index'
 import { Route as AppProjectsProjectIdRouteImport } from './routes/app/projects/$projectId'
 import { Route as AppProjectsNewRouteImport } from './routes/app/projects/new'
@@ -108,11 +106,6 @@ const KitRoute = KitRouteImport.update({
 const PublicIndexRoute = PublicIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => PublicRoute,
-} as any)
-const PublicCommandeRoute = PublicCommandeRouteImport.update({
-  id: '/commande',
-  path: '/commande',
   getParentRoute: () => PublicRoute,
 } as any)
 const PublicEventsRoute = PublicEventsRouteImport.update({
@@ -330,11 +323,6 @@ const AppMembersNewRoute = AppMembersNewRouteImport.update({
   path: '/members/new',
   getParentRoute: () => AppRoute,
 } as any)
-const AppOrdersIndexRoute = AppOrdersIndexRouteImport.update({
-  id: '/orders/',
-  path: '/orders/',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppProjectsIndexRoute = AppProjectsIndexRouteImport.update({
   id: '/projects/',
   path: '/projects/',
@@ -509,8 +497,6 @@ const AppProjectsProjectIdEditRoute =
 export interface FileRoutesByFullPath {
   '/': typeof PublicIndexRoute
   '/app': typeof AppRouteWithChildren
-  '/kit': typeof KitRoute
-  '/commande': typeof PublicCommandeRoute
   '/events': typeof PublicEventsRoute
   '/legal-notice': typeof PublicLegalNoticeRoute
   '/login': typeof PublicLoginRoute
@@ -558,7 +544,6 @@ export interface FileRoutesByFullPath {
   '/app/finance/': typeof AppFinanceIndexRoute
   '/app/inventory/': typeof AppInventoryIndexRoute
   '/app/members/': typeof AppMembersIndexRoute
-  '/app/orders/': typeof AppOrdersIndexRoute
   '/app/projects/': typeof AppProjectsIndexRoute
   '/app/admin/roles/$roleId': typeof AppAdminRolesRoleIdRoute
   '/app/borrowing/people/$personId': typeof AppBorrowingPeoplePersonIdRoute
@@ -589,8 +574,6 @@ export interface FileRoutesByFullPath {
   '/app/finance/suppliers/': typeof AppFinanceSuppliersIndexRoute
 }
 export interface FileRoutesByTo {
-  '/kit': typeof KitRoute
-  '/commande': typeof PublicCommandeRoute
   '/events': typeof PublicEventsRoute
   '/legal-notice': typeof PublicLegalNoticeRoute
   '/login': typeof PublicLoginRoute
@@ -636,7 +619,6 @@ export interface FileRoutesByTo {
   '/app/finance': typeof AppFinanceIndexRoute
   '/app/inventory': typeof AppInventoryIndexRoute
   '/app/members': typeof AppMembersIndexRoute
-  '/app/orders': typeof AppOrdersIndexRoute
   '/app/projects': typeof AppProjectsIndexRoute
   '/app/admin/roles/$roleId': typeof AppAdminRolesRoleIdRoute
   '/app/borrowing/people/$personId': typeof AppBorrowingPeoplePersonIdRoute
@@ -670,8 +652,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_public': typeof PublicRouteWithChildren
   '/app': typeof AppRouteWithChildren
-  '/kit': typeof KitRoute
-  '/_public/commande': typeof PublicCommandeRoute
   '/_public/events': typeof PublicEventsRoute
   '/_public/legal-notice': typeof PublicLegalNoticeRoute
   '/_public/login': typeof PublicLoginRoute
@@ -720,7 +700,6 @@ export interface FileRoutesById {
   '/app/finance/': typeof AppFinanceIndexRoute
   '/app/inventory/': typeof AppInventoryIndexRoute
   '/app/members/': typeof AppMembersIndexRoute
-  '/app/orders/': typeof AppOrdersIndexRoute
   '/app/projects/': typeof AppProjectsIndexRoute
   '/app/admin/roles/$roleId': typeof AppAdminRolesRoleIdRoute
   '/app/borrowing/people/$personId': typeof AppBorrowingPeoplePersonIdRoute
@@ -755,8 +734,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/app'
-    | '/kit'
-    | '/commande'
     | '/events'
     | '/legal-notice'
     | '/login'
@@ -804,7 +781,6 @@ export interface FileRouteTypes {
     | '/app/finance/'
     | '/app/inventory/'
     | '/app/members/'
-    | '/app/orders/'
     | '/app/projects/'
     | '/app/admin/roles/$roleId'
     | '/app/borrowing/people/$personId'
@@ -835,8 +811,6 @@ export interface FileRouteTypes {
     | '/app/finance/suppliers/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/kit'
-    | '/commande'
     | '/events'
     | '/legal-notice'
     | '/login'
@@ -882,7 +856,6 @@ export interface FileRouteTypes {
     | '/app/finance'
     | '/app/inventory'
     | '/app/members'
-    | '/app/orders'
     | '/app/projects'
     | '/app/admin/roles/$roleId'
     | '/app/borrowing/people/$personId'
@@ -915,8 +888,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_public'
     | '/app'
-    | '/kit'
-    | '/_public/commande'
     | '/_public/events'
     | '/_public/legal-notice'
     | '/_public/login'
@@ -965,7 +936,6 @@ export interface FileRouteTypes {
     | '/app/finance/'
     | '/app/inventory/'
     | '/app/members/'
-    | '/app/orders/'
     | '/app/projects/'
     | '/app/admin/roles/$roleId'
     | '/app/borrowing/people/$personId'
@@ -1032,13 +1002,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof PublicIndexRouteImport
-      parentRoute: typeof PublicRoute
-    }
-    '/_public/commande': {
-      id: '/_public/commande'
-      path: '/commande'
-      fullPath: '/commande'
-      preLoaderRoute: typeof PublicCommandeRouteImport
       parentRoute: typeof PublicRoute
     }
     '/_public/events': {
@@ -1342,13 +1305,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMembersNewRouteImport
       parentRoute: typeof AppRoute
     }
-    '/app/orders/': {
-      id: '/app/orders/'
-      path: '/orders'
-      fullPath: '/app/orders/'
-      preLoaderRoute: typeof AppOrdersIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/app/projects/': {
       id: '/app/projects/'
       path: '/projects'
@@ -1577,7 +1533,6 @@ declare module '@tanstack/react-router' {
 }
 
 interface PublicRouteChildren {
-  PublicCommandeRoute: typeof PublicCommandeRoute
   PublicEventsRoute: typeof PublicEventsRoute
   PublicLegalNoticeRoute: typeof PublicLegalNoticeRoute
   PublicLoginRoute: typeof PublicLoginRoute
@@ -1587,7 +1542,6 @@ interface PublicRouteChildren {
 }
 
 const PublicRouteChildren: PublicRouteChildren = {
-  PublicCommandeRoute: PublicCommandeRoute,
   PublicEventsRoute: PublicEventsRoute,
   PublicLegalNoticeRoute: PublicLegalNoticeRoute,
   PublicLoginRoute: PublicLoginRoute,
@@ -1731,7 +1685,6 @@ interface AppRouteChildren {
   AppEventsIndexRoute: typeof AppEventsIndexRoute
   AppInventoryIndexRoute: typeof AppInventoryIndexRoute
   AppMembersIndexRoute: typeof AppMembersIndexRoute
-  AppOrdersIndexRoute: typeof AppOrdersIndexRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
   AppBorrowingPeoplePersonIdRoute: typeof AppBorrowingPeoplePersonIdRoute
   AppEventsEventIdEditRoute: typeof AppEventsEventIdEditRoute
@@ -1764,7 +1717,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppEventsIndexRoute: AppEventsIndexRoute,
   AppInventoryIndexRoute: AppInventoryIndexRoute,
   AppMembersIndexRoute: AppMembersIndexRoute,
-  AppOrdersIndexRoute: AppOrdersIndexRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
   AppBorrowingPeoplePersonIdRoute: AppBorrowingPeoplePersonIdRoute,
   AppEventsEventIdEditRoute: AppEventsEventIdEditRoute,

@@ -24,7 +24,7 @@ func TestLoadDefaults(t *testing.T) {
 	if !c.DevLoginEnabled() || c.CookieSecure || c.OIDC.Enabled() || c.WebURL != "http://localhost:3000" {
 		t.Fatalf("unexpected config: %+v", c)
 	}
-	if len(c.Routes) != 18 || c.Routes[0].Prefix != "/v1/public/calendar.ics" {
+	if len(c.Routes) != 17 || c.Routes[0].Prefix != "/v1/public/calendar.ics" {
 		t.Fatalf("routes not sorted by length: %+v", c.Routes)
 	}
 	finance, notifications, search, devices := false, false, false, false

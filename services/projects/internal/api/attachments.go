@@ -14,15 +14,13 @@ import (
 type AttachmentRequest struct {
 	Owner   string   `json:"owner" binding:"required,max=256"`
 	Parents []string `json:"parents" binding:"max=8"`
-	Action  string   `json:"action" binding:"required,oneof=read write create"`
+	Action  string   `json:"action" binding:"required,oneof=read write"`
 }
 
 var errNoAttachment = problem.NotFound("owner_not_found", "unknown attachment owner")
 
 // authorizeAttachment answers the files service when projects.file.read/write was denied:
-// members may read the files of their project, the owner may also write them. Whoever may produce an
-// order reads its files (machine files, production sheet, mockups) and adds some (the machine file of
-// one garment), without changing or deleting the others.
+// members may read the files of their project, the owner may also write them.
 func (h *Handler) authorizeAttachment(c *gin.Context) {
 	var in AttachmentRequest
 	if !httpx.BindJSON(c, &in) {
@@ -47,17 +45,6 @@ func (h *Handler) authorizeAttachment(c *gin.Context) {
 	if p.IsOwner(u) || (in.Action == "read" && p.IsMember(u)) {
 		c.Status(http.StatusNoContent)
 		return
-	}
-	if in.Action != "write" {
-		articles, err := h.Orders.Articles(ctx, p)
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		if len(articles) > 0 && h.canOrder(PermOrderProduce)(ctx, p) == nil {
-			c.Status(http.StatusNoContent)
-			return
-		}
 	}
 	httpx.Fail(c, problem.Forbidden("permission denied"))
 }

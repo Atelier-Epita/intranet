@@ -59,13 +59,10 @@ export interface ProjectFormModalProps {
   projectId?: string;
   onClose: () => void;
   onSaved: (project: Project) => void;
-  /** Wording of a creation made from another module, for instance an order. */
-  labels?: { title: string; submit: string; created: (name: string) => string };
 }
 
 /** Project creation / edition form in a modal (details only; the status has its own actions). */
-export function ProjectFormModal(props: ProjectFormModalProps) {
-  const { projectId, onClose, onSaved, labels } = props;
+export function ProjectFormModal({ projectId, onClose, onSaved }: ProjectFormModalProps) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const editing = projectId !== undefined;
@@ -96,8 +93,7 @@ export function ProjectFormModal(props: ProjectFormModalProps) {
     onSuccess: (saved) => {
       client.setQueryData(projectKeys.detail(saved.id), saved);
       void client.invalidateQueries({ queryKey: projectKeys.lists() });
-      const created = labels?.created(saved.name) ?? t('projects.created', { name: saved.name });
-      toast.success(editing ? t('common.saved') : created);
+      toast.success(editing ? t('common.saved') : t('projects.created', { name: saved.name }));
       onSaved(saved);
     },
   });
@@ -173,11 +169,11 @@ export function ProjectFormModal(props: ProjectFormModalProps) {
     <FormModal
       isOpen
       onOpenChange={(open) => !open && onClose()}
-      title={editing ? t('projects.editTitle') : (labels?.title ?? t('projects.createTitle'))}
+      title={editing ? t('projects.editTitle') : t('projects.createTitle')}
       onSubmit={submit}
       isSubmitting={mutation.isPending}
       error={mutation.error}
-      submitLabel={editing ? undefined : (labels?.submit ?? t('projects.createSubmit'))}
+      submitLabel={editing ? undefined : t('projects.createSubmit')}
     >
       {body}
     </FormModal>

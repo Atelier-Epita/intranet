@@ -22,8 +22,6 @@ type Filter struct {
 	Tag      string
 	Customer string
 	Query    string
-	// Only, when not nil, restricts the list to these project IDs.
-	Only []string
 }
 
 func (f Filter) bson() bson.D {
@@ -39,10 +37,6 @@ func (f Filter) bson() bson.D {
 	add("customer_id", f.Customer)
 	if m := text.Match(f.Query); m != nil {
 		d = append(d, bson.E{Key: "search_terms", Value: m})
-	}
-	if f.Only != nil {
-		// Wrapped in $and: the cursor also filters on _id.
-		d = append(d, bson.E{Key: "$and", Value: bson.A{bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: f.Only}}}}}})
 	}
 	if f.Mine {
 		return append(d, bson.E{Key: "member_ids", Value: f.UserID})

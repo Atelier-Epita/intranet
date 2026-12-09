@@ -7,10 +7,10 @@ import { type ModuleKey, NAV_ICONS, type NavItem, visibleNavItems } from './nav'
 import { QuickSheet } from './QuickSheet';
 
 /** Modules worth a permanent slot on a phone, most used first. */
-const PREFERRED: readonly ModuleKey[] = ['borrowing', 'orders', 'inventory', 'events', 'projects'];
+const PREFERRED: readonly ModuleKey[] = ['borrowing', 'inventory', 'events', 'projects'];
 
 const slot =
-  'flex min-h-16 w-full cursor-pointer flex-col items-center justify-center gap-1 border-transparent border-t-3 px-0.5 font-bold text-secondary text-xs outline-offset-[-3px] aria-[current=page]:border-brand-500 aria-[current=page]:bg-primary_hover aria-[current=page]:text-primary';
+  'flex min-h-16 w-full cursor-pointer flex-col items-center justify-center gap-1 border-transparent border-t-3 px-1 font-bold text-secondary text-xs outline-offset-[-3px] aria-[current=page]:border-brand-500 aria-[current=page]:bg-primary_hover aria-[current=page]:text-primary';
 
 /** Bottom bar of the phone layout: home, two modules, the quick hub and the full menu. */
 export function MobileBar({

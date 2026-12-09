@@ -5,7 +5,6 @@ import {
   HomeLine,
   Package,
   Printer,
-  Scissors01,
   Settings01,
   SwitchHorizontal01,
   Users01,
@@ -19,7 +18,6 @@ export type ModuleKey =
   | 'dashboard'
   | 'events'
   | 'projects'
-  | 'orders'
   | 'inventory'
   | 'borrowing'
   | 'members'
@@ -44,7 +42,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     to: '/app/projects',
     anyOf: [Permissions.projectsRead, Permissions.projectsCreate],
   },
-  { key: 'orders', to: '/app/orders', permission: Permissions.ordersRead },
   { key: 'inventory', to: '/app/inventory', permission: Permissions.inventoryRead },
   {
     key: 'borrowing',
@@ -62,7 +59,6 @@ export const NAV_ICONS: Record<ModuleKey, FC<SVGProps<SVGSVGElement>>> = {
   dashboard: HomeLine,
   events: Calendar,
   projects: Folder,
-  orders: Scissors01,
   inventory: Package,
   borrowing: SwitchHorizontal01,
   members: Users01,

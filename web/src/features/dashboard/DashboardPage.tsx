@@ -4,7 +4,6 @@ import { PageHeader } from '../../components/PageHeader';
 import { formatDay, isoDay } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
 import { FINANCE_PERMISSIONS } from '../finance/access';
-import { ReservationCard } from '../orders/ReservationCard';
 import { ApprovalsWidget } from './ApprovalsWidget';
 import { BorrowingsWidget } from './BorrowingsWidget';
 import { EventsWidget } from './EventsWidget';
@@ -41,11 +40,6 @@ export function DashboardPage() {
         title={t('dashboard.greeting', { name: me.display_name })}
         description={t('dashboard.lead', { date: formatDay(isoDay(new Date()), i18n.language) })}
       />
-      {can(Permissions.ordersProduce) && (
-        <div className="mb-4 empty:hidden sm:mb-6">
-          <ReservationCard />
-        </div>
-      )}
       <QuickActions />
       <div className="atelier-widgets grid items-start gap-4 sm:gap-6 md:grid-cols-2 2xl:grid-cols-3">
         {borrowing && <BorrowingsWidget />}
