@@ -29,6 +29,8 @@ import publicEn from './locales/public.en.json';
 import publicFr from './locales/public.fr.json';
 import recruitmentEn from './locales/recruitment.en.json';
 import recruitmentFr from './locales/recruitment.fr.json';
+import salesEn from './locales/sales.en.json';
+import salesFr from './locales/sales.fr.json';
 import searchEn from './locales/search.en.json';
 import searchFr from './locales/search.fr.json';
 import siteEn from './locales/site.en.json';
@@ -48,6 +50,7 @@ export const resources = {
       ...adminFr,
       ...publicFr,
       finance: financeFr,
+      sales: salesFr,
       notifications: notificationsFr,
       devices: devicesFr,
       ui: uiFr,
@@ -69,6 +72,7 @@ export const resources = {
       ...adminEn,
       ...publicEn,
       finance: financeEn,
+      sales: salesEn,
       notifications: notificationsEn,
       devices: devicesEn,
       ui: uiEn,

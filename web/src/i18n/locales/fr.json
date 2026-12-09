@@ -72,6 +72,7 @@
       "borrowing": "Emprunts",
       "members": "Membres",
       "finance": "Finances",
+      "sales": "Ventes",
       "devices": "Machines",
       "admin": "Administration"
     },
@@ -176,7 +177,25 @@
     "account": "Numéro de compte invalide (chiffres).",
     "url": "Adresse HTTPS invalide (Discord : https://discord.com/api/webhooks/…).",
     "otp": "Saisissez les 6 chiffres du code.",
-    "otp_invalid": "Code incorrect ou expiré : saisissez le code affiché en ce moment."
+    "otp_invalid": "Code incorrect ou expiré : saisissez le code affiché en ce moment.",
+    "sku_format": "Référence invalide : majuscules, chiffres, . _ -, 40 caractères au plus.",
+    "requires_supplier": "Choisissez d'abord un fournisseur.",
+    "duplicate": "Valeur en double.",
+    "bundle_with_variants": "Un lot ne peut pas avoir de variantes.",
+    "self": "Un produit ne peut pas se contenir lui-même.",
+    "variant_axis": "Cet attribut est un axe de variante : renseignez-le sur chaque variante.",
+    "requires_axes": "Choisissez au moins un axe avant d'ajouter des variantes.",
+    "not_an_axis": "Cet attribut n'est pas un axe de variante.",
+    "used_in_bundle": "Ce produit est un lot : il ne peut pas entrer dans un autre lot.",
+    "nested_bundle": "Un lot ne peut pas contenir un autre lot.",
+    "not_found": "Élément introuvable.",
+    "attr_number": "Nombre attendu (ex. 12,5).",
+    "attr_date": "Date attendue (AAAA-MM-JJ).",
+    "attr_bool": "Oui ou non attendu.",
+    "quantity_range": "Quantité entière entre 1 et 1000.",
+    "attribute_key": "Clé invalide : lettres minuscules, chiffres et _, commençant par une lettre (40 caractères au plus).",
+    "duplicate_in_file": "Cette référence apparaît plusieurs fois dans le fichier.",
+    "variant_sku": "Cette référence est celle d'une variante : modifiez le produit parent."
   },
   "problem": {
     "label_too_small": "L'adresse du QR code est trop longue pour ce format. Choisissez une étiquette plus grande.",
@@ -267,7 +286,16 @@
     "consent_expired": "Le consentement bancaire a expiré : reconnectez la banque.",
     "authorisation_failed": "L'autorisation bancaire a échoué ou a expiré.",
     "not_active": "Cette connexion n'est pas active.",
-    "not_pending": "Cette connexion n'attend pas de consentement."
+    "not_pending": "Cette connexion n'attend pas de consentement.",
+    "product_exists": "Une référence (SKU) de ce produit ou de ses variantes est déjà utilisée.",
+    "product_not_found": "Produit introuvable.",
+    "product_in_bundle": "Ce produit entre dans un lot : retirez-le du lot avant de le supprimer.",
+    "category_exists": "Une catégorie porte déjà ce nom.",
+    "category_in_use": "Des produits utilisent encore cette catégorie.",
+    "category_not_found": "Catégorie introuvable.",
+    "schema_breaks_products": "Ce changement rendrait des produits existants invalides : corrigez-les d'abord.",
+    "too_many_assets": "Ce produit a atteint le nombre maximal de fichiers.",
+    "asset_not_found": "Fichier introuvable."
   },
   "camera": {
     "open": "Ouvrir la caméra",

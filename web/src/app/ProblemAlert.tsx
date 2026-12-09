@@ -83,6 +83,16 @@ const KNOWN = new Set([
   'authorisation_failed',
   'not_active',
   'not_pending',
+  // Sales catalogue.
+  'product_exists',
+  'product_not_found',
+  'product_in_bundle',
+  'category_exists',
+  'category_in_use',
+  'category_not_found',
+  'schema_breaks_products',
+  'too_many_assets',
+  'asset_not_found',
   // Second factors.
   'mfa_invalid',
   'mfa_locked',

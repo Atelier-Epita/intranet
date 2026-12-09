@@ -26,6 +26,8 @@ export interface LineRow {
   itemName?: string;
   /** Server ID (purchase lines). */
   id?: string;
+  /** Deduction line: the quantity is typed positive and sent negative. */
+  adjustment?: boolean;
 }
 
 let seq = 0;
@@ -52,13 +54,14 @@ export function rowsFromLines(
   return (lines ?? []).map((l) => ({
     key: nextKey(),
     description: l.description,
-    quantity: quantityToInput(l.quantity, lang),
+    quantity: quantityToInput(Math.abs(l.quantity), lang),
     unit: l.unit ?? '',
     unitPrice: centsToInput(l.unit_price_cents, lang),
     vatRate: l.vat_rate_bp,
     discount: percentToInput(l.discount_bp, lang),
     itemId: l.item_id,
     id: l.id,
+    ...(l.kind === 'adjustment' ? { adjustment: true } : {}),
   }));
 }
 
@@ -68,6 +71,8 @@ export function rowAmounts(row: LineRow): LineAmounts | undefined {
   const price = parseMoney(row.unitPrice);
   const discount = row.discount.trim() === '' ? 0 : parsePercent(row.discount);
   if (!quantity || price === undefined || discount === undefined) return undefined;
+  if (row.adjustment)
+    return { quantity: -quantity, unit_price_cents: price, vat_rate_bp: row.vatRate };
   return { quantity, unit_price_cents: price, vat_rate_bp: row.vatRate, discount_bp: discount };
 }
 
@@ -98,7 +103,7 @@ export function rowsToLines(rows: readonly LineRow[]): {
     if (price === undefined) errors[`${key}unit_price_cents`] = 'amount';
     if (discount === undefined) errors[`${key}discount_bp`] = 'percent';
     if (row.unit.trim().length > 16) errors[`${key}unit`] = 'max';
-    return {
+    const line: Line & { item_id?: string } = {
       description: row.description.trim(),
       quantity: quantity ?? 0,
       unit: row.unit.trim() || undefined,
@@ -107,6 +112,12 @@ export function rowsToLines(rows: readonly LineRow[]): {
       discount_bp: discount ?? 0,
       ...(row.itemId ? { item_id: row.itemId } : {}),
     };
+    if (row.adjustment) {
+      line.kind = 'adjustment';
+      line.quantity = -line.quantity;
+      line.discount_bp = 0;
+    }
+    return line;
   });
   return { lines, errors };
 }
