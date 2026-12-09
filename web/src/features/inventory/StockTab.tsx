@@ -41,12 +41,35 @@ export function StockTab({ item }: { item: Item }) {
           </strong>
           {item.low_stock && <StatusBadge tone="error">{t('inventory.lowStock')}</StatusBadge>}
         </p>
+        {item.reserved !== undefined && item.quantity !== undefined && (
+          <p className="text-secondary text-sm">
+            {t('inventory.stock.reserved')} :{' '}
+            <strong className="text-primary">{formatQuantity(item.reserved, unit, lang)}</strong> ·{' '}
+            {t('inventory.stock.available')} :{' '}
+            <strong className="text-primary">
+              {formatQuantity(item.quantity - item.reserved, unit, lang)}
+            </strong>
+          </p>
+        )}
         {can(Permissions.stockAdjust) && !item.deleted_at && (
           <Button size="sm" iconLeading={Plus} onPress={() => setOpen(true)}>
             {t('inventory.stock.add')}
           </Button>
         )}
       </div>
+      {item.reservations && item.reservations.length > 0 && (
+        <section aria-label={t('inventory.stock.reservations')}>
+          <h3 className="mb-1 font-semibold text-sm">{t('inventory.stock.reservations')}</h3>
+          <ul className="flex flex-col gap-1 text-secondary text-sm">
+            {item.reservations.map((r) => (
+              <li key={r.key}>
+                {formatQuantity(r.quantity, unit, lang)}
+                {r.reason ? ` — ${r.reason}` : ''}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <DataTable<Movement>
         label={t('inventory.stock.movements')}
         rows={query.data?.items}

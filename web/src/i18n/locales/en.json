@@ -325,7 +325,10 @@
     "no_project": "This order has no project yet.",
     "task_not_found": "Task not found.",
     "too_many_units": "Too many units on a line (1000 maximum).",
-    "too_many_items": "Too many items for this order (5000 maximum)."
+    "too_many_items": "Too many items for this order (5000 maximum).",
+    "stock_reserved": "The remaining stock is reserved for orders.",
+    "reservation_not_found": "Reservation not found.",
+    "too_many_reservations": "Too many open reservations on this item."
   },
   "camera": {
     "open": "Open the camera",

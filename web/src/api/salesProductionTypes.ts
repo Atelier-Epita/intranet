@@ -220,3 +220,25 @@ export interface Dashboard {
   workload: DashboardLoad[];
   activity: ProductionEvent[];
 }
+
+export type StockStatus = 'reserved' | 'short' | 'consumed' | 'released' | 'failed';
+
+export interface StockReservation {
+  id: string;
+  order_id: string;
+  line_id: string;
+  item_id: string;
+  quantity: number;
+  held: number;
+  missing: number;
+  status: StockStatus;
+  need_id?: string;
+  error?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StockView {
+  items: StockReservation[];
+  summary: { lines: number; held: number; missing: number; failed: number };
+}

@@ -289,4 +289,32 @@ describe('ItemSlideout', () => {
     );
     expect(await within(panel).findByText('450 g')).toBeInTheDocument();
   });
+
+  it('shows reserved and available stock with the open reservations', async () => {
+    const consumable = item({
+      kind: 'consumable',
+      unit: 'g',
+      quantity: 500,
+      reserved: 200,
+      reservations: [
+        {
+          key: 'sales:order/O1/line/L1',
+          quantity: 200,
+          reason: 'Commande C-PARIS-2026-0001',
+          created_at: '2026-12-09T10:00:00Z',
+          updated_at: '2026-12-09T10:00:00Z',
+        },
+      ],
+    });
+    mockApi(
+      base({
+        [`GET ${B}/items/i1`]: consumable,
+        [`GET ${B}/items/i1/movements`]: page([]),
+      }),
+    );
+    open([Permissions.inventoryRead], 'stock');
+    const panel = await screen.findByRole('dialog', { name: 'Perceuse' });
+    expect(await within(panel).findByText('300 g')).toBeInTheDocument();
+    expect(within(panel).getByText(/200 g — Commande C-PARIS-2026-0001/)).toBeInTheDocument();
+  });
 });

@@ -10,6 +10,7 @@ import type {
   OrderTrace,
   PurchaseLink,
   PurchaseLinkInput,
+  StockView,
 } from './salesProductionTypes';
 
 const BASE = '/v1/sales';
@@ -75,4 +76,12 @@ export function getOrderMargin(order: string, signal?: Signal): Promise<OrderMar
 
 export function getDashboard(site?: string, signal?: Signal): Promise<Dashboard> {
   return request(`${BASE}/dashboard${site ? `?site=${enc(site)}` : ''}`, { signal });
+}
+
+export function getOrderStock(order: string, signal?: Signal): Promise<StockView> {
+  return request(`${BASE}/orders/${enc(order)}/stock`, { signal });
+}
+
+export function syncOrderStock(order: string): Promise<StockView> {
+  return request(`${BASE}/orders/${enc(order)}/stock/sync`, { method: 'POST' });
 }

@@ -205,7 +205,11 @@
       "out": "Sortie",
       "adjust": "Ajustement"
     },
-    "saved": "Mouvement enregistré."
+    "saved": "Mouvement enregistré.",
+    "available": "Disponible",
+    "reserved": "Réservé",
+    "reservations": "Réservations",
+    "noReservations": "Aucune réservation."
   },
   "maintenance": {
     "empty": "Aucun plan de maintenance.",

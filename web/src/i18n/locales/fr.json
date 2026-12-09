@@ -326,7 +326,10 @@
     "no_project": "Cette commande n'a pas encore de projet.",
     "task_not_found": "Tâche introuvable.",
     "too_many_units": "Trop d'unités sur une ligne (1000 maximum).",
-    "too_many_items": "Trop de fiches pour cette commande (5000 maximum)."
+    "too_many_items": "Trop de fiches pour cette commande (5000 maximum).",
+    "stock_reserved": "Le stock restant est réservé pour des commandes.",
+    "reservation_not_found": "Réservation introuvable.",
+    "too_many_reservations": "Trop de réservations ouvertes sur cet article."
   },
   "camera": {
     "open": "Ouvrir la caméra",

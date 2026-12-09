@@ -15,6 +15,7 @@ export const salesKeys = {
   revisions: (id: string) => ['sales', 'orders', 'revisions', id] as const,
   items: () => ['sales', 'items'] as const,
   dashboard: (site: string) => ['sales', 'dashboard', site] as const,
+  stock: (order: string) => ['sales', 'stock', order] as const,
   designs: (order: string) => ['sales', 'designs', order] as const,
   links: (order: string) => ['sales', 'purchases', order] as const,
   trace: (order: string) => ['sales', 'trace', order] as const,

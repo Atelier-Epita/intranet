@@ -550,5 +550,26 @@
     "loadValue": "{{todo}} à faire, {{progress}} en cours",
     "activity": "Activité récente",
     "noActivity": "Aucune activité."
+  },
+  "stock": {
+    "title": "Stock réservé",
+    "empty": "Aucune ligne de cette commande ne réserve de stock.",
+    "line": "Ligne",
+    "item": "Article",
+    "needed": "Besoin",
+    "held": "Réservé",
+    "missing": "Manquant",
+    "status": "Statut",
+    "sync": "Actualiser le stock",
+    "synced": "Stock actualisé.",
+    "needOpened": "Besoin d'achat ouvert",
+    "summary": "{{held}} réservé(s), {{missing}} manquant(s)",
+    "statuses": {
+      "reserved": "Réservé",
+      "short": "Partiel",
+      "consumed": "Consommé",
+      "released": "Libéré",
+      "failed": "À réessayer"
+    }
   }
 }

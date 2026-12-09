@@ -70,12 +70,23 @@ export interface ItemPatch {
   version?: number;
 }
 
+export interface Reservation {
+  key: string;
+  quantity: number;
+  reason?: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Item extends ItemFields {
   id: string;
   version: number;
   status: ItemStatus;
   short_code: string;
   quantity?: number;
+  /** Quantity held by open reservations (available = quantity − reserved). */
+  reserved?: number;
+  reservations?: Reservation[];
   low_stock?: boolean;
   custody?: { sheet_id?: string; since?: string };
   use_count?: number;

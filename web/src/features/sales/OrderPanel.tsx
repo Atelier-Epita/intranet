@@ -24,6 +24,7 @@ import {
   OrderRevisions,
 } from './OrderDetails';
 import { InvoiceDialog, ReceiptDialog } from './OrderDialogs';
+import { OrderStock } from './OrderStock';
 import { CustomerName, OrderStatusBadge } from './orderUi';
 
 /** Order slide-out (`?panel=order&id=…`): details, workflow actions, documents and revisions. */
@@ -65,6 +66,7 @@ function OrderDetails({ order, onDeleted }: { order: Order; onDeleted: () => voi
   const refresh = (o: Order) => {
     client.setQueryData(salesKeys.order(o.id), o);
     void client.invalidateQueries({ queryKey: salesKeys.orders() });
+    void client.invalidateQueries({ queryKey: salesKeys.stock(o.id) });
   };
   const move = useMutation({
     mutationFn: (status: OrderStatus) => changeOrderStatus(order.id, status),
@@ -236,6 +238,7 @@ function OrderDetails({ order, onDeleted }: { order: Order; onDeleted: () => voi
       />
       <OrderLinesTable order={order} onReceive={can.receive ? setReceiving : undefined} />
       <OrderPromotionsList order={order} />
+      <OrderStock order={order} />
       <TotalsView totals={order.totals} title={t('finance.totals.saved')} />
       {order.notes && <p className="whitespace-pre-line text-sm text-tertiary">{order.notes}</p>}
       <OrderDocuments

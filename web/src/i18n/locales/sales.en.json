@@ -550,5 +550,26 @@
     "loadValue": "{{todo}} to do, {{progress}} in progress",
     "activity": "Recent activity",
     "noActivity": "No activity."
+  },
+  "stock": {
+    "title": "Reserved stock",
+    "empty": "No line of this order reserves stock.",
+    "line": "Line",
+    "item": "Item",
+    "needed": "Needed",
+    "held": "Reserved",
+    "missing": "Missing",
+    "status": "Status",
+    "sync": "Refresh the stock",
+    "synced": "Stock refreshed.",
+    "needOpened": "Purchase need opened",
+    "summary": "{{held}} reserved, {{missing}} missing",
+    "statuses": {
+      "reserved": "Reserved",
+      "short": "Partial",
+      "consumed": "Consumed",
+      "released": "Released",
+      "failed": "To retry"
+    }
   }
 }
