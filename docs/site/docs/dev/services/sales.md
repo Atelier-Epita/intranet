@@ -8,7 +8,7 @@ description: Sales catalogue, promotions and customer orders — quotes and invo
 **Status**: in progress (`services/sales`, specs: `docs/specs/sales.md`). Delivery steps 1 (skeleton, catalogue,
 attribute schemas, assets), 2 (promotions, orders, quote and invoice generation) and 3 (project creation, production
 items, tasks, groups, barcodes and labels) and 4 (failures and replacements, designs in bulk, purchasing trace and
-margin) and 5 (manager dashboard, web screens) are implemented: the five delivery steps are done. Runs in the `apps`
+margin) and 5 (manager dashboard, web screens) are implemented: the five delivery steps are done, followed by the stock reservation. Runs in the `apps`
 profile of `docker-compose.yml` on port 8095 and is reached through the gateway route `/v1/sales`. Web screens:
 `/app/sales` (products, with the form, variants, bundle contents, task templates, files, bulk actions and CSV
 import / export), `/app/sales/categories` (attribute schema editor), `/app/sales/dashboard` (manager dashboard), `/app/sales/orders` (list, editor and detail
@@ -19,8 +19,8 @@ services). Nothing is clothing-specific: each category declares typed attributes
 variants and files. The catalogue is the entry point of the sales flow `catalogue → order → quote / invoice /
 project`.
 
-**Limits**: no stock and no stock reservation (supplier and inventory links are references, checked for format
-only); files are stored by [files](./files.md); quotes, invoices and credit notes live in
+**Limits**: no stock of its own: the supplier and inventory links are references, checked for format only, and
+the stock of resold lines is reserved in [inventory](./inventory.md) (see Stock reservation); files are stored by [files](./files.md); quotes, invoices and credit notes live in
 [finance](./finance.md), sales only creates them and mirrors their state.
 
 ## Model
@@ -173,8 +173,21 @@ projects service only receives the project): `production_items`, `production_tas
   item belonging to its line, the others `unassigned`. `Compute` (pure) gives the margin: revenue is the net
   total of the order, purchases the linked purchases not `rejected` or `cancelled` (needs and those are
   `pending`), margin in cents and basis points, and the rework rate (failed units over units sold, replacements
-  excluded). Materials consumed from stock are not valued (stock reservation is deferred). Costs are
+  excluded). Materials consumed from stock are not valued. Costs are
   restricted to `sales.dashboard.read`.
+- **Stock reservation** (`internal/stock`, `internal/inventoryclient`; collection `stock_reservations`, unique
+  `order_id` + `line_id`): inventory holds the reservations (key `sales:order/<order>/line/<line>`, atomically with the
+  stock); sales keeps one record per resold line linked to an inventory item, with the quantity needed, held and
+  missing, the status (`reserved`, `short`, `consumed`, `released`, `failed`) and the need opened. `Plan` (pure) turns
+  the order status and lines into steps: confirmed, in production or ready → reserve the lines (a changed item is
+  released first), release the lines that are gone; delivered or closed → consume; draft, cancelled or deleted →
+  release. `Sync` runs the steps with the caller's token (inventory applies `inventory.stock.reserve`), records
+  the outcome, and an unchanged record is not rewritten. An inventory failure is stored as `failed` with its problem
+  code and never fails the request that triggered the sync: the API syncs after a status change, an amendment, the
+  project creation and the production sync, and `POST /orders/{id}/stock/sync` retries on demand. Once the order has
+  a project, each `short` record opens one project need (kind `consumable`, the missing quantity) and links it to the
+  line in the purchasing trace; the need is not changed when the stock later arrives. Quantities are in the unit of
+  the inventory item (1 sold = 1). Audit `sales.stock.reserve/release/consume/need`, events `sales.stock.*`.
 - **Dashboard** (`internal/dashboard`): `GET /v1/sales/dashboard[?site]` for `sales.dashboard.read`. The scope of that
   permission (`Lookup`: all, sites, IDs) bounds the orders read (at most 1000 live orders); the active ones
   (`confirmed`, `in_production`, `ready`) are detailed with one read of their items, tasks, links and latest events,
@@ -264,6 +277,8 @@ OpenAPI: [API reference](/dev/api/sales) (`services/sales/openapi.yaml`). Lists 
 | POST | `/v1/sales/items/{id}/failure` | `{reason, task_id, replace, rebuy}`, 201 with the replacement |
 | GET, POST | `/v1/sales/orders/{id}/purchases` | links; link `{kind: purchase\|need, ref_id, line_id, item_id, note}` |
 | POST, DELETE | `/v1/sales/orders/{id}/purchases/{link}/refresh`, `/v1/sales/orders/{id}/purchases/{link}` | |
+| GET | `/v1/sales/orders/{id}/stock` | reservations of the order, `sales.order.read` |
+| POST | `/v1/sales/orders/{id}/stock/sync` | reconcile now, `sales.order.update` |
 | GET | `/v1/sales/dashboard?site` | manager dashboard, `sales.dashboard.read` |
 | GET | `/v1/sales/orders/{id}/trace`, `/v1/sales/orders/{id}/margin` | `sales.dashboard.read` |
 | GET | `/v1/sales/production/progress?order&project` | completion, scope filtered |
@@ -323,6 +338,7 @@ OpenAPI: [API reference](/dev/api/sales) (`services/sales/openapi.yaml`). Lists 
 | `AUTHZ_URL` | `http://localhost:8081` | authz decisions and scope lookups |
 | `FINANCE_URL` | `http://localhost:8091` | finance (customers, quotes, invoices) |
 | `PROJECTS_URL` | `http://localhost:8088` | projects (creation of the project of an order) |
+| `INVENTORY_URL` | `http://localhost:8085` | inventory (stock reservations of resold lines) |
 | `SALES_PUBLIC_URL` | `https://atelier-maker.fr` | intranet address encoded in the QR codes of the labels |
 | `SALES_TIMEZONE` | `Europe/Paris` | time zone of the order number year |
 | `SALES_PURGE_DELAY` | `720h` | soft delete → purge delay |

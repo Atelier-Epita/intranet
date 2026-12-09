@@ -165,9 +165,9 @@ Project roles never receive treasury or global permissions.
 Each step ships with tests (target 85-90% coverage, testcontainers integration), OpenAPI, docs and
 frontend, and must pass CI.
 
-## Later versions (out of the first release)
+## Later versions
 
-- **Stock reservation**: confirming an order reserves the stock of resold inventory items so the same
+- **Stock reservation** (**Done**, after the five steps): confirming an order reserves the stock of resold inventory items so the same
   units cannot be promised twice. Reservations are released on cancellation, consumed on delivery, and
   shown as available versus reserved quantities in inventory; insufficient stock after reservation
   creates a purchase need. The first release only creates purchase requests for missing resold items and
@@ -321,4 +321,4 @@ library is a later theoretical design), `audit`, `authz`, `notifications`, `sear
 2. Create a `feat/sales-...` branch (never work on `main`).
 3. Break the delivery order into a todo list and build step 1 (service skeleton, catalogue, attribute
    schemas, assets) with tests, OpenAPI, docs and frontend before moving on.
-4. Stock reservation is deferred to a later version; do not build it in the first release.
+4. Stock reservation was deferred out of the first release and has since been built (see Later versions).

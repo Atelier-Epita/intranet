@@ -28,6 +28,15 @@ are routed through devices). Training requirements are indicative only.
 - **Consumable** extras: unit (`piece`, `m`, `g`, `kg`, `ml`, `l`, `sheet`), quantity, `low_stock_threshold`,
   `unit_cost`. Stock movements `in` | `out` | `adjust` (reason, project, reference); a movement making the stock
   negative is refused (except `adjust`). Project cost = sum of `out` movements × unit cost.
+- **Reservations** (`item/reservation.go`): a consumable carries open reservations (`reservations`, total `reserved`;
+  available = quantity − reserved), embedded in the item so that availability is checked and changed atomically with
+  the stock (optimistic version, retried). A reservation is identified by an opaque `key` (sales uses
+  `sales:order/<order>/line/<line>`): `Reserve` sets the quantity of a key (0 releases; `partial` holds what is
+  available and reports `short`; otherwise 409 `insufficient_stock`), `Release` ends it (idempotent) and `Consume`
+  writes an `out` movement of the held quantity (reference = key) and ends it in one save. An `out` movement
+  that would leave less than the other reservations hold fails with 409 `stock_reserved`; `adjust` is not
+  restricted (a later `Consume` then fails with `insufficient_stock`). At most 200 open reservations per item. Events
+  `inventory.stock.reserved` / `released` (consumption is a `moved` out), audit `inventory.stock.reserve/release`.
 - **Low stock**: emitted once per downward crossing of the threshold, only when the site setting
   `low_stock_alerts` is enabled (disabled by default).
 - **Short code**: `A-` + 8 Crockford base32 symbols (40 random bits). QR content is
@@ -86,6 +95,8 @@ each item separately and answer `200` with one `{id, ok, error}` result per item
 | POST | `/items/:id/restore` | `inventory.item.delete` |
 | GET | `/items/:id/history` | `inventory.item.read` |
 | GET, POST | `/items/:id/movements` | `inventory.item.read` / `inventory.stock.adjust` |
+| GET | `/items/:id/reservations` | `inventory.item.read` |
+| POST | `/items/:id/reservations`, `/reservations/release`, `/reservations/consume` | `inventory.stock.reserve` on `…:stock/<id>` |
 | GET | `/label-templates` | `inventory.item.read` scope; cursor-paginated physical formats |
 | GET | `/items/:id/label.svg?template=` | `inventory.item.read`; mini, small, medium (default), large |
 | POST | `/items/:id/print-label` | `inventory.label.print` (202, publishes the print request) |
@@ -119,12 +130,12 @@ each item separately and answer `200` with one `{id, ok, error}` result per item
 |---|---|---|
 | RPC out | `authz.v1.AuthzService/Check`, `LookupResources` | permission checks and list scopes |
 | Kafka out | `inventory.item.v1` | `created`, `updated`, `moved`, `status_changed`, `deleted`, `restored`, `purged` |
-| Kafka out | `inventory.stock.v1` | `moved`, `low` (keyed by item ID) |
+| Kafka out | `inventory.stock.v1` | `moved`, `low`, `reserved`, `released` (keyed by item ID) |
 | Kafka out | `inventory.location.v1` | `created`, `updated`, `moved`, `deleted` (subject and key = location ID, see below) |
 | Kafka out | `inventory.maintenance.v1` | `plan_created`, `plan_updated`, `plan_deleted`, `task_due`, `task_completed` |
 | Kafka out | `inventory.issue.v1` | `reported`, `updated`, `status_changed` |
 | Kafka out | `inventory.label.v1` | `print_requested` (item, short code, QR URL, template, copies, printer) |
-| Kafka out | `audit.records.v1` | `inventory.item.create/update/status_change/move/delete/restore/custody/purge`, `inventory.stock.in/out/adjust`, `inventory.label.print`, `inventory.location.create/update/delete/move/type_create/type_update/type_delete`, `inventory.settings.update`, `inventory.maintenance.plan_create/plan_update/plan_delete/task_due/task_complete`, `inventory.issue.report/update/status_change`, exports `inventory.item.export`, `inventory.location.export` |
+| Kafka out | `audit.records.v1` | `inventory.item.create/update/status_change/move/delete/restore/custody/purge`, `inventory.stock.in/out/adjust/reserve/release`, `inventory.label.print`, `inventory.location.create/update/delete/move/type_create/type_update/type_delete`, `inventory.settings.update`, `inventory.maintenance.plan_create/plan_update/plan_delete/task_due/task_complete`, `inventory.issue.report/update/status_change`, exports `inventory.item.export`, `inventory.location.export` |
 | Kafka in | `finance.purchase.v1` (`INVENTORY_PURCHASE_TOPIC`), group `inventory-purchases` | `finance.purchase.received`: one stock `in` movement per received line with an item (reference `purchase:<purchase>:<line>:<receipt_seq>`, legacy events without `receipt_seq` keep `purchase:<purchase>:<line>`; idempotent on redelivery; quantity in item units, `quantity_milli` preferred), weighted average `unit_cost` (euros, from `unit_cost_cents`); unknown, deleted or non-consumable items are skipped |
 | Kafka in | `borrowing.sheet.v1` (`INVENTORY_CUSTODY_TOPIC`), group `inventory-custody` | `checked_out` → `borrowed` (+1 use), `items_returned` → `available`; idempotent per sheet, unknown or deleted items and malformed events (or more than 500 items) are skipped |
 

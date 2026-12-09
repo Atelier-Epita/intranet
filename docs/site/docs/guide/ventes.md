@@ -8,7 +8,7 @@ description: Tenir le catalogue des produits vendus par L'Atelier, les promotion
 
 Le menu **Ventes** (`/app/sales`) rassemble ce que L'Atelier vend : vêtements brodés ou floqués, pièces imprimées en
 3D, découpes, prestations… Cette version couvre le **catalogue**, les **promotions**, les **commandes** (avec leurs devis et leurs factures
-générés dans Finances) et la **production** : le projet d'une commande, une fiche par pièce à fabriquer, leurs tâches, leurs codes-barres et leurs étiquettes. Les **échecs et reprises**, les **designs en lot** et le **suivi des achats avec la marge** sont décrits plus bas ; les tableaux de bord arrivent dans la version suivante. Les boutons n'apparaissent que si vous avez le droit
+générés dans Finances) et la **production** : le projet d'une commande, une fiche par pièce à fabriquer, leurs tâches, leurs codes-barres et leurs étiquettes. Les **échecs et reprises**, les **designs en lot** et le **suivi des achats avec la marge** sont décrits plus bas ; le **tableau de bord** du responsable et la **réservation du stock** sont décrits plus bas. Les boutons n'apparaissent que si vous avez le droit
 correspondant. Les noms d'opérations de l'[API Sales](/dev/api/sales) sont indiqués entre parenthèses.
 
 Le module a jusqu'à six onglets : **Commandes**, **Production**, **Tableau de bord** (réservé aux gestionnaires), **Produits**, **Catégories** et **Promotions**.
@@ -53,7 +53,32 @@ recherche (numéro, objet, client) se combinent. Chaque commande porte un numér
 Un **lot** ajouté à la commande apparaît comme une ligne d'en-tête suivie des lignes de ses composants, au prix de
 0 : seul le prix du lot est facturé. Une commande brouillon peut être modifiée librement ou **supprimée**.
 
-### Tableau de bord
+### Stock réservé
+
+Une ligne **revendue** (`Revendu`) dont le produit est lié à un **article de stock** de l'inventaire (un
+consommable : sweats blancs, fil, boutons…) réserve ce stock dès que la commande est **confirmée**, pour que les mêmes
+pièces ne soient pas promises deux fois. La section **Stock réservé** de la fiche de commande montre, pour chaque
+ligne concernée, le besoin, la quantité **réservée** et la quantité **manquante** :
+
+- **Réservé** : tout le besoin est tenu en réserve. Dans l'inventaire, l'article affiche alors la quantité
+  **réservée** et la quantité **disponible** (stock moins réservations) ; une sortie manuelle ne peut pas entamer ce
+  qui est réservé (message « Le stock restant est réservé pour des commandes »).
+- **Partiel** : le stock ne suffit pas. Ce qui existe est réservé et la quantité manquante devient un **besoin
+  d'achat** du projet de la commande (type consommable), ouvert dès que le projet existe et rattaché à la ligne dans
+  la trace des achats. Quand le stock arrive, **Actualiser le stock** réserve le reste ; le besoin déjà ouvert
+  n'est pas modifié.
+- **Consommé** : à la **livraison** de la commande, la quantité réservée sort du stock (un mouvement de sortie
+  portant la référence de la réservation). **Libéré** : une annulation, ou une ligne retirée ou changée par un
+  avenant, rend le stock.
+- **À réessayer** : l'inventaire n'a pas pu être joint ou a refusé (droit manquant, article qui n'est pas un
+  consommable) ; la cause est affichée et **Actualiser le stock** (ou le prochain changement de la commande) réessaie.
+  La commande, elle, est bien confirmée.
+
+Les droits : la réservation est faite avec vos droits, il faut donc `inventory.stock.reserve` (Bureau, Trésorier et Lab
+Manager) ; **Actualiser le stock** demande `sales.order.update`. Une quantité vendue est comptée en unité de l'article
+de stock (1 pièce vendue = 1 unité). Les lignes d'un brouillon ne réservent rien.
+
+## Tableau de bord
 
 L'onglet **Tableau de bord** (`/app/sales/dashboard`, permission `sales.dashboard.read`, Bureau et Trésorier) donne
 la vue du responsable sur les commandes **en cours** (confirmées, en production ou prêtes) des sites que votre
@@ -377,6 +402,7 @@ d'abord les produits concernés. Une catégorie ne peut être supprimée que si 
 | `sales.item.update_task` | changer le statut, le responsable et le texte des tâches, ajouter une tâche |
 | `sales.item.print` | imprimer les étiquettes |
 | `sales.item.report_failure` | signaler un échec et ouvrir une pièce de remplacement |
+| `inventory.stock.reserve` | réserver, libérer et consommer le stock d'un consommable pour une commande (droit de projet) |
 | `sales.dashboard.read` | voir le tableau de bord, les achats liés, la trace et la marge d'une commande (droit global) |
 
 À l'installation, les rôles **Bureau** et **Trésorier** reçoivent toutes ces permissions ; **Coordinateur** peut

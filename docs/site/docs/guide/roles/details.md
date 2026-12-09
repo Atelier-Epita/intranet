@@ -77,6 +77,7 @@ déjà appliquées par l'API.
 | `inventory.location.delete` | globale |  |  |
 | `inventory.item.read_all` | globale | oui |  |
 | `inventory.stock.adjust` | projet |  |  |
+| `inventory.stock.reserve` | projet |  |  |
 | `inventory.maintenance.manage` | globale |  |  |
 | `inventory.issue.report` | projet |  |  |
 | `inventory.issue.handle` | globale |  |  |

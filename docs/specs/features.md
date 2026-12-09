@@ -175,7 +175,8 @@ Entry point for selling what the makerspace produces (details in [sales](./sales
   lines and items, with the trace and the margin of an order.
 - Manager dashboard: active orders with completion, late orders, blocked items, failures and rework rate, workload per
   assignee, recent activity and margin per order.
-- Later: stock reservation of resold items.
+- Stock reservation: confirming an order reserves the stock of resold inventory consumables (held in inventory, available
+  versus reserved), the shortage becomes a project purchase need, cancelling releases and delivering consumes.
 
 ## Notifications
 
