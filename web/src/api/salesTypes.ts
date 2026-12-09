@@ -153,3 +153,220 @@ export interface SalesImportReport {
   errors: { line: number; column?: string; message: string }[] | null;
   lines?: { line: number; id?: string; status?: 'created' | 'updated'; error?: string }[];
 }
+
+// Promotions.
+
+export const PROMOTION_KINDS = ['percent', 'fixed'] as const;
+export type PromotionKind = (typeof PROMOTION_KINDS)[number];
+
+export const PROMOTION_SCOPES = ['order', 'line', 'product', 'category'] as const;
+export type PromotionScope = (typeof PROMOTION_SCOPES)[number];
+
+export const PROMOTION_STACKINGS = ['cumulative', 'exclusive'] as const;
+export type PromotionStacking = (typeof PROMOTION_STACKINGS)[number];
+
+export interface PromotionInput {
+  name: string;
+  description: string;
+  code: string;
+  kind: PromotionKind;
+  /** Basis points (percent) or cents (fixed). */
+  value: number;
+  scope: PromotionScope;
+  product_ids: string[];
+  category_ids: string[];
+  starts_on: string;
+  ends_on: string;
+  min_order_cents: number;
+  stacking: PromotionStacking;
+  active: boolean;
+}
+
+export interface Promotion extends PromotionInput {
+  id: string;
+  version: number;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at?: string;
+}
+
+export interface PromotionFilters {
+  q?: string;
+  active?: 'true' | 'false';
+  deleted?: boolean;
+}
+
+// Orders.
+
+export const ORDER_STATUSES = [
+  'draft',
+  'confirmed',
+  'in_production',
+  'ready',
+  'delivered',
+  'closed',
+  'cancelled',
+] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export const SOURCINGS = ['resold', 'customer_supplied', 'service_only'] as const;
+export type Sourcing = (typeof SOURCINGS)[number];
+
+export const INVOICE_MODES = ['full', 'deposit', 'delivery'] as const;
+export type InvoiceMode = (typeof INVOICE_MODES)[number];
+
+export interface OrderLineInput {
+  id?: string;
+  product_id?: string;
+  variant_sku?: string;
+  description?: string;
+  quantity: number;
+  unit?: string;
+  unit_price_cents?: number;
+  vat_rate_bp?: number;
+  discount_bp: number;
+  sourcing: Sourcing;
+  attributes: Record<string, string>;
+  file_ids: string[];
+}
+
+export interface PromotionUse {
+  promotion_id?: string;
+  code?: string;
+  lines?: number[];
+}
+
+export interface OrderInput {
+  site_id: string;
+  customer_id: string;
+  subject: string;
+  notes: string;
+  delivery_date: string;
+  lines: OrderLineInput[];
+  promotions: PromotionUse[];
+  reason: string;
+}
+
+export interface OrderLine {
+  id: string;
+  parent_line_id?: string;
+  per_parent?: number;
+  product_id?: string;
+  category_id?: string;
+  sku?: string;
+  variant_sku?: string;
+  description: string;
+  details?: string;
+  quantity: number;
+  unit?: string;
+  unit_price_cents: number;
+  vat_rate_bp: number;
+  discount_bp: number;
+  sourcing: Sourcing;
+  inventory_item_id?: string;
+  attributes: Record<string, string>;
+  file_ids: string[];
+  received_quantity: number;
+  receipt_notes?: string;
+  receipt_file_ids?: string[];
+  net_cents: number;
+  discount_cents: number;
+  invoiced_quantity: number;
+  invoiced_discount_cents: number;
+}
+
+export interface AppliedPromotion {
+  promotion_id: string;
+  name: string;
+  code?: string;
+  kind: PromotionKind;
+  value: number;
+  scope: PromotionScope;
+  stacking: PromotionStacking;
+  min_order_cents: number;
+  line_ids?: string[];
+  cents: number;
+  allocations: { line_id: string; cents: number }[];
+}
+
+export interface OrderDocument {
+  key: string;
+  id?: string;
+  kind: 'quote' | 'invoice' | 'credit_note';
+  mode?: InvoiceMode | 'quote';
+  number?: string;
+  status: string;
+  gross_cents: number;
+  paid_cents: number;
+  deposit_bp?: number;
+  revision: number;
+  deleted: boolean;
+  created_at: string;
+}
+
+export interface OrderTotals {
+  goods_cents: number;
+  discount_cents: number;
+  net_cents: number;
+  vat_cents: number;
+  gross_cents: number;
+  breakdown: { rate_bp: number; base_cents: number; vat_cents: number }[];
+}
+
+export interface Order {
+  id: string;
+  version: number;
+  site_id: string;
+  number: string;
+  status: OrderStatus;
+  customer_id?: string;
+  /** Project created for the production of the order. */
+  project_id?: string;
+  subject: string;
+  notes: string;
+  delivery_date?: string;
+  lines: OrderLine[];
+  promotions: AppliedPromotion[];
+  totals: OrderTotals;
+  revision: number;
+  documents: OrderDocument[];
+  /** What the caller may do now (edit, delete, confirm, cancel, advance, quote, invoice, receive). */
+  capabilities: Record<string, boolean>;
+  next_status?: OrderStatus;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  confirmed_at?: string;
+}
+
+export interface OrderFilters {
+  site?: string;
+  status?: string;
+  customer?: string;
+  q?: string;
+}
+
+export interface OrderRevision {
+  id: string;
+  order_id: string;
+  revision: number;
+  reason: string;
+  order: Order;
+  created_by: string;
+  created_at: string;
+}
+
+export interface InvoiceRequest {
+  mode: InvoiceMode;
+  deposit_bp?: number;
+  lines?: { line_id: string; quantity: number }[];
+  service_date?: string;
+  notes?: string;
+}
+
+export interface ReceiptInput {
+  received_quantity: number;
+  notes: string;
+  file_ids: string[];
+}

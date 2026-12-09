@@ -17,12 +17,22 @@ interface PickerProps {
   className?: string;
 }
 
-/** Product search-as-you-type picker (bundle components); `exclude` hides the edited product. */
+/**
+ * Product search-as-you-type picker (bundle components, order lines); `exclude` hides the edited
+ * product, `bundles` also offers bundles and `activeOnly` hides products no longer on sale.
+ */
 export function ProductPicker({
   exclude,
+  bundles = false,
+  activeOnly = false,
   onChange,
   ...props
-}: PickerProps & { exclude?: string; onChange: (id: string, product?: Product) => void }) {
+}: PickerProps & {
+  exclude?: string;
+  bundles?: boolean;
+  activeOnly?: boolean;
+  onChange: (id: string, product?: Product) => void;
+}) {
   const { t } = useTranslation();
   const resolved = useQuery({
     queryKey: salesKeys.product(props.value),
@@ -37,9 +47,9 @@ export function ProductPicker({
       onChange={onChange}
       resolved={resolved.data?.name}
       search={async (q, signal) =>
-        (await listProducts({ q, limit: 10 }, signal)).items.filter(
-          (p) => p.id !== exclude && p.components.length === 0,
-        )
+        (
+          await listProducts({ q, limit: 10, active: activeOnly ? 'true' : undefined }, signal)
+        ).items.filter((p) => p.id !== exclude && (bundles || p.components.length === 0))
       }
       queryKey={[...salesKeys.products(), 'picker']}
       getLabel={(p) => p.name}

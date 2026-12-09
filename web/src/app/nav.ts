@@ -52,7 +52,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   { key: 'members', to: '/app/members', permission: Permissions.membersRead },
   { key: 'finance', to: '/app/finance', anyOf: FINANCE_PERMISSIONS },
-  { key: 'sales', to: '/app/sales', permission: Permissions.salesProductRead },
+  {
+    key: 'sales',
+    to: '/app/sales',
+    anyOf: [
+      Permissions.salesProductRead,
+      Permissions.salesOrderRead,
+      Permissions.salesPromotionRead,
+    ],
+  },
   { key: 'devices', to: '/app/devices', permission: Permissions.devicesRead },
   { key: 'admin', to: '/app/admin', anyOf: ADMIN_PERMISSIONS },
 ];

@@ -62,6 +62,9 @@ import { Route as AppProjectsNewRouteImport } from './routes/app/projects/new'
 import { Route as AppQCodeRouteImport } from './routes/app/q.$code'
 import { Route as AppSalesIndexRouteImport } from './routes/app/sales/index'
 import { Route as AppSalesCategoriesRouteImport } from './routes/app/sales/categories'
+import { Route as AppSalesOrdersRouteImport } from './routes/app/sales/orders'
+import { Route as AppSalesProductionRouteImport } from './routes/app/sales/production'
+import { Route as AppSalesPromotionsRouteImport } from './routes/app/sales/promotions'
 import { Route as FinanceBankCallbackRouteImport } from './routes/finance/bank/callback'
 import { Route as AppAdminRolesIndexRouteImport } from './routes/app/admin/roles/index'
 import { Route as AppAdminRolesRoleIdRouteImport } from './routes/app/admin/roles/$roleId'
@@ -355,6 +358,21 @@ const AppSalesCategoriesRoute = AppSalesCategoriesRouteImport.update({
   path: '/categories',
   getParentRoute: () => AppSalesRoute,
 } as any)
+const AppSalesOrdersRoute = AppSalesOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => AppSalesRoute,
+} as any)
+const AppSalesProductionRoute = AppSalesProductionRouteImport.update({
+  id: '/production',
+  path: '/production',
+  getParentRoute: () => AppSalesRoute,
+} as any)
+const AppSalesPromotionsRoute = AppSalesPromotionsRouteImport.update({
+  id: '/promotions',
+  path: '/promotions',
+  getParentRoute: () => AppSalesRoute,
+} as any)
 const FinanceBankCallbackRoute = FinanceBankCallbackRouteImport.update({
   id: '/finance/bank/callback',
   path: '/finance/bank/callback',
@@ -550,6 +568,9 @@ export interface FileRoutesByFullPath {
   '/app/projects/new': typeof AppProjectsNewRoute
   '/app/q/$code': typeof AppQCodeRoute
   '/app/sales/categories': typeof AppSalesCategoriesRoute
+  '/app/sales/orders': typeof AppSalesOrdersRoute
+  '/app/sales/production': typeof AppSalesProductionRoute
+  '/app/sales/promotions': typeof AppSalesPromotionsRoute
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
   '/app/admin/': typeof AppAdminIndexRoute
   '/app/borrowing/': typeof AppBorrowingIndexRoute
@@ -627,6 +648,9 @@ export interface FileRoutesByTo {
   '/app/projects/new': typeof AppProjectsNewRoute
   '/app/q/$code': typeof AppQCodeRoute
   '/app/sales/categories': typeof AppSalesCategoriesRoute
+  '/app/sales/orders': typeof AppSalesOrdersRoute
+  '/app/sales/production': typeof AppSalesProductionRoute
+  '/app/sales/promotions': typeof AppSalesPromotionsRoute
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
   '/app/admin': typeof AppAdminIndexRoute
   '/app/borrowing': typeof AppBorrowingIndexRoute
@@ -711,6 +735,9 @@ export interface FileRoutesById {
   '/app/projects/new': typeof AppProjectsNewRoute
   '/app/q/$code': typeof AppQCodeRoute
   '/app/sales/categories': typeof AppSalesCategoriesRoute
+  '/app/sales/orders': typeof AppSalesOrdersRoute
+  '/app/sales/production': typeof AppSalesProductionRoute
+  '/app/sales/promotions': typeof AppSalesPromotionsRoute
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
   '/app/admin/': typeof AppAdminIndexRoute
   '/app/borrowing/': typeof AppBorrowingIndexRoute
@@ -795,6 +822,9 @@ export interface FileRouteTypes {
     | '/app/projects/new'
     | '/app/q/$code'
     | '/app/sales/categories'
+    | '/app/sales/orders'
+    | '/app/sales/production'
+    | '/app/sales/promotions'
     | '/finance/bank/callback'
     | '/app/admin/'
     | '/app/borrowing/'
@@ -872,6 +902,9 @@ export interface FileRouteTypes {
     | '/app/projects/new'
     | '/app/q/$code'
     | '/app/sales/categories'
+    | '/app/sales/orders'
+    | '/app/sales/production'
+    | '/app/sales/promotions'
     | '/finance/bank/callback'
     | '/app/admin'
     | '/app/borrowing'
@@ -955,6 +988,9 @@ export interface FileRouteTypes {
     | '/app/projects/new'
     | '/app/q/$code'
     | '/app/sales/categories'
+    | '/app/sales/orders'
+    | '/app/sales/production'
+    | '/app/sales/promotions'
     | '/finance/bank/callback'
     | '/app/admin/'
     | '/app/borrowing/'
@@ -1374,6 +1410,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSalesCategoriesRouteImport
       parentRoute: typeof AppSalesRoute
     }
+    '/app/sales/orders': {
+      id: '/app/sales/orders'
+      path: '/orders'
+      fullPath: '/app/sales/orders'
+      preLoaderRoute: typeof AppSalesOrdersRouteImport
+      parentRoute: typeof AppSalesRoute
+    }
+    '/app/sales/production': {
+      id: '/app/sales/production'
+      path: '/production'
+      fullPath: '/app/sales/production'
+      preLoaderRoute: typeof AppSalesProductionRouteImport
+      parentRoute: typeof AppSalesRoute
+    }
+    '/app/sales/promotions': {
+      id: '/app/sales/promotions'
+      path: '/promotions'
+      fullPath: '/app/sales/promotions'
+      preLoaderRoute: typeof AppSalesPromotionsRouteImport
+      parentRoute: typeof AppSalesRoute
+    }
     '/finance/bank/callback': {
       id: '/finance/bank/callback'
       path: '/finance/bank/callback'
@@ -1704,11 +1761,17 @@ const AppFinanceRouteWithChildren = AppFinanceRoute._addFileChildren(
 
 interface AppSalesRouteChildren {
   AppSalesCategoriesRoute: typeof AppSalesCategoriesRoute
+  AppSalesOrdersRoute: typeof AppSalesOrdersRoute
+  AppSalesProductionRoute: typeof AppSalesProductionRoute
+  AppSalesPromotionsRoute: typeof AppSalesPromotionsRoute
   AppSalesIndexRoute: typeof AppSalesIndexRoute
 }
 
 const AppSalesRouteChildren: AppSalesRouteChildren = {
   AppSalesCategoriesRoute: AppSalesCategoriesRoute,
+  AppSalesOrdersRoute: AppSalesOrdersRoute,
+  AppSalesProductionRoute: AppSalesProductionRoute,
+  AppSalesPromotionsRoute: AppSalesPromotionsRoute,
   AppSalesIndexRoute: AppSalesIndexRoute,
 }
 

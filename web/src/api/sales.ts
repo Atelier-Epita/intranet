@@ -6,9 +6,19 @@ import type {
   BulkResult,
   Category,
   CategoryInput,
+  InvoiceRequest,
+  Order,
+  OrderFilters,
+  OrderInput,
+  OrderRevision,
+  OrderStatus,
   Product,
   ProductFilters,
   ProductInput,
+  Promotion,
+  PromotionFilters,
+  PromotionInput,
+  ReceiptInput,
   SalesImportReport,
 } from './salesTypes';
 import type { Page, PageParams } from './types';
@@ -135,4 +145,78 @@ export function deleteAsset(productId: string, id: string): Promise<void> {
 /** ARN of a product, owner of its uploaded files. */
 export function productArn(id: string): string {
   return `atl:sales:*:product/${id}`;
+}
+
+// Promotions.
+
+export function listPromotions(filters: PromotionFilters & PageParams, signal?: Signal) {
+  return listPage<Promotion>('/promotions', filters, signal);
+}
+
+export function getPromotion(id: string, signal?: Signal): Promise<Promotion> {
+  return request(`${BASE}/promotions/${enc(id)}`, { signal });
+}
+
+export function createPromotion(input: PromotionInput): Promise<Promotion> {
+  return request(`${BASE}/promotions`, { method: 'POST', body: input });
+}
+
+export function updatePromotion(id: string, input: PromotionInput): Promise<Promotion> {
+  return request(`${BASE}/promotions/${enc(id)}`, { method: 'PUT', body: input });
+}
+
+export function deletePromotion(id: string): Promise<void> {
+  return request(`${BASE}/promotions/${enc(id)}`, { method: 'DELETE' });
+}
+
+export function restorePromotion(id: string): Promise<Promotion> {
+  return request(`${BASE}/promotions/${enc(id)}/restore`, { method: 'POST' });
+}
+
+// Orders.
+
+export function listOrders(filters: OrderFilters & PageParams, signal?: Signal) {
+  return listPage<Order>('/orders', filters, signal);
+}
+
+export function getOrder(id: string, signal?: Signal): Promise<Order> {
+  return request(`${BASE}/orders/${enc(id)}`, { signal });
+}
+
+export function createOrder(input: OrderInput): Promise<Order> {
+  return request(`${BASE}/orders`, { method: 'POST', body: input });
+}
+
+export function updateOrder(id: string, input: OrderInput): Promise<Order> {
+  return request(`${BASE}/orders/${enc(id)}`, { method: 'PUT', body: input });
+}
+
+export function deleteOrder(id: string): Promise<void> {
+  return request(`${BASE}/orders/${enc(id)}`, { method: 'DELETE' });
+}
+
+export function changeOrderStatus(id: string, status: OrderStatus): Promise<Order> {
+  return request(`${BASE}/orders/${enc(id)}/status`, { method: 'POST', body: { status } });
+}
+
+export function createOrderQuote(id: string): Promise<Order> {
+  return request(`${BASE}/orders/${enc(id)}/quote`, { method: 'POST' });
+}
+
+export function createOrderInvoice(id: string, input: InvoiceRequest): Promise<Order> {
+  return request(`${BASE}/orders/${enc(id)}/invoices`, { method: 'POST', body: input });
+}
+
+export function receiveOrderLine(id: string, line: string, input: ReceiptInput): Promise<Order> {
+  return request(`${BASE}/orders/${enc(id)}/lines/${enc(line)}/receipt`, {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export async function listOrderRevisions(id: string, signal?: Signal): Promise<OrderRevision[]> {
+  const res = await request<{ items: OrderRevision[] }>(`${BASE}/orders/${enc(id)}/revisions`, {
+    signal,
+  });
+  return res.items;
 }

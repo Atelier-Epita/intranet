@@ -1,4 +1,5 @@
-import type { Asset, Category, Product } from '../api/salesTypes';
+import type { ProductionItem, ProductionTask } from '../api/salesProductionTypes';
+import type { Asset, Category, Order, OrderLine, Product, Promotion } from '../api/salesTypes';
 import { Permissions } from '../lib/permissions';
 
 /** Every sales permission (seller). */
@@ -63,6 +64,137 @@ export function asset(o: Partial<Asset> = {}): Asset {
     created_by: 'kc-1',
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
+    ...o,
+  };
+}
+
+export function promotion(o: Partial<Promotion> = {}): Promotion {
+  return {
+    id: 'PR1',
+    version: 1,
+    name: 'Rentrée',
+    description: '',
+    code: 'RENTREE',
+    kind: 'percent',
+    value: 1000,
+    scope: 'order',
+    product_ids: [],
+    category_ids: [],
+    starts_on: '',
+    ends_on: '',
+    min_order_cents: 0,
+    stacking: 'cumulative',
+    active: true,
+    created_by: 'kc-1',
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    ...o,
+  };
+}
+
+export function orderLine(o: Partial<OrderLine> = {}): OrderLine {
+  return {
+    id: 'L1',
+    product_id: 'P1',
+    sku: 'TS-01-S',
+    variant_sku: 'TS-01-S',
+    description: 'T-shirt brodé',
+    quantity: 2,
+    unit: 'pièce',
+    unit_price_cents: 1250,
+    vat_rate_bp: 2000,
+    discount_bp: 0,
+    sourcing: 'resold',
+    attributes: { size: 'S' },
+    file_ids: [],
+    received_quantity: 0,
+    net_cents: 2500,
+    discount_cents: 0,
+    invoiced_quantity: 0,
+    invoiced_discount_cents: 0,
+    ...o,
+  };
+}
+
+const ALLOWED = {
+  edit: true,
+  delete: true,
+  confirm: true,
+  cancel: true,
+  advance: false,
+  quote: true,
+  invoice: false,
+  receive: true,
+  project: true,
+  sync: true,
+};
+
+export function order(o: Partial<Order> = {}): Order {
+  return {
+    id: 'O1',
+    version: 1,
+    site_id: 'paris',
+    number: 'C-PARIS-2026-0001',
+    status: 'draft',
+    customer_id: 'CU1',
+    subject: 'Club de judo',
+    notes: '',
+    lines: [orderLine()],
+    promotions: [],
+    totals: {
+      goods_cents: 2500,
+      discount_cents: 0,
+      net_cents: 2500,
+      vat_cents: 500,
+      gross_cents: 3000,
+      breakdown: [{ rate_bp: 2000, base_cents: 2500, vat_cents: 500 }],
+    },
+    revision: 0,
+    documents: [],
+    capabilities: ALLOWED,
+    next_status: 'confirmed',
+    created_by: 'kc-1',
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    ...o,
+  };
+}
+
+export function productionTask(o: Partial<ProductionTask> = {}): ProductionTask {
+  return {
+    id: 'T1',
+    version: 1,
+    order_id: 'O1',
+    site_id: 'paris',
+    project_id: 'PR1',
+    item_id: 'I1',
+    name: 'Embroider',
+    mode: 'per_unit',
+    position: 1,
+    status: 'todo',
+    asset_ids: [],
+    ...o,
+  };
+}
+
+export function productionItem(o: Partial<ProductionItem> = {}): ProductionItem {
+  return {
+    id: 'I1',
+    version: 1,
+    order_id: 'O1',
+    site_id: 'paris',
+    project_id: 'PR1',
+    kind: 'unit',
+    name: 'Hoodie',
+    code: 'P-7K3QZ0MD',
+    index: 2,
+    count: 20,
+    attributes: { size: 'M' },
+    status: 'todo',
+    tasks: [productionTask()],
+    capabilities: { update: true, update_task: true, report_failure: true, print: true },
+    created_at: '2026-12-01T10:00:00Z',
+    updated_at: '2026-12-01T10:00:00Z',
     ...o,
   };
 }

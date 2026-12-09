@@ -3,6 +3,8 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { getParty } from '../../api/finance';
 import { getProject } from '../../api/projects';
+import { useSession } from '../../app/SessionContext';
+import { Permissions } from '../../lib/permissions';
 import { projectKeys } from '../projects/queries';
 import { financeKeys } from './queries';
 import { type DetailItem, DetailList, useSiteName } from './ui';
@@ -13,6 +15,8 @@ interface DocLike {
   supplier_id?: string;
   project_id?: string;
   subject?: string;
+  /** Sales order the document was generated from. */
+  order_id?: string;
 }
 
 const LINK = 'font-medium text-brand-secondary hover:underline';
@@ -20,6 +24,7 @@ const LINK = 'font-medium text-brand-secondary hover:underline';
 /** Site, customer / supplier, project and subject of a document, plus extra rows. */
 export function DocHeader({ doc, extra = [] }: { doc: DocLike; extra?: readonly DetailItem[] }) {
   const { t } = useTranslation();
+  const { can } = useSession();
   const siteName = useSiteName();
   const role = doc.supplier_id ? 'suppliers' : 'customers';
   const partyId = doc.supplier_id ?? doc.customer_id ?? '';
@@ -65,6 +70,20 @@ export function DocHeader({ doc, extra = [] }: { doc: DocLike; extra?: readonly 
                   className={LINK}
                 >
                   {project.data?.name ?? doc.project_id}
+                </Link>
+              ),
+            }
+          : undefined,
+        doc.order_id && can(Permissions.salesOrderRead)
+          ? {
+              label: t('finance.fields.order'),
+              value: (
+                <Link
+                  to="/app/sales/orders"
+                  search={{ panel: 'order', id: doc.order_id }}
+                  className={LINK}
+                >
+                  {t('finance.seeOrder')}
                 </Link>
               ),
             }

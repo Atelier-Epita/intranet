@@ -110,4 +110,81 @@ describe('sales api', () => {
     expect(file.filename).toBe('produits.csv');
     expect(api.productArn('P1')).toBe('atl:sales:*:product/P1');
   });
+
+  it('calls the promotion endpoints', async () => {
+    const m = mockApi({
+      [`GET ${B}/promotions`]: page([]),
+      [`GET ${B}/promotions/PR1`]: { id: 'PR1' },
+      [`POST ${B}/promotions`]: { id: 'PR1' },
+      [`PUT ${B}/promotions/PR1`]: { id: 'PR1' },
+      [`DELETE ${B}/promotions/PR1`]: noContent(),
+      [`POST ${B}/promotions/PR1/restore`]: { id: 'PR1' },
+    });
+    const input = {} as Parameters<typeof api.createPromotion>[0];
+    await api.listPromotions({ q: 'rent', active: 'true', deleted: true });
+    await api.getPromotion('PR1');
+    await api.createPromotion(input);
+    await api.updatePromotion('PR1', input);
+    await api.deletePromotion('PR1');
+    await api.restorePromotion('PR1');
+    expect(m.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      `GET ${B}/promotions`,
+      `GET ${B}/promotions/PR1`,
+      `POST ${B}/promotions`,
+      `PUT ${B}/promotions/PR1`,
+      `DELETE ${B}/promotions/PR1`,
+      `POST ${B}/promotions/PR1/restore`,
+    ]);
+    expect(Object.fromEntries(m.calls[0]?.query ?? [])).toEqual({
+      q: 'rent',
+      active: 'true',
+      deleted: 'true',
+    });
+  });
+
+  it('calls the order endpoints', async () => {
+    const m = mockApi({
+      [`GET ${B}/orders`]: page([]),
+      [`GET ${B}/orders/O1`]: { id: 'O1' },
+      [`POST ${B}/orders`]: { id: 'O1' },
+      [`PUT ${B}/orders/O1`]: { id: 'O1' },
+      [`DELETE ${B}/orders/O1`]: noContent(),
+      [`POST ${B}/orders/O1/status`]: { id: 'O1' },
+      [`POST ${B}/orders/O1/quote`]: { id: 'O1' },
+      [`POST ${B}/orders/O1/invoices`]: { id: 'O1' },
+      [`POST ${B}/orders/O1/lines/L1/receipt`]: { id: 'O1' },
+      [`GET ${B}/orders/O1/revisions`]: { items: [{ id: 'R1' }] },
+    });
+    const input = {} as Parameters<typeof api.createOrder>[0];
+    await api.listOrders({ site: 'paris', status: 'draft,confirmed', customer: 'C1', q: 'club' });
+    await api.getOrder('O1');
+    await api.createOrder(input);
+    await api.updateOrder('O1', input);
+    await api.deleteOrder('O1');
+    await api.changeOrderStatus('O1', 'confirmed');
+    await api.createOrderQuote('O1');
+    await api.createOrderInvoice('O1', { mode: 'deposit', deposit_bp: 3000 });
+    await api.receiveOrderLine('O1', 'L1', { received_quantity: 2, notes: 'ok', file_ids: [] });
+    expect(await api.listOrderRevisions('O1')).toEqual([{ id: 'R1' }]);
+    expect(m.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      `GET ${B}/orders`,
+      `GET ${B}/orders/O1`,
+      `POST ${B}/orders`,
+      `PUT ${B}/orders/O1`,
+      `DELETE ${B}/orders/O1`,
+      `POST ${B}/orders/O1/status`,
+      `POST ${B}/orders/O1/quote`,
+      `POST ${B}/orders/O1/invoices`,
+      `POST ${B}/orders/O1/lines/L1/receipt`,
+      `GET ${B}/orders/O1/revisions`,
+    ]);
+    expect(Object.fromEntries(m.calls[0]?.query ?? [])).toEqual({
+      site: 'paris',
+      status: 'draft,confirmed',
+      customer: 'C1',
+      q: 'club',
+    });
+    expect(m.calls[5]?.body).toEqual({ status: 'confirmed' });
+    expect(m.calls[7]?.body).toEqual({ mode: 'deposit', deposit_bp: 3000 });
+  });
 });
