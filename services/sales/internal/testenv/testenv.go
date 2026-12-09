@@ -13,6 +13,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
 
@@ -33,6 +34,7 @@ type Env struct {
 	Promotions *promotion.Service
 	Orders     *order.Service
 	Production *production.Service
+	Purchasing *purchasing.Service
 	Finance    *Finance
 	Projects   *Projects
 	Clock      *Clock
@@ -76,6 +78,7 @@ func New(t testing.TB) *Env {
 	e.Orders = &order.Service{Store: st, Catalog: e.Catalog, Promotions: e.Promotions, Finance: e.Finance, Location: paris, Now: clock.Now}
 	e.Production = &production.Service{Store: st, Orders: e.Orders, Catalog: e.Catalog, Projects: e.Projects,
 		PublicURL: "https://intranet.test", Now: clock.Now}
+	e.Purchasing = &purchasing.Service{Store: st, Production: e.Production, Purchases: e.Finance, Now: clock.Now}
 	return e
 }
 

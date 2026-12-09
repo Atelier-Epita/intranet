@@ -14,8 +14,29 @@ type Projects struct {
 	Created []production.ProjectInput
 	IDs     []string
 	Deleted []string
+	Needs   []NeedCall
+	// FailNeed makes the next need creation fail with this error.
+	FailNeed error
 	// Fail makes the next creation fail with this error.
 	Fail error
+}
+
+// NeedCall is a need created in a project.
+type NeedCall struct {
+	ProjectID string
+	production.NeedInput
+}
+
+// CreateNeed implements production.Projects.
+func (p *Projects) CreateNeed(_ context.Context, project string, in production.NeedInput) (string, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.FailNeed; err != nil {
+		p.FailNeed = nil
+		return "", err
+	}
+	p.Needs = append(p.Needs, NeedCall{ProjectID: project, NeedInput: in})
+	return ids.New(), nil
 }
 
 // Create implements production.Projects.

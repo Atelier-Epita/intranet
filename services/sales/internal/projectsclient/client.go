@@ -64,6 +64,21 @@ func (c *Client) Delete(ctx context.Context, id string) error {
 	return c.call(ctx, http.MethodDelete, "/v1/projects/"+url.PathEscape(id), nil, nil)
 }
 
+// CreateNeed adds a need to a project and returns its ID.
+func (c *Client) CreateNeed(ctx context.Context, projectID string, in production.NeedInput) (string, error) {
+	var out struct {
+		ID string `json:"id"`
+	}
+	body := map[string]any{"kind": in.Kind, "description": in.Description, "quantity": in.Quantity, "unit": in.Unit}
+	if err := c.call(ctx, http.MethodPost, "/v1/projects/"+url.PathEscape(projectID)+"/needs", body, &out); err != nil {
+		return "", err
+	}
+	if out.ID == "" {
+		return "", problem.BadGateway("projects answered without an ID")
+	}
+	return out.ID, nil
+}
+
 func (c *Client) call(ctx context.Context, method, path string, in, out any) error {
 	var body io.Reader
 	if in != nil {
