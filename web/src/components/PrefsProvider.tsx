@@ -24,7 +24,7 @@ export function PrefsProvider({
   const { i18n } = useTranslation();
   const router = useRouter();
   const [theme, setThemeState] = useState<Theme>(initialTheme);
-  const lang = (i18n.resolvedLanguage ?? i18n.language) as Lang;
+  const [lang, setLangState] = useState<Lang>((i18n.resolvedLanguage ?? i18n.language) as Lang);
 
   const setLang = useCallback(
     (next: Lang) => {
@@ -34,7 +34,12 @@ export function PrefsProvider({
       // Lazy instances fetch the new language's strings first so the page never shows raw keys.
       const ready = parts.length ? ensureI18n(i18n, next, ...parts) : Promise.resolve();
       // Re-run route `head` functions so the document title follows the language.
-      void ready.then(() => i18n.changeLanguage(next)).then(() => router.invalidate());
+      void ready
+        .then(() => i18n.changeLanguage(next))
+        .then(() => {
+          setLangState(next);
+          return router.invalidate();
+        });
     },
     [i18n, router],
   );
