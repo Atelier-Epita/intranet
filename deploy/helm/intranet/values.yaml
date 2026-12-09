@@ -29,6 +29,8 @@ app:
 hosts:
   web: intranet.example.org
   api: api.example.org
+  # MCP server for Claude / ChatGPT connectors (https://<mcp>/mcp).
+  mcp: mcp.example.org
 publicTLS: true
 
 # ---------------------------------------------------------------------------------------------------------
@@ -136,6 +138,13 @@ listenerSet:
       protocol: HTTPS
       certificate: api
       allowedRoutes: {namespaces: {from: Same}}
+    mcp:
+      enabled: true
+      hostname: "{{ .Values.hosts.mcp }}"
+      port: 443
+      protocol: HTTPS
+      certificate: mcp
+      allowedRoutes: {namespaces: {from: Same}}
     http:
       enabled: false
       hostname: ""
@@ -162,6 +171,11 @@ certificates:
     enabled: true
     secretName: ""
     dnsNames: ["{{ .Values.hosts.api }}"]
+    issuerRef: {}
+  mcp:
+    enabled: true
+    secretName: ""
+    dnsNames: ["{{ .Values.hosts.mcp }}"]
     issuerRef: {}
 
 httpRoutes:
@@ -190,10 +204,22 @@ httpRoutes:
     rules: []
     annotations: {}
     labels: {}
+  mcp:
+    enabled: false
+    listener: mcp
+    hostnames: ["{{ .Values.hosts.mcp }}"]
+    backend: mcp
+    parentRefs: []
+    matches: [{path: {type: PathPrefix, value: /}}]
+    filters: []
+    timeouts: {}
+    rules: []
+    annotations: {}
+    labels: {}
   redirect:
     enabled: false
     listener: http
-    hostnames: ["{{ .Values.hosts.web }}", "{{ .Values.hosts.api }}"]
+    hostnames: ["{{ .Values.hosts.web }}", "{{ .Values.hosts.api }}", "{{ .Values.hosts.mcp }}"]
     backend: ""
     parentRefs: []
     matches: []
@@ -421,6 +447,19 @@ services:
     env:
       WEB_URL: '{{ include "intranet.url.web" . }}'
       WEB_ORIGINS: '{{ include "intranet.url.web" . }}'
+      OAUTH_AUDIENCES: '{{ include "intranet.url.mcp" . }}'
+    hpa: {enabled: true}
+  # MCP server: forwards the caller's OAuth token or API key to the gateway (no database).
+  mcp:
+    port: 8096
+    exposed: true
+    uses: [oidcIssuer]
+    calls: [gateway]
+    env:
+      GATEWAY_URL: '{{ include "intranet.svc.url" (dict "root" . "name" "gateway") }}'
+      MCP_RESOURCE_URL: '{{ include "intranet.url.mcp" . }}'
+      WEB_URL: '{{ include "intranet.url.web" . }}'
+      MCP_DOCS_URL: https://docs.atelier-maker.fr/guide/profil/assistants-ia
     hpa: {enabled: true}
   authz:
     port: 8081

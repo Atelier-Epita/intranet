@@ -96,6 +96,11 @@ connection group listed in the service's "uses". Context: (dict "root" $ "name" 
 {{- toJson $out -}}
 {{- end -}}
 
+{{/* Issuer only (resource servers validating access tokens, e.g. mcp): no client credentials. */}}
+{{- define "intranet.env.oidcIssuer" -}}
+{{- toJson (list (dict "name" "OIDC_ISSUER_URL" "value" .root.Values.connections.oidc.issuerUrl)) -}}
+{{- end -}}
+
 {{- define "intranet.env.permify" -}}
 {{- $p := .root.Values.connections.permify -}}
 {{- $addr := default (printf "%s:%d" (include "intranet.svcName" (dict "root" .root "name" "permify")) (int (index .root.Values.services "permify").extraPorts.grpc)) $p.addr -}}

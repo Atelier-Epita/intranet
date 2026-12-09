@@ -28,7 +28,7 @@
 {{/* Egress rules (JSON) towards the external connections used by a service. */}}
 {{- define "intranet.egress.connections" -}}
 {{- $root := .root -}}
-{{- $conns := dict "mongodb" "mongodb" "kafka" "kafka" "valkey" "valkey" "immudb" "immudb" "s3" "s3" "opensearch" "opensearch" "keycloak" "keycloak" "oidc" "oidc" "permifyServer" "postgres" "permify" "permify" -}}
+{{- $conns := dict "mongodb" "mongodb" "kafka" "kafka" "valkey" "valkey" "immudb" "immudb" "s3" "s3" "opensearch" "opensearch" "keycloak" "keycloak" "oidc" "oidc" "oidcIssuer" "oidc" "permifyServer" "postgres" "permify" "permify" -}}
 {{- $out := list -}}
 {{- range .cfg.uses -}}
 {{- $conn := get $conns . -}}

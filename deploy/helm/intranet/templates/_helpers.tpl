@@ -77,6 +77,11 @@ app.kubernetes.io/part-of: atelier
 {{- printf "%s://%s" (include "intranet.scheme" .) .Values.hosts.api -}}
 {{- end -}}
 
+{{/* Public URL of the MCP endpoint (OAuth resource identifier). */}}
+{{- define "intranet.url.mcp" -}}
+{{- printf "%s://%s/mcp" (include "intranet.scheme" .) .Values.hosts.mcp -}}
+{{- end -}}
+
 {{/* In-cluster base URL of a service. */}}
 {{- define "intranet.svc.url" -}}
 {{- $s := index .root.Values.services .name -}}
