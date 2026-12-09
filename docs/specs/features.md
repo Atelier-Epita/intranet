@@ -173,7 +173,9 @@ Entry point for selling what the makerspace produces (details in [sales](./sales
 - Failures and rework: a failed unit opens a replacement in the same line (optionally with a purchase need in the
   project); designs are attached in bulk (order, line, selection, code mapping); purchases are linked to orders,
   lines and items, with the trace and the margin of an order.
-- Next: dashboards and the finishing touches.
+- Manager dashboard: active orders with completion, late orders, blocked items, failures and rework rate, workload per
+  assignee, recent activity and margin per order.
+- Later: stock reservation of resold items.
 
 ## Notifications
 

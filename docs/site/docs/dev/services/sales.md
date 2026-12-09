@@ -8,10 +8,10 @@ description: Sales catalogue, promotions and customer orders — quotes and invo
 **Status**: in progress (`services/sales`, specs: `docs/specs/sales.md`). Delivery steps 1 (skeleton, catalogue,
 attribute schemas, assets), 2 (promotions, orders, quote and invoice generation) and 3 (project creation, production
 items, tasks, groups, barcodes and labels) and 4 (failures and replacements, designs in bulk, purchasing trace and
-margin) are implemented. Dashboards (step 5) follow. Runs in the `apps`
+margin) and 5 (manager dashboard, web screens) are implemented: the five delivery steps are done. Runs in the `apps`
 profile of `docker-compose.yml` on port 8095 and is reached through the gateway route `/v1/sales`. Web screens:
 `/app/sales` (products, with the form, variants, bundle contents, task templates, files, bulk actions and CSV
-import / export), `/app/sales/categories` (attribute schema editor), `/app/sales/orders` (list, editor and detail
+import / export), `/app/sales/categories` (attribute schema editor), `/app/sales/dashboard` (manager dashboard), `/app/sales/orders` (list, editor and detail
 with the workflow actions) and `/app/sales/promotions`; code in `web/src/features/sales`.
 
 **Role**: the generic catalogue of what the makerspace sells (embroidered clothing, 3D-printed parts, designs,
@@ -138,7 +138,7 @@ projects service only receives the project): `production_items`, `production_tas
 - **Sync** (`Service.Sync`, after an amendment): adds the items and tasks of new units and cancels surplus units
   nobody started (the last ones first); started ones stay and are counted in `kept`.
 - **History**: every write appends `production_events` (`created`, `grouped`, `ungrouped`, `status`,
-  `task_status`, `task_update`, `task_added`, `cancelled`, `notes`) with the actor and a small string detail, in
+  `task_status`, `task_update`, `task_added`, `cancelled`, `notes`, `failed`, `design`) with the actor and a small string detail, in
   the same transaction; there is no update or delete path.
 - **Labels** (`pkg/label`, shared with inventory): `GET /items/{id}/label.svg` renders the code, the name with
   its rank (`Hoodie 2/20`), the order number and the attribute values; `POST /orders/{id}/labels` publishes one
@@ -175,6 +175,15 @@ projects service only receives the project): `production_items`, `production_tas
   `pending`), margin in cents and basis points, and the rework rate (failed units over units sold, replacements
   excluded). Materials consumed from stock are not valued (stock reservation is deferred). Costs are
   restricted to `sales.dashboard.read`.
+- **Dashboard** (`internal/dashboard`): `GET /v1/sales/dashboard[?site]` for `sales.dashboard.read`. The scope of that
+  permission (`Lookup`: all, sites, IDs) bounds the orders read (at most 1000 live orders); the active ones
+  (`confirmed`, `in_production`, `ready`) are detailed with one read of their items, tasks, links and latest events,
+  and `Build` (pure) computes: orders by status, production progress, late orders (delivery date passed and not
+  complete), blocked items (open items with a failed task), failed units and rework rate, workload per assignee
+  (open tasks, empty assignee for the unassigned), the 30 latest history events and one row per active order
+  (completion, failures, margin from `purchasing.Compute`), late first then by delivery date, at most 100. Nothing is
+  stored: the page recomputes every minute. Corrections (add or replace an item, mark failed, reassign) use the
+  existing item and task endpoints.
 - **Authorization**: `sales.item.read`, `update`, `update_task`, `report_failure` and `print` are **project**
   permissions, checked on `atl:sales:<site>:item/<id>` with the site and the project as parents (tasks use their
   own ID as item ID; order-level checks use the order ID). Participants of a project get `read`, `update_task`,
@@ -255,6 +264,7 @@ OpenAPI: [API reference](/dev/api/sales) (`services/sales/openapi.yaml`). Lists 
 | POST | `/v1/sales/items/{id}/failure` | `{reason, task_id, replace, rebuy}`, 201 with the replacement |
 | GET, POST | `/v1/sales/orders/{id}/purchases` | links; link `{kind: purchase\|need, ref_id, line_id, item_id, note}` |
 | POST, DELETE | `/v1/sales/orders/{id}/purchases/{link}/refresh`, `/v1/sales/orders/{id}/purchases/{link}` | |
+| GET | `/v1/sales/dashboard?site` | manager dashboard, `sales.dashboard.read` |
 | GET | `/v1/sales/orders/{id}/trace`, `/v1/sales/orders/{id}/margin` | `sales.dashboard.read` |
 | GET | `/v1/sales/production/progress?order&project` | completion, scope filtered |
 | GET | `/v1/sales/items?order&project&line&parent&roots&status&kind` | items with their tasks |

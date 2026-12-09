@@ -11,7 +11,7 @@ Le menu **Ventes** (`/app/sales`) rassemble ce que L'Atelier vend : vêtements b
 générés dans Finances) et la **production** : le projet d'une commande, une fiche par pièce à fabriquer, leurs tâches, leurs codes-barres et leurs étiquettes. Les **échecs et reprises**, les **designs en lot** et le **suivi des achats avec la marge** sont décrits plus bas ; les tableaux de bord arrivent dans la version suivante. Les boutons n'apparaissent que si vous avez le droit
 correspondant. Les noms d'opérations de l'[API Sales](/dev/api/sales) sont indiqués entre parenthèses.
 
-Le module a cinq onglets : **Commandes**, **Production**, **Produits**, **Catégories** et **Promotions**.
+Le module a jusqu'à six onglets : **Commandes**, **Production**, **Tableau de bord** (réservé aux gestionnaires), **Produits**, **Catégories** et **Promotions**.
 
 ## Aperçu
 
@@ -53,7 +53,23 @@ recherche (numéro, objet, client) se combinent. Chaque commande porte un numér
 Un **lot** ajouté à la commande apparaît comme une ligne d'en-tête suivie des lignes de ses composants, au prix de
 0 : seul le prix du lot est facturé. Une commande brouillon peut être modifiée librement ou **supprimée**.
 
-### Promotions sur une commande
+### Tableau de bord
+
+L'onglet **Tableau de bord** (`/app/sales/dashboard`, permission `sales.dashboard.read`, Bureau et Trésorier) donne
+la vue du responsable sur les commandes **en cours** (confirmées, en production ou prêtes) des sites que votre
+permission couvre. Il se met à jour toutes les minutes.
+
+- Les **tuiles** résument : commandes en cours, avancement global, commandes **en retard** (date de livraison
+  passée et production non terminée), pièces **bloquées** (pièce ouverte dont une tâche a échoué), pièces en échec
+  avec le **taux de reprise**, tâches à faire, terminées et en échec.
+- Le tableau **Commandes en cours** liste, les plus urgentes d'abord (retards, puis date de livraison), le statut, la
+  livraison, l'avancement, les échecs et pièces bloquées et la **marge** (chiffre d'affaires moins achats liés).
+  Le numéro de commande ouvre la page Production filtrée sur cette commande, d'où l'on corrige : ajouter ou
+  remplacer une pièce, la déclarer en échec ou réassigner une tâche.
+- **Charge par personne** compte les tâches à faire et en cours de chaque personne (les tâches sans responsable
+  sont regroupées) ; **Activité récente** affiche les derniers événements (qui a fait quoi, quand).
+
+## Promotions sur une commande
 
 **Appliquer une promotion** propose les promotions actives, ou accepte un **code**. Les remises s'affichent par
 promotion et sont réparties sur les lignes concernées. Une promotion exclusive ne se cumule avec aucune autre ;
@@ -361,7 +377,7 @@ d'abord les produits concernés. Une catégorie ne peut être supprimée que si 
 | `sales.item.update_task` | changer le statut, le responsable et le texte des tâches, ajouter une tâche |
 | `sales.item.print` | imprimer les étiquettes |
 | `sales.item.report_failure` | signaler un échec et ouvrir une pièce de remplacement |
-| `sales.dashboard.read` | voir les achats liés, la trace et la marge d'une commande (droit global) |
+| `sales.dashboard.read` | voir le tableau de bord, les achats liés, la trace et la marge d'une commande (droit global) |
 
 À l'installation, les rôles **Bureau** et **Trésorier** reçoivent toutes ces permissions ; **Coordinateur** peut
 consulter le catalogue, les promotions, les commandes et la production, **Lab Manager** le catalogue, ses fichiers et la production (tâches, étiquettes et échecs). Les

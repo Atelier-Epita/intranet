@@ -143,6 +143,7 @@ tags:
   - name: orders
   - name: production
   - name: purchasing
+  - name: dashboard
 paths:
   /v1/sales/categories:
     get:
@@ -868,6 +869,22 @@ paths:
       x-permission: sales.dashboard.read on the order
       responses:
         '200': {description: Margin, content: {application/json: {schema: {$ref: '#/components/schemas/OrderMargin'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/dashboard:
+    get:
+      tags: [dashboard]
+      operationId: getDashboard
+      summary: Manager dashboard of the active orders
+      description: |
+        Orders by status, production progress, late orders (delivery date passed and not complete),
+        blocked items (open items with a failed task), failed units and rework rate, workload per
+        assignee (open tasks), the latest activity and, per active order (the most urgent first, at most
+        100), completion and margin. It covers the sites on which the caller holds the permission.
+      x-permission: sales.dashboard.read
+      parameters:
+        - {name: site, in: query, schema: {type: string, maxLength: 36}, description: Restrict to one site}
+      responses:
+        '200': {description: Dashboard, content: {application/json: {schema: {$ref: '#/components/schemas/Dashboard'}}}}
         default: {$ref: '#/components/responses/Problem'}
   /v1/sales/items/{id}/ungroup:
     parameters: [{$ref: '#/components/parameters/id'}]
@@ -1610,6 +1627,46 @@ components:
         rework_bp: {type: integer, description: Failed units over units, basis points}
         links: {type: integer}
         pending: {type: integer, description: Linked purchases not counted as costs}
+    DashboardRow:
+      type: object
+      required: [order_id, number, status, late, blocked, items, done, percent, failed_units, rework_bp, revenue_cents, margin_cents, margin_bp]
+      properties:
+        order_id: {type: string}
+        number: {type: string}
+        subject: {type: string}
+        status: {type: string}
+        delivery_date: {type: string, format: date}
+        late: {type: boolean}
+        blocked: {type: integer, description: Open items with a failed task}
+        items: {type: integer}
+        done: {type: integer}
+        percent: {type: integer}
+        failed_units: {type: integer}
+        rework_bp: {type: integer}
+        revenue_cents: {type: integer}
+        margin_cents: {type: integer}
+        margin_bp: {type: integer}
+    DashboardLoad:
+      type: object
+      required: [todo, in_progress]
+      properties:
+        assignee: {type: string, description: User id, empty for the unassigned tasks}
+        todo: {type: integer}
+        in_progress: {type: integer}
+    Dashboard:
+      type: object
+      required: [orders, progress, late, blocked, failed_units, units, rework_bp, rows, workload, activity]
+      properties:
+        orders: {type: object, additionalProperties: {type: integer}, description: Live orders by status}
+        progress: {$ref: '#/components/schemas/ProductionProgress'}
+        late: {type: integer}
+        blocked: {type: integer}
+        failed_units: {type: integer}
+        units: {type: integer}
+        rework_bp: {type: integer}
+        rows: {type: array, items: {$ref: '#/components/schemas/DashboardRow'}}
+        workload: {type: array, items: {$ref: '#/components/schemas/DashboardLoad'}}
+        activity: {type: array, items: {$ref: '#/components/schemas/ProductionEvent'}}
     ProductionEvent:
       type: object
       required: [id, order_id, actor, action, at]

@@ -160,7 +160,7 @@ Project roles never receive treasury or global permissions.
    linked to an order, line or item, with the trace (line → items → purchases, documents) and the margin and
    rework rate behind `sales.dashboard.read`; web screens for all of it. Materials consumed from stock are not
    valued (stock reservation is deferred).
-5. Dashboards, frontend and documentation finishing.
+5. Dashboards, frontend and documentation finishing. **Done**: `GET /v1/sales/dashboard` (orders by status, progress, late orders, blocked items, failures and rework rate, workload per assignee, activity feed, margin per order) behind `sales.dashboard.read`, and the "Tableau de bord" screen; corrections use the item and task screens.
 
 Each step ships with tests (target 85-90% coverage, testcontainers integration), OpenAPI, docs and
 frontend, and must pass CI.
