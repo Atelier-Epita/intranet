@@ -71,6 +71,10 @@ delegated) and the owner service has a delegate in `FILES_DELEGATES`, files call
    | csv, txt | extension + valid UTF-8 plain text (no NUL, sniffed `text/plain`) | as is |
    | pes, dst | extension + `#PES` / `LA:` prefix | as is |
    | jef, exp | extension + opaque binary | as is |
+   | stl | extension + binary layout (84 + 50 × triangles bytes) or text starting with `solid` | as is |
+   | obj | extension + plain text | as is |
+   | 3mf | extension + ZIP signature `PK\x03\x04` | as is |
+   | step, stp | extension + plain text starting with `ISO-10303-21` | as is |
 
    Anything else answers 415.
 4. **Conversion** (`media.Process`, at most `FILES_CONVERT_WORKERS` at once): raster images are rejected above
