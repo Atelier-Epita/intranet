@@ -24,7 +24,7 @@ func (s *Service) Convert(ctx context.Context, q Quote) (Quote, invoice.Invoice,
 		return q, invoice.Invoice{}, problem.Conflict("quote_converted", "the quote was already converted")
 	}
 	inv, err := s.Invoices.Prepare(ctx, invoice.Input{SiteID: q.SiteID, ProjectID: q.ProjectID, CustomerID: q.CustomerID,
-		Subject: q.Subject, Lines: append([]money.Line{}, q.Lines...), Notes: q.Notes})
+		Subject: q.Subject, Lines: append([]money.Line{}, q.Lines...), Notes: q.Notes, OrderID: q.OrderID})
 	if err != nil {
 		return q, inv, err
 	}

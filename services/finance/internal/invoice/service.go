@@ -106,7 +106,7 @@ func (s *Service) Load(ctx context.Context, id string) (Invoice, error) {
 func (s *Service) Prepare(ctx context.Context, in Input) (Invoice, error) {
 	now := s.now()
 	inv := Invoice{ID: ids.New(), Version: 1, Kind: KindInvoice, Status: StatusDraft,
-		CreatedBy: principal.FromContext(ctx).ID, CreatedAt: now}
+		CreatedBy: principal.FromContext(ctx).ID, CreatedAt: now, OrderID: in.OrderID}
 	return inv, inv.apply(in)
 }
 
@@ -147,6 +147,8 @@ type Data struct {
 	SiteID      string `json:"site_id"`
 	ProjectID   string `json:"project_id,omitempty"`
 	CustomerID  string `json:"customer_id,omitempty"`
+	OrderID     string `json:"order_id,omitempty"`
+	QuoteID     string `json:"quote_id,omitempty"`
 	Kind        string `json:"kind"`
 	Status      string `json:"status"`
 	Number      string `json:"number,omitempty"`
@@ -158,7 +160,8 @@ type Data struct {
 }
 
 func dataOf(inv Invoice) Data {
-	d := Data{InvoiceID: inv.ID, SiteID: inv.SiteID, ProjectID: inv.ProjectID, CustomerID: inv.CustomerID, Kind: inv.Kind,
+	d := Data{InvoiceID: inv.ID, SiteID: inv.SiteID, ProjectID: inv.ProjectID, CustomerID: inv.CustomerID,
+		OrderID: inv.OrderID, QuoteID: inv.QuoteID, Kind: inv.Kind,
 		Status: inv.Status, Number: inv.Number, GrossCents: inv.Totals.GrossCents, PaidCents: inv.PaidCents,
 		CreditedID: inv.CreditedInvoiceID}
 	if inv.PDF != nil {

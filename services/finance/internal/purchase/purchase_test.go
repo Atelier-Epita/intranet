@@ -198,4 +198,8 @@ func TestRefuseCancelAndList(t *testing.T) {
 	if _, err := e.Purchases.Prepare(ctx, purchase.Input{SiteID: "paris", Title: "x", Account: "401000"}); problem.From(err).Fields["account"] == "" {
 		t.Fatal("account validation")
 	}
+	adj := purchase.Line{Line: money.Line{Kind: money.KindAdjustment, Description: "Remise", Quantity: -1000, UnitPriceCents: 10, VATRateBP: 2000}}
+	if _, err := e.Purchases.Prepare(ctx, purchase.Input{SiteID: "paris", Title: "x", Lines: []purchase.Line{adj}}); problem.From(err).Fields["lines[0].kind"] != "oneof" {
+		t.Fatal("adjustment line on a purchase")
+	}
 }

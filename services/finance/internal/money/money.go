@@ -31,8 +31,13 @@ var Rates = []int{2000, 1000, 550, 210, 0}
 // ValidRate reports whether bp is an accepted VAT rate.
 func ValidRate(bp int) bool { return slices.Contains(Rates, bp) }
 
+// KindAdjustment marks a line deducting an amount (discount, deposit already invoiced): its
+// quantity is negative and its unit price positive, so its net amount is negative.
+const KindAdjustment = "adjustment"
+
 // Line is a document line. NetCents and VATCents are computed.
 type Line struct {
+	Kind           string `bson:"kind,omitempty" json:"kind,omitempty"`
 	Description    string `bson:"description" json:"description"`
 	Quantity       int64  `bson:"quantity" json:"quantity"`
 	Unit           string `bson:"unit,omitempty" json:"unit,omitempty"`
@@ -128,7 +133,12 @@ func Validate(lines []Line, required bool) map[string]string {
 		if l.Description == "" || len([]rune(l.Description)) > MaxDescription {
 			f[key+"description"] = "required"
 		}
-		if l.Quantity <= 0 || l.Quantity > MaxQuantity {
+		switch {
+		case l.Kind != "" && l.Kind != KindAdjustment:
+			f[key+"kind"] = "oneof"
+		case l.Kind == KindAdjustment && (l.Quantity >= 0 || l.Quantity < -MaxQuantity || l.DiscountBP != 0):
+			f[key+"quantity"] = "range"
+		case l.Kind == "" && (l.Quantity <= 0 || l.Quantity > MaxQuantity):
 			f[key+"quantity"] = "range"
 		}
 		if len([]rune(l.Unit)) > MaxUnit {
@@ -144,7 +154,25 @@ func Validate(lines []Line, required bool) map[string]string {
 			f[key+"discount_bp"] = "range"
 		}
 	}
+	if len(f) == 0 && len(NegativeRates(lines)) > 0 {
+		f["lines"] = "negative_total"
+	}
 	return f
+}
+
+// NegativeRates returns the VAT rates whose net base is negative (adjustments above the lines).
+func NegativeRates(lines []Line) []int {
+	bases := map[int]int64{}
+	for _, l := range lines {
+		bases[l.VATRateBP] += LineNet(l)
+	}
+	var out []int
+	for _, r := range Rates {
+		if bases[r] < 0 {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // HasZeroRate reports whether a line uses the 0 % rate (an exemption reason is then required).
