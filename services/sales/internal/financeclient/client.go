@@ -17,6 +17,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
 )
 
 const maxJSON = 1 << 20
@@ -32,7 +33,26 @@ func New(base string) *Client {
 	return &Client{Base: strings.TrimRight(base, "/"), HTTP: &http.Client{Timeout: 15 * time.Second}}
 }
 
-var _ order.Finance = (*Client)(nil)
+var (
+	_ order.Finance        = (*Client)(nil)
+	_ purchasing.Purchases = (*Client)(nil)
+)
+
+// Purchase reads a purchase (finance applies the caller's permissions: the requester or a reader).
+func (c *Client) Purchase(ctx context.Context, id string) (purchasing.PurchaseInfo, error) {
+	var out struct {
+		ID     string `json:"id"`
+		Title  string `json:"title"`
+		Status string `json:"status"`
+		Totals struct {
+			NetCents int64 `json:"net_cents"`
+		} `json:"totals"`
+	}
+	if err := c.call(ctx, http.MethodGet, "/v1/finance/purchases/"+url.PathEscape(id), nil, &out); err != nil {
+		return purchasing.PurchaseInfo{}, err
+	}
+	return purchasing.PurchaseInfo{ID: out.ID, Title: out.Title, Status: out.Status, NetCents: out.Totals.NetCents}, nil
+}
 
 // CheckCustomer fails with a 404 problem when the customer does not exist.
 func (c *Client) CheckCustomer(ctx context.Context, id string) error {

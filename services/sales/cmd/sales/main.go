@@ -30,6 +30,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/projectsclient"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
 
@@ -90,7 +91,8 @@ func run() error {
 	srv.AddCheck("mongo", mongox.Ping(client))
 	srv.AddCheck("kafka", producer.Ping)
 	srv.Engine.Use(principal.Middleware(verifier))
-	(&api.Handler{Catalog: cat, Promotions: promos, Orders: orders, Production: prod, Authz: authzclient.New(cfg.AuthzURL)}).Register(srv.Engine)
+	buying := &purchasing.Service{Store: st, Production: prod, Purchases: financeclient.New(cfg.FinanceURL)}
+	(&api.Handler{Catalog: cat, Promotions: promos, Orders: orders, Production: prod, Purchasing: buying, Authz: authzclient.New(cfg.AuthzURL)}).Register(srv.Engine)
 
 	g, ctx := errgroup.WithContext(ctx)
 	svc := principal.WithContext(ctx, principal.Principal{ID: cfg.Service, Kind: principal.KindService})
