@@ -98,3 +98,24 @@ func TestErrorsAreMapped(t *testing.T) {
 		t.Fatalf("bad URL: %v", err)
 	}
 }
+
+func TestCreateNeed(t *testing.T) {
+	var path string
+	var body map[string]any
+	c := newServer(t, func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_, _ = w.Write([]byte(`{"id":"01JCQSTM0R0000000000000002"}`))
+	})
+	id, err := c.CreateNeed(caller(), "p1", production.NeedInput{Kind: "product", Description: "Blank", Quantity: 1, Unit: "piece"})
+	if err != nil || id != "01JCQSTM0R0000000000000002" || path != "/v1/projects/p1/needs" {
+		t.Fatalf("need %q %v %s", id, err, path)
+	}
+	if body["kind"] != "product" || body["description"] != "Blank" || body["quantity"] != float64(1) || body["unit"] != "piece" {
+		t.Fatalf("body %v", body)
+	}
+	empty := newServer(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{}`)) })
+	if _, err := empty.CreateNeed(caller(), "p1", production.NeedInput{}); problem.From(err).Status != http.StatusBadGateway {
+		t.Fatalf("empty id %v", err)
+	}
+}

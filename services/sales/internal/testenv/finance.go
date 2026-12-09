@@ -8,6 +8,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
 )
 
 // Finance is a fake finance: known customers, recorded documents and injectable failures.
@@ -16,16 +17,38 @@ type Finance struct {
 	Customers map[string]bool
 	Quotes    []order.DocInput
 	Invoices  []order.DocInput
+	// Purchases are the purchases finance knows, by ID.
+	Purchases map[string]purchasing.PurchaseInfo
 	// Fail makes the next document creation fail with this error.
 	Fail error
 	seq  int
 }
 
 // NewFinance returns a fake knowing the Customer.
-func NewFinance() *Finance { return &Finance{Customers: map[string]bool{Customer: true}} }
+func NewFinance() *Finance {
+	return &Finance{Customers: map[string]bool{Customer: true}, Purchases: map[string]purchasing.PurchaseInfo{}}
+}
 
 // Customer is a customer known by the fake finance.
 const Customer = "01JCQSTM0R0000000000000000"
+
+// Purchase implements purchasing.Purchases.
+func (f *Finance) Purchase(_ context.Context, id string) (purchasing.PurchaseInfo, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	p, ok := f.Purchases[id]
+	if !ok {
+		return p, problem.NotFound("finance_not_found", "purchase not found")
+	}
+	return p, nil
+}
+
+// SetPurchase registers or changes a purchase.
+func (f *Finance) SetPurchase(p purchasing.PurchaseInfo) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Purchases[p.ID] = p
+}
 
 // CheckCustomer implements order.Finance.
 func (f *Finance) CheckCustomer(_ context.Context, id string) error {

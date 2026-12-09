@@ -192,6 +192,9 @@ func (s *Service) syncOnce(ctx context.Context, o order.Order, products map[stri
 	if err != nil {
 		return Synced{}, err
 	}
+	if err := s.inherit(ctx, o.ID, plan.Items); err != nil {
+		return Synced{}, err
+	}
 	res := Synced{Created: len(plan.Items), Tasks: len(plan.Tasks)}
 	cancel := s.surplus(items, tasks, plan.Surplus, &res)
 	if res.Created == 0 && res.Tasks == 0 && len(cancel) == 0 {

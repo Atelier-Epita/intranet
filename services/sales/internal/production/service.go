@@ -26,10 +26,19 @@ type ProjectInput struct {
 	OrderID     string
 }
 
-// Projects creates and removes projects on behalf of the caller.
+// NeedInput is a need added to a project (a blank to buy again after a failure).
+type NeedInput struct {
+	Kind        string
+	Description string
+	Quantity    float64
+	Unit        string
+}
+
+// Projects creates and removes projects and their needs on behalf of the caller.
 type Projects interface {
 	Create(ctx context.Context, in ProjectInput) (string, error)
 	Delete(ctx context.Context, id string) error
+	CreateNeed(ctx context.Context, projectID string, in NeedInput) (string, error)
 }
 
 // Service handles production items and tasks.

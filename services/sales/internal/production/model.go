@@ -73,9 +73,13 @@ type Item struct {
 	Notes      string            `bson:"notes,omitempty" json:"notes,omitempty"`
 	Status     string            `bson:"status" json:"status"`
 	ReplacesID string            `bson:"replaces_id,omitempty" json:"replaces_id,omitempty"`
-	CreatedBy  string            `bson:"created_by" json:"created_by"`
-	CreatedAt  time.Time         `bson:"created_at" json:"created_at"`
-	UpdatedAt  time.Time         `bson:"updated_at" json:"updated_at"`
+	// FailureReason is why the unit failed (status failed); its replacement points back through ReplacesID.
+	FailureReason string `bson:"failure_reason,omitempty" json:"failure_reason,omitempty"`
+	// AssetIDs are the designs attached to the item (see Design).
+	AssetIDs  []string  `bson:"asset_ids,omitempty" json:"asset_ids,omitempty"`
+	CreatedBy string    `bson:"created_by" json:"created_by"`
+	CreatedAt time.Time `bson:"created_at" json:"created_at"`
+	UpdatedAt time.Time `bson:"updated_at" json:"updated_at"`
 }
 
 // Task is a production step of an item, or of the whole order when ItemID is empty.
@@ -125,6 +129,8 @@ const (
 	ActTaskAdded  = "task_added"
 	ActCancelled  = "cancelled"
 	ActNotes      = "notes"
+	ActFailed     = "failed"
+	ActDesign     = "design"
 )
 
 // ItemARN returns the identifier of an item.

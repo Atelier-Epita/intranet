@@ -35,6 +35,10 @@ type Store struct {
 	Items      *mongo.Collection
 	Tasks      *mongo.Collection
 	ItemEvents *mongo.Collection
+	// Designs holds the assets attached in bulk to the items of an order; Links the purchases
+	// linked to orders, lines and items.
+	Designs *mongo.Collection
+	Links   *mongo.Collection
 	// Counters holds the order number sequences per site and year.
 	Counters *mongo.Collection
 }
@@ -47,6 +51,7 @@ func New(client *mongo.Client, db *mongo.Database) *Store {
 		Promotions: db.Collection("promotions"), Orders: db.Collection("orders"), Revisions: db.Collection("order_revisions"),
 		Counters: db.Collection("counters"), Items: db.Collection("production_items"),
 		Tasks: db.Collection("production_tasks"), ItemEvents: db.Collection("production_events"),
+		Designs: db.Collection("production_designs"), Links: db.Collection("purchase_links"),
 	}
 }
 
@@ -98,6 +103,8 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 			idx("order_id", "_id"), idx("item_id", "position"), idx("assignee_id", "status", "_id"), idx("status", "_id"),
 		}},
 		{s.ItemEvents, []mongo.IndexModel{idx("item_id", "_id"), idx("order_id", "_id")}},
+		{s.Designs, []mongo.IndexModel{idx("order_id", "_id"), idx("order_id", "asset_id")}},
+		{s.Links, []mongo.IndexModel{idx("order_id", "_id"), idx("kind", "ref_id")}},
 	}
 	for _, set := range sets {
 		if err := mongox.EnsureIndexes(ctx, set.c, set.m...); err != nil {
