@@ -9,7 +9,6 @@
 @import "./untitled-theme.css";
 @import "./brand.css";
 @import "./tokens.css";
-@import "./legacy.css" layer(components);
 @import "./surfaces.css";
 @import "./paper.css";
 @import "../features/site/stool.css";

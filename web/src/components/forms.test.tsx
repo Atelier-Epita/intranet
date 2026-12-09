@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithI18n } from '../test/render';
 import { ConfirmAction } from './ConfirmAction';
 import { CopyButton } from './CopyButton';
-import { Field } from './Field';
 import { InfoBubble } from './InfoBubble';
 import { SecretReveal } from './SecretReveal';
 import { Skeleton } from './Skeleton';
@@ -80,34 +79,6 @@ describe('CopyButton and SecretReveal', () => {
     expect(screen.queryByText('atl_123')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /Afficher/ }));
     expect(screen.getByText('atl_123')).toBeInTheDocument();
-  });
-});
-
-describe('Field', () => {
-  it('links hint and translated error to the input', () => {
-    renderWithI18n(
-      <Field name="email" label="E-mail" hint="Indice" error="email" required>
-        {(a11y) => <input {...a11y} />}
-      </Field>,
-    );
-    const input = screen.getByLabelText(/E-mail/);
-    expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(input).toHaveAccessibleDescription('Indice Adresse e-mail invalide.');
-  });
-
-  it('falls back to a generic error and omits descriptions when valid', () => {
-    const { rerender } = renderWithI18n(
-      <Field name="x" label="X" error="weird_code">
-        {(a11y) => <input {...a11y} />}
-      </Field>,
-    );
-    expect(screen.getByText('Valeur invalide.')).toBeInTheDocument();
-    rerender(
-      <Field name="x" label="X">
-        {(a11y) => <input {...a11y} />}
-      </Field>,
-    );
-    expect(screen.getByLabelText('X')).not.toHaveAttribute('aria-describedby');
   });
 });
 

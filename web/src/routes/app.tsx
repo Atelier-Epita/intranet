@@ -29,7 +29,7 @@ function AppLayout() {
 function AppPending() {
   const { t } = useTranslation();
   return (
-    <p role="status" className="container" style={{ paddingBlock: 'var(--space-7)' }}>
+    <p role="status" className="mx-auto w-full max-w-7xl px-4 py-12">
       {t('common.loading')}
     </p>
   );
