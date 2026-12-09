@@ -36,6 +36,7 @@ Other hostnames (given through env vars):
 5. Finance, bank-sync
 6. Devices
 7. Search, notifications enrichment
+8. Sales (catalogue first, then orders and production; see [sales](./sales.md#delivery-order))
 
 ## Volumes (sizing reference)
 

@@ -26,6 +26,7 @@ les projets et la trésorerie de l'association, pour tous ses sites (Paris – K
 | [Projets](./projets.md) | Menu **Projets** (`/app/projects`) | Disponible |
 | [Finances](./finances.md) | — | Service disponible (API), écrans à venir |
 | [Machines](./machines.md) | Menu **Machines** (`/app/devices`) | Disponible |
+| [Ventes](./ventes.md) | Menu **Ventes** (`/app/sales`) | Catalogue disponible ; commandes et production à venir |
 
 :::info Interface en construction
 Les modules Membres, Mon profil, Projets et Administration ont leurs écrans. Le **Tableau de bord** et les modules

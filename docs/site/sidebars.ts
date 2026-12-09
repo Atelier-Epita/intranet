@@ -60,6 +60,7 @@ const sidebars: SidebarsConfig = {
     'guide/audit',
     'guide/projets',
     'guide/finances',
+    'guide/ventes',
     'guide/machines',
     {
       type: 'category',
@@ -109,6 +110,7 @@ const sidebars: SidebarsConfig = {
         'dev/services/events',
         'dev/services/borrowing',
         'dev/services/projects',
+        'dev/services/sales',
         'dev/services/finance',
         'dev/services/bank-sync',
         'dev/services/notifications',
