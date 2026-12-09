@@ -136,3 +136,28 @@ func TestStatusErrors(t *testing.T) {
 		t.Fatalf("bad body: %v", err)
 	}
 }
+
+func TestSalesLabelSVG(t *testing.T) {
+	url, calls := fake(t, http.StatusOK, `<svg/>`)
+	s := &Sales{BaseURL: url, HTTP: NewHTTP(time.Second), Signer: signer{}}
+	ctx := context.Background()
+	if svg, err := s.LabelSVG(ctx, "i1", "small"); err != nil || string(svg) != "<svg/>" {
+		t.Fatalf("label: %q %v", svg, err)
+	}
+	if _, err := s.LabelSVG(ctx, "i1", ""); err != nil {
+		t.Fatal(err)
+	}
+	cs := *calls
+	if cs[0].path != "/v1/sales/items/i1/label.svg?template=small" || cs[1].path != "/v1/sales/items/i1/label.svg" || cs[0].token != "svc-devices-service" {
+		t.Fatalf("calls %+v", cs)
+	}
+	s.Signer = signer{err: errors.New("no key")}
+	if _, err := s.LabelSVG(ctx, "i1", ""); problem.From(err).Status != 500 {
+		t.Fatalf("signer failure: %v", err)
+	}
+	missing, _ := fake(t, http.StatusNotFound, "")
+	s = &Sales{BaseURL: missing, HTTP: NewHTTP(time.Second), Signer: signer{}}
+	if _, err := s.LabelSVG(ctx, "gone", ""); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing item: %v", err)
+	}
+}

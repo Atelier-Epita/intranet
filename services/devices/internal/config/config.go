@@ -17,6 +17,7 @@ type Config struct {
 	SigningKey    string
 	AuthzURL      string
 	InventoryURL  string
+	SalesURL      string
 	MongoURI      string
 	MongoDatabase string
 	KEK           cryptox.KEKSettings
@@ -44,6 +45,7 @@ func Load() (Config, error) {
 		SigningKey:          l.Require("PRINCIPAL_SIGNING_KEY"),
 		AuthzURL:            l.String("AUTHZ_URL", "http://localhost:8081"),
 		InventoryURL:        l.String("INVENTORY_URL", "http://localhost:8085"),
+		SalesURL:            l.String("SALES_URL", "http://localhost:8095"),
 		MongoURI:            l.String("MONGO_URI", "mongodb://localhost:27017/?directConnection=true"),
 		MongoDatabase:       l.String("MONGO_DATABASE", "devices"),
 		KEK:                 cryptox.LoadKEKSettings(&l),

@@ -73,3 +73,25 @@ func TestHandler(t *testing.T) {
 		t.Fatal("erasure error not retried")
 	}
 }
+
+func TestSalesLabelRequests(t *testing.T) {
+	f := &fake{}
+	h := Handler(f, f, testenv.Logger())
+	item := "01J0000000000000000000TEMX"
+	good := map[string]any{"item_id": item, "site_id": "paris", "short_code": "P-1", "copies": 1}
+	for _, rec := range []*kgo.Record{
+		record(t, SalesLabelRequested, item, good),
+		record(t, LabelRequested, item, good),
+		record(t, SalesLabelRequested, item, map[string]any{"item_id": "bad", "site_id": "paris"}),
+	} {
+		if err := h(context.Background(), rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(f.labels) != 2 || f.labels[0].Source != "sales" || f.labels[1].Source != "" {
+		t.Fatalf("labels %+v", f.labels)
+	}
+	if len(Topics) != 3 || Topics[1] != "sales.label.v1" {
+		t.Fatalf("topics %v", Topics)
+	}
+}

@@ -57,6 +57,7 @@ type services struct {
 	jobs    *job.Service
 	prints  *printing.Service
 	inv     *clients.Inventory
+	sales   *clients.Sales
 }
 
 func wire(cfg config.Config, st *store.Store, keys *cryptox.Keyring, signer *principal.Signer, log *slog.Logger) services {
@@ -66,7 +67,7 @@ func wire(cfg config.Config, st *store.Store, keys *cryptox.Keyring, signer *pri
 	devs := &device.Service{Store: st, Keyring: keys, OfflineAfter: cfg.OfflineAfter, Log: log,
 		Keys: &clients.Keys{BaseURL: cfg.AuthzURL, HTTP: hc, Signer: signer}}
 	return services{
-		devices: devs, inv: inv,
+		devices: devs, inv: inv, sales: &clients.Sales{BaseURL: cfg.SalesURL, HTTP: hc, Signer: signer},
 		jobs: &job.Service{Store: st, Poster: poster, Notify: &job.Notifier{}, AckTimeout: cfg.AckTimeout,
 			MaxAttempts: cfg.MaxAttempts, RunTimeout: cfg.RunTimeout, OfflineAfter: cfg.OfflineAfter, Log: log},
 		prints: &printing.Service{Store: st, Devices: devs, Moonraker: moonraker.New(cfg.HTTPTimeout), Poster: poster, Log: log},
@@ -150,7 +151,7 @@ func run() error {
 	srv.AddCheck("mongo", mongox.Ping(client))
 	srv.AddCheck("kafka", producer.Ping)
 	srv.Engine.Use(principal.Middleware(verifier))
-	(&api.Handler{Devices: svc.devices, Jobs: svc.jobs, Prints: svc.prints, Labels: svc.inv,
+	(&api.Handler{Devices: svc.devices, Jobs: svc.jobs, Prints: svc.prints, Labels: svc.inv, SalesLabels: svc.sales,
 		Authz: authzclient.New(cfg.AuthzURL)}).Register(srv.Engine)
 
 	g, ctx := errgroup.WithContext(ctx)
