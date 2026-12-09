@@ -14,7 +14,7 @@ through the gateway with a device API key; Kafka stays internal.
 
 | Kind (`kind`) | Integration |
 |---|---|
-| `label_printer` | Agent (heartbeat + jobs); prints the inventory label jobs (mock driver for now) |
+| `label_printer` | Agent (heartbeat + jobs); prints the inventory and sales label jobs (mock driver for now) |
 | `printer_3d` | Moonraker polling (status, history), manual print attribution, filament stock out |
 | `cutter` (Cricut), `embroidery` | Design file library (files service) + manual job logs with consumables |
 | `raspberry_pi` | Agent with generic jobs (free-form JSON payload) |
@@ -25,9 +25,11 @@ through the gateway with a device API key; Kafka stays internal.
 ```mermaid
 flowchart LR
   inv[inventory] -->|inventory.label.print_requested| k[(Kafka)] --> dev[devices]
+  sal[sales] -->|sales.label.print_requested| k
   dev -->|issue / rotate / revoke device keys, service principal| authz
   agent[devices-agent on a Raspberry Pi] -->|Bearer device key| gw[gateway] -->|/v1/devices/agent/*| dev
   dev -->|label.svg, item, stock movements| inv
+  dev -->|label.svg of production items| sal
   dev -->|printer/objects/query, server/history/*| mr[Moonraker]
   web -->|/v1/devices| gw
   files -->|/internal/v1/attachments/authorize| dev
@@ -52,7 +54,7 @@ flowchart LR
 | `POST /v1/devices/agent/jobs/{id}/ack` | `delivered → running` |
 | `POST /v1/devices/agent/jobs/{id}/done` | Optional `result` object (≤ 16 KiB) |
 | `POST /v1/devices/agent/jobs/{id}/fail` | `error` message (≤ 500 characters, no personal data) |
-| `GET /v1/devices/agent/jobs/{id}/label.svg` | SVG of a label job, rendered by inventory with the service principal |
+| `GET /v1/devices/agent/jobs/{id}/label.svg` | SVG of a label job, rendered by inventory (or by sales for production labels, `source: sales`) with the service principal |
 
 Long polls wait on an in-process notifier and re-read MongoDB every 2 s, so jobs created on another replica are
 delivered too. Job statuses: `queued → delivered → running → done | failed`, plus `cancelled`. The maintenance job
@@ -63,7 +65,7 @@ running jobs older than `DEVICES_JOB_RUN_TIMEOUT` (`timeout`) and marks devices 
 
 ## Label printing
 
-`inventory.label.print_requested` (topic `inventory.label.v1`, group `devices`) creates one `label` job per event
+`inventory.label.print_requested` (topic `inventory.label.v1`, group `devices`) and `sales.label.print_requested` (topic `sales.label.v1`, the labels of production items, the job payload gets `source: sales`) create one `label` job per event
 (the event ID is a unique key: redeliveries are ignored). Routing: the requested `printer_id` when it is an online
 label printer of the item's site, otherwise the next online label printer of the site (round robin counter per
 site); with none online the job stays unassigned and the first label printer of the site that polls claims it.
@@ -174,7 +176,7 @@ against the gateway with `DEVICES_API_URL=http://localhost:8080`.
 |---|---|---|
 | `HTTP_ADDR` / `METRICS_ADDR` | `:8094` / `:9194` | Listeners |
 | `MONGO_URI`, `MONGO_DATABASE` | local, `devices` | Store (devices, jobs, prints, counters, outbox, keyring) |
-| `AUTHZ_URL`, `INVENTORY_URL` | `http://localhost:8081`, `:8085` | Dependencies |
+| `AUTHZ_URL`, `INVENTORY_URL`, `SALES_URL` | `http://localhost:8081`, `:8085`, `:8095` | Dependencies |
 | `PRINCIPAL_PUBLIC_KEY`, `PRINCIPAL_SIGNING_KEY` | required | Verify callers, sign the service principal |
 | `CRYPTO_KEK_SOURCE`, `CRYPTO_KEK` | | Keyring (Moonraker keys) |
 | `DEVICES_OFFLINE_AFTER` | `2m` | Presence timeout |
