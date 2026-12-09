@@ -1,0 +1,494 @@
+openapi: 3.1.0
+info:
+  title: Projects API
+  version: 1.0.0
+  description: |
+    Projects centralise the work of the association (orders, internal builds, workshops): lifecycle,
+    needs, products to make, costs, files, linked events, inventory items and borrowing sheets.
+
+    Lifecycle: `draft → quoted → in_progress → delivered → invoiced → closed`, plus `cancelled` from any non-final
+    state. Allowed transitions: `draft → quoted | in_progress`, `quoted → draft | in_progress`,
+    `in_progress → delivered`, `delivered → invoiced | closed`, `invoiced → closed`; `closed` and `cancelled` are final.
+
+    Project ARN: `atl:projects:<site>:project/<id>` (sub-resources `need/<id>`, `product/<id>`,
+    `cost/<id>`); the site `atl:settings:<site>:site/<site>` is passed to authz as parent.
+
+    Membership and rights live in authz as **project roles**. On creation the service (service principal)
+    creates two project roles, `Responsable` (every project permission) and `Participant` (project read,
+    files read/write, events create, issue report, purchase request), and assigns the owner to
+    `Responsable`. While authz is unreachable the project stays in the `pending` provisioning state
+    (`roles.state`) and a background job retries (idempotent: existing roles are reused). Project roles,
+    assignments and project API keys are then managed through the authz endpoints
+    `/v1/authz/projects/{id}/roles` and `/v1/authz/projects/{id}/api-keys`. `member_ids` (owner plus every
+    user holding a project role) is kept in sync from `authz.role.v1` / `authz.assignment.v1` events.
+
+    Access: the owner holds every project permission on their project. Reading needs
+    `projects.project.read` on the project (or membership, or `projects.project.read_all` in admin mode);
+    unreadable projects answer 404. Editing details, status and manual costs needs
+    `projects.project.update`; deleting `projects.project.delete`. Needs and products can be edited by
+    every project member and by `projects.project.update` holders. Lists are filtered with the Lookup scope
+    of `projects.project.read` (plus `read_all` in admin mode) and always include the caller's projects.
+
+    Files are stored by the files service with the project ARN as owner (`projects.file.read` /
+    `projects.file.write`); the projects service is a files delegate so that the owner (and members for
+    reading) keep access while roles are being provisioned.
+
+    Events: `projects.project.v1` (`created`, `updated`, `status_changed`, `member_added`,
+    `member_removed`, `deleted`; identifiers, names and tags only).
+servers:
+  - url: https://api.atelier-maker.fr
+security:
+  - session: []
+  - apiKey: []
+tags:
+  - name: projects
+  - name: needs
+  - name: products
+  - name: costs
+  - name: internal
+    description: |
+      Internal endpoints called by other services on the private network. They are **not** routed by the
+      gateway and are not part of the public API.
+    x-internal: true
+paths:
+  /v1/projects:
+    get:
+      tags: [projects]
+      operationId: listProjects
+      summary: Projects visible to the caller (ascending ID cursor)
+      x-permission: projects.project.read (scope), projects.project.read_all (admin mode)
+      parameters:
+        - $ref: '#/components/parameters/site'
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/ProjectStatus'}}
+        - {name: mine, in: query, schema: {type: boolean}, description: Only projects the caller owns or belongs to}
+        - {name: q, in: query, schema: {type: string, maxLength: 200}, description: Prefix search on name and tag words}
+        - {name: tag, in: query, schema: {type: string}}
+        - {name: customer, in: query, schema: {type: string}, description: Customer ID}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: Page of projects
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Project'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [projects]
+      operationId: createProject
+      summary: Create a project owned by the caller (status draft)
+      x-permission: projects.project.create on the new project (site parent)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProjectInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Project'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [projects]
+      operationId: getProject
+      summary: A project, with the caller's capabilities on it
+      responses:
+        '200': {$ref: '#/components/responses/Project'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [projects]
+      operationId: updateProject
+      x-permission: projects.project.update
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProjectPatch'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Project'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [projects]
+      operationId: deleteProject
+      summary: Soft delete (purged after PROJECTS_PURGE_DELAY)
+      x-permission: projects.project.delete
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/status:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [projects]
+      operationId: changeProjectStatus
+      x-permission: projects.project.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties: {status: {$ref: '#/components/schemas/ProjectStatus'}}
+      responses:
+        '200': {$ref: '#/components/responses/Project'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/provision:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [projects]
+      operationId: provisionProject
+      summary: Retry the creation of the default project roles now (idempotent)
+      x-permission: projects.project.update
+      responses:
+        '200': {$ref: '#/components/responses/Project'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/needs:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [needs]
+      operationId: listNeeds
+      parameters:
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/NeedStatus'}}
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/NeedKind'}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: Page of needs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Need'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [needs]
+      operationId: createNeed
+      x-permission: project member or projects.project.update
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/NeedInput'}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Need'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/needs/{sub}:
+    parameters: [$ref: '#/components/parameters/id', $ref: '#/components/parameters/sub']
+    patch:
+      tags: [needs]
+      operationId: updateNeed
+      summary: Update a need (only the given fields change)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/NeedInput'}}}}
+      responses:
+        '200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/Need'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [needs]
+      operationId: deleteNeed
+      responses: {'204': {description: Deleted}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/projects/{id}/products:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [products]
+      operationId: listProducts
+      parameters: [$ref: '#/components/parameters/limit', $ref: '#/components/parameters/cursor']
+      responses:
+        '200':
+          description: Page of products
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Product'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [products]
+      operationId: createProduct
+      x-permission: project member or projects.project.update
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProductInput'}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Product'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/products/{sub}:
+    parameters: [$ref: '#/components/parameters/id', $ref: '#/components/parameters/sub']
+    patch:
+      tags: [products]
+      operationId: updateProduct
+      summary: Update a product (only the given fields change)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProductInput'}}}}
+      responses:
+        '200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/Product'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [products]
+      operationId: deleteProduct
+      responses: {'204': {description: Deleted}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/projects/{id}/costs:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [costs]
+      operationId: projectCosts
+      summary: Aggregated costs (manual entries + inventory consumption; finance purchases later)
+      description: |
+        Inventory consumption is read from `GET /v1/inventory/projects/{id}/costs` with the caller principal;
+        when inventory is unavailable or denies the caller the section is marked `available: false`.
+      responses:
+        '200': {description: Costs, content: {application/json: {schema: {$ref: '#/components/schemas/Costs'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/costs/entries:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [costs]
+      operationId: listCostEntries
+      parameters: [$ref: '#/components/parameters/limit', $ref: '#/components/parameters/cursor']
+      responses:
+        '200':
+          description: Page of manual cost entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/CostEntry'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [costs]
+      operationId: createCostEntry
+      x-permission: projects.project.update
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CostEntryInput'}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/CostEntry'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/costs/entries/{sub}:
+    parameters: [$ref: '#/components/parameters/id', $ref: '#/components/parameters/sub']
+    patch:
+      tags: [costs]
+      operationId: updateCostEntry
+      summary: Update a cost entry (only the given fields change)
+      x-permission: projects.project.update
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CostEntryInput'}}}}
+      responses:
+        '200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/CostEntry'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [costs]
+      operationId: deleteCostEntry
+      x-permission: projects.project.update
+      responses: {'204': {description: Deleted}, default: {$ref: '#/components/responses/Problem'}}
+  /internal/v1/attachments/authorize:
+    post:
+      tags: [internal]
+      x-internal: true
+      operationId: authorizeAttachment
+      summary: Files delegate - may the caller read or write the files of a project?
+      description: |
+        Called by the files service when `projects.file.read` / `projects.file.write` is denied.
+        Read: owner or member. Write: owner. 204 allowed, 403/404 denied.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AttachmentAuthorization'}}}}
+      responses:
+        '204': {description: Allowed}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+    apiKey: {type: http, scheme: bearer}
+  parameters:
+    id: {name: id, in: path, required: true, schema: {type: string}, description: Project ULID}
+    sub: {name: sub, in: path, required: true, schema: {type: string}, description: Sub-resource ULID}
+    limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
+    cursor: {name: cursor, in: query, schema: {type: string}}
+    site: {name: site, in: query, schema: {type: string}, description: Site slug}
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Project:
+      description: The project
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Project'}
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    ProjectStatus:
+      type: string
+      enum: [draft, quoted, in_progress, delivered, invoiced, closed, cancelled]
+    NeedKind:
+      type: string
+      enum: [material, tool, consumable, product]
+    NeedStatus:
+      type: string
+      enum: [planned, requested, ordered, available]
+    ProjectInput:
+      type: object
+      required: [name, site_id]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, maxLength: 5000}
+        site_id: {type: string}
+        customer_id: {type: string, description: Finance customer ULID (optional)}
+        order_id: {type: string, description: Sales order ULID the project is created from (optional, fixed at creation)}
+        tags: {type: array, maxItems: 20, items: {type: string, maxLength: 32}}
+    ProjectPatch:
+      type: object
+      description: Only the given fields change; an empty customer_id unlinks the customer.
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, maxLength: 5000}
+        customer_id: {type: string}
+        tags: {type: array, maxItems: 20, items: {type: string, maxLength: 32}}
+    Roles:
+      type: object
+      required: [state]
+      properties:
+        state: {type: string, enum: [pending, ready]}
+        manager_role_id: {type: string}
+        participant_role_id: {type: string}
+        attempts: {type: integer}
+        last_error: {type: string}
+        next_attempt_at: {type: string, format: date-time}
+    Capabilities:
+      type: object
+      description: What the caller may do on the project (only on single project reads)
+      properties:
+        update: {type: boolean}
+        delete: {type: boolean}
+        manage_roles: {type: boolean}
+        manage_api_keys: {type: boolean}
+        files_read: {type: boolean}
+        files_write: {type: boolean}
+        edit_needs: {type: boolean}
+    Project:
+      type: object
+      required: [id, version, site_id, name, description, owner_id, status, tags, member_ids, roles, created_at, updated_at]
+      properties:
+        id: {type: string}
+        version: {type: integer}
+        site_id: {type: string}
+        name: {type: string}
+        description: {type: string}
+        owner_id: {type: string, description: Keycloak ID of the creator}
+        owner_erased: {type: boolean}
+        status: {$ref: '#/components/schemas/ProjectStatus'}
+        customer_id: {type: string}
+        order_id: {type: string, description: Sales order the project was created from}
+        tags: {type: array, items: {type: string}}
+        member_ids: {type: array, items: {type: string}}
+        roles: {$ref: '#/components/schemas/Roles'}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        status_changed_at: {type: string, format: date-time}
+        capabilities: {$ref: '#/components/schemas/Capabilities'}
+    NeedInput:
+      type: object
+      required: [kind, description, quantity]
+      properties:
+        kind: {$ref: '#/components/schemas/NeedKind'}
+        description: {type: string, minLength: 1, maxLength: 500}
+        quantity: {type: number, exclusiveMinimum: 0}
+        unit: {type: string, maxLength: 16, default: piece}
+        item_id: {type: string, description: Inventory item ULID}
+        status: {$ref: '#/components/schemas/NeedStatus'}
+        purchase_request_id: {type: string}
+    Need:
+      allOf:
+        - $ref: '#/components/schemas/NeedInput'
+        - type: object
+          required: [id, project_id, status, unit, created_at, updated_at]
+          properties:
+            id: {type: string}
+            project_id: {type: string}
+            created_at: {type: string, format: date-time}
+            updated_at: {type: string, format: date-time}
+    ProductInput:
+      type: object
+      required: [name, quantity]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        quantity: {type: integer, minimum: 1}
+        done_quantity: {type: integer, minimum: 0, description: At most quantity}
+        notes: {type: string, maxLength: 2000}
+    Product:
+      allOf:
+        - $ref: '#/components/schemas/ProductInput'
+        - type: object
+          required: [id, project_id, done_quantity, notes, created_at, updated_at]
+          properties:
+            id: {type: string}
+            project_id: {type: string}
+            created_at: {type: string, format: date-time}
+            updated_at: {type: string, format: date-time}
+    CostEntryInput:
+      type: object
+      required: [label, amount_cents, date]
+      properties:
+        label: {type: string, minLength: 1, maxLength: 200}
+        amount_cents: {type: integer, description: Non-zero, negative for refunds}
+        currency: {type: string, const: EUR}
+        date: {type: string, format: date}
+    CostEntry:
+      allOf:
+        - $ref: '#/components/schemas/CostEntryInput'
+        - type: object
+          required: [id, project_id, currency, created_by, created_at, updated_at]
+          properties:
+            id: {type: string}
+            project_id: {type: string}
+            created_by: {type: string}
+            created_at: {type: string, format: date-time}
+            updated_at: {type: string, format: date-time}
+    InventoryCostLine:
+      type: object
+      properties:
+        item_id: {type: string}
+        name: {type: string}
+        unit: {type: string}
+        quantity: {type: number}
+        cost_cents: {type: integer}
+    Costs:
+      type: object
+      required: [project_id, currency, total_cents, manual, inventory, purchases]
+      properties:
+        project_id: {type: string}
+        currency: {type: string, const: EUR}
+        total_cents: {type: integer, description: Sum of the available sections}
+        manual:
+          type: object
+          required: [total_cents, count]
+          properties:
+            total_cents: {type: integer}
+            count: {type: integer}
+        inventory:
+          type: object
+          required: [available, total_cents, lines]
+          properties:
+            available: {type: boolean}
+            total_cents: {type: integer}
+            lines: {type: array, items: {$ref: '#/components/schemas/InventoryCostLine'}}
+        purchases:
+          type: object
+          description: Finance purchases (extension point, not available yet)
+          required: [available, total_cents]
+          properties:
+            available: {type: boolean}
+            total_cents: {type: integer}
+    AttachmentAuthorization:
+      type: object
+      required: [owner, action]
+      properties:
+        owner: {type: string, maxLength: 256, description: 'Owner ARN, e.g. atl:projects:paris:project/01J…'}
+        parents: {type: array, maxItems: 8, items: {type: string}}
+        action: {type: string, enum: [read, write]}

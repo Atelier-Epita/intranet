@@ -1,0 +1,669 @@
+openapi: 3.1.0
+info:
+  title: Borrowing API
+  version: 1.0.0
+  description: |
+    Borrowing sheets (replacing the paper process) and external borrowers.
+
+    Sheet lifecycle: `draft → pending_approval → checked_out → partially_returned → returned` (+ `cancelled`
+    before checkout). Sheet ARN: `atl:borrowing:<site>:sheet/<id>`; the site (`atl:settings:<site>:site/<site>`)
+    and, when set, the project (`atl:projects:<site>:project/<id>`) are passed to authz as parents.
+    Checkout, return and signature files are uploaded through the files service with the sheet ARN as owner.
+    Items are validated against inventory with the caller principal (they must be `available` on the sheet
+    site and not held by another checked out sheet).
+
+    Access: the member borrower and the creator of a sheet may always read and act on it (edit, submit,
+    cancel, detect, return). Otherwise `borrowing.sheet.read` / `borrowing.sheet.update` apply, with
+    `borrowing.sheet.read_all` (elevated, admin mode) and `borrowing.sheet.approve` (approvers) as read
+    fallbacks. A draft may be created without items (e.g. to upload photos for a QR detection); submitting
+    requires at least one item. Approval needs
+    `borrowing.sheet.approve` and a human member; a member borrower may approve their own sheet.
+    Lists are filtered with the Lookup scope of `borrowing.sheet.read` (plus `read_all` in admin mode)
+    and always include the caller's own sheets.
+
+    External persons (ARN `atl:borrowing:*:person/<id>`, parents: their sites) need
+    `borrowing.person.manage`. Their identity (names, birth date, contact) is encrypted per person and
+    the ID document photo is stored sealed in a dedicated bucket. Identity data and the photo are only
+    served by `GET /persons/{id}/identity` and `GET /persons/{id}/photo`, which require
+    `borrowing.identity.read` (sensitive) and a passkey step-up within 15 minutes; every access is audited.
+    The photo is streamed, never exposed through a presigned URL. Retention: once a person has no
+    unresolved sheet, the photo and contact are deleted after `BORROWING_ID_PHOTO_RETENTION` (default 1 day,
+    status `archived`), names and birth date are crypto-shredded after `BORROWING_ARCHIVE_RETENTION`
+    (default 5 years, status `erased`; sheets then show a pseudonym). Nothing is deleted while a sheet
+    is unresolved.
+
+    Events: `borrowing.sheet.v1` (`created`, `updated`, `submitted`, `approved`, `checked_out`
+    {sheet_id, site_id, item_ids}, `items_returned` {sheet_id, item_ids}, `returned`, `cancelled`),
+    `borrowing.person.v1` (`created`, `updated`, `photo_replaced`, `reactivated`, `archived`, `shredded`;
+    identity fields sealed), `borrowing.reminder.v1` (`due_soon`, `overdue`; identifiers only).
+servers:
+  - url: https://api.atelier-maker.fr
+security:
+  - session: []
+  - apiKey: []
+tags:
+  - name: sheets
+  - name: persons
+  - name: identity
+  - name: internal
+    description: |
+      Internal endpoints called by other services on the private network. They are **not** routed by the
+      gateway (which only proxies `/v1/...` prefixes) and are not part of the public API.
+    x-internal: true
+paths:
+  /internal/v1/attachments/authorize:
+    post:
+      tags: [internal]
+      x-internal: true
+      operationId: authorizeAttachment
+      summary: Files delegate - may the caller read or write the files of a sheet?
+      description: |
+        Called by the files service when the permission it derives from the owner ARN
+        (`borrowing.sheet.read` / `borrowing.sheet.update`) is denied. The caller principal token is forwarded
+        in `X-Atl-Principal` (required). Owner: `atl:borrowing:<site>:sheet/<id>`.
+
+        - `read`: same rule as `GET /v1/borrowing/sheets/{id}` (member borrower, creator, `borrowing.sheet.read`,
+          `read_all`, `approve`).
+        - `write`: the member borrower and the creator while the sheet is `draft`, `pending_approval`
+          (checkout photos, signature), `checked_out` or `partially_returned` (return photos); otherwise
+          `borrowing.sheet.update`.
+      security: []
+      parameters:
+        - {name: X-Atl-Principal, in: header, required: true, schema: {type: string}, description: Caller principal token}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttachmentAuthorization'}
+      responses:
+        '204': {description: Allowed}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/borrowing/identity/extract:
+    post:
+      tags: [identity]
+      operationId: extractIdentity
+      summary: Read first name, last name and birth date from an ID document photo (nothing is stored)
+      description: Requires `borrowing.person.manage`. Forwarded to the vision service; audited (identifiers only).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: {type: string, format: binary, description: 'jpeg, png, webp or heic'}
+                kind: {type: string, enum: [auto, fr_id_card, epita_card], default: auto}
+      responses:
+        '200':
+          description: Editable extracted fields
+          headers:
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExtractedIdentity'}
+        '413': {$ref: '#/components/responses/Problem'}
+        '415': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/borrowing/persons:
+    get:
+      tags: [persons]
+      operationId: listPersons
+      summary: External persons of the caller's scope (display names only)
+      parameters:
+        - {name: q, in: query, schema: {type: string}, description: Name search (blind index, prefixes of 3+ letters)}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/PersonStatus'}}
+        - $ref: '#/components/parameters/site'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of persons
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Person'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [persons]
+      operationId: createPerson
+      summary: Register an external person, optionally with the ID document photo
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/PersonInput'
+                - type: object
+                  properties:
+                    photo: {type: string, format: binary}
+          application/json:
+            schema: {$ref: '#/components/schemas/PersonInput'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Person'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '413': {$ref: '#/components/responses/Problem'}
+        '415': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/borrowing/persons/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [persons]
+      operationId: getPerson
+      summary: Get a person (display name only)
+      responses:
+        '200':
+          description: The person
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Person'}
+        '404': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [persons]
+      operationId: updatePerson
+      summary: Correct the identity or contact of a person
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PersonPatch'}
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Person'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/borrowing/persons/{id}/photo:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [identity]
+      operationId: getPersonPhoto
+      summary: Stream the decrypted ID document photo (borrowing.identity.read + step-up, audited)
+      responses:
+        '200':
+          description: The photo
+          headers:
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            image/*:
+              schema: {type: string, format: binary}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [persons]
+      operationId: replacePersonPhoto
+      summary: Replace the ID document photo (the previous one is deleted)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: {type: string, format: binary}
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Person'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '413': {$ref: '#/components/responses/Problem'}
+        '415': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/borrowing/persons/{id}/identity:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [identity]
+      operationId: getPersonIdentity
+      summary: Decrypted identity (borrowing.identity.read + step-up, audited)
+      responses:
+        '200':
+          description: The identity
+          headers:
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Identity'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/borrowing/sheets:
+    get:
+      tags: [sheets]
+      operationId: listSheets
+      summary: Sheets readable by the caller, ascending ID
+      parameters:
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/SheetStatus'}}
+        - $ref: '#/components/parameters/site'
+        - {name: project_id, in: query, schema: {type: string}}
+        - {name: borrower_kind, in: query, schema: {type: string, enum: [member, external]}}
+        - {name: member_id, in: query, schema: {type: string}}
+        - {name: person_id, in: query, schema: {type: string}}
+        - {name: item_id, in: query, schema: {type: string}}
+        - {name: q, in: query, schema: {type: string}, description: Borrower name search}
+        - {name: overdue, in: query, schema: {type: boolean}}
+        - {name: mine, in: query, schema: {type: boolean}, description: Only sheets borrowed or created by the caller}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of sheets
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Sheet'}}
+                  next_cursor: {type: string}
+        '422': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [sheets]
+      operationId: createSheet
+      summary: Create a draft (borrowing.sheet.create; external borrowers also need borrowing.person.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SheetInput'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Sheet'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/borrowing/sheets/export.csv:
+    get:
+      tags: [sheets]
+      operationId: exportSheets
+      summary: CSV export (borrowing.sheet.read_all, admin mode; audited; max 50 000 rows)
+      description: Accepts the list filters. Columns id, site, project_id, status, borrower_kind, borrower_id, borrower_name, item_ids, due_at, created_at, returned_at.
+      responses:
+        '200':
+          description: CSV file
+          content:
+            text/csv:
+              schema: {type: string}
+        '403': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/borrowing/sheets/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [sheets]
+      operationId: getSheet
+      summary: Get a sheet
+      responses:
+        '200':
+          description: The sheet
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Sheet'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [sheets]
+      operationId: updateSheet
+      summary: Edit a draft (items, due date, purpose, checkout photo file IDs)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SheetPatch'}
+      responses:
+        '200': {$ref: '#/components/responses/Sheet'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/borrowing/sheets/{id}/submit:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [sheets]
+      operationId: submitSheet
+      summary: Sign a draft and send it for approval (at least one item; external borrowers need an ID photo)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [signature_file_id, signer_name]
+              properties:
+                signature_file_id: {type: string, description: SVG/PNG file of the sheet}
+                signer_name: {type: string, maxLength: 128}
+      responses:
+        '200': {$ref: '#/components/responses/Sheet'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/borrowing/sheets/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [sheets]
+      operationId: approveSheet
+      summary: Approve a pending sheet and check the items out (publishes borrowing.sheet.checked_out)
+      responses:
+        '200': {$ref: '#/components/responses/Sheet'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/borrowing/sheets/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [sheets]
+      operationId: cancelSheet
+      summary: Cancel a draft or pending sheet
+      responses:
+        '200': {$ref: '#/components/responses/Sheet'}
+        '409': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/borrowing/sheets/{id}/returns:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [sheets]
+      operationId: returnItems
+      summary: Record returned items (partial allowed; publishes borrowing.sheet.items_returned)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_ids]
+              properties:
+                item_ids: {type: array, minItems: 1, maxItems: 100, items: {type: string}}
+                photo_ids: {type: array, maxItems: 20, items: {type: string}, description: Return photo files of the sheet}
+                condition_note: {type: string, maxLength: 1000}
+      responses:
+        '200': {$ref: '#/components/responses/Sheet'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/borrowing/sheets/{id}/detect-items:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [sheets]
+      operationId: detectItems
+      summary: Detect QR codes in sheet photos and suggest the matching items (drafts and checked out sheets)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [file_ids]
+              properties:
+                file_ids: {type: array, minItems: 1, maxItems: 10, items: {type: string}}
+      responses:
+        '200':
+          description: Suggestions (always editable)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detection'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+    apiKey: {type: http, scheme: bearer}
+  parameters:
+    id: {name: id, in: path, required: true, schema: {type: string}, description: ULID}
+    limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
+    cursor: {name: cursor, in: query, schema: {type: string}}
+    site: {name: site, in: query, schema: {type: string}, description: Site slug}
+  headers:
+    NoStore:
+      schema: {type: string, const: no-store}
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Sheet:
+      description: The updated sheet
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Sheet'}
+  schemas:
+    AttachmentAuthorization:
+      type: object
+      required: [owner, action]
+      properties:
+        owner: {type: string, maxLength: 256, description: 'Owner ARN, e.g. atl:borrowing:paris:sheet/01J…'}
+        parents: {type: array, maxItems: 8, items: {type: string}, description: Parents stored with the file (ignored)}
+        action: {type: string, enum: [read, write]}
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    SheetStatus:
+      type: string
+      enum: [draft, pending_approval, checked_out, partially_returned, returned, cancelled]
+    PersonStatus:
+      type: string
+      enum: [active, archived, erased]
+    DocumentType:
+      type: string
+      enum: [fr_id_card, epita_card, other]
+    ExtractedIdentity:
+      type: object
+      required: [document_type, first_name, last_name, confidence, warnings]
+      properties:
+        document_type: {type: string, enum: [fr_id_card, epita_card, unknown]}
+        first_name: {type: string}
+        last_name: {type: string}
+        birth_date: {type: [string, 'null'], format: date}
+        confidence: {type: number}
+        fields_confidence: {type: object, additionalProperties: {type: number}}
+        warnings: {type: array, items: {type: string}}
+    PersonInput:
+      type: object
+      required: [first_name, last_name, birth_date, document_type, site_id]
+      properties:
+        first_name: {type: string, maxLength: 64}
+        last_name: {type: string, maxLength: 64}
+        birth_date: {type: string, format: date}
+        email: {type: string, format: email}
+        phone: {type: string}
+        document_type: {$ref: '#/components/schemas/DocumentType'}
+        member_id: {type: string, description: Keycloak ID when the person became a member}
+        site_id: {type: string}
+    PersonPatch:
+      type: object
+      properties:
+        first_name: {type: string}
+        last_name: {type: string}
+        birth_date: {type: string, format: date}
+        email: {type: string, description: Empty to remove}
+        phone: {type: string, description: Empty to remove}
+        document_type: {$ref: '#/components/schemas/DocumentType'}
+        member_id: {type: string}
+    Person:
+      type: object
+      required: [id, display_name, document_type, site_ids, channels, has_photo, status, created_at, updated_at]
+      properties:
+        id: {type: string}
+        display_name: {type: string, description: '"First Last", or "Personne externe #xxxxxx" once erased'}
+        document_type: {$ref: '#/components/schemas/DocumentType'}
+        member_id: {type: string}
+        site_ids: {type: array, items: {type: string}}
+        channels: {type: array, items: {type: string, enum: [email, phone]}, description: Usable contacts for reminders}
+        has_photo: {type: boolean}
+        status: {$ref: '#/components/schemas/PersonStatus'}
+        archive_at: {type: string, format: date-time, description: Photo and contact deletion date}
+        shred_at: {type: string, format: date-time, description: Identity crypto-shredding date}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    Identity:
+      type: object
+      required: [id, first_name, last_name, birth_date, document_type, has_photo]
+      properties:
+        id: {type: string}
+        first_name: {type: string}
+        last_name: {type: string}
+        birth_date: {type: string, format: date}
+        email: {type: string}
+        phone: {type: string}
+        document_type: {$ref: '#/components/schemas/DocumentType'}
+        has_photo: {type: boolean}
+    SheetInput:
+      type: object
+      required: [site_id, borrower, due_at]
+      properties:
+        site_id: {type: string}
+        project_id: {type: string}
+        borrower:
+          type: object
+          required: [kind]
+          properties:
+            kind: {type: string, enum: [member, external]}
+            member_id: {type: string, description: Keycloak ID (member)}
+            display_name: {type: string, description: Member name snapshot (member)}
+            person_id: {type: string, description: External person ID (external)}
+        item_ids: {type: array, maxItems: 100, items: {type: string}, description: May be empty for a draft}
+        due_at: {type: string, format: date-time, description: Future, within 366 days}
+        purpose: {type: string, maxLength: 500}
+    SheetPatch:
+      type: object
+      properties:
+        item_ids: {type: array, maxItems: 100, items: {type: string}}
+        due_at: {type: string, format: date-time}
+        purpose: {type: string, maxLength: 500}
+        checkout_photo_ids: {type: array, maxItems: 20, items: {type: string}}
+    Line:
+      type: object
+      required: [item_id, name]
+      properties:
+        item_id: {type: string}
+        name: {type: string}
+        short_code: {type: string}
+        returned_at: {type: string, format: date-time}
+        return_id: {type: string}
+    Return:
+      type: object
+      required: [id, item_ids, photo_ids, returned_by, at]
+      properties:
+        id: {type: string}
+        item_ids: {type: array, items: {type: string}}
+        photo_ids: {type: array, items: {type: string}}
+        condition_note: {type: string}
+        returned_by: {type: string}
+        at: {type: string, format: date-time}
+    Sheet:
+      type: object
+      required: [id, version, site_id, borrower, lines, due_at, overdue, status, checkout_photo_ids, returns, reminders,
+        created_by, created_at, updated_at]
+      properties:
+        id: {type: string}
+        version: {type: integer}
+        site_id: {type: string}
+        project_id: {type: string}
+        borrower:
+          type: object
+          required: [kind, display_name]
+          properties:
+            kind: {type: string, enum: [member, external]}
+            member_id: {type: string}
+            person_id: {type: string}
+            display_name: {type: string, description: Pseudonym once the borrower is erased}
+            erased: {type: boolean}
+        lines: {type: array, items: {$ref: '#/components/schemas/Line'}}
+        due_at: {type: string, format: date-time}
+        overdue: {type: boolean}
+        purpose: {type: string}
+        status: {$ref: '#/components/schemas/SheetStatus'}
+        checkout_photo_ids: {type: array, items: {type: string}}
+        signature:
+          type: object
+          required: [file_id, signer_name, signed_at]
+          properties:
+            file_id: {type: string}
+            signer_name: {type: string}
+            signed_at: {type: string, format: date-time}
+        returns: {type: array, items: {$ref: '#/components/schemas/Return'}}
+        reminders:
+          type: object
+          properties:
+            due_soon_at: {type: string, format: date-time}
+            overdue_at: {type: string, format: date-time}
+        created_by: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        submitted_at: {type: string, format: date-time}
+        approved_at: {type: string, format: date-time}
+        approved_by: {type: string}
+        returned_at: {type: string, format: date-time}
+        cancelled_at: {type: string, format: date-time}
+    Detection:
+      type: object
+      required: [codes, suggestions, unresolved]
+      properties:
+        codes:
+          type: array
+          items:
+            type: object
+            properties:
+              image_index: {type: integer}
+              text: {type: string}
+              format: {type: string}
+        suggestions:
+          type: array
+          items:
+            type: object
+            required: [code, image_index, item_id, name, status, available, on_sheet, returned]
+            properties:
+              code: {type: string}
+              image_index: {type: integer}
+              item_id: {type: string}
+              name: {type: string}
+              short_code: {type: string}
+              status: {type: string}
+              available: {type: boolean, description: available on the sheet site}
+              on_sheet: {type: boolean}
+              returned: {type: boolean}
+        unresolved: {type: array, items: {type: string}, description: Codes not matching any readable item}

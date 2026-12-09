@@ -1,0 +1,97 @@
+openapi: 3.1.0
+info:
+  title: Audit API
+  version: 1.0.0
+  description: Tamper-evident audit records (immudb). Requires `audit.record.read` (sensitive, passkey step-up).
+servers:
+  - url: https://api.atelier-maker.fr
+security:
+  - session: []
+  - apiKey: []
+paths:
+  /v1/audit/records:
+    get:
+      operationId: listAuditRecords
+      summary: List audit records, newest first
+      parameters:
+        - {name: actor_id, in: query, schema: {type: string, maxLength: 64}}
+        - {name: resource, in: query, description: Resource ARN, schema: {type: string, maxLength: 256}}
+        - {name: action, in: query, schema: {type: string, maxLength: 96}}
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of records
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Record'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/audit/records/{id}:
+    get:
+      operationId: getAuditRecord
+      summary: Get a record verified against the immudb state
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Verified record
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Record'
+                  - type: object
+                    properties: {verified: {type: boolean}}
+        '409': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+    apiKey: {type: http, scheme: bearer}
+  parameters:
+    limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
+    cursor: {name: cursor, in: query, schema: {type: string}}
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    Record:
+      type: object
+      required: [id, time, service, action, outcome, actor_kind]
+      properties:
+        id: {type: string}
+        time: {type: string, format: date-time}
+        service: {type: string}
+        action: {type: string}
+        resource: {type: string}
+        outcome: {type: string, enum: [success, denied, failure]}
+        actor_kind: {type: string, enum: [anonymous, user, api_key, service]}
+        actor_id: {type: string}
+        owner_kind: {type: string}
+        owner_id: {type: string}
+        admin_mode: {type: boolean}
+        ip: {type: string}
+        request_id: {type: string}
+        trace_id: {type: string}
+        refs: {type: object, additionalProperties: {type: string}}

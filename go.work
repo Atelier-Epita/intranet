@@ -12,6 +12,7 @@ use (
 	./services/finance
 	./services/gateway
 	./services/inventory
+	./services/mcp
 	./services/members
 	./services/notifications
 	./services/projects

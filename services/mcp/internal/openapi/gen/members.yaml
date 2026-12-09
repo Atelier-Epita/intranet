@@ -1,0 +1,764 @@
+openapi: 3.1.0
+info:
+  title: Members API
+  version: 1.0.0
+  description: |
+    Member profiles, Google Workspace + Keycloak provisioning, membership terms and statuses, mandates,
+    trainings, history, departure/erasure and GDPR export.
+
+    Permissions (checked through authz, deny by default): `members.member.read|create|update|delete`,
+    `members.member.read_private` (sensitive), `members.member.export` (sensitive),
+    `members.member.force_delete` (sensitive), `members.status.manage`, `members.training.manage`,
+    `members.training.validate`. A member can always read their own profile (with private fields) and update
+    its basic fields (display name, pronouns, locale, personal e-mail, phone, birth date, avatar).
+    Resource ARNs: `atl:members:*:member/<id>` (site parents passed from `site_ids`), `atl:members:*:training/<id>`,
+    `atl:members:*:status/<id>`.
+servers:
+  - url: https://api.atelier-maker.fr
+security:
+  - session: []
+  - apiKey: []
+paths:
+  /v1/members:
+    get:
+      operationId: listMembers
+      summary: List members (ascending ID), filtered by the caller's read scope
+      parameters:
+        - {name: q, in: query, description: Prefix search on names and Workspace e-mail (case and accent insensitive, every word must match), schema: {type: string, maxLength: 128}}
+        - {name: status, in: query, schema: {type: string}}
+        - {name: pole, in: query, schema: {$ref: '#/components/schemas/Pole'}}
+        - {name: site, in: query, schema: {type: string}}
+        - {name: include_deleted, in: query, description: Requires members.member.delete, schema: {type: boolean}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200': {$ref: '#/components/responses/MemberPage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: createMember
+      summary: Provision Workspace and Keycloak accounts, then create the member
+      description: |
+        The Workspace address is `prenom.nom@<domain>` (accents removed, numbered on collision). The Keycloak ID
+        becomes the member ID. When a provider fails, a provisioning record in state `provisioning_failed` is
+        returned with 202; retry it with `POST /v1/members/provisionings/{id}/retry` (completed steps are skipped).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MemberInput'}
+      responses:
+        '201': {$ref: '#/components/responses/Created'}
+        '202': {$ref: '#/components/responses/Created'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/directory:
+    get:
+      operationId: listDirectory
+      summary: Public cards of active members (pickers, invitee names), ascending ID
+      description: |
+        Readable by any authenticated user without any grant; API keys and services need `members.member.read`
+        and only see members in their read scope. Returns only `id`, `display_name` and `avatar_key` of
+        non-deleted, non-erased members (no e-mail, no private field). Not audited (non-sensitive read).
+      parameters:
+        - {name: q, in: query, description: Same prefix search as listMembers, schema: {type: string, maxLength: 128}}
+        - {name: ids, in: query, description: Comma-separated member IDs to resolve (max 100), schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50, default: 25}, description: Values above 50 are capped}
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of directory entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/DirectoryEntry'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/me:
+    get:
+      operationId: getMe
+      summary: Profile of the caller (created from Keycloak at first login), with private fields
+      responses:
+        '200': {$ref: '#/components/responses/Member'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/me/export:
+    get:
+      operationId: exportMyData
+      summary: GDPR export of the caller's own data (never other people's data)
+      responses:
+        '200':
+          description: JSON export
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  generated_at: {type: string, format: date-time}
+                  profile: {$ref: '#/components/schemas/Member'}
+                  membership_terms: {type: array, items: {$ref: '#/components/schemas/Term'}}
+                  mandates: {type: array, items: {$ref: '#/components/schemas/Mandate'}}
+                  trainings: {type: array, items: {$ref: '#/components/schemas/Validation'}}
+                  history: {type: array, items: {$ref: '#/components/schemas/HistoryEntry'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/export.csv:
+    get:
+      operationId: exportMembersCSV
+      summary: CSV export (members.member.export, sensitive; audited)
+      description: |
+        Columns: `id,first_name,last_name,display_name,workspace_email,personal_email,phone,poles,site,status`.
+        UTF-8 with BOM, `,` separator; multi-valued cells (`poles`, `site`) are joined with `|`.
+        Cells starting with `= + - @` are prefixed with `'` (formula injection). Accepts the list filters.
+      parameters:
+        - {name: q, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string}}
+        - {name: pole, in: query, schema: {type: string}}
+        - {name: site, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: CSV file
+          content:
+            text/csv: {schema: {type: string}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/import:
+    post:
+      operationId: importMembersCSV
+      summary: Create members from a CSV file (members.member.create)
+      description: |
+        Multipart field `file` (max 1 MiB, 500 rows). UTF-8 (BOM allowed), `,` or `;` separator, header row
+        required, column order free, header names case-insensitive, unknown columns rejected.
+
+        | column | required | format |
+        |---|---|---|
+        | first_name | yes | text, max 64 |
+        | last_name | yes | text, max 64 |
+        | personal_email | no | e-mail address |
+        | phone | no | digits, spaces, `+ . - ( )`, 6 to 24 characters |
+        | poles | no | list separated by a vertical bar (e.g. `tech&#124;bike`) of tech, bike, textile, mechanics, printing_3d, communication |
+        | site | no | site identifier (lowercase letters, digits, `-`, `_`) |
+        | status | no | existing status key (default `active`) |
+
+        The whole file is validated first: any error returns 422 with per-line errors and nothing is created.
+        With `dry_run=true` only the validation runs. Otherwise each line is provisioned like `POST /v1/members`
+        and reported with its member ID or provisioning ID and error code.
+      parameters:
+        - {name: dry_run, in: query, schema: {type: boolean}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '200': {$ref: '#/components/responses/ImportReport'}
+        '422': {$ref: '#/components/responses/ImportReport'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/bulk:
+    post:
+      operationId: bulkMembers
+      summary: Apply one action to up to 200 members; each member is authorized and reported separately
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids, action]
+              properties:
+                ids: {type: array, minItems: 1, maxItems: 200, uniqueItems: true, items: {type: string}}
+                action: {type: string, enum: [update, delete, restore]}
+                status: {type: string, description: update only}
+                poles: {type: array, items: {$ref: '#/components/schemas/Pole'}}
+                site_ids: {type: array, items: {type: string}}
+      responses:
+        '200':
+          description: Per-member results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string}
+                        ok: {type: boolean}
+                        error: {type: string, description: Problem code}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/sync/{id}:
+    post:
+      operationId: syncMember
+      summary: Create or refresh a member from its Keycloak account (members.member.create)
+      parameters: [{$ref: '#/components/parameters/id'}]
+      responses:
+        '200': {$ref: '#/components/responses/Member'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/provisionings:
+    get:
+      operationId: listProvisionings
+      summary: Pending and failed provisionings (members.member.create)
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of provisionings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Provisioning'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/provisionings/{id}/retry:
+    post:
+      operationId: retryProvisioning
+      summary: Resume a failed provisioning (idempotent)
+      parameters: [{$ref: '#/components/parameters/id'}]
+      responses:
+        '201': {$ref: '#/components/responses/Created'}
+        '202': {$ref: '#/components/responses/Created'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/statuses:
+    get:
+      operationId: listStatuses
+      summary: Membership statuses (seeded active, board, honorary, alumni, inactive)
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of statuses
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Status'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: createStatus
+      summary: Create a status (members.status.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StatusInput'}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/statuses/{sid}:
+    parameters: [{name: sid, in: path, required: true, schema: {type: string}}]
+    patch:
+      operationId: updateStatus
+      summary: Update labels, auto-renewal or position (key is immutable)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                label: {type: string}
+                label_en: {type: string}
+                auto_renew: {type: boolean}
+                position: {type: integer}
+      responses:
+        '200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      operationId: deleteStatus
+      summary: Delete an unused status (409 status_in_use otherwise)
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/training-types:
+    get:
+      operationId: listTrainingTypes
+      summary: Training types
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of training types
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/TrainingType'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: createTrainingType
+      summary: Create a training type (members.training.manage)
+      requestBody: {$ref: '#/components/requestBodies/TrainingType'}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/TrainingType'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/training-types/{tid}:
+    parameters: [{name: tid, in: path, required: true, schema: {type: string}}]
+    get:
+      operationId: getTrainingType
+      summary: Get a training type
+      responses:
+        '200': {description: Training type, content: {application/json: {schema: {$ref: '#/components/schemas/TrainingType'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      operationId: updateTrainingType
+      summary: Replace a training type (members.training.manage)
+      requestBody: {$ref: '#/components/requestBodies/TrainingType'}
+      responses:
+        '200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/TrainingType'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      operationId: deleteTrainingType
+      summary: Soft delete a training type; validations are kept
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/trainings/expiring:
+    get:
+      operationId: listExpiringTrainings
+      summary: Active validations expiring soon (any members.training.validate grant)
+      parameters:
+        - {name: within, in: query, description: Go duration, default 720h, max 8784h, schema: {type: string}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200': {$ref: '#/components/responses/ValidationPage'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      operationId: getMember
+      summary: Get a member (self or members.member.read)
+      parameters:
+        - {name: private, in: query, description: Include private fields (members.member.read_private, sensitive, audited), schema: {type: boolean}}
+      responses:
+        '200': {$ref: '#/components/responses/Member'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      operationId: updateMember
+      summary: Update a profile; first_name, last_name, poles and site_ids require members.member.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MemberPatch'}
+      responses:
+        '200': {$ref: '#/components/responses/Member'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      operationId: deleteMember
+      summary: Departure (soft delete) or erasure
+      description: |
+        Without `force`: suspends the Workspace account, disables the Keycloak user and schedules the purge
+        (`MEMBER_PURGE_DELAY`, default 15 days); restore before the purge. With `force=true`
+        (members.member.force_delete, sensitive): immediate erasure — data key shredded, identifying data deleted,
+        Keycloak user deleted, a pseudonymous stub "Ancien membre #xxxxxxxx" kept. Membership history is kept.
+      parameters:
+        - {name: force, in: query, schema: {type: boolean}}
+      responses:
+        '200': {$ref: '#/components/responses/Member'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/{id}/restore:
+    post:
+      operationId: restoreMember
+      summary: Cancel a departure before the purge (members.member.delete)
+      parameters: [{$ref: '#/components/parameters/id'}]
+      responses:
+        '200': {$ref: '#/components/responses/Member'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/{id}/status:
+    put:
+      operationId: setMemberStatus
+      summary: Change the membership status (members.member.update)
+      parameters: [{$ref: '#/components/parameters/id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [status], properties: {status: {type: string}}}
+      responses:
+        '200': {$ref: '#/components/responses/Member'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/{id}/history:
+    get:
+      operationId: getMemberHistory
+      summary: Timeline (newest first) of terms, status changes, mandates, trainings and role assignments
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of entries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/HistoryEntry'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/{id}/terms:
+    get:
+      operationId: listMemberTerms
+      summary: Yearly membership terms (self or members.member.read)
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of terms
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Term'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/{id}/mandates:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      operationId: listMandates
+      summary: Bureau mandates (self or members.member.read)
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of mandates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Mandate'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: createMandate
+      summary: Add a mandate (members.member.update)
+      requestBody: {$ref: '#/components/requestBodies/Mandate'}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Mandate'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/{id}/mandates/{mid}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+      - {name: mid, in: path, required: true, schema: {type: string}}
+    put:
+      operationId: updateMandate
+      summary: Replace a mandate (members.member.update)
+      requestBody: {$ref: '#/components/requestBodies/Mandate'}
+      responses:
+        '200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/Mandate'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      operationId: deleteMandate
+      summary: Delete a mandate (members.member.update)
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/{id}/trainings:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      operationId: listMemberTrainings
+      summary: Training validations of a member (indicative only)
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200': {$ref: '#/components/responses/ValidationPage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: validateTraining
+      summary: Validate (or renew) a training (members.training.validate on the training)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [training_id]
+              properties:
+                training_id: {type: string}
+                validated_at: {type: string, format: date-time, description: Defaults to now; not in the future}
+      responses:
+        '201': {description: Validated, content: {application/json: {schema: {$ref: '#/components/schemas/Validation'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/{id}/trainings/{vid}:
+    delete:
+      operationId: revokeTraining
+      summary: Revoke a validation (members.training.validate)
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - {name: vid, in: path, required: true, schema: {type: string}}
+      responses:
+        '204': {description: Revoked}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+    apiKey: {type: http, scheme: bearer}
+  parameters:
+    id: {name: id, in: path, required: true, description: Member ID (Keycloak user ID), schema: {type: string}}
+    limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
+    cursor: {name: cursor, in: query, schema: {type: string}}
+  requestBodies:
+    TrainingType:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [name]
+            properties:
+              name: {type: string, maxLength: 96}
+              description: {type: string, maxLength: 2000}
+              tool_ids: {type: array, items: {type: string}}
+              category_ids: {type: array, items: {type: string}}
+              validity_days: {type: integer, minimum: 0, maximum: 3650, description: 0 means no expiry}
+              site: {type: string}
+    Mandate:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [position, starts_on]
+            properties:
+              position: {type: string, maxLength: 64}
+              starts_on: {type: string, format: date}
+              ends_on: {type: string, format: date}
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Member:
+      description: Member
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Member'}
+    MemberPage:
+      description: A page of members
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [items]
+            properties:
+              items: {type: array, items: {$ref: '#/components/schemas/Member'}}
+              next_cursor: {type: string}
+    ValidationPage:
+      description: A page of validations
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              items: {type: array, items: {$ref: '#/components/schemas/Validation'}}
+              next_cursor: {type: string}
+    Created:
+      description: Member created (201) or provisioning to retry (202)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              member: {$ref: '#/components/schemas/Member'}
+              workspace_initial_password: {type: string, description: Shown once; must be changed at first login}
+              provisioning: {$ref: '#/components/schemas/Provisioning'}
+    ImportReport:
+      description: Import report
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              dry_run: {type: boolean}
+              valid: {type: integer}
+              errors:
+                type: array
+                items:
+                  type: object
+                  properties: {line: {type: integer}, column: {type: string}, message: {type: string}}
+              lines:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    line: {type: integer}
+                    member_id: {type: string}
+                    provisioning_id: {type: string}
+                    error: {type: string}
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    Pole: {type: string, enum: [tech, bike, textile, mechanics, printing_3d, communication]}
+    MemberInput:
+      type: object
+      required: [first_name, last_name]
+      properties:
+        first_name: {type: string, maxLength: 64}
+        last_name: {type: string, maxLength: 64}
+        display_name: {type: string, maxLength: 64}
+        personal_email: {type: string, format: email}
+        phone: {type: string}
+        birth_date: {type: string, format: date}
+        pronouns: {type: string, maxLength: 32}
+        locale: {type: string, enum: [fr, en]}
+        poles: {type: array, items: {$ref: '#/components/schemas/Pole'}}
+        site_ids: {type: array, items: {type: string}}
+        status: {type: string, description: Status key, default active}
+    MemberPatch:
+      type: object
+      properties:
+        first_name: {type: string}
+        last_name: {type: string}
+        display_name: {type: string}
+        personal_email: {type: string}
+        phone: {type: string}
+        birth_date: {type: string, format: date}
+        pronouns: {type: string}
+        locale: {type: string, enum: [fr, en]}
+        avatar_key: {type: string}
+        poles: {type: array, items: {$ref: '#/components/schemas/Pole'}}
+        site_ids: {type: array, items: {type: string}}
+    Member:
+      type: object
+      properties:
+        id: {type: string}
+        first_name: {type: string}
+        last_name: {type: string}
+        display_name: {type: string}
+        workspace_email: {type: string}
+        pronouns: {type: string}
+        locale: {type: string}
+        poles: {type: array, items: {$ref: '#/components/schemas/Pole'}}
+        site_ids: {type: array, items: {type: string}}
+        status: {type: string}
+        avatar_key: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        deleted_at: {type: string, format: date-time}
+        purge_at: {type: string, format: date-time}
+        erased: {type: boolean}
+        private:
+          type: object
+          description: Only for the member themself or with members.member.read_private
+          properties:
+            personal_email: {type: string}
+            phone: {type: string}
+            birth_date: {type: string, format: date}
+    DirectoryEntry:
+      type: object
+      required: [id, display_name]
+      properties:
+        id: {type: string}
+        display_name: {type: string, description: Display name, or first and last name when unset}
+        avatar_key: {type: string}
+    Provisioning:
+      type: object
+      properties:
+        id: {type: string}
+        state: {type: string, enum: [pending, provisioning_failed]}
+        workspace_email: {type: string}
+        member_id: {type: string}
+        first_name: {type: string}
+        last_name: {type: string}
+        error: {type: string, enum: [workspace_failed, keycloak_failed, keycloak_link_failed, store_failed]}
+        attempts: {type: integer}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    Status:
+      type: object
+      properties:
+        id: {type: string}
+        key: {type: string}
+        label: {type: string}
+        label_en: {type: string}
+        auto_renew: {type: boolean, description: Terms are renewed every school year for members with this status}
+        position: {type: integer}
+    StatusInput:
+      type: object
+      required: [key, label]
+      properties:
+        key: {type: string, pattern: '^[a-z][a-z0-9_]{1,31}$'}
+        label: {type: string}
+        label_en: {type: string}
+        auto_renew: {type: boolean}
+        position: {type: integer}
+    Term:
+      type: object
+      properties:
+        id: {type: string}
+        member_id: {type: string}
+        year: {type: integer, description: First calendar year of the school year}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        status: {type: string}
+        source: {type: string, enum: [join, renewal]}
+    Mandate:
+      type: object
+      properties:
+        id: {type: string}
+        member_id: {type: string}
+        position: {type: string}
+        starts_on: {type: string, format: date}
+        ends_on: {type: string, format: date}
+    TrainingType:
+      type: object
+      properties:
+        id: {type: string}
+        name: {type: string}
+        description: {type: string}
+        tool_ids: {type: array, items: {type: string}}
+        category_ids: {type: array, items: {type: string}}
+        validity_days: {type: integer}
+        site: {type: string}
+    Validation:
+      type: object
+      properties:
+        id: {type: string}
+        member_id: {type: string}
+        training_id: {type: string}
+        training_name: {type: string}
+        validated_by: {type: string}
+        validated_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time}
+        revoked_at: {type: string, format: date-time}
+        active: {type: boolean}
+    HistoryEntry:
+      type: object
+      properties:
+        id: {type: string}
+        kind:
+          type: string
+          enum: [member_created, profile_updated, status_changed, member_deleted, member_restored, member_erased,
+            membership_term, mandate, training_validated, training_revoked, role_assigned, role_unassigned]
+        at: {type: string, format: date-time}
+        data: {type: object}
