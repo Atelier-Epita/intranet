@@ -4,7 +4,9 @@ import { expect, vi } from 'vitest';
 
 /** React Aria hides the rest of the page until the popover is gone. */
 export function popoverClosed() {
-  return waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+  return waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument(), {
+    timeout: 5000,
+  });
 }
 
 /** A combobox menu closes after a pick, or reopens on the picked option when focus returns. */

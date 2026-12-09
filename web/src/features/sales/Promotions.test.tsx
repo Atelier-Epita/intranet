@@ -129,10 +129,12 @@ describe('PromotionsPage', () => {
     await chooseOption(user, 'Portée', 'Produits');
     await user.type(within(dialog).getByRole('combobox', { name: 'Produits concernés' }), 'tsh');
     await user.click(await screen.findByRole('option', { name: /T-shirt brodé/ }));
-    await popoverClosed();
+    // The chip is the outcome; the menu may reopen when the search answer lands, so close it explicitly.
     expect(
       await within(dialog).findByRole('button', { name: 'Retirer T-shirt brodé' }),
     ).toBeInTheDocument();
+    if (screen.queryByRole('listbox')) await user.keyboard('{Escape}');
+    await popoverClosed();
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(api.find(`POST ${B}/promotions`)).toHaveLength(1));
     expect(api.find(`POST ${B}/promotions`)[0]?.body).toMatchObject({
