@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Product } from '../../api/salesTypes';
+import { DetailList } from '../../components/DetailList';
 import { formatMoney, formatRate } from '../../lib/money';
-import { DetailList } from '../finance/ui';
 import { deltaToInput } from './productForm';
 
 /** Read-only view of a product (members without the update right). */

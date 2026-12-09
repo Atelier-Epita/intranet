@@ -19,7 +19,7 @@ import {
 } from '../../api/salesTypes';
 import { useProblemMessage } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
-import { DataTable, type RowAction } from '../../components/data-table/DataTable';
+import { DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
 import { SelectField, ToggleField } from '../../components/form/fields';
@@ -36,6 +36,7 @@ import { ProductBulkModal } from './ProductBulkModal';
 import { ProductFormModal } from './ProductFormModal';
 import { ProductImportModal } from './ProductImportModal';
 import { useProductColumns } from './productColumns';
+import { useTrashActions } from './trash';
 
 const ALL = 'all';
 
@@ -99,56 +100,21 @@ export function ProductsPage() {
 
   const columns = useProductColumns(categoryName);
 
-  const actions = (p: Product): RowAction[] => {
-    if (p.deleted_at) {
-      return canDelete
-        ? [
-            {
-              id: 'restore',
-              label: t('sales.restore'),
-              onAction: () =>
-                dialog.ask({
-                  title: t('sales.products.restoreConfirm', { name: p.name }),
-                  confirmLabel: t('sales.restore'),
-                  success: t('sales.restored'),
-                  run: async () => {
-                    await restoreProduct(p.id);
-                    await refresh();
-                  },
-                }),
-            },
-          ]
-        : [];
-    }
-    return [
-      {
-        id: 'open',
-        label: canUpdate ? t('common.edit') : t('sales.open'),
-        onAction: () => modal.open({ id: p.id }),
-      },
-      ...(canDelete
-        ? [
-            {
-              id: 'delete',
-              label: t('common.delete'),
-              destructive: true,
-              onAction: () =>
-                dialog.ask({
-                  title: t('sales.products.deleteConfirm', { name: p.name }),
-                  description: t('sales.trashHint'),
-                  confirmLabel: t('common.delete'),
-                  destructive: true,
-                  success: t('sales.deleted'),
-                  run: async () => {
-                    await deleteProduct(p.id);
-                    await refresh();
-                  },
-                }),
-            },
-          ]
-        : []),
-    ];
-  };
+  const actions = useTrashActions<Product>({
+    dialog,
+    keys: {
+      restoreConfirm: 'sales.products.restoreConfirm',
+      deleteConfirm: 'sales.products.deleteConfirm',
+      trashHint: 'sales.trashHint',
+    },
+    open: (id) => modal.open({ id }),
+    remove: deleteProduct,
+    restore: restoreProduct,
+    refresh,
+    canUpdate,
+    canDelete,
+    viewable: true,
+  });
 
   const filtered = Boolean(search || kind || category || active || trash);
   return (

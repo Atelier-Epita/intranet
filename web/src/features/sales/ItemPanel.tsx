@@ -14,10 +14,11 @@ import type { ProductionItem, ProductionTask, TaskStatus } from '../../api/sales
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
+import { DetailList } from '../../components/DetailList';
 import { AppSlideout } from '../../components/overlay/AppSlideout';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
+import { ActionRow, PanelSection } from '../../components/PanelSection';
 import { formatDateTime } from '../../lib/dates';
-import { ActionRow, DetailList, PanelSection } from '../finance/ui';
 import { salesKeys } from './access';
 import { FailureModal } from './FailureModal';
 import { ItemStatusBadge, itemTitle, TaskStatusBadge } from './productionUi';
@@ -98,9 +99,9 @@ function ItemDetails({ item, onOpen }: { item: ProductionItem; onOpen: (id: stri
   return (
     <div className="flex flex-col gap-6">
       <DetailList
-        items={[
-          { label: t('sales.production.code'), value: <code>{item.code}</code> },
-          ...Object.entries(item.attributes).map(([k, v]) => ({ label: k, value: v })),
+        rows={[
+          [t('sales.production.code'), <code key="code">{item.code}</code>],
+          ...Object.entries(item.attributes),
         ]}
       />
       {item.notes && <p className="whitespace-pre-line text-sm text-tertiary">{item.notes}</p>}

@@ -9,12 +9,14 @@ import { createOrderProject, syncOrderProduction } from '../../api/salesProducti
 import type { Order, OrderStatus } from '../../api/salesTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
+import { DetailList } from '../../components/DetailList';
 import { AppSlideout } from '../../components/overlay/AppSlideout';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
+import { ActionRow, PanelSection } from '../../components/PanelSection';
 import { toast } from '../../components/toast';
 import { formatDate } from '../../lib/dates';
 import { TotalsView } from '../finance/TotalsView';
-import { ActionRow, DetailList, PanelSection, useSiteName } from '../finance/ui';
+import { useSiteName } from '../finance/ui';
 import { useActionDialog } from '../finance/useActionDialog';
 import { salesKeys } from './access';
 import {
@@ -219,21 +221,18 @@ function OrderDetails({ order, onDeleted }: { order: Order; onDeleted: () => voi
       {project.isError && <ProblemAlert error={project.error} />}
       {sync.isError && <ProblemAlert error={sync.error} />}
       <DetailList
-        items={[
-          {
-            label: t('sales.orders.fields.customer'),
-            value: <CustomerName id={order.customer_id} />,
-          },
-          { label: t('sales.orders.fields.site'), value: siteName(order.site_id) },
-          order.subject && { label: t('sales.orders.fields.subject'), value: order.subject },
-          order.delivery_date && {
-            label: t('sales.orders.fields.delivery_date'),
-            value: formatDate(order.delivery_date, i18n.language),
-          },
-          order.revision > 0 && {
-            label: t('sales.orders.fields.revision'),
-            value: String(order.revision),
-          },
+        rows={[
+          [
+            t('sales.orders.fields.customer'),
+            <CustomerName key="customer" id={order.customer_id} />,
+          ],
+          [t('sales.orders.fields.site'), siteName(order.site_id)],
+          [t('sales.orders.fields.subject'), order.subject],
+          [
+            t('sales.orders.fields.delivery_date'),
+            order.delivery_date && formatDate(order.delivery_date, i18n.language),
+          ],
+          [t('sales.orders.fields.revision'), order.revision > 0 && String(order.revision)],
         ]}
       />
       <OrderLinesTable order={order} onReceive={can.receive ? setReceiving : undefined} />

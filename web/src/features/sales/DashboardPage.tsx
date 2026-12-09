@@ -8,24 +8,12 @@ import { QueryState } from '../../app/QueryState';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
+import { PanelSection } from '../../components/PanelSection';
+import { StatCard } from '../../components/StatCard';
 import { formatDateTime } from '../../lib/dates';
 import { formatMoney, formatRate } from '../../lib/money';
-import { PanelSection } from '../finance/ui';
 import { salesKeys } from './access';
 import { OrderStatusBadge } from './orderUi';
-
-function Tile({ label, value, tone }: { label: string; value: string; tone?: 'alert' }) {
-  return (
-    <div className="rounded-lg border border-secondary p-4">
-      <p className="text-sm text-tertiary">{label}</p>
-      <p
-        className={`font-semibold text-2xl tabular-nums ${tone ? 'text-error-primary' : 'text-primary'}`}
-      >
-        {value}
-      </p>
-    </div>
-  );
-}
 
 function Bar({ percent, label }: { percent: number; label: string }) {
   return (
@@ -106,31 +94,31 @@ function useColumns(lang: string): Column<DashboardRow>[] {
 
 function Summary({ d, lang }: { d: Dashboard; lang: string }) {
   const { t } = useTranslation();
-  const active = d.rows.length;
+  const { todo = 0, in_progress: running = 0, done = 0, failed = 0 } = d.progress.tasks;
+  type Tile =
+    | 'active'
+    | 'completion'
+    | 'late'
+    | 'blocked'
+    | 'rework'
+    | 'tasksOpen'
+    | 'tasksDone'
+    | 'tasksFailed';
+  const tiles: [Tile, string, 'error'?][] = [
+    ['active', String(d.rows.length)],
+    ['completion', `${d.progress.percent}%`],
+    ['late', String(d.late), d.late ? 'error' : undefined],
+    ['blocked', String(d.blocked), d.blocked ? 'error' : undefined],
+    ['rework', `${d.failed_units} / ${d.units} (${formatRate(d.rework_bp, lang)})`],
+    ['tasksOpen', String(todo + running)],
+    ['tasksDone', String(done)],
+    ['tasksFailed', String(failed)],
+  ];
   return (
     <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Tile label={t('sales.dashboard.active')} value={String(active)} />
-      <Tile label={t('sales.dashboard.completion')} value={`${d.progress.percent}%`} />
-      <Tile
-        label={t('sales.dashboard.late')}
-        value={String(d.late)}
-        tone={d.late ? 'alert' : undefined}
-      />
-      <Tile
-        label={t('sales.dashboard.blocked')}
-        value={String(d.blocked)}
-        tone={d.blocked ? 'alert' : undefined}
-      />
-      <Tile
-        label={t('sales.dashboard.rework')}
-        value={`${d.failed_units} / ${d.units} (${formatRate(d.rework_bp, lang)})`}
-      />
-      <Tile
-        label={t('sales.dashboard.tasksOpen')}
-        value={String((d.progress.tasks.todo ?? 0) + (d.progress.tasks.in_progress ?? 0))}
-      />
-      <Tile label={t('sales.dashboard.tasksDone')} value={String(d.progress.tasks.done ?? 0)} />
-      <Tile label={t('sales.dashboard.tasksFailed')} value={String(d.progress.tasks.failed ?? 0)} />
+      {tiles.map(([key, value, tone]) => (
+        <StatCard key={key} label={t(`sales.dashboard.${key}`)} value={value} tone={tone} />
+      ))}
     </div>
   );
 }

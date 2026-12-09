@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { deletePromotion, listPromotions, restorePromotion } from '../../api/sales';
 import type { Promotion, PromotionFilters } from '../../api/salesTypes';
 import { useSession } from '../../app/SessionContext';
-import { DataTable, type RowAction } from '../../components/data-table/DataTable';
+import { DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
 import { SelectField, ToggleField } from '../../components/form/fields';
@@ -19,6 +19,7 @@ import { usePagedList } from '../finance/usePagedList';
 import { NEW, salesKeys } from './access';
 import { PromotionFormModal } from './PromotionFormModal';
 import { usePromotionColumns } from './promotionColumns';
+import { useTrashActions } from './trash';
 
 const ALL = 'all';
 
@@ -45,56 +46,21 @@ export function PromotionsPage() {
   const canDelete = can(P.salesPromotionDelete);
   const refresh = () => client.invalidateQueries({ queryKey: salesKeys.promotions() });
 
-  const actions = (p: Promotion): RowAction[] => {
-    if (p.deleted_at) {
-      return canDelete
-        ? [
-            {
-              id: 'restore',
-              label: t('sales.restore'),
-              onAction: () =>
-                dialog.ask({
-                  title: t('sales.promotions.restoreConfirm', { name: p.name }),
-                  confirmLabel: t('sales.restore'),
-                  success: t('sales.restored'),
-                  run: async () => {
-                    await restorePromotion(p.id);
-                    await refresh();
-                  },
-                }),
-            },
-          ]
-        : [];
-    }
-    return [
-      {
-        id: 'open',
-        label: canUpdate ? t('common.edit') : t('sales.open'),
-        onAction: () => modal.open({ id: p.id }),
-      },
-      ...(canDelete
-        ? [
-            {
-              id: 'delete',
-              label: t('common.delete'),
-              destructive: true,
-              onAction: () =>
-                dialog.ask({
-                  title: t('sales.promotions.deleteConfirm', { name: p.name }),
-                  description: t('sales.promotions.trashHint'),
-                  confirmLabel: t('common.delete'),
-                  destructive: true,
-                  success: t('sales.deleted'),
-                  run: async () => {
-                    await deletePromotion(p.id);
-                    await refresh();
-                  },
-                }),
-            },
-          ]
-        : []),
-    ];
-  };
+  const actions = useTrashActions<Promotion>({
+    dialog,
+    keys: {
+      restoreConfirm: 'sales.promotions.restoreConfirm',
+      deleteConfirm: 'sales.promotions.deleteConfirm',
+      trashHint: 'sales.promotions.trashHint',
+    },
+    open: (id) => modal.open({ id }),
+    remove: deletePromotion,
+    restore: restorePromotion,
+    refresh,
+    canUpdate,
+    canDelete,
+    viewable: true,
+  });
 
   const filtered = Boolean(search || active || trash);
   return (

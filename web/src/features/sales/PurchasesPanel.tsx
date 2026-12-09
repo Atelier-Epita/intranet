@@ -16,12 +16,13 @@ import type { OrderMargin, PurchaseLink } from '../../api/salesProductionTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
+import { DetailList } from '../../components/DetailList';
 import { SelectField, TextInput } from '../../components/form/fields';
 import { AppSlideout } from '../../components/overlay/AppSlideout';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
+import { ActionRow, PanelSection } from '../../components/PanelSection';
 import { formatMoney, formatRate } from '../../lib/money';
 import { Permissions as P } from '../../lib/permissions';
-import { ActionRow, DetailList, PanelSection } from '../finance/ui';
 import { salesKeys } from './access';
 
 const WHOLE = 'order';

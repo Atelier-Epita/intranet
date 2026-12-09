@@ -6,9 +6,9 @@ import type { StockStatus } from '../../api/salesProductionTypes';
 import type { Order } from '../../api/salesTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
+import { ActionRow, PanelSection } from '../../components/PanelSection';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
-import { ActionRow, PanelSection } from '../finance/ui';
 import { salesKeys } from './access';
 
 const TONES: Record<StockStatus, StatusTone> = {

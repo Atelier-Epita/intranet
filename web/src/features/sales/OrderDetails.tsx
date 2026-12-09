@@ -5,9 +5,10 @@ import { listOrderRevisions } from '../../api/sales';
 import type { Order, OrderDocument, OrderLine } from '../../api/salesTypes';
 import { QueryState } from '../../app/QueryState';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
+import { PanelSection } from '../../components/PanelSection';
 import { formatDateTime } from '../../lib/dates';
 import { formatMoney, formatRate } from '../../lib/money';
-import { FinanceStatus, PanelSection } from '../finance/ui';
+import { FinanceStatus } from '../finance/ui';
 import { salesKeys } from './access';
 
 /** Read-only lines of an order (bundle components indented), with receipt and billing state. */

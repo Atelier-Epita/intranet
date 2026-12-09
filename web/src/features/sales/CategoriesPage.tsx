@@ -7,7 +7,7 @@ import { deleteCategory, getCategory, listCategories, restoreCategory } from '..
 import type { Category } from '../../api/salesTypes';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
-import { type Column, DataTable, type RowAction } from '../../components/data-table/DataTable';
+import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
 import { ToggleField } from '../../components/form/fields';
@@ -19,6 +19,7 @@ import { useActionDialog } from '../finance/useActionDialog';
 import { usePagedList } from '../finance/usePagedList';
 import { NEW, salesKeys } from './access';
 import { CategoryFormModal } from './CategoryFormModal';
+import { useTrashActions } from './trash';
 
 /** Product categories and their attribute schemas. */
 export function CategoriesPage() {
@@ -61,54 +62,20 @@ export function CategoriesPage() {
     },
   ];
 
-  const actions = (c: Category): RowAction[] => {
-    if (c.deleted_at) {
-      return canDelete
-        ? [
-            {
-              id: 'restore',
-              label: t('sales.restore'),
-              onAction: () =>
-                dialog.ask({
-                  title: t('sales.categories.restoreConfirm', { name: c.name }),
-                  confirmLabel: t('sales.restore'),
-                  success: t('sales.restored'),
-                  run: async () => {
-                    await restoreCategory(c.id);
-                    await refresh();
-                  },
-                }),
-            },
-          ]
-        : [];
-    }
-    return [
-      ...(canUpdate
-        ? [{ id: 'edit', label: t('common.edit'), onAction: () => modal.open({ id: c.id }) }]
-        : []),
-      ...(canDelete
-        ? [
-            {
-              id: 'delete',
-              label: t('common.delete'),
-              destructive: true,
-              onAction: () =>
-                dialog.ask({
-                  title: t('sales.categories.deleteConfirm', { name: c.name }),
-                  description: t('sales.categories.deleteHint'),
-                  confirmLabel: t('common.delete'),
-                  destructive: true,
-                  success: t('sales.deleted'),
-                  run: async () => {
-                    await deleteCategory(c.id);
-                    await refresh();
-                  },
-                }),
-            },
-          ]
-        : []),
-    ];
-  };
+  const actions = useTrashActions<Category>({
+    dialog,
+    keys: {
+      restoreConfirm: 'sales.categories.restoreConfirm',
+      deleteConfirm: 'sales.categories.deleteConfirm',
+      trashHint: 'sales.categories.deleteHint',
+    },
+    open: (id) => modal.open({ id }),
+    remove: deleteCategory,
+    restore: restoreCategory,
+    refresh,
+    canUpdate,
+    canDelete,
+  });
 
   return (
     <section aria-labelledby="categories-title" data-ui>
