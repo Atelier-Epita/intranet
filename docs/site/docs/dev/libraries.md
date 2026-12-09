@@ -28,6 +28,7 @@ domain code. Run `go doc -all ./<package>` from `pkg/` for the full API.
 | `httpx` | Gin server bootstrap, middlewares, problem rendering | all Go services |
 | `ids` | ULID generation | all Go services |
 | `kafkax` (+ `kafkatest`) | Kafka producer/consumer on franz-go | all Go services |
+| `label` | SVG QR labels (templates, text fitting), shared by the inventory and sales renderers | inventory, sales |
 | `lease` | MongoDB lease for single-replica background jobs | events, files, inventory, members |
 | `logging` | JSON `slog` loggers with trace context | all Go services |
 | `mongox` (+ `mongotest`) | MongoDB driver conventions and helpers | authz, events, files, inventory, members |

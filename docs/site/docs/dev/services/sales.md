@@ -1,24 +1,27 @@
 ---
 title: sales
-description: Sales catalogue — categories and attribute schemas, products with variants, bundles and task templates, assets.
+description: Sales catalogue, promotions and customer orders — quotes and invoices generated in finance.
 ---
 
 # sales
 
-**Status**: in progress (`services/sales`, specs: `docs/specs/sales.md`). Delivery step 1 is implemented: service
-skeleton, catalogue, attribute schemas and assets. Orders, promotions, quote and invoice generation (step 2),
-production items (step 3), rework and purchasing trace (step 4) and dashboards (step 5) follow. Runs in the `apps`
+**Status**: in progress (`services/sales`, specs: `docs/specs/sales.md`). Delivery steps 1 (skeleton, catalogue,
+attribute schemas, assets), 2 (promotions, orders, quote and invoice generation) and 3 (project creation, production
+items, tasks, groups, barcodes and labels) are implemented. Rework and purchasing trace (step 4) and dashboards
+(step 5) follow. Runs in the `apps`
 profile of `docker-compose.yml` on port 8095 and is reached through the gateway route `/v1/sales`. Web screens:
 `/app/sales` (products, with the form, variants, bundle contents, task templates, files, bulk actions and CSV
-import / export) and `/app/sales/categories` (attribute schema editor); code in `web/src/features/sales`.
+import / export), `/app/sales/categories` (attribute schema editor), `/app/sales/orders` (list, editor and detail
+with the workflow actions) and `/app/sales/promotions`; code in `web/src/features/sales`.
 
 **Role**: the generic catalogue of what the makerspace sells (embroidered clothing, 3D-printed parts, designs,
 services). Nothing is clothing-specific: each category declares typed attributes, products carry default values,
 variants and files. The catalogue is the entry point of the sales flow `catalogue → order → quote / invoice /
 project`.
 
-**Limits**: no stock (supplier and inventory links are references, checked for format only); files are stored by
-[files](./files.md); prices are not computed here beyond the variant price delta.
+**Limits**: no stock and no stock reservation (supplier and inventory links are references, checked for format
+only); files are stored by [files](./files.md); quotes, invoices and credit notes live in
+[finance](./finance.md), sales only creates them and mirrors their state.
 
 ## Model
 
@@ -36,7 +39,7 @@ project`.
   `per_unit`, `description`).
 - **Bundle rules**: components are live, non-bundle products (no nesting); a bundle has no variants; a component
   cannot become a bundle (`used_in_bundle`); a product in a live bundle cannot be deleted (`product_in_bundle`). At
-  order creation (step 2) each component becomes its own order line at its own price.
+  order creation each component becomes its own order line (price 0 under its bundle header line).
 - **Schema changes**: updating a category re-validates its live products (up to 2000) and refuses a change that
   would make one invalid (409 `schema_breaks_products`, the SKUs are listed). A category used by live products
   cannot be deleted (409 `category_in_use`).
@@ -53,7 +56,103 @@ the version (409 `concurrent_modification`), writes the document and enqueues th
 outbox. Unique keys are enforced by partial unique indexes on `name_key` and the multikey `sku_keys`, cleared on
 soft delete so that names and SKUs are released at once.
 
-ARNs (global, site `*`): `atl:sales:*:category/<id>`, `atl:sales:*:product/<id>`, `atl:sales:*:asset/<id>`.
+
+### Promotions
+
+Global, versioned, soft-deleted documents (`promotions`): `name`, `description`, optional `code` (upper-cased,
+`[A-Z0-9][A-Z0-9_-]{1,39}`, unique among live promotions through the partial index on `code_key`, freed on
+delete), `kind` (`percent` in basis points, `fixed` in cents), `scope` (`order`, `line`, `product`, `category`
+with `product_ids` / `category_ids`), `starts_on` / `ends_on`, `min_order_cents`, `stacking` (`exclusive` \|
+`cumulative`) and `active`. `promotion.Apply` computes the discount of one promotion on the pre-discount line
+bases and allocates it to the covered lines by largest remainder, so allocations always add up to the discount.
+An exclusive promotion cannot be combined with another one on the same order (`exclusive` field error, 422); cumulative ones apply in order, each on what the previous ones left of every covered line. Orders keep an `Applied` snapshot (rule, total, allocations per line) so later edits or deletion of
+the promotion never change an order; the snapshot is refreshed whenever the order is repriced.
+
+### Orders
+
+One document per order in `orders`, owned by a site (`atl:sales:<site>:order/<id>`, authz parent
+`atl:settings:<site>:site/<site>`; the site is fixed at creation). The number `C-<SITE>-<YEAR>-NNNN` comes from
+an atomic counter (`counters`) inside the creation transaction, the year being taken in `SALES_TIMEZONE`
+(default `Europe/Paris`). Money follows finance: cents, quantities as integers, VAT rates in basis points;
+`pricing` is pure (rounding half up, `Allocate` / `Prorate` by largest remainder, VAT computed once per rate on
+the sum of line bases).
+
+- **Lines** are built from the catalogue (`order.builder`): price, VAT, unit, SKU and description default to the
+  product or the chosen variant (`price_delta_cents`), required attributes are enforced, `details` summarises the
+  variant and attributes. A bundle yields a header line (the bundle price) followed by one line per component
+  (`parent_line_id`, `per_parent`, price 0, quantity = bundle quantity × `per_parent`). `sourcing`:
+  `resold`, `customer_supplied` (price forced to 0, `received_quantity` tracked by the receipt endpoint) or
+  `service_only`. Existing lines are kept by `id` on update.
+- **Workflow**: `draft → confirmed → in_production → ready → delivered → closed`, `cancelled` allowed before
+  delivery (`CanMove`). Confirming needs `sales.order.confirm`, cancelling `sales.order.cancel`, other moves
+  `sales.order.update`. Closed and cancelled orders are locked (`order_locked`).
+- **Amendments**: updating a draft rewrites it. Updating a confirmed or later order needs a `reason`
+  (`reason_required`), snapshots the previous state in `order_revisions` and bumps `revision`; documents record
+  the revision they were generated from.
+- **Documents**: `documents` lists the quotes, invoices and credit notes of the order (`Key` local, `ID` the
+  finance document). They are created in finance by `financeclient` with the caller's token (finance checks
+  its own permissions), carrying `order_id`. Adjustment lines (`kind: "adjustment"`, negative quantity,
+  positive price) carry discounts and deposit deductions so that finance totals match the order.
+- **Invoices** (`order.InvoiceRequest`): `full` bills what is left; `deposit` bills `deposit_bp` of the net
+  amount per VAT rate (only before any other invoice, total deposits at most 100 %); `delivery` bills chosen
+  line quantities. Discounts are prorated on the billed share; live deposits are deducted proportionally, and
+  fully on the final invoice. Billed quantities are **reserved on the order first** (a `pending` document,
+  `mutate` retries concurrent modifications), then finance is called; on failure the reservation is released
+  (`finance_rejected` 409 with the finance `fields`, 503 when finance is unreachable), on success it is
+  confirmed. Deleting a draft invoice in finance releases its quantities.
+- **Mirror** (`consumer`, group `sales-finance`, topics `finance.quote.v1` and `finance.invoice.v1`): events
+  carrying an `order_id` update the number, status and payments of the matching document (`order.Sync`); a quote
+  converted in finance becomes a document of mode `quote`, billing what is left.
+- **Capabilities**: the API adds `capabilities` and `next_status` to every order (one authz `Lookup` per
+  permission, never stored). List results are filtered by the caller's `sales.order.read` scope (all, sites or
+  single orders).
+
+### Production
+
+`internal/production` turns a confirmed order into work. All of it is stored in the sales database (the
+projects service only receives the project): `production_items`, `production_tasks` and `production_events`.
+
+- **Project creation** (`Service.CreateProject`, `POST /orders/{id}/project`): `projectsclient` creates the
+  project with the caller's token (projects applies its own permissions and stores the new, immutable
+  `order_id`), then one transaction stores `order.project_id`, the items, the tasks, the history, the outbox
+  events and the audit record. A `confirmed` order moves to `in_production`. The plan is computed before the
+  project is created so that an invalid order (too many units) leaves nothing behind; when the items cannot be
+  stored (code collisions are retried three times) the project is removed again, best effort.
+- **Items** (`Build`, pure and unit-tested): one `unit` item per unit of every catalogue line that is a good or
+  has task templates, except bundle headers (their components are produced). Quantities are whole units: at
+  most 1000 per line and 5000 items per order. An item copies the attribute values of its line and keeps its
+  rank (`index` / `count`). **Codes** are `P-` plus eight Crockford base32 symbols (40 random bits, unique
+  index, `NormalizeCode` accepts case and `0/O`, `1/I/L` confusions) and never collide with inventory codes
+  (`A-`). The QR code of a label encodes `<SALES_PUBLIC_URL>/q/<code>`, which the web route `/q/$code` resolves.
+- **Tasks**: `per_unit` templates give one task per item, `per_order` templates one task per order and product
+  (no `item_id`, deduplicated by `OrderTaskKey`). The task `text` starts with the template description and
+  holds, for instance, the text of an individual quote; assets and assignee are editable. Statuses: `todo`,
+  `in_progress`, `done`, `skipped` (`failed` is reserved to the failure report, step 4). The item status is
+  derived (`Derive`): `done` when every task is done or skipped, `in_progress` as soon as one started; an item
+  without tasks is set by hand. All status writes are one transaction that also refreshes the item and its
+  group, so readers never see an item that disagrees with its tasks.
+- **Groups** (`Service.Group`): a `group` item with its own code and tasks, `parent_id` set on its children
+  (one level only). A group without tasks follows its children. `SetStatus(..., cascade)` on a group task also
+  sets the same-named task of every live child, which is how a whole batch is acted on in one scan. `Ungroup`
+  detaches a child, or disbands a group (its tasks are deleted, the history stays).
+- **Sync** (`Service.Sync`, after an amendment): adds the items and tasks of new units and cancels surplus units
+  nobody started (the last ones first); started ones stay and are counted in `kept`.
+- **History**: every write appends `production_events` (`created`, `grouped`, `ungrouped`, `status`,
+  `task_status`, `task_update`, `task_added`, `cancelled`, `notes`) with the actor and a small string detail, in
+  the same transaction; there is no update or delete path.
+- **Labels** (`pkg/label`, shared with inventory): `GET /items/{id}/label.svg` renders the code, the name with
+  its rank (`Hoodie 2/20`), the order number and the attribute values; `POST /orders/{id}/labels` publishes one
+  `sales.label.print_requested` per item (default: groups and ungrouped units only). The devices service
+  consumes `sales.label.v1` like the inventory events, marks the job `source: sales` and renders the SVG from
+  sales (service principal) when the agent asks for it.
+- **Authorization**: `sales.item.read`, `update`, `update_task`, `report_failure` and `print` are **project**
+  permissions, checked on `atl:sales:<site>:item/<id>` with the site and the project as parents (tasks use their
+  own ID as item ID; order-level checks use the order ID). Participants of a project get `read`, `update_task`,
+  `report_failure` and `print` through the default role, managers every project permission. Lists use the
+  `sales.item.read` Lookup scope (`all`, sites, projects, IDs); `capabilities` come from one Lookup per permission.
+
+ARNs: global catalogue and promotions (site `*`): `atl:sales:*:category/<id>`, `atl:sales:*:product/<id>`,
+`atl:sales:*:asset/<id>`, `atl:sales:*:promotion/<id>`; per site: `atl:sales:<site>:order/<id>` and `atl:sales:<site>:item/<id>`.
 
 ## Authorization
 
@@ -65,9 +164,21 @@ ARNs (global, site `*`): `atl:sales:*:category/<id>`, `atl:sales:*:product/<id>`
 | Delete, restore, list deleted entries, bulk delete / restore | `sales.product.delete` |
 | Import (create or update by SKU) | `sales.product.create` and `sales.product.update` |
 | Read, create, update, delete assets | `sales.asset.<action>` (`atl:sales:*:asset/*`) and `sales.product.read` |
+| Read, create, update, delete promotions (deleted list, restore: delete) | `sales.promotion.<action>` (`atl:sales:*:promotion/*`) |
+| Read an order, list | `sales.order.read` on the order (list: scope lookup) |
+| Create, edit, delete (draft), receive, generate quote / invoice, move to production / ready / delivered / closed | `sales.order.create` (on the site) / `update` / `delete` |
+| Confirm, cancel | `sales.order.confirm`, `sales.order.cancel` |
+| Create the project, sync items | `sales.order.update` (and `projects.project.create`, checked by projects as the caller) |
+| Read items, tasks, history, labels, progress | `sales.item.read` (project scope; lists: scope lookup) |
+| Notes, groups, manual item status | `sales.item.update` |
+| Task status, assignee, text, assets, extra tasks | `sales.item.update_task` |
+| Print labels | `sales.item.print` |
 
-All are global permissions (never granted by project roles). Seeded roles: Bureau and Trésorier get every
-`sales.*` permission, Coordinateur and Lab Manager `sales.product.read` and `sales.asset.read`. Seeding only
+Catalogue, promotion and order permissions are global (never granted by project roles); order permissions can be
+granted per site, through the site parent of the order ARN. The `sales.item.*` permissions are project permissions. Seeded roles: Bureau and Trésorier get every `sales.*` permission, Coordinateur
+`sales.product.read`, `sales.asset.read`, `sales.promotion.read`, `sales.order.read` and `sales.item.read`, Lab
+Manager `sales.product.read`, `sales.asset.read`, `sales.item.read`, `sales.item.update_task` and `sales.item.print`. Generating a quote or invoice also needs the matching finance
+permission, as the call is made with the caller's identity. Seeding only
 creates missing roles: on an existing database add the grants to the roles from the administration screens.
 
 **Files**: upload with owner `atl:sales:*:product/<id>`; the files service derives `sales.product.update`
@@ -90,13 +201,40 @@ OpenAPI: [API reference](/dev/api/sales) (`services/sales/openapi.yaml`). Lists 
 | POST | `/v1/sales/products/{id}/restore` | |
 | GET, POST | `/v1/sales/products/{id}/assets` | |
 | PATCH, DELETE | `/v1/sales/products/{id}/assets/{asset}` | |
+| GET, POST | `/v1/sales/promotions?q&active&deleted` | |
+| GET, PUT, DELETE | `/v1/sales/promotions/{id}` | |
+| POST | `/v1/sales/promotions/{id}/restore` | |
+| GET, POST | `/v1/sales/orders?site&status&customer&q` | list filtered by the read scope |
+| GET, PUT, DELETE | `/v1/sales/orders/{id}` | PUT amends a confirmed order with `reason`; DELETE drafts only |
+| POST | `/v1/sales/orders/{id}/status` | `{status}` |
+| POST | `/v1/sales/orders/{id}/quote` | draft quote in finance |
+| POST | `/v1/sales/orders/{id}/invoices` | `{mode, deposit_bp, lines, service_date, notes}` |
+| POST | `/v1/sales/orders/{id}/lines/{line}/receipt` | customer-supplied goods |
+| GET | `/v1/sales/orders/{id}/revisions` | amendment snapshots |
+| POST | `/v1/sales/orders/{id}/project` | project and production items of a confirmed order |
+| POST | `/v1/sales/orders/{id}/production/sync` | align the items after an amendment |
+| POST | `/v1/sales/orders/{id}/groups` | `{name, item_ids}` |
+| POST | `/v1/sales/orders/{id}/labels` | `{item_ids, template, copies, printer_id}`, 202 |
+| GET | `/v1/sales/production/progress?order&project` | completion, scope filtered |
+| GET | `/v1/sales/items?order&project&line&parent&roots&status&kind` | items with their tasks |
+| GET | `/v1/sales/items/by-code/{code}` | scan: a group comes with its children |
+| GET, PATCH | `/v1/sales/items/{id}` | notes, status of an item without tasks |
+| POST | `/v1/sales/items/{id}/tasks`, `/ungroup` | extra task; leave or disband a group |
+| GET | `/v1/sales/items/{id}/history`, `/label.svg?template` | |
+| GET | `/v1/sales/tasks?order&item&assignee&status&order_level` | |
+| POST, PATCH | `/v1/sales/tasks/{id}/status`, `/v1/sales/tasks/{id}` | `{status, cascade}`; assignee, text, assets |
 
 ## Kafka
 
 | Kind | Name | Notes |
 |---|---|---|
 | out | `sales.category.v1`, `sales.product.v1`, `sales.asset.v1` | `sales.<type>.created`, `updated`, `deleted`, `restored` (the document), `purged` (ID) |
-| out | `audit.records.v1` | `sales.<type>.create`, `update`, `delete`, `restore`, `purge`, `sales.product.export`; IDs only |
+| out | `sales.promotion.v1` | `created`, `updated`, `deleted`, `restored` (the document) |
+| out | `sales.order.v1` | `created`, `updated`, `amended`, `confirmed`, `cancelled`, `status_changed`, `received`, `document_added`, `invoice_requested`, `invoice_failed`, `project_created`; data: IDs, number, status, site, project (no customer data) |
+| out | `sales.item.v1`, `sales.task.v1` | items `created` (count), `synced`, `updated`, `grouped`, `ungrouped`; tasks `created`, `updated`, `status_changed`; data: IDs, status, count |
+| out | `sales.label.v1` | `sales.label.print_requested`: template, item, site, short code, QR URL, copies, printer (consumed by devices) |
+| in | `finance.quote.v1`, `finance.invoice.v1` | group `sales-finance`: mirrors documents carrying an `order_id` |
+| out | `audit.records.v1` | `sales.<type>.create`, `update`, `delete`, `restore`, `purge`, `sales.product.export`; orders `create`, `update`, `amend`, `confirm`, `cancel`, `status`, `receive`, `generate_quote`, `generate_invoice`, `release_invoice`, `add_invoice`, `create_project`, `sync_items`; items `sales.item.update`, `group`, `ungroup`, `print_label`; `sales.task.create`, `update`, `update_status`; `sales.promotion.apply`; IDs only |
 
 ## Data (MongoDB `sales`)
 
@@ -105,6 +243,13 @@ OpenAPI: [API reference](/dev/api/sales) (`services/sales/openapi.yaml`). Lists 
 | `categories` | categories (unique partial index on `name_key`; `deleted_at`, `purge_at`) |
 | `products` | products (unique partial multikey index on `sku_keys`; `deleted_at` with `category_id`, `kind`, `active`; `search_terms`; `components.product_id`; `purge_at`) |
 | `assets` | product assets (`owner_type`, `owner_id`, `deleted_at`, `_id`; `file_id`) |
+| `promotions` | promotions (unique partial index on `code_key`; `deleted_at`, `active`, `search_terms`) |
+| `orders` | orders (`site_id`, `status`, `customer_id`, `number` unique, `documents.id`, `search_terms`, `deleted_at`) |
+| `order_revisions` | amendment snapshots (`order_id`, `revision`) |
+| `production_items` | items and groups (unique partial index on `code`; `order_id`, `line_id`, `project_id`, `parent_id`, `status`, `site_id`) |
+| `production_tasks` | tasks (`order_id`, `item_id` + `position`, `assignee_id` + `status`, `status`) |
+| `production_events` | append-only history (`item_id`, `order_id`) |
+| `counters` | order number counters per site and year |
 | `outbox`, `leases` | pending Kafka messages, lease jobs |
 
 ## Jobs
@@ -121,7 +266,11 @@ OpenAPI: [API reference](/dev/api/sales) (`services/sales/openapi.yaml`). Lists 
 | `MONGO_URI`, `MONGO_DATABASE` | `mongodb://localhost:27017/?directConnection=true`, `sales` | MongoDB |
 | `KAFKA_BROKERS` | `localhost:19092` | Outbox relay |
 | `PRINCIPAL_PUBLIC_KEY` | required | Verifies `X-Atl-Principal` |
-| `AUTHZ_URL` | `http://localhost:8081` | authz decisions |
+| `AUTHZ_URL` | `http://localhost:8081` | authz decisions and scope lookups |
+| `FINANCE_URL` | `http://localhost:8091` | finance (customers, quotes, invoices) |
+| `PROJECTS_URL` | `http://localhost:8088` | projects (creation of the project of an order) |
+| `SALES_PUBLIC_URL` | `https://atelier-maker.fr` | intranet address encoded in the QR codes of the labels |
+| `SALES_TIMEZONE` | `Europe/Paris` | time zone of the order number year |
 | `SALES_PURGE_DELAY` | `720h` | soft delete → purge delay |
 | `SALES_PURGE_INTERVAL` | `1h` | purge job period |
 

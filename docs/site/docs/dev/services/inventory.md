@@ -31,7 +31,8 @@ are routed through devices). Training requirements are indicative only.
 - **Low stock**: emitted once per downward crossing of the threshold, only when the site setting
   `low_stock_alerts` is enabled (disabled by default).
 - **Short code**: `A-` + 8 Crockford base32 symbols (40 random bits). QR content is
-  `INVENTORY_PUBLIC_URL/q/<code>`; codes are normalised (case, prefix) on resolution.
+  `INVENTORY_PUBLIC_URL/q/<code>`; codes are normalised (case, prefix) on resolution. The SVG renderer lives in
+  `pkg/label` and is shared with [sales](./sales.md) (`P-` codes).
 - **Locations**: tree per site with a materialised `path` (subtree queries); node types are configurable per
   site. Items attach to any node. Moving a node rewrites the paths of its subtree in the same transaction.
 - **Maintenance plans**: on one item, every N days and/or every N uses (use count is incremented on each

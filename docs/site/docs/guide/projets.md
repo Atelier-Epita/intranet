@@ -35,7 +35,7 @@ Tout membre peut créer son propre projet (permission `projects.project.create`,
 3. Validez (*createProject*). Le projet démarre au statut **Brouillon** et vous en êtes le **propriétaire**.
 
 L'intranet crée automatiquement deux rôles de projet, **Responsable** (tous les droits sur le projet) et
-**Participant** (lecture, fichiers, création d'événements, signalement de pannes, demandes d'achat), et vous
+**Participant** (lecture, fichiers, création d'événements, signalement de pannes, demandes d'achat, production des commandes : voir les fiches, faire avancer les tâches, imprimer les étiquettes), et vous
 attribue le rôle Responsable. Si le service des droits est momentanément indisponible, l'aperçu indique
 « Rôles en cours de création » : l'intranet réessaie tout seul, ou vous pouvez cliquer sur **Réessayer**
 (*provisionProject*). Le propriétaire garde tous les droits sur son projet pendant ce temps.

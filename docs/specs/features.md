@@ -160,7 +160,17 @@ Entry point for selling what the makerspace produces (details in [sales](./sales
 - Bundles group other products with quantities; production task templates (per order or per unit).
 - Files attached to products (embroidery designs, 3D models, quote texts, references) through `files`.
 - Soft delete with a 30-day trash, bulk actions, CSV import / export.
-- Next: orders, quote and invoice generation, project creation and production tracking.
+- Promotions (percentage or fixed amount; order, line, product or category scope; validity window, minimum
+  order, code, exclusive or cumulative) kept as a snapshot on the orders that use them.
+- Customer orders per site (`C-<SITE>-<YEAR>-NNNN`): catalogue lines, bundles expanded, free lines, resold /
+  customer-supplied / service-only sourcing, receipt of customer goods, status workflow, amendments of
+  confirmed orders with a reason and revisions.
+- Quotes and invoices (full, deposit, delivery) generated as drafts in finance, linked both ways and kept in
+  sync with payments.
+- Production: the project of a confirmed order creates one item per unit sold with its tasks (from the product
+  templates), a short scannable code, groups (one barcode for a batch, cascading task status), an append-only
+  history and labels printed through the existing label maker.
+- Next: failures and rework, purchasing trace, bulk designs, dashboards.
 
 ## Notifications
 

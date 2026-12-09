@@ -142,8 +142,17 @@ Project roles never receive treasury or global permissions.
 1. Service skeleton, catalogue, attribute schemas, assets (with `files`). **Done**: categories with typed
    attribute schemas, products (variants, bundles, task templates), assets, bulk actions, CSV import / export,
    30-day trash with purge, "Ventes" frontend section; `files` accepts 3D models (stl, obj, 3mf, step).
-2. Orders, promotions, quote and invoice generation (finance integration).
-3. Project creation, production items, tasks, parent/child, barcodes and labels.
+2. Orders, promotions, quote and invoice generation (finance integration). **Done**: promotions (percent or
+   fixed, scopes, window, minimum, stacking, code), per-site orders with catalogue lines, bundles, sourcing
+   and receipt of customer-supplied goods, status workflow, amendments with revisions, quotes and full /
+   deposit / delivery invoices created in finance (`order_id` link, mirrored back through finance events),
+   "Ventes" screens for orders and promotions.
+3. Project creation, production items, tasks, parent/child, barcodes and labels. **Done**: the project of a
+   confirmed order is created in the caller's name (`order_id` kept on the project) with one production item per
+   unit sold, tasks from the product templates (`per_unit` and `per_order`), groups (one code for a batch,
+   cascading task status), item status derived from the tasks, append-only history, sync after an amendment,
+   labels through the shared `pkg/label` (QR, same formats as inventory) printed by devices, `sales.item.*`
+   project permissions, "Ventes" production page and project links.
 4. Failure/rework, purchasing trace, bulk design operations.
 5. Dashboards, frontend and documentation finishing.
 

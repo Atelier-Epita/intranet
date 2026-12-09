@@ -1,17 +1,17 @@
 ---
 title: Ventes
 sidebar_label: Ventes
-description: Tenir le catalogue des produits vendus par L'Atelier (articles, prestations, créations), leurs catégories, variantes, lots et fichiers de fabrication.
+description: Tenir le catalogue des produits vendus par L'Atelier, les promotions, saisir les commandes des clients et générer leurs devis et factures.
 ---
 
 # Ventes
 
 Le menu **Ventes** (`/app/sales`) rassemble ce que L'Atelier vend : vêtements brodés ou floqués, pièces imprimées en
-3D, découpes, prestations… Cette première version couvre le **catalogue** ; les commandes, devis, factures et le
-suivi de production arrivent dans les versions suivantes. Les boutons n'apparaissent que si vous avez le droit
+3D, découpes, prestations… Cette version couvre le **catalogue**, les **promotions**, les **commandes** (avec leurs devis et leurs factures
+générés dans Finances) et la **production** : le projet d'une commande, une fiche par pièce à fabriquer, leurs tâches, leurs codes-barres et leurs étiquettes. Les échecs et reprises, le suivi des achats et les tableaux de bord arrivent dans les versions suivantes. Les boutons n'apparaissent que si vous avez le droit
 correspondant. Les noms d'opérations de l'[API Sales](/dev/api/sales) sont indiqués entre parenthèses.
 
-Le module a deux onglets : **Produits** et **Catégories**.
+Le module a cinq onglets : **Commandes**, **Production**, **Produits**, **Catégories** et **Promotions**.
 
 ## Aperçu
 
@@ -27,6 +27,169 @@ Le module a deux onglets : **Produits** et **Catégories**.
 - Un **lot** regroupe d'autres produits vendus ensemble (un coffret, un kit), avec leurs quantités.
 - Des **fichiers** (motifs de broderie, modèles 3D, textes pour le devis, références visuelles) peuvent être joints
   à un produit.
+
+## Commandes
+
+L'onglet **Commandes** (`/app/sales/orders`) liste les commandes des sites dont vous avez la lecture
+(*listOrders*) : numéro, client, objet, statut, montant TTC et date. Les filtres **Site**, **Statut** et la
+recherche (numéro, objet, client) se combinent. Chaque commande porte un numéro du type `C-PARIS-2026-0001`
+(site, année, ordre).
+
+### Saisir une commande
+
+**Nouvelle commande** (permission `sales.order.create` sur le site) ouvre l'éditeur (*createOrder*) :
+
+1. choisissez le **Site** (il ne pourra plus changer), le **Client** (créé dans Finances), l'**Objet**, une
+   **Date de livraison** souhaitée et des notes ;
+2. **Ajouter une ligne** : cherchez un produit du catalogue, choisissez sa variante et la quantité. Le prix, la
+   TVA et la description viennent du catalogue et peuvent être modifiés ligne par ligne ; **Ligne libre** permet
+   de saisir une prestation hors catalogue. Une **remise** en pourcentage peut être appliquée à une ligne ;
+3. choisissez la **provenance** de chaque ligne : **Revendu** (L'Atelier fournit l'article), **Fourni par le
+   client** (le client apporte la pièce : le prix de l'article est à 0, seul le travail est facturé) ou
+   **Prestation seule** ;
+4. les **attributs** obligatoires de la catégorie doivent être renseignés sur chaque ligne ;
+5. **Enregistrer** : la commande est créée en **Brouillon** et les totaux (HT, TVA par taux, TTC) sont calculés.
+
+Un **lot** ajouté à la commande apparaît comme une ligne d'en-tête suivie des lignes de ses composants, au prix de
+0 : seul le prix du lot est facturé. Une commande brouillon peut être modifiée librement ou **supprimée**.
+
+### Promotions sur une commande
+
+**Appliquer une promotion** propose les promotions actives, ou accepte un **code**. Les remises s'affichent par
+promotion et sont réparties sur les lignes concernées. Une promotion exclusive ne se cumule avec aucune autre ;
+la date de validité et le montant minimum de commande sont vérifiés. La commande garde une copie de la
+promotion appliquée : la modifier ou la supprimer plus tard ne change pas les commandes existantes.
+
+### Suivre une commande
+
+Une commande passe par les statuts **Brouillon**, **Confirmée**, **En production**, **Prête**, **Livrée** puis
+**Clôturée** ; elle peut être **Annulée** avant la livraison. Le bouton principal de la fiche propose l'étape
+suivante :
+
+- **Confirmer** (permission `sales.order.confirm`) valide la commande ; elle n'est plus supprimable ;
+- **Annuler la commande** (permission `sales.order.cancel`) l'arrête ; une commande annulée ou clôturée est
+  verrouillée ;
+- les autres étapes (**Passer en production**, **Prête**, **Livrée**, **Clôturer**) demandent la permission de
+  modification.
+
+Une commande confirmée peut encore être **modifiée** : l'éditeur demande alors un **Motif**, la commande passe à
+la révision suivante et l'onglet **Révisions** conserve l'état précédent, avec son motif, son auteur et sa date.
+
+### Devis et factures
+
+Depuis une commande, **Générer un devis** (*createOrderQuote*) crée un **brouillon de devis** dans
+[Finances](./finances.md), à compléter et à envoyer depuis ce module. **Générer une facture** (*createOrderInvoice*)
+crée un **brouillon de facture** ; trois modes sont proposés :
+
+- **Totale** : tout ce qui n'a pas encore été facturé ;
+- **Acompte** : un pourcentage du montant HT (30 %, par exemple), possible seulement avant toute autre facture,
+  dans la limite de 100 % au total ;
+- **Livraison** : seules les quantités choisies, pour livrer et facturer en plusieurs fois.
+
+Les remises sont réparties au prorata de ce qui est facturé et les acomptes déjà facturés sont déduits (en
+totalité sur la dernière facture). Les quantités facturées sont réservées dès la génération : si Finances refuse
+le document, elles sont libérées et le message de Finances s'affiche ; si le brouillon de facture est supprimé
+dans Finances, elles le sont aussi. Il faut aussi avoir le droit de créer des devis ou des factures dans
+Finances. Si un devis est converti en facture depuis Finances, la commande le sait et ne facture que le reste.
+
+L'encadré **Documents** de la commande liste devis, factures et avoirs avec leur numéro, leur statut et les
+paiements reçus, tenus à jour automatiquement ; un lien ouvre le document dans Finances. Inversement, les devis
+et factures issus d'une commande affichent un lien vers elle.
+
+### Réception des pièces du client
+
+Pour une ligne **Fournie par le client**, **Réception** enregistre la quantité réellement reçue, des notes
+(« deux pièces rayées ») et des photos, avant de lancer la fabrication.
+
+## Production
+
+### Produire une commande
+
+Quand une commande est **Confirmée**, le bouton **Créer le projet** de sa fiche (*createOrderProject*, permission de
+modification de la commande, plus le droit de créer un projet) fait deux choses :
+
+- il crée dans **Projets** un projet « Commande C-PARIS-2026-0001 — … » dont vous êtes le propriétaire ; la fiche du
+  projet renvoie vers la commande, et la fiche de la commande vers le projet ;
+- il crée une **fiche de production par unité vendue** : une ligne de 20 sweats donne 20 fiches, qui reprennent les
+  attributs de la ligne (taille, couleur…). Les lignes de pure prestation et les lignes libres ne donnent pas de
+  fiche ; pour un lot, ce sont ses composants qui sont produits.
+
+La commande passe alors **En production**. Une commande ne peut avoir qu'un projet. Au plus 1000 unités par ligne et
+5000 fiches par commande.
+
+Les modèles de tâches du produit sont recopiés dans les fiches : une tâche **par unité** pour chaque fiche, et une
+seule tâche **pour la commande** (par exemple « Numériser le dessin du dos ») qui apparaît en tête de la page
+Production. Vous pouvez ajouter d'autres tâches à une fiche (*addItemTask*).
+
+Si vous modifiez ensuite la commande (quantité, ligne ajoutée), **Synchroniser la production**
+(*syncOrderProduction*) crée les fiches des unités ajoutées et annule les unités en trop dont personne n'a commencé
+le travail ; celles déjà commencées restent, le message l'indique.
+
+### La page Production
+
+L'onglet **Production** (`/app/sales/production`, permission `sales.item.read`) liste les fiches. Il s'ouvre depuis la
+fiche d'une commande (**Ouvrir la production**) ou depuis le projet, ou directement :
+
+- le champ **Scanner ou saisir un code** retrouve une fiche à partir du code lu par une douchette USB ou saisi à la
+  main (`P-7K3QZ0MD`, majuscules ou minuscules) ;
+- les filtres **Commande**, **Statut** et **Lots et pièces seules** (cache les pièces rangées dans un lot) ;
+- pour chaque fiche : le **code**, la pièce et son rang (« Sweat 3/20 »), ses attributs, son **statut**, son
+  avancement (tâches terminées sur total) et son éventuel lot ;
+- en haut, une barre d'**avancement** de la commande (pourcentage de pièces terminées) et le décompte des tâches par
+  statut, puis les **tâches de la commande**.
+
+Un clic sur une fiche ouvre son panneau : détails et **Notes** (par exemple le texte du devis personnalisé), tâches,
+pièces du lot, **Historique**.
+
+### Tâches et statuts
+
+Chaque tâche a un statut : **À faire**, **En cours**, **Terminée** ou **Passée** (*setTaskStatus*, permission
+`sales.item.update_task`). Les boutons du panneau permettent de **Démarrer**, **Terminer**, **Passer** ou **Rouvrir**.
+Une tâche porte aussi un **responsable** (**M'assigner**), un **texte** libre (la consigne ou le texte du devis) et
+des fichiers liés (*updateProductionTask*).
+
+Le statut d'une fiche suit ses tâches : elle est **En cours** dès qu'une tâche a démarré et **Terminée** quand toutes
+ses tâches sont terminées ou passées ; rouvrir une tâche rouvre la fiche. Une fiche sans tâche se marque à la main
+(**Marquer terminée**). Une commande annulée ou clôturée ne reçoit plus de travail.
+
+### Lots et codes-barres
+
+Chaque fiche a un **code** court (`P-` suivi de huit caractères) qui s'imprime en QR code sur une étiquette. Scanner
+le QR code avec le téléphone ouvre l'intranet sur la fiche.
+
+Pour ne pas coller 20 étiquettes, sélectionnez des fiches dans la liste puis **Regrouper dans un lot**
+(*createItemGroup*, permission `sales.item.update`) : le lot a son propre code et ses propres tâches (« Emballer le
+carton »). En scannant le lot, on voit toutes ses pièces et on peut agir sur **toutes** à la fois en cochant
+**Appliquer aux pièces du lot** avant de changer le statut d'une tâche du lot (les tâches de même nom des pièces
+suivent), ou sur **une seule** en ouvrant sa fiche. Une pièce peut quitter son lot (**Retirer du lot**) et
+**Dissoudre le lot** libère toutes ses pièces ; les fiches et leur historique sont conservés. Une pièce d'un lot
+peut toujours recevoir sa propre étiquette.
+
+### Étiquettes
+
+**Imprimer les étiquettes** envoie les étiquettes à l'imprimante de l'atelier (permission `sales.item.print`) : par
+défaut les lots et les pièces qui ne sont dans aucun lot, ou les fiches sélectionnées. Choisissez le **Format**
+(mini, petit, moyen, grand, comme dans l'inventaire) et le **Nombre d'exemplaires**. **Voir l'étiquette** affiche
+l'étiquette à l'écran (*getItemLabel*) ; un format trop petit pour le QR code est refusé.
+
+### Historique
+
+L'onglet **Historique** d'une fiche conserve, sans modification possible, qui a fait quoi et quand : création,
+changement de statut d'une tâche, responsable, notes, regroupement, annulation.
+
+## Promotions
+
+L'onglet **Promotions** (`/app/sales/promotions`, permission `sales.promotion.read`) liste les règles de remise
+(*listPromotions*). **Nouvelle promotion** (permission `sales.promotion.create`, *createPromotion*) demande :
+
+1. un **Nom** et un **Code** facultatif (majuscules, unique ; les vendeurs le saisissent sur la commande) ;
+2. le **Type** : **Pourcentage** ou **Montant fixe** ;
+3. la **Portée** : toute la commande, une ligne choisie, des produits ou des catégories ;
+4. la **période** de validité, le **montant minimum** de commande et le **cumul** (cumulable ou exclusive) ;
+5. la case **Active** pour la proposer aux vendeurs.
+
+Une promotion supprimée (permission `sales.promotion.delete`) libère son code et reste 30 jours dans la
+**Corbeille**, d'où elle peut être restaurée si son code n'a pas été repris.
 
 ## Produits
 
@@ -79,8 +242,8 @@ pas retiré.
 ### Tâches de production
 
 **Tâches de production** décrit le travail à faire pour chaque vente : par exemple « Préparer le fichier » **une
-fois par commande** et « Broder » **une fois par unité**, avec des instructions. Ces modèles seront recopiés dans le
-projet créé à partir d'une commande (version suivante du module).
+fois par commande** et « Broder » **une fois par unité**, avec des instructions. Ces modèles sont recopiés dans les
+fiches de production quand on [crée le projet d'une commande](#produire-une-commande).
 
 ### Fichiers du produit
 
@@ -139,7 +302,19 @@ d'abord les produits concernés. Une catégorie ne peut être supprimée que si 
 | `sales.product.update` | modifier produits et catégories, actions groupées, joindre des fichiers (avec `sales.asset.create`) |
 | `sales.product.delete` | supprimer et restaurer, voir la corbeille |
 | `sales.asset.read` / `create` / `update` / `delete` | voir, joindre, modifier et retirer les fichiers des produits |
+| `sales.promotion.read` / `create` / `update` / `delete` | voir, créer, modifier et supprimer (ou restaurer) les promotions |
+| `sales.order.read` | voir les commandes (accordée globalement ou par site) |
+| `sales.order.create` / `update` / `delete` | créer, modifier et faire avancer, supprimer un brouillon ; générer devis et factures |
+| `sales.order.confirm` / `cancel` | confirmer, annuler une commande |
+| `sales.item.read` | voir la page Production : fiches, tâches, historique, étiquettes (droit de projet) |
+| `sales.item.update` | notes des fiches, lots, statut d'une fiche sans tâche |
+| `sales.item.update_task` | changer le statut, le responsable et le texte des tâches, ajouter une tâche |
+| `sales.item.print` | imprimer les étiquettes |
+| `sales.item.report_failure` | signaler un échec (version suivante) |
 
-À l'installation, le rôle **Trésorier** reçoit toutes ces permissions ; **Coordinateur** et **Lab Manager**
-peuvent consulter le catalogue et ses fichiers. Sur une installation existante, ces permissions sont à ajouter aux
+À l'installation, les rôles **Bureau** et **Trésorier** reçoivent toutes ces permissions ; **Coordinateur** peut
+consulter le catalogue, les promotions, les commandes et la production, **Lab Manager** le catalogue, ses fichiers et la production (tâches et étiquettes). Les
+permissions de commande peuvent être limitées à un site. Les permissions `sales.item.*` sont des **permissions de projet** :
+les rôles **Responsable** et **Participant** d'un projet les donnent aux membres sur ce projet (le Participant peut voir, faire
+avancer les tâches et imprimer). Sur une installation existante, ces permissions sont à ajouter aux
 rôles depuis **Administration** → **Rôles**.

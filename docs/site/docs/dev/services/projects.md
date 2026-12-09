@@ -23,7 +23,7 @@ services and only reference the project ID. Finance purchases are an extension p
 
 - **Project** (event sourced, aggregate `project`): `name` (1–200), `description` (≤ 5000), `site_id` (slug,
   fixed after creation), `owner_id` (Keycloak ID of the creator), `owner_erased`, `status`, `customer_id`
-  (optional finance customer ULID, ID only), `tags` (≤ 20, ≤ 32 chars each), `member_ids`, `roles`
+  (optional finance customer ULID, ID only), `order_id` (optional sales order the project was created from, fixed at creation, ID only), `tags` (≤ 20, ≤ 32 chars each), `member_ids`, `roles`
   (provisioning state), `created_at`, `updated_at`, `status_changed_at`, soft delete `deleted_at` / `purge_at`.
 - **Lifecycle**: `draft → quoted → in_progress → delivered → invoiced → closed`, plus `cancelled` from any non-final state.
 
@@ -57,7 +57,8 @@ authz REST API for the project (`?site=<site>`):
 2. creates the missing ones, grants on `atl:projects:<site>:project/<id>/*`:
    - `Responsable`: every `project`-scoped permission of the catalogue;
    - `Participant`: `projects.project.read`, `projects.file.read`, `projects.file.write`,
-     `events.event.create`, `inventory.issue.report`, `finance.purchase.request`;
+     `events.event.create`, `inventory.issue.report`, `finance.purchase.request`, `sales.item.read`,
+     `sales.item.update_task`, `sales.item.report_failure`, `sales.item.print`;
 3. assigns the owner to `Responsable` (existing assignments are kept).
 
 While authz is unreachable the project is saved anyway with `roles.state = pending` (`attempts`, `last_error`,
