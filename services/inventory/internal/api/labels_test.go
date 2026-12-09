@@ -7,7 +7,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/item"
-	"github.com/Atelier-Epita/intranet/services/inventory/internal/label"
+	"github.com/Atelier-Epita/intranet/pkg/label"
 )
 
 func TestLabelTemplatesAndPrinting(t *testing.T) {
