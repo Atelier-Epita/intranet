@@ -5,7 +5,8 @@
     "categories": "Catégories",
     "orders": "Commandes",
     "promotions": "Promotions",
-    "production": "Production"
+    "production": "Production",
+    "dashboard": "Tableau de bord"
   },
   "all": "Tous",
   "open": "Ouvrir",
@@ -419,7 +420,9 @@
       "task_update": "Tâche modifiée",
       "task_added": "Tâche ajoutée",
       "cancelled": "Annulée",
-      "notes": "Notes modifiées"
+      "notes": "Notes modifiées",
+      "failed": "Échec déclaré",
+      "design": "Design modifié"
     },
     "code": "Code",
     "item": "Pièce",
@@ -522,5 +525,30 @@
     "target": "Rattacher à",
     "wholeOrder": "Toute la commande",
     "note": "Note"
+  },
+  "dashboard": {
+    "description": "Avancement, retards, échecs et marge des commandes en cours.",
+    "order": "Commande",
+    "delivery": "Livraison",
+    "lateFlag": "en retard",
+    "completion": "Avancement",
+    "issues": "Échecs / bloquées",
+    "issuesValue": "{{failed}} / {{blocked}}",
+    "margin": "Marge",
+    "active": "Commandes en cours",
+    "late": "Commandes en retard",
+    "blocked": "Pièces bloquées",
+    "rework": "Pièces en échec (taux de reprise)",
+    "tasksOpen": "Tâches à faire",
+    "tasksDone": "Tâches terminées",
+    "tasksFailed": "Tâches en échec",
+    "orders": "Commandes en cours",
+    "empty": "Aucune commande en cours.",
+    "workload": "Charge par personne",
+    "noWorkload": "Aucune tâche ouverte.",
+    "unassigned": "Non assignées",
+    "loadValue": "{{todo}} à faire, {{progress}} en cours",
+    "activity": "Activité récente",
+    "noActivity": "Aucune activité."
   }
 }

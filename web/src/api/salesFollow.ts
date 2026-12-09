@@ -1,5 +1,6 @@
 import { request } from './client';
 import type {
+  Dashboard,
   Design,
   DesignInput,
   DesignScope,
@@ -70,4 +71,8 @@ export function getOrderTrace(order: string, signal?: Signal): Promise<OrderTrac
 
 export function getOrderMargin(order: string, signal?: Signal): Promise<OrderMargin> {
   return request(`${BASE}/orders/${enc(order)}/margin`, { signal });
+}
+
+export function getDashboard(site?: string, signal?: Signal): Promise<Dashboard> {
+  return request(`${BASE}/dashboard${site ? `?site=${enc(site)}` : ''}`, { signal });
 }

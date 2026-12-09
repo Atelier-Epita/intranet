@@ -14,6 +14,7 @@ export const salesKeys = {
   order: (id: string) => ['sales', 'orders', 'detail', id] as const,
   revisions: (id: string) => ['sales', 'orders', 'revisions', id] as const,
   items: () => ['sales', 'items'] as const,
+  dashboard: (site: string) => ['sales', 'dashboard', site] as const,
   designs: (order: string) => ['sales', 'designs', order] as const,
   links: (order: string) => ['sales', 'purchases', order] as const,
   trace: (order: string) => ['sales', 'trace', order] as const,
@@ -29,6 +30,7 @@ export const PAGE_SIZE = 25;
 export const SALES_SECTIONS = [
   { key: 'orders', to: '/app/sales/orders', permission: P.salesOrderRead },
   { key: 'production', to: '/app/sales/production', permission: P.salesItemRead },
+  { key: 'dashboard', to: '/app/sales/dashboard', permission: P.salesDashboardRead },
   { key: 'products', to: '/app/sales', permission: P.salesProductRead },
   { key: 'categories', to: '/app/sales/categories', permission: P.salesProductRead },
   { key: 'promotions', to: '/app/sales/promotions', permission: P.salesPromotionRead },

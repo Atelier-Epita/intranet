@@ -183,3 +183,40 @@ export interface OrderTrace {
   }[];
   unassigned: PurchaseLink[];
 }
+
+export interface DashboardRow {
+  order_id: string;
+  number: string;
+  subject?: string;
+  status: string;
+  delivery_date?: string;
+  late: boolean;
+  blocked: number;
+  items: number;
+  done: number;
+  percent: number;
+  failed_units: number;
+  rework_bp: number;
+  revenue_cents: number;
+  margin_cents: number;
+  margin_bp: number;
+}
+
+export interface DashboardLoad {
+  assignee?: string;
+  todo: number;
+  in_progress: number;
+}
+
+export interface Dashboard {
+  orders: Record<string, number>;
+  progress: ProductionProgress;
+  late: number;
+  blocked: number;
+  failed_units: number;
+  units: number;
+  rework_bp: number;
+  rows: DashboardRow[];
+  workload: DashboardLoad[];
+  activity: ProductionEvent[];
+}

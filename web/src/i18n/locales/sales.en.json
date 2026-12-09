@@ -5,7 +5,8 @@
     "categories": "Categories",
     "orders": "Orders",
     "promotions": "Promotions",
-    "production": "Production"
+    "production": "Production",
+    "dashboard": "Dashboard"
   },
   "all": "All",
   "open": "Open",
@@ -419,7 +420,9 @@
       "task_update": "Task updated",
       "task_added": "Task added",
       "cancelled": "Cancelled",
-      "notes": "Notes changed"
+      "notes": "Notes changed",
+      "failed": "Failure reported",
+      "design": "Design changed"
     },
     "code": "Code",
     "item": "Item",
@@ -522,5 +525,30 @@
     "target": "Attach to",
     "wholeOrder": "Whole order",
     "note": "Note"
+  },
+  "dashboard": {
+    "description": "Progress, delays, failures and margin of the orders in progress.",
+    "order": "Order",
+    "delivery": "Delivery",
+    "lateFlag": "late",
+    "completion": "Progress",
+    "issues": "Failed / blocked",
+    "issuesValue": "{{failed}} / {{blocked}}",
+    "margin": "Margin",
+    "active": "Orders in progress",
+    "late": "Late orders",
+    "blocked": "Blocked items",
+    "rework": "Failed items (rework rate)",
+    "tasksOpen": "Open tasks",
+    "tasksDone": "Completed tasks",
+    "tasksFailed": "Failed tasks",
+    "orders": "Orders in progress",
+    "empty": "No order in progress.",
+    "workload": "Workload per person",
+    "noWorkload": "No open task.",
+    "unassigned": "Unassigned",
+    "loadValue": "{{todo}} to do, {{progress}} in progress",
+    "activity": "Recent activity",
+    "noActivity": "No activity."
   }
 }

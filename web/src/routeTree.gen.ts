@@ -64,6 +64,7 @@ import { Route as AppQCodeRouteImport } from './routes/app/q.$code'
 import { Route as AppSalesIndexRouteImport } from './routes/app/sales/index'
 import { Route as AppSalesCategoriesRouteImport } from './routes/app/sales/categories'
 import { Route as AppSalesOrdersRouteImport } from './routes/app/sales/orders'
+import { Route as AppSalesDashboardRouteImport } from './routes/app/sales/dashboard'
 import { Route as AppSalesProductionRouteImport } from './routes/app/sales/production'
 import { Route as AppSalesPromotionsRouteImport } from './routes/app/sales/promotions'
 import { Route as FinanceBankCallbackRouteImport } from './routes/finance/bank/callback'
@@ -369,6 +370,11 @@ const AppSalesOrdersRoute = AppSalesOrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => AppSalesRoute,
 } as any)
+const AppSalesDashboardRoute = AppSalesDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AppSalesRoute,
+} as any)
 const AppSalesProductionRoute = AppSalesProductionRouteImport.update({
   id: '/production',
   path: '/production',
@@ -575,6 +581,7 @@ export interface FileRoutesByFullPath {
   '/app/q/$code': typeof AppQCodeRoute
   '/app/sales/categories': typeof AppSalesCategoriesRoute
   '/app/sales/orders': typeof AppSalesOrdersRoute
+  '/app/sales/dashboard': typeof AppSalesDashboardRoute
   '/app/sales/production': typeof AppSalesProductionRoute
   '/app/sales/promotions': typeof AppSalesPromotionsRoute
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
@@ -655,6 +662,7 @@ export interface FileRoutesByTo {
   '/app/q/$code': typeof AppQCodeRoute
   '/app/sales/categories': typeof AppSalesCategoriesRoute
   '/app/sales/orders': typeof AppSalesOrdersRoute
+  '/app/sales/dashboard': typeof AppSalesDashboardRoute
   '/app/sales/production': typeof AppSalesProductionRoute
   '/app/sales/promotions': typeof AppSalesPromotionsRoute
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
@@ -742,6 +750,7 @@ export interface FileRoutesById {
   '/app/q/$code': typeof AppQCodeRoute
   '/app/sales/categories': typeof AppSalesCategoriesRoute
   '/app/sales/orders': typeof AppSalesOrdersRoute
+  '/app/sales/dashboard': typeof AppSalesDashboardRoute
   '/app/sales/production': typeof AppSalesProductionRoute
   '/app/sales/promotions': typeof AppSalesPromotionsRoute
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
@@ -829,6 +838,7 @@ export interface FileRouteTypes {
     | '/app/q/$code'
     | '/app/sales/categories'
     | '/app/sales/orders'
+    | '/app/sales/dashboard'
     | '/app/sales/production'
     | '/app/sales/promotions'
     | '/finance/bank/callback'
@@ -909,6 +919,7 @@ export interface FileRouteTypes {
     | '/app/q/$code'
     | '/app/sales/categories'
     | '/app/sales/orders'
+    | '/app/sales/dashboard'
     | '/app/sales/production'
     | '/app/sales/promotions'
     | '/finance/bank/callback'
@@ -995,6 +1006,7 @@ export interface FileRouteTypes {
     | '/app/q/$code'
     | '/app/sales/categories'
     | '/app/sales/orders'
+    | '/app/sales/dashboard'
     | '/app/sales/production'
     | '/app/sales/promotions'
     | '/finance/bank/callback'
@@ -1431,6 +1443,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSalesOrdersRouteImport
       parentRoute: typeof AppSalesRoute
     }
+    '/app/sales/dashboard': {
+      id: '/app/sales/dashboard'
+      path: '/dashboard'
+      fullPath: '/app/sales/dashboard'
+      preLoaderRoute: typeof AppSalesDashboardRouteImport
+      parentRoute: typeof AppSalesRoute
+    }
     '/app/sales/production': {
       id: '/app/sales/production'
       path: '/production'
@@ -1776,6 +1795,7 @@ const AppFinanceRouteWithChildren = AppFinanceRoute._addFileChildren(
 interface AppSalesRouteChildren {
   AppSalesCategoriesRoute: typeof AppSalesCategoriesRoute
   AppSalesOrdersRoute: typeof AppSalesOrdersRoute
+  AppSalesDashboardRoute: typeof AppSalesDashboardRoute
   AppSalesProductionRoute: typeof AppSalesProductionRoute
   AppSalesPromotionsRoute: typeof AppSalesPromotionsRoute
   AppSalesIndexRoute: typeof AppSalesIndexRoute
@@ -1784,6 +1804,7 @@ interface AppSalesRouteChildren {
 const AppSalesRouteChildren: AppSalesRouteChildren = {
   AppSalesCategoriesRoute: AppSalesCategoriesRoute,
   AppSalesOrdersRoute: AppSalesOrdersRoute,
+  AppSalesDashboardRoute: AppSalesDashboardRoute,
   AppSalesProductionRoute: AppSalesProductionRoute,
   AppSalesPromotionsRoute: AppSalesPromotionsRoute,
   AppSalesIndexRoute: AppSalesIndexRoute,
