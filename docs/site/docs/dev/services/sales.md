@@ -7,8 +7,8 @@ description: Sales catalogue, promotions and customer orders — quotes and invo
 
 **Status**: in progress (`services/sales`, specs: `docs/specs/sales.md`). Delivery steps 1 (skeleton, catalogue,
 attribute schemas, assets), 2 (promotions, orders, quote and invoice generation) and 3 (project creation, production
-items, tasks, groups, barcodes and labels) are implemented. Rework and purchasing trace (step 4) and dashboards
-(step 5) follow. Runs in the `apps`
+items, tasks, groups, barcodes and labels) and 4 (failures and replacements, designs in bulk, purchasing trace and
+margin) are implemented. Dashboards (step 5) follow. Runs in the `apps`
 profile of `docker-compose.yml` on port 8095 and is reached through the gateway route `/v1/sales`. Web screens:
 `/app/sales` (products, with the form, variants, bundle contents, task templates, files, bulk actions and CSV
 import / export), `/app/sales/categories` (attribute schema editor), `/app/sales/orders` (list, editor and detail
@@ -127,7 +127,7 @@ projects service only receives the project): `production_items`, `production_tas
 - **Tasks**: `per_unit` templates give one task per item, `per_order` templates one task per order and product
   (no `item_id`, deduplicated by `OrderTaskKey`). The task `text` starts with the template description and
   holds, for instance, the text of an individual quote; assets and assignee are editable. Statuses: `todo`,
-  `in_progress`, `done`, `skipped` (`failed` is reserved to the failure report, step 4). The item status is
+  `in_progress`, `done`, `skipped`, `failed` (only set by the failure report). The item status is
   derived (`Derive`): `done` when every task is done or skipped, `in_progress` as soon as one started; an item
   without tasks is set by hand. All status writes are one transaction that also refreshes the item and its
   group, so readers never see an item that disagrees with its tasks.
@@ -145,6 +145,36 @@ projects service only receives the project): `production_items`, `production_tas
   `sales.label.print_requested` per item (default: groups and ungrouped units only). The devices service
   consumes `sales.label.v1` like the inventory events, marks the job `source: sales` and renders the SVG from
   sales (service principal) when the agent asks for it.
+- **Failures** (`ReportFailure`, `POST /items/{id}/failure`): a unit (not a group) is marked `failed` with the
+  reason (and the failed task, marked `failed` too). Nothing else about it changes: it keeps its tasks, history
+  and code. By default a **replacement** unit opens in the same transaction: same line, name, rank
+  (`index`/`count`), attributes, group and designs, a fresh code, `replaces_id` pointing to the failed unit, and
+  fresh copies of its tasks (all `todo`, no assignee). The line quantity does not change: `existing` counts the
+  originals only, so a sync neither adds nor cancels anything for a replaced unit, and progress ignores failed
+  units. A failed item is no longer live (`Live()`): status, tasks, groups and further failures answer
+  `item_inactive`. With `rebuy`, a `product` need for the replacement is added to the project through
+  `projectsclient` **after** the commit; when projects refuses, `need_failed` is true and the failure stays.
+  The failed child of a group stays attached to it (its history) but no longer counts in the group status.
+- **Designs in bulk** (`designs.go`, `design.go`; collection `production_designs`): a `Design` attaches one asset
+  to a set of items of an order: `order` (every live unit), `line`, or `items` (a selection, groups allowed);
+  a `mapping` of item codes to assets (built from a CSV or file names by the client) creates one design per
+  distinct asset. The assets are stored in `asset_ids` of the matched items (`$addToSet`), so the item reads are
+  self-contained; several designs, even of the same asset, can coexist. `sync` realigns the items with the
+  stored designs of an asset inside the transaction: it adds the asset where a design matches and removes it
+  where none does, so promoting to `order`, restricting again or removing a design never drops an asset another
+  design still covers. Every attach, rescope and removal is audited and written to the history of the items.
+  Units created later by a sync inherit the `order` and `line` designs; replacements copy the failed unit's.
+  Asset IDs are not checked against files (the same as task assets).
+- **Purchasing trace** (`internal/purchasing`; collection `purchase_links`): a link ties a finance purchase (or a
+  project need) to an order, one of its lines or one of its items. Adding a purchase reads it from finance with the
+  caller's token (so finance applies its own permission: the requester or a purchase reader), which fixes its
+  title, status and net amount; `refresh` reads it again once invoiced. `Build` (pure) assembles the trace: per
+  line its documents, items (replacements and failed units with their reason) and purchases, those linked to an
+  item belonging to its line, the others `unassigned`. `Compute` (pure) gives the margin: revenue is the net
+  total of the order, purchases the linked purchases not `rejected` or `cancelled` (needs and those are
+  `pending`), margin in cents and basis points, and the rework rate (failed units over units sold, replacements
+  excluded). Materials consumed from stock are not valued (stock reservation is deferred). Costs are
+  restricted to `sales.dashboard.read`.
 - **Authorization**: `sales.item.read`, `update`, `update_task`, `report_failure` and `print` are **project**
   permissions, checked on `atl:sales:<site>:item/<id>` with the site and the project as parents (tasks use their
   own ID as item ID; order-level checks use the order ID). Participants of a project get `read`, `update_task`,
@@ -173,11 +203,16 @@ ARNs: global catalogue and promotions (site `*`): `atl:sales:*:category/<id>`, `
 | Notes, groups, manual item status | `sales.item.update` |
 | Task status, assignee, text, assets, extra tasks | `sales.item.update_task` |
 | Print labels | `sales.item.print` |
+| Report a failure | `sales.item.report_failure` |
+| List, attach, rescope, remove designs | `sales.item.read` / `sales.item.update` (on the order's production) |
+| Link, refresh, unlink purchases | `sales.order.update` on the order |
+| Purchase links, trace, margin (costs) | `sales.dashboard.read` (global) |
 
 Catalogue, promotion and order permissions are global (never granted by project roles); order permissions can be
 granted per site, through the site parent of the order ARN. The `sales.item.*` permissions are project permissions. Seeded roles: Bureau and Trésorier get every `sales.*` permission, Coordinateur
 `sales.product.read`, `sales.asset.read`, `sales.promotion.read`, `sales.order.read` and `sales.item.read`, Lab
-Manager `sales.product.read`, `sales.asset.read`, `sales.item.read`, `sales.item.update_task` and `sales.item.print`. Generating a quote or invoice also needs the matching finance
+Manager `sales.product.read`, `sales.asset.read`, `sales.item.read`, `sales.item.update_task`, `sales.item.print` and
+`sales.item.report_failure`. Generating a quote or invoice also needs the matching finance
 permission, as the call is made with the caller's identity. Seeding only
 creates missing roles: on an existing database add the grants to the roles from the administration screens.
 
@@ -215,6 +250,12 @@ OpenAPI: [API reference](/dev/api/sales) (`services/sales/openapi.yaml`). Lists 
 | POST | `/v1/sales/orders/{id}/production/sync` | align the items after an amendment |
 | POST | `/v1/sales/orders/{id}/groups` | `{name, item_ids}` |
 | POST | `/v1/sales/orders/{id}/labels` | `{item_ids, template, copies, printer_id}`, 202 |
+| GET, POST | `/v1/sales/orders/{id}/designs` | list; attach `{asset_id, scope, line_id, item_ids}` or `{mapping: [{code, asset_id}]}` |
+| PATCH, DELETE | `/v1/sales/designs/{id}` | promote or restrict `{scope, line_id, item_ids}`; remove |
+| POST | `/v1/sales/items/{id}/failure` | `{reason, task_id, replace, rebuy}`, 201 with the replacement |
+| GET, POST | `/v1/sales/orders/{id}/purchases` | links; link `{kind: purchase\|need, ref_id, line_id, item_id, note}` |
+| POST, DELETE | `/v1/sales/orders/{id}/purchases/{link}/refresh`, `/v1/sales/orders/{id}/purchases/{link}` | |
+| GET | `/v1/sales/orders/{id}/trace`, `/v1/sales/orders/{id}/margin` | `sales.dashboard.read` |
 | GET | `/v1/sales/production/progress?order&project` | completion, scope filtered |
 | GET | `/v1/sales/items?order&project&line&parent&roots&status&kind` | items with their tasks |
 | GET | `/v1/sales/items/by-code/{code}` | scan: a group comes with its children |
@@ -230,11 +271,12 @@ OpenAPI: [API reference](/dev/api/sales) (`services/sales/openapi.yaml`). Lists 
 |---|---|---|
 | out | `sales.category.v1`, `sales.product.v1`, `sales.asset.v1` | `sales.<type>.created`, `updated`, `deleted`, `restored` (the document), `purged` (ID) |
 | out | `sales.promotion.v1` | `created`, `updated`, `deleted`, `restored` (the document) |
-| out | `sales.order.v1` | `created`, `updated`, `amended`, `confirmed`, `cancelled`, `status_changed`, `received`, `document_added`, `invoice_requested`, `invoice_failed`, `project_created`; data: IDs, number, status, site, project (no customer data) |
-| out | `sales.item.v1`, `sales.task.v1` | items `created` (count), `synced`, `updated`, `grouped`, `ungrouped`; tasks `created`, `updated`, `status_changed`; data: IDs, status, count |
+| out | `sales.order.v1` | `created`, `updated`, `amended`, `confirmed`, `cancelled`, `status_changed`, `received`, `document_added`, `invoice_requested`, `invoice_failed`, `project_created`, `purchase_linked`, `purchase_refreshed`, `purchase_unlinked`; data: IDs, number, status, site, project (no customer data) |
+| out | `sales.item.v1`, `sales.task.v1` | items `created` (count), `synced`, `updated`, `grouped`, `ungrouped`, `failed`; tasks `created`, `updated`, `status_changed`; data: IDs, status, count |
+| out | `sales.design.v1` | `attached`, `rescoped`, `removed`; data: IDs, count of selected items |
 | out | `sales.label.v1` | `sales.label.print_requested`: template, item, site, short code, QR URL, copies, printer (consumed by devices) |
 | in | `finance.quote.v1`, `finance.invoice.v1` | group `sales-finance`: mirrors documents carrying an `order_id` |
-| out | `audit.records.v1` | `sales.<type>.create`, `update`, `delete`, `restore`, `purge`, `sales.product.export`; orders `create`, `update`, `amend`, `confirm`, `cancel`, `status`, `receive`, `generate_quote`, `generate_invoice`, `release_invoice`, `add_invoice`, `create_project`, `sync_items`; items `sales.item.update`, `group`, `ungroup`, `print_label`; `sales.task.create`, `update`, `update_status`; `sales.promotion.apply`; IDs only |
+| out | `audit.records.v1` | `sales.<type>.create`, `update`, `delete`, `restore`, `purge`, `sales.product.export`; orders `create`, `update`, `amend`, `confirm`, `cancel`, `status`, `receive`, `generate_quote`, `generate_invoice`, `release_invoice`, `add_invoice`, `create_project`, `sync_items`, `link_purchase`, `refresh_purchase`, `unlink_purchase`; items `sales.item.update`, `group`, `ungroup`, `print_label`, `report_failure`; `sales.design.attach`, `rescope`, `remove`; `sales.task.create`, `update`, `update_status`; `sales.promotion.apply`; IDs only |
 
 ## Data (MongoDB `sales`)
 
@@ -249,6 +291,8 @@ OpenAPI: [API reference](/dev/api/sales) (`services/sales/openapi.yaml`). Lists 
 | `production_items` | items and groups (unique partial index on `code`; `order_id`, `line_id`, `project_id`, `parent_id`, `status`, `site_id`) |
 | `production_tasks` | tasks (`order_id`, `item_id` + `position`, `assignee_id` + `status`, `status`) |
 | `production_events` | append-only history (`item_id`, `order_id`) |
+| `production_designs` | designs attached to items (`order_id`, `order_id` + `asset_id`; soft delete) |
+| `purchase_links` | purchases linked to orders (`order_id`, `kind` + `ref_id`; soft delete) |
 | `counters` | order number counters per site and year |
 | `outbox`, `leases` | pending Kafka messages, lease jobs |
 
