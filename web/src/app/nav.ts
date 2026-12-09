@@ -6,6 +6,7 @@ import {
   Package,
   Printer,
   Settings01,
+  ShoppingBag01,
   SwitchHorizontal01,
   Users01,
 } from '@untitledui/icons';
@@ -22,6 +23,7 @@ export type ModuleKey =
   | 'borrowing'
   | 'members'
   | 'finance'
+  | 'sales'
   | 'devices'
   | 'admin';
 
@@ -50,6 +52,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   { key: 'members', to: '/app/members', permission: Permissions.membersRead },
   { key: 'finance', to: '/app/finance', anyOf: FINANCE_PERMISSIONS },
+  { key: 'sales', to: '/app/sales', permission: Permissions.salesProductRead },
   { key: 'devices', to: '/app/devices', permission: Permissions.devicesRead },
   { key: 'admin', to: '/app/admin', anyOf: ADMIN_PERMISSIONS },
 ];
@@ -63,6 +66,7 @@ export const NAV_ICONS: Record<ModuleKey, FC<SVGProps<SVGSVGElement>>> = {
   borrowing: SwitchHorizontal01,
   members: Users01,
   finance: CurrencyEuro,
+  sales: ShoppingBag01,
   devices: Printer,
   admin: Settings01,
 };

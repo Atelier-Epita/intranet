@@ -72,6 +72,7 @@
       "borrowing": "Borrowing",
       "members": "Members",
       "finance": "Finance",
+      "sales": "Sales",
       "devices": "Machines",
       "admin": "Administration"
     },
@@ -175,7 +176,25 @@
     "account": "Invalid account number (digits).",
     "url": "Invalid HTTPS URL (Discord: https://discord.com/api/webhooks/…).",
     "otp": "Enter the 6 digits of the code.",
-    "otp_invalid": "Wrong or expired code: enter the code shown right now."
+    "otp_invalid": "Wrong or expired code: enter the code shown right now.",
+    "sku_format": "Invalid SKU: capitals, digits, . _ -, 40 characters at most.",
+    "requires_supplier": "Choose a supplier first.",
+    "duplicate": "Duplicate value.",
+    "bundle_with_variants": "A bundle cannot have variants.",
+    "self": "A product cannot contain itself.",
+    "variant_axis": "This attribute is a variant axis: set it on each variant.",
+    "requires_axes": "Choose at least one axis before adding variants.",
+    "not_an_axis": "This attribute is not a variant axis.",
+    "used_in_bundle": "This product is a bundle: it cannot go into another bundle.",
+    "nested_bundle": "A bundle cannot contain another bundle.",
+    "not_found": "Item not found.",
+    "attr_number": "A number is expected (e.g. 12.5).",
+    "attr_date": "A date is expected (YYYY-MM-DD).",
+    "attr_bool": "Yes or no expected.",
+    "quantity_range": "Whole quantity between 1 and 1000.",
+    "attribute_key": "Invalid key: lowercase letters, digits and _, starting with a letter (40 characters at most).",
+    "duplicate_in_file": "This SKU appears more than once in the file.",
+    "variant_sku": "This SKU belongs to a variant: edit the parent product."
   },
   "problem": {
     "label_too_small": "The QR address is too long for this format. Choose a larger label.",
@@ -266,7 +285,16 @@
     "consent_expired": "The bank consent expired: reconnect the bank.",
     "authorisation_failed": "The bank authorisation failed or expired.",
     "not_active": "This connection is not active.",
-    "not_pending": "This connection is not awaiting consent."
+    "not_pending": "This connection is not awaiting consent.",
+    "product_exists": "A SKU of this product or of its variants is already used.",
+    "product_not_found": "Product not found.",
+    "product_in_bundle": "This product is part of a bundle: remove it from the bundle before deleting it.",
+    "category_exists": "A category with this name already exists.",
+    "category_in_use": "Products still use this category.",
+    "category_not_found": "Category not found.",
+    "schema_breaks_products": "This change would make existing products invalid: fix them first.",
+    "too_many_assets": "This product has reached the maximum number of files.",
+    "asset_not_found": "File not found."
   },
   "camera": {
     "open": "Open the camera",

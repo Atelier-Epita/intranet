@@ -165,6 +165,7 @@
     "net": "Net amount",
     "add": "Add a line",
     "remove": "Remove line {{n}}",
+    "adjustment": "Deduction (discount or deposit): its amount is taken off the total.",
     "cellLabel": "{{field}}, line {{n}}",
     "countError": "Add between 1 and 200 lines."
   },

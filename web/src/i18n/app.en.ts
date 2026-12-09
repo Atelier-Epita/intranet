@@ -9,6 +9,7 @@ import membersEn from './locales/members.en.json';
 import notificationsEn from './locales/notifications.en.json';
 import profileEn from './locales/profile.en.json';
 import projectsEn from './locales/projects.en.json';
+import salesEn from './locales/sales.en.json';
 import searchEn from './locales/search.en.json';
 
 /** Member-area strings, loaded when the private area opens. */
@@ -24,5 +25,6 @@ export const appEn = {
   notifications: notificationsEn,
   profile: profileEn,
   projects: projectsEn,
+  sales: salesEn,
   search: searchEn,
 };

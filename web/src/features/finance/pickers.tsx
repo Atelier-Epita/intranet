@@ -24,7 +24,7 @@ interface Base {
   className?: string;
 }
 
-interface ClearableProps<T> extends Base {
+export interface ClearableProps<T> extends Base {
   onChange: (id: string, item?: T) => void;
   /** Label of the current value once resolved. */
   resolved?: string;
@@ -37,7 +37,7 @@ interface ClearableProps<T> extends Base {
 }
 
 /** AsyncPicker with a clear button and a label remembered from the last pick. */
-function ClearablePicker<T extends { id: string }>(props: ClearableProps<T>) {
+export function ClearablePicker<T extends { id: string }>(props: ClearableProps<T>) {
   const { value, onChange, resolved, getLabel, clearLabel, error, hint, isDisabled } = props;
   const [picked, setPicked] = useState<{ id: string; label: string } | null>(null);
   const known = picked?.id === value ? picked.label : undefined;

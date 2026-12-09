@@ -60,6 +60,25 @@ describe('document helpers', () => {
     expect(isOverdue({ ...late, status: 'paid' }, '2026-02-01')).toBe(false);
   });
 
+  it('keeps adjustment lines negative', () => {
+    const rows = rowsFromLines([
+      {
+        kind: 'adjustment',
+        description: 'Remise',
+        quantity: -1000,
+        unit_price_cents: 500,
+        vat_rate_bp: 2000,
+      },
+    ]);
+    expect(rows[0]).toMatchObject({ adjustment: true, quantity: '1' });
+    expect(rowNet(rows[0] ?? emptyRow())).toBe(-500);
+    expect(rowsToLines(rows).lines[0]).toMatchObject({
+      kind: 'adjustment',
+      quantity: -1000,
+      discount_bp: 0,
+    });
+  });
+
   it('round-trips lines and validates rows', () => {
     const rows = rowsFromLines([
       {

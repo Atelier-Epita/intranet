@@ -165,6 +165,7 @@
     "net": "Montant HT",
     "add": "Ajouter une ligne",
     "remove": "Retirer la ligne {{n}}",
+    "adjustment": "Déduction (remise ou acompte) : son montant est retiré du total.",
     "cellLabel": "{{field}}, ligne {{n}}",
     "countError": "Ajoutez entre 1 et 200 lignes."
   },

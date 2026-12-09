@@ -84,6 +84,11 @@ export function LineEditor({ rows, onChange, errors = {}, extra }: LineEditorPro
               key={row.key}
               className="flex flex-col gap-3 rounded-xl bg-secondary p-3 ring-1 ring-secondary"
             >
+              {row.adjustment && (
+                <span className="self-start rounded-md bg-utility-warning-50 px-2 py-0.5 font-medium text-utility-warning-700 text-xs ring-1 ring-utility-warning-200">
+                  {t('finance.lines.adjustment')}
+                </span>
+              )}
               <div className="flex items-start gap-2">
                 <Cell
                   label={label('description')}
@@ -177,7 +182,8 @@ export function LineEditor({ rows, onChange, errors = {}, extra }: LineEditorPro
                       {...a}
                       inputMode="decimal"
                       placeholder="0"
-                      value={row.discount}
+                      disabled={row.adjustment}
+                      value={row.adjustment ? '' : row.discount}
                       onChange={(e) => set({ discount: e.target.value })}
                     />
                   )}

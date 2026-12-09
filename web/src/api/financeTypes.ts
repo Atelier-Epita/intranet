@@ -41,6 +41,8 @@ export interface Party extends PartyInput {
 }
 
 export interface Line {
+  /** `adjustment`: deduction (discount, deposit already invoiced) with a negative quantity. */
+  kind?: 'adjustment';
   description: string;
   /** Milli-units. */
   quantity: number;
@@ -59,6 +61,8 @@ export interface QuoteInput {
   site_id: string;
   project_id?: string;
   customer_id?: string;
+  /** Sales order (set at creation only). */
+  order_id?: string;
   subject?: string;
   lines?: Line[];
   notes?: string;
@@ -85,6 +89,8 @@ export interface InvoiceInput {
   site_id: string;
   project_id?: string;
   customer_id?: string;
+  /** Sales order (set at creation only). */
+  order_id?: string;
   subject?: string;
   lines?: Line[];
   notes?: string;

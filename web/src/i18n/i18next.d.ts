@@ -13,6 +13,7 @@ import type profileFr from './locales/profile.fr.json';
 import type projectsFr from './locales/projects.fr.json';
 import type publicFr from './locales/public.fr.json';
 import type recruitmentFr from './locales/recruitment.fr.json';
+import type salesFr from './locales/sales.fr.json';
 import type searchFr from './locales/search.fr.json';
 import type siteFr from './locales/site.fr.json';
 import type uiFr from './locales/ui.fr.json';
@@ -25,6 +26,7 @@ declare module 'i18next' {
         typeof adminFr &
         typeof publicFr & {
           finance: typeof financeFr;
+          sales: typeof salesFr;
           notifications: typeof notificationsFr;
           devices: typeof devicesFr;
           ui: typeof uiFr;
