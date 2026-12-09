@@ -7,7 +7,10 @@ info:
     cookie `atl_session` (HttpOnly, Secure outside development, SameSite=Lax) references a server-side
     session in Valkey. Every other `/v1/*` path is proxied to the services (see `GATEWAY_ROUTES`) with a
     gateway-signed `X-Atl-Principal` header. Unsafe methods require an allowed `Origin` (or `Referer`)
-    unless authenticated with an API key (`Authorization: Bearer atl_<prefix>_<secret>`).
+    unless authenticated with a bearer credential: an API key (`Authorization: Bearer atl_<prefix>_<secret>`),
+    a Keycloak access token whose audience is listed in `OAUTH_AUDIENCES` (MCP connectors) or, with dev login
+    only, a dev session ID. Bearer principals never carry a step-up: sensitive operations answer 403
+    `step_up_required`.
     Configuration (env vars) is documented in the service README.
 servers:
   - url: https://api.atelier-maker.fr
@@ -157,7 +160,7 @@ security:
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: atl_session}
-    apiKey: {type: http, scheme: bearer}
+    apiKey: {type: http, scheme: bearer, description: 'API key, or Keycloak access token issued for an accepted audience (OAUTH_AUDIENCES)'}
   parameters:
     redirect:
       name: redirect

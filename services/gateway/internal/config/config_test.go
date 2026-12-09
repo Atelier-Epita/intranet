@@ -15,6 +15,18 @@ func setEnv(t *testing.T, kv map[string]string) {
 	}
 }
 
+func TestOAuthAudiencesNeedOIDC(t *testing.T) {
+	setEnv(t, map[string]string{"APP_ENV": "development", "PRINCIPAL_SIGNING_KEY": key, "OAUTH_AUDIENCES": "https://mcp.example.org/mcp"})
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "OAUTH_AUDIENCES") {
+		t.Fatalf("err = %v", err)
+	}
+	t.Setenv("OIDC_ISSUER_URL", "http://localhost:8180/realms/atelier")
+	c, err := Load()
+	if err != nil || len(c.OAuthAudiences) != 1 {
+		t.Fatalf("config = %+v, err = %v", c.OAuthAudiences, err)
+	}
+}
+
 func TestLoadDefaults(t *testing.T) {
 	setEnv(t, map[string]string{"APP_ENV": "development", "PRINCIPAL_SIGNING_KEY": key, "AUTH_DEV_LOGIN": "true"})
 	c, err := Load()

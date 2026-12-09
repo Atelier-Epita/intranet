@@ -157,6 +157,20 @@ func (p *Provider) tokens(nonce string) map[string]any {
 	}
 }
 
+// AccessToken signs a JWT access token of the provider for aud, valid for ttl (negative: expired).
+func (p *Provider) AccessToken(aud string, ttl time.Duration) string {
+	now := time.Now()
+	tok := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
+		"iss": p.URL, "sub": p.Subject, "aud": aud, "iat": now.Unix(), "exp": now.Add(ttl).Unix(), "acr": "passkey",
+	})
+	tok.Header["kid"] = "k1"
+	s, err := tok.SignedString(p.key)
+	if err != nil {
+		panic(err)
+	}
+	return s
+}
+
 func (p *Provider) revoke(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	p.Revoked = append(p.Revoked, r.FormValue("token"))

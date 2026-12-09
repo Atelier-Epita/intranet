@@ -70,6 +70,8 @@ type Config struct {
 	DevUsername     string
 	DevPassword     string
 	OIDC            OIDC
+	// OAuthAudiences are the access token audiences accepted as bearer tokens (e.g. the MCP server URL).
+	OAuthAudiences []string
 	// StepUpACR is the session ACR set by a successful second factor step-up.
 	StepUpACR        string
 	SessionIdle      time.Duration
@@ -112,6 +114,7 @@ func Load() (Config, error) {
 		PostLogoutRedirectURL: l.String("OIDC_POST_LOGOUT_REDIRECT_URL", c.WebURL+"/"),
 		Scopes:                l.List("OIDC_SCOPES", []string{"openid", "profile", "email"}),
 	}
+	c.OAuthAudiences = l.List("OAUTH_AUDIENCES", nil)
 	c.StepUpACR = l.String("OIDC_STEP_UP_ACR", "passkey")
 	c.SessionIdle = l.Duration("SESSION_IDLE_TIMEOUT", 2*time.Hour)
 	c.SessionAbsolute = l.Duration("SESSION_ABSOLUTE_LIFETIME", 12*time.Hour)
@@ -148,6 +151,9 @@ func (c Config) validate() error {
 		if !c.OIDC.Enabled() || c.OIDC.ClientSecret == "" {
 			errs = append(errs, errors.New("OIDC_ISSUER_URL and OIDC_CLIENT_SECRET are required in production"))
 		}
+	}
+	if len(c.OAuthAudiences) > 0 && !c.OIDC.Enabled() {
+		errs = append(errs, errors.New("OAUTH_AUDIENCES needs OIDC_ISSUER_URL"))
 	}
 	for _, o := range c.WebOrigins {
 		if u, err := url.Parse(o); err != nil || u.Host == "" || u.Path != "" || !httpScheme(u) {

@@ -42,6 +42,7 @@ type OIDC interface {
 	Refresh(ctx context.Context, t oidcauth.Tokens) (oidcauth.Tokens, error)
 	Revoke(ctx context.Context, refresh string) error
 	EndSessionURL(ctx context.Context, idToken string) string
+	VerifyAccess(ctx context.Context, raw string, audiences []string) (oidcauth.Access, error)
 }
 
 // Gateway holds the dependencies of the HTTP handlers.

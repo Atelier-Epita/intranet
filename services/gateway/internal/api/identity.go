@@ -44,7 +44,7 @@ func (g *Gateway) identity(c *gin.Context) {
 	p := principal.Anonymous(ip, rid)
 	if h := r.Header.Get("Authorization"); h != "" {
 		var ok bool
-		if p, ok = g.apiKeyPrincipal(c, h, ip); !ok {
+		if p, ok = g.bearerPrincipal(c, h, ip); !ok {
 			return
 		}
 	} else if ck, err := r.Cookie(CookieName); err == nil && ck.Value != "" {
@@ -75,13 +75,8 @@ func (g *Gateway) identity(c *gin.Context) {
 }
 
 // apiKeyPrincipal authenticates a bearer API key; it fails the request and returns false on error.
-func (g *Gateway) apiKeyPrincipal(c *gin.Context, header, ip string) (principal.Principal, bool) {
-	raw, ok := strings.CutPrefix(header, "Bearer ")
-	if !ok {
-		httpx.Fail(c, problem.Unauthorized("unsupported authorization scheme"))
-		return principal.Principal{}, false
-	}
-	p, key, err := g.APIKeys.Authenticate(c.Request.Context(), strings.TrimSpace(raw), ip)
+func (g *Gateway) apiKeyPrincipal(c *gin.Context, raw, ip string) (principal.Principal, bool) {
+	p, key, err := g.APIKeys.Authenticate(c.Request.Context(), raw, ip)
 	if err == nil && p.OwnerKind == principal.OwnerDevice && !strings.HasPrefix(c.Request.URL.Path, DeviceAgentPrefix) {
 		httpx.Fail(c, problem.Forbidden("device API keys may only call the device agent API"))
 		return p, false
@@ -94,22 +89,34 @@ func (g *Gateway) apiKeyPrincipal(c *gin.Context, header, ip string) (principal.
 		httpx.Fail(c, unavailable("authz_unavailable", "authorization service unavailable", err))
 		return p, false
 	}
-	actor := principal.Anonymous(ip, c.GetString(httpx.RequestIDKey))
-	rec := audit.New(principal.WithContext(c.Request.Context(), actor), events.Source, "gateway.apikey.authenticate", "", audit.Denied)
+	refs := map[string]string{"reason": reason(err)}
 	if key.ID != "" {
-		rec = rec.WithRef("key_id", key.ID)
-	}
-	g.Events.Audit(rec.WithRef("reason", reason(err)))
-	if res := g.Limiter.AuthFailure(c.Request.Context(), ip); !res.Allowed {
-		ratelimit.Reject(c, res)
-		return p, false
+		refs["key_id"] = key.ID
 	}
 	detail := "invalid API key"
 	if errors.Is(err, apikey.ErrIPNotAllowed) {
 		detail = "API key not allowed from this address"
 	}
-	httpx.Fail(c, problem.Unauthorized(detail))
+	g.authFailure(c, ip, "gateway.apikey.authenticate", refs, detail)
 	return p, false
+}
+
+// authFailure audits a denied bearer credential, counts it against the per-IP failure limit and
+// fails the request with 401 (or 429 once the limit is reached).
+func (g *Gateway) authFailure(c *gin.Context, ip, action string, refs map[string]string, detail string) {
+	actor := principal.Anonymous(ip, c.GetString(httpx.RequestIDKey))
+	rec := audit.New(principal.WithContext(c.Request.Context(), actor), events.Source, action, "", audit.Denied)
+	for _, k := range []string{"key_id", "reason"} {
+		if v, ok := refs[k]; ok {
+			rec = rec.WithRef(k, v)
+		}
+	}
+	g.Events.Audit(rec)
+	if res := g.Limiter.AuthFailure(c.Request.Context(), ip); !res.Allowed {
+		ratelimit.Reject(c, res)
+		return
+	}
+	httpx.Fail(c, problem.Unauthorized(detail))
 }
 
 func reason(err error) string {

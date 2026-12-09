@@ -1,6 +1,7 @@
 # gateway
 
-Public entry point (port 8080): browser sessions (OIDC + PKCE, BFF), API keys, principal signing,
+Public entry point (port 8080): browser sessions (OIDC + PKCE, BFF), API keys, OAuth bearer access tokens
+(MCP connectors), principal signing,
 rate limiting, public cache, security headers and routing to services. API: `openapi.yaml`.
 
 ## Configuration
@@ -27,6 +28,7 @@ rate limiting, public cache, security headers and routing to services. API: `ope
 | `OIDC_REDIRECT_URL` | `http://localhost:8080/v1/auth/callback` | Callback URL |
 | `OIDC_POST_LOGOUT_REDIRECT_URL` | `WEB_URL/` | Where the IdP returns after logout |
 | `OIDC_SCOPES` | `openid,profile,email` | Requested scopes |
+| `OAUTH_AUDIENCES` | empty | Access token audiences accepted as `Bearer` (e.g. the MCP server URL `https://mcp.atelier-maker.fr/mcp`); needs `OIDC_ISSUER_URL`. Such callers never carry a step-up |
 | `OIDC_STEP_UP_ACR` | `passkey` | Session ACR set by a second factor step-up (must match authz `STEP_UP_ACR`) |
 | `SESSION_IDLE_TIMEOUT`, `SESSION_ABSOLUTE_LIFETIME` | `2h`, `12h` | Session lifetimes |
 | `SESSION_COOKIE_SECURE` | `true` except development | Must stay `true` in production |

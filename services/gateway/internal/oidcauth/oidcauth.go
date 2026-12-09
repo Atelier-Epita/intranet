@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -39,9 +40,19 @@ type Identity struct {
 	Tokens   Tokens
 }
 
+// ErrInvalidAccessToken is returned when a bearer access token is not acceptable.
+var ErrInvalidAccessToken = errors.New("oidcauth: invalid access token")
+
+// Access is a verified bearer access token.
+type Access struct {
+	Subject string
+	Expiry  time.Time
+}
+
 type discovered struct {
 	oauth      oauth2.Config
 	verifier   *oidc.IDTokenVerifier
+	access     *oidc.IDTokenVerifier
 	endSession string
 	revocation string
 }
@@ -86,6 +97,7 @@ func (p *Provider) discover(ctx context.Context) (*discovered, error) {
 			RedirectURL: p.cfg.RedirectURL, Scopes: p.cfg.Scopes,
 		},
 		verifier:   prov.Verifier(&oidc.Config{ClientID: p.cfg.ClientID}),
+		access:     prov.Verifier(&oidc.Config{SkipClientIDCheck: true}),
 		endSession: extra.EndSession,
 		revocation: extra.Revocation,
 	}
@@ -165,6 +177,25 @@ func (p *Provider) Refresh(ctx context.Context, t Tokens) (Tokens, error) {
 		out.ID = raw
 	}
 	return out, nil
+}
+
+// VerifyAccess validates a JWT access token of the issuer (signature, expiry) whose audience
+// includes one of audiences, e.g. the MCP server resource URL.
+func (p *Provider) VerifyAccess(ctx context.Context, raw string, audiences []string) (Access, error) {
+	d, err := p.discover(ctx)
+	if err != nil {
+		return Access{}, err
+	}
+	t, err := d.access.Verify(p.ctx(ctx), raw)
+	if err != nil {
+		return Access{}, fmt.Errorf("%w: %w", ErrInvalidAccessToken, err)
+	}
+	for _, a := range t.Audience {
+		if slices.Contains(audiences, a) {
+			return Access{Subject: t.Subject, Expiry: t.Expiry}, nil
+		}
+	}
+	return Access{}, fmt.Errorf("%w: audience not accepted", ErrInvalidAccessToken)
 }
 
 // IsInvalidGrant reports whether err means the refresh token is no longer valid.
