@@ -27,11 +27,13 @@ import (
 	"github.com/Atelier-Epita/intranet/services/sales/internal/consumer"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/dashboard"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/financeclient"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/inventoryclient"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/projectsclient"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/stock"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
 
@@ -74,7 +76,8 @@ func run() error {
 	promos := &promotion.Service{Store: st}
 	orders := &order.Service{Store: st, Catalog: cat, Promotions: promos, Finance: financeclient.New(cfg.FinanceURL), Location: cfg.Timezone}
 
-	prod := &production.Service{Store: st, Orders: orders, Catalog: cat, Projects: projectsclient.New(cfg.ProjectsURL), PublicURL: cfg.PublicURL}
+	projectsClient := projectsclient.New(cfg.ProjectsURL)
+	prod := &production.Service{Store: st, Orders: orders, Catalog: cat, Projects: projectsClient, PublicURL: cfg.PublicURL}
 
 	producer, err := kafkax.NewProducer(kafkax.Config{Brokers: cfg.KafkaBrokers, ClientID: cfg.Service})
 	if err != nil {
@@ -93,7 +96,7 @@ func run() error {
 	srv.AddCheck("kafka", producer.Ping)
 	srv.Engine.Use(principal.Middleware(verifier))
 	buying := &purchasing.Service{Store: st, Production: prod, Purchases: financeclient.New(cfg.FinanceURL)}
-	(&api.Handler{Catalog: cat, Promotions: promos, Orders: orders, Production: prod, Purchasing: buying, Dashboard: &dashboard.Service{Store: st}, Authz: authzclient.New(cfg.AuthzURL)}).Register(srv.Engine)
+	(&api.Handler{Catalog: cat, Promotions: promos, Orders: orders, Production: prod, Purchasing: buying, Dashboard: &dashboard.Service{Store: st}, Stock: &stock.Service{Store: st, Inventory: inventoryclient.New(cfg.InventoryURL), Needs: projectsClient, Links: buying}, Authz: authzclient.New(cfg.AuthzURL)}).Register(srv.Engine)
 
 	g, ctx := errgroup.WithContext(ctx)
 	svc := principal.WithContext(ctx, principal.Principal{ID: cfg.Service, Kind: principal.KindService})

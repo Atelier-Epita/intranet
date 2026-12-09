@@ -15,6 +15,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/stock"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
 
@@ -37,6 +38,8 @@ type Env struct {
 	Production *production.Service
 	Purchasing *purchasing.Service
 	Dashboard  *dashboard.Service
+	Stock      *stock.Service
+	Inventory  *Inventory
 	Finance    *Finance
 	Projects   *Projects
 	Clock      *Clock
@@ -72,7 +75,7 @@ func New(t testing.TB) *Env {
 	}
 	clock := &Clock{T: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)}
 	e := &Env{Store: st, Clock: clock, Catalog: &catalog.Service{Store: st, PurgeDelay: PurgeDelay, Now: clock.Now},
-		Promotions: &promotion.Service{Store: st, Now: clock.Now}, Finance: NewFinance(), Projects: &Projects{}}
+		Promotions: &promotion.Service{Store: st, Now: clock.Now}, Finance: NewFinance(), Projects: &Projects{}, Inventory: NewInventory()}
 	paris, err := time.LoadLocation("Europe/Paris")
 	if err != nil {
 		t.Fatal(err)
@@ -82,6 +85,7 @@ func New(t testing.TB) *Env {
 		PublicURL: "https://intranet.test", Now: clock.Now}
 	e.Dashboard = &dashboard.Service{Store: st, Now: clock.Now}
 	e.Purchasing = &purchasing.Service{Store: st, Production: e.Production, Purchases: e.Finance, Now: clock.Now}
+	e.Stock = &stock.Service{Store: st, Inventory: e.Inventory, Needs: e.Projects, Links: e.Purchasing, Now: clock.Now}
 	return e
 }
 

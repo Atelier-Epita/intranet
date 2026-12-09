@@ -160,6 +160,9 @@ func (h *Handler) registerOrders(g *gin.RouterGroup) {
 		}
 		if o, ok := h.loadOrder(c, order.PermUpdate); ok {
 			o, err := h.Orders.Update(c.Request.Context(), o, in)
+			if err == nil {
+				h.syncStock(c, o)
+			}
 			h.sendOrder(c, http.StatusOK, o, err)
 		}
 	})

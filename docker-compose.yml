@@ -277,6 +277,7 @@ services:
       AUTHZ_URL: http://authz:8081
       FINANCE_URL: http://finance:8091
       PROJECTS_URL: http://projects:8088
+      INVENTORY_URL: http://inventory:8085
     depends_on: {mongo: {condition: service_healthy}, kafka: {condition: service_healthy}}
 
   finance:

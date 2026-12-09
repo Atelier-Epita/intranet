@@ -39,6 +39,8 @@ type Store struct {
 	// linked to orders, lines and items.
 	Designs *mongo.Collection
 	Links   *mongo.Collection
+	// Reservations holds the stock reserved in inventory for the resold lines of orders.
+	Reservations *mongo.Collection
 	// Counters holds the order number sequences per site and year.
 	Counters *mongo.Collection
 }
@@ -51,7 +53,7 @@ func New(client *mongo.Client, db *mongo.Database) *Store {
 		Promotions: db.Collection("promotions"), Orders: db.Collection("orders"), Revisions: db.Collection("order_revisions"),
 		Counters: db.Collection("counters"), Items: db.Collection("production_items"),
 		Tasks: db.Collection("production_tasks"), ItemEvents: db.Collection("production_events"),
-		Designs: db.Collection("production_designs"), Links: db.Collection("purchase_links"),
+		Designs: db.Collection("production_designs"), Links: db.Collection("purchase_links"), Reservations: db.Collection("stock_reservations"),
 	}
 }
 
@@ -61,6 +63,13 @@ func idx(keys ...string) mongo.IndexModel {
 		d = append(d, bson.E{Key: k, Value: 1})
 	}
 	return mongo.IndexModel{Keys: d}
+}
+
+// unique is a unique compound index.
+func unique(keys ...string) mongo.IndexModel {
+	m := idx(keys...)
+	m.Options = options.Index().SetUnique(true)
+	return m
 }
 
 // uniqueWhenSet is a unique index on key applied to the documents holding it.
@@ -104,6 +113,7 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 		}},
 		{s.ItemEvents, []mongo.IndexModel{idx("item_id", "_id"), idx("order_id", "_id")}},
 		{s.Designs, []mongo.IndexModel{idx("order_id", "_id"), idx("order_id", "asset_id")}},
+		{s.Reservations, []mongo.IndexModel{unique("order_id", "line_id"), idx("order_id", "_id")}},
 		{s.Links, []mongo.IndexModel{idx("order_id", "_id"), idx("kind", "ref_id")}},
 	}
 	for _, set := range sets {

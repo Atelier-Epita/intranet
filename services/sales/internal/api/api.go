@@ -18,6 +18,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/stock"
 )
 
 // Permissions (see pkg/catalog). Catalogue permissions are global: they are checked on the
@@ -63,6 +64,7 @@ type Handler struct {
 	Production *production.Service
 	Purchasing *purchasing.Service
 	Dashboard  *dashboard.Service
+	Stock      *stock.Service
 	Authz      Authorizer
 }
 
@@ -77,6 +79,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	h.registerFailures(g)
 	h.registerPurchasing(g)
 	h.registerDashboard(g)
+	h.registerStock(g)
 }
 
 // allow checks a global permission on the collection of typ; false when a response was sent.

@@ -14,7 +14,7 @@ func TestLoad(t *testing.T) {
 	}
 	if c.HTTPAddr != ":8095" || c.MetricsAddr != ":9195" || c.MongoDatabase != "sales" ||
 		c.PurgeDelay != 30*24*time.Hour || c.PurgeInterval != time.Hour || c.AuthzURL == "" ||
-		c.FinanceURL != "http://localhost:8091" || c.ProjectsURL != "http://localhost:8088" || c.PublicURL == "" || c.Timezone.String() != "Europe/Paris" {
+		c.FinanceURL != "http://localhost:8091" || c.ProjectsURL != "http://localhost:8088" || c.InventoryURL != "http://localhost:8085" || c.PublicURL == "" || c.Timezone.String() != "Europe/Paris" {
 		t.Fatalf("defaults: %+v", c)
 	}
 	t.Setenv("HTTP_ADDR", ":9000")

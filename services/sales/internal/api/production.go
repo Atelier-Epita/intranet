@@ -202,12 +202,18 @@ func (h *Handler) registerProduction(g *gin.RouterGroup) {
 	g.POST("/orders/:id/project", func(c *gin.Context) {
 		if o, ok := h.loadOrder(c, order.PermUpdate); ok {
 			o, err := h.Production.CreateProject(c.Request.Context(), o)
+			if err == nil {
+				h.syncStock(c, o)
+			}
 			h.sendOrder(c, http.StatusCreated, o, err)
 		}
 	})
 	g.POST("/orders/:id/production/sync", func(c *gin.Context) {
 		if o, ok := h.loadOrder(c, order.PermUpdate); ok {
 			res, err := h.Production.Sync(c.Request.Context(), o)
+			if err == nil {
+				h.syncStock(c, o)
+			}
 			respond(c, http.StatusOK, res, err)
 		}
 	})

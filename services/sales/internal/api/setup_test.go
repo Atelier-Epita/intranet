@@ -48,7 +48,7 @@ func newHarness(t *testing.T) *harness {
 		}
 		c.Request = c.Request.WithContext(principal.WithContext(c.Request.Context(), p))
 	})
-	(&Handler{Catalog: env.Catalog, Promotions: env.Promotions, Orders: env.Orders, Production: env.Production, Purchasing: env.Purchasing, Dashboard: env.Dashboard, Authz: x.authz}).Register(s.Engine)
+	(&Handler{Catalog: env.Catalog, Promotions: env.Promotions, Orders: env.Orders, Production: env.Production, Purchasing: env.Purchasing, Dashboard: env.Dashboard, Stock: env.Stock, Authz: x.authz}).Register(s.Engine)
 	x.srv = s.Engine
 	return x
 }

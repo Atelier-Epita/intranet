@@ -144,6 +144,7 @@ tags:
   - name: production
   - name: purchasing
   - name: dashboard
+  - name: stock
 paths:
   /v1/sales/categories:
     get:
@@ -865,10 +866,37 @@ paths:
       description: |
         Revenue is the net total of the order. Purchases count the linked finance purchases that are neither
         rejected nor cancelled; needs and such purchases are counted in `pending`. Materials taken from stock
-        are not valued yet (stock reservation comes later).
+        are not valued yet.
       x-permission: sales.dashboard.read on the order
       responses:
         '200': {description: Margin, content: {application/json: {schema: {$ref: '#/components/schemas/OrderMargin'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/stock:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [stock]
+      operationId: getOrderStock
+      summary: Stock reservations of an order (one per resold line linked to an inventory item)
+      description: |
+        Confirming an order reserves, in inventory, the quantity of each resold line that is linked to an
+        inventory consumable (`inventory.stock.reserve` is checked there as the caller). What the stock cannot
+        cover is `missing` and becomes a purchase need of the order's project (kind `consumable`) as soon as the
+        project exists, linked to the line in the purchasing trace. Amendments follow, cancelling releases,
+        delivering consumes. A record is `failed` when inventory could not be reached or refused (the cause is in
+        `error`); the next change or a sync retries it. An order that is a draft holds nothing.
+      x-permission: sales.order.read on the order
+      responses:
+        '200': {description: Reservations, content: {application/json: {schema: {$ref: '#/components/schemas/StockView'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/stock/sync:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [stock]
+      operationId: syncOrderStock
+      summary: Reconcile the reservations with the order now (retries failed ones, picks up new stock)
+      x-permission: sales.order.update on the order
+      responses:
+        '200': {description: Reservations, content: {application/json: {schema: {$ref: '#/components/schemas/StockView'}}}}
         default: {$ref: '#/components/responses/Problem'}
   /v1/sales/dashboard:
     get:
@@ -1627,6 +1655,35 @@ components:
         rework_bp: {type: integer, description: Failed units over units, basis points}
         links: {type: integer}
         pending: {type: integer, description: Linked purchases not counted as costs}
+    StockReservation:
+      type: object
+      required: [id, order_id, line_id, item_id, quantity, held, missing, status]
+      properties:
+        id: {type: string}
+        order_id: {type: string}
+        line_id: {type: string}
+        item_id: {type: string, description: Inventory consumable}
+        quantity: {type: integer, description: What the line needs}
+        held: {type: number, description: What inventory holds}
+        missing: {type: number, description: What the stock could not cover}
+        status: {type: string, enum: [reserved, short, consumed, released, failed]}
+        need_id: {type: string, description: Project need opened for the missing quantity}
+        error: {type: string, description: Problem code when failed}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    StockView:
+      type: object
+      required: [items, summary]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/StockReservation'}}
+        summary:
+          type: object
+          required: [lines, held, missing, failed]
+          properties:
+            lines: {type: integer}
+            held: {type: number}
+            missing: {type: number}
+            failed: {type: integer}
     DashboardRow:
       type: object
       required: [order_id, number, status, late, blocked, items, done, percent, failed_units, rework_bp, revenue_cents, margin_cents, margin_bp]

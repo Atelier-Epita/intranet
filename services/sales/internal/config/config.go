@@ -16,6 +16,7 @@ type Config struct {
 	AuthzURL     string
 	FinanceURL   string
 	ProjectsURL  string
+	InventoryURL string
 	// PublicURL is the intranet address encoded in the QR codes of the labels.
 	PublicURL string
 	// Timezone is the time zone of order numbers and validity dates.
@@ -37,6 +38,7 @@ func Load() (Config, error) {
 		AuthzURL:      l.String("AUTHZ_URL", "http://localhost:8081"),
 		FinanceURL:    l.String("FINANCE_URL", "http://localhost:8091"),
 		ProjectsURL:   l.String("PROJECTS_URL", "http://localhost:8088"),
+		InventoryURL:  l.String("INVENTORY_URL", "http://localhost:8085"),
 		PublicURL:     l.String("SALES_PUBLIC_URL", "https://atelier-maker.fr"),
 		MongoURI:      l.String("MONGO_URI", "mongodb://localhost:27017/?directConnection=true"),
 		MongoDatabase: l.String("MONGO_DATABASE", "sales"),

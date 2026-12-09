@@ -21,6 +21,9 @@ func (h *Handler) registerOrderActions(g *gin.RouterGroup) {
 		}
 		if o, ok := h.loadOrder(c, order.TransitionPermission(in.Status)); ok {
 			o, err := h.Orders.ChangeStatus(c.Request.Context(), o, in.Status)
+			if err == nil {
+				h.syncStock(c, o)
+			}
 			h.sendOrder(c, http.StatusOK, o, err)
 		}
 	})
