@@ -92,6 +92,7 @@ func TestSalesGrants(t *testing.T) {
 			"sales.item.read": readers[in.Name], "sales.item.update_task": writers[in.Name] || in.Name == "Lab Manager",
 			"sales.item.report_failure": writers[in.Name] || in.Name == "Lab Manager",
 			"sales.dashboard.read":      writers[in.Name],
+			"inventory.stock.reserve":   writers[in.Name] || in.Name == "Lab Manager",
 		} {
 			if got[p] != want {
 				t.Errorf("%s: %s granted=%v", in.Name, p, got[p])

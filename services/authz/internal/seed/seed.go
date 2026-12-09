@@ -69,7 +69,7 @@ func Roles() []roles.Input {
 			Grants: everywhere(matching(func(p catalog.Permission) bool { return !treasuryOnly[p.Name] })...)},
 		{Name: "Trésorier", Description: "Gestion de la trésorerie et de la comptabilité.", KeycloakRole: "intranet-treasurer",
 			Grants: everywhere(append(matching(func(p catalog.Permission) bool { return p.Service() == "finance" || p.Service() == "sales" }),
-				"members.member.read", "projects.project.read")...)},
+				"members.member.read", "projects.project.read", "inventory.stock.reserve")...)},
 		{Name: "Coordinateur", Description: "Coordination des événements, des projets et des membres.",
 			Grants: everywhere("events.event.read", "events.event.read_private", "events.event.create", "events.event.update",
 				"events.event.delete", "events.event.manage_all", "events.calendar.manage", "projects.project.read",
