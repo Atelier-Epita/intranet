@@ -469,7 +469,8 @@ services:
   sales:
     port: 8095
     uses: [mongodb, kafka, principalPublicKey]
-    urls: [authz]
+    urls: [authz, finance, projects]
+    env: {SALES_PUBLIC_URL: '{{ include "intranet.url.web" . }}'}
   notifications:
     port: 8089
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey]
@@ -496,7 +497,7 @@ services:
   devices:
     port: 8094
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey]
-    urls: [authz, inventory]
+    urls: [authz, inventory, sales]
   vision:
     port: 8090
     metricsPort: 0

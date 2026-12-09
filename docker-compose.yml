@@ -275,6 +275,8 @@ services:
       MONGO_URI: mongodb://mongo:27017/?directConnection=true
       MONGO_DATABASE: sales
       AUTHZ_URL: http://authz:8081
+      FINANCE_URL: http://finance:8091
+      PROJECTS_URL: http://projects:8088
     depends_on: {mongo: {condition: service_healthy}, kafka: {condition: service_healthy}}
 
   finance:
@@ -358,6 +360,7 @@ services:
       MONGO_DATABASE: devices
       AUTHZ_URL: http://authz:8081
       INVENTORY_URL: http://inventory:8085
+      SALES_URL: http://sales:8095
     depends_on: {mongo: {condition: service_healthy}, kafka: {condition: service_healthy}}
 
   # Local SMTP sink for notification e-mails: web UI http://localhost:8025 (SMTP 1025, internal only).
