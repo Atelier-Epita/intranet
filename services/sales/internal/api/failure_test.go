@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/dashboard"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/testenv"
 )
@@ -132,4 +133,25 @@ func TestPurchasingAPI(t *testing.T) {
 	x.expect(x.call(http.MethodDelete, base+"/purchases/"+link.ID, testenv.Reader, nil), http.StatusForbidden, nil)
 	x.expect(x.call(http.MethodDelete, base+"/purchases/"+link.ID, testenv.Seller, nil), http.StatusNoContent, nil)
 	x.expect(x.call(http.MethodDelete, base+"/purchases/"+link.ID, testenv.Seller, nil), http.StatusNotFound, nil)
+}
+
+func TestDashboardAPI(t *testing.T) {
+	x := newHarness(t)
+	o, items := x.producedOrder(t, 2)
+	x.expect(x.call(http.MethodPost, "/v1/sales/items/"+items[0].ID+"/failure", testenv.Seller, map[string]any{"reason": "trou"}), http.StatusCreated, nil)
+
+	x.expect(x.call(http.MethodGet, "/v1/sales/dashboard", "", nil), http.StatusUnauthorized, nil)
+	x.expect(x.call(http.MethodGet, "/v1/sales/dashboard", testenv.Reader, nil), http.StatusForbidden, nil)
+	var ov dashboard.Overview
+	x.expect(x.call(http.MethodGet, "/v1/sales/dashboard", testenv.Seller, nil), http.StatusOK, &ov)
+	if len(ov.Rows) != 1 || ov.Rows[0].OrderID != o.ID || ov.Rows[0].Failed != 1 || ov.Failed != 1 || ov.Units != 2 || ov.ReworkBP != 5000 {
+		t.Fatalf("overview %+v", ov)
+	}
+	if ov.Progress.Items != 2 || len(ov.Activity) == 0 || len(ov.Workload) == 0 {
+		t.Fatalf("progress %+v activity %d workload %d", ov.Progress, len(ov.Activity), len(ov.Workload))
+	}
+	x.expect(x.call(http.MethodGet, "/v1/sales/dashboard?site=lyon", testenv.Seller, nil), http.StatusOK, &ov)
+	if len(ov.Rows) != 0 {
+		t.Fatalf("other site %+v", ov.Rows)
+	}
 }

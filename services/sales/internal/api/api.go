@@ -13,6 +13,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/dashboard"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
@@ -61,6 +62,7 @@ type Handler struct {
 	Orders     *order.Service
 	Production *production.Service
 	Purchasing *purchasing.Service
+	Dashboard  *dashboard.Service
 	Authz      Authorizer
 }
 
@@ -74,6 +76,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	h.registerProduction(g)
 	h.registerFailures(g)
 	h.registerPurchasing(g)
+	h.registerDashboard(g)
 }
 
 // allow checks a global permission on the collection of typ; false when a response was sent.

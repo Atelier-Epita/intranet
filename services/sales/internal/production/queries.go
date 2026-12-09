@@ -31,6 +31,9 @@ type ItemFilter struct {
 	Roots    bool
 }
 
+// ScopeFilter restricts a query on site-owned documents to the scope (nil when unrestricted).
+func ScopeFilter(sc authzclient.Scope) bson.D { return scopeFilter(sc) }
+
 func scopeFilter(sc authzclient.Scope) bson.D {
 	if sc.All {
 		return nil
