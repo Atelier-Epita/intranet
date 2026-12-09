@@ -197,6 +197,7 @@ func (s *Service) syncOnce(ctx context.Context, o order.Order, products map[stri
 	}
 	res := Synced{Created: len(plan.Items), Tasks: len(plan.Tasks)}
 	cancel := s.surplus(items, tasks, plan.Surplus, &res)
+	res.Cancelled = len(cancel)
 	if res.Created == 0 && res.Tasks == 0 && len(cancel) == 0 {
 		return res, nil
 	}
