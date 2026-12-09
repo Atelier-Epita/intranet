@@ -94,6 +94,7 @@ export const Permissions = {
   salesItemUpdateTask: 'sales.item.update_task',
   salesItemReportFailure: 'sales.item.report_failure',
   salesItemPrint: 'sales.item.print',
+  salesDashboardRead: 'sales.dashboard.read',
   devicesRead: 'devices.device.read',
   devicesCreate: 'devices.device.create',
   devicesUpdate: 'devices.device.update',

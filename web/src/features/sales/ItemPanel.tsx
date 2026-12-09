@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   getItem,
@@ -18,6 +19,7 @@ import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { formatDateTime } from '../../lib/dates';
 import { ActionRow, DetailList, PanelSection } from '../finance/ui';
 import { salesKeys } from './access';
+import { FailureModal } from './FailureModal';
 import { ItemStatusBadge, itemTitle, TaskStatusBadge } from './productionUi';
 
 /** Item slide-out (`?panel=item&id=…`): tasks with status actions, group members and history. */
@@ -92,6 +94,7 @@ function ItemDetails({ item, onOpen }: { item: ProductionItem; onOpen: (id: stri
     },
   });
   const isGroup = item.kind === 'group';
+  const [failing, setFailing] = useState(false);
   return (
     <div className="flex flex-col gap-6">
       <DetailList
@@ -112,7 +115,18 @@ function ItemDetails({ item, onOpen }: { item: ProductionItem; onOpen: (id: stri
             {t(isGroup ? 'sales.production.disband' : 'sales.production.leaveGroup')}
           </Button>
         )}
+        {item.capabilities.report_failure && item.status !== 'failed' && item.kind !== 'group' && (
+          <Button color="secondary-destructive" size="sm" onPress={() => setFailing(true)}>
+            {t('sales.failure.open')}
+          </Button>
+        )}
       </ActionRow>
+      {failing && <FailureModal item={item} onClose={() => setFailing(false)} />}
+      {item.failure_reason && (
+        <p className="text-error-primary text-sm">
+          {t('sales.failure.because', { reason: item.failure_reason })}
+        </p>
+      )}
       {move.isError && <ProblemAlert error={move.error} />}
       {status.isError && <ProblemAlert error={status.error} />}
       {ungroup.isError && <ProblemAlert error={ungroup.error} />}
