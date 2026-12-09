@@ -20,7 +20,7 @@ var errUnavailable = problem.Unavailable("authorization service unavailable")
 
 // allPerms grants every inventory permission.
 var allPerms = []string{PermRead, PermCreate, PermUpdate, PermDelete, PermReadAll, PermLocationRead, PermLocationCreate,
-	PermLocationUpdate, PermLocationDelete, PermStockAdjust, PermMaintenance, PermIssueReport, PermIssueHandle, PermLabelPrint}
+	PermLocationUpdate, PermLocationDelete, PermStockAdjust, PermStockReserve, PermMaintenance, PermIssueReport, PermIssueHandle, PermLabelPrint}
 
 type apiEnv struct {
 	*testenv.Env
