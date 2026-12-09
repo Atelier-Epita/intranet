@@ -1,6 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ensureI18n, loadedParts } from '../i18n/lazy';
 import { type Lang, type Theme, writePrefCookie } from '../lib/cookies';
 
 interface PrefsValue {
@@ -28,10 +29,12 @@ export function PrefsProvider({
   const setLang = useCallback(
     (next: Lang) => {
       writePrefCookie('lang', next);
-      void i18n.changeLanguage(next);
       document.documentElement.lang = next;
+      const parts = loadedParts(i18n);
+      // Lazy instances fetch the new language's strings first so the page never shows raw keys.
+      const ready = parts.length ? ensureI18n(i18n, next, ...parts) : Promise.resolve();
       // Re-run route `head` functions so the document title follows the language.
-      void router.invalidate();
+      void ready.then(() => i18n.changeLanguage(next)).then(() => router.invalidate());
     },
     [i18n, router],
   );

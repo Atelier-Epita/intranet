@@ -4,11 +4,17 @@ import { I18nProvider as AriaI18nProvider } from 'react-aria-components';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import { runtimeConfigScript } from '../api/config';
 import { PrefsProvider, usePrefs } from '../components/PrefsProvider';
+import { ensureI18n } from '../i18n/lazy';
+import type { Lang } from '../lib/cookies';
 import { ariaLocale } from '../lib/locale';
 import type { RouterContext } from '../router';
 import globalCss from '../styles/global.css?url';
 
 export const Route = createRootRouteWithContext<RouterContext>()({
+  // Public strings must be in place before the shell renders (server and hydration).
+  beforeLoad: async ({ context }) => {
+    await ensureI18n(context.i18n, context.i18n.language as Lang, 'core');
+  },
   head: () => ({
     meta: [
       { charSet: 'utf-8' },

@@ -1,7 +1,7 @@
 import { createRouter } from '@tanstack/react-router';
 import type { i18n } from 'i18next';
 import { ErrorView, NotFound } from './components/StatusViews';
-import { createI18n } from './i18n';
+import { createLazyI18n } from './i18n/lazy';
 import type { Theme } from './lib/cookies';
 import { readPrefs } from './lib/prefs';
 import { routeTree } from './routeTree.gen';
@@ -16,7 +16,7 @@ export function getRouter() {
   const prefs = readPrefs();
   return createRouter({
     routeTree,
-    context: { i18n: createI18n(prefs.lang), theme: prefs.theme } satisfies RouterContext,
+    context: { i18n: createLazyI18n(prefs.lang), theme: prefs.theme } satisfies RouterContext,
     scrollRestoration: true,
     defaultPreload: 'intent',
     defaultNotFoundComponent: NotFound,

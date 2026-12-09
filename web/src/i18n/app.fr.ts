@@ -1,0 +1,28 @@
+import adminFr from './locales/admin.fr.json';
+import borrowingFr from './locales/borrowing.fr.json';
+import dashboardFr from './locales/dashboard.fr.json';
+import devicesFr from './locales/devices.fr.json';
+import eventsFr from './locales/events.fr.json';
+import financeFr from './locales/finance.fr.json';
+import inventoryFr from './locales/inventory.fr.json';
+import membersFr from './locales/members.fr.json';
+import notificationsFr from './locales/notifications.fr.json';
+import profileFr from './locales/profile.fr.json';
+import projectsFr from './locales/projects.fr.json';
+import searchFr from './locales/search.fr.json';
+
+/** Member-area strings, loaded when the private area opens. */
+export const appFr = {
+  ...adminFr,
+  borrowing: borrowingFr,
+  dashboard: dashboardFr,
+  devices: devicesFr,
+  eventsApp: eventsFr,
+  finance: financeFr,
+  inventory: inventoryFr,
+  members: membersFr,
+  notifications: notificationsFr,
+  profile: profileFr,
+  projects: projectsFr,
+  search: searchFr,
+};
