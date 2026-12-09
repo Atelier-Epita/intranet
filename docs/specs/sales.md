@@ -153,7 +153,13 @@ Project roles never receive treasury or global permissions.
    cascading task status), item status derived from the tasks, append-only history, sync after an amendment,
    labels through the shared `pkg/label` (QR, same formats as inventory) printed by devices, `sales.item.*`
    project permissions, "Ventes" production page and project links.
-4. Failure/rework, purchasing trace, bulk design operations.
+4. Failure/rework, purchasing trace, bulk design operations. **Done**: a failed unit keeps its history and opens a
+   replacement (`replaces_id`, same line, group and designs, fresh tasks, optional project need for the blank, the
+   line quantity unchanged); designs attach an asset to the order, a line, a selection or by a code mapping, can be
+   promoted to global or restricted, and are inherited by new units; finance purchases (or project needs) are
+   linked to an order, line or item, with the trace (line → items → purchases, documents) and the margin and
+   rework rate behind `sales.dashboard.read`; web screens for all of it. Materials consumed from stock are not
+   valued (stock reservation is deferred).
 5. Dashboards, frontend and documentation finishing.
 
 Each step ships with tests (target 85-90% coverage, testcontainers integration), OpenAPI, docs and

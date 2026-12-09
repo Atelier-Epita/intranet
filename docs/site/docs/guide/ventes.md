@@ -8,7 +8,7 @@ description: Tenir le catalogue des produits vendus par L'Atelier, les promotion
 
 Le menu **Ventes** (`/app/sales`) rassemble ce que L'Atelier vend : vêtements brodés ou floqués, pièces imprimées en
 3D, découpes, prestations… Cette version couvre le **catalogue**, les **promotions**, les **commandes** (avec leurs devis et leurs factures
-générés dans Finances) et la **production** : le projet d'une commande, une fiche par pièce à fabriquer, leurs tâches, leurs codes-barres et leurs étiquettes. Les échecs et reprises, le suivi des achats et les tableaux de bord arrivent dans les versions suivantes. Les boutons n'apparaissent que si vous avez le droit
+générés dans Finances) et la **production** : le projet d'une commande, une fiche par pièce à fabriquer, leurs tâches, leurs codes-barres et leurs étiquettes. Les **échecs et reprises**, les **designs en lot** et le **suivi des achats avec la marge** sont décrits plus bas ; les tableaux de bord arrivent dans la version suivante. Les boutons n'apparaissent que si vous avez le droit
 correspondant. Les noms d'opérations de l'[API Sales](/dev/api/sales) sont indiqués entre parenthèses.
 
 Le module a cinq onglets : **Commandes**, **Production**, **Produits**, **Catégories** et **Promotions**.
@@ -172,6 +172,56 @@ défaut les lots et les pièces qui ne sont dans aucun lot, ou les fiches sélec
 (mini, petit, moyen, grand, comme dans l'inventaire) et le **Nombre d'exemplaires**. **Voir l'étiquette** affiche
 l'étiquette à l'écran (*getItemLabel*) ; un format trop petit pour le QR code est refusé.
 
+### Échec et reprise
+
+Une pièce abîmée (tache, trou, broderie ratée) se déclare depuis sa fiche avec **Signaler un échec**
+(*reportItemFailure*, permission `sales.item.report_failure`) : indiquez le **motif** (obligatoire) et, si vous le
+savez, la **tâche** qui a échoué.
+
+- La fiche passe en **Échec** et garde tout son historique ; elle n'accepte plus de travail.
+- Par défaut une **pièce de remplacement** est ouverte dans la même ligne et dans le même lot, avec ses propres
+  tâches remises à zéro, un nouveau code et un lien « remplace » vers la pièce échouée. La quantité vendue ne
+  change pas : le bouton **Synchroniser la production** n'ajoute rien pour une pièce remplacée.
+- Cochez **Racheter la pièce** pour ajouter un besoin « Pièce de remplacement : Sweat 2/20 (M) » au projet, qui
+  alimente la demande d'achat. Si le projet refuse le besoin, l'échec est quand même enregistré et un message vous
+  invite à ajouter le besoin à la main.
+- Décochez **Ouvrir une pièce de remplacement** quand la pièce ne sera pas refaite (le client en a moins).
+
+Un lot ne peut pas échouer : déclarez l'échec sur la pièce concernée. Une pièce échouée d'un lot y reste pour
+l'historique mais ne compte plus dans son avancement.
+
+### Designs en lot
+
+Sur la page **Production** filtrée sur une commande, le bouton **Designs** ouvre un panneau qui attache un fichier de design à plusieurs fiches à la fois (*attachDesigns*,
+permission `sales.item.update`) :
+
+- **Toute la commande** : un design global (le dessin commun du dos, par exemple) ;
+- **Une ligne** : toutes les pièces d'une ligne de commande ;
+- **Une sélection** de fiches ;
+- **Un fichier par pièce** : collez une liste `code;nom du fichier`, une ligne par pièce ; le nom doit être celui
+  d'un fichier des produits de la commande, et les lignes illisibles sont signalées ; chaque pièce reçoit son fichier, et les pièces qui partagent un fichier forment un seul design.
+
+Plusieurs designs différents peuvent coexister dans une commande. Un design se **promeut** en design global ou se
+**restreint** à une ligne ou une sélection (*rescopeDesign*) ; une pièce ne perd un fichier que si plus aucun design
+ne la concerne. Les pièces ajoutées plus tard par une synchronisation reçoivent les designs globaux et ceux de leur
+ligne, et une pièce de remplacement reprend ceux de la pièce échouée. Chaque changement est audité et inscrit à
+l'historique des fiches.
+
+### Achats, trace et marge
+
+Pour savoir ce que coûte une commande, rattachez-y ses achats (permission `sales.order.update`) depuis le bouton
+**Achats et marge** de la page Production (filtrée sur la commande) : **Lier un achat** accepte une demande d'achat de Finances (le tissu du fournisseur, les
+blancs de remplacement) ou un besoin de projet, et peut cibler la commande entière, une ligne ou une pièce. Le
+montant HT, le statut et le titre sont lus dans Finances (**Actualiser** relit l'achat une fois facturé) ; un même
+achat ne se lie qu'une fois par cible. Les demandes refusées ou annulées ne comptent pas comme un coût.
+
+Avec la permission `sales.dashboard.read` (Trésorier), le même panneau montre :
+
+- la **trace** : pour chaque ligne vendue, les pièces (remplacements et échecs avec leur motif), les achats liés et
+  les factures de la commande ;
+- la **marge** : chiffre d'affaires HT, achats, marge en euros et en pourcentage, nombre de pièces échouées et
+  **taux de reprise**. Les matières prises en stock ne sont pas valorisées dans cette version.
+
 ### Historique
 
 L'onglet **Historique** d'une fiche conserve, sans modification possible, qui a fait quoi et quand : création,
@@ -310,10 +360,11 @@ d'abord les produits concernés. Une catégorie ne peut être supprimée que si 
 | `sales.item.update` | notes des fiches, lots, statut d'une fiche sans tâche |
 | `sales.item.update_task` | changer le statut, le responsable et le texte des tâches, ajouter une tâche |
 | `sales.item.print` | imprimer les étiquettes |
-| `sales.item.report_failure` | signaler un échec (version suivante) |
+| `sales.item.report_failure` | signaler un échec et ouvrir une pièce de remplacement |
+| `sales.dashboard.read` | voir les achats liés, la trace et la marge d'une commande (droit global) |
 
 À l'installation, les rôles **Bureau** et **Trésorier** reçoivent toutes ces permissions ; **Coordinateur** peut
-consulter le catalogue, les promotions, les commandes et la production, **Lab Manager** le catalogue, ses fichiers et la production (tâches et étiquettes). Les
+consulter le catalogue, les promotions, les commandes et la production, **Lab Manager** le catalogue, ses fichiers et la production (tâches, étiquettes et échecs). Les
 permissions de commande peuvent être limitées à un site. Les permissions `sales.item.*` sont des **permissions de projet** :
 les rôles **Responsable** et **Participant** d'un projet les donnent aux membres sur ce projet (le Participant peut voir, faire
 avancer les tâches et imprimer). Sur une installation existante, ces permissions sont à ajouter aux

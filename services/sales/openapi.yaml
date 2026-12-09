@@ -7,8 +7,8 @@ info:
     templates) and the assets (files) attached to them. It is the entry point for selling what the makerspace
     produces (embroidered clothing, 3D-printed parts, designs, services), the promotions, the customer orders
     and the quotes and invoices generated from them in finance, and the production items (one per unit sold) with
-    their tasks, groups and scannable codes. Failures, purchasing trace, bulk designs and dashboards come in the
-    next delivery steps.
+    their tasks, groups and scannable codes, failures with replacement units, designs attached in bulk and the
+    purchasing trace with the margin of an order. Dashboards come in the last delivery step.
 
     The catalogue is organisation-wide. ARNs: `atl:sales:*:category/<id>`, `atl:sales:*:product/<id>`,
     `atl:sales:*:asset/<id>`. Permissions are global and checked on the collection patterns
@@ -95,6 +95,14 @@ info:
     `skipped` (set with `POST /tasks/{id}/status`; `failed` is reserved to the failure report of the next
     delivery step, 409 `use_failure_report`); the status of an item follows its tasks (`done` when every task is
     done or skipped, `in_progress` as soon as one started), an item without tasks is marked by hand.
+    A failed unit is reported with `POST /items/{id}/failure` (reason, optional failed task), which opens a
+    replacement unit (`replaces_id`) and can add a need for the blank to the project. **Designs** attach an
+    asset to many items at once (`POST /orders/{id}/designs`: whole order, one line, a selection, or a mapping
+    from item codes to assets) and can be promoted to the whole order or restricted again
+    (`PATCH /designs/{id}`). The **purchasing trace** links finance purchases to an order, a line or an item
+    (`/orders/{id}/purchases`) and answers `/orders/{id}/trace` (sold line, items with their replacements,
+    purchases, documents) and `/orders/{id}/margin` (revenue, purchases, margin, rework rate); these cost
+    figures need `sales.dashboard.read` (global).
     **Groups** (`POST /orders/{id}/groups`) create a parent item with its own code and tasks for chosen units,
     so that one label covers a batch; scanning the group lists its children, and a task status set with
     `cascade` also applies to the same-named task of every child. Children can still be labelled on demand and
@@ -108,16 +116,18 @@ info:
 
     Items and tasks are authorised with the `sales.item.*` permissions (project scope): `read`, `update`
     (notes, groups, manual status), `update_task` (task status, assignee, text, assets, extra tasks),
-    `report_failure` (next delivery step) and `print`. They are checked on `atl:sales:<site>:item/<id>` with the
+    `report_failure` and `print`. They are checked on `atl:sales:<site>:item/<id>` with the
     site and the project as parents, so project roles grant them on their own project; orders without project
     use the order ID in the check. Lists are filtered with the Lookup scope of `sales.item.read`.
 
-    Events: `sales.order.v1`, `sales.promotion.v1`, `sales.item.v1`, `sales.task.v1` and `sales.label.v1` (CloudEvents keyed by ID, data is the document). Order
+    Events: `sales.order.v1`, `sales.promotion.v1`, `sales.item.v1`, `sales.task.v1`, `sales.design.v1` and `sales.label.v1` (CloudEvents keyed by ID, data is the document). Order
     types `sales.order.created|updated|amended|confirmed|cancelled|status_changed|received|document_added|
-    invoice_requested|invoice_failed|project_created`; item types `sales.item.created|synced|updated|grouped|
-    ungrouped`; task types `sales.task.created|updated|status_changed`; `sales.label.print_requested`; promotion types `sales.promotion.created|updated|deleted|restored`.
+    invoice_requested|invoice_failed|project_created|purchase_linked|purchase_refreshed|purchase_unlinked`; item types
+    `sales.item.created|synced|updated|grouped|ungrouped|failed`; design types `sales.design.attached|rescoped|removed`
+    (on `sales.design.v1`); task types `sales.task.created|updated|status_changed`; `sales.label.print_requested`; promotion types `sales.promotion.created|updated|deleted|restored`.
     Audit actions `sales.order.create|update|amend|confirm|cancel|status|receive|generate_quote|generate_invoice|
-    release_invoice|add_invoice|create_project|sync_items`, `sales.item.update|group|ungroup|print_label`,
+    release_invoice|add_invoice|create_project|sync_items|link_purchase|refresh_purchase|unlink_purchase`,
+    `sales.item.update|group|ungroup|print_label|report_failure`, `sales.design.attach|rescope|remove`,
     `sales.task.create|update|update_status`, `sales.promotion.create|update|delete|restore` and `sales.promotion.apply` (on
     the promotion, with the order ID, each time an order starts using it).
 servers:
@@ -132,6 +142,7 @@ tags:
   - name: promotions
   - name: orders
   - name: production
+  - name: purchasing
 paths:
   /v1/sales/categories:
     get:
@@ -730,6 +741,134 @@ paths:
           description: The task
           content: {application/json: {schema: {$ref: '#/components/schemas/ProductionTask'}}}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/items/{id}/failure:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [production]
+      operationId: reportItemFailure
+      summary: Report a failed unit and open its replacement
+      description: |
+        Marks the unit `failed` (with the reason and, when given, the failed task), keeps its history and, by
+        default, opens a replacement unit in the same line, group and designs (`replaces_id`), with fresh copies
+        of its tasks. The replacement does not count as an extra unit of the line, so a sync adds nothing.
+        With `rebuy`, a need for the replacement blank is added to the project; when projects cannot create it
+        the failure stays recorded and `need_failed` is true. Groups cannot fail (report their units).
+      x-permission: sales.item.report_failure on the item
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/FailureInput'}}}}
+      responses:
+        '201': {description: Reported, content: {application/json: {schema: {$ref: '#/components/schemas/Failure'}}}}
+        '409': {description: item_inactive or order_locked, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/designs:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [production]
+      operationId: listDesigns
+      summary: Designs attached to the items of an order
+      x-permission: sales.item.read on the order's production
+      responses:
+        '200': {description: Designs, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Design'}}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [production]
+      operationId: attachDesigns
+      summary: Attach an asset to many items, or several assets through a mapping
+      description: |
+        Scope `order` targets every live unit, `line` the units of a line, `items` a selection. A `mapping`
+        (built from a CSV or from file names) attaches one asset to each item given by its code and creates one
+        design per distinct asset. The assets are added to `asset_ids` of the items, every change is audited
+        and logged in the item history. Units created later by a sync inherit the order and line designs.
+      x-permission: sales.item.update on the order's production
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/DesignInput'}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Design'}}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/designs/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    patch:
+      tags: [production]
+      operationId: rescopeDesign
+      summary: Promote a design to the whole order, or restrict it
+      description: Items that no longer match lose the asset, unless another design of the same asset covers them.
+      x-permission: sales.item.update on the order's production
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/DesignPatch'}}}}
+      responses:
+        '200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/Design'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [production]
+      operationId: deleteDesign
+      summary: Remove a design (its assets leave the items no other design covers)
+      x-permission: sales.item.update on the order's production
+      responses:
+        '204': {description: Removed}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/purchases:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [purchasing]
+      operationId: listPurchaseLinks
+      summary: Purchases linked to an order
+      x-permission: sales.dashboard.read on the order
+      responses:
+        '200': {description: Links, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/PurchaseLink'}}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [purchasing]
+      operationId: linkPurchase
+      summary: Link a finance purchase (or a project need) to the order, a line or an item
+      description: |
+        A purchase is read from finance with the caller's permissions, which fixes its title, status and net
+        amount. The same reference can be linked once per target (`link_exists`). At most 200 links per order.
+      x-permission: sales.order.update on the order
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PurchaseLinkInput'}}}}
+      responses:
+        '201': {description: Linked, content: {application/json: {schema: {$ref: '#/components/schemas/PurchaseLink'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/purchases/{link}:
+    parameters: [{$ref: '#/components/parameters/id'}, {name: link, in: path, required: true, schema: {type: string}}]
+    delete:
+      tags: [purchasing]
+      operationId: unlinkPurchase
+      summary: Unlink a purchase (soft delete)
+      x-permission: sales.order.update on the order
+      responses:
+        '204': {description: Unlinked}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/purchases/{link}/refresh:
+    parameters: [{$ref: '#/components/parameters/id'}, {name: link, in: path, required: true, schema: {type: string}}]
+    post:
+      tags: [purchasing]
+      operationId: refreshPurchaseLink
+      summary: Read the purchase again from finance (its amount changes once invoiced)
+      x-permission: sales.order.update on the order
+      responses:
+        '200': {description: Refreshed, content: {application/json: {schema: {$ref: '#/components/schemas/PurchaseLink'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/trace:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [purchasing]
+      operationId: getOrderTrace
+      summary: Trace of an order, from the sold lines to the purchases
+      x-permission: sales.dashboard.read on the order
+      responses:
+        '200': {description: Trace, content: {application/json: {schema: {$ref: '#/components/schemas/OrderTrace'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/margin:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [purchasing]
+      operationId: getOrderMargin
+      summary: Margin of an order (revenue against linked purchases) and rework rate
+      description: |
+        Revenue is the net total of the order. Purchases count the linked finance purchases that are neither
+        rejected nor cancelled; needs and such purchases are counted in `pending`. Materials taken from stock
+        are not valued yet (stock reservation comes later).
+      x-permission: sales.dashboard.read on the order
+      responses:
+        '200': {description: Margin, content: {application/json: {schema: {$ref: '#/components/schemas/OrderMargin'}}}}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/sales/items/{id}/ungroup:
     parameters: [{$ref: '#/components/parameters/id'}]
     post:
@@ -1319,7 +1458,9 @@ components:
         attributes: {$ref: '#/components/schemas/Values'}
         notes: {type: string}
         status: {$ref: '#/components/schemas/ItemStatus'}
-        replaces_id: {type: string}
+        replaces_id: {type: string, description: The failed unit this one replaces}
+        failure_reason: {type: string}
+        asset_ids: {type: array, items: {type: string}, description: Designs attached to the item}
         tasks: {type: array, items: {$ref: '#/components/schemas/ProductionTask'}}
         children:
           type: array
@@ -1332,6 +1473,143 @@ components:
         created_by: {type: string}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
+    FailureInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 500}
+        task_id: {type: string, description: The task that failed (marked failed)}
+        replace: {type: boolean, default: true, description: Open a replacement unit}
+        rebuy: {type: boolean, default: false, description: Add a need for the replacement blank to the project}
+    Failure:
+      type: object
+      required: [item]
+      properties:
+        item: {$ref: '#/components/schemas/ProductionItem'}
+        replacement: {$ref: '#/components/schemas/ProductionItem'}
+        need_id: {type: string, description: Project need created for the blank}
+        need_failed: {type: boolean, description: The need was asked for but projects could not create it}
+    Design:
+      type: object
+      required: [id, version, order_id, site_id, project_id, asset_id, scope, created_by, created_at, updated_at]
+      properties:
+        id: {type: string}
+        version: {type: integer}
+        order_id: {type: string}
+        site_id: {type: string}
+        project_id: {type: string}
+        asset_id: {type: string}
+        scope: {type: string, enum: [order, line, items]}
+        line_id: {type: string}
+        item_ids: {type: array, items: {type: string}}
+        created_by: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    DesignInput:
+      type: object
+      description: An asset with a scope, or a mapping (which replaces both)
+      properties:
+        asset_id: {type: string}
+        scope: {type: string, enum: [order, line, items]}
+        line_id: {type: string}
+        item_ids: {type: array, maxItems: 5000, items: {type: string}}
+        mapping:
+          type: array
+          maxItems: 5000
+          items:
+            type: object
+            required: [code, asset_id]
+            properties:
+              code: {type: string, example: P-7K3QZ0MD}
+              asset_id: {type: string}
+    DesignPatch:
+      type: object
+      required: [scope]
+      properties:
+        scope: {type: string, enum: [order, line, items]}
+        line_id: {type: string}
+        item_ids: {type: array, maxItems: 5000, items: {type: string}}
+    PurchaseLinkInput:
+      type: object
+      required: [kind, ref_id]
+      properties:
+        kind: {type: string, enum: [purchase, need]}
+        ref_id: {type: string, description: Finance purchase or project need}
+        line_id: {type: string}
+        item_id: {type: string}
+        note: {type: string, maxLength: 500}
+    PurchaseLink:
+      type: object
+      required: [id, order_id, site_id, kind, ref_id, amount_cents, created_by, created_at, updated_at]
+      properties:
+        id: {type: string}
+        order_id: {type: string}
+        site_id: {type: string}
+        line_id: {type: string}
+        item_id: {type: string}
+        kind: {type: string, enum: [purchase, need]}
+        ref_id: {type: string}
+        title: {type: string}
+        status: {type: string, description: Status of the purchase as last read from finance}
+        amount_cents: {type: integer, description: Net amount (excluding VAT) as last read from finance}
+        note: {type: string}
+        created_by: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    OrderTrace:
+      type: object
+      required: [order_id, documents, lines, unassigned]
+      properties:
+        order_id: {type: string}
+        documents:
+          type: array
+          items:
+            type: object
+            required: [id, kind, status]
+            properties:
+              id: {type: string}
+              kind: {type: string, enum: [quote, invoice]}
+              number: {type: string}
+              status: {type: string}
+        lines:
+          type: array
+          items:
+            type: object
+            required: [line_id, description, net_cents, items, failed, purchases]
+            properties:
+              line_id: {type: string}
+              description: {type: string}
+              net_cents: {type: integer}
+              failed: {type: integer}
+              items:
+                type: array
+                items:
+                  type: object
+                  required: [id, code, status]
+                  properties:
+                    id: {type: string}
+                    code: {type: string}
+                    status: {$ref: '#/components/schemas/ItemStatus'}
+                    replaces_id: {type: string}
+                    failure_reason: {type: string}
+              purchases: {type: array, items: {$ref: '#/components/schemas/PurchaseLink'}}
+        unassigned:
+          type: array
+          description: Purchases linked to the order as a whole
+          items: {$ref: '#/components/schemas/PurchaseLink'}
+    OrderMargin:
+      type: object
+      required: [revenue_cents, purchases_cents, margin_cents, margin_bp, units, failed_units, rework_bp, links, pending]
+      properties:
+        revenue_cents: {type: integer}
+        purchases_cents: {type: integer}
+        margin_cents: {type: integer}
+        margin_bp: {type: integer, description: Margin over revenue, basis points}
+        units: {type: integer, description: Units sold (replacements and groups excluded)}
+        failed_units: {type: integer}
+        rework_bp: {type: integer, description: Failed units over units, basis points}
+        links: {type: integer}
+        pending: {type: integer, description: Linked purchases not counted as costs}
     ProductionEvent:
       type: object
       required: [id, order_id, actor, action, at]

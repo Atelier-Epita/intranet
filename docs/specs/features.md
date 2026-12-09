@@ -170,7 +170,10 @@ Entry point for selling what the makerspace produces (details in [sales](./sales
 - Production: the project of a confirmed order creates one item per unit sold with its tasks (from the product
   templates), a short scannable code, groups (one barcode for a batch, cascading task status), an append-only
   history and labels printed through the existing label maker.
-- Next: failures and rework, purchasing trace, bulk designs, dashboards.
+- Failures and rework: a failed unit opens a replacement in the same line (optionally with a purchase need in the
+  project); designs are attached in bulk (order, line, selection, code mapping); purchases are linked to orders,
+  lines and items, with the trace and the margin of an order.
+- Next: dashboards and the finishing touches.
 
 ## Notifications
 
