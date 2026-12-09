@@ -16,6 +16,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
 )
 
 // Permissions (see pkg/catalog). Catalogue permissions are global: they are checked on the
@@ -42,6 +43,9 @@ const (
 	PermItemUpdateTask    = "sales.item.update_task"
 	PermItemReportFailure = "sales.item.report_failure"
 	PermItemPrint         = "sales.item.print"
+
+	// PermDashboardRead shows the costs of orders: purchase links, trace and margin.
+	PermDashboardRead = "sales.dashboard.read"
 )
 
 // Authorizer asks authz for decisions.
@@ -56,6 +60,7 @@ type Handler struct {
 	Promotions *promotion.Service
 	Orders     *order.Service
 	Production *production.Service
+	Purchasing *purchasing.Service
 	Authz      Authorizer
 }
 
@@ -67,6 +72,8 @@ func (h *Handler) Register(r gin.IRouter) {
 	h.registerPromotions(g.Group("/promotions"))
 	h.registerOrders(g.Group("/orders"))
 	h.registerProduction(g)
+	h.registerFailures(g)
+	h.registerPurchasing(g)
 }
 
 // allow checks a global permission on the collection of typ; false when a response was sent.

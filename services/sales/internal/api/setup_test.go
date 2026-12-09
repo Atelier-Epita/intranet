@@ -37,7 +37,7 @@ func newHarness(t *testing.T) *harness {
 	x.authz.Grant(testenv.Seller, PermPromotionRead, PermPromotionCreate, PermPromotionUpdate, PermPromotionDelete,
 		order.PermRead, order.PermCreate, order.PermUpdate, order.PermDelete, order.PermConfirm, order.PermCancel)
 	x.authz.Grant(testenv.Reader, PermPromotionRead)
-	x.authz.Grant(testenv.Seller, PermItemRead, PermItemUpdate, PermItemUpdateTask, PermItemReportFailure, PermItemPrint)
+	x.authz.Grant(testenv.Seller, PermItemRead, PermItemUpdate, PermItemUpdateTask, PermItemReportFailure, PermItemPrint, PermDashboardRead)
 	x.authz.GrantOn(testenv.Reader, "paris", PermItemRead)
 	x.authz.GrantOn(testenv.Reader, "paris", order.PermRead)
 	s := httpx.New(config.Common{Service: "sales", Env: config.EnvTest}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -48,7 +48,7 @@ func newHarness(t *testing.T) *harness {
 		}
 		c.Request = c.Request.WithContext(principal.WithContext(c.Request.Context(), p))
 	})
-	(&Handler{Catalog: env.Catalog, Promotions: env.Promotions, Orders: env.Orders, Production: env.Production, Authz: x.authz}).Register(s.Engine)
+	(&Handler{Catalog: env.Catalog, Promotions: env.Promotions, Orders: env.Orders, Production: env.Production, Purchasing: env.Purchasing, Authz: x.authz}).Register(s.Engine)
 	x.srv = s.Engine
 	return x
 }
