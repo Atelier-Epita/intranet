@@ -202,3 +202,29 @@ func TestPurge(t *testing.T) {
 		t.Fatal("products kept")
 	}
 }
+
+func TestProjectCreatedFromAnOrder(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testenv.As(testenv.Owner)
+	const order = "01JCQSTM0R0000000000000001"
+	p, err := e.Projects.Prepare(ctx, project.Input{Name: "Commande C-PARIS-2026-0001", SiteID: "paris", OrderID: order})
+	if err == nil {
+		p, err = e.Projects.Create(ctx, p)
+	}
+	if err != nil || p.OrderID != order {
+		t.Fatalf("created %+v %v", p, err)
+	}
+	got, err := e.Projects.Load(ctx, p.ID)
+	if err != nil || got.OrderID != order {
+		t.Fatalf("stored %+v %v", got, err)
+	}
+	evs := e.Published(t, project.Topic, project.EventCreated)
+	var data project.CreatedData
+	if len(evs) != 1 || evs[0].Decode(&data) != nil || data.OrderID != order {
+		t.Fatalf("created event %+v", evs)
+	}
+	_, err = e.Projects.Prepare(ctx, project.Input{Name: "x", SiteID: "paris", OrderID: "nope"})
+	if problem.From(err).Fields["order_id"] != "invalid" {
+		t.Fatalf("invalid order accepted: %v", err)
+	}
+}
