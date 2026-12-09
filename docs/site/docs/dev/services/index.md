@@ -17,6 +17,7 @@ description: Index of the services, ports and implementation status.
 | [events](./events.md) | Go | 8086 | 9186 | MongoDB | Implemented |
 | [borrowing](./borrowing.md) | Go | 8087 | 9187 | MongoDB + S3 | In progress (not in compose yet) |
 | [projects](./projects.md) | Go | 8088 | 9188 | MongoDB | Implemented |
+| [sales](./sales.md) | Go | 8095 | 9195 | MongoDB | In progress (catalogue) |
 | [finance](./finance.md) | Go | 8091 | 9191 | MongoDB | Implemented (API, no screens yet) |
 | [bank-sync](./bank-sync.md) | Go | 8092 | 9192 | MongoDB | Implemented (API, no screens yet) |
 | [notifications](./notifications.md) | Go | 8089 | 9189 | MongoDB | Implemented |

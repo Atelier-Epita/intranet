@@ -19,6 +19,7 @@ scrape_configs:
           - events:9090
           - borrowing:9090
           - projects:9090
+          - sales:9090
           - finance:9090
           - bank-sync:9090
           - notifications:9189

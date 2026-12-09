@@ -417,6 +417,7 @@ services:
       /v1/notifications: notifications
       /v1/search: search
       /v1/devices: devices
+      /v1/sales: sales
     env:
       WEB_URL: '{{ include "intranet.url.web" . }}'
       WEB_ORIGINS: '{{ include "intranet.url.web" . }}'
@@ -465,6 +466,10 @@ services:
     port: 8088
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey]
     urls: [authz, inventory]
+  sales:
+    port: 8095
+    uses: [mongodb, kafka, principalPublicKey]
+    urls: [authz]
   notifications:
     port: 8089
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey]

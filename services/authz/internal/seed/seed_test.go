@@ -74,3 +74,22 @@ func TestPaymentGrants(t *testing.T) {
 		}
 	}
 }
+
+func TestSalesGrants(t *testing.T) {
+	writers := map[string]bool{"Bureau": true, "Trésorier": true}
+	readers := map[string]bool{"Bureau": true, "Trésorier": true, "Coordinateur": true, "Lab Manager": true}
+	for _, in := range seed.Roles() {
+		got := map[string]bool{}
+		for _, g := range in.Grants {
+			got[g.Permission] = true
+		}
+		for p, want := range map[string]bool{
+			"sales.product.read": readers[in.Name], "sales.asset.read": readers[in.Name],
+			"sales.product.create": writers[in.Name], "sales.product.delete": writers[in.Name], "sales.asset.update": writers[in.Name],
+		} {
+			if got[p] != want {
+				t.Errorf("%s: %s granted=%v", in.Name, p, got[p])
+			}
+		}
+	}
+}

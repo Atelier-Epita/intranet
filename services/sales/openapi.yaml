@@ -1,0 +1,504 @@
+openapi: 3.1.0
+info:
+  title: Sales API
+  version: 1.0.0
+  description: |
+    The sales catalogue: categories with their typed attribute schema, products (variants, bundles, task
+    templates) and the assets (files) attached to them. It is the entry point for selling what the makerspace
+    produces (embroidered clothing, 3D-printed parts, designs, services); orders, quote and invoice generation
+    and production items come in the next delivery steps.
+
+    The catalogue is organisation-wide. ARNs: `atl:sales:*:category/<id>`, `atl:sales:*:product/<id>`,
+    `atl:sales:*:asset/<id>`. Permissions are global and checked on the collection patterns
+    `atl:sales:*:product/*` (categories and products: `sales.product.read|create|update|delete`) and
+    `atl:sales:*:asset/*` (`sales.asset.read|create|update|delete`; asset routes also need
+    `sales.product.read`). Lists of deleted entries and restores need `sales.product.delete`.
+
+    Amounts are integer cents, VAT rates basis points (`2000` = 20 %; accepted: 2000, 1000, 550, 210, 0, the
+    finance rates). SKUs are upper-cased (`[A-Z0-9][A-Z0-9._-]{0,39}`) and unique among live products, variant
+    SKUs included (409 `product_exists`). Category names are unique (case and accent insensitive, 409
+    `category_exists`). Every document carries a `version`; a concurrent write answers 409
+    `concurrent_modification`.
+
+    Attribute values are strings checked against the category schema: `number` uses a dot, `bool` is
+    `true`/`false`, `date` is `YYYY-MM-DD`, `enum` must be one of the options. A product holds default values
+    (incomplete: required attributes are enforced on order lines); its variant axes are schema keys and every
+    variant sets exactly one value per axis. A schema change that would invalidate a live product of the
+    category is refused (409 `schema_breaks_products`).
+
+    Bundles list component products (no nesting, no variants on the bundle); at order creation each component
+    becomes its own order line at its own price. A product contained in a live bundle cannot be deleted (409
+    `product_in_bundle`). Task templates (`per_order` or `per_unit`) generate the production tasks.
+
+    Deletion is soft: SKUs and names are released at once, entries are listed with `deleted=true`, restorable
+    with `POST …/restore` (fails if the SKU or name was reused) and purged after `SALES_PURGE_DELAY`
+    (default 30 days) with their assets.
+
+    Assets reference a file uploaded to the files service with the product ARN as owner (files checks
+    `sales.product.update` to write and `sales.product.read` to read). The asset `scope` is the default scope
+    given when the product is ordered: `order` (shared by every unit), `line` or `unit` (individual).
+
+    Events (CloudEvents, keyed by ID): `sales.category.v1`, `sales.product.v1`, `sales.asset.v1` with types
+    `sales.<type>.created|updated|deleted|restored|purged`; data is the document. Audit actions
+    `sales.<type>.create|update|delete|restore|purge` and `sales.product.export`.
+servers:
+  - url: https://api.atelier-maker.fr
+security:
+  - session: []
+  - apiKey: []
+tags:
+  - name: categories
+  - name: products
+  - name: assets
+paths:
+  /v1/sales/categories:
+    get:
+      tags: [categories]
+      operationId: listCategories
+      summary: Categories (ascending ID cursor)
+      x-permission: sales.product.read (sales.product.delete with deleted=true)
+      parameters:
+        - $ref: '#/components/parameters/deleted'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: Page of categories
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Category'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [categories]
+      operationId: createCategory
+      x-permission: sales.product.create
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CategoryInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Category'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/categories/{id}:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [categories]
+      operationId: getCategory
+      x-permission: sales.product.read
+      responses:
+        '200': {$ref: '#/components/responses/Category'}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [categories]
+      operationId: updateCategory
+      summary: Replace the name, description and attribute schema
+      x-permission: sales.product.update
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CategoryInput'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Category'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [categories]
+      operationId: deleteCategory
+      summary: Soft delete (409 category_in_use while live products use it)
+      x-permission: sales.product.delete
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/categories/{id}/restore:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [categories]
+      operationId: restoreCategory
+      x-permission: sales.product.delete
+      responses:
+        '200': {$ref: '#/components/responses/Category'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/products:
+    get:
+      tags: [products]
+      operationId: listCatalogProducts
+      summary: Products (ascending ID cursor)
+      x-permission: sales.product.read (sales.product.delete with deleted=true)
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 200}, description: Prefix search on name, SKUs and supplier reference words}
+        - {name: category_id, in: query, schema: {type: string}}
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/ProductKind'}}
+        - {name: active, in: query, schema: {type: boolean}}
+        - $ref: '#/components/parameters/deleted'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: Page of products
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Product'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [products]
+      operationId: createCatalogProduct
+      x-permission: sales.product.create
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProductInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Product'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/products/bulk:
+    post:
+      tags: [products]
+      operationId: bulkCatalogProducts
+      summary: Apply one action to up to 200 products (one transaction per product)
+      x-permission: sales.product.update (activate, deactivate, set_category), sales.product.delete (delete, restore)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids, action]
+              properties:
+                ids: {type: array, minItems: 1, maxItems: 200, items: {type: string}}
+                action: {type: string, enum: [activate, deactivate, delete, restore, set_category]}
+                category_id: {type: string, description: 'set_category only; empty removes the category'}
+      responses:
+        '200':
+          description: Outcome per product, in request order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, ok]
+                      properties:
+                        id: {type: string}
+                        ok: {type: boolean}
+                        code: {type: string}
+                        detail: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/products/export.csv:
+    get:
+      tags: [products]
+      operationId: exportCatalogProducts
+      summary: CSV export of the live products (re-importable; audited)
+      x-permission: sales.product.read
+      responses:
+        '200':
+          description: |
+            UTF-8 CSV with BOM. Columns: `id, sku, name, kind, unit, price, vat_rate, cost_price, category, active,
+            description, supplier_id, supplier_ref, inventory_item_id, attributes` (amounts in euros with two
+            decimals, VAT in percent, category by name, attributes as `key=value|key=value`).
+          content:
+            text/csv: {schema: {type: string}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/products/import:
+    post:
+      tags: [products]
+      operationId: importCatalogProducts
+      summary: CSV import, creating or updating products matched by SKU
+      description: |
+        Same columns as the export (`id` is ignored; `sku`, `name`, `price` required; `,` or `;` separators,
+        decimal comma accepted). New products default to an active `good` at 20 % VAT. On update, empty cells keep
+        the current value and variants, components and task templates are kept. Nothing is written when a line
+        is invalid (422 with every error); `dry_run=true` only validates.
+      x-permission: sales.product.create and sales.product.update
+      parameters:
+        - {name: dry_run, in: query, schema: {type: boolean}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary, description: CSV, at most 5 MiB and 5000 rows}
+                dry_run: {type: boolean}
+      responses:
+        '200': {$ref: '#/components/responses/ImportReport'}
+        '422': {$ref: '#/components/responses/ImportReport'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/products/{id}:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [products]
+      operationId: getCatalogProduct
+      x-permission: sales.product.read
+      responses:
+        '200': {$ref: '#/components/responses/Product'}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [products]
+      operationId: updateCatalogProduct
+      summary: Replace the editable fields
+      x-permission: sales.product.update
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProductInput'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Product'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [products]
+      operationId: deleteCatalogProduct
+      summary: Soft delete (409 product_in_bundle while a live bundle contains it)
+      x-permission: sales.product.delete
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/products/{id}/restore:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [products]
+      operationId: restoreCatalogProduct
+      x-permission: sales.product.delete
+      responses:
+        '200': {$ref: '#/components/responses/Product'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/products/{id}/assets:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [assets]
+      operationId: listProductAssets
+      x-permission: sales.asset.read and sales.product.read
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: Page of assets
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Asset'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [assets]
+      operationId: createProductAsset
+      summary: Attach an uploaded file (at most 100 assets per product)
+      x-permission: sales.asset.create and sales.product.read
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AssetInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Asset'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/products/{id}/assets/{asset}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+      - {name: asset, in: path, required: true, schema: {type: string}, description: Asset ULID}
+    patch:
+      tags: [assets]
+      operationId: updateProductAsset
+      summary: Change the name, role, scope and notes (the file cannot change)
+      x-permission: sales.asset.update and sales.product.read
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AssetInput'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Asset'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [assets]
+      operationId: deleteProductAsset
+      summary: Soft delete the link (the file stays in the files service)
+      x-permission: sales.asset.delete and sales.product.read
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+    apiKey: {type: http, scheme: bearer}
+  parameters:
+    id: {name: id, in: path, required: true, schema: {type: string}, description: ULID}
+    limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
+    cursor: {name: cursor, in: query, schema: {type: string}}
+    deleted: {name: deleted, in: query, schema: {type: boolean}, description: List only soft-deleted entries}
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Category:
+      description: The category
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Category'}
+    Product:
+      description: The product
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Product'}
+    Asset:
+      description: The asset
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Asset'}
+    ImportReport:
+      description: Import outcome (lines only when written)
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [dry_run, valid, errors]
+            properties:
+              dry_run: {type: boolean}
+              valid: {type: integer}
+              errors:
+                type: array
+                items:
+                  type: object
+                  required: [line, message]
+                  properties:
+                    line: {type: integer}
+                    column: {type: string}
+                    message: {type: string}
+              lines:
+                type: array
+                items:
+                  type: object
+                  required: [line]
+                  properties:
+                    line: {type: integer}
+                    id: {type: string}
+                    status: {type: string, enum: [created, updated]}
+                    error: {type: string}
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    ProductKind:
+      type: string
+      enum: [good, service, design]
+    Attribute:
+      type: object
+      required: [key, label, type]
+      properties:
+        key: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
+        label: {type: string, maxLength: 100}
+        type: {type: string, enum: [text, number, enum, bool, date]}
+        required: {type: boolean}
+        options: {type: array, maxItems: 100, items: {type: string, maxLength: 100}, description: enum only}
+    CategoryInput:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, maxLength: 200}
+        description: {type: string, maxLength: 5000}
+        attributes: {type: array, maxItems: 30, items: {$ref: '#/components/schemas/Attribute'}}
+    Category:
+      allOf:
+        - $ref: '#/components/schemas/CategoryInput'
+        - type: object
+          required: [id, version, created_by, created_at, updated_at]
+          properties:
+            id: {type: string}
+            version: {type: integer}
+            created_by: {type: string}
+            created_at: {type: string, format: date-time}
+            updated_at: {type: string, format: date-time}
+            deleted_at: {type: string, format: date-time}
+    Values:
+      type: object
+      maxProperties: 30
+      additionalProperties: {type: string, maxLength: 500}
+      description: Attribute values by key
+    Variant:
+      type: object
+      required: [sku, values]
+      properties:
+        sku: {type: string, maxLength: 40}
+        values: {$ref: '#/components/schemas/Values'}
+        price_delta_cents: {type: integer, description: Added to the product price}
+        inventory_item_id: {type: string}
+        active: {type: boolean}
+    Component:
+      type: object
+      required: [product_id, quantity]
+      properties:
+        product_id: {type: string}
+        variant_sku: {type: string}
+        quantity: {type: integer, minimum: 1, maximum: 1000}
+    TaskTemplate:
+      type: object
+      required: [name, mode]
+      properties:
+        name: {type: string, maxLength: 200}
+        mode: {type: string, enum: [per_order, per_unit]}
+        description: {type: string, maxLength: 5000}
+    ProductInput:
+      type: object
+      required: [sku, name, kind, vat_rate_bp]
+      properties:
+        sku: {type: string, maxLength: 40}
+        name: {type: string, maxLength: 200}
+        description: {type: string, maxLength: 5000}
+        kind: {$ref: '#/components/schemas/ProductKind'}
+        unit: {type: string, maxLength: 16}
+        price_cents: {type: integer, minimum: 0, maximum: 10000000000}
+        vat_rate_bp: {type: integer, enum: [2000, 1000, 550, 210, 0]}
+        cost_cents: {type: [integer, 'null'], minimum: 0}
+        active: {type: boolean}
+        category_id: {type: string}
+        supplier_id: {type: string, description: Finance supplier (resold items)}
+        supplier_ref: {type: string, maxLength: 100, description: Supplier catalogue reference (needs supplier_id)}
+        inventory_item_id: {type: string}
+        attributes: {$ref: '#/components/schemas/Values'}
+        variant_axes: {type: array, maxItems: 3, items: {type: string}}
+        variants: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/Variant'}}
+        components: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/Component'}}
+        tasks: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/TaskTemplate'}}
+    Product:
+      allOf:
+        - $ref: '#/components/schemas/ProductInput'
+        - type: object
+          required: [id, version, created_by, created_at, updated_at]
+          properties:
+            id: {type: string}
+            version: {type: integer}
+            created_by: {type: string}
+            created_at: {type: string, format: date-time}
+            updated_at: {type: string, format: date-time}
+            deleted_at: {type: string, format: date-time}
+    AssetInput:
+      type: object
+      required: [name, role]
+      properties:
+        file_id: {type: string, description: Files service ULID (required on creation, ignored on update)}
+        name: {type: string, maxLength: 200}
+        role: {type: string, enum: [design, quote_text, reference, other]}
+        scope: {type: string, enum: [order, line, unit], default: order}
+        notes: {type: string, maxLength: 2000}
+    Asset:
+      allOf:
+        - $ref: '#/components/schemas/AssetInput'
+        - type: object
+          required: [id, version, owner_type, owner_id, file_id, scope, created_by, created_at, updated_at]
+          properties:
+            id: {type: string}
+            version: {type: integer}
+            owner_type: {type: string, enum: [product]}
+            owner_id: {type: string}
+            created_by: {type: string}
+            created_at: {type: string, format: date-time}
+            updated_at: {type: string, format: date-time}
+            deleted_at: {type: string, format: date-time}
