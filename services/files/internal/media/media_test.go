@@ -2,6 +2,7 @@ package media
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"image"
 	"io"
@@ -50,6 +51,16 @@ func TestDetect(t *testing.T) {
 		{"a.exp", []byte{0x80, 0x01, 0x00, 0x00, 0x02}, EXP, nil},
 		{"a.exp", []byte("<html>"), Format{}, ErrUnsupported},
 		{"a.exe", []byte("MZ\x90\x00"), Format{}, ErrUnsupported},
+		{"a.stl", binarySTL(2), STL, nil},
+		{"a.stl", binarySTL(2)[:120], Format{}, ErrUnsupported},
+		{"a.STL", []byte("solid cube\nfacet normal 0 0 1\nendsolid cube\n"), STL, nil},
+		{"a.stl", []byte("hello"), Format{}, ErrUnsupported},
+		{"a.obj", []byte("v 0 0 0\nv 1 0 0\nf 1 2 3\n"), OBJ, nil},
+		{"a.obj", []byte{0, 1, 2}, Format{}, ErrUnsupported},
+		{"a.3mf", []byte("PK\x03\x04\x14\x00"), ThreeMF, nil},
+		{"a.3mf", []byte("nope"), Format{}, ErrUnsupported},
+		{"a.stp", []byte("ISO-10303-21;\nHEADER;\n"), STEP, nil},
+		{"a.step", []byte("solid"), Format{}, ErrUnsupported},
 		{"a.svg", []byte(""), Format{}, ErrUnsupported},
 	}
 	for _, c := range cases {
@@ -232,4 +243,11 @@ func TestProcessHEIC(t *testing.T) {
 	if err != nil || len(vs) != 2 || vs[0].Width != 64 || vs[0].Height != 32 {
 		t.Fatalf("process: %v %+v", err, vs)
 	}
+}
+
+// binarySTL returns a binary STL with n zeroed triangles.
+func binarySTL(n int) []byte {
+	data := make([]byte, 84+50*n)
+	binary.LittleEndian.PutUint32(data[80:84], uint32(n))
+	return data
 }

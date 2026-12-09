@@ -6,6 +6,7 @@ package media
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"net/http"
 	"path"
@@ -37,19 +38,23 @@ type Format struct {
 
 // Known formats.
 var (
-	JPEG = Format{Name: "jpeg", ContentType: "image/jpeg", Ext: ".jpg", Raster: true}
-	PNG  = Format{Name: "png", ContentType: "image/png", Ext: ".png", Raster: true}
-	GIF  = Format{Name: "gif", ContentType: "image/gif", Ext: ".gif", Raster: true}
-	WebP = Format{Name: "webp", ContentType: "image/webp", Ext: ".webp", Raster: true}
-	HEIC = Format{Name: "heic", ContentType: "image/heic", Ext: ".heic", Raster: true}
-	SVG  = Format{Name: "svg", ContentType: "image/svg+xml", Ext: ".svg"}
-	PDF  = Format{Name: "pdf", ContentType: "application/pdf", Ext: ".pdf"}
-	CSV  = Format{Name: "csv", ContentType: "text/csv; charset=utf-8", Ext: ".csv"}
-	Text = Format{Name: "txt", ContentType: "text/plain; charset=utf-8", Ext: ".txt"}
-	DST  = Format{Name: "dst", ContentType: "application/octet-stream", Ext: ".dst"}
-	EXP  = Format{Name: "exp", ContentType: "application/octet-stream", Ext: ".exp"}
-	PES  = Format{Name: "pes", ContentType: "application/octet-stream", Ext: ".pes"}
-	JEF  = Format{Name: "jef", ContentType: "application/octet-stream", Ext: ".jef"}
+	JPEG    = Format{Name: "jpeg", ContentType: "image/jpeg", Ext: ".jpg", Raster: true}
+	PNG     = Format{Name: "png", ContentType: "image/png", Ext: ".png", Raster: true}
+	GIF     = Format{Name: "gif", ContentType: "image/gif", Ext: ".gif", Raster: true}
+	WebP    = Format{Name: "webp", ContentType: "image/webp", Ext: ".webp", Raster: true}
+	HEIC    = Format{Name: "heic", ContentType: "image/heic", Ext: ".heic", Raster: true}
+	SVG     = Format{Name: "svg", ContentType: "image/svg+xml", Ext: ".svg"}
+	PDF     = Format{Name: "pdf", ContentType: "application/pdf", Ext: ".pdf"}
+	CSV     = Format{Name: "csv", ContentType: "text/csv; charset=utf-8", Ext: ".csv"}
+	Text    = Format{Name: "txt", ContentType: "text/plain; charset=utf-8", Ext: ".txt"}
+	DST     = Format{Name: "dst", ContentType: "application/octet-stream", Ext: ".dst"}
+	EXP     = Format{Name: "exp", ContentType: "application/octet-stream", Ext: ".exp"}
+	PES     = Format{Name: "pes", ContentType: "application/octet-stream", Ext: ".pes"}
+	JEF     = Format{Name: "jef", ContentType: "application/octet-stream", Ext: ".jef"}
+	STL     = Format{Name: "stl", ContentType: "model/stl", Ext: ".stl"}
+	OBJ     = Format{Name: "obj", ContentType: "model/obj", Ext: ".obj"}
+	ThreeMF = Format{Name: "3mf", ContentType: "model/3mf", Ext: ".3mf"}
+	STEP    = Format{Name: "step", ContentType: "model/step", Ext: ".step"}
 )
 
 // heifBrands are the ftyp brands of HEIC/HEIF images.
@@ -89,7 +94,8 @@ func isHEIF(data []byte) bool {
 	return false
 }
 
-// detectByExtension handles text and embroidery formats, which have weak or no magic numbers.
+// detectByExtension handles text, embroidery and 3D model formats, which have weak or no magic
+// numbers.
 func detectByExtension(data []byte, ext string) (Format, error) {
 	sniffed := http.DetectContentType(data)
 	switch ext {
@@ -109,6 +115,22 @@ func detectByExtension(data []byte, ext string) (Format, error) {
 		if bytes.HasPrefix(data, []byte("LA:")) {
 			return DST, nil
 		}
+	case ".stl":
+		if isBinarySTL(data) || isPlainText(data, sniffed) && bytes.HasPrefix(bytes.TrimSpace(data), []byte("solid")) {
+			return STL, nil
+		}
+	case ".obj":
+		if isPlainText(data, sniffed) {
+			return OBJ, nil
+		}
+	case ".3mf":
+		if bytes.HasPrefix(data, []byte("PK\x03\x04")) {
+			return ThreeMF, nil
+		}
+	case ".step", ".stp":
+		if isPlainText(data, sniffed) && bytes.HasPrefix(bytes.TrimSpace(data), []byte("ISO-10303-21")) {
+			return STEP, nil
+		}
 	case ".jef", ".exp":
 		// No magic number: accept opaque binary content only.
 		if sniffed == "application/octet-stream" && len(data) > 0 {
@@ -119,6 +141,16 @@ func detectByExtension(data []byte, ext string) (Format, error) {
 		}
 	}
 	return Format{}, ErrUnsupported
+}
+
+// isBinarySTL checks the binary STL layout: an 80-byte header, a triangle count, 50 bytes per
+// triangle.
+func isBinarySTL(data []byte) bool {
+	if len(data) < 84 {
+		return false
+	}
+	n := uint64(binary.LittleEndian.Uint32(data[80:84]))
+	return n > 0 && uint64(len(data)) == 84+50*n
 }
 
 // isPlainText accepts UTF-8 text that browsers would not sniff as markup.
