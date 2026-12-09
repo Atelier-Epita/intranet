@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as PublicRouteImport } from './routes/_public'
 import { Route as AppRouteImport } from './routes/app'
+import { Route as KitRouteImport } from './routes/kit'
 import { Route as PublicIndexRouteImport } from './routes/_public/index'
 import { Route as PublicCommandeRouteImport } from './routes/_public/commande'
 import { Route as PublicEventsRouteImport } from './routes/_public/events'
@@ -97,6 +98,11 @@ const PublicRoute = PublicRouteImport.update({
 const AppRoute = AppRouteImport.update({
   id: '/app',
   path: '/app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KitRoute = KitRouteImport.update({
+  id: '/kit',
+  path: '/kit',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PublicIndexRoute = PublicIndexRouteImport.update({
@@ -503,6 +509,7 @@ const AppProjectsProjectIdEditRoute =
 export interface FileRoutesByFullPath {
   '/': typeof PublicIndexRoute
   '/app': typeof AppRouteWithChildren
+  '/kit': typeof KitRoute
   '/commande': typeof PublicCommandeRoute
   '/events': typeof PublicEventsRoute
   '/legal-notice': typeof PublicLegalNoticeRoute
@@ -582,6 +589,7 @@ export interface FileRoutesByFullPath {
   '/app/finance/suppliers/': typeof AppFinanceSuppliersIndexRoute
 }
 export interface FileRoutesByTo {
+  '/kit': typeof KitRoute
   '/commande': typeof PublicCommandeRoute
   '/events': typeof PublicEventsRoute
   '/legal-notice': typeof PublicLegalNoticeRoute
@@ -662,6 +670,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_public': typeof PublicRouteWithChildren
   '/app': typeof AppRouteWithChildren
+  '/kit': typeof KitRoute
   '/_public/commande': typeof PublicCommandeRoute
   '/_public/events': typeof PublicEventsRoute
   '/_public/legal-notice': typeof PublicLegalNoticeRoute
@@ -746,6 +755,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/app'
+    | '/kit'
     | '/commande'
     | '/events'
     | '/legal-notice'
@@ -825,6 +835,7 @@ export interface FileRouteTypes {
     | '/app/finance/suppliers/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/kit'
     | '/commande'
     | '/events'
     | '/legal-notice'
@@ -904,6 +915,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_public'
     | '/app'
+    | '/kit'
     | '/_public/commande'
     | '/_public/events'
     | '/_public/legal-notice'
@@ -987,6 +999,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   PublicRoute: typeof PublicRouteWithChildren
   AppRoute: typeof AppRouteWithChildren
+  KitRoute: typeof KitRoute
   QCodeRoute: typeof QCodeRoute
   FinanceBankCallbackRoute: typeof FinanceBankCallbackRoute
 }
@@ -1005,6 +1018,13 @@ declare module '@tanstack/react-router' {
       path: '/app'
       fullPath: '/app'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kit': {
+      id: '/kit'
+      path: '/kit'
+      fullPath: '/kit'
+      preLoaderRoute: typeof KitRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_public/': {
@@ -1758,6 +1778,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   PublicRoute: PublicRouteWithChildren,
   AppRoute: AppRouteWithChildren,
+  KitRoute: KitRoute,
   QCodeRoute: QCodeRoute,
   FinanceBankCallbackRoute: FinanceBankCallbackRoute,
 }
