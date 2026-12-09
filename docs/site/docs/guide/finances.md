@@ -62,6 +62,10 @@ toujours calculés par l'intranet : le montant HT de chaque ligne est arrondi au
 **une fois par taux** sur la somme des lignes de ce taux. La TVA affichée sur chaque ligne est indicative et peut
 différer d'un centime du récapitulatif. Une ligne à 0 % demande un **motif d'exonération** sur la facture.
 
+Les devis et factures créés depuis une commande de la section **Ventes** peuvent contenir des lignes de
+**déduction** (remise commerciale, acompte déjà facturé), signalées par un badge : leur montant est retiré du total,
+sans jamais rendre négatif le total d'un taux de TVA. Ces documents rappellent la commande dont ils proviennent.
+
 ## Factures et avoirs
 
 | Statut | Signification |

@@ -23,6 +23,7 @@ reconciled from it.
 | `files`         | Go     | Presigned URLs, upload pipeline (webp conversion, EXIF strip, SVG sanitising)                    |
 | `search`        | Go     | OpenSearch indexing from Kafka, permission-filtered fuzzy search                                 |
 | `devices`       | Go     | Device registry, label printing (mock), Moonraker sync, Cricut / embroidery libraries            |
+| `sales`         | Go     | Product catalogue, categories with attribute schemas, variants, bundles, assets; orders next     |
 | `web`           | TS     | TanStack Start frontend (SSR public pages)                                                       |
 | `docs`          | —      | Docusaurus (user + developer documentation)                                                      |
 

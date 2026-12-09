@@ -29,6 +29,12 @@ and the PDF is untagged (PDF/A-3B, not 3A/3U).
   (`totals.breakdown`); the document VAT is the sum of the per-rate VAT, the TTC total = HT + VAT. `vat_cents` on a
   line is informative and may differ from the breakdown by a cent (three lines of 0.33 € at 20 %: 0.07 × 3 per
   line, 0.20 in the breakdown). Totals are always computed by the server (`internal/money`, table-driven tests).
+- Adjustment lines (`kind: "adjustment"`) deduct an amount — a sales discount or a deposit already invoiced:
+  their quantity is negative, their unit price positive (Factur-X BR-27 forbids negative prices) and they carry no
+  discount. The net base of each VAT rate must stay ≥ 0 (`lines: negative_total`). Purchases refuse them.
+- Quotes and invoices may carry `order_id`, the sales order they were generated from (`services/sales`). It is set
+  at creation only, copied by quote conversion and credit notes, filterable with `?order=` and sent in the
+  `finance.quote.*` / `finance.invoice.*` event data (with `quote_id` on invoices).
 
 ## Documents
 

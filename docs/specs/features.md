@@ -150,6 +150,18 @@ Replaces the "Abby" app. Every listed feature is a minimum.
 - Which accounts a user sees and manages is determined by permissions.
 - No HR features, no dues, no reporting module.
 
+## Sales
+
+Entry point for selling what the makerspace produces (details in [sales](./sales.md)).
+
+- Catalogue of goods, services and designs with sale price, VAT rate, optional cost, unit and SKU.
+- Categories define typed attribute schemas (text, number, choice list, yes/no, date); products set default
+  values and pick up to three variant axes; variants have their own SKU, price delta and stock item.
+- Bundles group other products with quantities; production task templates (per order or per unit).
+- Files attached to products (embroidery designs, 3D models, quote texts, references) through `files`.
+- Soft delete with a 30-day trash, bulk actions, CSV import / export.
+- Next: orders, quote and invoice generation, project creation and production tracking.
+
 ## Notifications
 
 - Channels: in-app notification center, e-mail, Discord webhooks, generic webhooks (signed).

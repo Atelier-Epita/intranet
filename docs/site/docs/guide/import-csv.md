@@ -55,6 +55,37 @@ L'export CSV des membres (bouton **Exporter (CSV)**, fichier `members.csv`) cont
 `workspace_email`, `personal_email`, `phone`, `poles`, `site`, `status`, séparées par des virgules.
 :::
 
+## Produits (ventes)
+
+Menu **Ventes** → **Produits** → **Importer** (permissions `sales.product.create` et `sales.product.update`).
+Chaque ligne **crée** un produit, ou **met à jour** le produit dont la référence (`sku`) existe déjà ; une cellule
+vide garde alors la valeur actuelle, et les variantes, lots et tâches ne sont pas modifiés (ils se gèrent dans
+l'intranet). Une référence de variante est refusée. Rien n'est importé tant qu'une ligne est en erreur.
+
+| Colonne | Obligatoire | Format |
+|---|---|---|
+| `sku` | oui | lettres, chiffres, `.`, `_`, `-` (40 caractères au plus), passée en majuscules ; une seule fois par fichier |
+| `name` | oui | 200 caractères au plus |
+| `price` | oui | prix de vente HT en euros, deux décimales au plus (`15,50`, `12.05 €`) |
+| `kind` | non | `good` (article, par défaut), `service` (prestation), `design` (création) |
+| `unit` | non | 16 caractères au plus (`pièce`, `heure`…) |
+| `vat_rate` | non | taux en pourcentage : `20` (par défaut), `10`, `5.5`, `2.1`, `0` |
+| `cost_price` | non | coût de revient HT en euros |
+| `category` | non | nom d'une catégorie existante (majuscules et accents ignorés) |
+| `active` | non | `oui` / `non` (ou `true` / `false`, `1` / `0`) ; `oui` par défaut |
+| `description` | non | 5000 caractères au plus |
+| `supplier_id`, `supplier_ref` | non | identifiant du fournisseur (finances) et sa référence |
+| `inventory_item_id` | non | identifiant de l'article de stock |
+| `attributes` | non | valeurs par défaut `clé=valeur\|clé=valeur`, contrôlées par la catégorie |
+
+```csv
+sku;name;price;vat_rate;category;attributes;kind
+POLO-NAVY;Polo marine;15,50;20;Vêtements;couleur=marine;
+DIGIT;Digitalisation d'un motif;30;20;;;service
+```
+
+**Exporter (CSV)** produit `produits.csv` avec les mêmes colonnes plus `id` ; ce fichier peut être réimporté tel quel.
+
 ## Autres modules
 
 Le module inventaire (objets, consommables, emplacements) aura lui aussi un import et un export CSV. Il est
