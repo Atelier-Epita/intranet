@@ -17,6 +17,7 @@ type Filter struct {
 	Site     string
 	Project  string
 	Customer string
+	Order    string
 	Statuses []string
 	Query    string
 }
@@ -24,7 +25,7 @@ type Filter struct {
 // List returns a page of live quotes within the scope.
 func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]Quote, error) {
 	d := mongox.NotDeleted(bson.D{})
-	for _, kv := range [][2]string{{"site_id", f.Site}, {"project_id", f.Project}, {"customer_id", f.Customer}} {
+	for _, kv := range [][2]string{{"site_id", f.Site}, {"project_id", f.Project}, {"customer_id", f.Customer}, {"order_id", f.Order}} {
 		if kv[1] != "" {
 			d = append(d, bson.E{Key: kv[0], Value: kv[1]})
 		}

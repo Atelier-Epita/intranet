@@ -128,7 +128,7 @@ func (h *Handler) listInvoices(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	f := invoice.Filter{Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Statuses: statuses(q.Status), Kind: q.Kind,
+	f := invoice.Filter{Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Order: q.Order, Statuses: statuses(q.Status), Kind: q.Kind,
 		Overdue: q.Overdue, DueBefore: q.DueBefore, DueAfter: q.DueAfter, Query: q.Q}
 	items, err := h.Invoices.List(ctx, f, after, p.Limit+1)
 	if err != nil {

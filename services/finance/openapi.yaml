@@ -191,7 +191,7 @@ paths:
       operationId: listQuotes
       summary: Quotes visible to the caller
       x-permission: finance.quote.read (scope)
-      parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/customer'},
+      parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/customer'}, {$ref: '#/components/parameters/order'},
         {name: status, in: query, description: 'One or several statuses, comma separated (OR)', schema: {type: string, maxLength: 200}},
         {$ref: '#/components/parameters/q'}, {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
       responses:
@@ -270,7 +270,7 @@ paths:
       operationId: listInvoices
       summary: Invoices and credit notes visible to the caller
       x-permission: finance.invoice.read (scope)
-      parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/customer'},
+      parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/customer'}, {$ref: '#/components/parameters/order'},
         {name: status, in: query, description: 'One or several statuses, comma separated (OR), e.g. `issued,partially_paid`', schema: {type: string, maxLength: 200}},
         {name: kind, in: query, schema: {type: string, enum: [invoice, credit_note]}},
         {name: overdue, in: query, description: 'Only unpaid invoices (issued, partially_paid) whose due date is before today (Europe/Paris)', schema: {type: boolean}},
@@ -795,6 +795,7 @@ components:
     siteRequired: {name: site, in: query, required: true, schema: {type: string}, description: Site slug}
     project: {name: project, in: query, schema: {type: string}, description: Project ID}
     customer: {name: customer, in: query, schema: {type: string}, description: Customer ID}
+    order: {name: order, in: query, schema: {type: string}, description: Sales order ID}
     q:
       name: q
       in: query
@@ -900,8 +901,9 @@ components:
       type: object
       required: [description, quantity, unit_price_cents, vat_rate_bp]
       properties:
+        kind: {type: string, enum: [adjustment], description: "Adjustment line (discount, deposit already invoiced): negative quantity, positive unit price, no discount. The net base of each VAT rate must stay positive or zero"}
         description: {type: string, maxLength: 1000}
-        quantity: {type: integer, minimum: 1, description: Milli-units}
+        quantity: {type: integer, minimum: -1000000000, description: "Milli-units; at least 1 except on adjustment lines, where it is negative"}
         unit: {type: string, maxLength: 16}
         unit_price_cents: {type: integer, minimum: 0, description: Unit price excluding VAT}
         vat_rate_bp: {type: integer, enum: [2000, 1000, 550, 210, 0]}
@@ -923,6 +925,7 @@ components:
         site_id: {type: string}
         project_id: {type: string}
         customer_id: {type: string}
+        order_id: {type: string, description: Sales order the document belongs to; set at creation only}
         subject: {type: string, maxLength: 300}
         lines: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/Line'}}
         notes: {type: string}
@@ -951,6 +954,7 @@ components:
         site_id: {type: string}
         project_id: {type: string}
         customer_id: {type: string}
+        order_id: {type: string, description: Sales order the document belongs to; set at creation only}
         subject: {type: string, maxLength: 300}
         lines: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/Line'}}
         notes: {type: string}

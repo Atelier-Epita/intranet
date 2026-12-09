@@ -60,6 +60,7 @@ type Quote struct {
 	SiteID       string              `bson:"site_id" json:"site_id"`
 	ProjectID    string              `bson:"project_id,omitempty" json:"project_id,omitempty"`
 	CustomerID   string              `bson:"customer_id,omitempty" json:"customer_id,omitempty"`
+	OrderID      string              `bson:"order_id,omitempty" json:"order_id,omitempty"`
 	Number       string              `bson:"number" json:"number"`
 	Status       string              `bson:"status" json:"status"`
 	Subject      string              `bson:"subject" json:"subject"`
@@ -91,6 +92,8 @@ type Input struct {
 	Lines      []money.Line `json:"lines"`
 	Notes      string       `json:"notes"`
 	ValidUntil string       `json:"valid_until"`
+	// OrderID links a new quote to its sales order (set at creation only).
+	OrderID string `json:"order_id"`
 }
 
 func (q *Quote) apply(in Input, today string) error {
@@ -104,6 +107,7 @@ func (q *Quote) apply(in Input, today string) error {
 	check(access.ValidSite(in.SiteID), "site_id", "invalid")
 	check(in.ProjectID == "" || ids.Valid(in.ProjectID), "project_id", "invalid")
 	check(in.CustomerID == "" || ids.Valid(in.CustomerID), "customer_id", "invalid")
+	check(in.OrderID == "" || ids.Valid(in.OrderID), "order_id", "invalid")
 	check(len([]rune(in.Subject)) <= 300, "subject", "max")
 	check(len([]rune(in.Notes)) <= 2000, "notes", "max")
 	check(invoice.ValidDate(in.ValidUntil) && in.ValidUntil >= today, "valid_until", "date")
@@ -175,7 +179,8 @@ func (s *Service) Load(ctx context.Context, id string) (Quote, error) {
 
 // Prepare validates in and returns a new, unsaved draft quote.
 func (s *Service) Prepare(ctx context.Context, in Input) (Quote, error) {
-	q := Quote{ID: ids.New(), Version: 1, Status: StatusDraft, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.now()}
+	q := Quote{ID: ids.New(), Version: 1, Status: StatusDraft, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.now(),
+		OrderID: in.OrderID}
 	return q, q.apply(in, s.today())
 }
 
@@ -257,6 +262,7 @@ type Data struct {
 	SiteID     string `json:"site_id"`
 	ProjectID  string `json:"project_id,omitempty"`
 	CustomerID string `json:"customer_id,omitempty"`
+	OrderID    string `json:"order_id,omitempty"`
 	Number     string `json:"number"`
 	Status     string `json:"status"`
 	GrossCents int64  `json:"gross_cents"`
@@ -266,7 +272,7 @@ type Data struct {
 func effects(ctx context.Context, q Quote, typ, action string) store.Effects {
 	return store.Effects{
 		Events: []store.Event{{Type: typ, Subject: q.ID, Site: q.SiteID, Data: Data{QuoteID: q.ID, SiteID: q.SiteID,
-			ProjectID: q.ProjectID, CustomerID: q.CustomerID, Number: q.Number, Status: q.Status,
+			ProjectID: q.ProjectID, CustomerID: q.CustomerID, OrderID: q.OrderID, Number: q.Number, Status: q.Status,
 			GrossCents: q.Totals.GrossCents, InvoiceID: q.InvoiceID}}},
 		Audit: []audit.Record{store.Record(ctx, "finance.quote."+action, q.ARN().String())},
 	}

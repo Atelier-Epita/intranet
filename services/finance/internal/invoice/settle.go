@@ -32,7 +32,7 @@ func (s *Service) CreditNote(ctx context.Context, orig Invoice, in CreditInput) 
 	}
 	now := s.now()
 	cn := Invoice{ID: ids.New(), Version: 1, Kind: KindCreditNote, Status: StatusDraft, CreditedInvoiceID: orig.ID,
-		CreditedNumber: orig.Number, CreditedIssueDate: orig.IssueDate, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: now}
+		OrderID: orig.OrderID, CreditedNumber: orig.Number, CreditedIssueDate: orig.IssueDate, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: now}
 	err := cn.apply(Input{SiteID: orig.SiteID, ProjectID: orig.ProjectID, CustomerID: orig.CustomerID,
 		Subject: "Avoir sur la facture " + orig.Number, Lines: lines, Notes: reason, OperationCategory: orig.OperationCategory,
 		VATExemptionReason: orig.VATExemptionReason})

@@ -15,6 +15,7 @@ type docQuery struct {
 	Site      string `form:"site" binding:"max=64"`
 	Project   string `form:"project" binding:"max=32"`
 	Customer  string `form:"customer" binding:"max=32"`
+	Order     string `form:"order" binding:"max=32"`
 	Status    string `form:"status" binding:"max=200"`
 	Kind      string `form:"kind" binding:"omitempty,oneof=invoice credit_note"`
 	Q         string `form:"q" binding:"max=100"`
@@ -106,7 +107,7 @@ func (h *Handler) listQuotes(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	f := quote.Filter{Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Statuses: statuses(q.Status), Query: q.Q}
+	f := quote.Filter{Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Order: q.Order, Statuses: statuses(q.Status), Query: q.Q}
 	items, err := h.Quotes.List(ctx, f, after, p.Limit+1)
 	if err != nil {
 		httpx.Fail(c, err)

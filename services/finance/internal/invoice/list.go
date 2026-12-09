@@ -23,6 +23,7 @@ type Filter struct {
 	Site      string
 	Project   string
 	Customer  string
+	Order     string
 	Statuses  []string
 	Kind      string
 	Overdue   bool
@@ -43,7 +44,7 @@ func OverdueFilter(today string) bson.D {
 // List returns a page of live invoices within the scope.
 func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]Invoice, error) {
 	d := mongox.NotDeleted(bson.D{})
-	for _, kv := range [][2]string{{"site_id", f.Site}, {"project_id", f.Project}, {"customer_id", f.Customer}, {"kind", f.Kind}} {
+	for _, kv := range [][2]string{{"site_id", f.Site}, {"project_id", f.Project}, {"customer_id", f.Customer}, {"order_id", f.Order}, {"kind", f.Kind}} {
 		if kv[1] != "" {
 			d = append(d, bson.E{Key: kv[0], Value: kv[1]})
 		}

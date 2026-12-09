@@ -92,6 +92,7 @@ type Invoice struct {
 	SiteID             string       `bson:"site_id" json:"site_id"`
 	ProjectID          string       `bson:"project_id,omitempty" json:"project_id,omitempty"`
 	QuoteID            string       `bson:"quote_id,omitempty" json:"quote_id,omitempty"`
+	OrderID            string       `bson:"order_id,omitempty" json:"order_id,omitempty"`
 	CustomerID         string       `bson:"customer_id" json:"customer_id"`
 	Kind               string       `bson:"kind" json:"kind"`
 	Status             string       `bson:"status" json:"status"`
@@ -167,6 +168,8 @@ type Input struct {
 	OperationCategory  string       `json:"operation_category"`
 	VATExemptionReason string       `json:"vat_exemption_reason"`
 	PaymentTermsDays   *int         `json:"payment_terms_days"`
+	// OrderID links a new invoice to its sales order (set at creation only).
+	OrderID string `json:"order_id"`
 }
 
 var dateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
@@ -196,6 +199,7 @@ func (inv *Invoice) apply(in Input) error {
 	check(access.ValidSite(in.SiteID), "site_id", "invalid")
 	check(in.ProjectID == "" || ids.Valid(in.ProjectID), "project_id", "invalid")
 	check(in.CustomerID == "" || ids.Valid(in.CustomerID), "customer_id", "invalid")
+	check(in.OrderID == "" || ids.Valid(in.OrderID), "order_id", "invalid")
 	check(len([]rune(in.Subject)) <= 300, "subject", "max")
 	check(len([]rune(in.Notes)) <= 2000, "notes", "max")
 	check(in.ServiceDate == "" || ValidDate(in.ServiceDate), "service_date", "date")

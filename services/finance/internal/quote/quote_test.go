@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
@@ -123,5 +124,45 @@ func TestQuoteValidationAndExpiry(t *testing.T) {
 	}
 	if _, err := e.Quotes.Load(ctx, "nope"); code(err) != "quote_not_found" {
 		t.Fatal("bad id")
+	}
+}
+
+func TestOrderLink(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testenv.As(testenv.Treasurer)
+	order := ids.New()
+	in := quote.Input{SiteID: "paris", Subject: "Commande", ValidUntil: "2026-11-07", OrderID: "bad",
+		Lines: []money.Line{testenv.Line("Polo", 2, 1500, 2000),
+			{Kind: money.KindAdjustment, Description: "Remise", Quantity: -1000, UnitPriceCents: 300, VATRateBP: 2000}}}
+	if _, err := e.Quotes.Prepare(ctx, in); code(err) != "validation_failed" {
+		t.Fatalf("bad order id: %v", err)
+	}
+	in.OrderID = order
+	q, err := e.Quotes.Prepare(ctx, in)
+	if err == nil {
+		q, err = e.Quotes.Create(ctx, q)
+	}
+	if err != nil || q.OrderID != order || q.Totals.NetCents != 2700 {
+		t.Fatalf("create %v %+v", err, q)
+	}
+	in.OrderID = ""
+	if q, err = e.Quotes.Update(ctx, q, in); err != nil || q.OrderID != order {
+		t.Fatalf("update keeps the order: %v %+v", err, q)
+	}
+	list, err := e.Quotes.List(ctx, quote.Filter{Scope: authzclient.Scope{All: true}, Order: order}, "", 5)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("filter by order %v %d", err, len(list))
+	}
+	inv, err := e.Invoices.Prepare(ctx, invoice.Input{SiteID: "paris", Subject: "Acompte", OrderID: order,
+		Lines: []money.Line{testenv.Line("Acompte", 1, 1000, 2000)}})
+	if err == nil {
+		inv, err = e.Invoices.Create(ctx, inv)
+	}
+	if err != nil || inv.OrderID != order {
+		t.Fatalf("invoice %v %+v", err, inv)
+	}
+	invs, err := e.Invoices.List(ctx, invoice.Filter{Scope: authzclient.Scope{All: true}, Order: order}, "", 5)
+	if err != nil || len(invs) != 1 {
+		t.Fatalf("invoices by order %v %d", err, len(invs))
 	}
 }

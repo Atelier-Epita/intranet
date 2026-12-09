@@ -133,6 +133,7 @@ func (p *Purchase) apply(in Input) error {
 	check(in.Account == "" || (len(in.Account) >= 3 && len(in.Account) <= 20 && in.Account[0] == '6'), "account", "invalid")
 	for i, l := range in.Lines {
 		check(l.ItemID == "" || ids.Valid(l.ItemID), "lines["+strconv.Itoa(i)+"].item_id", "invalid")
+		check(l.Kind == "", "lines["+strconv.Itoa(i)+"].kind", "oneof")
 	}
 	if len(f) > 0 {
 		return problem.Validation(f)

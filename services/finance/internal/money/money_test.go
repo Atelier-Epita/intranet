@@ -161,3 +161,34 @@ func TestFormat(t *testing.T) {
 		}
 	}
 }
+
+func TestAdjustmentLines(t *testing.T) {
+	item := Line{Description: "Polo", Quantity: 2000, UnitPriceCents: 1500, VATRateBP: 2000}
+	adj := Line{Kind: KindAdjustment, Description: "Remise", Quantity: -1000, UnitPriceCents: 500, VATRateBP: 2000}
+	lines := []Line{item, adj}
+	if f := Validate(lines, true); len(f) != 0 {
+		t.Fatalf("valid adjustment: %v", f)
+	}
+	if tot := Compute(lines); tot.NetCents != 2500 || tot.VATCents != 500 || lines[1].NetCents != -500 {
+		t.Fatalf("totals %+v %+v", tot, lines[1])
+	}
+	for _, bad := range []Line{
+		{Kind: KindAdjustment, Description: "x", Quantity: 1000, UnitPriceCents: 1, VATRateBP: 2000},
+		{Kind: KindAdjustment, Description: "x", Quantity: -1000, UnitPriceCents: 1, VATRateBP: 2000, DiscountBP: 10},
+		{Kind: KindAdjustment, Description: "x", Quantity: -MaxQuantity - 1, UnitPriceCents: 1, VATRateBP: 2000},
+	} {
+		if Validate([]Line{item, bad}, true)["lines[1].quantity"] != "range" {
+			t.Errorf("accepted %+v", bad)
+		}
+	}
+	if Validate([]Line{{Kind: "gift", Description: "x", Quantity: 1000, VATRateBP: 2000}}, true)["lines[0].kind"] != "oneof" {
+		t.Error("unknown kind")
+	}
+	big := Line{Kind: KindAdjustment, Description: "Remise", Quantity: -1000, UnitPriceCents: 4000, VATRateBP: 2000}
+	if Validate([]Line{item, big}, true)["lines"] != "negative_total" {
+		t.Error("negative base accepted")
+	}
+	if got := NegativeRates([]Line{item, big, {Quantity: 1000, UnitPriceCents: 10, VATRateBP: 550}}); len(got) != 1 || got[0] != 2000 {
+		t.Errorf("NegativeRates %v", got)
+	}
+}
