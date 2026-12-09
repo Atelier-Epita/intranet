@@ -14,7 +14,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/devices/internal/store"
 )
 
-// LabelRequest is the payload of inventory.label.print_requested.
+// LabelRequest is the payload of inventory.label.print_requested and sales.label.print_requested.
 type LabelRequest struct {
 	Template  string `json:"template"`
 	ItemID    string `json:"item_id"`
@@ -23,6 +23,8 @@ type LabelRequest struct {
 	QRURL     string `json:"qr_url"`
 	Copies    int    `json:"copies"`
 	PrinterID string `json:"printer_id"`
+	// Source is "sales" for production labels; empty for inventory items.
+	Source string `json:"source"`
 }
 
 // LabelURL is the agent endpoint serving the SVG of a label job.
@@ -45,6 +47,9 @@ func (s *Service) LabelRequested(ctx context.Context, eventID string, r LabelReq
 		SourceID: eventID, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: now, UpdatedAt: now}
 	j.Payload = bson.M{"item_id": r.ItemID, "short_code": r.ShortCode, "qr_url": r.QRURL, "copies": r.Copies,
 		"label_url": LabelURL(j.ID), "template": r.Template}
+	if r.Source != "" {
+		j.Payload["source"] = r.Source
+	}
 	err = s.insert(ctx, j, model.EventJobQueued)
 	if err != nil && mongox.IsDuplicate(err) {
 		return j, nil

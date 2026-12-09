@@ -21,12 +21,14 @@ import (
 const Group = "devices"
 
 // Topics consumed by devices.
-var Topics = []string{"inventory.label.v1", "members.member.v1"}
+var Topics = []string{"inventory.label.v1", "sales.label.v1", "members.member.v1"}
 
 // Event types handled.
 const (
 	LabelRequested = "inventory.label.print_requested"
-	MemberErased   = "members.member.erased"
+	// SalesLabelRequested asks for the label of a production item.
+	SalesLabelRequested = "sales.label.print_requested"
+	MemberErased        = "members.member.erased"
 )
 
 // Labels creates label print jobs.
@@ -55,11 +57,14 @@ func Handler(labels Labels, eraser Eraser, log *slog.Logger) func(context.Contex
 		}
 		ctx = principal.WithContext(ev.Context(ctx), principal.Principal{ID: store.Service, Kind: principal.KindService, RequestID: ev.ID})
 		switch ev.Type {
-		case LabelRequested:
+		case LabelRequested, SalesLabelRequested:
 			var r job.LabelRequest
 			if err := ev.Decode(&r); err != nil || !ids.Valid(r.ItemID) || !siteRe.MatchString(r.SiteID) || ev.ID == "" {
 				log.WarnContext(ctx, "dropping malformed label request", "event", ev.ID)
 				return nil
+			}
+			if ev.Type == SalesLabelRequested {
+				r.Source = "sales"
 			}
 			_, err := labels.LabelRequested(ctx, ev.ID, r)
 			return err

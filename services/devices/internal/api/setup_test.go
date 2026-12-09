@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -42,7 +43,7 @@ func newHarness(t *testing.T) *harness {
 		}
 		c.Request = c.Request.WithContext(principal.WithToken(principal.WithContext(c.Request.Context(), p), "token-"+p.ID))
 	})
-	(&Handler{Devices: env.Devices, Jobs: env.Jobs, Prints: env.Prints, Labels: env.Inventory, Authz: x.authz}).Register(s.Engine)
+	(&Handler{Devices: env.Devices, Jobs: env.Jobs, Prints: env.Prints, Labels: env.Inventory, SalesLabels: salesLabels{}, Authz: x.authz}).Register(s.Engine)
 	x.srv = s.Engine
 	return x
 }
@@ -95,4 +96,11 @@ func (x *harness) expect(w *httptest.ResponseRecorder, status int, out any) {
 type listPage[T any] struct {
 	Items      []T    `json:"items"`
 	NextCursor string `json:"next_cursor"`
+}
+
+// salesLabels renders the labels of production items.
+type salesLabels struct{}
+
+func (salesLabels) LabelSVG(_ context.Context, id, template string) ([]byte, error) {
+	return []byte(`<svg data-source="sales" data-template="` + template + `">` + id + `</svg>`), nil
 }

@@ -47,7 +47,9 @@ type Handler struct {
 	Jobs    *job.Service
 	Prints  *printing.Service
 	Labels  Labels
-	Authz   Authorizer
+	// SalesLabels renders the labels of production items (jobs whose source is "sales").
+	SalesLabels Labels
+	Authz       Authorizer
 }
 
 // Register mounts the routes.
