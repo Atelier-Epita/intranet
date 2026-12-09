@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
@@ -6,7 +6,6 @@ import { mockApi, noContent, page, problem } from '../../test/app';
 import { chooseOption } from '../../test/fields';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import { category, product, promotion, SELLER } from '../../test/salesFixtures';
-import { popoverClosed } from '../../test/ui';
 import { PromotionsPage } from './PromotionsPage';
 
 vi.setConfig({ testTimeout: 90_000 });
@@ -127,14 +126,23 @@ describe('PromotionsPage', () => {
     await chooseOption(user, 'Type', 'Montant fixe');
     await user.type(box(dialog, /Montant HT/), '2');
     await chooseOption(user, 'Portée', 'Produits');
+    const searches = () => api.find(`GET ${B}/products`).length;
+    const before = searches();
     await user.type(within(dialog).getByRole('combobox', { name: 'Produits concernés' }), 'tsh');
+    // Pick once the search answered: the list is replaced when its result lands.
+    await waitFor(() => expect(searches()).toBeGreaterThan(before));
     await user.click(await screen.findByRole('option', { name: /T-shirt brodé/ }));
-    // The chip is the outcome; the menu may reopen when the search answer lands, so close it explicitly.
-    expect(
-      await within(dialog).findByRole('button', { name: 'Retirer T-shirt brodé' }),
-    ).toBeInTheDocument();
-    if (screen.queryByRole('listbox')) await user.keyboard('{Escape}');
-    await popoverClosed();
+    // The page behind a popover is hidden from the accessibility tree; close it if it stays open.
+    await waitFor(
+      () => {
+        if (screen.queryByRole('listbox'))
+          fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+        expect(
+          within(dialog).getByRole('button', { name: 'Retirer T-shirt brodé' }),
+        ).toBeInTheDocument();
+      },
+      { timeout: 10_000 },
+    );
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(api.find(`POST ${B}/promotions`)).toHaveLength(1));
     expect(api.find(`POST ${B}/promotions`)[0]?.body).toMatchObject({
