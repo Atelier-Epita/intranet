@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { resolveCode } from '../../api/inventory';
+import { getItemByCode } from '../../api/salesProduction';
 import { QueryState } from '../../app/QueryState';
 import { PageHeader } from '../../components/PageHeader';
 import { getBorrowingContext, withAddedItem } from '../../lib/borrowingContext';
@@ -15,9 +16,11 @@ import { itemPanelSearch } from './queries';
 export function QrResolvePage({ code }: { code: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const production = /^p-/i.test(code);
   const query = useQuery({
-    queryKey: ['inventory', 'resolve', code],
-    queryFn: ({ signal }) => resolveCode(code, signal),
+    queryKey: [production ? 'sales' : 'inventory', 'resolve', code],
+    queryFn: ({ signal }): Promise<{ id: string }> =>
+      production ? getItemByCode(code, signal) : resolveCode(code, signal),
     retry: false,
     gcTime: 0,
   });
@@ -25,10 +28,18 @@ export function QrResolvePage({ code }: { code: string }) {
 
   useEffect(() => {
     if (!itemId) return;
+    if (production) {
+      void navigate({
+        to: '/app/sales/production',
+        search: { panel: 'item', id: itemId },
+        replace: true,
+      });
+      return;
+    }
     const context = getBorrowingContext();
     if (context) void navigate({ href: withAddedItem(context, itemId), replace: true });
     else void navigate({ to: '/app/inventory', search: itemPanelSearch(itemId), replace: true });
-  }, [itemId, navigate]);
+  }, [itemId, production, navigate]);
 
   return (
     <section aria-labelledby="qr-title" data-ui>
