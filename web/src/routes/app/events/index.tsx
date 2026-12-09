@@ -1,8 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { guard } from '../../../app/guard';
-import { EVENT_MODALS } from '../../../features/events/calendar/EventModals';
 import { PlanningPage, type PlanningSearch } from '../../../features/events/PlanningPage';
-import { VIEWS } from '../../../features/events/queries';
+import { EVENT_MODALS, VIEWS } from '../../../features/events/search';
 import { isIsoDay } from '../../../lib/dates';
 import { Permissions } from '../../../lib/permissions';
 

@@ -24,21 +24,10 @@ import { memberKeys } from '../members/queries';
 import { NotificationSettings, SETTINGS_ANCHOR } from '../notifications/NotificationSettings';
 import { ApiKeysSection } from './ApiKeysSection';
 import { LoginHistory } from './LoginHistory';
+import { PROFILE_TABS, type ProfileTab } from './search';
 import { TwoFactorSection } from './TwoFactorSection';
 
-export const PROFILE_TABS = ['profile', 'security', 'notifications'] as const;
-export type ProfileTab = (typeof PROFILE_TABS)[number];
-
-/** Search parameters of the profile page. */
-export function parseProfileSearch(search: Record<string, unknown>): {
-  tab?: ProfileTab;
-  modal?: string;
-} {
-  return {
-    tab: PROFILE_TABS.find((t) => t === search.tab),
-    modal: typeof search.modal === 'string' && search.modal ? search.modal : undefined,
-  };
-}
+export { PROFILE_TABS, type ProfileTab, parseProfileSearch } from './search';
 
 /** Active tab from `?tab=` (or the legacy `#notifications` anchor) and its setter. */
 function useProfileTab(): [ProfileTab, (tab: ProfileTab) => void] {

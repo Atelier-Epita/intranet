@@ -5,9 +5,7 @@ import { CalendarTokenSection } from '../CalendarTokenSection';
 import { EventDetailsModal } from '../EventDetailsModal';
 import { EventEditor } from '../EventEditor';
 
-/** Modal names of the planning (`?modal=<name>`). */
-export const EVENT_MODALS = ['event', 'event-new', 'event-edit', 'calendar-feed'] as const;
-export type EventModalName = (typeof EVENT_MODALS)[number];
+export { EVENT_MODALS, type EventModalName } from '../search';
 
 /**
  * Event modals of the planning, driven by the URL: `?modal=event&id=…&at=…` (details),

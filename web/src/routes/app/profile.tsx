@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { ProfilePage, parseProfileSearch } from '../../features/profile/ProfilePage';
+import { ProfilePage } from '../../features/profile/ProfilePage';
+import { parseProfileSearch } from '../../features/profile/search';
 
 export const Route = createFileRoute('/app/profile')({
   validateSearch: parseProfileSearch,
