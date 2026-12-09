@@ -19,14 +19,10 @@ test.beforeAll(async ({ browserName }, info) => {
   const directory = info.outputPath(`${browserName}-labels`);
   await mkdir(directory, { recursive: true });
   // Exercise the real Go renderer; these fixtures need neither running services nor Docker.
-  await promisify(execFile)(
-    'go',
-    ['test', '-count=1', '-run', '^TestSVG$', './services/inventory/internal/label'],
-    {
-      cwd: fileURLToPath(new URL('../..', import.meta.url)),
-      env: { ...process.env, LABEL_TEST_OUTPUT: directory },
-    },
-  );
+  await promisify(execFile)('go', ['test', '-count=1', '-run', '^TestSVG$', './label'], {
+    cwd: fileURLToPath(new URL('../../pkg', import.meta.url)),
+    env: { ...process.env, LABEL_TEST_OUTPUT: directory },
+  });
   for (const format of formats)
     labels.set(format.id, await readFile(join(directory, `${format.id}.svg`), 'utf8'));
 });

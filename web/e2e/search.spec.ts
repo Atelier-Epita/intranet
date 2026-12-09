@@ -46,9 +46,11 @@ test('Enter opens the full results page where the type filters narrow the search
   await page.locator('fieldset label', { hasText: 'Objets' }).click();
   await page.getByRole('button', { name: 'Rechercher', exact: true }).click();
   await expect(page).toHaveURL((url) => url.searchParams.get('types') === 'item');
-  expect(
-    requests.some(
-      (url) => url.pathname === '/v1/search' && url.searchParams.get('types') === 'item',
-    ),
-  ).toBe(true);
+  await expect
+    .poll(() =>
+      requests.some(
+        (url) => url.pathname === '/v1/search' && url.searchParams.get('types') === 'item',
+      ),
+    )
+    .toBe(true);
 });
