@@ -106,15 +106,13 @@ describe('GrantsEditor', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Ajouter une permission' }));
     let dialog = await screen.findByRole('dialog', { name: 'Ajouter une permission' });
-    await user.click(within(dialog).getByRole('button', { name: /Permission/ }));
-    await user.click(await screen.findByRole('option', { name: /inventory.item.read/ }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'inventory.item.read' }));
     await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
     expect(onChange).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Ajouter une permission' }));
     dialog = await screen.findByRole('dialog', { name: 'Ajouter une permission' });
-    await user.click(within(dialog).getByRole('button', { name: /Permission/ }));
-    await user.click(await screen.findByRole('option', { name: /inventory.item.read/ }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'inventory.item.read' }));
     await user.click(within(dialog).getByRole('button', { name: /Portée/ }));
     await user.click(await screen.findByRole('option', { name: 'Une ressource' }));
     expect(within(dialog).getByRole('button', { name: /Tous les sites/ })).toBeInTheDocument();
@@ -129,5 +127,37 @@ describe('GrantsEditor', () => {
       existing,
       { permission: 'inventory.item.read', resource: 'atl:inventory:*:item/drill' },
     ]);
+  });
+
+  it('adds a shift-clicked range of permissions at once', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderApp(<GrantsEditor value={[]} onChange={onChange} permissions={catalog} sites={sites} />);
+    await user.click(screen.getByRole('button', { name: 'Ajouter une permission' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ajouter une permission' });
+    await user.click(within(dialog).getByRole('checkbox', { name: 'members.member.read' }));
+    await user.keyboard('{Shift>}');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'authz.apikey.read' }));
+    await user.keyboard('{/Shift}');
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
+    expect(onChange).toHaveBeenCalledWith([
+      { permission: 'members.member.read', resource: 'atl:members:*:member/*' },
+      { permission: 'members.member.read_private', resource: 'atl:members:*:member/*' },
+      { permission: 'authz.apikey.read', resource: 'atl:authz:*:apikey/*' },
+    ]);
+  });
+
+  it('removes a shift-clicked range of grants at once', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderApp(
+      <GrantsEditor value={grants} onChange={onChange} permissions={catalog} sites={sites} />,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'authz.apikey.read' }));
+    await user.keyboard('{Shift>}');
+    await user.click(screen.getByRole('checkbox', { name: 'custom.thing.read' }));
+    await user.keyboard('{/Shift}');
+    await user.click(screen.getByRole('button', { name: 'Retirer la sélection (2)' }));
+    expect(onChange).toHaveBeenCalledWith([grants[0]]);
   });
 });

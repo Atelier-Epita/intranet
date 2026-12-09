@@ -223,6 +223,8 @@
     "empty": "Aucune permission.",
     "add": "Ajouter une permission",
     "addButton": "Ajouter",
+    "shiftHint": "Maj + clic pour sélectionner une plage.",
+    "removeSelected": "Retirer la sélection ({{count}})",
     "permission": "Permission",
     "scope": "Portée",
     "site": "Site",

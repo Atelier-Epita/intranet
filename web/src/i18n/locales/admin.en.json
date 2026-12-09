@@ -218,6 +218,8 @@
     "empty": "No permission.",
     "add": "Add a permission",
     "addButton": "Add",
+    "shiftHint": "Shift-click to select a range.",
+    "removeSelected": "Remove selection ({{count}})",
     "permission": "Permission",
     "scope": "Scope",
     "site": "Site",

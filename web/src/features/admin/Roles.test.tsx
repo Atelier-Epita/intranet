@@ -167,8 +167,7 @@ describe('role grants', () => {
     const add = await screen.findByRole('dialog', { name: 'Ajouter une permission' });
     await user.click(within(add).getByRole('button', { name: 'Ajouter' }));
     expect(within(add).getByText('Ce champ est obligatoire.')).toBeInTheDocument();
-    await user.click(within(add).getByRole('button', { name: /Permission/ }));
-    await user.click(await screen.findByRole('option', { name: /inventory.item.read/ }));
+    await user.click(within(add).getByRole('checkbox', { name: 'inventory.item.read' }));
     await user.click(within(add).getByRole('button', { name: /Portée/ }));
     await user.click(await screen.findByRole('option', { name: 'Un site' }));
     await user.click(within(add).getByRole('button', { name: 'Ajouter' }));

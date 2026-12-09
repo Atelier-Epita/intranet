@@ -29,8 +29,10 @@ Page **Mon profil**, section **Mes clés d'API** :
 3. Facultatif : une date d'**Expiration** (vide : pas d'expiration ; elle doit être dans le futur) et des
    **Adresses IP autorisées**, une plage CIDR par ligne (50 max ; vide : toutes les adresses).
 4. Dans **Permissions**, ajoutez les autorisations strictement nécessaires (principe du moindre privilège) :
-   choisissez la **Permission** (seules les vôtres sont proposées), la **Portée** (**Toute l'organisation**,
-   **Un site** ou **Une ressource**, voir [les ARN](../roles/arn.md#portée-dans-les-formulaires)), puis **Ajouter**.
+   cochez les **Permissions** (seules les vôtres sont proposées ; **Maj** + clic pour une plage), choisissez
+   leur **Portée** commune (**Toute l'organisation**, **Un site** ou **Une ressource**, voir
+   [les ARN](../roles/arn.md#portée-dans-les-formulaires)), puis **Ajouter**. Pour en retirer plusieurs d'un
+   coup, cochez-les dans la liste (**Maj** + clic pour une plage) puis **Retirer la sélection (N)**.
    Sans permission, la clé ne donne accès à rien.
 5. Cliquez sur **Créer la clé**.
 6. La clé complète, de la forme `atl_<préfixe>_<secret>`, s'affiche **une seule fois** : **Afficher**,

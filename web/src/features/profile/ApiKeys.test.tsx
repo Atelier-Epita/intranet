@@ -44,9 +44,8 @@ describe('ApiKeysSection', () => {
     await user.type(cidrs, '192.0.2.0/24');
     await user.click(await within(dialog).findByRole('button', { name: 'Ajouter une permission' }));
     const add = await screen.findByRole('dialog', { name: 'Ajouter une permission' });
-    await user.click(within(add).getByRole('button', { name: /Permission/ }));
-    expect(screen.queryByRole('option', { name: /members.member.read/ })).toBeNull();
-    await user.click(await screen.findByRole('option', { name: /inventory.item.read/ }));
+    expect(within(add).queryByRole('checkbox', { name: 'members.member.read' })).toBeNull();
+    await user.click(within(add).getByRole('checkbox', { name: 'inventory.item.read' }));
     await user.click(within(add).getByRole('button', { name: 'Ajouter' }));
     await user.click(within(dialog).getByRole('button', { name: 'Créer la clé' }));
     await waitFor(() => expect(api.find('POST /v1/authz/me/api-keys')).toHaveLength(1));

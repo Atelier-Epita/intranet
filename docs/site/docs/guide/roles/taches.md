@@ -27,8 +27,10 @@ Permission : `authz.role.create`.
 2. Saisissez un **Nom** unique (100 caractères max), éventuellement une **Description** et un
    **Rôle Keycloak associé** (voir ci-dessous).
 3. **Créer le rôle** : la page du rôle s'ouvre.
-4. Section **Permissions** : pour chaque autorisation, choisissez la **Permission** et la **Portée**
-   (voir [les ARN](./arn.md#portée-dans-les-formulaires)), puis **Ajouter**. Retirez-en une avec **Retirer**.
+4. Section **Permissions** : cochez les **Permissions** voulues (**Maj** + clic pour cocher ou décocher une
+   plage), choisissez leur **Portée** commune (voir [les ARN](./arn.md#portée-dans-les-formulaires)), puis
+   **Ajouter**. Retirez-en une avec **Retirer**, ou plusieurs d'un coup : cochez-les dans la liste (**Maj** + clic
+   pour une plage), puis **Retirer la sélection (N)**.
 5. Cliquez sur **Enregistrer les permissions** (*replaceRoleGrants*, 500 autorisations au maximum par rôle).
    **Annuler les changements** revient à la liste enregistrée.
 
