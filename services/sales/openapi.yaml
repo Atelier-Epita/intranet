@@ -5,8 +5,10 @@ info:
   description: |
     The sales catalogue: categories with their typed attribute schema, products (variants, bundles, task
     templates) and the assets (files) attached to them. It is the entry point for selling what the makerspace
-    produces (embroidered clothing, 3D-printed parts, designs, services); orders, quote and invoice generation
-    and production items come in the next delivery steps.
+    produces (embroidered clothing, 3D-printed parts, designs, services), the promotions, the customer orders
+    and the quotes and invoices generated from them in finance, and the production items (one per unit sold) with
+    their tasks, groups and scannable codes. Failures, purchasing trace, bulk designs and dashboards come in the
+    next delivery steps.
 
     The catalogue is organisation-wide. ARNs: `atl:sales:*:category/<id>`, `atl:sales:*:product/<id>`,
     `atl:sales:*:asset/<id>`. Permissions are global and checked on the collection patterns
@@ -41,6 +43,83 @@ info:
     Events (CloudEvents, keyed by ID): `sales.category.v1`, `sales.product.v1`, `sales.asset.v1` with types
     `sales.<type>.created|updated|deleted|restored|purged`; data is the document. Audit actions
     `sales.<type>.create|update|delete|restore|purge` and `sales.product.export`.
+    ## Promotions
+
+    Promotions are organisation-wide discount rules (`atl:sales:*:promotion/*`, permissions
+    `sales.promotion.read|create|update|delete`; deleted entries and restores need `sales.promotion.delete`).
+    `kind` is `percent` (`value` in basis points) or `fixed` (`value` in cents); `scope` is `order`, `line`,
+    `product` or `category` (with `product_ids` / `category_ids`); `starts_on` / `ends_on` bound the window,
+    `min_order_cents` the order amount, `stacking` is `exclusive` (alone on what it covers) or `cumulative`. An
+    optional `code` (upper-cased, unique among live promotions, 409 `promotion_exists`) lets sellers apply it by
+    code. Deletion is soft and frees the code.
+
+    ## Orders
+
+    Orders belong to a site (`atl:sales:<site>:order/<id>`, the site is the authz parent, so grants may be
+    given per site; the site cannot change after creation) and are numbered `C-<SITE>-<YEAR>-NNNN`.
+    Permissions: `sales.order.read|create|update|delete` (delete: drafts only) plus `sales.order.confirm` and
+    `sales.order.cancel` for the matching transitions. Lists only return the orders the caller may read.
+
+    Lines come from the catalogue (price, VAT and description default to the product; a bundle becomes a header
+    line followed by its component lines at price 0) or are free lines. `sourcing` is `resold`,
+    `customer_supplied` (price forced to 0, the customer brings the goods) or `service_only`. Totals,
+    discounts and promotion allocations are computed by the server; promotions are applied by `promotion_id` or
+    `code`, and the order keeps a snapshot of each one (each new application is audited).
+
+    Status workflow: `draft` → `confirmed` → `in_production` → `ready` → `delivered` → `closed`, or `cancelled`
+    before delivery (409 `invalid_transition` otherwise). Confirmed orders are amended with a mandatory `reason`;
+    each amendment bumps `revision` and stores a snapshot listed by `…/revisions`. A closed or cancelled order is
+    locked (409 `order_locked`).
+
+    Every order response carries `capabilities` (what the caller may do now: `edit`, `delete`, `confirm`,
+    `cancel`, `advance`, `quote`, `invoice`, `receive`) and `next_status`.
+
+    Quotes and invoices are created in the finance service with the caller's identity (finance permissions
+    apply) and linked back through `order_id`. Invoice modes: `full` (everything not yet billed), `deposit`
+    (`deposit_bp` of the net amount, only before other invoices, at most 100 % in total) and `delivery`
+    (chosen `lines` quantities). Discounts are prorated; deposits are deducted from later invoices. The billed
+    quantities are reserved before finance is called and released if it fails or the draft invoice is deleted.
+    `documents` mirrors the number, status and payments of each finance document through the finance events.
+    A finance refusal answers 409 `finance_rejected` (with `fields`), an unreachable finance service 503.
+
+    Production. `POST /orders/{id}/project` creates the project of a confirmed order in the caller's name (the
+    projects service applies the caller's permissions; 409 `project_exists` when the order already has one,
+    409 `order_not_confirmed` before confirmation, 409 `project_rejected` or 403 when projects refuses) and one
+    **production item** per unit sold of every catalogue line that is a good or has task templates (bundle
+    headers give nothing, their components do; at most 1000 units per line and 5000 items per order, 422
+    `too_many_units` / `too_many_items`). A confirmed order moves to `in_production`. Each item gets a random
+    short `code` (`P-XXXXXXXX`, Crockford base32, unique) scannable by USB reader or camera: the QR code opens
+    `/q/<code>` and `GET /items/by-code/{code}` resolves it (case and `0/O`, `1/I/L` confusions tolerated).
+    Tasks come from the product templates: `per_unit` templates give one task per item, `per_order` templates
+    one task for the whole order and product (no `item_id`). Task statuses are `todo`, `in_progress`, `done`,
+    `skipped` (set with `POST /tasks/{id}/status`; `failed` is reserved to the failure report of the next
+    delivery step, 409 `use_failure_report`); the status of an item follows its tasks (`done` when every task is
+    done or skipped, `in_progress` as soon as one started), an item without tasks is marked by hand.
+    **Groups** (`POST /orders/{id}/groups`) create a parent item with its own code and tasks for chosen units,
+    so that one label covers a batch; scanning the group lists its children, and a task status set with
+    `cascade` also applies to the same-named task of every child. Children can still be labelled on demand and
+    leave the group (`POST /items/{id}/ungroup`; on a group it disbands it). After an amendment
+    `POST /orders/{id}/production/sync` creates the items and tasks of added units and cancels surplus units
+    nobody started (`kept` counts those that stay). Every change is appended to the history of the item
+    (`GET /items/{id}/history`, who, what, when) and audited. Labels use the inventory formats (`mini`, `small`,
+    `medium`, `large`): `GET /items/{id}/label.svg` renders one, `POST /orders/{id}/labels` queues print jobs
+    (`sales.label.print_requested`, consumed by the devices service) for the given items or, by default, the
+    groups and ungrouped units.
+
+    Items and tasks are authorised with the `sales.item.*` permissions (project scope): `read`, `update`
+    (notes, groups, manual status), `update_task` (task status, assignee, text, assets, extra tasks),
+    `report_failure` (next delivery step) and `print`. They are checked on `atl:sales:<site>:item/<id>` with the
+    site and the project as parents, so project roles grant them on their own project; orders without project
+    use the order ID in the check. Lists are filtered with the Lookup scope of `sales.item.read`.
+
+    Events: `sales.order.v1`, `sales.promotion.v1`, `sales.item.v1`, `sales.task.v1` and `sales.label.v1` (CloudEvents keyed by ID, data is the document). Order
+    types `sales.order.created|updated|amended|confirmed|cancelled|status_changed|received|document_added|
+    invoice_requested|invoice_failed|project_created`; item types `sales.item.created|synced|updated|grouped|
+    ungrouped`; task types `sales.task.created|updated|status_changed`; `sales.label.print_requested`; promotion types `sales.promotion.created|updated|deleted|restored`.
+    Audit actions `sales.order.create|update|amend|confirm|cancel|status|receive|generate_quote|generate_invoice|
+    release_invoice|add_invoice|create_project|sync_items`, `sales.item.update|group|ungroup|print_label`,
+    `sales.task.create|update|update_status`, `sales.promotion.create|update|delete|restore` and `sales.promotion.apply` (on
+    the promotion, with the order ID, each time an order starts using it).
 servers:
   - url: https://api.atelier-maker.fr
 security:
@@ -50,6 +129,9 @@ tags:
   - name: categories
   - name: products
   - name: assets
+  - name: promotions
+  - name: orders
+  - name: production
 paths:
   /v1/sales/categories:
     get:
@@ -315,6 +397,446 @@ paths:
       responses:
         '204': {description: Deleted}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/promotions:
+    get:
+      tags: [promotions]
+      operationId: listPromotions
+      summary: Promotions (ascending ID cursor)
+      x-permission: sales.promotion.read (sales.promotion.delete with deleted=true)
+      parameters:
+        - {$ref: '#/components/parameters/limit'}
+        - {$ref: '#/components/parameters/cursor'}
+        - {$ref: '#/components/parameters/deleted'}
+        - {name: active, in: query, schema: {type: boolean}}
+        - {name: q, in: query, schema: {type: string, maxLength: 200}, description: Name or code search}
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Promotion'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [promotions]
+      operationId: createPromotion
+      summary: Create a promotion
+      x-permission: sales.promotion.create
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PromotionInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Promotion'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/promotions/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [promotions]
+      operationId: getPromotion
+      summary: A promotion
+      x-permission: sales.promotion.read
+      responses:
+        '200': {$ref: '#/components/responses/Promotion'}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [promotions]
+      operationId: updatePromotion
+      summary: Update a promotion (orders keep their snapshot)
+      x-permission: sales.promotion.update
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PromotionInput'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Promotion'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [promotions]
+      operationId: deletePromotion
+      summary: Soft-delete a promotion (frees its code)
+      x-permission: sales.promotion.delete
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/promotions/{id}/restore:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [promotions]
+      operationId: restorePromotion
+      summary: Restore a deleted promotion (fails if its code was reused)
+      x-permission: sales.promotion.delete
+      responses:
+        '200': {$ref: '#/components/responses/Promotion'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders:
+    get:
+      tags: [orders]
+      operationId: listOrders
+      summary: Orders the caller may read (descending ID cursor)
+      x-permission: sales.order.read (scoped to the granted sites)
+      parameters:
+        - {$ref: '#/components/parameters/limit'}
+        - {$ref: '#/components/parameters/cursor'}
+        - {name: site, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string}, description: Comma-separated statuses}
+        - {name: customer, in: query, schema: {type: string}, description: Finance customer ULID}
+        - {name: q, in: query, schema: {type: string, maxLength: 200}, description: Number, subject or customer text}
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Order'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [orders]
+      operationId: createOrder
+      summary: Create a draft order
+      x-permission: sales.order.create on the site
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/OrderInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Order'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [orders]
+      operationId: getOrder
+      summary: An order
+      x-permission: sales.order.read on the order
+      responses:
+        '200': {$ref: '#/components/responses/Order'}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [orders]
+      operationId: updateOrder
+      summary: Update a draft, or amend a confirmed order (reason required)
+      x-permission: sales.order.update on the order
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/OrderInput'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Order'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [orders]
+      operationId: deleteOrder
+      summary: Delete a draft order
+      x-permission: sales.order.delete on the order
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/status:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [orders]
+      operationId: changeOrderStatus
+      summary: Move the order to another status
+      x-permission: sales.order.confirm (confirmed), sales.order.cancel (cancelled), sales.order.update (others)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {$ref: '#/components/schemas/OrderStatus'}
+      responses:
+        '200': {$ref: '#/components/responses/Order'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/quote:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [orders]
+      operationId: createOrderQuote
+      summary: Generate a draft quote in finance from the order
+      x-permission: sales.order.update, plus the finance quote permission
+      responses:
+        '201': {$ref: '#/components/responses/Order'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/invoices:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [orders]
+      operationId: createOrderInvoice
+      summary: Generate a draft invoice (full, deposit or delivery) in finance
+      x-permission: sales.order.update, plus the finance invoice permission
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/InvoiceRequest'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Order'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/lines/{line}/receipt:
+    parameters:
+      - {$ref: '#/components/parameters/id'}
+      - {name: line, in: path, required: true, schema: {type: string}, description: Order line ULID}
+    post:
+      tags: [orders]
+      operationId: receiveOrderLine
+      summary: Record the receipt of customer-supplied goods
+      x-permission: sales.order.update on the order
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Receipt'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Order'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/revisions:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [orders]
+      operationId: listOrderRevisions
+      summary: Snapshots stored by the amendments of a confirmed order
+      x-permission: sales.order.read on the order
+      responses:
+        '200':
+          description: Revisions, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/OrderRevision'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/project:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [production]
+      operationId: createOrderProject
+      summary: Create the project and the production items of a confirmed order
+      x-permission: sales.order.update on the order, projects.project.create (checked by projects, as the caller)
+      responses:
+        '201': {$ref: '#/components/responses/Order'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/production/sync:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [production]
+      operationId: syncOrderProduction
+      summary: Align the items with the lines after an amendment
+      x-permission: sales.order.update on the order
+      responses:
+        '200':
+          description: What changed
+          content: {application/json: {schema: {$ref: '#/components/schemas/SyncResult'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/groups:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [production]
+      operationId: createItemGroup
+      summary: Group units of the order under one parent item with its own code
+      x-permission: sales.item.update on the order project
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/GroupInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/ProductionItem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/orders/{id}/labels:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [production]
+      operationId: printItemLabels
+      summary: Queue the label print jobs of items of the order
+      description: Without item_ids, the groups and the units that are in no group are labelled.
+      x-permission: sales.item.print on the order project
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PrintInput'}}}}
+      responses:
+        '202':
+          description: Number of labels requested
+          content: {application/json: {schema: {type: object, required: [requested], properties: {requested: {type: integer}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/production/progress:
+    get:
+      tags: [production]
+      operationId: getProductionProgress
+      summary: Completion of the items the caller may read
+      x-permission: sales.item.read (scope)
+      parameters:
+        - {name: order, in: query, schema: {type: string}, description: Order ULID (order or project required)}
+        - {name: project, in: query, schema: {type: string}, description: Project ULID}
+      responses:
+        '200':
+          description: Progress
+          content: {application/json: {schema: {$ref: '#/components/schemas/ProductionProgress'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/items:
+    get:
+      tags: [production]
+      operationId: listProductionItems
+      summary: Production items with their tasks (ascending ID cursor)
+      x-permission: sales.item.read (scope)
+      parameters:
+        - {name: order, in: query, schema: {type: string}}
+        - {name: project, in: query, schema: {type: string}}
+        - {name: line, in: query, schema: {type: string}, description: Order line ULID}
+        - {name: parent, in: query, schema: {type: string}, description: Children of this group}
+        - {name: roots, in: query, schema: {type: boolean}, description: Only the items that are in no group}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/ItemStatus'}}
+        - {name: kind, in: query, schema: {type: string, enum: [unit, group]}}
+        - {$ref: '#/components/parameters/limit'}
+        - {$ref: '#/components/parameters/cursor'}
+      responses:
+        '200':
+          description: Page of items
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ProductionItem'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/items/by-code/{code}:
+    get:
+      tags: [production]
+      operationId: scanProductionItem
+      summary: Resolve a scanned or typed code (a group comes with its children)
+      x-permission: sales.item.read on the item
+      parameters: [{name: code, in: path, required: true, schema: {type: string}, example: P-7K3QZ0MD}]
+      responses:
+        '200': {$ref: '#/components/responses/ProductionItem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/items/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [production]
+      operationId: getProductionItem
+      summary: One item with its tasks (and its children when it is a group)
+      x-permission: sales.item.read on the item
+      responses:
+        '200': {$ref: '#/components/responses/ProductionItem'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [production]
+      operationId: updateProductionItem
+      summary: Change the notes of an item, or the status of an item without tasks
+      x-permission: sales.item.update on the item
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ItemPatch'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/ProductionItem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/items/{id}/tasks:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [production]
+      operationId: addItemTask
+      summary: Add a task to a live item
+      x-permission: sales.item.update_task on the item
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TaskInput'}}}}
+      responses:
+        '201':
+          description: The task
+          content: {application/json: {schema: {$ref: '#/components/schemas/ProductionTask'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/items/{id}/ungroup:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [production]
+      operationId: ungroupItem
+      summary: Detach a child from its group, or disband a group (children are kept)
+      x-permission: sales.item.update on the item
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/items/{id}/history:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [production]
+      operationId: listItemHistory
+      summary: Append-only history of the item and its tasks, newest first (200 entries)
+      x-permission: sales.item.read on the item
+      responses:
+        '200':
+          description: History
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ProductionEvent'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/items/{id}/label.svg:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [production]
+      operationId: getItemLabel
+      summary: Sticker with the QR code, the short code and the item details
+      description: Same formats as the inventory labels. A QR module smaller than 0.3 mm answers 422 label_too_small.
+      x-permission: sales.item.read on the item
+      parameters: [{name: template, in: query, schema: {type: string, enum: [mini, small, medium, large], default: medium}}]
+      responses:
+        '200': {description: SVG label, content: {image/svg+xml: {schema: {type: string}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/tasks:
+    get:
+      tags: [production]
+      operationId: listProductionTasks
+      summary: Tasks (ascending ID cursor)
+      x-permission: sales.item.read (scope)
+      parameters:
+        - {name: order, in: query, schema: {type: string}}
+        - {name: item, in: query, schema: {type: string}}
+        - {name: assignee, in: query, schema: {type: string}, description: Keycloak user ID}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/TaskStatus'}}
+        - {name: order_level, in: query, schema: {type: boolean}, description: Only the tasks of the whole order}
+        - {$ref: '#/components/parameters/limit'}
+        - {$ref: '#/components/parameters/cursor'}
+      responses:
+        '200':
+          description: Page of tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ProductionTask'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/tasks/{id}/status:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [production]
+      operationId: setTaskStatus
+      summary: Set the status of a task (and of the same-named tasks of the children with cascade)
+      x-permission: sales.item.update_task on the task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {type: string, enum: [todo, in_progress, done, skipped]}
+                cascade: {type: boolean, description: On a task of a group, also set the same-named task of every child}
+      responses:
+        '200':
+          description: The tasks that changed (empty when nothing did)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ProductionTask'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/sales/tasks/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    patch:
+      tags: [production]
+      operationId: updateProductionTask
+      summary: Change the assignee, the text or the linked assets of a task
+      x-permission: sales.item.update_task on the task
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TaskPatch'}}}}
+      responses:
+        '200':
+          description: The task
+          content: {application/json: {schema: {$ref: '#/components/schemas/ProductionTask'}}}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:
     session: {type: apiKey, in: cookie, name: atl_session}
@@ -345,6 +867,19 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Asset'}
+    Promotion:
+      description: The promotion
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Promotion'}
+    ProductionItem:
+      description: Production item
+      content: {application/json: {schema: {$ref: '#/components/schemas/ProductionItem'}}}
+    Order:
+      description: The order with the caller's capabilities
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Order'}
     ImportReport:
       description: Import outcome (lines only when written)
       content:
@@ -502,3 +1037,360 @@ components:
             created_at: {type: string, format: date-time}
             updated_at: {type: string, format: date-time}
             deleted_at: {type: string, format: date-time}
+    PromotionInput:
+      type: object
+      required: [name, kind, value, scope]
+      properties:
+        name: {type: string, maxLength: 200}
+        description: {type: string, maxLength: 2000}
+        code: {type: string, maxLength: 40, description: 'Optional, upper-cased, unique among live promotions'}
+        kind: {type: string, enum: [percent, fixed]}
+        value: {type: integer, minimum: 1, description: Basis points (percent, at most 10000) or cents (fixed)}
+        scope: {type: string, enum: [order, line, product, category]}
+        product_ids: {type: array, maxItems: 100, items: {type: string}, description: Product scope}
+        category_ids: {type: array, maxItems: 100, items: {type: string}, description: Category scope}
+        starts_on: {type: string, format: date}
+        ends_on: {type: string, format: date}
+        min_order_cents: {type: integer, minimum: 0}
+        stacking: {type: string, enum: [exclusive, cumulative], default: cumulative}
+        active: {type: boolean}
+    Promotion:
+      allOf:
+        - $ref: '#/components/schemas/PromotionInput'
+        - type: object
+          required: [id, version, created_by, created_at, updated_at]
+          properties:
+            id: {type: string}
+            version: {type: integer}
+            created_by: {type: string}
+            created_at: {type: string, format: date-time}
+            updated_at: {type: string, format: date-time}
+            deleted_at: {type: string, format: date-time}
+    OrderStatus:
+      type: string
+      enum: [draft, confirmed, in_production, ready, delivered, closed, cancelled]
+    OrderLineInput:
+      type: object
+      required: [quantity]
+      properties:
+        id: {type: string, description: Keeps an existing line (amendments)}
+        product_id: {type: string, description: Catalogue product; omit for a free line}
+        variant_sku: {type: string}
+        description: {type: string, maxLength: 1000, description: Required for a free line}
+        quantity: {type: integer, minimum: 1, maximum: 1000000}
+        unit: {type: string, maxLength: 16}
+        unit_price_cents: {type: integer, minimum: 0, description: Defaults to the catalogue price (required for a free line)}
+        vat_rate_bp: {type: integer, enum: [2000, 1000, 550, 210, 0], description: Defaults to the catalogue rate}
+        discount_bp: {type: integer, minimum: 0, maximum: 10000}
+        sourcing: {type: string, enum: [resold, customer_supplied, service_only]}
+        attributes: {$ref: '#/components/schemas/Values'}
+        file_ids: {type: array, maxItems: 20, items: {type: string}}
+    PromotionUse:
+      type: object
+      properties:
+        promotion_id: {type: string}
+        code: {type: string}
+        lines: {type: array, items: {type: integer, minimum: 0}, description: Indexes of the input lines (line scope)}
+    OrderInput:
+      type: object
+      required: [site_id, lines]
+      properties:
+        site_id: {type: string, description: Fixed at creation}
+        customer_id: {type: string, description: Finance customer ULID}
+        subject: {type: string, maxLength: 300}
+        notes: {type: string, maxLength: 2000}
+        delivery_date: {type: string, format: date}
+        lines: {type: array, maxItems: 150, items: {$ref: '#/components/schemas/OrderLineInput'}}
+        promotions: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/PromotionUse'}}
+        reason: {type: string, maxLength: 2000, description: Required to amend a confirmed order}
+    DocLine:
+      type: object
+      required: [line_id, quantity]
+      properties:
+        line_id: {type: string}
+        quantity: {type: integer, minimum: 1}
+        discount_cents: {type: integer}
+    OrderLine:
+      type: object
+      required: [id, description, quantity, unit_price_cents, vat_rate_bp, sourcing, net_cents, discount_cents]
+      properties:
+        id: {type: string}
+        parent_line_id: {type: string, description: Set on the component lines of a bundle}
+        per_parent: {type: integer}
+        product_id: {type: string}
+        category_id: {type: string}
+        sku: {type: string}
+        variant_sku: {type: string}
+        description: {type: string}
+        details: {type: string, description: Variant and attribute summary}
+        quantity: {type: integer}
+        unit: {type: string}
+        unit_price_cents: {type: integer}
+        vat_rate_bp: {type: integer}
+        discount_bp: {type: integer}
+        sourcing: {type: string, enum: [resold, customer_supplied, service_only]}
+        inventory_item_id: {type: string}
+        attributes: {$ref: '#/components/schemas/Values'}
+        file_ids: {type: array, items: {type: string}}
+        received_quantity: {type: integer}
+        receipt_notes: {type: string}
+        receipt_file_ids: {type: array, items: {type: string}}
+        net_cents: {type: integer, description: Line amount excluding VAT after the line discount}
+        discount_cents: {type: integer, description: Line discount plus its promotion allocations}
+        invoiced_quantity: {type: integer}
+        invoiced_discount_cents: {type: integer}
+    AppliedPromotion:
+      type: object
+      required: [promotion_id, name, kind, value, scope, cents, allocations]
+      properties:
+        promotion_id: {type: string}
+        name: {type: string}
+        code: {type: string}
+        kind: {type: string, enum: [percent, fixed]}
+        value: {type: integer}
+        scope: {type: string, enum: [order, line, product, category]}
+        stacking: {type: string, enum: [exclusive, cumulative]}
+        min_order_cents: {type: integer}
+        product_ids: {type: array, items: {type: string}}
+        category_ids: {type: array, items: {type: string}}
+        line_ids: {type: array, items: {type: string}}
+        cents: {type: integer, description: Total discount}
+        allocations:
+          type: array
+          items:
+            type: object
+            required: [line_id, cents]
+            properties:
+              line_id: {type: string}
+              cents: {type: integer}
+    RateAmount:
+      type: object
+      required: [rate_bp, cents]
+      properties:
+        rate_bp: {type: integer}
+        cents: {type: integer}
+    OrderDocument:
+      type: object
+      required: [key, kind, status, gross_cents, paid_cents, revision, deleted, created_at]
+      properties:
+        key: {type: string}
+        id: {type: string, description: Finance document ULID (absent while pending)}
+        kind: {type: string, enum: [quote, invoice, credit_note]}
+        mode: {type: string, enum: [full, deposit, delivery, quote]}
+        number: {type: string}
+        status: {type: string, description: 'Finance status, or pending while being created'}
+        gross_cents: {type: integer}
+        paid_cents: {type: integer}
+        deposit_bp: {type: integer}
+        lines: {type: array, items: {$ref: '#/components/schemas/DocLine'}}
+        deposits: {type: array, items: {$ref: '#/components/schemas/RateAmount'}}
+        revision: {type: integer, description: Order revision the document was generated from}
+        deleted: {type: boolean}
+        created_at: {type: string, format: date-time}
+    OrderTotals:
+      type: object
+      required: [goods_cents, discount_cents, net_cents, vat_cents, gross_cents, breakdown]
+      properties:
+        goods_cents: {type: integer}
+        discount_cents: {type: integer}
+        net_cents: {type: integer}
+        vat_cents: {type: integer}
+        gross_cents: {type: integer}
+        breakdown:
+          type: array
+          items:
+            type: object
+            required: [rate_bp, base_cents, vat_cents]
+            properties:
+              rate_bp: {type: integer}
+              base_cents: {type: integer}
+              vat_cents: {type: integer}
+    Order:
+      type: object
+      required: [id, version, site_id, number, status, subject, notes, lines, promotions, totals, revision, documents, capabilities, created_by, created_at, updated_at]
+      properties:
+        id: {type: string}
+        version: {type: integer}
+        site_id: {type: string}
+        number: {type: string, example: C-PARIS-2026-0001}
+        status: {$ref: '#/components/schemas/OrderStatus'}
+        customer_id: {type: string}
+        subject: {type: string}
+        notes: {type: string}
+        delivery_date: {type: string, format: date}
+        lines: {type: array, items: {$ref: '#/components/schemas/OrderLine'}}
+        promotions: {type: array, items: {$ref: '#/components/schemas/AppliedPromotion'}}
+        totals: {$ref: '#/components/schemas/OrderTotals'}
+        revision: {type: integer, description: Number of amendments after confirmation}
+        documents: {type: array, items: {$ref: '#/components/schemas/OrderDocument'}}
+        capabilities:
+          type: object
+          additionalProperties: {type: boolean}
+          description: edit, delete, confirm, cancel, advance, quote, invoice, receive, project, sync
+        project_id: {type: string, description: Project created from the order}
+        next_status: {$ref: '#/components/schemas/OrderStatus'}
+        created_by: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        confirmed_at: {type: string, format: date-time}
+        deleted_at: {type: string, format: date-time}
+    OrderRevision:
+      type: object
+      required: [id, order_id, revision, reason, order, created_by, created_at]
+      properties:
+        id: {type: string}
+        order_id: {type: string}
+        revision: {type: integer}
+        reason: {type: string}
+        order: {$ref: '#/components/schemas/Order'}
+        created_by: {type: string}
+        created_at: {type: string, format: date-time}
+    InvoiceRequest:
+      type: object
+      required: [mode]
+      properties:
+        mode: {type: string, enum: [full, deposit, delivery]}
+        deposit_bp: {type: integer, minimum: 1, maximum: 10000, description: Deposit mode, share of the net amount}
+        lines:
+          type: array
+          description: Delivery mode, the quantities to bill
+          items:
+            type: object
+            required: [line_id, quantity]
+            properties:
+              line_id: {type: string}
+              quantity: {type: integer, minimum: 1}
+        service_date: {type: string, format: date}
+        notes: {type: string, maxLength: 2000}
+    Receipt:
+      type: object
+      required: [received_quantity]
+      properties:
+        received_quantity: {type: integer, minimum: 0}
+        notes: {type: string, maxLength: 2000}
+        file_ids: {type: array, maxItems: 20, items: {type: string}}
+    ItemStatus:
+      type: string
+      enum: [todo, in_progress, done, failed, cancelled]
+    TaskStatus:
+      type: string
+      enum: [todo, in_progress, done, failed, skipped]
+    ProductionTask:
+      type: object
+      required: [id, version, order_id, site_id, project_id, name, mode, position, status, asset_ids, created_at, updated_at]
+      properties:
+        id: {type: string}
+        version: {type: integer}
+        order_id: {type: string}
+        site_id: {type: string}
+        project_id: {type: string}
+        item_id: {type: string, description: Absent on the tasks of the whole order}
+        line_id: {type: string}
+        product_id: {type: string}
+        name: {type: string}
+        mode: {type: string, enum: [per_order, per_unit]}
+        position: {type: integer, description: Rank in the product templates}
+        status: {$ref: '#/components/schemas/TaskStatus'}
+        assignee_id: {type: string, description: Keycloak user ID}
+        asset_ids: {type: array, items: {type: string}}
+        text: {type: string, description: Free text, for instance the text of an individual quote}
+        started_at: {type: string, format: date-time}
+        done_at: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    ProductionItem:
+      type: object
+      required: [id, version, order_id, site_id, project_id, kind, name, code, attributes, status, tasks, capabilities, created_by, created_at, updated_at]
+      properties:
+        id: {type: string}
+        version: {type: integer}
+        order_id: {type: string}
+        site_id: {type: string}
+        project_id: {type: string}
+        line_id: {type: string}
+        product_id: {type: string}
+        sku: {type: string}
+        kind: {type: string, enum: [unit, group]}
+        name: {type: string}
+        code: {type: string, example: P-7K3QZ0MD}
+        parent_id: {type: string, description: The group of a child}
+        index: {type: integer, description: Rank of the unit in its line}
+        count: {type: integer, description: Units of the line}
+        attributes: {$ref: '#/components/schemas/Values'}
+        notes: {type: string}
+        status: {$ref: '#/components/schemas/ItemStatus'}
+        replaces_id: {type: string}
+        tasks: {type: array, items: {$ref: '#/components/schemas/ProductionTask'}}
+        children:
+          type: array
+          description: Children of a group (detail and scan only)
+          items: {$ref: '#/components/schemas/ProductionItem'}
+        capabilities:
+          type: object
+          additionalProperties: {type: boolean}
+          description: update, update_task, report_failure, print (always false on failed or cancelled items)
+        created_by: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    ProductionEvent:
+      type: object
+      required: [id, order_id, actor, action, at]
+      properties:
+        id: {type: string}
+        order_id: {type: string}
+        item_id: {type: string}
+        task_id: {type: string}
+        actor: {type: string}
+        action: {type: string, enum: [created, grouped, ungrouped, status, task_status, task_update, task_added, cancelled, notes]}
+        detail: {type: object, additionalProperties: {type: string}}
+        at: {type: string, format: date-time}
+    ItemPatch:
+      type: object
+      description: Only the given fields change
+      properties:
+        notes: {type: string, maxLength: 2000}
+        status: {type: string, enum: [todo, done], description: Only for an item without tasks (409 item_has_tasks otherwise)}
+    TaskInput:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        text: {type: string, maxLength: 2000}
+        assignee_id: {type: string}
+    TaskPatch:
+      type: object
+      description: Only the given fields change; an empty assignee_id unassigns
+      properties:
+        assignee_id: {type: string}
+        text: {type: string, maxLength: 2000}
+        asset_ids: {type: array, maxItems: 50, items: {type: string}}
+    GroupInput:
+      type: object
+      required: [name, item_ids]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        item_ids: {type: array, minItems: 1, maxItems: 200, items: {type: string}, description: Live, ungrouped units of the order}
+    PrintInput:
+      type: object
+      properties:
+        item_ids: {type: array, maxItems: 200, items: {type: string}}
+        template: {type: string, enum: [mini, small, medium, large], default: medium}
+        copies: {type: integer, minimum: 1, maximum: 50, default: 1}
+        printer_id: {type: string, description: Device ULID (optional, otherwise any label printer of the site)}
+    SyncResult:
+      type: object
+      required: [created, tasks, cancelled, kept]
+      properties:
+        created: {type: integer, description: New items}
+        tasks: {type: integer, description: New tasks}
+        cancelled: {type: integer, description: Surplus units cancelled}
+        kept: {type: integer, description: Surplus units that stay because work started on them}
+    ProductionProgress:
+      type: object
+      required: [items, done, percent, tasks_total, tasks]
+      properties:
+        items: {type: integer, description: Live units (groups and cancelled items excluded)}
+        done: {type: integer}
+        percent: {type: integer, minimum: 0, maximum: 100}
+        tasks_total: {type: integer}
+        tasks: {type: object, additionalProperties: {type: integer}, description: Count per task status}

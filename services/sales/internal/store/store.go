@@ -27,6 +27,16 @@ type Store struct {
 	Categories *mongo.Collection
 	Products   *mongo.Collection
 	Assets     *mongo.Collection
+	Promotions *mongo.Collection
+	Orders     *mongo.Collection
+	// Revisions keeps the snapshot of an order before each amendment.
+	Revisions *mongo.Collection
+	// Items, Tasks and ItemEvents hold the production items, their tasks and their history.
+	Items      *mongo.Collection
+	Tasks      *mongo.Collection
+	ItemEvents *mongo.Collection
+	// Counters holds the order number sequences per site and year.
+	Counters *mongo.Collection
 }
 
 // New returns a store on db.
@@ -34,6 +44,9 @@ func New(client *mongo.Client, db *mongo.Database) *Store {
 	return &Store{
 		Client: client, DB: db, outbox: outbox.New(db),
 		Categories: db.Collection("categories"), Products: db.Collection("products"), Assets: db.Collection("assets"),
+		Promotions: db.Collection("promotions"), Orders: db.Collection("orders"), Revisions: db.Collection("order_revisions"),
+		Counters: db.Collection("counters"), Items: db.Collection("production_items"),
+		Tasks: db.Collection("production_tasks"), ItemEvents: db.Collection("production_events"),
 	}
 }
 
@@ -69,6 +82,22 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 			idx("components.product_id"), partial("purge_at"),
 		}},
 		{s.Assets, []mongo.IndexModel{idx("owner_type", "owner_id", "deleted_at", "_id"), idx("file_id")}},
+		{s.Promotions, []mongo.IndexModel{uniqueWhenSet("code_key"), idx("deleted_at", "_id"), idx("deleted_at", "active", "_id"),
+			idx("search_terms", "_id")}},
+		{s.Orders, []mongo.IndexModel{
+			uniqueWhenSet("number"), idx("deleted_at", "_id"), idx("deleted_at", "site_id", "_id"),
+			idx("deleted_at", "status", "_id"), idx("deleted_at", "customer_id", "_id"), idx("search_terms", "_id"),
+			idx("documents.id"),
+		}},
+		{s.Revisions, []mongo.IndexModel{idx("order_id", "revision")}},
+		{s.Items, []mongo.IndexModel{
+			uniqueWhenSet("code"), idx("order_id", "_id"), idx("order_id", "line_id", "_id"), idx("project_id", "_id"),
+			partial("parent_id"), idx("status", "_id"), idx("site_id", "_id"),
+		}},
+		{s.Tasks, []mongo.IndexModel{
+			idx("order_id", "_id"), idx("item_id", "position"), idx("assignee_id", "status", "_id"), idx("status", "_id"),
+		}},
+		{s.ItemEvents, []mongo.IndexModel{idx("item_id", "_id"), idx("order_id", "_id")}},
 	}
 	for _, set := range sets {
 		if err := mongox.EnsureIndexes(ctx, set.c, set.m...); err != nil {

@@ -144,3 +144,16 @@ func Get[T any](ctx context.Context, c *mongo.Collection, filter bson.D) (T, boo
 
 // ByID returns the filter on _id.
 func ByID(id string) bson.D { return bson.D{{Key: "_id", Value: id}} }
+
+// Next increments and returns the counter key (created at 1).
+func (s *Store) Next(ctx context.Context, key string) (int64, error) {
+	var doc struct {
+		Seq int64 `bson:"seq"`
+	}
+	err := s.Counters.FindOneAndUpdate(ctx, ByID(key), bson.D{{Key: "$inc", Value: bson.D{{Key: "seq", Value: 1}}}},
+		options.FindOneAndUpdate().SetUpsert(true).SetReturnDocument(options.After)).Decode(&doc)
+	if err != nil {
+		return 0, fmt.Errorf("store: counter %s: %w", key, err)
+	}
+	return doc.Seq, nil
+}

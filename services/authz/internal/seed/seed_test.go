@@ -78,6 +78,7 @@ func TestPaymentGrants(t *testing.T) {
 func TestSalesGrants(t *testing.T) {
 	writers := map[string]bool{"Bureau": true, "Trésorier": true}
 	readers := map[string]bool{"Bureau": true, "Trésorier": true, "Coordinateur": true, "Lab Manager": true}
+	coordinators := map[string]bool{"Bureau": true, "Trésorier": true, "Coordinateur": true}
 	for _, in := range seed.Roles() {
 		got := map[string]bool{}
 		for _, g := range in.Grants {
@@ -86,6 +87,10 @@ func TestSalesGrants(t *testing.T) {
 		for p, want := range map[string]bool{
 			"sales.product.read": readers[in.Name], "sales.asset.read": readers[in.Name],
 			"sales.product.create": writers[in.Name], "sales.product.delete": writers[in.Name], "sales.asset.update": writers[in.Name],
+			"sales.order.read": coordinators[in.Name], "sales.promotion.read": coordinators[in.Name],
+			"sales.order.confirm": writers[in.Name], "sales.order.cancel": writers[in.Name], "sales.promotion.create": writers[in.Name],
+			"sales.item.read": readers[in.Name], "sales.item.update_task": writers[in.Name] || in.Name == "Lab Manager",
+			"sales.item.report_failure": writers[in.Name],
 		} {
 			if got[p] != want {
 				t.Errorf("%s: %s granted=%v", in.Name, p, got[p])

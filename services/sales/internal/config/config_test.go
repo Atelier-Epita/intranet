@@ -13,7 +13,8 @@ func TestLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c.HTTPAddr != ":8095" || c.MetricsAddr != ":9195" || c.MongoDatabase != "sales" ||
-		c.PurgeDelay != 30*24*time.Hour || c.PurgeInterval != time.Hour || c.AuthzURL == "" {
+		c.PurgeDelay != 30*24*time.Hour || c.PurgeInterval != time.Hour || c.AuthzURL == "" ||
+		c.FinanceURL != "http://localhost:8091" || c.ProjectsURL != "http://localhost:8088" || c.PublicURL == "" || c.Timezone.String() != "Europe/Paris" {
 		t.Fatalf("defaults: %+v", c)
 	}
 	t.Setenv("HTTP_ADDR", ":9000")
@@ -32,5 +33,10 @@ func TestLoadErrors(t *testing.T) {
 	t.Setenv("SALES_PURGE_INTERVAL", "0s")
 	if _, err := Load(); err == nil {
 		t.Fatal("zero interval accepted")
+	}
+	t.Setenv("SALES_PURGE_INTERVAL", "1h")
+	t.Setenv("SALES_TIMEZONE", "Mars/Olympus")
+	if _, err := Load(); err == nil {
+		t.Fatal("unknown time zone accepted")
 	}
 }

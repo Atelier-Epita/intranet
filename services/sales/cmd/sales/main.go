@@ -1,5 +1,6 @@
-// Command sales serves the sales catalogue (categories, attribute schemas, products, assets)
-// and purges the soft-deleted catalogue entries.
+// Command sales serves the sales catalogue (categories, attribute schemas, products, assets),
+// the promotions, the orders with their finance documents and the production items of the
+// orders, and purges the soft-deleted catalogue entries.
 package main
 
 import (
@@ -23,6 +24,12 @@ import (
 	"github.com/Atelier-Epita/intranet/services/sales/internal/api"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/config"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/consumer"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/financeclient"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/projectsclient"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
 
@@ -62,6 +69,10 @@ func run() error {
 		return err
 	}
 	cat := &catalog.Service{Store: st, PurgeDelay: cfg.PurgeDelay}
+	promos := &promotion.Service{Store: st}
+	orders := &order.Service{Store: st, Catalog: cat, Promotions: promos, Finance: financeclient.New(cfg.FinanceURL), Location: cfg.Timezone}
+
+	prod := &production.Service{Store: st, Orders: orders, Catalog: cat, Projects: projectsclient.New(cfg.ProjectsURL), PublicURL: cfg.PublicURL}
 
 	producer, err := kafkax.NewProducer(kafkax.Config{Brokers: cfg.KafkaBrokers, ClientID: cfg.Service})
 	if err != nil {
@@ -69,16 +80,23 @@ func run() error {
 	}
 	defer producer.Close()
 
+	cons, err := kafkax.NewConsumer(kafkax.Config{Brokers: cfg.KafkaBrokers, ClientID: cfg.Service}, consumer.Group, consumer.Topics,
+		consumer.Handler(orders, log), log)
+	if err != nil {
+		return err
+	}
+
 	srv := httpx.New(cfg.Common, log)
 	srv.AddCheck("mongo", mongox.Ping(client))
 	srv.AddCheck("kafka", producer.Ping)
 	srv.Engine.Use(principal.Middleware(verifier))
-	(&api.Handler{Catalog: cat, Authz: authzclient.New(cfg.AuthzURL)}).Register(srv.Engine)
+	(&api.Handler{Catalog: cat, Promotions: promos, Orders: orders, Production: prod, Authz: authzclient.New(cfg.AuthzURL)}).Register(srv.Engine)
 
 	g, ctx := errgroup.WithContext(ctx)
 	svc := principal.WithContext(ctx, principal.Principal{ID: cfg.Service, Kind: principal.KindService})
 	g.Go(func() error { return srv.Run(ctx) })
 	g.Go(func() error { return outbox.NewRelay(db, producer, log).Run(ctx) })
+	g.Go(func() error { return cons.Run(ctx) })
 	g.Go(func() error {
 		lease.RunEvery(svc, lease.New(db, "sales-purge", 2*cfg.PurgeInterval), cfg.PurgeInterval, log, func(ctx context.Context) error {
 			n, err := cat.PurgeDue(ctx)

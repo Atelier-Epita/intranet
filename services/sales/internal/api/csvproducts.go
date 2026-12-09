@@ -123,7 +123,7 @@ func (p *productPlan) resolve(ctx context.Context, line int, r productRow) (cata
 		if !ok {
 			c, found, err := p.h.Catalog.FindCategoryByName(ctx, name)
 			if err != nil {
-				return catalog.Product{}, in, err
+				return catalog.Product{}, r.ProductInput, err
 			}
 			if found {
 				id = c.ID
