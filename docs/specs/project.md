@@ -12,6 +12,7 @@ Api accessible under
 Other hostnames (given through env vars):
 - auth.atelier-maker.fr (Keycloak)
 - docs.atelier-maker.fr (Docusaurus)
+- mcp.atelier-maker.fr (MCP server for AI assistants)
 
 ## Specs
 

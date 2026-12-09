@@ -52,6 +52,8 @@ curl -H "Authorization: Bearer atl_XXXXXXXX_YYYYYYYY…" https://api.atelier-mak
 
 Les requêtes faites avec une clé ne sont pas soumises à la vérification d'origine du navigateur.
 
+Une clé peut aussi connecter un [assistant IA](./assistants-ia.md) (Claude, ChatGPT) à l'intranet.
+
 ## Renouveler ou révoquer
 
 Les boutons apparaissent sur les clés actives ; chaque action demande une confirmation

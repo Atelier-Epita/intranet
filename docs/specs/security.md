@@ -53,6 +53,19 @@ Wildcards are only allowed as a trailing segment or for the site, so every patte
 - Stored hashed (only a prefix kept in clear), shown once at creation.
 - Every call made with an API key is audited like a user action.
 
+## AI assistants (MCP)
+
+- The `mcp` service exposes the intranet to MCP clients (Claude, ChatGPT) at its own host. It holds no
+  identity: each call goes through the gateway with the caller's credential, so authz, audit and rate limits
+  are those of the REST API.
+- Credentials: OAuth 2.1 access tokens from Keycloak (authorization code + PKCE, dynamic client registration
+  restricted to trusted redirect hosts, consent required) bound to the MCP resource by an audience mapper
+  (scope `mcp`), or API keys. The MCP server checks issuer, audience and expiry; the gateway only accepts
+  access tokens whose audience is in `OAUTH_AUDIENCES`.
+- Bearer principals (API keys, access tokens) never carry a step-up: sensitive data stays browser-only and
+  the MCP server refuses such operations upfront.
+- Write operations are annotated destructive so that clients ask the user before acting.
+
 ## Audit
 
 - immudb, written by the `audit` service from Kafka.

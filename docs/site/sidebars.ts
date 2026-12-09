@@ -48,7 +48,12 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Mon profil',
       link: {type: 'doc', id: 'guide/profil/index'},
-      items: ['guide/profil/notifications', 'guide/profil/cles-api', 'guide/profil/donnees-personnelles'],
+      items: [
+        'guide/profil/notifications',
+        'guide/profil/cles-api',
+        'guide/profil/assistants-ia',
+        'guide/profil/donnees-personnelles',
+      ],
     },
     {
       type: 'category',
@@ -116,6 +121,7 @@ const sidebars: SidebarsConfig = {
         'dev/services/notifications',
         'dev/services/search',
         'dev/services/devices',
+        'dev/services/mcp',
       ],
     },
     'dev/libraries',

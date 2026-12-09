@@ -26,6 +26,12 @@ principal) → rate limit → API key audit → `/v1/auth/*` handlers, or route 
 - **Public cache**: `GET /v1/public/*` responses cached in Valkey for `PUBLIC_CACHE_TTL`, keyed by path, query
   and `Accept-Language`; never stored with `Set-Cookie`, non-200, `private`/`no-store` or oversized bodies.
 - **API key cache**: validation results cached `APIKEY_CACHE_TTL`, invalidated by `authz.apikey.v1` events.
+- **Bearer credentials**: `Authorization: Bearer` carries an API key (`atl_…`), a Keycloak access token whose
+  `aud` is listed in `OAUTH_AUDIENCES` (the [MCP server](./mcp.md) forwards its callers' tokens; signature,
+  issuer and expiry are checked against the realm JWKS) or, when dev login is enabled, a dev session ID.
+  These principals never carry a step-up ACR, so sensitive operations answer 403 `step_up_required`.
+  Rejected tokens are audited (`gateway.oauth.authenticate`, `gateway.session.bearer`) and counted in
+  `RATE_LIMIT_AUTH_FAILURES`.
 
 ## Dependencies
 
@@ -43,7 +49,7 @@ principal) → rate limit → API key audit → `/v1/auth/*` handlers, or route 
 | HTTP | every other `/v1/*` path | proxied according to `GATEWAY_ROUTES` |
 | RPC out | `authz.v1.AuthzService/AuthenticateAPIKey`, `EffectivePermissions`, `StepUpChallenge`, `StepUpVerify` | step-up RPCs signed as the `gateway` service principal |
 | Kafka out | `gateway.session.v1` | `created`, `failed`, `ended` (user ID, IP, user agent ≤ 256 chars, method, reason); `step_up=true` on step-ups and step-up failures (`step_up_failed`, `step_up_locked`) |
-| Kafka out | `audit.records.v1` | `gateway.session.create/login/end`, `gateway.apikey.authenticate` (denied), `gateway.apikey.request` (every API key call) |
+| Kafka out | `audit.records.v1` | `gateway.session.create/login/end`, `gateway.apikey.authenticate` (denied), `gateway.apikey.request` (every API key call), `gateway.oauth.authenticate` and `gateway.session.bearer` (denied bearer tokens) |
 | Kafka in | `authz.apikey.v1` | `revoked`, `rotated`, `deleted` → drop cached validations |
 
 Kafka publishing is asynchronous through a bounded buffer (`EVENT_BUFFER`); overflow is dropped and logged.

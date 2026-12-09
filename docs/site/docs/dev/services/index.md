@@ -24,6 +24,7 @@ description: Index of the services, ports and implementation status.
 | [search](./search.md) | Go | 8093 | 9193 | OpenSearch + MongoDB | Implemented |
 | web | TS | 3000 | — | none | Public pages, members, profile and administration screens |
 | [devices](./devices.md) | Go | 8094 | 9194 | MongoDB | Implemented |
+| [mcp](./mcp.md) | Go | 8096 | 9196 | none | Implemented (MCP server for AI assistants) |
 
 The HTTP ports are the code defaults (`HTTP_ADDR`); metrics are served on a private listener
 (`METRICS_ADDR`) — `:9090` by default for the phase 1 services, the listed port for the others. All Go services
