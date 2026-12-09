@@ -80,7 +80,7 @@ func Roles() []roles.Input {
 			Grants: everywhere(append(matching(func(p catalog.Permission) bool {
 				return p.Service() == "inventory" || p.Service() == "devices" || p.Service() == "borrowing" && !p.Sensitive
 			}), "members.member.read", "members.training.validate", "sales.product.read", "sales.asset.read", "sales.item.read",
-				"sales.item.update_task", "sales.item.print")...)},
+				"sales.item.update_task", "sales.item.print", "sales.item.report_failure")...)},
 		{Name: "Membre", Description: "Droits de base de tout membre de l'association.",
 			Grants: everywhere("events.event.read", "events.event.read_private", "events.event.create", "projects.project.read",
 				"projects.project.create", "borrowing.sheet.create", "inventory.item.read", "inventory.location.read",
