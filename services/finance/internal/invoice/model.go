@@ -96,6 +96,8 @@ type Invoice struct {
 	CustomerID         string       `bson:"customer_id" json:"customer_id"`
 	Kind               string       `bson:"kind" json:"kind"`
 	Status             string       `bson:"status" json:"status"`
+	// Imported marks an invoice issued elsewhere and migrated with its original number and dates.
+	Imported           bool         `bson:"imported,omitempty" json:"imported,omitempty"`
 	Number             string       `bson:"number,omitempty" json:"number,omitempty"`
 	CreditedInvoiceID  string       `bson:"credited_invoice_id,omitempty" json:"credited_invoice_id,omitempty"`
 	CreditedNumber     string       `bson:"credited_number,omitempty" json:"credited_number,omitempty"`

@@ -110,7 +110,8 @@ func (s *Service) FacturX(ctx context.Context, inv Invoice) ([]byte, []byte, err
 }
 
 // Archive renders the Factur-X PDF of an issued invoice, stores it through the files service
-// (owner: the invoice ARN) and submits it to the e-invoicing platform adapter.
+// (owner: the invoice ARN) and submits it to the e-invoicing platform adapter (not for imported
+// invoices, which were already transmitted by their original system).
 func (s *Service) Archive(ctx context.Context, inv Invoice) (Invoice, error) {
 	if !inv.Issued() || inv.PDF == nil || inv.PDF.State == PDFReady {
 		return inv, nil
@@ -138,7 +139,7 @@ func (s *Service) Archive(ctx context.Context, inv Invoice) (Invoice, error) {
 	}
 	sum := sha256.Sum256(data)
 	p.State, p.FileID, p.SHA256, p.FacturX, p.LastError, p.NextAttemptAt = PDFReady, id, hex.EncodeToString(sum[:]), true, "", nil
-	if s.Platform != nil {
+	if s.Platform != nil && !inv.Imported {
 		p.PlatformState, p.PlatformRef, _ = s.Platform.Submit(ctx, inv, data)
 	}
 	inv.PDF = &p

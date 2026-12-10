@@ -22,6 +22,7 @@ var (
 func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 	g.GET("", h.listInvoices)
 	g.POST("", h.createInvoice)
+	g.POST("/import", h.importInvoice)
 	g.GET("/:id", func(c *gin.Context) {
 		if inv, ok := h.invoice(c, access.InvoiceRead); ok {
 			invs := []invoice.Invoice{inv}
@@ -173,6 +174,26 @@ func (h *Handler) createInvoice(c *gin.Context) {
 	}
 	if err == nil {
 		inv, err = h.Invoices.Create(ctx, inv)
+	}
+	sendDoc(h, c, http.StatusCreated, inv, err, invoiceCaps)
+}
+
+func (h *Handler) importInvoice(c *gin.Context) {
+	var in invoice.ImportInput
+	if !httpx.BindJSON(c, &in) {
+		return
+	}
+	ctx := c.Request.Context()
+	err := in.Legacy.Validate()
+	var inv invoice.Invoice
+	if err == nil {
+		inv, err = h.Invoices.Prepare(ctx, in.Input)
+	}
+	if err == nil {
+		err = h.authz(ctx).Check(ctx, access.InvoiceImport, inv.ARN(), inv.Parents()...)
+	}
+	if err == nil {
+		inv, err = h.Invoices.Import(ctx, inv, in.Legacy)
 	}
 	sendDoc(h, c, http.StatusCreated, inv, err, invoiceCaps)
 }

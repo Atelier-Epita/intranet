@@ -289,6 +289,17 @@ paths:
       responses:
         '201': {$ref: '#/components/responses/Invoice'}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/invoices/import:
+    post:
+      tags: [invoices]
+      operationId: importInvoice
+      summary: Import an invoice issued elsewhere with its original number and issue date (migration)
+      description: 'Creates the invoice already issued: the number is kept as is and never takes a number of the gap-free sequence, the sales entry is posted at the issue date in its own fiscal year, the Factur-X PDF is archived with the original number and nothing is submitted to the e-invoicing platform. 409 `number_taken` when an invoice already has the number; 409 `seller_incomplete` as for issuing. Pay it afterwards with a manual payment dated in the past.'
+      x-permission: finance.invoice.import (elevated, admin mode)
+      requestBody: {$ref: '#/components/requestBodies/InvoiceImportInput'}
+      responses:
+        '201': {$ref: '#/components/responses/Invoice'}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/finance/invoices/{id}:
     parameters: [{$ref: '#/components/parameters/id'}]
     get:
@@ -807,6 +818,7 @@ components:
   requestBodies:
     PartyInput: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PartyInput'}}}}
     InvoiceInput: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/InvoiceInput'}}}}
+    InvoiceImportInput: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/InvoiceImportInput'}}}}
     PurchaseInput: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PurchaseInput'}}}}
     ExpenseInput: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ExpenseInput'}}}}
     BudgetInput: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BudgetInput'}}}}
@@ -962,6 +974,15 @@ components:
         operation_category: {type: string, enum: [goods, services, mixed], default: services}
         vat_exemption_reason: {type: string, description: Required when a line uses the 0 % rate}
         payment_terms_days: {type: integer, minimum: 0, maximum: 60}
+    InvoiceImportInput:
+      allOf:
+        - $ref: '#/components/schemas/InvoiceInput'
+        - type: object
+          required: [number, issue_date]
+          properties:
+            number: {type: string, pattern: '^F-\d{4}-\d{4,}$', description: 'Original number, e.g. F-2024-0003'}
+            issue_date: {type: string, format: date}
+            due_date: {type: string, format: date, description: Defaults to the issue date plus the payment terms}
     Invoice:
       allOf:
         - $ref: '#/components/schemas/InvoiceInput'
@@ -975,6 +996,7 @@ components:
             version: {type: integer}
             kind: {type: string, enum: [invoice, credit_note]}
             status: {$ref: '#/components/schemas/InvoiceStatus'}
+            imported: {type: boolean, description: Issued elsewhere and migrated with its original number and dates}
             number: {type: string}
             quote_id: {type: string}
             credited_invoice_id: {type: string}

@@ -79,6 +79,12 @@ missing) and the buyer snapshot (sealed for individuals), then runs **one MongoD
    `journal-<site>-<fiscal year>` counter);
 4. enqueues `finance.invoice.issued` and the audit record.
 
+`POST /v1/finance/invoices/import` (`finance.invoice.import`, elevated, admin mode) migrates an invoice issued by another
+system: it runs the same transaction with the original number (`F-YYYY-NNNN`, `number_taken` when it exists) and issue
+date instead of the counter and today's date. The sales entry is posted at the issue date in its own fiscal year, the
+PDF is archived with the original number, the invoice is flagged `imported` and is never submitted to the e-invoicing
+platform. The gap-free counters are not touched.
+
 The counter document is created beforehand outside the transaction (`$setOnInsert`); concurrent issuances conflict
 on it and the driver retries the whole transaction, so an aborted issuance never consumes a number: the sequence is
 **gap-free** and unique (unique index on `number`). `TestConcurrentIssuanceIsGapFree` issues 24 invoices
@@ -197,6 +203,7 @@ site and project parents (project roles act on their project documents) or the c
 | Read quotes / invoices | `finance.quote.read` / `finance.invoice.read` on the document (project scoped); otherwise 404; lists use the Lookup scope |
 | Create, edit, delete drafts, convert | `finance.quote.create/update/delete`, `finance.invoice.create/update/delete` (+ `finance.invoice.create` to convert) |
 | Issue, archive | `finance.invoice.issue` (sensitive) |
+| Import an invoice issued elsewhere | `finance.invoice.import` (elevated, admin mode) |
 | Payments | read `finance.payment.read` on the payment (project scoped: a payment whose settled documents all belong to one project carries its `project_id`; lists use the Lookup scope); record `finance.payment.record` (sensitive) on `atl:finance:<site>:payment/*` |
 | Bank transactions and categories | list, read, confirm, ignore, categorize, list and create categories `finance.payment.confirm` (sensitive) on `atl:finance:<site>:payment/*` |
 | Purchases | request `finance.purchase.request`; read requester or `finance.purchase.read`; approve, refuse, supplier invoice `finance.purchase.approve` (sensitive); edit, order, receive, cancel requester or approver |

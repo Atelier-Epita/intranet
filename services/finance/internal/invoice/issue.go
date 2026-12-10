@@ -124,12 +124,7 @@ func (s *Service) Issue(ctx context.Context, inv Invoice) (Invoice, error) {
 			return inv, unavailable(err)
 		}
 	}
-	terms := cfg.PaymentTermsDays
-	for _, t := range []*int{customerTerms, inv.PaymentTermsDays} {
-		if t != nil {
-			terms = *t
-		}
-	}
+	is := issuance{date: local, terms: termsOf(cfg, customerTerms, inv.PaymentTermsDays), fy: fy, cfg: cfg, seller: seller, buyer: buyer, now: now}
 	var out Invoice
 	err = s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
 		cur, found, err := store.Get[Invoice](ctx, s.Store.Invoices, store.ByID(inv.ID))
@@ -149,27 +144,12 @@ func (s *Service) Issue(ctx context.Context, inv Invoice) (Invoice, error) {
 		if err != nil {
 			return eff, err
 		}
-		cur.Number = FormatNumber(prefix, cur.SiteID, year, seq)
-		cur.Status, cur.IssueDate, cur.Seller, cur.Buyer = StatusIssued, local.Format(time.DateOnly), &seller, &buyer
-		if cur.Kind == KindInvoice {
-			cur.DueDate = local.AddDate(0, 0, terms).Format(time.DateOnly)
-		}
-		cur.Mentions = mentions(cur, cfg, terms)
-		cur.IssuedBy, cur.IssuedAt, cur.UpdatedAt = principal.FromContext(ctx).ID, &now, now
-		cur.PDF = &PDF{State: PDFPending, NextAttemptAt: &now}
-		cur.Version++
-		cur.SearchTerms = s.Store.Terms(cur.Texts()...)
-		if err := store.Put(ctx, s.Store.Invoices, cur.ID, cur.Version, cur); err != nil {
+		is.number = FormatNumber(prefix, cur.SiteID, year, seq)
+		var issued store.Effects
+		if out, issued, err = s.freeze(ctx, cur, is); err != nil {
 			return eff, err
 		}
-		piece := ledger.Piece{Site: cur.SiteID, Date: cur.IssueDate, Year: fy, Ref: cur.Number, Settings: cfg,
-			Label: strings.ToUpper(cur.Kind[:1]) + cur.Kind[1:] + " " + cur.Number, Source: ledger.Source{Kind: "invoice", ID: cur.ID}}
-		entry := ledger.Sale(piece, AuxOf(buyer), cur.Totals, cur.Kind == KindCreditNote)
-		if _, err := ledger.Post(ctx, s.Store, entry); err != nil {
-			return eff, err
-		}
-		out = cur
-		eff.Add(event(ctx, cur, EventIssued, "issue"))
+		eff.Add(issued)
 		return eff, nil
 	})
 	if err != nil {
@@ -180,6 +160,65 @@ func (s *Service) Issue(ctx context.Context, inv Invoice) (Invoice, error) {
 		s.Log.WarnContext(ctx, "invoice archiving deferred", "invoice", out.ID, "err", err)
 	}
 	return out, nil
+}
+
+// issuance holds what freezing a draft into an issued invoice needs.
+type issuance struct {
+	number string
+	// date is the issue date; due overrides the due date computed from terms when set.
+	date     time.Time
+	due      string
+	terms    int
+	fy       int
+	cfg      settings.Settings
+	seller   Seller
+	buyer    Buyer
+	now      time.Time
+	imported bool
+}
+
+// termsOf returns the payment terms in days: the draft's, else the customer's, else the default.
+func termsOf(cfg settings.Settings, customer, draft *int) int {
+	terms := cfg.PaymentTermsDays
+	for _, t := range []*int{customer, draft} {
+		if t != nil {
+			terms = *t
+		}
+	}
+	return terms
+}
+
+// freeze stores cur as issued within the transaction of ctx: number, dates, frozen identities,
+// mentions, PDF queue and the sales journal entry dated at the issue date. It returns the issued
+// invoice and its event and audit effects.
+func (s *Service) freeze(ctx context.Context, cur Invoice, is issuance) (Invoice, store.Effects, error) {
+	cur.Number, cur.Imported = is.number, is.imported
+	cur.Status, cur.IssueDate, cur.Seller, cur.Buyer = StatusIssued, is.date.Format(time.DateOnly), &is.seller, &is.buyer
+	if cur.Kind == KindInvoice {
+		cur.DueDate = is.date.AddDate(0, 0, is.terms).Format(time.DateOnly)
+		if is.due != "" {
+			cur.DueDate = is.due
+		}
+	}
+	cur.Mentions = mentions(cur, is.cfg, is.terms)
+	cur.IssuedBy, cur.IssuedAt, cur.UpdatedAt = principal.FromContext(ctx).ID, &is.now, is.now
+	cur.PDF = &PDF{State: PDFPending, NextAttemptAt: &is.now}
+	cur.Version++
+	cur.SearchTerms = s.Store.Terms(cur.Texts()...)
+	if err := store.Put(ctx, s.Store.Invoices, cur.ID, cur.Version, cur); err != nil {
+		return cur, store.Effects{}, err
+	}
+	piece := ledger.Piece{Site: cur.SiteID, Date: cur.IssueDate, Year: is.fy, Ref: cur.Number, Settings: is.cfg,
+		Label: strings.ToUpper(cur.Kind[:1]) + cur.Kind[1:] + " " + cur.Number, Source: ledger.Source{Kind: "invoice", ID: cur.ID}}
+	entry := ledger.Sale(piece, AuxOf(is.buyer), cur.Totals, cur.Kind == KindCreditNote)
+	if _, err := ledger.Post(ctx, s.Store, entry); err != nil {
+		return cur, store.Effects{}, err
+	}
+	action := "issue"
+	if cur.Imported {
+		action = "import"
+	}
+	return cur, event(ctx, cur, EventIssued, action), nil
 }
 
 // AuxOf returns the customer auxiliary account; individuals are pseudonymised (no clear name

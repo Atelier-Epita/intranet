@@ -123,6 +123,7 @@ déjà appliquées par l'API.
 | `finance.invoice.update` | projet |  |  |
 | `finance.invoice.delete` | projet |  |  |
 | `finance.invoice.issue` | globale |  | oui |
+| `finance.invoice.import` | globale | oui |  |
 | `finance.payment.read` | projet |  |  |
 | `finance.payment.record` | globale |  | oui |
 | `finance.payment.confirm` | globale |  | oui |

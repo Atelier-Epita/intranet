@@ -84,6 +84,7 @@ var permissions = join(
 	crud("finance.invoice", Project),
 	[]Permission{
 		{Name: "finance.invoice.issue", Scope: Global, Sensitive: true},
+		{Name: "finance.invoice.import", Scope: Global, Elevated: true},
 		{Name: "finance.payment.read", Scope: Project},
 		{Name: "finance.payment.record", Scope: Global, Sensitive: true},
 		{Name: "finance.payment.confirm", Scope: Global, Sensitive: true},
