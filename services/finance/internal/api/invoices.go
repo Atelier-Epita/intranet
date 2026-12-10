@@ -184,7 +184,7 @@ func (h *Handler) importInvoice(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	err := in.Legacy.Validate()
+	err := in.Validate()
 	var inv invoice.Invoice
 	if err == nil {
 		inv, err = h.Invoices.Prepare(ctx, in.Input)

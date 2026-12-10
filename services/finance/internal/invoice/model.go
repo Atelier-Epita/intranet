@@ -87,15 +87,15 @@ type PDF struct {
 
 // Invoice is an invoice or credit note.
 type Invoice struct {
-	ID                 string       `bson:"_id" json:"id"`
-	Version            int64        `bson:"version" json:"version"`
-	SiteID             string       `bson:"site_id" json:"site_id"`
-	ProjectID          string       `bson:"project_id,omitempty" json:"project_id,omitempty"`
-	QuoteID            string       `bson:"quote_id,omitempty" json:"quote_id,omitempty"`
-	OrderID            string       `bson:"order_id,omitempty" json:"order_id,omitempty"`
-	CustomerID         string       `bson:"customer_id" json:"customer_id"`
-	Kind               string       `bson:"kind" json:"kind"`
-	Status             string       `bson:"status" json:"status"`
+	ID         string `bson:"_id" json:"id"`
+	Version    int64  `bson:"version" json:"version"`
+	SiteID     string `bson:"site_id" json:"site_id"`
+	ProjectID  string `bson:"project_id,omitempty" json:"project_id,omitempty"`
+	QuoteID    string `bson:"quote_id,omitempty" json:"quote_id,omitempty"`
+	OrderID    string `bson:"order_id,omitempty" json:"order_id,omitempty"`
+	CustomerID string `bson:"customer_id" json:"customer_id"`
+	Kind       string `bson:"kind" json:"kind"`
+	Status     string `bson:"status" json:"status"`
 	// Imported marks an invoice issued elsewhere and migrated with its original number and dates.
 	Imported           bool         `bson:"imported,omitempty" json:"imported,omitempty"`
 	Number             string       `bson:"number,omitempty" json:"number,omitempty"`
