@@ -400,6 +400,17 @@ paths:
       responses:
         '201': {$ref: '#/components/responses/Payment'}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/payments/import:
+    post:
+      tags: [payments]
+      operationId: importPayment
+      summary: Record a payment received before the migration, at its original date
+      description: Same body and effects as recording a payment (settles the documents, posts the bank entry at the payment date), for migrated invoices. Overpayments are rejected.
+      x-permission: finance.payment.import (site, elevated, admin mode)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PaymentInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Payment'}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/finance/payments/{id}:
     parameters: [{$ref: '#/components/parameters/id'}]
     get:

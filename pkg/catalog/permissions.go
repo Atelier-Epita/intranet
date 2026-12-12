@@ -87,6 +87,7 @@ var permissions = join(
 		{Name: "finance.invoice.import", Scope: Global, Elevated: true},
 		{Name: "finance.payment.read", Scope: Project},
 		{Name: "finance.payment.record", Scope: Global, Sensitive: true},
+		{Name: "finance.payment.import", Scope: Global, Elevated: true},
 		{Name: "finance.payment.confirm", Scope: Global, Sensitive: true},
 		{Name: "finance.purchase.request", Scope: Project},
 		{Name: "finance.purchase.read", Scope: Project},

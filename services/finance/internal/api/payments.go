@@ -17,7 +17,8 @@ import (
 // finance.payment.confirm. Both write permissions are sensitive and checked at site level.
 func (h *Handler) registerPayments(g *gin.RouterGroup) {
 	g.GET("/payments", h.listPayments)
-	g.POST("/payments", h.recordPayment)
+	g.POST("/payments", h.recordPayment(access.PaymentRecord))
+	g.POST("/payments/import", h.recordPayment(access.PaymentImport))
 	g.GET("/payments/:id", func(c *gin.Context) {
 		ctx := c.Request.Context()
 		p, err := h.Payments.Load(ctx, c.Param("id"))
@@ -150,13 +151,17 @@ func (h *Handler) listPayments(c *gin.Context) {
 	page(c, items, p.Limit, func(p payment.Payment) string { return p.ID })
 }
 
-func (h *Handler) recordPayment(c *gin.Context) {
-	var in payment.Input
-	if !httpx.BindJSON(c, &in) || !h.allowSite(c, access.PaymentRecord, in.SiteID) {
-		return
+// recordPayment records the payment of the body, past dates included, for a caller holding perm
+// (finance.payment.record, or finance.payment.import for migrations).
+func (h *Handler) recordPayment(perm string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var in payment.Input
+		if !httpx.BindJSON(c, &in) || !h.allowSite(c, perm, in.SiteID) {
+			return
+		}
+		p, err := h.Payments.Record(c.Request.Context(), in)
+		respond(c, http.StatusCreated, p, err)
 	}
-	p, err := h.Payments.Record(c.Request.Context(), in)
-	respond(c, http.StatusCreated, p, err)
 }
 
 func (h *Handler) listTransactions(c *gin.Context) {

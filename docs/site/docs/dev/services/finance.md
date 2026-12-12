@@ -204,7 +204,7 @@ site and project parents (project roles act on their project documents) or the c
 | Create, edit, delete drafts, convert | `finance.quote.create/update/delete`, `finance.invoice.create/update/delete` (+ `finance.invoice.create` to convert) |
 | Issue, archive | `finance.invoice.issue` (sensitive) |
 | Import an invoice issued elsewhere | `finance.invoice.import` (elevated, admin mode) |
-| Payments | read `finance.payment.read` on the payment (project scoped: a payment whose settled documents all belong to one project carries its `project_id`; lists use the Lookup scope); record `finance.payment.record` (sensitive) on `atl:finance:<site>:payment/*` |
+| Payments | read `finance.payment.read` on the payment (project scoped: a payment whose settled documents all belong to one project carries its `project_id`; lists use the Lookup scope); record `finance.payment.record` (sensitive) on `atl:finance:<site>:payment/*`; `POST /v1/finance/payments/import` takes the same body for migrated invoices with `finance.payment.import` (elevated, admin mode) |
 | Bank transactions and categories | list, read, confirm, ignore, categorize, list and create categories `finance.payment.confirm` (sensitive) on `atl:finance:<site>:payment/*` |
 | Purchases | request `finance.purchase.request`; read requester or `finance.purchase.read`; approve, refuse, supplier invoice `finance.purchase.approve` (sensitive); edit, order, receive, cancel requester or approver |
 | Expense claims | create and submit `finance.expense.submit` (requester only edits); read requester or `finance.expense.approve`; approve / refuse `finance.expense.approve` (sensitive), never the requester |

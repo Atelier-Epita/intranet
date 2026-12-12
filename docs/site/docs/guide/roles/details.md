@@ -126,6 +126,7 @@ déjà appliquées par l'API.
 | `finance.invoice.import` | globale | oui |  |
 | `finance.payment.read` | projet |  |  |
 | `finance.payment.record` | globale |  | oui |
+| `finance.payment.import` | globale | oui |  |
 | `finance.payment.confirm` | globale |  | oui |
 | `finance.purchase.request` | projet |  |  |
 | `finance.purchase.read` | projet |  |  |

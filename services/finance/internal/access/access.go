@@ -37,6 +37,7 @@ const (
 	InvoiceImport   = "finance.invoice.import"
 	PaymentRead     = "finance.payment.read"
 	PaymentRecord   = "finance.payment.record"
+	PaymentImport   = "finance.payment.import"
 	PaymentConfirm  = "finance.payment.confirm"
 	PurchaseRequest = "finance.purchase.request"
 	PurchaseRead    = "finance.purchase.read"
