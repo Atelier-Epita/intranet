@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "appRoot": "/home/martin/Documents/Atelier/intranet2/web",
+  "repoRoot": "/home/martin/Documents/Atelier/intranet2",
+  "contextRoot": "/home/martin/Documents/Atelier/intranet2",
+  "sessionRoot": "/home/martin/Documents/Atelier/intranet2/web/.impeccable/live",
+  "productPath": "/home/martin/Documents/Atelier/intranet2/PRODUCT.md",
+  "designPath": "/home/martin/Documents/Atelier/intranet2/DESIGN.md",
+  "resolvedFrom": "target:web"
+}
