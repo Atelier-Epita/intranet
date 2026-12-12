@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { SearchLg } from '@untitledui/icons';
-import { type KeyboardEvent, useId, useMemo, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SEARCH_MIN_CHARS, search } from '../api/search';
 import { ResultLabel } from '../features/search/ResultLabel';
@@ -25,6 +25,7 @@ export function SearchBar() {
   const navigate = useNavigate();
   const id = useId();
   const listId = `${id}-results`;
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -37,6 +38,19 @@ export function SearchBar() {
   // The "see all" option follows the results.
   const seeAll = flat.length;
   const count = flat.length > 0 ? flat.length + 1 : 0;
+
+  // Ctrl/Cmd+K focuses the bar from anywhere.
+  useEffect(() => {
+    const onShortcut = (e: globalThis.KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, []);
 
   function go(href: string) {
     setOpen(false);
@@ -79,6 +93,7 @@ export function SearchBar() {
       />
       <input
         id={id}
+        ref={inputRef}
         type="search"
         role="combobox"
         className="h-10 w-full min-w-0 rounded-lg bg-primary py-2 pr-3 pl-10 text-md text-primary shadow-xs outline-hidden ring-1 ring-primary ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand sm:text-sm"

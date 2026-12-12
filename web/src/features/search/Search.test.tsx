@@ -127,6 +127,17 @@ describe('SearchBar', () => {
     expect(screen.queryByRole('option')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Aucun résultat');
   });
+
+  it('focuses the input on Ctrl+K and Cmd+K', () => {
+    renderApp(<SearchBar />);
+    const input = screen.getByRole('combobox');
+    expect(input).not.toHaveFocus();
+    fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+    expect(input).toHaveFocus();
+    input.blur();
+    fireEvent.keyDown(document.body, { key: 'K', metaKey: true });
+    expect(input).toHaveFocus();
+  });
 });
 
 describe('SearchPage', () => {
