@@ -10,7 +10,8 @@
       "!**/coverage",
       "!**/.output",
       "!**/playwright-report",
-      "!**/test-results"
+      "!**/test-results",
+      "!**/.impeccable"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
