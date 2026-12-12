@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-12T00:00:00Z",
+  "title": "Design System: Atelier Intranet",
+  "extensions": {
+    "colorMeta": {
+      "atelier-yellow": { "role": "primary", "displayName": "Atelier Yellow", "canonical": "#fab60a", "tonalRamp": ["#442803", "#764b0f", "#8f5b0c", "#b37506", "#dc9a03", "#fab60a", "#fcd05a", "#fef0c3"] },
+      "night-blue": { "role": "neutral", "displayName": "Night Blue", "canonical": "#222838", "tonalRamp": ["#222838", "#2a3043", "#343b50", "#474e63", "#5c6378", "#767c8f", "#cbced7", "#eff0f4"] },
+      "drawing-paper": { "role": "neutral", "displayName": "Drawing Paper", "canonical": "#f4f6f8", "tonalRamp": ["#526078", "#7d8a9c", "#b6c1cc", "#cdd5dd", "#e4e9ee", "#eef1f4", "#f4f6f8", "#fbfbfc"] }
+    },
+    "typographyMeta": {
+      "display-xs": { "displayName": "Display", "purpose": "Page h1 in PageHeader." },
+      "title": { "displayName": "Title", "purpose": "Modal and card headings." },
+      "body": { "displayName": "Body", "purpose": "Default text." },
+      "label": { "displayName": "Label", "purpose": "Buttons, nav items, badges, table headers." }
+    },
+    "shadows": [
+      { "name": "card", "value": "0px 1px 2px rgba(0, 0, 0, 0.05)", "purpose": "Cards and stat tiles, paired with a 1px secondary ring." },
+      { "name": "modal", "value": "0px 20px 24px -4px rgba(16, 24, 40, 0.08), 0px 8px 8px -4px rgba(16, 24, 40, 0.03)", "purpose": "Modals and slide-outs (Untitled shadow-xl)." }
+    ],
+    "motion": [
+      { "name": "overlay-enter", "value": "300ms ease-out, fade-in and zoom-in-95", "purpose": "Modal entry. All motion collapses to 0.01ms under prefers-reduced-motion." }
+    ],
+    "breakpoints": [
+      { "name": "xxs", "value": "320px" },
+      { "name": "xs", "value": "600px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "custom",
+      "refersTo": "button-primary",
+      "description": "Solid yellow action with black text.",
+      "html": "<button class=\"ds-btn-primary\">Enregistrer</button>",
+      "css": ".ds-btn-primary{background:#fab60a;color:#000;font:600 14px/20px 'Atkinson Hyperlegible',system-ui,sans-serif;padding:10px 16px;border:0;border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.05);cursor:pointer}.ds-btn-primary:hover{background:#fbbf2a}.ds-btn-primary:focus-visible{outline:2px solid #222838;outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "custom",
+      "refersTo": "button-secondary",
+      "description": "White button with an inset ring for secondary actions.",
+      "html": "<button class=\"ds-btn-secondary\">Annuler</button>",
+      "css": ".ds-btn-secondary{background:#fff;color:#222838;font:600 14px/20px 'Atkinson Hyperlegible',system-ui,sans-serif;padding:10px 16px;border:0;border-radius:8px;box-shadow:inset 0 0 0 1px #cbced7,0 1px 2px rgba(0,0,0,.05);cursor:pointer}.ds-btn-secondary:hover{background:#f6f7f9}.ds-btn-secondary:focus-visible{outline:2px solid #222838;outline-offset:2px}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Dashboard widget with a coloured top rule and washed header.",
+      "html": "<section class=\"ds-card\"><header>Emprunts en cours</header><p>3 outils à rendre cette semaine.</p></section>",
+      "css": ".ds-card{background:#fff;color:#222838;border-radius:12px;border-top:3px solid rgba(48,86,155,.55);box-shadow:0 1px 2px rgba(0,0,0,.05),0 0 0 1px #e2e4ea;font:400 16px/24px 'Atkinson Hyperlegible',system-ui,sans-serif}.ds-card header{padding:16px 20px;font-weight:600;background:#f3f6fb;border-radius:9px 9px 0 0;border-bottom:1px solid #e2e4ea}.ds-card p{margin:0;padding:16px 20px}"
+    },
+    {
+      "name": "Navigation Item",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Rectangular sidebar item; the current page gets a yellow left bar.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item\" aria-current=\"page\" href=\"#\">Inventaire</a><a class=\"ds-nav-item\" href=\"#\">Emprunts</a></nav>",
+      "css": ".ds-nav{width:240px;background:#fff;border-right:1px solid #e2e4ea}.ds-nav-item{display:flex;align-items:center;min-height:44px;padding:10px 16px;border-left:4px solid transparent;color:#474e63;font:700 14px/20px 'Atkinson Hyperlegible',system-ui,sans-serif;text-decoration:none}.ds-nav-item:hover{background:#f6f7f9;color:#222838}.ds-nav-item[aria-current=page]{border-left-color:#fab60a;background:#f6f7f9;color:#222838}.ds-nav-item:focus-visible{outline:2px solid #222838;outline-offset:-2px}"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "status-badge",
+      "description": "Pill status with a leading dot.",
+      "html": "<span class=\"ds-badge\"><i></i>En cours</span>",
+      "css": ".ds-badge{display:inline-flex;align-items:center;gap:6px;background:#eaf0fb;color:#30569b;border-radius:9999px;padding:2px 10px;font:600 12px/18px 'Atkinson Hyperlegible',system-ui,sans-serif}.ds-badge i{width:6px;height:6px;border-radius:9999px;background:#30569b}"
+    },
+    {
+      "name": "Stat Tile",
+      "kind": "card",
+      "description": "Key figure with a toned left border and wash.",
+      "html": "<div class=\"ds-stat\"><dl><dt>Outils prêtés</dt><dd>42</dd></dl></div>",
+      "css": ".ds-stat{border-radius:12px;border-left:3px solid #30569b;background:#f6f9fd;box-shadow:0 1px 2px rgba(0,0,0,.05),0 0 0 1px #e2e4ea;padding:16px;font-family:'Atkinson Hyperlegible',system-ui,sans-serif}.ds-stat dl{margin:0}.ds-stat dt{font-weight:600;font-size:14px;color:#5c6378}.ds-stat dd{margin:4px 0 0;font-weight:600;font-size:24px;line-height:32px;color:#222838;font-variant-numeric:tabular-nums}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Workshop Drafting Table",
+    "overview": "Every screen is a sheet of drawing paper on a bench: a flat, faintly grained pale-grey ground, ruled lines, dark-blue ink, and one yellow pencil mark for the thing you can do next.",
+    "keyCharacteristics": [
+      "Flat paper ground with static SVG grain; never gradients.",
+      "Dark-blue ink for text and brand-coloured text in light mode; yellow carries actions and small marks only.",
+      "Rounded content (cards, inputs, buttons, modals) against a rectangular, left-barred sidebar.",
+      "Blue, teal and warm washes tint dashboard cards and stats; yellow stays the one brand accent.",
+      "Atkinson Hyperlegible everywhere, for legibility first.",
+      "Light by default with a full dark theme from the same tokens."
+    ],
+    "rules": [
+      { "name": "The Pencil Mark Rule", "body": "Yellow is for the next action and small marks. If more than a thin slice of a screen is yellow, remove some.", "section": "colors" },
+      { "name": "The Ink-Not-Yellow Rule", "body": "Brand text and focus rings are dark blue in light mode and yellow in dark mode; yellow text on light surfaces is forbidden for contrast.", "section": "colors" },
+      { "name": "The Tokens Only Rule", "body": "No hard-coded colours in components or images; use semantic tokens so the dark theme and extensions like Dark Reader work.", "section": "colors" },
+      { "name": "The Static Texture Rule", "body": "Grain and grid are static repeating SVG tiles behind content, never gradients, and never over text.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use Untitled UI components and the existing Card, StatCard, StatusBadge, PageHeader, AppModal wrappers before building anything new.",
+      "Do put yellow (#fab60a) on primary actions with black text, and on small marks only.",
+      "Do keep sidebar items rectangular while everything else is rounded (8px, 12px, 16px).",
+      "Do use semantic colour tokens and the .paper surface; provide a dark counterpart for every colour.",
+      "Do pair meaningful icons with navigation and category labels.",
+      "Do open details, forms and confirmations in URL-driven modals or slide-outs."
+    ],
+    "donts": [
+      "Don't let the Untitled default purple appear anywhere; brand tokens map to yellow and dark blue.",
+      "Don't use large solid yellow backgrounds or brand decoration on every card.",
+      "Don't set yellow text on light backgrounds.",
+      "Don't use gradients for texture, or hard-coded colours in components and images.",
+      "Don't add full pages for details or forms; list pages are the only full pages.",
+      "Don't let elements overlap at any width from 360px."
+    ]
+  }
+}
