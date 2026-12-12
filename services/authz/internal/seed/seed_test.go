@@ -3,6 +3,7 @@ package seed_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	authzv1 "github.com/Atelier-Epita/intranet/pkg/gen/authz/v1"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
@@ -39,7 +40,7 @@ func TestRun(t *testing.T) {
 		t.Fatal("organization not seeded")
 	}
 	bg := context.Background()
-	admin := principal.Principal{ID: seed.DevAdminID, Kind: principal.KindUser}
+	admin := principal.Principal{ID: seed.DevAdminID, Kind: principal.KindUser, ACR: "passkey", AuthTime: time.Now()}
 	if r, _ := e.Authz.Decide(bg, admin, "authz.role.update", "atl:authz:*:role/x", nil); r != authzv1.Reason_REASON_ALLOWED {
 		t.Fatalf("dev admin: %v", r)
 	}

@@ -20,7 +20,7 @@ func TestLookup(t *testing.T) {
 		grant("inventory.item.update", "atl:inventory:strasbourg:item/i7"),
 		grant("inventory.item.update", "atl:inventory:*:item/bad/*"),
 		grant("inventory.item.read", "atl:inventory:*:item/*"),
-		grant("audit.record.read", "atl:audit:*:record/*"),
+		grant("authz.role.update", "atl:authz:*:role/*"),
 	}}
 	user := principal.Principal{ID: "u1", Kind: principal.KindUser}
 	s, err := a.Lookup(ctx, user, "inventory.item.update")
@@ -31,7 +31,7 @@ func TestLookup(t *testing.T) {
 	if s, _ := a.Lookup(ctx, user, "inventory.item.read"); !s.All {
 		t.Fatal("organization grant")
 	}
-	if s, _ := a.Lookup(ctx, user, "audit.record.read"); s.All {
+	if s, _ := a.Lookup(ctx, user, "authz.role.update"); s.All {
 		t.Fatal("sensitive without step-up must be empty")
 	}
 	if s, _ := a.Lookup(ctx, user, "nope.nope.nope"); s.All || len(s.Sites) > 0 {

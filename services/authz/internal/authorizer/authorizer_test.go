@@ -83,7 +83,7 @@ func fixture() (*fakeDir, *fakeEngine, *Authorizer) {
 			"lab": {ID: "lab", Name: "Lab", Grants: []model.Grant{
 				grant("inventory.item.update", "atl:inventory:paris:item/*"),
 				grant("inventory.item.read_all", "atl:inventory:*:item/*"),
-				grant("audit.record.read", "atl:audit:*:record/*"),
+				grant("authz.role.update", "atl:authz:*:role/*"),
 				grant("inventory.item.read", "atl:inventory:*:item/*"),
 			}},
 			"def": {ID: "def", Name: "Membre", Grants: []model.Grant{grant("events.event.create", "atl:events:*:event/*")}},
@@ -97,7 +97,7 @@ func fixture() (*fakeDir, *fakeEngine, *Authorizer) {
 	e := &fakeEngine{allow: map[string]map[string]bool{
 		"update":                  {"user:u1": true, "api_key:k1": true, "api_key:k2": true},
 		"inventory_item_read_all": {"user:u1": true},
-		"audit_record_read":       {"user:u1": true},
+		"authz_role_update":       {"user:u1": true},
 		"events_event_create":     {"role:def": true},
 	}}
 	return d, e, New(d, e, Options{DefaultRole: "Membre"})
@@ -121,9 +121,9 @@ func TestDecide(t *testing.T) {
 		{principal.Principal{ID: "u2", Kind: principal.KindUser}, "events.event.create", "atl:events:*:event/*", authzv1.Reason_REASON_ALLOWED},
 		{user, "inventory.item.read_all", "atl:inventory:*:item/*", authzv1.Reason_REASON_ADMIN_MODE_REQUIRED},
 		{principal.Principal{ID: "u1", Kind: principal.KindUser, AdminMode: true}, "inventory.item.read_all", "atl:inventory:*:item/*", authzv1.Reason_REASON_ALLOWED},
-		{user, "audit.record.read", "atl:audit:*:record/*", authzv1.Reason_REASON_STEP_UP_REQUIRED},
-		{principal.Principal{ID: "u1", Kind: principal.KindUser, ACR: "passkey", AuthTime: now}, "audit.record.read", "atl:audit:*:record/*", authzv1.Reason_REASON_ALLOWED},
-		{principal.Principal{ID: "u1", Kind: principal.KindUser, ACR: "passkey", AuthTime: now.Add(-time.Hour)}, "audit.record.read", "atl:audit:*:record/*", authzv1.Reason_REASON_STEP_UP_REQUIRED},
+		{user, "authz.role.update", "atl:authz:*:role/*", authzv1.Reason_REASON_STEP_UP_REQUIRED},
+		{principal.Principal{ID: "u1", Kind: principal.KindUser, ACR: "passkey", AuthTime: now}, "authz.role.update", "atl:authz:*:role/*", authzv1.Reason_REASON_ALLOWED},
+		{principal.Principal{ID: "u1", Kind: principal.KindUser, ACR: "passkey", AuthTime: now.Add(-time.Hour)}, "authz.role.update", "atl:authz:*:role/*", authzv1.Reason_REASON_STEP_UP_REQUIRED},
 		{principal.Principal{ID: "k1", Kind: principal.KindAPIKey}, "inventory.item.update", "atl:inventory:paris:item/i1", authzv1.Reason_REASON_ALLOWED},
 		{principal.Principal{ID: "k2", Kind: principal.KindAPIKey}, "inventory.item.update", "atl:inventory:paris:item/i1", authzv1.Reason_REASON_ALLOWED},
 		{principal.Principal{ID: "old", Kind: principal.KindAPIKey}, "inventory.item.update", "atl:inventory:paris:item/i1", authzv1.Reason_REASON_DENIED},
@@ -157,7 +157,7 @@ func TestCheck(t *testing.T) {
 	if err := a.Check(user, "inventory.item.update", arn.New("inventory", "paris", "item", "i1"), arn.New("settings", "paris", "site", "paris")); err != nil {
 		t.Fatalf("allowed: %v", err)
 	}
-	for perm, code := range map[string]string{"audit.record.read": "step_up_required", "inventory.item.read_all": "admin_mode_required", "finance.export.run": "forbidden"} {
+	for perm, code := range map[string]string{"authz.role.update": "step_up_required", "inventory.item.read_all": "admin_mode_required", "finance.export.run": "forbidden"} {
 		if err := a.Check(user, perm, arn.New("x", "*", "y", "*")); problem.From(err).Code != code {
 			t.Errorf("%s: %v", perm, err)
 		}

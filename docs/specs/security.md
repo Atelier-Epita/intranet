@@ -7,8 +7,10 @@
 - Second factors are intranet-native: users register TOTP apps and WebAuthn security keys / passkeys in the
   intranet (`authz`, `/v1/authz/me/mfa`). TOTP secrets are encrypted with the user's data key (crypto-shredded
   at erasure). The first factor needs a session; adding more or deleting one needs a fresh step-up.
-- Step-up authentication: sensitive data (ID documents, finance, member PII exports) requires a second factor
-  validation less than 15 minutes old. The gateway verifies the factor through authz
+- Step-up authentication: only destructive or privilege-changing writes (bank accounts, organisation and site
+  settings, role create/update/delete/assign, member create/delete/force-delete, member PII export) require a
+  second factor validation. Reads never do. The set is the `Sensitive` flag in `pkg/catalog/permissions.go`.
+  The factor must be less than 15 minutes old. The gateway verifies the factor through authz
   (`/v1/auth/step-up/challenge` and `/verify`), then sets the session `acr` (`passkey`) and `auth_time` that
   services check. Five failed verifications in 5 minutes lock step-up for the user (persisted). TOTP codes
   cannot be replayed.

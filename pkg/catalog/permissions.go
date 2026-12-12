@@ -1,5 +1,7 @@
 package catalog
 
+import "slices"
+
 // crud returns read/create/update/delete permissions for a resource.
 func crud(prefix string, scope Scope) []Permission {
 	return []Permission{
@@ -8,6 +10,15 @@ func crud(prefix string, scope Scope) []Permission {
 		{Name: prefix + ".update", Scope: scope},
 		{Name: prefix + ".delete", Scope: scope},
 	}
+}
+
+// crudSensitive is crud with step-up required on the given actions (e.g. "create").
+func crudSensitive(prefix string, scope Scope, actions ...string) []Permission {
+	out := crud(prefix, scope)
+	for i := range out {
+		out[i].Sensitive = slices.Contains(actions, out[i].Action())
+	}
+	return out
 }
 
 func join(groups ...[]Permission) []Permission {
@@ -20,17 +31,17 @@ func join(groups ...[]Permission) []Permission {
 
 var permissions = join(
 	// Authorization.
-	crud("authz.role", Global),
+	crudSensitive("authz.role", Global, "create", "update", "delete"),
 	[]Permission{
-		{Name: "authz.role.assign", Scope: Global},
+		{Name: "authz.role.assign", Scope: Global, Sensitive: true},
 		{Name: "authz.apikey.read", Scope: Global, Elevated: true},
 		{Name: "authz.apikey.revoke", Scope: Global, Elevated: true},
-		{Name: "authz.login.read", Scope: Global, Sensitive: true},
+		{Name: "authz.login.read", Scope: Global},
 	},
 	// Members.
-	crud("members.member", Global),
+	crudSensitive("members.member", Global, "create", "delete"),
 	[]Permission{
-		{Name: "members.member.read_private", Scope: Global, Sensitive: true},
+		{Name: "members.member.read_private", Scope: Global},
 		{Name: "members.member.export", Scope: Global, Sensitive: true},
 		{Name: "members.member.force_delete", Scope: Global, Sensitive: true},
 		{Name: "members.status.manage", Scope: Global},
@@ -38,9 +49,9 @@ var permissions = join(
 		{Name: "members.training.validate", Scope: Global},
 	},
 	// Audit.
-	[]Permission{{Name: "audit.record.read", Scope: Global, Sensitive: true}},
+	[]Permission{{Name: "audit.record.read", Scope: Global}},
 	// Settings.
-	[]Permission{{Name: "settings.organization.update", Scope: Global}, {Name: "settings.site.manage", Scope: Global}},
+	[]Permission{{Name: "settings.organization.update", Scope: Global, Sensitive: true}, {Name: "settings.site.manage", Scope: Global, Sensitive: true}},
 	// Inventory.
 	crud("inventory.item", Project),
 	crud("inventory.location", Global),
@@ -58,7 +69,7 @@ var permissions = join(
 	[]Permission{
 		{Name: "borrowing.sheet.approve", Scope: Global},
 		{Name: "borrowing.sheet.read_all", Scope: Global, Elevated: true},
-		{Name: "borrowing.identity.read", Scope: Global, Sensitive: true},
+		{Name: "borrowing.identity.read", Scope: Global},
 		{Name: "borrowing.person.manage", Scope: Global},
 	},
 	// Events.
@@ -83,21 +94,21 @@ var permissions = join(
 	crud("finance.quote", Project),
 	crud("finance.invoice", Project),
 	[]Permission{
-		{Name: "finance.invoice.issue", Scope: Global, Sensitive: true},
+		{Name: "finance.invoice.issue", Scope: Global},
 		{Name: "finance.invoice.import", Scope: Global, Elevated: true},
 		{Name: "finance.payment.read", Scope: Project},
-		{Name: "finance.payment.record", Scope: Global, Sensitive: true},
+		{Name: "finance.payment.record", Scope: Global},
 		{Name: "finance.payment.import", Scope: Global, Elevated: true},
-		{Name: "finance.payment.confirm", Scope: Global, Sensitive: true},
+		{Name: "finance.payment.confirm", Scope: Global},
 		{Name: "finance.purchase.request", Scope: Project},
 		{Name: "finance.purchase.read", Scope: Project},
-		{Name: "finance.purchase.approve", Scope: Global, Sensitive: true},
+		{Name: "finance.purchase.approve", Scope: Global},
 		{Name: "finance.expense.submit", Scope: Global},
-		{Name: "finance.expense.approve", Scope: Global, Sensitive: true},
-		{Name: "finance.budget.manage", Scope: Global, Sensitive: true},
-		{Name: "finance.account.read", Scope: Global, Sensitive: true},
+		{Name: "finance.expense.approve", Scope: Global},
+		{Name: "finance.budget.manage", Scope: Global},
+		{Name: "finance.account.read", Scope: Global},
 		{Name: "finance.account.manage", Scope: Global, Sensitive: true},
-		{Name: "finance.export.run", Scope: Global, Sensitive: true},
+		{Name: "finance.export.run", Scope: Global},
 	},
 	// Sales (the catalogue is organisation-wide: categories use the product permissions).
 	crud("sales.product", Global),

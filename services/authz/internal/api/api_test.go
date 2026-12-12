@@ -76,7 +76,9 @@ func items(out map[string]any) []any {
 }
 
 var (
-	admin   = &principal.Principal{ID: seed.DevAdminID, Kind: principal.KindUser}
+	// admin has a fresh step-up: role, member and organisation writes require one.
+	admin   = &principal.Principal{ID: seed.DevAdminID, Kind: principal.KindUser, ACR: "passkey", AuthTime: time.Now()}
+	adminNS = &principal.Principal{ID: seed.DevAdminID, Kind: principal.KindUser}
 	adminX  = &principal.Principal{ID: seed.DevAdminID, Kind: principal.KindUser, AdminMode: true}
 	adminSU = &principal.Principal{ID: seed.DevAdminID, Kind: principal.KindUser, ACR: "passkey", AuthTime: time.Now()}
 	member  = &principal.Principal{ID: "member-1", Kind: principal.KindUser}
@@ -181,8 +183,11 @@ func TestPermissionsAndLogins(t *testing.T) {
 	if code, _ := c.do(someKey, http.MethodGet, "/v1/authz/me/logins", nil); code != http.StatusForbidden {
 		t.Fatalf("key logins: %d", code)
 	}
-	if code, out := c.do(admin, http.MethodGet, "/v1/authz/logins", nil); code != http.StatusForbidden || out["code"] != "step_up_required" {
-		t.Fatalf("logins without step-up: %d %v", code, out)
+	if code, out := c.do(adminNS, http.MethodPost, "/v1/authz/roles", map[string]any{"name": "X"}); code != http.StatusForbidden || out["code"] != "step_up_required" {
+		t.Fatalf("role create without step-up: %d %v", code, out)
+	}
+	if code, _ := c.do(adminNS, http.MethodGet, "/v1/authz/logins?user_id=x", nil); code != http.StatusOK {
+		t.Fatalf("logins read needs no step-up: %d", code)
 	}
 	if code, _ := c.do(adminSU, http.MethodGet, "/v1/authz/logins?user_id=x", nil); code != http.StatusOK {
 		t.Fatalf("logins: %d", code)

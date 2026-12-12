@@ -128,11 +128,11 @@ func TestStepUp(t *testing.T) {
 		perm, text string
 		want       bool
 	}{
-		{"finance.account.read", "", true},
-		{"finance.budget.manage, finance.export.run", "", true},
+		{"finance.account.manage", "", true},
+		{"finance.account.manage, settings.site.manage", "", true},
 		{"requester or finance.expense.approve", "", false},
-		{"finance.budget.manage (scope)", "", false},
-		{"finance.budget.manage, finance.purchase.read for project budgets", "", false},
+		{"finance.account.manage (scope)", "", false},
+		{"finance.account.manage, finance.purchase.read for project budgets", "", false},
 		{"inventory.item.read", "", false},
 		{"nope.thing.read", "", false},
 		{"", "Decrypted identity (step-up, audited)", true},
