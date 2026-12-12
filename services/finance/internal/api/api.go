@@ -64,6 +64,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	h.registerExpenses(g.Group("/expenses"))
 	h.registerBudgets(g.Group("/budgets"))
 	g.GET("/summary", h.summary)
+	g.GET("/summary/charts", h.charts)
 	g.GET("/journal", h.journal)
 	g.GET("/exports/fec", h.fec)
 	r.Group("/internal/v1", principal.RequireAuth()).POST("/attachments/authorize", h.authorizeAttachment)

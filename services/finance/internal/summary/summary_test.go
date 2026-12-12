@@ -117,3 +117,69 @@ func TestPendingAndTopBudgets(t *testing.T) {
 		t.Fatalf("all %+v", all)
 	}
 }
+
+func TestMonths(t *testing.T) {
+	got := summary.Months("2026-02-15", 3)
+	if len(got) != 3 || got[0] != "2025-12" || got[2] != "2026-02" {
+		t.Fatalf("months %v", got)
+	}
+	if summary.Months("bad", 3) != nil || summary.Months("2026-02-15", 0) != nil {
+		t.Fatal("invalid input")
+	}
+}
+
+func TestChartSeries(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testenv.As(testenv.Treasurer)
+	c := e.Company(t)
+	a := e.Issued(t, c.ID, testenv.Line("Stickers", 1, 1000, 2000)) // 12.00, due 2026-11-06
+	rec := func(date string, incoming bool, cents int64, allocs []payment.Allocation) {
+		t.Helper()
+		if _, err := e.Payments.Record(ctx, payment.Input{SiteID: "paris", Date: date, Method: "transfer", Incoming: incoming,
+			AmountCents: cents, Allocations: allocs}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec("2026-09-10", true, 500, []payment.Allocation{{Kind: payment.KindInvoice, ID: a.ID, AmountCents: 500}})
+	s := &summary.Service{Store: e.Store}
+	bg := context.Background()
+
+	flow, err := s.Cashflow(bg, paris, "", "2026-10-08", 3)
+	if err != nil || len(flow) != 3 || flow[0].Month != "2026-08" || flow[1].InCents != 500 || flow[2].InCents != 0 {
+		t.Fatalf("cashflow %+v %v", flow, err)
+	}
+	if flow, _ = s.Cashflow(bg, lyon, "", "2026-10-08", 3); flow[1].InCents != 0 {
+		t.Fatalf("other site %+v", flow)
+	}
+
+	for today, want := range map[string]string{"2026-11-06": summary.NotDue, "2026-11-20": summary.Late30, "2026-12-20": summary.Late60, "2027-03-01": summary.Late60p} {
+		aging, err := s.Aging(bg, paris, "", today)
+		if err != nil || len(aging) != 4 {
+			t.Fatalf("aging %+v %v", aging, err)
+		}
+		for _, b := range aging {
+			if (b.Key == want) != (b.Count == 1) || (b.Key == want && b.TotalCents != 700) {
+				t.Fatalf("%s: bucket %+v", today, b)
+			}
+		}
+	}
+
+	member := testenv.As(testenv.Member)
+	x, err := e.Expenses.Prepare(member, expense.Input{SiteID: "paris", Title: "Taxi", Date: "2026-10-05", Category: "travel", AmountCents: 2400})
+	if err == nil {
+		x, err = e.Expenses.Create(member, x)
+	}
+	if err == nil {
+		x, err = e.Expenses.Submit(member, x)
+	}
+	if err == nil {
+		_, err = e.Expenses.Decide(ctx, x, true, "")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	spend, err := s.SpendByCategory(bg, paris, "", "2026-10-08", 3)
+	if err != nil || len(spend) != 1 || spend[0].Category != "travel" || spend[0].TotalCents != 2400 {
+		t.Fatalf("spend %+v %v", spend, err)
+	}
+}
