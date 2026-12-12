@@ -101,7 +101,28 @@
     "title": "Finance dashboard",
     "overdue": "Overdue invoices",
     "purchaseApprovals": "Purchases to approve",
-    "expenseApprovals": "Expense claims to approve"
+    "expenseApprovals": "Expense claims to approve",
+    "charts": {
+      "income": "Received",
+      "outgo": "Paid out",
+      "cashflow": "Revenue and expenses",
+      "cashflowHelp": "Payments received and paid out per month, last 12 months.",
+      "empty": "No data over this period.",
+      "net": "Cumulative net cash",
+      "netHelp": "Running total of received minus paid out.",
+      "netNow": "Net over the period: {{amount}}",
+      "aging": "Receivables by lateness",
+      "agingHelp": "Amount left to settle on unpaid invoices.",
+      "agingEmpty": "No unpaid invoices.",
+      "agingBuckets": {
+        "not_due": "Not yet due",
+        "late_30": "Late 1–30 days",
+        "late_60": "Late 31–60 days",
+        "late_60_plus": "Late over 60 days"
+      },
+      "spending": "Expense claims by category",
+      "spendingHelp": "Approved claims over the last 12 months."
+    }
   },
   "parties": {
     "customers": {

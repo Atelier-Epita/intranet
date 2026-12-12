@@ -101,7 +101,28 @@
     "title": "Tableau de bord financier",
     "overdue": "Factures en retard",
     "purchaseApprovals": "Achats à approuver",
-    "expenseApprovals": "Notes de frais à approuver"
+    "expenseApprovals": "Notes de frais à approuver",
+    "charts": {
+      "income": "Encaissé",
+      "outgo": "Décaissé",
+      "cashflow": "Recettes et dépenses",
+      "cashflowHelp": "Paiements reçus et émis par mois, 12 derniers mois.",
+      "empty": "Aucune donnée sur cette période.",
+      "net": "Trésorerie nette cumulée",
+      "netHelp": "Cumul des encaissements moins les décaissements.",
+      "netNow": "Solde net sur la période : {{amount}}",
+      "aging": "Créances par retard",
+      "agingHelp": "Montant restant dû sur les factures impayées.",
+      "agingEmpty": "Aucune facture impayée.",
+      "agingBuckets": {
+        "not_due": "Pas encore échues",
+        "late_30": "Retard de 1 à 30 jours",
+        "late_60": "Retard de 31 à 60 jours",
+        "late_60_plus": "Retard de plus de 60 jours"
+      },
+      "spending": "Notes de frais par catégorie",
+      "spendingHelp": "Notes approuvées sur les 12 derniers mois."
+    }
   },
   "parties": {
     "customers": {

@@ -165,6 +165,24 @@ export function getFinanceSummary(
   return request(`${BASE}/summary`, { query: filters, signal });
 }
 
+/** Dashboard chart series; series the caller may not see are absent. */
+export interface FinanceCharts {
+  cashflow?: { month: string; in_cents: number; out_cents: number }[];
+  aging?: {
+    key: 'not_due' | 'late_30' | 'late_60' | 'late_60_plus';
+    total_cents: number;
+    count: number;
+  }[];
+  spending?: { category: string; total_cents: number }[];
+}
+
+export function getFinanceCharts(
+  filters: { site?: string; months?: number },
+  signal?: Signal,
+): Promise<FinanceCharts> {
+  return request(`${BASE}/summary/charts`, { query: filters, signal });
+}
+
 // Budgets.
 
 export function listBudgets(

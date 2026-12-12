@@ -19,6 +19,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { StatCard } from '../../components/StatCard';
 import { Permissions } from '../../lib/permissions';
 import { BudgetBar } from './BudgetBar';
+import { ChartsSection } from './charts/ChartsSection';
 import { financeKeys } from './queries';
 import { Money, SiteField } from './ui';
 
@@ -54,6 +55,9 @@ export function DashboardPage() {
           <QueryState query={query} lines={4}>
             {(s) => <Figures summary={s} />}
           </QueryState>
+          <div className="mt-6">
+            <ChartsSection site={site} />
+          </div>
         </>
       )}
     </section>
