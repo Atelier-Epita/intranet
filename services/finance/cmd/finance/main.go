@@ -42,7 +42,10 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	err := run(ctx)
+	stop()
+	if err != nil {
 		slog.Error("finance stopped", "err", err)
 		os.Exit(1)
 	}
@@ -67,14 +70,12 @@ func every(ctx context.Context, l *lease.Lease, interval time.Duration, log *slo
 	})
 }
 
-func run() error {
+func run(ctx context.Context) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
 	log := logging.New(cfg.Service, cfg.LogLevel)
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 	shutdown, err := telemetry.Setup(ctx, cfg.Common)
 	if err != nil {
 		return err
