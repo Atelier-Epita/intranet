@@ -1,10 +1,11 @@
 package summary_test
 
 import (
+	"testing"
+
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/summary"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
-	"testing"
 )
 
 // TestStoreDown checks that a store outage surfaces as an error instead of a panic.

@@ -1,9 +1,10 @@
 package budget_test
 
 import (
+	"testing"
+
 	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
-	"testing"
 )
 
 // TestStoreDown checks that a store outage surfaces as an error instead of a panic.

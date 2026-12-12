@@ -1,10 +1,11 @@
 package quote_test
 
 import (
+	"testing"
+
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/quote"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
-	"testing"
 )
 
 // TestStoreDown checks that a store outage surfaces as an error instead of a panic.

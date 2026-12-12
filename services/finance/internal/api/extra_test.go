@@ -2,9 +2,10 @@ package api
 
 import (
 	"context"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
 	"net/http"
 	"testing"
+
+	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
 )
 
 func TestChartsAPI(t *testing.T) {
