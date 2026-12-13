@@ -768,6 +768,33 @@ paths:
                   approvals: {type: object, properties: {purchases: {type: integer}, expenses: {type: integer}}}
                   budgets: {type: object, properties: {fiscal_year: {type: integer}, items: {type: array, items: {$ref: '#/components/schemas/Budget'}}}}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/summary/charts:
+    get:
+      tags: [accounting]
+      operationId: getFinanceCharts
+      summary: Dashboard chart series
+      description: |
+        Each series is filtered by the caller's scope and omitted when the caller has none: `cashflow`
+        (`finance.payment.read`: money received and paid out per month, zero-filled, oldest first),
+        `aging` (`finance.invoice.read`: amount left to settle by lateness, Europe/Paris:
+        `not_due`, `late_30`, `late_60`, `late_60_plus`), `spending` (`finance.expense.approve`:
+        approved or reimbursed expense claims by category over the same months, largest first).
+      x-permission: any finance permission (series filtered by scope)
+      parameters:
+        - {$ref: '#/components/parameters/site'}
+        - {name: months, in: query, schema: {type: integer, minimum: 1, maximum: 36, default: 12}, description: Number of months ending with the current one}
+      responses:
+        '200':
+          description: Series
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cashflow: {type: array, items: {type: object, required: [month, in_cents, out_cents], properties: {month: {type: string, example: 2026-10}, in_cents: {type: integer}, out_cents: {type: integer}}}}
+                  aging: {type: array, items: {type: object, required: [key, total_cents, count], properties: {key: {type: string, enum: [not_due, late_30, late_60, late_60_plus]}, total_cents: {type: integer}, count: {type: integer}}}}
+                  spending: {type: array, items: {type: object, required: [category, total_cents], properties: {category: {type: string}, total_cents: {type: integer}}}}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/finance/journal:
     get:
       tags: [accounting]
