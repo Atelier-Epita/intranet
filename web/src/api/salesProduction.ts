@@ -1,4 +1,4 @@
-import { type Download, download, pageQuery, type QueryValue, request } from './client';
+import { pageQuery, type QueryValue, request } from './client';
 import type {
   ItemFilters,
   PrintInput,
@@ -66,10 +66,6 @@ export async function listItemHistory(id: string, signal?: Signal) {
   return res.items;
 }
 
-export function getItemLabel(id: string, template: string): Promise<Download> {
-  return download(`${BASE}/items/${enc(id)}/label.svg`, `${id}.svg`, { query: { template } });
-}
-
 export function getProgress(filters: { order?: string; project?: string }, signal?: Signal) {
   return request<ProductionProgress>(`${BASE}/production/progress`, {
     query: filters,
@@ -86,11 +82,4 @@ export function setTaskStatus(id: string, status: TaskStatus, cascade = false) {
 
 export function updateTask(id: string, patch: { assignee_id?: string; text?: string }) {
   return request<ProductionTask>(`${BASE}/tasks/${enc(id)}`, { method: 'PATCH', body: patch });
-}
-
-export function listOrderTasks(order: string, signal?: Signal) {
-  return request<Page<ProductionTask>>(`${BASE}/tasks`, {
-    query: { order, order_level: true, ...pageQuery({ limit: 100 }) },
-    signal,
-  });
 }

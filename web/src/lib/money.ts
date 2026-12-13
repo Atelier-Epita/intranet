@@ -2,7 +2,6 @@
 
 /** VAT rates accepted by the finance service, in basis points. */
 export const VAT_RATES = [2000, 1000, 550, 210, 0] as const;
-export type VatRate = (typeof VAT_RATES)[number];
 
 const FULL_BP = 10_000n;
 const MILLI = 1000n;

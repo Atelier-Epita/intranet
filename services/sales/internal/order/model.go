@@ -163,9 +163,6 @@ type Order struct {
 // ARN returns the identifier of an order.
 func ARN(site, id string) arn.ARN { return arn.New(store.Service, site, Type, id) }
 
-// Collection is the pattern covering the orders of a site ("*" for all sites).
-func Collection(site string) arn.ARN { return arn.New(store.Service, site, Type, arn.Wildcard) }
-
 // SiteARN returns the identifier of a site, the authz parent of its orders.
 func SiteARN(site string) arn.ARN { return arn.New("settings", site, "site", site) }
 
