@@ -1,0 +1,123 @@
+{
+  "pkg": "@atelier/web",
+  "globalName": "Atelier",
+  "shape": "package",
+  "entry": "web/dist/index.js",
+  "srcDir": "src/components",
+  "tsconfig": "tsconfig.json",
+  "cssEntry": "dist/ds-global.css",
+  "buildCmd": "cd web && pnpm build && cp $(ls dist/client/assets/global-*.css | head -1) dist/ds-global.css && node ../.design-sync/strip-font-faces.mjs dist/ds-global.css; git checkout -- src/routeTree.gen.ts",
+  "componentSrcMap": {
+    "Dialog": null,
+    "Modal": null,
+    "ModalOverlay": null,
+    "Tabs": null
+  },
+  "extraFonts": [
+    "node_modules/@fontsource/atkinson-hyperlegible/400.css",
+    "node_modules/@fontsource/atkinson-hyperlegible/700.css"
+  ],
+  "runtimeFontPrefixes": [
+    "Roboto Mono"
+  ],
+  "extraEntries": [
+    "../.design-sync/i18n-init.ts"
+  ],
+  "overrides": {
+    "Tooltip": {
+      "cardMode": "single",
+      "viewport": "600x180"
+    },
+    "AppModal": {
+      "cardMode": "single",
+      "viewport": "720x540"
+    },
+    "ConfirmDialog": {
+      "cardMode": "single",
+      "viewport": "720x540"
+    },
+    "Dropdown": {
+      "cardMode": "single",
+      "viewport": "400x280"
+    },
+    "DataTable": {
+      "cardMode": "column"
+    },
+    "Table": {
+      "cardMode": "column"
+    },
+    "Checkbox": {
+      "cardMode": "column"
+    },
+    "Input": {
+      "cardMode": "column"
+    },
+    "Select": {
+      "cardMode": "column"
+    },
+    "TextArea": {
+      "cardMode": "column"
+    },
+    "Toggle": {
+      "cardMode": "column"
+    },
+    "EmptyState": {
+      "cardMode": "column"
+    },
+    "Notice": {
+      "cardMode": "column"
+    },
+    "PageHeader": {
+      "cardMode": "column"
+    },
+    "Pagination": {
+      "cardMode": "column"
+    },
+    "SelectField": {
+      "cardMode": "column"
+    },
+    "Skeleton": {
+      "cardMode": "column"
+    },
+    "StatCard": {
+      "cardMode": "column"
+    },
+    "TextAreaField": {
+      "cardMode": "column"
+    },
+    "TextField": {
+      "cardMode": "column"
+    }
+  },
+  "dtsPropsFor": {
+    "Tooltip": "title: ReactNode; description?: ReactNode; arrow?: boolean; delay?: number; closeDelay?: number; trigger?: 'hover' | 'focus'; isDisabled?: boolean; isOpen?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; placement?: string; offset?: number; crossOffset?: number; children: ReactNode",
+    "AppModal": "isOpen: boolean; onOpenChange: (open: boolean) => void; title: ReactNode; description?: ReactNode; size?: 'sm' | 'md' | 'lg' | 'xl'; footer?: ReactNode | ((close: () => void) => ReactNode); isDismissable?: boolean; bodyClassName?: string; children: ReactNode | ((close: () => void) => ReactNode)",
+    "ConfirmDialog": "isOpen: boolean; onCancel: () => void; onConfirm: () => unknown; title: ReactNode; description?: ReactNode; confirmLabel?: string; destructive?: boolean; typeToConfirm?: string; error?: string",
+    "Pagination": "hasPrevious: boolean; hasNext: boolean; onPrevious: () => void; onNext: () => void; page?: number; className?: string",
+    "FilterBar": "search?: { value: string; onChange: (v: string) => void; count?: number; label?: string; placeholder?: string; className?: string }; children?: ReactNode; onReset?: () => void; end?: ReactNode; className?: string",
+    "DataTable": "label: string; columns: readonly { id: string; header: string; cell: (row: any) => ReactNode; sortable?: boolean; isRowHeader?: boolean; hideBelow?: string; className?: string }[]; rows: readonly T[] | undefined; getRowId: (row: T) => string; isLoading?: boolean; error?: unknown; onRetry?: () => void; empty?: ReactNode; sort?: { column: string; direction: 'ascending' | 'descending' }; onSortChange?: (sort: Sort) => void; onRowAction?: (row: T) => void; rowActions?: (row: T) => RowAction[]; selectedIds?: ReadonlySet<string>; onSelectionChange?: (ids: Set<string>) => void; bulkActions?: (ids: Set<string>) => ReactNode; pagination?: PaginationProps; header?: ReactNode; size?: 'sm' | 'md'",
+    "Table": "size?: 'sm' | 'md'; selectionMode?: 'none' | 'single' | 'multiple'; selectedKeys?: Selection; defaultSelectedKeys?: Selection; onSelectionChange?: (keys: Selection) => void; sortDescriptor?: SortDescriptor; onSortChange?: (d: SortDescriptor) => void; onRowAction?: (key: Key) => void; 'aria-label': string; className?: string; children: ReactNode",
+    "Timeline": "entries: { key: string; at: string; date: string; title: ReactNode; body?: ReactNode }[]; label?: string",
+    "DetailList": "items?: { label: ReactNode; value: ReactNode; wide?: boolean }[]; rows?: readonly [string, ReactNode][]; className?: string",
+    "Input": "label?: string; hint?: ReactNode; placeholder?: string; icon?: ComponentType; size?: 'sm' | 'md' | 'lg'; type?: string; value?: string; defaultValue?: string; onChange?: (value: string) => void; isInvalid?: boolean; isDisabled?: boolean; isRequired?: boolean; isReadOnly?: boolean; shortcut?: string | boolean; tooltip?: string; hideRequiredIndicator?: boolean; wrapperClassName?: string; inputClassName?: string; className?: string",
+    "TextArea": "label?: string; hint?: ReactNode; placeholder?: string; rows?: number; cols?: number; size?: 'sm' | 'md'; tooltip?: string; value?: string; defaultValue?: string; onChange?: (value: string) => void; isInvalid?: boolean; isDisabled?: boolean; isRequired?: boolean; hideRequiredIndicator?: boolean; textAreaClassName?: string; className?: string",
+    "Select": "items?: { id: string; label?: string; supportingText?: string; isDisabled?: boolean; icon?: any }[]; children: ReactNode | ((item: any) => ReactNode); label?: string; hint?: ReactNode; placeholder?: string; size?: 'sm' | 'md' | 'lg'; selectedKey?: string | null; defaultSelectedKey?: string; onSelectionChange?: (key: Key | null) => void; isInvalid?: boolean; isDisabled?: boolean; isRequired?: boolean; tooltip?: string; icon?: FC | ReactNode; popoverClassName?: string; className?: string",
+    "Checkbox": "label?: ReactNode; hint?: ReactNode; size?: 'sm' | 'md'; isSelected?: boolean; defaultSelected?: boolean; onChange?: (checked: boolean) => void; isIndeterminate?: boolean; isDisabled?: boolean; isInvalid?: boolean; className?: string",
+    "Toggle": "label?: string; hint?: ReactNode; size?: 'sm' | 'md'; slim?: boolean; isSelected?: boolean; defaultSelected?: boolean; onChange?: (checked: boolean) => void; isDisabled?: boolean; className?: string",
+    "TextField": "children: ReactNode | ((state: { isRequired: boolean; isInvalid: boolean }) => ReactNode); size?: 'sm' | 'md' | 'lg'; value?: string; defaultValue?: string; onChange?: (value: string) => void; isInvalid?: boolean; isDisabled?: boolean; isRequired?: boolean; wrapperClassName?: string; inputClassName?: string; className?: string",
+    "TextAreaField": "label: string; value: string; onChange: (value: string) => void; name?: string; error?: string; hint?: ReactNode; placeholder?: string; rows?: number; maxLength?: number; isRequired?: boolean; isDisabled?: boolean; className?: string",
+    "SelectField": "label: string; options: { id: string; label: string; supportingText?: string; isDisabled?: boolean }[]; value: string; onChange: (value: string) => void; name?: string; error?: string; hint?: ReactNode; placeholder?: string; isRequired?: boolean; isDisabled?: boolean; className?: string",
+    "Label": "children: ReactNode; isRequired?: boolean; isInvalid?: boolean; tooltip?: string; tooltipDescription?: string; htmlFor?: string; className?: string",
+    "Avatar": "size?: 'xs'|'sm'|'md'|'lg'|'xl'|'2xl'; className?: string; contentClassName?: string; src?: string | null; alt?: string; contrastBorder?: boolean; rounded?: boolean; border?: boolean; badge?: ReactNode; status?: 'online'|'offline'; verified?: boolean; count?: number; initials?: string; placeholderIcon?: FC<{className?: string}>; placeholder?: ReactNode; focusable?: boolean",
+    "AvatarLabelGroup": "size: 'sm'|'md'|'lg'; title: ReactNode; subtitle: ReactNode; avatarClassName?: string; rounded?: boolean; className?: string; src?: string | null; initials?: string; status?: 'online' | 'offline'; verified?: boolean; count?: number",
+    "Dot": "size?: 'sm' | 'md'; className?: string",
+    "Notice": "tone?: 'info'|'warning'|'success'; role?: 'status'|'note'|'alert'; children: ReactNode; className?: string",
+    "StatCard": "label: string; value: ReactNode; detail?: ReactNode; icon?: FC<{className?: string}>; tone?: 'brand'|'gray'|'success'|'warning'|'error'; className?: string",
+    "StatusBadge": "tone?: 'gray'|'brand'|'success'|'warning'|'error'|'blue'; dot?: boolean; size?: 'sm'|'md'; children: ReactNode; className?: string",
+    "EmptyState": "title: string; description?: ReactNode; icon?: FC<{className?: string}>; action?: ReactNode; compact?: boolean; className?: string",
+    "PageHeader": "title: ReactNode; description?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode; titleId?: string; className?: string; decorated?: boolean",
+    "Skeleton": "lines?: number; className?: string",
+    "FeaturedIcon": "color: 'brand'|'gray'|'success'|'warning'|'error'; icon?: FC<{className?: string}> | ReactNode; size?: 'sm'|'md'|'lg'|'xl'; theme?: 'light'|'gradient'|'dark'|'outline'|'modern'|'modern-neue'; className?: string; children?: ReactNode"
+  },
+  "readmeHeader": ".design-sync/conventions.md"
+}
