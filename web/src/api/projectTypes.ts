@@ -94,11 +94,6 @@ export interface Need extends NeedInput {
   updated_at: string;
 }
 
-export interface NeedFilters {
-  status?: NeedStatus;
-  kind?: NeedKind;
-}
-
 export interface ProductInput {
   name: string;
   quantity: number;

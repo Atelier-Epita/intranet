@@ -9,10 +9,6 @@ export const EYEBROW = 'font-bold text-ink text-sm leading-normal';
 export const PUBLIC_H1 =
   'max-w-[14ch] text-balance font-bold text-[clamp(2rem,12vw,3rem)] text-ink leading-none [overflow-wrap:anywhere] tracking-[-0.055em] lg:text-[clamp(3rem,5vw,4.5rem)]';
 
-/** Section title of the public pages. */
-export const PUBLIC_H2 =
-  'text-balance font-bold text-[1.75rem] text-ink leading-[1.1] tracking-[-0.035em] sm:text-[2.25rem]';
-
 /** Lead paragraph under a public title. */
 export const LEAD = 'max-w-[38ch] text-pretty text-[1rem] text-ink-muted sm:text-[1.125rem]';
 
@@ -27,10 +23,3 @@ export const CTA_PRIMARY =
 /** Secondary call to action: square outline in ink. */
 export const CTA_SECONDARY =
   'inline-flex min-h-11 items-center justify-center gap-2 border border-ink px-4 py-2.5 font-bold text-ink text-sm outline-focus-ring outline-offset-4 hover:bg-paper-soft focus-visible:outline-3 [&_svg]:size-4 [&_svg]:shrink-0';
-
-/** Underlined inline action. */
-export const TEXT_LINK =
-  'inline-flex items-center gap-3 text-ink text-sm underline underline-offset-[5px] outline-focus-ring outline-offset-4 hover:decoration-2 focus-visible:outline-3 [&_svg]:size-5 [&_svg]:shrink-0';
-
-/** Thin rule colour of the paper. */
-export const RULE = 'border-paper-line';

@@ -182,11 +182,5 @@ func As(userID string) context.Context {
 	return principal.WithContext(context.Background(), principal.Principal{ID: userID, Kind: principal.KindUser})
 }
 
-// Admin returns a context carrying a user principal in admin mode.
-func Admin(userID string) context.Context {
-	return principal.WithContext(context.Background(),
-		principal.Principal{ID: userID, Kind: principal.KindUser, AdminMode: true})
-}
-
 // Ctx returns a context for the default user.
 func Ctx() context.Context { return As(User) }

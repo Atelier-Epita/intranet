@@ -25,7 +25,6 @@ export const ITEM_TABS = [
   'history',
   'label',
 ] as const;
-export type ItemTab = (typeof ITEM_TABS)[number];
 
 function useItemPanel() {
   return useRouteOverlay(InventoryOverlays.item, { param: 'panel', keys: ['tab'] });
