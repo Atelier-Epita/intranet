@@ -18,13 +18,18 @@ import {
   type QuoteInput,
 } from '../../api/financeTypes';
 import { QueryState } from '../../app/QueryState';
+import { useSession } from '../../app/SessionContext';
 import { DateField } from '../../components/form/DateField';
 import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextAreaField, TextInput } from '../../components/form/fields';
 import { AppModal } from '../../components/overlay/AppModal';
 import { toast } from '../../components/toast';
+import { centsToInput } from '../../lib/money';
+import { Permissions } from '../../lib/permissions';
 import { ProjectPicker } from '../projects/ProjectPicker';
+import { catalogPrice } from '../sales/orderForm';
+import { ProductPicker } from '../sales/pickers';
 import { type DocKind, type DocValues, docInput, docValues } from './docForm';
 import { LineEditor } from './LineEditor';
 import { PartyPicker } from './pickers';
@@ -73,6 +78,7 @@ function EditorForm({
   onCreated,
 }: Omit<DocumentEditorModalProps, 'id'> & { doc?: Doc }) {
   const { t, i18n } = useTranslation();
+  const { can } = useSession();
   const client = useQueryClient();
   const [v, setV] = useState<DocValues>(() => docValues(doc, i18n.language));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -182,7 +188,43 @@ function EditorForm({
           </>
         )}
       </div>
-      <LineEditor rows={v.rows} onChange={(rows) => set('rows', rows)} errors={all} />
+      <LineEditor
+        rows={v.rows}
+        onChange={(rows) => set('rows', rows)}
+        errors={all}
+        extra={
+          can(Permissions.salesProductRead)
+            ? (row, update, i) => (
+                <ProductPicker
+                  aria-label={t('finance.lines.productSearch', { n: i + 1 })}
+                  label={t('finance.lines.product')}
+                  value={row.productId ?? ''}
+                  activeOnly
+                  bundles
+                  onChange={(id, product) =>
+                    update(
+                      product
+                        ? {
+                            productId: id,
+                            description: product.name,
+                            unit: product.unit,
+                            unitPrice: centsToInput(
+                              catalogPrice(
+                                product,
+                                product.variants.find((x) => x.active)?.sku ?? '',
+                              ),
+                              i18n.language,
+                            ),
+                            vatRate: product.vat_rate_bp,
+                          }
+                        : { productId: id || undefined },
+                    )
+                  }
+                />
+              )
+            : undefined
+        }
+      />
       {kind === 'invoice' && (
         <TextInput
           label={t('finance.invoices.exemption')}

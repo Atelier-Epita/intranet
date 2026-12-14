@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { listPurchases } from '../../api/financeOps';
 import { getOrder } from '../../api/sales';
 import {
   getOrderMargin,
@@ -23,6 +22,7 @@ import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { ActionRow, PanelSection } from '../../components/PanelSection';
 import { formatMoney, formatRate } from '../../lib/money';
 import { Permissions as P } from '../../lib/permissions';
+import { PurchasePicker } from '../finance/pickers';
 import { salesKeys } from './access';
 
 const WHOLE = 'order';
@@ -208,10 +208,6 @@ function LinkForm({ order, onDone }: { order: string; onDone: () => void }) {
     queryKey: salesKeys.order(order),
     queryFn: ({ signal }) => getOrder(order, signal),
   });
-  const purchases = useQuery({
-    queryKey: ['sales', 'purchases', 'choices'],
-    queryFn: ({ signal }) => listPurchases({}, signal),
-  });
   const link = useMutation({
     mutationFn: () =>
       linkPurchase(order, {
@@ -229,14 +225,10 @@ function LinkForm({ order, onDone }: { order: string; onDone: () => void }) {
   return (
     <PanelSection title={t('sales.purchases.link')}>
       <div className="flex flex-col gap-3">
-        <SelectField
+        <PurchasePicker
           label={t('sales.purchases.purchase')}
           value={purchase}
           onChange={setPurchase}
-          options={(purchases.data?.items ?? []).map((p) => ({
-            id: p.id,
-            label: `${p.title} (${p.status})`,
-          }))}
         />
         <SelectField
           label={t('sales.purchases.target')}

@@ -10,6 +10,7 @@ import { useConfirm } from '../../components/overlay/ConfirmDialog';
 import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
+import { ResourceLink } from '../hovercard/HoverCard';
 import { useSites } from '../members/queries';
 import { MemberName } from './MemberName';
 import { useProjectEditModal } from './overlays';
@@ -57,7 +58,7 @@ export function OverviewTab({ project, onDeleted }: { project: Project; onDelete
         )}
         {project.customer_id && (
           <Row label={t('projects.fields.customer')}>
-            <code>{project.customer_id}</code>
+            <ResourceLink kind="customer" id={project.customer_id} />
           </Row>
         )}
         <Row label={t('projects.fields.createdAt')}>{formatDateTime(project.created_at, lang)}</Row>

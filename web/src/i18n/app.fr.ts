@@ -4,6 +4,7 @@ import dashboardFr from './locales/dashboard.fr.json';
 import devicesFr from './locales/devices.fr.json';
 import eventsFr from './locales/events.fr.json';
 import financeFr from './locales/finance.fr.json';
+import hovercardFr from './locales/hovercard.fr.json';
 import inventoryFr from './locales/inventory.fr.json';
 import membersFr from './locales/members.fr.json';
 import notificationsFr from './locales/notifications.fr.json';
@@ -19,6 +20,7 @@ export const appFr = {
   dashboard: dashboardFr,
   devices: devicesFr,
   eventsApp: eventsFr,
+  hovercard: hovercardFr,
   finance: financeFr,
   inventory: inventoryFr,
   members: membersFr,

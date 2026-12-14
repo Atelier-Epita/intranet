@@ -176,6 +176,8 @@
     "userLinkHint": "Type at least 2 characters to search a member."
   },
   "lines": {
+    "product": "Catalogue product",
+    "productSearch": "Line {{n}}: catalogue product",
     "title": "Lines",
     "empty": "No lines.",
     "description": "Description",
@@ -404,6 +406,8 @@
     "justification": "Justification",
     "item": "Stock item (optional)",
     "itemSearch": "Search a consumable, line {{n}}",
+    "pickerPlaceholder": "Search a purchase…",
+    "pickerClear": "Remove the purchase",
     "itemPlaceholder": "Consumable…",
     "itemResults": "Consumables found",
     "unlinkItem": "Unlink the item of line {{n}}",

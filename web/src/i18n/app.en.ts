@@ -4,6 +4,7 @@ import dashboardEn from './locales/dashboard.en.json';
 import devicesEn from './locales/devices.en.json';
 import eventsEn from './locales/events.en.json';
 import financeEn from './locales/finance.en.json';
+import hovercardEn from './locales/hovercard.en.json';
 import inventoryEn from './locales/inventory.en.json';
 import membersEn from './locales/members.en.json';
 import notificationsEn from './locales/notifications.en.json';
@@ -19,6 +20,7 @@ export const appEn = {
   dashboard: dashboardEn,
   devices: devicesEn,
   eventsApp: eventsEn,
+  hovercard: hovercardEn,
   finance: financeEn,
   inventory: inventoryEn,
   members: membersEn,

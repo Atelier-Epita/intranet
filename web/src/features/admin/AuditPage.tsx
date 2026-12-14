@@ -15,6 +15,7 @@ import { formatDateTime } from '../../lib/dates';
 import { compact } from '../../lib/forms';
 import { useCursorPagination } from '../../lib/useCursorPagination';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { MemberPicker } from '../devices/pickers';
 import { AdminHeader } from './AdminLayout';
 import { AuditRecordDetail } from './AuditRecordDetail';
 
@@ -117,7 +118,11 @@ export function AuditPage() {
             : undefined
         }
       >
-        {field('actor_id', 96)}
+        <MemberPicker
+          label={t('audit.fields.actor_id')}
+          value={text.actor_id}
+          onChange={(v) => setText({ ...text, actor_id: v })}
+        />
         {field('resource', 256)}
         {field('action', 96)}
         <DateRangeField

@@ -176,6 +176,8 @@
     "userLinkHint": "Tapez au moins 2 caractères pour rechercher un membre."
   },
   "lines": {
+    "product": "Produit du catalogue",
+    "productSearch": "Ligne {{n}} : produit du catalogue",
     "title": "Lignes",
     "empty": "Aucune ligne.",
     "description": "Désignation",
@@ -404,6 +406,8 @@
     "justification": "Justification",
     "item": "Article du stock (facultatif)",
     "itemSearch": "Rechercher un consommable, ligne {{n}}",
+    "pickerPlaceholder": "Rechercher un achat…",
+    "pickerClear": "Retirer l'achat",
     "itemPlaceholder": "Consommable…",
     "itemResults": "Consommables trouvés",
     "unlinkItem": "Retirer l'article de la ligne {{n}}",

@@ -34,7 +34,7 @@
     "tags": "Étiquettes",
     "tagsHint": "Séparées par des virgules (20 au maximum).",
     "customer": "Client",
-    "customerHint": "Identifiant du client (module finances), facultatif.",
+    "customerHint": "Client lié (module finances), facultatif.",
     "owner": "Responsable",
     "members": "Membres",
     "createdAt": "Créé le",

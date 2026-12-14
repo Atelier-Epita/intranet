@@ -1,5 +1,4 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { consumePrint, listPrints } from '../../api/devices';
@@ -14,6 +13,7 @@ import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
 import { useCursorPagination } from '../../lib/useCursorPagination';
+import { ResourceLink } from '../hovercard/HoverCard';
 import { MemberName } from '../projects/MemberName';
 import { AttributionModal } from './AttributionModal';
 import { DeviceStatusBadge, SectionTitle, StockState } from './common';
@@ -96,13 +96,11 @@ export function PrintsTab({ device }: { device: Device }) {
           <span className="flex flex-col">
             {p.user_id && <MemberName id={p.user_id} />}
             {p.project_id && (
-              <Link
-                to="/app/projects"
-                search={{ panel: 'project', id: p.project_id }}
+              <ResourceLink
+                kind="project"
+                id={p.project_id}
                 className="font-semibold text-brand-secondary hover:underline"
-              >
-                {t('devices.prints.project')}
-              </Link>
+              />
             )}
           </span>
         ) : (

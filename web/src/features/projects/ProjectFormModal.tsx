@@ -4,15 +4,16 @@ import { useTranslation } from 'react-i18next';
 import { createProject, getProject, updateProject } from '../../api/projects';
 import type { Project } from '../../api/projectTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
+import { useSession } from '../../app/SessionContext';
 import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { TextAreaField, TextInput } from '../../components/form/fields';
 import { Skeleton } from '../../components/Skeleton';
 import { toast } from '../../components/toast';
+import { Permissions } from '../../lib/permissions';
 import { SiteField } from '../common/SiteField';
+import { PartyPicker } from '../finance/pickers';
 import { capable, parseTags, projectKeys } from './queries';
-
-const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
 export interface ProjectValues {
   name: string;
@@ -48,7 +49,6 @@ export function validateProject(v: ProjectValues): Record<string, string> {
   else if (name.length > 200) errors.name = 'max';
   if (v.description.length > 5000) errors.description = 'max';
   if (!v.site_id) errors.site_id = 'required';
-  if (v.customer_id.trim() && !ULID.test(v.customer_id.trim())) errors.customer_id = 'invalid';
   const tags = parseTags(v.tags);
   if (tags.length > 20 || tags.some((t) => t.length > 32)) errors.tags = 'max';
   return errors;
@@ -64,6 +64,7 @@ export interface ProjectFormModalProps {
 /** Project creation / edition form in a modal (details only; the status has its own actions). */
 export function ProjectFormModal({ projectId, onClose, onSaved }: ProjectFormModalProps) {
   const { t } = useTranslation();
+  const { can } = useSession();
   const client = useQueryClient();
   const editing = projectId !== undefined;
   const query = useQuery({
@@ -144,13 +145,17 @@ export function ProjectFormModal({ projectId, onClose, onSaved }: ProjectFormMod
           onChange={(tags) => set('tags', tags)}
           error={fieldErrors.tags}
         />
-        <TextInput
-          label={t('projects.fields.customer')}
-          hint={t('projects.fields.customerHint')}
-          value={v.customer_id}
-          onChange={(customer) => set('customer_id', customer)}
-          error={fieldErrors.customer_id}
-        />
+        {(can(Permissions.customerRead) || v.customer_id) && (
+          <PartyPicker
+            party="customers"
+            label={t('projects.fields.customer')}
+            hint={t('projects.fields.customerHint')}
+            value={v.customer_id}
+            onChange={(customer) => set('customer_id', customer)}
+            error={fieldErrors.customer_id}
+            isDisabled={!can(Permissions.customerRead)}
+          />
+        )}
       </>
     );
   } else if (query.isError) {

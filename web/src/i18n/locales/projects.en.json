@@ -34,7 +34,7 @@
     "tags": "Tags",
     "tagsHint": "Comma separated (20 at most).",
     "customer": "Customer",
-    "customerHint": "Customer ID (finance module), optional.",
+    "customerHint": "Linked customer (finance module), optional.",
     "owner": "Owner",
     "members": "Members",
     "createdAt": "Created",

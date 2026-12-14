@@ -11,7 +11,7 @@ import { useAdminMode } from '../../app/useAdminMode';
 import { Card } from '../../components/Card';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
-import { SelectField, TextInput } from '../../components/form/fields';
+import { SelectField } from '../../components/form/fields';
 import { useConfirm } from '../../components/overlay/ConfirmDialog';
 import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
@@ -19,6 +19,8 @@ import { useCursorPagination } from '../../lib/useCursorPagination';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { ApiKeysTable } from '../authz/ApiKeysTable';
 import { authzKeys } from '../authz/queries';
+import { MemberPicker } from '../devices/pickers';
+import { ProjectPicker } from '../projects/ProjectPicker';
 import { AdminHeader } from './AdminLayout';
 
 const ALL = 'all';
@@ -98,14 +100,22 @@ function KeysList() {
         <SelectField
           label={t('apiKeys.ownerKind')}
           value={ownerKind || ALL}
-          onChange={(v) => setOwnerKind(v === ALL ? '' : v)}
+          onChange={(v) => {
+            setOwnerKind(v === ALL ? '' : v);
+            setOwnerId('');
+          }}
           options={[
             { id: ALL, label: t('members.filters.all') },
             { id: 'user', label: t('apiKeys.owners.user') },
             { id: 'project', label: t('apiKeys.owners.project') },
           ]}
         />
-        <TextInput label={t('apiKeys.ownerId')} value={ownerId} onChange={setOwnerId} />
+        {ownerKind === 'user' && (
+          <MemberPicker label={t('apiKeys.ownerId')} value={ownerId} onChange={setOwnerId} />
+        )}
+        {ownerKind === 'project' && (
+          <ProjectPicker label={t('apiKeys.ownerId')} value={ownerId} onChange={setOwnerId} />
+        )}
       </FilterBar>
       {revoke.isError && (
         <div className="mb-4">

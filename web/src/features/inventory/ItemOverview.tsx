@@ -13,6 +13,7 @@ import { PhotoUpload } from '../../components/PhotoUpload';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDate, formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
+import { ResourceLink } from '../hovercard/HoverCard';
 import { useTrainingTypes } from '../members/queries';
 import { LocationBreadcrumb } from './LocationSelect';
 import { formatQuantity, inventoryKeys, itemArn, itemParents } from './queries';
@@ -32,7 +33,12 @@ export function ItemOverview({ item }: { item: Item }) {
     [t('inventory.fields.serial'), item.serial],
     [t('inventory.fields.site'), item.site_id],
     [t('inventory.fields.location'), <LocationBreadcrumb key="loc" id={item.location_id} />],
-    [t('inventory.fields.project'), item.project_id],
+    [
+      t('inventory.fields.project'),
+      item.project_id ? (
+        <ResourceLink key="project" kind="project" id={item.project_id} />
+      ) : undefined,
+    ],
     [t('inventory.fields.tags'), item.tags?.join(', ')],
     [t('inventory.fields.useCount'), item.use_count ? String(item.use_count) : undefined],
   ];

@@ -41,6 +41,16 @@
 - Supported browsers: Chrome, Edge, Firefox, Brave (desktop and mobile)
 - Camera integration for borrowing photos and QR scanning (`getUserMedia` / file input with `capture`)
 
+## Linked resources
+
+- Any field referencing another resource (customer, project, member, item, product, supplier…) uses a
+  search-as-you-type picker (`AsyncPicker`), never a raw ID input. Document lines (quotes, invoices) offer
+  a catalogue product picker that prefills description, unit, price and VAT.
+- Every displayed reference is a `ResourceLink` (or wrapped in `ResourceHover`) from `features/hovercard`.
+  Hovering or focusing it for 500 ms opens a short card (title, status, at most three facts). One registry
+  entry per resource kind (`registry.ts`: loader + router target); API modules load on first hover.
+  Adding a kind = one registry entry, one `HOVER_KINDS` value and `hovercard.*` strings.
+
 ## Admin mode
 
 Admin accounts are used as normal user accounts, like GitLab admin mode.

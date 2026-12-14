@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { Button } from '@ui/base/buttons/button';
 import { Edit01, Send01, Trash01 } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +8,7 @@ import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { AppSlideout } from '../../components/overlay/AppSlideout';
 import { Permissions } from '../../lib/permissions';
+import { ResourceLink } from '../hovercard/HoverCard';
 import { capable } from './access';
 import { DocHeader } from './DocHeader';
 import { IssuedInvoice } from './IssuedInvoice';
@@ -66,24 +66,16 @@ function InvoiceDetails({ invoice, onDeleted }: { invoice: Invoice; onDeleted: (
       {(invoice.credited_invoice_id || invoice.quote_id) && (
         <div className="flex flex-wrap gap-4">
           {invoice.kind === 'credit_note' && invoice.credited_invoice_id && (
-            <Link
-              to="/app/finance/invoices"
-              search={{ panel: 'invoice', id: invoice.credited_invoice_id }}
-              className={LINK}
-            >
+            <ResourceLink kind="invoice" id={invoice.credited_invoice_id} className={LINK}>
               {t('finance.invoices.creditOf', {
                 number: invoice.credited_number ?? invoice.credited_invoice_id,
               })}
-            </Link>
+            </ResourceLink>
           )}
           {invoice.quote_id && (
-            <Link
-              to="/app/finance/quotes"
-              search={{ panel: 'quote', id: invoice.quote_id }}
-              className={LINK}
-            >
+            <ResourceLink kind="quote" id={invoice.quote_id} className={LINK}>
               {t('finance.invoices.fromQuote')}
-            </Link>
+            </ResourceLink>
           )}
         </div>
       )}

@@ -13,6 +13,7 @@ import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { Permissions as P } from '../../lib/permissions';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { PartyPicker } from '../finance/pickers';
 import { SiteField } from '../finance/ui';
 import { usePagedList } from '../finance/usePagedList';
 import { NEW, salesKeys } from './access';
@@ -31,15 +32,17 @@ export function OrdersPage() {
   const [search, setSearch] = useState('');
   const [site, setSite] = useState('');
   const [status, setStatus] = useState('');
+  const [customer, setCustomer] = useState('');
   const q = useDebouncedValue(search.trim(), 300);
   const filters: OrderFilters = {
     q: q.length >= 2 ? q : undefined,
     site: site || undefined,
     status: status || undefined,
+    customer: customer || undefined,
   };
   const { query, pagination } = usePagedList(salesKeys.orders(), filters, listOrders);
   const columns = useOrderColumns();
-  const filtered = Boolean(search || site || status);
+  const filtered = Boolean(search || site || status || customer);
 
   return (
     <section aria-labelledby="orders-title" data-ui>
@@ -68,6 +71,7 @@ export function OrdersPage() {
                 setSearch('');
                 setSite('');
                 setStatus('');
+                setCustomer('');
               }
             : undefined
         }
@@ -82,6 +86,14 @@ export function OrdersPage() {
             ...ORDER_STATUSES.map((s) => ({ id: s, label: t(`sales.orders.statuses.${s}`) })),
           ]}
         />
+        {can(P.customerRead) && (
+          <PartyPicker
+            party="customers"
+            label={t('sales.orders.fields.customer')}
+            value={customer}
+            onChange={setCustomer}
+          />
+        )}
       </FilterBar>
       <DataTable<Order>
         label={t('sales.sections.orders')}

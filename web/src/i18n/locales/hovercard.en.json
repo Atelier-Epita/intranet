@@ -1,0 +1,43 @@
+{
+  "unavailable": "Preview unavailable.",
+  "draft": "Draft",
+  "kinds": {
+    "member": "Member",
+    "project": "Project",
+    "item": "Item",
+    "location": "Location",
+    "event": "Event",
+    "sheet": "Borrowing sheet",
+    "customer": "Customer",
+    "supplier": "Supplier",
+    "quote": "Quote",
+    "invoice": "Invoice",
+    "purchase": "Purchase",
+    "expense": "Expense",
+    "order": "Order",
+    "product": "Product",
+    "device": "Device"
+  },
+  "facts": {
+    "email": "Email",
+    "phone": "Phone",
+    "city": "City",
+    "total": "Total incl. VAT",
+    "validUntil": "Valid until",
+    "dueDate": "Due",
+    "poles": "Poles",
+    "members": "Members",
+    "tags": "Tags",
+    "kind": "Type",
+    "quantity": "Quantity",
+    "brand": "Brand",
+    "start": "Start",
+    "place": "Place",
+    "items": "Items",
+    "purpose": "Purpose",
+    "date": "Date",
+    "delivery": "Delivery",
+    "price": "Price excl. VAT",
+    "seen": "Last seen"
+  }
+}

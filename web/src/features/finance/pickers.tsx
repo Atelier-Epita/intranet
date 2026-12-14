@@ -5,6 +5,8 @@ import { XClose } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getParty, listParties } from '../../api/finance';
+import { getPurchase, listPurchases } from '../../api/financeOps';
+import type { Purchase } from '../../api/financeOpsTypes';
 import type { Party, PartyRole } from '../../api/financeTypes';
 import { getItem, listItems } from '../../api/inventory';
 import type { Item } from '../../api/inventoryTypes';
@@ -170,6 +172,31 @@ export function StockItemPicker({
       getDescription={(i) => i.short_code}
       placeholder={t('finance.purchases.itemPlaceholder')}
       clearLabel={t('finance.purchases.unlinkItem', { n: line })}
+    />
+  );
+}
+
+/** Purchase request search-as-you-type picker (title, supplier invoice reference, supplier). */
+export function PurchasePicker({ onChange, ...props }: Base & { onChange: (id: string) => void }) {
+  const { t } = useTranslation();
+  const resolved = useQuery({
+    queryKey: ['hovercard-free', 'purchase', props.value],
+    queryFn: ({ signal }) => getPurchase(props.value, signal),
+    enabled: Boolean(props.value),
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+  return (
+    <ClearablePicker<Purchase>
+      {...props}
+      onChange={(id) => onChange(id)}
+      resolved={resolved.data?.title}
+      search={async (q, signal) => (await listPurchases({ q, limit: 10 }, signal)).items}
+      queryKey={['finance', 'purchases', 'picker']}
+      getLabel={(p) => p.title}
+      getDescription={(p) => t(`finance.statuses.purchase.${p.status}`)}
+      placeholder={t('finance.purchases.pickerPlaceholder')}
+      clearLabel={t('finance.purchases.pickerClear')}
     />
   );
 }

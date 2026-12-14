@@ -1,0 +1,43 @@
+{
+  "unavailable": "Aperçu indisponible.",
+  "draft": "Brouillon",
+  "kinds": {
+    "member": "Membre",
+    "project": "Projet",
+    "item": "Matériel",
+    "location": "Emplacement",
+    "event": "Évènement",
+    "sheet": "Fiche d'emprunt",
+    "customer": "Client",
+    "supplier": "Fournisseur",
+    "quote": "Devis",
+    "invoice": "Facture",
+    "purchase": "Achat",
+    "expense": "Dépense",
+    "order": "Commande",
+    "product": "Produit",
+    "device": "Appareil"
+  },
+  "facts": {
+    "email": "E-mail",
+    "phone": "Téléphone",
+    "city": "Ville",
+    "total": "Total TTC",
+    "validUntil": "Valide jusqu'au",
+    "dueDate": "Échéance",
+    "poles": "Pôles",
+    "members": "Membres",
+    "tags": "Étiquettes",
+    "kind": "Type",
+    "quantity": "Quantité",
+    "brand": "Marque",
+    "start": "Début",
+    "place": "Lieu",
+    "items": "Articles",
+    "purpose": "Motif",
+    "date": "Date",
+    "delivery": "Livraison",
+    "price": "Prix HT",
+    "seen": "Vu le"
+  }
+}

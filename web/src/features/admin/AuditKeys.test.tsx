@@ -46,13 +46,15 @@ describe('AuditPage', () => {
         record,
         { ...record, id: 'a2', outcome: 'success', resource: undefined, actor_kind: 'service' },
       ]),
+      'GET /v1/members/directory': page([{ id: 'kc-1', display_name: 'Ada Lovelace' }]),
     });
     renderAudit();
     const table = await screen.findByRole('grid', { name: "Journal d'audit" });
     expect(await within(table).findByText('Refusé')).toBeInTheDocument();
     expect(within(table).getAllByText('Mode admin').length).toBeGreaterThan(0);
     expect(within(table).getByText('Service')).toBeInTheDocument();
-    await user.type(screen.getByRole('textbox', { name: 'Acteur' }), 'kc-1');
+    await user.click(screen.getByRole('combobox', { name: 'Acteur' }));
+    await user.click(await screen.findByRole('option', { name: /Ada Lovelace/ }));
     await user.type(screen.getByRole('textbox', { name: 'Action' }), 'members');
     await typeDate(user, /Période/, '2026-01-01');
     await waitFor(() => {
@@ -147,6 +149,7 @@ describe('AllApiKeysPage', () => {
     setAdminMode(true);
     const api = mockApi({
       'GET /v1/authz/api-keys': page(keys),
+      'GET /v1/projects': page([{ id: 'p1', name: 'Atelier' }]),
       'DELETE /v1/authz/api-keys/k1': noContent(),
     });
     renderWithRouter(<AllApiKeysPage />, {
@@ -158,7 +161,8 @@ describe('AllApiKeysPage', () => {
     expect(within(table).getAllByRole('button', { name: 'Actions' })).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: /Type de propriétaire/ }));
     await user.click(await screen.findByRole('option', { name: 'Projet' }));
-    await user.type(screen.getByRole('textbox', { name: 'Identifiant du propriétaire' }), 'p1');
+    await user.click(screen.getByRole('combobox', { name: 'Identifiant du propriétaire' }));
+    await user.click(await screen.findByRole('option', { name: /Atelier/ }));
     await waitFor(() => {
       const q = api.find('GET /v1/authz/api-keys').at(-1)?.query;
       expect([q?.get('owner_kind'), q?.get('owner_id')]).toEqual(['project', 'p1']);

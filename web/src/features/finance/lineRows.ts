@@ -24,6 +24,8 @@ export interface LineRow {
   /** Inventory item (purchase lines). */
   itemId?: string;
   itemName?: string;
+  /** Catalogue product the line was started from (quotes, invoices; editor state only). */
+  productId?: string;
   /** Server ID (purchase lines). */
   id?: string;
   /** Deduction line: the quantity is typed positive and sent negative. */

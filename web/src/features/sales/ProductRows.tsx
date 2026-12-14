@@ -1,9 +1,12 @@
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
+import { getProduct } from '../../api/sales';
 import type { Attribute } from '../../api/salesTypes';
 import type { FieldErrors } from '../../components/form/errors';
-import { CheckboxField, TextInput } from '../../components/form/fields';
+import { CheckboxField, SelectField, TextInput } from '../../components/form/fields';
+import { salesKeys } from './access';
 import { AttributeInput, RemoveButton, Section } from './ProductSections';
 import { InventoryItemPicker, ProductPicker } from './pickers';
 import type { ComponentValues, ProductValues, VariantValues } from './productForm';
@@ -146,12 +149,11 @@ export function ComponentsSection({
               error={errors[`${at}product_id`]}
               onChange={(id, p) => update(i, { product_id: id, label: p?.name ?? '' })}
             />
-            <TextInput
-              className="w-36"
-              label={t('sales.products.componentVariant')}
+            <VariantSelect
+              productId={c.product_id}
               value={c.variant_sku}
               error={errors[`${at}variant_sku`]}
-              onChange={(sku) => update(i, { variant_sku: sku.toUpperCase() })}
+              onChange={(sku) => update(i, { variant_sku: sku })}
             />
             <TextInput
               className="w-24"
@@ -188,3 +190,38 @@ export function ComponentsSection({
     </Section>
   );
 }
+
+/** Variant of a component product, chosen among the variants of the picked product. */
+function VariantSelect({
+  productId,
+  value,
+  error,
+  onChange,
+}: {
+  productId: string;
+  value: string;
+  error?: string;
+  onChange: (sku: string) => void;
+}) {
+  const { t } = useTranslation();
+  const product = useQuery({
+    queryKey: salesKeys.product(productId),
+    queryFn: ({ signal }) => getProduct(productId, signal),
+    enabled: Boolean(productId),
+    staleTime: 5 * 60_000,
+  });
+  const variants = product.data?.variants ?? [];
+  return (
+    <SelectField
+      className="w-36"
+      label={t('sales.products.componentVariant')}
+      value={value || NONE}
+      error={error}
+      isDisabled={variants.length === 0}
+      onChange={(sku) => onChange(sku === NONE ? '' : sku)}
+      options={[{ id: NONE, label: '—' }, ...variants.map((v) => ({ id: v.sku, label: v.sku }))]}
+    />
+  );
+}
+
+const NONE = 'none';

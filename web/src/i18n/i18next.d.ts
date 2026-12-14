@@ -6,6 +6,7 @@ import type devicesFr from './locales/devices.fr.json';
 import type eventsFr from './locales/events.fr.json';
 import type financeFr from './locales/finance.fr.json';
 import type fr from './locales/fr.json';
+import type hovercardFr from './locales/hovercard.fr.json';
 import type inventoryFr from './locales/inventory.fr.json';
 import type membersFr from './locales/members.fr.json';
 import type notificationsFr from './locales/notifications.fr.json';
@@ -30,6 +31,7 @@ declare module 'i18next' {
           notifications: typeof notificationsFr;
           devices: typeof devicesFr;
           ui: typeof uiFr;
+          hovercard: typeof hovercardFr;
           dashboard: typeof dashboardFr;
           site: typeof siteFr;
           recruitment: typeof recruitmentFr;

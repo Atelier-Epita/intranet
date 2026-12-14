@@ -57,7 +57,7 @@ describe('project helpers', () => {
   it('validates project values', () => {
     expect(
       validateProject({ name: ' ', description: '', site_id: '', customer_id: 'x', tags: '' }),
-    ).toEqual({ name: 'required', site_id: 'required', customer_id: 'invalid' });
+    ).toEqual({ name: 'required', site_id: 'required' });
     expect(
       validateProject({
         name: 'n'.repeat(201),

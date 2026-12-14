@@ -16,6 +16,7 @@ import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
 import { useSearchParam } from '../../lib/useSearchParam';
+import { ResourceLink } from '../hovercard/HoverCard';
 import { DraftSection } from './DraftSection';
 import { PanelSection } from './PanelSection';
 import { BorrowingOverlays, borrowingKeys, useSheet } from './queries';
@@ -106,7 +107,12 @@ function SheetBody({ sheet }: { sheet: Sheet }) {
           [t('borrowing.fields.due'), formatDateTime(sheet.due_at, lang)],
           [t('inventory.fields.site'), sheet.site_id],
           [t('borrowing.fields.purpose'), sheet.purpose],
-          [t('borrowing.fields.project'), sheet.project_id],
+          [
+            t('borrowing.fields.project'),
+            sheet.project_id ? (
+              <ResourceLink key="project" kind="project" id={sheet.project_id} />
+            ) : undefined,
+          ],
         ]}
       />
       <PanelSection title={t('borrowing.sheet.lines', { count: sheet.lines.length })}>
@@ -116,13 +122,13 @@ function SheetBody({ sheet }: { sheet: Sheet }) {
               key={line.item_id}
               className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-sm"
             >
-              <Link
-                to="/app/inventory"
-                search={{ panel: 'item', id: line.item_id }}
+              <ResourceLink
+                kind="item"
+                id={line.item_id}
                 className={`${LINK} min-w-0 flex-1 truncate`}
               >
                 {line.name}
-              </Link>
+              </ResourceLink>
               {line.short_code && <code className="text-tertiary text-xs">{line.short_code}</code>}
               {line.returned_at && (
                 <span className="w-full text-success-primary text-xs sm:w-auto">
