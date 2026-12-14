@@ -15,7 +15,7 @@ export const OUTGO = 'var(--color-orange-500)';
 
 const W = 640;
 const H = 260;
-const PAD = { top: 12, right: 8, bottom: 28, left: 48 };
+const PAD = { top: 20, right: 8, bottom: 28, left: 48 };
 
 /** Legend swatch + label. */
 export function Legend({ items }: { items: { color: string; label: string }[] }) {
@@ -51,7 +51,7 @@ export function CashflowChart({ points }: { points: MonthPoint[] }) {
   const hovered = active === null ? null : points[active];
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <Legend
         items={[
           { color: INCOME, label: t('finance.dashboard.charts.income') },
@@ -127,7 +127,7 @@ export function CashflowChart({ points }: { points: MonthPoint[] }) {
         </svg>
         {hovered && active !== null && (
           <div
-            className="pointer-events-none absolute top-0 z-10 w-44 -translate-x-1/2 rounded-lg bg-primary p-3 text-sm shadow-lg ring-1 ring-secondary"
+            className="pointer-events-none absolute top-5 z-10 w-44 -translate-x-1/2 rounded-lg bg-primary p-3 text-sm shadow-lg ring-1 ring-secondary"
             style={{
               left: `${Math.min(80, Math.max(20, ((PAD.left + slot * active + slot / 2) / W) * 100))}%`,
             }}

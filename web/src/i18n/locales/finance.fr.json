@@ -106,7 +106,7 @@
       "income": "Encaissé",
       "outgo": "Décaissé",
       "cashflow": "Recettes et dépenses",
-      "cashflowHelp": "Paiements reçus et émis par mois, 12 derniers mois.",
+      "cashflowHelp": "Mouvements bancaires (encaissements et décaissements) par mois, 12 derniers mois.",
       "empty": "Aucune donnée sur cette période.",
       "net": "Trésorerie nette cumulée",
       "netHelp": "Cumul des encaissements moins les décaissements.",

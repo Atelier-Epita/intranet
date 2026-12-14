@@ -53,22 +53,25 @@ func Months(today string, n int) []string {
 	return out
 }
 
-// Cashflow sums payments per month over the n months ending with today's, zero-filled.
+// Cashflow sums bank transactions (the source of truth, reconciled or not, ignored ones excluded)
+// per booking month over the n months ending with today's, zero-filled.
 func (s *Service) Cashflow(ctx context.Context, scope authzclient.Scope, site, today string, n int) ([]MonthFlow, error) {
 	months := Months(today, n)
 	if len(months) == 0 {
 		return nil, nil
 	}
-	month := bson.D{{Key: "$substrCP", Value: bson.A{"$date", 0, 7}}}
-	sum := func(incoming bool) bson.D {
+	month := bson.D{{Key: "$substrCP", Value: bson.A{"$booking_date", 0, 7}}}
+	sum := func(op string) bson.D {
 		return bson.D{{Key: "$sum", Value: bson.D{{Key: "$cond", Value: bson.A{
-			bson.D{{Key: "$eq", Value: bson.A{"$incoming", incoming}}}, "$amount_cents", 0}}}}}
+			bson.D{{Key: op, Value: bson.A{"$amount_cents", 0}}}, bson.D{{Key: "$abs", Value: "$amount_cents"}}, 0}}}}}
 	}
 	pipeline := mongo.Pipeline{
-		{{Key: "$match", Value: match(scope, site, bson.E{Key: "date", Value: bson.D{{Key: "$gte", Value: months[0] + "-01"}, {Key: "$lte", Value: months[len(months)-1] + "-31"}}})}},
-		{{Key: "$group", Value: bson.D{{Key: "_id", Value: month}, {Key: "in_cents", Value: sum(true)}, {Key: "out_cents", Value: sum(false)}}}},
+		{{Key: "$match", Value: match(scope, site,
+			bson.E{Key: "status", Value: bson.D{{Key: "$ne", Value: "ignored"}}},
+			bson.E{Key: "booking_date", Value: bson.D{{Key: "$gte", Value: months[0] + "-01"}, {Key: "$lte", Value: months[len(months)-1] + "-31"}}})}},
+		{{Key: "$group", Value: bson.D{{Key: "_id", Value: month}, {Key: "in_cents", Value: sum("$gt")}, {Key: "out_cents", Value: sum("$lt")}}}},
 	}
-	rows, err := aggregate[MonthFlow](ctx, s.Store.Payments, pipeline)
+	rows, err := aggregate[MonthFlow](ctx, s.Store.Transactions, pipeline)
 	if err != nil {
 		return nil, err
 	}

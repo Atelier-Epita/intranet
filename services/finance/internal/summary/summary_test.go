@@ -2,6 +2,7 @@ package summary_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -144,11 +145,21 @@ func TestChartSeries(t *testing.T) {
 	s := &summary.Service{Store: e.Store}
 	bg := context.Background()
 
+	// Bank transactions are the source of truth: unreconciled ones count, ignored ones do not.
+	for i, tx := range []payment.Transaction{
+		{AmountCents: -300, Status: payment.TxNew},
+		{AmountCents: 400, Status: payment.TxIgnored},
+	} {
+		tx.ID, tx.SiteID, tx.BookingDate = fmt.Sprintf("tx%d", i), "paris", "2026-09-12"
+		if _, err := e.Store.Transactions.InsertOne(bg, tx); err != nil {
+			t.Fatal(err)
+		}
+	}
 	flow, err := s.Cashflow(bg, paris, "", "2026-10-08", 3)
-	if err != nil || len(flow) != 3 || flow[0].Month != "2026-08" || flow[1].InCents != 500 || flow[2].InCents != 0 {
+	if err != nil || len(flow) != 3 || flow[0].Month != "2026-08" || flow[1].OutCents != 300 || flow[1].InCents != 0 || flow[2].InCents != 0 {
 		t.Fatalf("cashflow %+v %v", flow, err)
 	}
-	if flow, _ = s.Cashflow(bg, lyon, "", "2026-10-08", 3); flow[1].InCents != 0 {
+	if flow, _ = s.Cashflow(bg, lyon, "", "2026-10-08", 3); flow[1].OutCents != 0 {
 		t.Fatalf("other site %+v", flow)
 	}
 
