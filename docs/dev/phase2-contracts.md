@@ -51,7 +51,7 @@ encrypted, in the `atelier-identity` bucket).
   delegated. Delegates implement the business rules of their owner resources:
   - borrowing, `atl:borrowing:<site>:sheet/<id>`: read = sheet read rule (member borrower, creator,
     `borrowing.sheet.read`, `read_all`, `approve`); write = member borrower or creator while the sheet is
-    `draft`, `pending_approval`, `checked_out` or `partially_returned`, otherwise `borrowing.sheet.update`.
+    `draft`, `awaiting_signature`, `pending_approval`, `checked_out` or `partially_returned`, otherwise `borrowing.sheet.update`.
   - inventory, `atl:inventory:<site>:issue/<id>` (issue photos, purpose `issue`): read = reporter or
     `inventory.item.read` on the issue item; write = reporter or `inventory.issue.handle`, or
     `inventory.issue.report` while the issue is `open`.
@@ -145,7 +145,7 @@ Borrowing sheets replace the paper process (features.md "Borrowing sheet").
 - Identity extraction: `POST /v1/borrowing/identity/extract` forwards the photo to the vision service
   (`POST /v1/extract/identity`, service principal signed with `PRINCIPAL_SIGNING_KEY`) and returns the
   editable fields; nothing is stored until the sheet is saved.
-- Sheet lifecycle: `draft → pending_approval → checked_out → partially_returned → returned` (+ `cancelled`).
+- Sheet lifecycle: `draft → awaiting_signature → pending_approval → checked_out → partially_returned → returned` (+ `cancelled`; electronic signature through `signatures`).
   1. Create (`borrowing.sheet.create`): borrower, site, item IDs (validated against inventory
      `GET /v1/inventory/items/:id` with the forwarded principal; items must be `available`), due date,
      purpose, project_id optional. A draft may have no items yet (photos uploaded for QR detection first);

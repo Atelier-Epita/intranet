@@ -132,20 +132,26 @@ sequenceDiagram
   participant I as inventory
   participant F as files
   participant V as vision
+  participant S as signatures
   participant DB as MongoDB borrowing
   participant K as Kafka
   U->>B: POST /v1/borrowing/sheets (borrower, site, item_ids, due_at)
   B->>I: GET /v1/inventory/items/:id (forwarded principal)
   B->>DB: sheet draft + borrowing.sheet.created + outbox
-  U->>F: upload checkout photos and signature (owner atl:borrowing:site:sheet/id)
+  U->>F: upload checkout photos (owner atl:borrowing:site:sheet/id)
   U->>B: POST /sheets/:id/detect-items (file_ids)
   B->>F: download photos
   B->>V: POST /v1/detect/qr (service principal)
   B->>I: GET /v1/inventory/resolve/:code
   B-->>U: suggested items (editable)
   U->>B: PATCH /sheets/:id (items, checkout_photo_ids)
-  U->>B: POST /sheets/:id/submit (signature_file_id, signer_name)
-  B->>DB: pending_approval + borrowing.sheet.submitted
+  U->>B: POST /sheets/:id/submit
+  B->>S: POST /internal/v1/envelopes (sheet PDF, borrower, fields)
+  B->>DB: awaiting_signature + borrowing.sheet.signature_requested
+  U->>S: borrower signs in Documenso (embedded, or phone through the QR code)
+  S->>F: signed PDF + certificate (owner the sheet)
+  S-->>K: signatures.envelope.v1 completed
+  K->>B: signing consumer: pending_approval + borrowing.sheet.submitted
   U->>B: POST /sheets/:id/approve (approver or member borrower)
   B->>I: re-check items (available, same site)
   B->>DB: checked_out + approved + checked_out + outbox

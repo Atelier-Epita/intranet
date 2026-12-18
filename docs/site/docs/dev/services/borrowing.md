@@ -18,11 +18,12 @@ service; specs: `features.md` "Borrowing sheet", `security.md`).
 :::
 
 **Role**: replaces the paper borrowing sheets. It manages borrowers (members or external persons), the sheet
-lifecycle (items, checkout photos, on-screen signature, approval, partial returns), reminders and the identity data
+lifecycle (items, checkout photos, electronic signature, approval, partial returns), reminders and the identity data
 of external borrowers, encrypted and isolated from the rest of the system.
 
 **Limits**: does not own item status: it publishes checkout/return events that [inventory](./inventory.md) applies.
-Sheet photos and signatures go through the [files](./files.md) service; identity document photos never do (they
+Sheet photos and the signed PDF go through the [files](./files.md) service; the borrower signs a PDF generated
+by this service in Documenso, through the [signatures](./signatures.md) service; identity document photos never do (they
 stay in this service, sealed, in a dedicated bucket). No deposit. Identity extraction and QR detection are delegated
 to [vision](./vision.md), whose results are always editable suggestions.
 
@@ -31,8 +32,9 @@ to [vision](./vision.md), whose results are always editable suggestions.
 - **Borrower**: a member (`kind = member`, Keycloak ID, display name given by the client, no identity document)
   or an **external person** (`kind = external`, `ExternalPerson` aggregate with its own ULID, optional
   `member_id` link). Accepted document types: `fr_id_card`, `epita_card`, `other`.
-- **Sheet statuses**: `draft` → `pending_approval` → `checked_out` → `partially_returned` → `returned`, plus
-  `cancelled` (only from `draft` or `pending_approval`).
+- **Sheet statuses**: `draft` → `awaiting_signature` → `pending_approval` → `checked_out` →
+  `partially_returned` → `returned`, plus `cancelled` (before checkout). A declined or withdrawn signature
+  request puts the sheet back in `draft`.
 - **Person statuses**: `active` → `archived` (photo and contact deleted) → `erased` (key shredded, stub kept).
 - Limits in code: 100 items per sheet, 20 photos per list, due date at most 366 days ahead, 10 photos per QR
   detection.
@@ -42,10 +44,11 @@ to [vision](./vision.md), whose results are always editable suggestions.
 | Create | `POST /sheets`: borrower, `site_id`, `item_ids` (may be empty: photos are uploaded and `detect-items` run on the draft), `due_at`, `purpose`, optional `project_id`. Each item is read from inventory with the forwarded principal; it must be on the sheet site, `available` and not held by another active sheet. Status `draft`. |
 | Edit | `PATCH /sheets/:id` (drafts only): items, `checkout_photo_ids`, due date, purpose. Photos must be files owned by `atl:borrowing:<site>:sheet/<id>` (checked with the files service). |
 | Detect | `POST /sheets/:id/detect-items` with `file_ids`: downloads the photos from files, sends them to vision `/v1/detect/qr`, resolves short codes with inventory `/v1/inventory/resolve/:code`, returns codes, suggestions and unresolved codes. Allowed on drafts (checkout) and active sheets (return). |
-| Submit | `POST /sheets/:id/submit` with `signature_file_id` and `signer_name`: at least one item (`422` `item_ids: required`), signature file must belong to the sheet; an external borrower must be `active` with an ID photo. Status `pending_approval`. |
+| Submit | `POST /sheets/:id/submit` (no body): at least one item (`422` `item_ids: required`), a future due date; an external borrower must be `active` with an ID photo. The sheet is rendered as an A4 PDF (`internal/document`: items, due date, borrower commitment, signature and date fields) and sent to signatures (`kind = borrowing_sheet`, owner the sheet ARN, one signer: the borrower's name, no e-mail). Status `awaiting_signature`, event `signature_requested`. `503 signature_unavailable` when signatures is down. |
+| Sign | `GET /sheets/:id/signing` (`no-store`) returns the borrower's signing `token`, `signing_url` and `qr` (PNG data URL of the URL): the web embeds Documenso (`/embed/sign/<token>`) or shows the QR code for the borrower's phone (no account). The outcome arrives through `signatures.envelope.v1`; `POST /sheets/:id/signing/refresh` applies it at once (the embedded page reports the end). Completed: `signature` holds the signed PDF and certificate file IDs, status `pending_approval`, event `submitted`. Rejected or cancelled: back to `draft`, event `signature_declined`. `DELETE /sheets/:id/signing` withdraws the request to edit the sheet. |
 | Approve | `POST /sheets/:id/approve`: requires a human user holding `borrowing.sheet.approve`, or the member borrower themself. Items are checked again, status `checked_out`, events `approved` + `checked_out`. |
 | Return | `POST /sheets/:id/returns` with `item_ids` (open items only), `photo_ids`, `condition_note`: partial returns allowed (`partially_returned`); all back → `returned` + `returned`. |
-| Cancel | `POST /sheets/:id/cancel` before checkout → `cancelled`. |
+| Cancel | `POST /sheets/:id/cancel` before checkout → `cancelled` (a pending signature request is cancelled too). |
 
 Borrower and signer names stored on a sheet are sealed with the borrower subject key (member ID or person ID),
 so erasing a member or shredding a person turns them into a pseudonym (`Personne externe #xxxxxx` for persons).
@@ -66,7 +69,7 @@ ARNs: `atl:borrowing:<site>:sheet/<id>` (parents: site, optional project) and `a
 - **Sheet files (files delegate)**: the files service delegates denied checks on `atl:borrowing:<site>:sheet/<id>`
   to `POST /internal/v1/attachments/authorize` (`{owner, parents, action}`, caller `X-Atl-Principal` required;
   204 allowed, 403 denied, 404 unknown owner). Read: same rule as `GET /sheets/:id`. Write: the member borrower
-  or the creator while the sheet is `draft`, `pending_approval` (checkout photos, signature), `checked_out`
+  or the creator while the sheet is `draft`, `awaiting_signature`, `pending_approval` (checkout photos), `checked_out`
   or `partially_returned` (return photos); otherwise `borrowing.sheet.update`. `/internal/...` routes are not
   routed by the gateway.
 
@@ -89,6 +92,8 @@ cursor paginated (`limit`, `cursor`).
 | GET | `/sheets/export.csv` | `sheet.read_all` | same filters, max 50 000 rows, audited |
 | GET / PATCH | `/sheets/:id` | `sheet.read` / `sheet.update` | |
 | POST | `/sheets/:id/submit`, `/cancel`, `/returns`, `/detect-items` | `sheet.update` | |
+| GET / DELETE | `/sheets/:id/signing` | `sheet.update` | signing session (secret token, QR) / withdraw the request |
+| POST | `/sheets/:id/signing/refresh` | `sheet.read` | applies the signature outcome now |
 | POST | `/sheets/:id/approve` | `sheet.approve` | or self-approval by the member borrower |
 | POST | `/internal/v1/attachments/authorize` | see "Sheet files" above | internal (files delegate), not under `/v1/borrowing` |
 
@@ -97,9 +102,11 @@ Photos (identity and detection) are limited to `BORROWING_MAX_PHOTO_BYTES` and m
 ## Dependencies
 
 - Services: **authz** (Check / Lookup), **inventory** (item lookup and QR resolution, forwarded principal),
-  **files** (sheet photos and signatures: metadata and download, forwarded principal), **vision** (identity
-  extraction, QR detection, service principal signed with `PRINCIPAL_SIGNING_KEY`; disabled outside production
-  when the key is unset).
+  **files** (sheet photos: metadata and download, forwarded principal), **vision** (identity extraction, QR
+  detection) and **signatures** (`SIGNATURES_URL`, electronic signature), both called with a service principal
+  signed with `PRINCIPAL_SIGNING_KEY` (disabled outside production when the key is unset).
+  `BORROWING_SIGNED_REDIRECT_URL` (`{id}` = sheet ID) is the page shown to the borrower after signing (the web
+  `/signed` page).
 - Infrastructure: MongoDB, Kafka, S3 bucket `atelier-identity`, KEK source (env or Barbican).
 
 ## Kafka
@@ -109,11 +116,12 @@ the topic is derived from the event type (`borrowing.sheet.*` → `borrowing.she
 
 | Direction | Topic | Events |
 |---|---|---|
-| out | `borrowing.sheet.v1` | `created`, `updated`, `submitted`, `approved`, `checked_out` (`sheet_id`, `site_id`, `item_ids`), `items_returned` (`sheet_id`, `item_ids`), `returned`, `cancelled` |
+| out | `borrowing.sheet.v1` | `created`, `updated`, `signature_requested`, `signature_declined` (`reason`: `rejected`, `cancelled`, `withdrawn`), `submitted` (signed), `approved`, `checked_out` (`sheet_id`, `site_id`, `item_ids`), `items_returned` (`sheet_id`, `item_ids`), `returned`, `cancelled` |
 | out | `borrowing.person.v1` | `created`, `updated` (PII sealed in the payload), `photo_replaced`, `reactivated`, `archived`, `shredded` |
 | out | `borrowing.reminder.v1` | `due_soon`, `overdue` (identifiers, channels, due date, open items; no names) |
 | out | `audit.records.v1` | every write, extraction, identity read and export |
 | in | `members.member.v1` | `members.member.erased` (consumer group `borrowing-erasure`) |
+| in | `signatures.envelope.v1` | `completed`, `rejected`, `cancelled` of `borrowing_sheet` envelopes (consumer group `borrowing-signing`) |
 
 Inventory consumes `checked_out` and `items_returned` from `borrowing.sheet.v1` (see [flows](../architecture/flows.md#borrowing)).
 Reminders target `in_app` for members and the stored contact channels for external persons; no consumer exists yet

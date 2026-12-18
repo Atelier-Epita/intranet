@@ -121,9 +121,11 @@ Moving borrowing sheets from pen and paper to the app.
   **French CNI (2021+ model)** and **EPITA student cards**. Other documents accepted as photos, manual entry.
   Extracted fields are always editable before submission.
 - Process:
-  1. Create sheet, select items (manual or QR scan), due date.
+  1. Create sheet, select items (manual or QR scan; scanning an item label offers to borrow it), due date
+     (one-tap choices).
   2. Photos at checkout (QR codes detected in photos to pre-fill items, always editable manually).
-  3. On-screen signature.
+  3. Electronic signature (Documenso) of a generated PDF of the sheet, on the device or on the borrower's
+     phone through a QR code; the signed PDF and its certificate are kept with the sheet.
   4. Approval by a member before checkout (a member borrowing may approve their own sheet).
   5. Automatic reminders before/after due date when the borrower has a usable contact.
   6. Return (partial returns allowed) with photos; returned items detected from QR codes.

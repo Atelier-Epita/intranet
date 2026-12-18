@@ -10,7 +10,7 @@ Old French values are not migrated: reset local data after upgrading (`docker co
 
 | Service | Field | French → English |
 |---|---|---|
-| borrowing | sheet status | brouillon → draft, en_attente_validation → pending_approval, en_cours → checked_out, partiellement_rendu → partially_returned, rendu → returned, annule → cancelled |
+| borrowing | sheet status | brouillon → draft, en_attente_signature → awaiting_signature, en_attente_validation → pending_approval, en_cours → checked_out, partiellement_rendu → partially_returned, rendu → returned, annule → cancelled |
 | borrowing | person status | actif → active, archive → archived, efface → erased |
 | borrowing / vision | document type | cni → fr_id_card, autre → other (epita_card unchanged) |
 | inventory | item status | disponible → available, emprunte → borrowed, en_maintenance → in_maintenance, hors_service → out_of_service, perdu → lost |
