@@ -850,6 +850,22 @@
       "secret": "dev-admin-api-secret",
       "standardFlowEnabled": false,
       "serviceAccountsEnabled": true
+    },
+    {
+      "clientId": "documenso",
+      "name": "Documenso",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "dev-documenso-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "*"
+      ],
+      "webOrigins": [
+        "+"
+      ]
     }
   ],
   "users": [

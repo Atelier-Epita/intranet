@@ -2,7 +2,7 @@
 # Set PUBLIC_HOST (e.g. in .env) to the host name or IP used by browsers when running on a remote VM;
 # web, gateway, mcp, S3 (Garage), Keycloak, Grafana and Mailpit are published on all interfaces, the rest on 127.0.0.1 only.
 # Profiles: (default) infrastructure, "keycloak", "search", "apps", "signing", "monitoring".
-# "signing" (Documenso + signatures) needs DOCUMENSO_API_TOKEN: see docs/dev/signatures.md.
+# "signing" (Documenso + signatures) needs DOCUMENSO_API_TOKEN: see docs/site/docs/dev/services/signatures.md.
 
 x-dev-secrets: &dev-secrets
   APP_ENV: development
@@ -311,18 +311,25 @@ services:
       ENABLEBANKING_PRIVATE_KEY: ${ENABLEBANKING_PRIVATE_KEY:-}
     depends_on: {mongo: {condition: service_healthy}, kafka: {condition: service_healthy}}
 
-  documenso-postgres:
+  # Documenso database and user on the shared Postgres (as in production), created when missing.
+  documenso-db-init:
     profiles: [signing]
     image: postgres:18.6-alpine
     environment:
-      POSTGRES_USER: documenso
-      POSTGRES_PASSWORD: documenso-dev
-      POSTGRES_DB: documenso
-    volumes: [documenso-pg-data:/var/lib/postgresql]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U documenso -d documenso"]
-      interval: 5s
-      retries: 20
+      PGHOST: postgres
+      PGUSER: permify
+      PGPASSWORD: ${PERMIFY_DB_PASSWORD:-permify-dev}
+      PGDATABASE: permify
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        psql -tAc "SELECT 1 FROM pg_roles WHERE rolname = 'documenso'" | grep -q 1 ||
+        psql -c "CREATE ROLE documenso LOGIN PASSWORD 'documenso-dev'";
+        psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'documenso'" | grep -q 1 ||
+        psql -c "CREATE DATABASE documenso OWNER documenso"
+    depends_on: {postgres: {condition: service_healthy}}
+    restart: "no"
 
   documenso:
     profiles: [signing]
@@ -335,8 +342,18 @@ services:
       NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY: dev-only-encryption-key2-0123456789abcdef
       NEXT_PUBLIC_WEBAPP_URL: http://${PUBLIC_HOST:-localhost}:3005
       NEXT_PRIVATE_INTERNAL_WEBAPP_URL: http://localhost:3000
-      NEXT_PRIVATE_DATABASE_URL: postgres://documenso:documenso-dev@documenso-postgres:5432/documenso
-      NEXT_PUBLIC_DISABLE_SIGNUP: "false"
+      NEXT_PRIVATE_DATABASE_URL: postgres://documenso:documenso-dev@postgres:5432/documenso
+      NEXT_PRIVATE_JOBS_PROVIDER: bullmq
+      NEXT_PRIVATE_REDIS_URL: redis://valkey:6379
+      NEXT_PRIVATE_REDIS_PREFIX: documenso
+      # SSO through the dev Keycloak (client "documenso"): set DOCUMENSO_OIDC_WELL_KNOWN to
+      # http://<PUBLIC_HOST>:8180/realms/atelier/.well-known/openid-configuration when that host is reachable
+      # from the containers. E-mail/password stays enabled in development (e-mails in Mailpit).
+      NEXT_PRIVATE_OIDC_WELL_KNOWN: ${DOCUMENSO_OIDC_WELL_KNOWN:-}
+      NEXT_PRIVATE_OIDC_CLIENT_ID: documenso
+      NEXT_PRIVATE_OIDC_CLIENT_SECRET: dev-documenso-secret
+      NEXT_PRIVATE_OIDC_PROVIDER_LABEL: L'Atelier
+      NEXT_PRIVATE_OIDC_SKIP_VERIFY: "true"
       NEXT_PRIVATE_SMTP_TRANSPORT: smtp-auth
       NEXT_PRIVATE_SMTP_HOST: mailpit
       NEXT_PRIVATE_SMTP_PORT: "1025"
@@ -354,7 +371,11 @@ services:
       NEXT_PRIVATE_WEBHOOK_SSRF_BYPASS_HOSTS: signatures
       DOCUMENSO_DISABLE_TELEMETRY: "true"
     volumes: [./dev/documenso/dev-cert.p12:/opt/documenso/cert.p12:ro]
-    depends_on: {documenso-postgres: {condition: service_healthy}, garage-init: {condition: service_completed_successfully}}
+    depends_on:
+      documenso-db-init: {condition: service_completed_successfully}
+      garage-init: {condition: service_completed_successfully}
+      valkey: {condition: service_healthy}
+      mailpit: {condition: service_started}
 
   signatures:
     profiles: [signing]
@@ -428,7 +449,7 @@ services:
 
   # Local SMTP sink for notification e-mails: web UI http://localhost:8025 (SMTP 1025, internal only).
   mailpit:
-    profiles: [apps]
+    profiles: [apps, signing]
     image: axllent/mailpit:v1.31.4
     ports: ["8025:8025"]
 
@@ -533,7 +554,6 @@ services:
 
 volumes:
   postgres-data:
-  documenso-pg-data:
   mongo-data:
   kafka-data:
   immudb-data:

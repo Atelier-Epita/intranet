@@ -157,37 +157,53 @@ postgres://{{ if $p.credentials.usernameKey }}$(DB_USERNAME):$(DB_PASSWORD)@{{ e
 {{- end -}}
 {{- end -}}
 
-{{/* Documenso server: Postgres, S3 document storage, secrets and webhook target. */}}
+{{/* Documenso server: Postgres, S3, Valkey (BullMQ), SMTP, SSO, secrets and webhook target. */}}
 {{- define "intranet.env.documensoServer" -}}
 {{- $root := .root -}}
-{{- $p := $root.Values.connections.documensoPostgres -}}
+{{- $c := $root.Values.connections -}}
+{{- $p := $c.postgres -}}
+{{- $db := $p.documenso -}}
 {{- $d := $root.Values.secrets.documenso -}}
-{{- $s3 := $root.Values.connections.s3 -}}
 {{- $out := list -}}
-{{- if $p.uriSecret.name -}}
-{{- $out = append $out (dict "name" "NEXT_PRIVATE_DATABASE_URL" "valueFrom" (dict "secretKeyRef" (dict "name" $p.uriSecret.name "key" $p.uriSecret.key))) -}}
+{{- if $db.uriSecret.name -}}
+{{- $out = append $out (dict "name" "NEXT_PRIVATE_DATABASE_URL" "valueFrom" (dict "secretKeyRef" (dict "name" $db.uriSecret.name "key" $db.uriSecret.key))) -}}
 {{- else -}}
 {{- $userinfo := "" -}}
-{{- if $p.credentials.usernameKey -}}
-{{- $out = concat $out (include "intranet.secretEntry" (dict "root" $root "env" "DB_USERNAME" "ref" (dict "secret" $p.credentials.secret "key" $p.credentials.usernameKey) "suffix" "documenso-postgres") | fromJsonArray) -}}
-{{- $out = concat $out (include "intranet.secretEntry" (dict "root" $root "env" "DB_PASSWORD" "ref" (dict "secret" $p.credentials.secret "key" $p.credentials.passwordKey) "suffix" "documenso-postgres") | fromJsonArray) -}}
+{{- if $db.credentials.usernameKey -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" $root "env" "DB_USERNAME" "ref" (dict "secret" $db.credentials.secret "key" $db.credentials.usernameKey) "suffix" "documenso-postgres") | fromJsonArray) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" $root "env" "DB_PASSWORD" "ref" (dict "secret" $db.credentials.secret "key" $db.credentials.passwordKey) "suffix" "documenso-postgres") | fromJsonArray) -}}
 {{- $userinfo = "$(DB_USERNAME):$(DB_PASSWORD)@" -}}
 {{- end -}}
-{{- $out = append $out (dict "name" "NEXT_PRIVATE_DATABASE_URL" "value" (printf "postgres://%s%s:%d/%s?sslmode=%s" $userinfo $p.host (int $p.port) $p.database $p.sslmode)) -}}
+{{- $out = append $out (dict "name" "NEXT_PRIVATE_DATABASE_URL" "value" (printf "postgres://%s%s:%d/%s?sslmode=%s" $userinfo $p.host (int $p.port) $db.database $p.sslmode)) -}}
 {{- end -}}
 {{- $out = append $out (dict "name" "NEXT_PRIVATE_DIRECT_DATABASE_URL" "value" "$(NEXT_PRIVATE_DATABASE_URL)") -}}
+{{- $redisAuth := "" -}}
+{{- if $c.valkey.credentials.key -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" $root "env" "REDIS_PASSWORD" "ref" $c.valkey.credentials "suffix" "valkey") | fromJsonArray) -}}
+{{- $redisAuth = ":$(REDIS_PASSWORD)@" -}}
+{{- end -}}
 {{- $out = concat $out (list
   (dict "name" "NEXT_PUBLIC_WEBAPP_URL" "value" (include "intranet.url.sign" $root))
   (dict "name" "NEXT_PRIVATE_INTERNAL_WEBAPP_URL" "value" (printf "http://localhost:%d" (int .cfg.port)))
   (dict "name" "NEXT_PUBLIC_UPLOAD_TRANSPORT" "value" "s3")
-  (dict "name" "NEXT_PRIVATE_UPLOAD_ENDPOINT" "value" $s3.endpoint)
-  (dict "name" "NEXT_PRIVATE_UPLOAD_REGION" "value" $s3.region)
+  (dict "name" "NEXT_PRIVATE_UPLOAD_ENDPOINT" "value" $c.s3.endpoint)
+  (dict "name" "NEXT_PRIVATE_UPLOAD_REGION" "value" $c.s3.region)
   (dict "name" "NEXT_PRIVATE_UPLOAD_FORCE_PATH_STYLE" "value" "true")
+  (dict "name" "NEXT_PRIVATE_JOBS_PROVIDER" "value" "bullmq")
+  (dict "name" "NEXT_PRIVATE_REDIS_URL" "value" (printf "redis://%s%s:%d" $redisAuth $c.valkey.host (int $c.valkey.port)))
+  (dict "name" "NEXT_PRIVATE_SMTP_TRANSPORT" "value" "smtp-auth")
+  (dict "name" "NEXT_PRIVATE_SMTP_HOST" "value" $c.smtp.host)
+  (dict "name" "NEXT_PRIVATE_SMTP_PORT" "value" (printf "%d" (int $c.smtp.port)))
+  (dict "name" "NEXT_PRIVATE_SMTP_SECURE" "value" (ternary "true" "false" (eq (toString $c.smtp.secure) "true")))
+  (dict "name" "NEXT_PRIVATE_OIDC_WELL_KNOWN" "value" (printf "%s/.well-known/openid-configuration" (trimSuffix "/" $c.oidc.issuerUrl)))
   (dict "name" "NEXT_PRIVATE_WEBHOOK_SSRF_BYPASS_HOSTS" "value" (include "intranet.svcName" (dict "root" $root "name" "signatures")))
 ) -}}
 {{- $refs := list
-  (list "NEXT_PRIVATE_UPLOAD_ACCESS_KEY_ID" $s3.credentials.secret $s3.credentials.accessKeyKey "s3")
-  (list "NEXT_PRIVATE_UPLOAD_SECRET_ACCESS_KEY" $s3.credentials.secret $s3.credentials.secretKeyKey "s3")
+  (list "NEXT_PRIVATE_SMTP_USERNAME" $c.smtp.credentials.secret $c.smtp.credentials.usernameKey "smtp")
+  (list "NEXT_PRIVATE_SMTP_PASSWORD" $c.smtp.credentials.secret $c.smtp.credentials.passwordKey "smtp")
+  (list "NEXT_PRIVATE_UPLOAD_ACCESS_KEY_ID" $c.s3.credentials.secret $c.s3.credentials.accessKeyKey "s3")
+  (list "NEXT_PRIVATE_UPLOAD_SECRET_ACCESS_KEY" $c.s3.credentials.secret $c.s3.credentials.secretKeyKey "s3")
+  (list "NEXT_PRIVATE_OIDC_CLIENT_SECRET" $d.secret $d.oidcClientSecretKey "documenso")
   (list "NEXTAUTH_SECRET" $d.secret $d.nextauthSecretKey "documenso")
   (list "NEXT_PRIVATE_ENCRYPTION_KEY" $d.secret $d.encryptionKeyKey "documenso")
   (list "NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY" $d.secret $d.encryptionSecondaryKeyKey "documenso")

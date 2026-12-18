@@ -18,5 +18,7 @@ Implementation notes:
 - Embedded signing is free self-hosted: Documenso only enforces the `embedSigning` claim when billing is
   enabled. Only embedded authoring needs an enterprise licence (not used).
 - The Documenso API token and webhook can only be created in its UI: one-time manual bootstrap (chart README).
-- Documenso runs one replica: its default job runner keeps jobs in Postgres and is not meant for several
-  instances.
+- Documenso runs on the Postgres cluster of Permify (own database and user), queues its jobs with BullMQ
+  on Valkey (so it scales to several replicas), sends e-mails through SMTP and logs staff in through
+  Keycloak SSO (client `documenso`, accounts created on first login, e-mail/password disabled). Signers
+  never need an account.

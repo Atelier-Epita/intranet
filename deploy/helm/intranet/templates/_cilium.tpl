@@ -6,7 +6,7 @@
 {{- range $c.mongodb.hosts -}}{{- $l = append $l (dict "host" .host "port" (int .port)) -}}{{- end -}}
 {{- else if eq .conn "kafka" -}}
 {{- range $c.kafka.brokers -}}{{- $l = append $l (dict "host" .host "port" (int .port)) -}}{{- end -}}
-{{- else if has .conn (list "valkey" "immudb" "postgres" "documensoPostgres") -}}
+{{- else if has .conn (list "valkey" "immudb" "postgres" "smtp") -}}
 {{- $s := index $c .conn -}}
 {{- $l = append $l (dict "host" $s.host "port" (int $s.port)) -}}
 {{- else if eq .conn "permify" -}}
@@ -28,7 +28,7 @@
 {{/* Egress rules (JSON) towards the external connections used by a service. */}}
 {{- define "intranet.egress.connections" -}}
 {{- $root := .root -}}
-{{- $conns := dict "mongodb" "mongodb" "kafka" "kafka" "valkey" "valkey" "immudb" "immudb" "s3" "s3" "opensearch" "opensearch" "keycloak" "keycloak" "oidc" "oidc" "oidcIssuer" "oidc" "permifyServer" "postgres" "permify" "permify" "documensoServer" "documensoPostgres,s3" -}}
+{{- $conns := dict "mongodb" "mongodb" "kafka" "kafka" "valkey" "valkey" "immudb" "immudb" "s3" "s3" "opensearch" "opensearch" "keycloak" "keycloak" "oidc" "oidc" "oidcIssuer" "oidc" "permifyServer" "postgres" "permify" "permify" "documensoServer" "postgres,s3,valkey,smtp,oidc" -}}
 {{- $out := list -}}
 {{- range .cfg.uses -}}
 {{- range splitList "," (get $conns . | default "") -}}

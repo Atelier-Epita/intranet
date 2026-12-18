@@ -1,7 +1,7 @@
 # Helm chart
 
 Deploys the 16 Go services, `vision`, `web`, a self-managed Permify and Documenso (electronic signature). MongoDB, Kafka, Valkey, PostgreSQL
-(Permify, Documenso), immudb, S3, OpenSearch and Keycloak are external: describe them under `connections` in
+(Permify and Documenso databases), immudb, S3, SMTP, OpenSearch and Keycloak are external: describe them under `connections` in
 `values.yaml`; credentials come from existing Secrets, the chart never creates one.
 
 ```sh
@@ -45,37 +45,42 @@ cannot match.
 ## Electronic signature (Documenso)
 
 `services.documenso` runs the unmodified `documenso/documenso` image on `hosts.sign` (`httpRoutes.sign`,
-`certificates.sign`, listener `sign`), one replica. Only `signatures` calls it; it calls back
-`signatures` for webhooks (allowed through `NEXT_PRIVATE_WEBHOOK_SSRF_BYPASS_HOSTS`, set by the chart).
+`certificates.sign`, listener `sign`), two replicas. Only `signatures` calls it; it calls back `signatures`
+for webhooks (allowed through `NEXT_PRIVATE_WEBHOOK_SSRF_BYPASS_HOSTS`, set by the chart). It uses:
+
+| Dependency | Values |
+| --- | --- |
+| PostgreSQL: same cluster as Permify, own database and user | `connections.postgres.documenso` (Secret `<fullname>-documenso-postgres` or `uriSecret`) |
+| S3 bucket `documenso`, `connections.s3` credentials | `services.documenso.env.NEXT_PRIVATE_UPLOAD_BUCKET` |
+| Valkey: BullMQ job queues, keys prefixed `documenso` | `connections.valkey` (needs `maxmemory-policy noeviction`) |
+| SMTP: signing notifications and account e-mails | `connections.smtp` (Secret `<fullname>-smtp`), sender in `services.documenso.env` |
+| SSO: Keycloak client `documenso` on the `connections.oidc` issuer | `NEXT_PRIVATE_OIDC_*` in `services.documenso.env`, secret `oidc-client-secret` |
 
 Before the first install:
 
-1. Create a PostgreSQL database and user for Documenso: `connections.documensoPostgres`, Secret
-   `<fullname>-documenso-postgres` (`username`, `password`) or a full URI (`uriSecret`).
-2. Create the `documenso` bucket on S3, writable with the `connections.s3` credentials
-   (`services.documenso.env.NEXT_PRIVATE_UPLOAD_BUCKET` to change its name).
+1. Create the `documenso` database and user on the Postgres cluster, and the `documenso` bucket.
+2. In Keycloak, create a confidential OIDC client `documenso` (standard flow, redirect URI
+   `https://<sign>/api/auth/callback/oidc`, web origin `https://<sign>`).
 3. Create the Secret `<fullname>-documenso` (keys in `secrets.documenso`):
    - `nextauth-secret`, `encryption-key`, `encryption-secondary-key`: `openssl rand -hex 32` each;
      never change the encryption keys afterwards.
    - `signing-certificate`: base64 of the `.p12` certificate used to seal documents, and
      `signing-passphrase`. A self-signed one works (`openssl req -x509 …` then `openssl pkcs12 -export`);
      a certificate from a trusted CA makes PDF readers show the signature as valid.
-   - `api-token` and `webhook-secret`: placeholders for now (step 6).
-4. Set SMTP for the first account only: `services.documenso.env` (`NEXT_PRIVATE_SMTP_HOST`, `_PORT`,
-   `_FROM_ADDRESS`, …) and `secretEnv` (`NEXT_PRIVATE_SMTP_USERNAME`, `_PASSWORD`), plus the SMTP egress in
-   `services.documenso.networkPolicy.egress` when Cilium policies are on.
+   - `oidc-client-secret`: the Keycloak client secret.
+   - `api-token` and `webhook-secret`: placeholders for now (step 5).
 
 After the install:
 
-5. Set `services.documenso.env.NEXT_PUBLIC_DISABLE_SIGNUP: "false"`, upgrade, sign up on `https://<sign>`,
-   verify the e-mail, then set it back to `"true"` and upgrade again.
-6. In Documenso, team settings: create an **API token** without expiry, and a **webhook** to
+4. Log in on `https://<sign>` with Keycloak (accounts are created on first login; e-mail/password is off).
+   Once the accounts managing signatures exist, set `NEXT_PUBLIC_DISABLE_OIDC_SIGNUP: "true"`.
+5. In Documenso, team settings: create an **API token** without expiry, and a **webhook** to
    `http://<fullname>-signatures:<port>/hooks/documenso` with the events `DOCUMENT_SIGNED`,
    `DOCUMENT_COMPLETED`, `DOCUMENT_REJECTED`, `DOCUMENT_CANCELLED` and a random secret (≥ 24 characters).
    Store both in `api-token` and `webhook-secret`, then restart `signatures`.
 
-Documents are deleted from Documenso once archived in S3 (`SIGNATURES_DELETE_AFTER_ARCHIVE`); back up the
-Documenso database like any other, it only holds documents being signed.
+Signers never need an account. Documents are deleted from Documenso once archived in S3
+(`SIGNATURES_DELETE_AFTER_ARCHIVE`); the Documenso database only holds documents being signed and accounts.
 
 ## Not covered
 

@@ -88,7 +88,7 @@ connections:
     clientId: intranet
     credentials: {secret: "", clientSecretKey: client-secret}
     egress: {auto: true, rules: []}
-  # PostgreSQL backing the chart-managed Permify.
+  # PostgreSQL cluster backing the chart-managed Permify and Documenso (one database and user each).
   postgres:
     host: postgres.databases.svc.cluster.local
     port: 5432
@@ -97,14 +97,18 @@ connections:
     credentials: {secret: "", usernameKey: username, passwordKey: password}
     uriSecret: {name: "", key: uri}
     egress: {auto: true, rules: []}
-  # PostgreSQL database of Documenso (services.documenso), distinct from Permify's.
-  documensoPostgres:
-    host: postgres.databases.svc.cluster.local
-    port: 5432
-    database: documenso
-    sslmode: require
+    # Documenso database on the same cluster; credentials default to the Secret <fullname>-documenso-postgres.
+    documenso:
+      database: documenso
+      credentials: {secret: "", usernameKey: username, passwordKey: password}
+      uriSecret: {name: "", key: uri}
+  # Outgoing mail (Documenso). Credentials default to the Secret <fullname>-smtp; empty keys disable them.
+  smtp:
+    host: smtp.example.org
+    port: 587
+    # true: implicit TLS (port 465); false: STARTTLS when offered.
+    secure: false
     credentials: {secret: "", usernameKey: username, passwordKey: password}
-    uriSecret: {name: "", key: uri}
     egress: {auto: true, rules: []}
   permify:
     # Set to use an external Permify (and disable services.permify); empty targets the chart's own.
@@ -131,6 +135,8 @@ secrets:
     certificatePassphraseKey: signing-passphrase
     apiTokenKey: api-token
     webhookSecretKey: webhook-secret
+    # Secret of the Keycloak client used for SSO (services.documenso.env.NEXT_PRIVATE_OIDC_CLIENT_ID).
+    oidcClientSecretKey: oidc-client-secret
 
 # ---------------------------------------------------------------------------------------------------------
 # Public routing (Gateway API) and certificates (cert-manager)
@@ -641,13 +647,12 @@ services:
       liveness: {type: grpc, port: 3478}
       readiness: {type: grpc, port: 3478}
     monitoring: {enabled: false}
-  # Documenso e-signature server (AGPL, image unmodified). One replica: its default job runner keeps jobs in
-  # Postgres and is not meant for several instances. SMTP (NEXT_PRIVATE_SMTP_*) is only needed to verify
-  # the first admin account: set it through env / secretEnv. Set NEXT_PUBLIC_DISABLE_SIGNUP to "false"
-  # only while creating that account.
+  # Documenso e-signature server (AGPL, image unmodified): Postgres (connections.postgres.documenso), S3,
+  # Valkey (BullMQ jobs), SMTP (connections.smtp) and SSO through Keycloak (connections.oidc issuer). Accounts
+  # are created on first SSO login; e-mail/password sign-in is disabled.
   documenso:
     port: 3000
-    replicas: 1
+    replicas: 2
     metricsPort: 0
     commonEnv: false
     listenEnv: {name: PORT, prefix: ""}
@@ -658,9 +663,17 @@ services:
     env:
       HOSTNAME: 0.0.0.0
       NEXT_PRIVATE_UPLOAD_BUCKET: documenso
-      NEXT_PUBLIC_DISABLE_SIGNUP: "true"
       NEXT_PRIVATE_SMTP_FROM_ADDRESS: noreply@example.org
       NEXT_PRIVATE_SMTP_FROM_NAME: L'Atelier
+      NEXT_PRIVATE_OIDC_CLIENT_ID: documenso
+      NEXT_PRIVATE_OIDC_PROVIDER_LABEL: L'Atelier
+      # Keycloak only logs in verified Google Workspace accounts.
+      NEXT_PRIVATE_OIDC_SKIP_VERIFY: "true"
+      NEXT_PUBLIC_DISABLE_EMAIL_PASSWORD_SIGNUP: "true"
+      NEXT_PUBLIC_DISABLE_EMAIL_PASSWORD_SIGNIN: "true"
+      # Set to "true" once the accounts that manage signatures exist.
+      NEXT_PUBLIC_DISABLE_OIDC_SIGNUP: "false"
+      NEXT_PRIVATE_REDIS_PREFIX: documenso
       DOCUMENSO_DISABLE_TELEMETRY: "true"
     probes:
       startup: {path: /api/health, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 60}
@@ -673,4 +686,3 @@ services:
     resources:
       requests: {cpu: 250m, memory: 512Mi}
       limits: {memory: 1Gi}
-    pdb: {enabled: false}

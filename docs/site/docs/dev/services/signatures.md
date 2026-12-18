@@ -117,15 +117,18 @@ the owner resource (`<service>.<type>.read`).
 
 ## Local setup
 
-The compose profile `signing` runs Documenso (`http://localhost:3005`, own Postgres, `documenso` Garage
-bucket, self-signed development certificate `dev/documenso/dev-cert.p12`) and `signatures`.
+The compose profile `signing` runs Documenso (`http://localhost:3005`) and `signatures`. As in production,
+Documenso uses its own database on the shared Postgres (created by `documenso-db-init`), BullMQ queues on
+Valkey, the `documenso` Garage bucket, Mailpit for e-mails and a self-signed development certificate
+(`dev/documenso/dev-cert.p12`). SSO is optional in development (`DOCUMENSO_OIDC_WELL_KNOWN`, Keycloak client
+`documenso` of the dev realm).
 
 1. `docker compose --profile apps --profile signing up -d documenso` and open `http://localhost:3005`.
-2. Sign up (signup is open in dev); the verification e-mail arrives in Mailpit (`http://localhost:8025`).
+2. Sign up; the verification e-mail arrives in Mailpit (`http://localhost:8025`).
 3. Team settings → **API tokens**: create a token without expiry, put it in `.env` as `DOCUMENSO_API_TOKEN`.
 4. Team settings → **Webhooks**: URL `http://signatures:8097/hooks/documenso`, events
    `DOCUMENT_SIGNED`, `DOCUMENT_COMPLETED`, `DOCUMENT_REJECTED`, `DOCUMENT_CANCELLED`, secret
    `dev-only-documenso-webhook-secret` (or your `DOCUMENSO_WEBHOOK_SECRET`).
 5. `docker compose --profile apps --profile signing up -d signatures`.
 
-Production bootstrap: see the chart README, "Electronic signature".
+Production bootstrap (Keycloak SSO, SMTP, Secrets): see the chart README, "Electronic signature".
