@@ -9,7 +9,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/person"
 )
 
 func validation(f map[string]string) error { return problem.Validation(f) }
@@ -104,47 +103,6 @@ func (s *Service) Update(ctx context.Context, id string, p Patch) (Sheet, error)
 	return sh, s.save(ctx, &sh, expected, "update", eventstore.Change{Type: EventUpdated, Data: UpdatedData{SheetID: sh.ID, Fields: fields}})
 }
 
-// Submit signs a draft and sends it for approval. The draft needs at least one item and
-// external borrowers an ID photo.
-func (s *Service) Submit(ctx context.Context, id string, in SubmitInput) (Sheet, error) {
-	if err := in.Validate(); err != nil {
-		return Sheet{}, err
-	}
-	sh, err := s.Load(ctx, id)
-	if err != nil {
-		return sh, err
-	}
-	switch {
-	case sh.Status != StatusDraft:
-		return sh, wrongStatus("sheet_not_draft", "only drafts can be submitted")
-	case len(sh.ItemIDs) == 0:
-		return sh, validation(map[string]string{"item_ids": "required"})
-	case !sh.DueAt.After(s.now()):
-		return sh, validation(map[string]string{"due_at": "future"})
-	}
-	if sh.Borrower.Kind == KindExternal {
-		p, err := s.Persons.Load(ctx, sh.Borrower.PersonID)
-		if err != nil {
-			return sh, err
-		}
-		if p.PhotoKey == "" || p.Status != person.StatusActive {
-			return sh, wrongStatus("identity_photo_required", "an identity document photo is required")
-		}
-	}
-	if err := s.checkFiles(ctx, sh, "signature_file_id", []string{in.SignatureFileID}); err != nil {
-		return sh, err
-	}
-	signer, err := s.Keys.SealString(ctx, sh.Borrower.Subject(), strings.TrimSpace(in.SignerName))
-	if err != nil {
-		return sh, keyringDown(err)
-	}
-	now, expected := s.now(), sh.Version
-	sh.Signature = &Signature{FileID: in.SignatureFileID, SignerName: signer, SignedAt: now}
-	sh.Status, sh.SubmittedAt = StatusPending, &now
-	data := SubmittedData{SheetID: sh.ID, SignatureFileID: in.SignatureFileID, SignedAt: now}
-	return sh, s.save(ctx, &sh, expected, "submit", eventstore.Change{Type: EventSubmitted, Data: data})
-}
-
 // Approve checks the items out: they must still be available.
 func (s *Service) Approve(ctx context.Context, id string) (Sheet, error) {
 	sh, err := s.Load(ctx, id)
@@ -174,17 +132,20 @@ func (s *Service) Cancel(ctx context.Context, id string) (Sheet, error) {
 	if err != nil {
 		return sh, err
 	}
-	if sh.Status != StatusDraft && sh.Status != StatusPending {
+	if !sh.Open() {
 		return sh, wrongStatus("sheet_not_cancellable", "only sheets not checked out can be cancelled")
 	}
 	return s.cancel(ctx, sh)
 }
 
 func (s *Service) cancel(ctx context.Context, sh Sheet) (Sheet, error) {
-	now, expected := s.now(), sh.Version
-	sh.Status, sh.CancelledAt = StatusCancelled, &now
+	now, expected, signing := s.now(), sh.Version, sh.Signing
+	sh.Status, sh.CancelledAt, sh.Signing = StatusCancelled, &now, nil
 	err := s.save(ctx, &sh, expected, "cancel", eventstore.Change{Type: EventCancelled, Data: ResolvedData{SheetID: sh.ID, SiteID: sh.SiteID}})
 	if err == nil {
+		if signing != nil {
+			s.dropEnvelope(ctx, signing.EnvelopeID)
+		}
 		s.settle(ctx, sh)
 	}
 	return sh, err

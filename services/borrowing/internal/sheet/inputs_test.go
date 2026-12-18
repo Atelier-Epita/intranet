@@ -59,9 +59,6 @@ func TestPatchAndOthers(t *testing.T) {
 	if (Patch{}).Validate(now) != nil || (Patch{ItemIDs: &empty}).Validate(now) != nil {
 		t.Fatal("empty patch rejected")
 	}
-	if len(fields((SubmitInput{}).Validate())) != 2 {
-		t.Fatal("submit")
-	}
 	sh := Sheet{Lines: []Line{{ItemID: idA}, {ItemID: idB, ReturnedAt: &now}}}
 	if err := (ReturnInput{ItemIDs: []string{idA}}).Validate(sh); err != nil {
 		t.Fatal(err)

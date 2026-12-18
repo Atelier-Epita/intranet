@@ -17,7 +17,7 @@ import (
 )
 
 // Statuses lists the sheet statuses accepted by filters.
-var Statuses = []string{sheet.StatusDraft, sheet.StatusPending, sheet.StatusOngoing, sheet.StatusPartial,
+var Statuses = []string{sheet.StatusDraft, sheet.StatusSigning, sheet.StatusPending, sheet.StatusOngoing, sheet.StatusPartial,
 	sheet.StatusReturned, sheet.StatusCancelled}
 
 // own reports whether uid borrowed or created sh.

@@ -18,9 +18,15 @@ type BorrowerView struct {
 
 // SignatureView is the API representation of a signature.
 type SignatureView struct {
-	FileID     string    `json:"file_id"`
-	SignerName string    `json:"signer_name"`
-	SignedAt   time.Time `json:"signed_at"`
+	FileID            string    `json:"file_id"`
+	CertificateFileID string    `json:"certificate_file_id,omitempty"`
+	SignerName        string    `json:"signer_name"`
+	SignedAt          time.Time `json:"signed_at"`
+}
+
+// SigningView is the signature request in progress (without its secret token).
+type SigningView struct {
+	RequestedAt time.Time `json:"requested_at"`
 }
 
 // View is the API representation of a sheet.
@@ -36,6 +42,7 @@ type View struct {
 	Purpose          string         `json:"purpose,omitempty"`
 	Status           string         `json:"status"`
 	CheckoutPhotoIDs []string       `json:"checkout_photo_ids"`
+	Signing          *SigningView   `json:"signing,omitempty"`
 	Signature        *SignatureView `json:"signature,omitempty"`
 	Returns          []Return       `json:"returns"`
 	Reminders        Reminders      `json:"reminders"`
@@ -75,12 +82,6 @@ type Patch struct {
 	DueAt            *time.Time `json:"due_at"`
 	Purpose          *string    `json:"purpose"`
 	CheckoutPhotoIDs *[]string  `json:"checkout_photo_ids"`
-}
-
-// SubmitInput signs a draft and sends it for approval.
-type SubmitInput struct {
-	SignatureFileID string `json:"signature_file_id"`
-	SignerName      string `json:"signer_name"`
 }
 
 // ReturnInput records returned items.
@@ -127,14 +128,6 @@ func (p Patch) Validate(now time.Time) error {
 	if p.CheckoutPhotoIDs != nil {
 		f.check(validIDs(*p.CheckoutPhotoIDs, MaxPhotos), "checkout_photo_ids", "files")
 	}
-	return f.err()
-}
-
-// Validate checks a submission.
-func (in SubmitInput) Validate() error {
-	f := fieldErrors{}
-	f.check(ids.Valid(in.SignatureFileID), "signature_file_id", "format")
-	f.check(validName(in.SignerName), "signer_name", "required")
 	return f.err()
 }
 

@@ -553,7 +553,9 @@ services:
   borrowing:
     port: 8087
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey, s3, kek]
-    urls: [authz, inventory, vision, files]
+    urls: [authz, inventory, vision, files, signatures]
+    # Page shown on the borrower's phone after signing a sheet ({id} = sheet ID).
+    env: {BORROWING_SIGNED_REDIRECT_URL: '{{ include "intranet.url.web" . }}/signed?sheet={id}'}
   projects:
     port: 8088
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey]

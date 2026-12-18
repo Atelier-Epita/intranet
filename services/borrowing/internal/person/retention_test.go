@@ -126,7 +126,7 @@ func TestArchivedReactivated(t *testing.T) {
 	if got := load(t, e, p.ID); got.Status != person.StatusActive || got.ShredAt != nil {
 		t.Fatalf("not reactivated %+v", got)
 	}
-	if _, err := e.Sheets.Submit(ctx, sh.ID, e.Signature(sh)); problem.From(err).Code != "identity_photo_required" {
+	if _, err := e.Sheets.RequestSignature(ctx, sh.ID); problem.From(err).Code != "identity_photo_required" {
 		t.Fatalf("submit without photo: %v", err)
 	}
 	if _, err := e.Sheets.Cancel(ctx, sh.ID); err != nil {

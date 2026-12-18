@@ -33,6 +33,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/person"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/search"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
+	"github.com/Atelier-Epita/intranet/services/borrowing/internal/signing"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/store"
 )
 
@@ -51,10 +52,11 @@ func loadKEK(ctx context.Context, s cryptox.KEKSettings) (cryptox.KEK, error) {
 	return cryptox.NewAESKEKFromBase64(s.EnvKey)
 }
 
-// visionSigner returns the service principal signer, nil (vision disabled) without key.
-func visionSigner(cfg config.Config, log *slog.Logger) (*principal.Signer, error) {
+// serviceSigner returns the service principal signer, nil (vision and electronic signature
+// disabled) without key.
+func serviceSigner(cfg config.Config, log *slog.Logger) (*principal.Signer, error) {
 	if cfg.SigningKey == "" {
-		log.Warn("PRINCIPAL_SIGNING_KEY not set: identity extraction and QR detection disabled")
+		log.Warn("PRINCIPAL_SIGNING_KEY not set: identity extraction, QR detection and electronic signature disabled")
 		return nil, nil
 	}
 	return principal.NewSigner(cfg.SigningKey)
@@ -92,7 +94,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	signer, err := visionSigner(cfg, log)
+	signer, err := serviceSigner(cfg, log)
 	if err != nil {
 		return err
 	}
@@ -110,6 +112,8 @@ func run() error {
 		Store: st, Keys: keys, Persons: persons, Index: index, MaxPhotoBytes: cfg.MaxPhotoBytes, Log: log,
 		Inventory: &clients.Inventory{BaseURL: cfg.InventoryURL, HTTP: hc},
 		Files:     &clients.Files{BaseURL: cfg.FilesURL, HTTP: hc}, Vision: vision,
+		Signatures:     &clients.Signatures{BaseURL: cfg.SignaturesURL, HTTP: hc, Signer: signer},
+		SignedRedirect: cfg.SignedRedirect,
 	}
 
 	kcfg := kafkax.Config{Brokers: cfg.KafkaBrokers, ClientID: cfg.Service}
@@ -119,6 +123,10 @@ func run() error {
 	}
 	defer producer.Close()
 	cons, err := kafkax.NewConsumer(kcfg, "borrowing-erasure", []string{erasure.Topic}, erasure.Handler(sheets, log), log)
+	if err != nil {
+		return err
+	}
+	signs, err := kafkax.NewConsumer(kcfg, "borrowing-signing", []string{signing.Topic}, signing.Handler(sheets, log), log)
 	if err != nil {
 		return err
 	}
@@ -137,6 +145,7 @@ func run() error {
 	g.Go(func() error { return srv.Run(ctx) })
 	g.Go(func() error { return outbox.NewRelay(db, producer, log).Run(ctx) })
 	g.Go(func() error { return cons.Run(ctx) })
+	g.Go(func() error { return signs.Run(ctx) })
 	offsets := sheet.ReminderOffsets{DueSoon: cfg.DueSoon, OverdueAfter: cfg.OverdueAfter}
 	for _, j := range jobs.All(sheets, persons, offsets) {
 		g.Go(func() error {

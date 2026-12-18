@@ -28,13 +28,18 @@ type Upstream struct {
 	Identity clients.Identity
 	// Status forces an answer status for the paths starting with the key.
 	Status map[string]int
-	// Tokens records the principal header received per path prefix ("inventory", "files", "vision").
+	// Tokens records the principal header received per path prefix ("inventory", "files",
+	// "vision", "signatures").
 	Tokens map[string]string
+	// Envelopes and Requests fake the signatures service.
+	Envelopes map[string]*clients.Envelope
+	Requests  map[string]clients.NewEnvelope
 }
 
 // NewUpstream starts the fake server (closed with the test).
 func NewUpstream(t testing.TB) *Upstream {
-	u := &Upstream{Items: map[string]clients.Item{}, Files: map[string]File{}, Status: map[string]int{}, Tokens: map[string]string{}}
+	u := &Upstream{Items: map[string]clients.Item{}, Files: map[string]File{}, Status: map[string]int{}, Tokens: map[string]string{},
+		Envelopes: map[string]*clients.Envelope{}, Requests: map[string]clients.NewEnvelope{}}
 	u.Server = httptest.NewServer(http.HandlerFunc(u.serve))
 	t.Cleanup(u.Server.Close)
 	return u
@@ -99,6 +104,9 @@ func (u *Upstream) serve(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(p, "/v1/extract/identity"), strings.HasPrefix(p, "/v1/detect/qr"):
 		u.Tokens["vision"] = r.Header.Get(principal.Header)
 		u.vision(w, r)
+	case strings.HasPrefix(p, "/internal/v1/envelopes"):
+		u.Tokens["signatures"] = r.Header.Get(principal.Header)
+		u.signatures(w, r)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}

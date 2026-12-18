@@ -16,16 +16,49 @@ import (
 // MaxExportRows bounds a CSV export.
 const MaxExportRows = 50000
 
+// submit sends a draft to its borrower for electronic signature.
 func (h *Handler) submit(c *gin.Context) {
-	var in sheet.SubmitInput
-	if !httpx.BindJSON(c, &in) {
-		return
-	}
 	sh, ok := h.loadSheet(c, PermUpdate)
 	if !ok {
 		return
 	}
-	sh, err := h.Sheets.Submit(c.Request.Context(), sh.ID, in)
+	sh, err := h.Sheets.RequestSignature(c.Request.Context(), sh.ID)
+	h.reply(c, sh, err)
+}
+
+// signing returns the signing session (bearer token of the borrower) of a sheet awaiting
+// signature, to embed the signing page or show it as a QR code.
+func (h *Handler) signing(c *gin.Context) {
+	sh, ok := h.loadSheet(c, PermUpdate)
+	if !ok {
+		return
+	}
+	s, err := h.Sheets.Session(c.Request.Context(), sh)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	noStore(c)
+	c.JSON(http.StatusOK, s)
+}
+
+// refreshSigning applies the signature outcome now instead of waiting for the event.
+func (h *Handler) refreshSigning(c *gin.Context) {
+	sh, ok := h.loadSheet(c, PermRead)
+	if !ok {
+		return
+	}
+	sh, err := h.Sheets.Refresh(c.Request.Context(), sh.ID)
+	h.reply(c, sh, err)
+}
+
+// withdrawSigning cancels the signature request and puts the sheet back in draft.
+func (h *Handler) withdrawSigning(c *gin.Context) {
+	sh, ok := h.loadSheet(c, PermUpdate)
+	if !ok {
+		return
+	}
+	sh, err := h.Sheets.Withdraw(c.Request.Context(), sh.ID)
 	h.reply(c, sh, err)
 }
 

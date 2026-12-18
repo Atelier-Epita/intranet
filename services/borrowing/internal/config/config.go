@@ -16,15 +16,18 @@ import (
 // Config is the borrowing service configuration.
 type Config struct {
 	config.Common
-	KafkaBrokers   []string
-	PrincipalKey   string
-	SigningKey     string
-	AuthzURL       string
-	MongoURI       string
-	MongoDatabase  string
-	InventoryURL   string
-	VisionURL      string
-	FilesURL       string
+	KafkaBrokers  []string
+	PrincipalKey  string
+	SigningKey    string
+	AuthzURL      string
+	MongoURI      string
+	MongoDatabase string
+	InventoryURL  string
+	VisionURL     string
+	FilesURL      string
+	SignaturesURL string
+	// SignedRedirect is where the signer lands after signing ({id} = sheet ID).
+	SignedRedirect string
 	S3             s3x.Config
 	IdentityBucket string
 	KEK            cryptox.KEKSettings
@@ -57,6 +60,8 @@ func Load() (Config, error) {
 		InventoryURL:     l.String("INVENTORY_URL", "http://localhost:8085"),
 		VisionURL:        l.String("VISION_URL", "http://localhost:8090"),
 		FilesURL:         l.String("FILES_URL", "http://localhost:8084"),
+		SignaturesURL:    l.String("SIGNATURES_URL", "http://localhost:8097"),
+		SignedRedirect:   l.String("BORROWING_SIGNED_REDIRECT_URL", ""),
 		S3:               s3x.LoadConfig(&l),
 		IdentityBucket:   l.String("BORROWING_IDENTITY_BUCKET", "atelier-identity"),
 		KEK:              cryptox.LoadKEKSettings(&l),
@@ -107,7 +112,7 @@ func (c Config) validate() error {
 		errs = append(errs, errors.New("reminder offsets must not be negative and BORROWING_JOB_INTERVAL must be positive"))
 	}
 	if c.IsProduction() && c.SigningKey == "" {
-		errs = append(errs, errors.New("PRINCIPAL_SIGNING_KEY is required in production (vision calls)"))
+		errs = append(errs, errors.New("PRINCIPAL_SIGNING_KEY is required in production (vision and signatures calls)"))
 	}
 	return errors.Join(errs...)
 }

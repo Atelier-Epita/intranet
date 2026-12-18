@@ -38,18 +38,30 @@ type Vision interface {
 	DetectQR(ctx context.Context, imgs []clients.Image) ([]clients.Code, error)
 }
 
+// Signatures sends sheets for electronic signature.
+type Signatures interface {
+	Create(ctx context.Context, in clients.NewEnvelope) (clients.Envelope, error)
+	Get(ctx context.Context, id string) (clients.Envelope, error)
+	Sync(ctx context.Context, id string) (clients.Envelope, error)
+	Cancel(ctx context.Context, id string) (clients.Envelope, error)
+}
+
 // Service handles sheet commands and queries.
 type Service struct {
-	Store         *store.Store
-	Keys          person.Keyring
-	Persons       *person.Service
-	Inventory     Inventory
-	Files         Files
-	Vision        Vision
-	Index         *search.Index
-	MaxPhotoBytes int64
-	Log           *slog.Logger
-	Now           func() time.Time
+	Store      *store.Store
+	Keys       person.Keyring
+	Persons    *person.Service
+	Inventory  Inventory
+	Files      Files
+	Vision     Vision
+	Signatures Signatures
+	// SignedRedirect is where Documenso sends the signer after signing ({id} = sheet ID); empty
+	// keeps Documenso's own page.
+	SignedRedirect string
+	Index          *search.Index
+	MaxPhotoBytes  int64
+	Log            *slog.Logger
+	Now            func() time.Time
 }
 
 func (s *Service) now() time.Time {
@@ -140,7 +152,11 @@ func (s *Service) View(ctx context.Context, sh Sheet) View {
 		v.Returns = []Return{}
 	}
 	if sig := sh.Signature; sig != nil {
-		v.Signature = &SignatureView{FileID: sig.FileID, SignerName: s.borrowerName(ctx, sh.Borrower, sig.SignerName), SignedAt: sig.SignedAt}
+		v.Signature = &SignatureView{FileID: sig.FileID, CertificateFileID: sig.CertificateFileID,
+			SignerName: s.borrowerName(ctx, sh.Borrower, sig.SignerName), SignedAt: sig.SignedAt}
+	}
+	if sh.Signing != nil && sh.Status == StatusSigning {
+		v.Signing = &SigningView{RequestedAt: sh.Signing.RequestedAt}
 	}
 	return v
 }

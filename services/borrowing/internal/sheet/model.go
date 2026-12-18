@@ -1,5 +1,6 @@
 // Package sheet implements the borrowing sheet aggregate:
-// draft → pending_approval → checked_out → partially_returned → returned (+ cancelled).
+// draft → awaiting_signature → pending_approval → checked_out → partially_returned → returned
+// (+ cancelled). The borrower signs a generated PDF through the signatures service (Documenso).
 //
 // Borrower and signer names are sealed with the borrower subject key (member ID or external
 // person ID) so that erasing a member or shredding a person turns them into pseudonyms.
@@ -18,6 +19,7 @@ import (
 // Statuses.
 const (
 	StatusDraft     = "draft"
+	StatusSigning   = "awaiting_signature"
 	StatusPending   = "pending_approval"
 	StatusOngoing   = "checked_out"
 	StatusPartial   = "partially_returned"
@@ -74,11 +76,21 @@ type Return struct {
 	At            time.Time `bson:"at" json:"at"`
 }
 
-// Signature is the on-screen signature (a file of the sheet). SignerName is sealed.
+// Signing is the signature request in progress (an envelope of the signatures service).
+type Signing struct {
+	EnvelopeID  string    `bson:"envelope_id"`
+	RequestedBy string    `bson:"requested_by"`
+	RequestedAt time.Time `bson:"requested_at"`
+}
+
+// Signature is the electronic signature of the sheet: the signed PDF and its signing
+// certificate are files of the sheet. SignerName is sealed.
 type Signature struct {
-	FileID     string    `bson:"file_id"`
-	SignerName string    `bson:"signer_name"`
-	SignedAt   time.Time `bson:"signed_at"`
+	EnvelopeID        string    `bson:"envelope_id,omitempty"`
+	FileID            string    `bson:"file_id"`
+	CertificateFileID string    `bson:"certificate_file_id,omitempty"`
+	SignerName        string    `bson:"signer_name"`
+	SignedAt          time.Time `bson:"signed_at"`
 }
 
 // Reminders records the reminders already sent.
@@ -100,6 +112,7 @@ type Sheet struct {
 	Purpose          string     `bson:"purpose,omitempty"`
 	Status           string     `bson:"status"`
 	CheckoutPhotoIDs []string   `bson:"checkout_photo_ids"`
+	Signing          *Signing   `bson:"signing,omitempty"`
 	Signature        *Signature `bson:"signature,omitempty"`
 	Returns          []Return   `bson:"returns"`
 	SearchTerms      []string   `bson:"search_terms"`
@@ -117,10 +130,15 @@ type Sheet struct {
 // Active reports whether items are out.
 func (s Sheet) Active() bool { return s.Status == StatusOngoing || s.Status == StatusPartial }
 
-// AcceptsFiles reports whether the borrower may still attach files: checkout photos and the
-// signature before checkout, return photos while items are out.
+// AcceptsFiles reports whether the borrower may still attach files: checkout photos before
+// checkout, return photos while items are out.
 func (s Sheet) AcceptsFiles() bool {
-	return s.Status == StatusDraft || s.Status == StatusPending || s.Active()
+	return s.Status == StatusDraft || s.Status == StatusSigning || s.Status == StatusPending || s.Active()
+}
+
+// Open reports whether the sheet is not checked out yet (cancellable).
+func (s Sheet) Open() bool {
+	return s.Status == StatusDraft || s.Status == StatusSigning || s.Status == StatusPending
 }
 
 // OpenItemIDs returns the items not returned yet.

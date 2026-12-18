@@ -1,5 +1,5 @@
 // Package testenv builds a borrowing environment on a test MongoDB with fake upstream
-// services (inventory, files, vision), an in-memory identity bucket and a fake authz.
+// services (inventory, files, vision, signatures), an in-memory identity bucket and a fake authz.
 package testenv
 
 import (
@@ -102,6 +102,8 @@ func New(t testing.TB) *Env {
 		Store: st, Keys: keys, Persons: persons, Index: index, MaxPhotoBytes: MaxPhotoBytes, Log: Logger(), Now: clock.Now,
 		Inventory: &clients.Inventory{BaseURL: up.Server.URL, HTTP: hc},
 		Files:     &clients.Files{BaseURL: up.Server.URL, HTTP: hc}, Vision: vision,
+		Signatures:     &clients.Signatures{BaseURL: up.Server.URL, HTTP: hc, Signer: Signer(t)},
+		SignedRedirect: "https://intranet.example.org/signed?sheet={id}",
 	}
 	return &Env{Store: st, Keys: keys, Blobs: blobs, Persons: persons, Sheets: sheets, Vision: vision, Upstream: up, Clock: clock}
 }

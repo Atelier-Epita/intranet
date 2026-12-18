@@ -6,6 +6,8 @@ import "time"
 const (
 	EventCreated       = "borrowing.sheet.created"
 	EventUpdated       = "borrowing.sheet.updated"
+	EventSignRequested = "borrowing.sheet.signature_requested"
+	EventSignDeclined  = "borrowing.sheet.signature_declined"
 	EventSubmitted     = "borrowing.sheet.submitted"
 	EventApproved      = "borrowing.sheet.approved"
 	EventCheckedOut    = "borrowing.sheet.checked_out"
@@ -34,9 +36,18 @@ type UpdatedData struct {
 	Fields  []string `bson:"fields" json:"fields"`
 }
 
+// SigningData is the payload of borrowing.sheet.signature_requested and
+// borrowing.sheet.signature_declined (Reason: rejected, cancelled or withdrawn).
+type SigningData struct {
+	SheetID    string `bson:"sheet_id" json:"sheet_id"`
+	EnvelopeID string `bson:"envelope_id" json:"envelope_id"`
+	Reason     string `bson:"reason,omitempty" json:"reason,omitempty"`
+}
+
 // SubmittedData is the payload of borrowing.sheet.submitted (signed, awaiting approval).
 type SubmittedData struct {
 	SheetID         string    `bson:"sheet_id" json:"sheet_id"`
+	EnvelopeID      string    `bson:"envelope_id" json:"envelope_id"`
 	SignatureFileID string    `bson:"signature_file_id" json:"signature_file_id"`
 	SignedAt        time.Time `bson:"signed_at" json:"signed_at"`
 }

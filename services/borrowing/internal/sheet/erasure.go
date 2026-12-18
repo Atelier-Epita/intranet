@@ -64,10 +64,10 @@ func (s *Service) EraseMember(ctx context.Context, memberID string) (done bool, 
 	return true, nil
 }
 
-// cancelOpen cancels the drafts and pending sheets matching filter.
+// cancelOpen cancels the sheets matching filter that are not checked out yet.
 func (s *Service) cancelOpen(ctx context.Context, filter bson.D) error {
 	cur, err := mongox.Primary(s.Store.Sheets).Find(ctx, append(filter,
-		bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{StatusDraft, StatusPending}}}}))
+		bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{StatusDraft, StatusSigning, StatusPending}}}}))
 	if err != nil {
 		return unavailable(err)
 	}

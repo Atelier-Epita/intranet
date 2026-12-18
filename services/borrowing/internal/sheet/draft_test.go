@@ -19,7 +19,7 @@ func TestEmptyDraft(t *testing.T) {
 	if v := e.Sheets.View(ctx, sh); v.Lines == nil || len(v.Lines) != 0 {
 		t.Fatalf("view lines %+v", v.Lines)
 	}
-	if _, err := e.Sheets.Submit(ctx, sh.ID, e.Signature(sh)); problem.From(err).Fields["item_ids"] != "required" {
+	if _, err := e.Sheets.RequestSignature(ctx, sh.ID); problem.From(err).Fields["item_ids"] != "required" {
 		t.Fatalf("submit without items: %v", err)
 	}
 	items := e.Items(1)
@@ -33,7 +33,7 @@ func TestEmptyDraft(t *testing.T) {
 	if sh, err = e.Sheets.Update(ctx, sh.ID, sheet.Patch{ItemIDs: &items}); err != nil {
 		t.Fatal(err)
 	}
-	if sh, err = e.Sheets.Submit(ctx, sh.ID, e.Signature(sh)); err != nil || sh.Status != sheet.StatusPending {
-		t.Fatalf("submit %v", err)
+	if sh = e.Sign(t, sh); sh.Status != sheet.StatusPending {
+		t.Fatalf("signed %s", sh.Status)
 	}
 }

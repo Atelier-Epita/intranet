@@ -61,7 +61,7 @@ func TestEnv(t *testing.T) {
 	e := New(t)
 	p := e.Person(t)
 	sh := e.Ongoing(t, e.ExternalInput(p.ID, e.Items(2)...))
-	if len(e.Events(t, sh.ID)) != 4 || len(e.Audits(t, "borrowing.sheet.approve")) != 1 {
+	if len(e.Events(t, sh.ID)) != 5 || len(e.Audits(t, "borrowing.sheet.approve")) != 1 {
 		t.Fatal("events or audits")
 	}
 	if len(e.Published(t, "borrowing.sheet.v1", "borrowing.sheet.checked_out")) != 1 || len(e.RawOutbox(t)) == 0 {

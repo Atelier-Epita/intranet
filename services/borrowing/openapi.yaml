@@ -5,10 +5,12 @@ info:
   description: |
     Borrowing sheets (replacing the paper process) and external borrowers.
 
-    Sheet lifecycle: `draft → pending_approval → checked_out → partially_returned → returned` (+ `cancelled`
-    before checkout). Sheet ARN: `atl:borrowing:<site>:sheet/<id>`; the site (`atl:settings:<site>:site/<site>`)
+    Sheet lifecycle: `draft → awaiting_signature → pending_approval → checked_out → partially_returned →
+    returned` (+ `cancelled` before checkout). Submitting renders the sheet as a PDF and sends it to the
+    borrower for electronic signature (signatures service, Documenso); once signed, the signed PDF and its
+    signing certificate are files of the sheet and the sheet awaits approval. Sheet ARN: `atl:borrowing:<site>:sheet/<id>`; the site (`atl:settings:<site>:site/<site>`)
     and, when set, the project (`atl:projects:<site>:project/<id>`) are passed to authz as parents.
-    Checkout, return and signature files are uploaded through the files service with the sheet ARN as owner.
+    Checkout and return photos are uploaded through the files service with the sheet ARN as owner.
     Items are validated against inventory with the caller principal (they must be `available` on the sheet
     site and not held by another checked out sheet).
 
@@ -64,8 +66,8 @@ paths:
 
         - `read`: same rule as `GET /v1/borrowing/sheets/{id}` (member borrower, creator, `borrowing.sheet.read`,
           `read_all`, `approve`).
-        - `write`: the member borrower and the creator while the sheet is `draft`, `pending_approval`
-          (checkout photos, signature), `checked_out` or `partially_returned` (return photos); otherwise
+        - `write`: the member borrower and the creator while the sheet is `draft`, `awaiting_signature`,
+          `pending_approval` (checkout photos), `checked_out` or `partially_returned` (return photos); otherwise
           `borrowing.sheet.update`.
       security: []
       parameters:
@@ -352,21 +354,60 @@ paths:
     post:
       tags: [sheets]
       operationId: submitSheet
-      summary: Sign a draft and send it for approval (at least one item; external borrowers need an ID photo)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [signature_file_id, signer_name]
-              properties:
-                signature_file_id: {type: string, description: SVG/PNG file of the sheet}
-                signer_name: {type: string, maxLength: 128}
+      summary: Send a draft to its borrower for electronic signature
+      description: |
+        Renders the sheet as a PDF and creates a signature request (at least one item and a future due
+        date; external borrowers need an ID photo). The sheet moves to `awaiting_signature`; it moves to
+        `pending_approval` (event `borrowing.sheet.submitted`) once signed, or back to `draft` when the
+        borrower declines. `503 signature_unavailable` when electronic signature is down.
       responses:
         '200': {$ref: '#/components/responses/Sheet'}
         '409': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/borrowing/sheets/{id}/signing:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [sheets]
+      operationId: getSheetSigning
+      summary: Signing session of a sheet awaiting signature
+      description: |
+        Token and URL of the borrower's signing page, to embed it or show it as a QR code on the
+        borrower's phone. The token lets anyone holding it sign: never log or store it (`no-store`).
+        Same access as editing the sheet.
+      responses:
+        '200':
+          description: The signing session
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, signing_url]
+                properties:
+                  token: {type: string}
+                  signing_url: {type: string, format: uri}
+        '409': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [sheets]
+      operationId: withdrawSheetSigning
+      summary: Withdraw the signature request and put the sheet back in draft
+      responses:
+        '200': {$ref: '#/components/responses/Sheet'}
+        '409': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/borrowing/sheets/{id}/signing/refresh:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [sheets]
+      operationId: refreshSheetSigning
+      summary: Apply the signature outcome now (after the signer finished) instead of waiting for the event
+      responses:
+        '200': {$ref: '#/components/responses/Sheet'}
+        '503': {$ref: '#/components/responses/Problem'}
         default: {$ref: '#/components/responses/Problem'}
   /v1/borrowing/sheets/{id}/approve:
     parameters:
@@ -386,7 +427,7 @@ paths:
     post:
       tags: [sheets]
       operationId: cancelSheet
-      summary: Cancel a draft or pending sheet
+      summary: Cancel a sheet not checked out yet (withdraws its signature request)
       responses:
         '200': {$ref: '#/components/responses/Sheet'}
         '409': {$ref: '#/components/responses/Problem'}
@@ -483,7 +524,7 @@ components:
         fields: {type: object, additionalProperties: {type: string}}
     SheetStatus:
       type: string
-      enum: [draft, pending_approval, checked_out, partially_returned, returned, cancelled]
+      enum: [draft, awaiting_signature, pending_approval, checked_out, partially_returned, returned, cancelled]
     PersonStatus:
       type: string
       enum: [active, archived, erased]
@@ -618,11 +659,18 @@ components:
         purpose: {type: string}
         status: {$ref: '#/components/schemas/SheetStatus'}
         checkout_photo_ids: {type: array, items: {type: string}}
+        signing:
+          type: object
+          description: Signature request in progress (status `awaiting_signature`)
+          required: [requested_at]
+          properties:
+            requested_at: {type: string, format: date-time}
         signature:
           type: object
           required: [file_id, signer_name, signed_at]
           properties:
-            file_id: {type: string}
+            file_id: {type: string, description: Signed PDF (file of the sheet)}
+            certificate_file_id: {type: string, description: Signing certificate PDF (file of the sheet)}
             signer_name: {type: string}
             signed_at: {type: string, format: date-time}
         returns: {type: array, items: {$ref: '#/components/schemas/Return'}}

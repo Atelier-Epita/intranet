@@ -53,8 +53,8 @@ func TestMemberLifecycle(t *testing.T) {
 	if same, err := e.Sheets.Update(ctx, sh.ID, sheet.Patch{}); err != nil || same.Version != sh.Version {
 		t.Fatal("empty patch saved")
 	}
-	if sh, err = e.Sheets.Submit(ctx, sh.ID, e.Signature(sh)); err != nil || sh.Status != sheet.StatusPending {
-		t.Fatalf("submit %v", err)
+	if sh = e.Sign(t, sh); sh.Status != sheet.StatusPending || sh.Signature == nil || sh.Signature.CertificateFileID == "" {
+		t.Fatalf("signed %+v", sh)
 	}
 	if _, err := e.Sheets.Update(ctx, sh.ID, sheet.Patch{Purpose: &purpose}); code(err) != "sheet_not_editable" {
 		t.Fatalf("edit pending: %v", err)
@@ -79,7 +79,7 @@ func TestMemberLifecycle(t *testing.T) {
 	if _, err := e.Sheets.Return(ctx, sh.ID, sheet.ReturnInput{ItemIDs: items[1:]}); code(err) != "sheet_not_active" {
 		t.Fatalf("return twice: %v", err)
 	}
-	want := []string{sheet.EventCreated, sheet.EventUpdated, sheet.EventSubmitted, sheet.EventApproved, sheet.EventCheckedOut,
+	want := []string{sheet.EventCreated, sheet.EventUpdated, sheet.EventSignRequested, sheet.EventSubmitted, sheet.EventApproved, sheet.EventCheckedOut,
 		sheet.EventItemsReturned, sheet.EventItemsReturned, sheet.EventReturned}
 	if got := e.Events(t, sh.ID); !slices.Equal(got, want) {
 		t.Fatalf("events %v", got)
@@ -137,18 +137,18 @@ func TestApprovalChecks(t *testing.T) {
 	if _, err := e.Sheets.Approve(ctx, sh.ID); code(err) != "sheet_not_pending" {
 		t.Fatalf("approve draft: %v", err)
 	}
-	other := e.Signature(held)
-	if _, err := e.Sheets.Submit(ctx, sh.ID, other); problem.From(err).Fields["signature_file_id.0"] != "owner" {
-		t.Fatalf("foreign signature: %v", err)
+	if sh, err = e.Sheets.RequestSignature(ctx, sh.ID); err != nil || sh.Status != sheet.StatusSigning {
+		t.Fatalf("request signature: %v", err)
 	}
-	if _, err := e.Sheets.Submit(ctx, sh.ID, sheet.SubmitInput{SignatureFileID: "01JZZZZZZZZZZZZZZZZZZZZZZZ", SignerName: "x"}); err == nil {
-		t.Fatal("missing signature accepted")
+	if _, err := e.Sheets.RequestSignature(ctx, sh.ID); code(err) != "sheet_not_draft" {
+		t.Fatalf("request twice: %v", err)
 	}
-	if sh, err = e.Sheets.Submit(ctx, sh.ID, e.Signature(sh)); err != nil {
-		t.Fatal(err)
+	if _, err := e.Sheets.Approve(ctx, sh.ID); code(err) != "sheet_not_pending" {
+		t.Fatalf("approve unsigned: %v", err)
 	}
-	if _, err := e.Sheets.Submit(ctx, sh.ID, e.Signature(sh)); code(err) != "sheet_not_draft" {
-		t.Fatalf("submit twice: %v", err)
+	env := e.Upstream.CloseEnvelope(sh.Signing.EnvelopeID, clients.EnvelopeCompleted)
+	if sh, err = e.Sheets.Apply(testenv.Service(), env); err != nil || sh.Status != sheet.StatusPending {
+		t.Fatalf("apply %v", err)
 	}
 	it := clients.Item{ID: items[1], Name: "x", SiteID: testenv.Site, Status: "borrowed"}
 	e.Upstream.AddItem(it)
@@ -181,7 +181,7 @@ func TestSubmitPastDue(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.Clock.Advance(100 * time.Hour)
-	if _, err := e.Sheets.Submit(ctx, sh.ID, e.Signature(sh)); problem.From(err).Fields["due_at"] != "future" {
+	if _, err := e.Sheets.RequestSignature(ctx, sh.ID); problem.From(err).Fields["due_at"] != "future" {
 		t.Fatalf("submit after due: %v", err)
 	}
 }

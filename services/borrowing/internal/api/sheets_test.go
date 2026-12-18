@@ -40,8 +40,7 @@ func TestSelfService(t *testing.T) {
 	x.expect(x.call(http.MethodGet, path, testenv.Member, nil), http.StatusOK, nil)
 	x.expect(x.call(http.MethodGet, path, testenv.Other, nil), http.StatusForbidden, nil)
 	x.expect(x.call(http.MethodPatch, path, testenv.Member, map[string]string{"purpose": "expo"}), http.StatusOK, nil)
-	sh, _ := x.env.Sheets.Load(testenv.As(admin), v.ID)
-	x.expect(x.call(http.MethodPost, path+"/submit", testenv.Member, x.env.Signature(sh)), http.StatusOK, nil)
+	x.submitSigned(testenv.Member, v.ID)
 	x.expect(x.call(http.MethodPost, path+"/approve", testenv.Other, nil), http.StatusForbidden, nil)
 	x.expect(x.call(http.MethodPost, path+"/approve", "key:k1", nil), http.StatusForbidden, nil)
 	x.expect(x.call(http.MethodPost, path+"/approve", testenv.Member, nil), http.StatusOK, &v)
@@ -94,7 +93,7 @@ func TestStaffFlow(t *testing.T) {
 		t.Fatalf("detect %+v", d)
 	}
 	x.expect(x.call(http.MethodPost, path+"/detect-items", admin, map[string]any{"file_ids": []string{}}), http.StatusUnprocessableEntity, nil)
-	x.expect(x.call(http.MethodPost, path+"/submit", admin, x.env.Signature(sh)), http.StatusOK, nil)
+	x.submitSigned(admin, v.ID)
 	x.expect(x.call(http.MethodPost, path+"/detect-items", admin, map[string]any{"file_ids": []string{photo}}), http.StatusConflict, nil)
 	x.expect(x.call(http.MethodPost, path+"/approve", admin, nil), http.StatusOK, nil)
 	x.expect(x.call(http.MethodPost, path+"/approve", admin, nil), http.StatusConflict, nil)
@@ -114,8 +113,6 @@ func TestSheetCommands(t *testing.T) {
 	path := "/v1/borrowing/sheets/" + v.ID
 	x.expect(x.call(http.MethodPatch, path, testenv.Other, map[string]string{}), http.StatusForbidden, nil)
 	x.expect(x.call(http.MethodPatch, path, admin, map[string]string{"due_at": "x"}), http.StatusBadRequest, nil)
-	x.expect(x.call(http.MethodPost, path+"/submit", admin, map[string]string{}), http.StatusUnprocessableEntity, nil)
-	x.expect(x.call(http.MethodPost, path+"/submit", admin, "x"), http.StatusBadRequest, nil)
 	x.expect(x.call(http.MethodPost, path+"/returns", admin, "x"), http.StatusBadRequest, nil)
 	x.expect(x.call(http.MethodPost, path+"/detect-items", admin, "x"), http.StatusBadRequest, nil)
 	x.expect(x.call(http.MethodPost, path+"/returns", admin, sheet.ReturnInput{}), http.StatusConflict, nil)

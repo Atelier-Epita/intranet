@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/person"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
@@ -67,11 +68,23 @@ func (e *Env) ExternalInput(personID string, items ...string) sheet.Input {
 		ItemIDs: items, DueAt: e.Clock.Now().Add(72 * time.Hour)}
 }
 
-// Signature registers a signature file of sh and returns the submission.
-func (e *Env) Signature(sh sheet.Sheet) sheet.SubmitInput {
-	id := ids.New()
-	e.Upstream.AddFile(id, sh.ARN().String(), []byte("<svg/>"))
-	return sheet.SubmitInput{SignatureFileID: id, SignerName: "Ada Lovelace"}
+// Sign sends sh for signature, completes the envelope and applies it: sh is then pending approval.
+func (e *Env) Sign(t testing.TB, sh sheet.Sheet) sheet.Sheet {
+	t.Helper()
+	sh, err := e.Sheets.RequestSignature(As(Admin), sh.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := e.Upstream.CloseEnvelope(sh.Signing.EnvelopeID, clients.EnvelopeCompleted)
+	if sh, err = e.Sheets.Apply(Service(), env); err != nil {
+		t.Fatal(err)
+	}
+	return sh
+}
+
+// Service returns a context carrying the borrowing service principal.
+func Service() context.Context {
+	return principal.WithContext(context.Background(), principal.Principal{ID: "borrowing", Kind: principal.KindService, RequestID: "req-svc"})
 }
 
 // Photo registers a photo file of sh and returns its ID.
@@ -89,9 +102,7 @@ func (e *Env) Ongoing(t testing.TB, in sheet.Input) sheet.Sheet {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sh, err = e.Sheets.Submit(ctx, sh.ID, e.Signature(sh)); err != nil {
-		t.Fatal(err)
-	}
+	e.Sign(t, sh)
 	if sh, err = e.Sheets.Approve(ctx, sh.ID); err != nil {
 		t.Fatal(err)
 	}

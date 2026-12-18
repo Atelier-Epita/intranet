@@ -92,13 +92,12 @@ func TestDraftWithoutItems(t *testing.T) {
 	if v.Status != sheet.StatusDraft || v.Lines == nil || len(v.Lines) != 0 {
 		t.Fatalf("draft %+v", v)
 	}
-	sh, _ := x.env.Sheets.Load(testenv.As(admin), v.ID)
 	path := "/v1/borrowing/sheets/" + v.ID
-	w := x.call(http.MethodPost, path+"/submit", testenv.Member, x.env.Signature(sh))
+	w := x.call(http.MethodPost, path+"/submit", testenv.Member, nil)
 	x.expect(w, http.StatusUnprocessableEntity, nil)
 	if !strings.Contains(w.Body.String(), `"item_ids":"required"`) {
 		t.Fatalf("submit body %s", w.Body)
 	}
 	x.expect(x.call(http.MethodPatch, path, testenv.Member, map[string]any{"item_ids": x.env.Items(1)}), http.StatusOK, nil)
-	x.expect(x.call(http.MethodPost, path+"/submit", testenv.Member, x.env.Signature(sh)), http.StatusOK, nil)
+	x.expect(x.call(http.MethodPost, path+"/submit", testenv.Member, nil), http.StatusOK, nil)
 }
