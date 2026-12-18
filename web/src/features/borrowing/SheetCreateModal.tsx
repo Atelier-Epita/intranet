@@ -52,7 +52,11 @@ function CreateFlow({ overlay }: { overlay: RouteOverlay }) {
           setDraft((d) =>
             d.items.some((i) => i.id === item.id)
               ? d
-              : { ...d, step: 'items', items: [...d.items, pickedOf(item)] },
+              : {
+                  ...d,
+                  step: d.borrower ? 'items' : 'borrower',
+                  items: [...d.items, pickedOf(item)],
+                },
           ),
         (err: unknown) => setAddError(err),
       ),

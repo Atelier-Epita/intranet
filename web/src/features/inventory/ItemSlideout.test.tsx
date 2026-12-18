@@ -61,6 +61,26 @@ function open(permissions: string[], tab?: string) {
 const update = [Permissions.inventoryRead, Permissions.inventoryUpdate];
 
 describe('ItemSlideout', () => {
+  it('offers to borrow an available item (label QR scanned without a borrowing in progress)', async () => {
+    mockApi(base({ [`GET ${B}/items/i1`]: item({ status: 'available' }) }));
+    open([Permissions.inventoryRead, Permissions.borrowingCreate]);
+    const panel = await screen.findByRole('dialog', { name: 'Perceuse' });
+    expect(await within(panel).findByRole('link', { name: 'Emprunter cet objet' })).toHaveAttribute(
+      'href',
+      '/app/borrowing?modal=sheet-new&add=i1',
+    );
+  });
+
+  it('does not offer to borrow without the permission or a held item', async () => {
+    mockApi(base());
+    open([Permissions.inventoryRead, Permissions.borrowingCreate]);
+    const panel = await screen.findByRole('dialog', { name: 'Perceuse' });
+    expect(await within(panel).findByText('Bosch')).toBeInTheDocument();
+    expect(
+      within(panel).queryByRole('link', { name: 'Emprunter cet objet' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows properties, location, custody, indicative trainings and photos read-only', async () => {
     mockApi(base());
     open([Permissions.inventoryRead]);

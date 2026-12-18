@@ -4,6 +4,7 @@ import { TextAreaField, TextInput } from '../../components/form/fields';
 import { Notice } from '../../components/Notice';
 import { ProjectField } from '../common/ProjectField';
 import { SiteField } from '../common/SiteField';
+import { DueChips } from './DueChips';
 import type { Draft } from './draftStore';
 import { ItemPicker } from './ItemPicker';
 
@@ -63,6 +64,7 @@ export function CreateDueStep({
       <p className="font-medium text-primary">
         {t('borrowing.create.summary', { count: draft.items.length, site })}
       </p>
+      <DueChips value={draft.due} onChange={(due) => setDraft((d) => ({ ...d, due }))} />
       <TextInput
         label={t('borrowing.fields.due')}
         type="datetime-local"

@@ -18,6 +18,7 @@
   },
   "statuses": {
     "draft": "Brouillon",
+    "awaiting_signature": "En attente de signature",
     "pending_approval": "En attente de validation",
     "checked_out": "En cours",
     "partially_returned": "Partiellement rendu",
@@ -143,7 +144,7 @@
   "draft": {
     "items": "Objets",
     "due": "Retour prévu",
-    "itemsRequired": "Ajoutez au moins un objet avant de signer et d'envoyer la fiche."
+    "itemsRequired": "Ajoutez au moins un objet avant de faire signer la fiche."
   },
   "photos": {
     "checkout": "Photos de sortie",
@@ -155,12 +156,28 @@
     "processing": "Envoi et analyse de la photo…"
   },
   "sign": {
-    "title": "Signature et envoi",
-    "lead_one": "L'emprunteur signe pour {{count}} objet ; la fiche part ensuite en validation.",
-    "lead_other": "L'emprunteur signe pour {{count}} objets ; la fiche part ensuite en validation.",
-    "signer": "Nom du signataire",
-    "submit": "Signer et envoyer en validation",
-    "done": "Fiche signée et envoyée en validation."
+    "title": "Signature",
+    "lead_one": "La fiche est générée en PDF et l'emprunteur la signe électroniquement pour {{count}} objet, ici ou sur son téléphone. Elle part ensuite en validation.",
+    "lead_other": "La fiche est générée en PDF et l'emprunteur la signe électroniquement pour {{count}} objets, ici ou sur son téléphone. Elle part ensuite en validation.",
+    "submit": "Faire signer la fiche",
+    "sent": "Fiche prête à être signée.",
+    "waitingTitle": "Signature de l'emprunteur",
+    "here": "Sur cet appareil",
+    "phone": "Sur son téléphone",
+    "scan": "{{name}} scanne ce QR code avec son téléphone pour lire et signer la fiche, sans compte.",
+    "qrAlt": "QR code du lien de signature",
+    "copy": "Copier le lien",
+    "copied": "Lien copié.",
+    "open": "Ouvrir la page de signature",
+    "frameTitle": "Signature de la fiche d'emprunt",
+    "waiting": "En attente de la signature… La fiche se met à jour toute seule.",
+    "check": "Vérifier la signature",
+    "edit": "Modifier la fiche",
+    "editConfirm": "La demande de signature est annulée : il faudra refaire signer la fiche après modification.",
+    "declined": "La signature a été refusée ou annulée : la fiche est revenue en brouillon.",
+    "done": "Fiche signée et envoyée en validation.",
+    "signedPdf": "Fiche signée (PDF)",
+    "certificate": "Certificat de signature"
   },
   "approval": {
     "title": "Validation",
@@ -193,8 +210,8 @@
   "timeline": {
     "title": "Historique",
     "created": "Fiche créée",
-    "submitted": "Signée par {{name}} et envoyée en validation",
-    "signatureAlt": "Signature de {{name}}",
+    "signing": "Envoyée à l'emprunteur pour signature",
+    "submitted": "Signée électroniquement par {{name}} et envoyée en validation",
     "approved": "Sortie validée",
     "returned": "Retour : {{items}}",
     "closed": "Tous les objets sont rendus",
@@ -232,5 +249,12 @@
     "replacePhoto": "Remplacer la photo de la pièce",
     "photoReplaced": "Photo remplacée.",
     "editContact": "Corriger le contact"
+  },
+  "due": {
+    "quick": "Retour rapide",
+    "tonight": "Ce soir",
+    "tomorrow": "Demain",
+    "days3": "Dans 3 jours",
+    "week": "Dans une semaine"
   }
 }

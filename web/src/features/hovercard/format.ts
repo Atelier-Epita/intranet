@@ -16,6 +16,7 @@ const TONES: Record<StatusTone, readonly string[]> = {
   error: ['cancelled', 'rejected', 'lost', 'out_of_service', 'expired', 'error', 'refused'],
   warning: [
     'pending_approval',
+    'awaiting_signature',
     'submitted',
     'in_maintenance',
     'partially_paid',

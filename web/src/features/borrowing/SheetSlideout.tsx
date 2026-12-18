@@ -23,6 +23,7 @@ import { BorrowingOverlays, borrowingKeys, useSheet } from './queries';
 import { ReturnSection } from './ReturnSection';
 import { SheetStatusBadge } from './SheetStatusBadge';
 import { SheetTimeline } from './SheetTimeline';
+import { SigningSection, useSigningOutcome } from './SigningSection';
 
 const LINK = 'font-medium text-brand-secondary underline-offset-2 hover:underline';
 
@@ -76,6 +77,7 @@ function SheetBody({ sheet }: { sheet: Sheet }) {
   const lang = i18n.language;
   const [added, setAdded] = useSearchParam('add');
   const onAdded = () => setAdded(undefined);
+  const onWithdraw = useSigningOutcome(sheet);
   const { borrower } = sheet;
   const person =
     borrower.kind === 'external' && borrower.person_id && !borrower.erased
@@ -142,6 +144,9 @@ function SheetBody({ sheet }: { sheet: Sheet }) {
         </ul>
       </PanelSection>
       {sheet.status === 'draft' && <DraftSection sheet={sheet} added={added} onAdded={onAdded} />}
+      {sheet.status === 'awaiting_signature' && (
+        <SigningSection sheet={sheet} onWithdraw={onWithdraw} />
+      )}
       {sheet.status === 'pending_approval' && <ApprovalSection sheet={sheet} />}
       {(sheet.status === 'checked_out' || sheet.status === 'partially_returned') && (
         <ReturnSection sheet={sheet} added={added} onAdded={onAdded} />

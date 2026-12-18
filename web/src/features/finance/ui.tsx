@@ -1,11 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { cx } from '@ui/utils/cx';
-import { Download01, File04, ShieldTick } from '@untitledui/icons';
+import { Download01, ShieldTick } from '@untitledui/icons';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Download } from '../../api/client';
-import { fileUrl } from '../../api/files';
 import type { Invoice } from '../../api/financeTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { SelectField } from '../../components/form/fields';
@@ -112,30 +111,7 @@ export function DownloadButton({
   );
 }
 
-/** Opens a stored file through a short-lived presigned URL. */
-export function FileButton({ id, label }: { id: string; label: string }) {
-  const open = useMutation({
-    mutationFn: () => fileUrl(id),
-    onSuccess: ({ url }) => {
-      window.open(url, '_blank', 'noopener');
-    },
-  });
-  return (
-    <span className="flex flex-col gap-2">
-      <Button
-        color="secondary"
-        size="sm"
-        iconLeading={File04}
-        isLoading={open.isPending}
-        showTextWhileLoading
-        onPress={() => open.mutate()}
-      >
-        {label}
-      </Button>
-      {open.isError && <ProblemAlert error={open.error} />}
-    </span>
-  );
-}
+export { FileButton } from '../../components/FileButton';
 
 /** Name of a site, falling back to its id. */
 export function useSiteName(): (id: string) => string {

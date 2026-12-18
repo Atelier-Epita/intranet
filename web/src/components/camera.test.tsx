@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -11,7 +11,6 @@ import {
 import { renderWithI18n } from '../test/render';
 import { CameraCapture } from './CameraCapture';
 import { QrScanner } from './QrScanner';
-import { SignaturePad, signatureSvg, typedSignatureSvg } from './SignaturePad';
 
 afterEach(() => {
   removeCamera();
@@ -96,41 +95,5 @@ describe('QrScanner', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Scanner des étiquettes' }));
     expect(await screen.findByText(/Accès à la caméra refusé/)).toBeInTheDocument();
     expect(screen.getByLabelText('Photographier une étiquette')).toBeInTheDocument();
-  });
-});
-
-describe('SignaturePad', () => {
-  it('serialises strokes and typed names as SVG', () => {
-    const svg = signatureSvg([
-      [
-        [1, 2],
-        [3, 4],
-      ],
-      [],
-    ]);
-    expect(svg).toContain('d="M1.0 2.0 L3.0 4.0"');
-    expect(svg).toContain('stroke="currentColor"');
-    expect(typedSignatureSvg('<Ada & co>')).toContain('&#60;Ada &#38; co&#62;');
-  });
-
-  it('draws with the pointer, clears and offers a typed alternative', async () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    const onChange = vi.fn();
-    renderWithI18n(<SignaturePad signerName="Ada" onChange={onChange} />);
-    const pad = screen.getByRole('img', { name: 'Signature' });
-    fireEvent.pointerDown(pad, { clientX: 10, clientY: 10, pointerId: 1 });
-    fireEvent.pointerMove(pad, { clientX: 20, clientY: 15, pointerId: 1 });
-    fireEvent.pointerUp(pad, { pointerId: 1 });
-    const file = onChange.mock.calls.at(-1)?.[0] as File;
-    expect(file.type).toBe('image/svg+xml');
-    expect(await file.text()).toContain('<path d="M');
-    await userEvent.click(screen.getByRole('button', { name: 'Effacer la signature' }));
-    expect(onChange).toHaveBeenLastCalledWith(null);
-    await userEvent.click(screen.getByRole('checkbox', { name: /nom tapé/ }));
-    expect(screen.queryByRole('img', { name: 'Signature' })).not.toBeInTheDocument();
-    const typed = onChange.mock.calls.at(-1)?.[0] as File;
-    expect(await typed.text()).toContain('>Ada</text>');
-    await userEvent.click(screen.getByRole('checkbox', { name: /nom tapé/ }));
-    expect(onChange).toHaveBeenLastCalledWith(null);
   });
 });

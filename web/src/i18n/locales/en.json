@@ -345,12 +345,6 @@
     "noLiveScan": "This browser cannot read QR codes live: take a photo of the label, or scan it with the phone camera app.",
     "scanPhoto": "Photograph a label"
   },
-  "signature": {
-    "label": "Signature",
-    "hint": "Sign inside the box with a finger, a stylus or the mouse.",
-    "clear": "Clear the signature",
-    "typed": "I cannot sign by hand: use the typed name as signature"
-  },
   "photos": {
     "none": "No photo.",
     "alt": "{{label}} #{{index}}",

@@ -18,6 +18,7 @@
   },
   "statuses": {
     "draft": "Draft",
+    "awaiting_signature": "Awaiting signature",
     "pending_approval": "Awaiting approval",
     "checked_out": "Checked out",
     "partially_returned": "Partially returned",
@@ -143,7 +144,7 @@
   "draft": {
     "items": "Items",
     "due": "Due date",
-    "itemsRequired": "Add at least one item before signing and sending the sheet."
+    "itemsRequired": "Add at least one item before having the sheet signed."
   },
   "photos": {
     "checkout": "Checkout photos",
@@ -155,12 +156,28 @@
     "processing": "Uploading and analysing the photo…"
   },
   "sign": {
-    "title": "Signature and submission",
-    "lead_one": "The borrower signs for {{count}} item; the sheet then goes to approval.",
-    "lead_other": "The borrower signs for {{count}} items; the sheet then goes to approval.",
-    "signer": "Signer name",
-    "submit": "Sign and send for approval",
-    "done": "Sheet signed and sent for approval."
+    "title": "Signature",
+    "lead_one": "The sheet is rendered as a PDF and the borrower signs it electronically for {{count}} item, here or on their phone. It then goes to approval.",
+    "lead_other": "The sheet is rendered as a PDF and the borrower signs it electronically for {{count}} items, here or on their phone. It then goes to approval.",
+    "submit": "Have the sheet signed",
+    "sent": "Sheet ready to be signed.",
+    "waitingTitle": "Borrower signature",
+    "here": "On this device",
+    "phone": "On their phone",
+    "scan": "{{name}} scans this QR code with their phone to read and sign the sheet, no account needed.",
+    "qrAlt": "QR code of the signing link",
+    "copy": "Copy link",
+    "copied": "Link copied.",
+    "open": "Open the signing page",
+    "frameTitle": "Borrowing sheet signature",
+    "waiting": "Waiting for the signature… The sheet updates by itself.",
+    "check": "Check the signature",
+    "edit": "Edit the sheet",
+    "editConfirm": "The signature request is cancelled: the sheet must be signed again after the change.",
+    "declined": "The signature was declined or cancelled: the sheet is back to draft.",
+    "done": "Sheet signed and sent for approval.",
+    "signedPdf": "Signed sheet (PDF)",
+    "certificate": "Signing certificate"
   },
   "approval": {
     "title": "Approval",
@@ -193,8 +210,8 @@
   "timeline": {
     "title": "History",
     "created": "Sheet created",
-    "submitted": "Signed by {{name}} and sent for approval",
-    "signatureAlt": "Signature of {{name}}",
+    "signing": "Sent to the borrower for signature",
+    "submitted": "Signed electronically by {{name}} and sent for approval",
     "approved": "Checkout approved",
     "returned": "Returned: {{items}}",
     "closed": "Every item is returned",
@@ -232,5 +249,12 @@
     "replacePhoto": "Replace the document photo",
     "photoReplaced": "Photo replaced.",
     "editContact": "Fix the contact details"
+  },
+  "due": {
+    "quick": "Quick return date",
+    "tonight": "Tonight",
+    "tomorrow": "Tomorrow",
+    "days3": "In 3 days",
+    "week": "In a week"
   }
 }

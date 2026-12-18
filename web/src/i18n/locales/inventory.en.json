@@ -16,6 +16,7 @@
   "forceDeleteConfirm": "Immediate and irreversible deletion. Type the item code to confirm.",
   "custody": "Item borrowed since {{date}}.",
   "custodyLink": "View the borrowing sheet",
+  "borrow": "Borrow this item",
   "kinds": {
     "tool": "Tool",
     "consumable": "Consumable",

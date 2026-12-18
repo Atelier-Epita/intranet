@@ -18,6 +18,7 @@ import { Route as PublicLegalNoticeRouteImport } from './routes/_public/legal-no
 import { Route as PublicLoginRouteImport } from './routes/_public/login'
 import { Route as PublicPrivacyRouteImport } from './routes/_public/privacy'
 import { Route as PublicRecruitmentRouteImport } from './routes/_public/recruitment'
+import { Route as PublicSignedRouteImport } from './routes/_public/signed'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as AppAdminRouteImport } from './routes/app/admin'
 import { Route as AppDevicesRouteImport } from './routes/app/devices'
@@ -63,8 +64,8 @@ import { Route as AppProjectsNewRouteImport } from './routes/app/projects/new'
 import { Route as AppQCodeRouteImport } from './routes/app/q.$code'
 import { Route as AppSalesIndexRouteImport } from './routes/app/sales/index'
 import { Route as AppSalesCategoriesRouteImport } from './routes/app/sales/categories'
-import { Route as AppSalesOrdersRouteImport } from './routes/app/sales/orders'
 import { Route as AppSalesDashboardRouteImport } from './routes/app/sales/dashboard'
+import { Route as AppSalesOrdersRouteImport } from './routes/app/sales/orders'
 import { Route as AppSalesProductionRouteImport } from './routes/app/sales/production'
 import { Route as AppSalesPromotionsRouteImport } from './routes/app/sales/promotions'
 import { Route as FinanceBankCallbackRouteImport } from './routes/finance/bank/callback'
@@ -138,6 +139,11 @@ const PublicPrivacyRoute = PublicPrivacyRouteImport.update({
 const PublicRecruitmentRoute = PublicRecruitmentRouteImport.update({
   id: '/recruitment',
   path: '/recruitment',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicSignedRoute = PublicSignedRouteImport.update({
+  id: '/signed',
+  path: '/signed',
   getParentRoute: () => PublicRoute,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -365,14 +371,14 @@ const AppSalesCategoriesRoute = AppSalesCategoriesRouteImport.update({
   path: '/categories',
   getParentRoute: () => AppSalesRoute,
 } as any)
-const AppSalesOrdersRoute = AppSalesOrdersRouteImport.update({
-  id: '/orders',
-  path: '/orders',
-  getParentRoute: () => AppSalesRoute,
-} as any)
 const AppSalesDashboardRoute = AppSalesDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AppSalesRoute,
+} as any)
+const AppSalesOrdersRoute = AppSalesOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
   getParentRoute: () => AppSalesRoute,
 } as any)
 const AppSalesProductionRoute = AppSalesProductionRouteImport.update({
@@ -539,11 +545,13 @@ const AppProjectsProjectIdEditRoute =
 export interface FileRoutesByFullPath {
   '/': typeof PublicIndexRoute
   '/app': typeof AppRouteWithChildren
+  '/kit': typeof KitRoute
   '/events': typeof PublicEventsRoute
   '/legal-notice': typeof PublicLegalNoticeRoute
   '/login': typeof PublicLoginRoute
   '/privacy': typeof PublicPrivacyRoute
   '/recruitment': typeof PublicRecruitmentRoute
+  '/signed': typeof PublicSignedRoute
   '/app/admin': typeof AppAdminRouteWithChildren
   '/app/devices': typeof AppDevicesRouteWithChildren
   '/app/finance': typeof AppFinanceRouteWithChildren
@@ -580,8 +588,8 @@ export interface FileRoutesByFullPath {
   '/app/projects/new': typeof AppProjectsNewRoute
   '/app/q/$code': typeof AppQCodeRoute
   '/app/sales/categories': typeof AppSalesCategoriesRoute
-  '/app/sales/orders': typeof AppSalesOrdersRoute
   '/app/sales/dashboard': typeof AppSalesDashboardRoute
+  '/app/sales/orders': typeof AppSalesOrdersRoute
   '/app/sales/production': typeof AppSalesProductionRoute
   '/app/sales/promotions': typeof AppSalesPromotionsRoute
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
@@ -623,11 +631,13 @@ export interface FileRoutesByFullPath {
   '/app/finance/suppliers/': typeof AppFinanceSuppliersIndexRoute
 }
 export interface FileRoutesByTo {
+  '/kit': typeof KitRoute
   '/events': typeof PublicEventsRoute
   '/legal-notice': typeof PublicLegalNoticeRoute
   '/login': typeof PublicLoginRoute
   '/privacy': typeof PublicPrivacyRoute
   '/recruitment': typeof PublicRecruitmentRoute
+  '/signed': typeof PublicSignedRoute
   '/app/notifications': typeof AppNotificationsRoute
   '/app/profile': typeof AppProfileRoute
   '/app/search': typeof AppSearchRoute
@@ -661,8 +671,8 @@ export interface FileRoutesByTo {
   '/app/projects/new': typeof AppProjectsNewRoute
   '/app/q/$code': typeof AppQCodeRoute
   '/app/sales/categories': typeof AppSalesCategoriesRoute
-  '/app/sales/orders': typeof AppSalesOrdersRoute
   '/app/sales/dashboard': typeof AppSalesDashboardRoute
+  '/app/sales/orders': typeof AppSalesOrdersRoute
   '/app/sales/production': typeof AppSalesProductionRoute
   '/app/sales/promotions': typeof AppSalesPromotionsRoute
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
@@ -707,11 +717,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_public': typeof PublicRouteWithChildren
   '/app': typeof AppRouteWithChildren
+  '/kit': typeof KitRoute
   '/_public/events': typeof PublicEventsRoute
   '/_public/legal-notice': typeof PublicLegalNoticeRoute
   '/_public/login': typeof PublicLoginRoute
   '/_public/privacy': typeof PublicPrivacyRoute
   '/_public/recruitment': typeof PublicRecruitmentRoute
+  '/_public/signed': typeof PublicSignedRoute
   '/app/admin': typeof AppAdminRouteWithChildren
   '/app/devices': typeof AppDevicesRouteWithChildren
   '/app/finance': typeof AppFinanceRouteWithChildren
@@ -749,8 +761,8 @@ export interface FileRoutesById {
   '/app/projects/new': typeof AppProjectsNewRoute
   '/app/q/$code': typeof AppQCodeRoute
   '/app/sales/categories': typeof AppSalesCategoriesRoute
-  '/app/sales/orders': typeof AppSalesOrdersRoute
   '/app/sales/dashboard': typeof AppSalesDashboardRoute
+  '/app/sales/orders': typeof AppSalesOrdersRoute
   '/app/sales/production': typeof AppSalesProductionRoute
   '/app/sales/promotions': typeof AppSalesPromotionsRoute
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
@@ -796,11 +808,13 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/app'
+    | '/kit'
     | '/events'
     | '/legal-notice'
     | '/login'
     | '/privacy'
     | '/recruitment'
+    | '/signed'
     | '/app/admin'
     | '/app/devices'
     | '/app/finance'
@@ -837,8 +851,8 @@ export interface FileRouteTypes {
     | '/app/projects/new'
     | '/app/q/$code'
     | '/app/sales/categories'
-    | '/app/sales/orders'
     | '/app/sales/dashboard'
+    | '/app/sales/orders'
     | '/app/sales/production'
     | '/app/sales/promotions'
     | '/finance/bank/callback'
@@ -880,11 +894,13 @@ export interface FileRouteTypes {
     | '/app/finance/suppliers/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/kit'
     | '/events'
     | '/legal-notice'
     | '/login'
     | '/privacy'
     | '/recruitment'
+    | '/signed'
     | '/app/notifications'
     | '/app/profile'
     | '/app/search'
@@ -918,8 +934,8 @@ export interface FileRouteTypes {
     | '/app/projects/new'
     | '/app/q/$code'
     | '/app/sales/categories'
-    | '/app/sales/orders'
     | '/app/sales/dashboard'
+    | '/app/sales/orders'
     | '/app/sales/production'
     | '/app/sales/promotions'
     | '/finance/bank/callback'
@@ -963,11 +979,13 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_public'
     | '/app'
+    | '/kit'
     | '/_public/events'
     | '/_public/legal-notice'
     | '/_public/login'
     | '/_public/privacy'
     | '/_public/recruitment'
+    | '/_public/signed'
     | '/app/admin'
     | '/app/devices'
     | '/app/finance'
@@ -1005,8 +1023,8 @@ export interface FileRouteTypes {
     | '/app/projects/new'
     | '/app/q/$code'
     | '/app/sales/categories'
-    | '/app/sales/orders'
     | '/app/sales/dashboard'
+    | '/app/sales/orders'
     | '/app/sales/production'
     | '/app/sales/promotions'
     | '/finance/bank/callback'
@@ -1119,6 +1137,13 @@ declare module '@tanstack/react-router' {
       path: '/recruitment'
       fullPath: '/recruitment'
       preLoaderRoute: typeof PublicRecruitmentRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/signed': {
+      id: '/_public/signed'
+      path: '/signed'
+      fullPath: '/signed'
+      preLoaderRoute: typeof PublicSignedRouteImport
       parentRoute: typeof PublicRoute
     }
     '/app/': {
@@ -1436,18 +1461,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSalesCategoriesRouteImport
       parentRoute: typeof AppSalesRoute
     }
-    '/app/sales/orders': {
-      id: '/app/sales/orders'
-      path: '/orders'
-      fullPath: '/app/sales/orders'
-      preLoaderRoute: typeof AppSalesOrdersRouteImport
-      parentRoute: typeof AppSalesRoute
-    }
     '/app/sales/dashboard': {
       id: '/app/sales/dashboard'
       path: '/dashboard'
       fullPath: '/app/sales/dashboard'
       preLoaderRoute: typeof AppSalesDashboardRouteImport
+      parentRoute: typeof AppSalesRoute
+    }
+    '/app/sales/orders': {
+      id: '/app/sales/orders'
+      path: '/orders'
+      fullPath: '/app/sales/orders'
+      preLoaderRoute: typeof AppSalesOrdersRouteImport
       parentRoute: typeof AppSalesRoute
     }
     '/app/sales/production': {
@@ -1669,6 +1694,7 @@ interface PublicRouteChildren {
   PublicLoginRoute: typeof PublicLoginRoute
   PublicPrivacyRoute: typeof PublicPrivacyRoute
   PublicRecruitmentRoute: typeof PublicRecruitmentRoute
+  PublicSignedRoute: typeof PublicSignedRoute
   PublicIndexRoute: typeof PublicIndexRoute
 }
 
@@ -1678,6 +1704,7 @@ const PublicRouteChildren: PublicRouteChildren = {
   PublicLoginRoute: PublicLoginRoute,
   PublicPrivacyRoute: PublicPrivacyRoute,
   PublicRecruitmentRoute: PublicRecruitmentRoute,
+  PublicSignedRoute: PublicSignedRoute,
   PublicIndexRoute: PublicIndexRoute,
 }
 
@@ -1794,8 +1821,8 @@ const AppFinanceRouteWithChildren = AppFinanceRoute._addFileChildren(
 
 interface AppSalesRouteChildren {
   AppSalesCategoriesRoute: typeof AppSalesCategoriesRoute
-  AppSalesOrdersRoute: typeof AppSalesOrdersRoute
   AppSalesDashboardRoute: typeof AppSalesDashboardRoute
+  AppSalesOrdersRoute: typeof AppSalesOrdersRoute
   AppSalesProductionRoute: typeof AppSalesProductionRoute
   AppSalesPromotionsRoute: typeof AppSalesPromotionsRoute
   AppSalesIndexRoute: typeof AppSalesIndexRoute
@@ -1803,8 +1830,8 @@ interface AppSalesRouteChildren {
 
 const AppSalesRouteChildren: AppSalesRouteChildren = {
   AppSalesCategoriesRoute: AppSalesCategoriesRoute,
-  AppSalesOrdersRoute: AppSalesOrdersRoute,
   AppSalesDashboardRoute: AppSalesDashboardRoute,
+  AppSalesOrdersRoute: AppSalesOrdersRoute,
   AppSalesProductionRoute: AppSalesProductionRoute,
   AppSalesPromotionsRoute: AppSalesPromotionsRoute,
   AppSalesIndexRoute: AppSalesIndexRoute,

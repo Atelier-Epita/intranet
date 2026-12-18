@@ -16,6 +16,7 @@
   "forceDeleteConfirm": "Suppression immédiate et irréversible. Saisissez le code de l'objet pour confirmer.",
   "custody": "Objet emprunté depuis le {{date}}.",
   "custodyLink": "Voir la fiche d'emprunt",
+  "borrow": "Emprunter cet objet",
   "kinds": {
     "tool": "Outil",
     "consumable": "Consommable",

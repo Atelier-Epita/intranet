@@ -21,6 +21,13 @@ describe('borrowing api', () => {
       [`POST ${B}/sheets`]: {},
       [`PATCH ${B}/sheets/s1`]: {},
       [`POST ${B}/sheets/s1/submit`]: {},
+      [`GET ${B}/sheets/s1/signing`]: {
+        token: 't',
+        signing_url: 'https://sign.test/sign/t',
+        qr: '',
+      },
+      [`POST ${B}/sheets/s1/signing/refresh`]: {},
+      [`DELETE ${B}/sheets/s1/signing`]: {},
       [`POST ${B}/sheets/s1/approve`]: {},
       [`POST ${B}/sheets/s1/cancel`]: {},
       [`POST ${B}/sheets/s1/returns`]: {},
@@ -36,7 +43,10 @@ describe('borrowing api', () => {
       due_at: '2026-10-10T16:00:00Z',
     });
     await api.updateSheet('s1', { checkout_photo_ids: ['f1'] });
-    await api.submitSheet('s1', 'f2', 'Ada');
+    await api.submitSheet('s1');
+    await api.getSigning('s1');
+    await api.refreshSigning('s1');
+    await api.withdrawSigning('s1');
     await api.approveSheet('s1');
     await api.cancelSheet('s1');
     await api.returnItems('s1', { item_ids: ['i1'] });
@@ -47,10 +57,10 @@ describe('borrowing api', () => {
       overdue: 'true',
       limit: '25',
     });
-    expect(m.find(`POST ${B}/sheets/s1/submit`)[0]?.body).toEqual({
-      signature_file_id: 'f2',
-      signer_name: 'Ada',
-    });
+    expect(m.find(`POST ${B}/sheets/s1/submit`)).toHaveLength(1);
+    expect(m.find(`GET ${B}/sheets/s1/signing`)).toHaveLength(1);
+    expect(m.find(`POST ${B}/sheets/s1/signing/refresh`)).toHaveLength(1);
+    expect(m.find(`DELETE ${B}/sheets/s1/signing`)).toHaveLength(1);
     expect(m.find(`POST ${B}/sheets/s1/detect-items`)[0]?.body).toEqual({ file_ids: ['f1'] });
     expect(m.find(`GET ${B}/sheets/export.csv`)[0]?.query.get('status')).toBe('checked_out');
   });

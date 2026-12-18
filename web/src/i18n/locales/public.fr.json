@@ -60,6 +60,11 @@
     "ipTitle": "Propriété intellectuelle",
     "ipBody": "Les contenus de ce site (textes, logos, visuels) sont la propriété de l'association, sauf mention contraire. Toute reproduction sans autorisation est interdite."
   },
+  "signed": {
+    "metaTitle": "Fiche signée — L'Atelier",
+    "title": "Merci, la fiche est signée",
+    "lead": "Vous pouvez fermer cette page ou rendre l'appareil. Un membre de l'Atelier valide ensuite la sortie du matériel."
+  },
   "privacy": {
     "metaTitle": "Politique de confidentialité — L'Atelier",
     "title": "Politique de confidentialité",

@@ -11,6 +11,7 @@ import type {
   SheetFilters,
   SheetInput,
   SheetPatch,
+  SigningSession,
 } from './borrowingTypes';
 import { type Download, download, pageQuery, request } from './client';
 import type { Page, PageParams } from './types';
@@ -19,7 +20,7 @@ const BASE = '/v1/borrowing';
 const enc = encodeURIComponent;
 type Signal = AbortSignal | undefined;
 
-/** Sheet ARN, owner of its checkout, return and signature files. */
+/** Sheet ARN, owner of its checkout and return photos and of its signed PDF. */
 export function sheetArn(sheet: Pick<Sheet, 'id' | 'site_id'>): string {
   return `atl:borrowing:${sheet.site_id}:sheet/${sheet.id}`;
 }
@@ -44,11 +45,24 @@ export function updateSheet(id: string, patch: SheetPatch): Promise<Sheet> {
   return request(`${BASE}/sheets/${enc(id)}`, { method: 'PATCH', body: patch });
 }
 
-export function submitSheet(id: string, signatureFileId: string, signerName: string) {
-  return request<Sheet>(`${BASE}/sheets/${enc(id)}/submit`, {
-    method: 'POST',
-    body: { signature_file_id: signatureFileId, signer_name: signerName },
-  });
+/** Renders the draft as a PDF and sends it to its borrower for electronic signature. */
+export function submitSheet(id: string): Promise<Sheet> {
+  return request(`${BASE}/sheets/${enc(id)}/submit`, { method: 'POST' });
+}
+
+/** Signing session of a sheet awaiting signature (the token is a secret of the borrower). */
+export function getSigning(id: string, signal?: Signal): Promise<SigningSession> {
+  return request(`${BASE}/sheets/${enc(id)}/signing`, { signal });
+}
+
+/** Applies the signature outcome now (after the signer finished). */
+export function refreshSigning(id: string): Promise<Sheet> {
+  return request(`${BASE}/sheets/${enc(id)}/signing/refresh`, { method: 'POST' });
+}
+
+/** Withdraws the signature request: the sheet goes back to draft. */
+export function withdrawSigning(id: string): Promise<Sheet> {
+  return request(`${BASE}/sheets/${enc(id)}/signing`, { method: 'DELETE' });
 }
 
 export function approveSheet(id: string): Promise<Sheet> {

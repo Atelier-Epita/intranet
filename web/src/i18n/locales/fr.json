@@ -346,12 +346,6 @@
     "noLiveScan": "Ce navigateur ne lit pas les QR codes en direct : prenez une photo de l'étiquette, ou scannez-la avec l'appareil photo du téléphone.",
     "scanPhoto": "Photographier une étiquette"
   },
-  "signature": {
-    "label": "Signature",
-    "hint": "Signez dans le cadre avec le doigt, un stylet ou la souris.",
-    "clear": "Effacer la signature",
-    "typed": "Je ne peux pas signer à la main : utiliser le nom tapé comme signature"
-  },
   "photos": {
     "none": "Aucune photo.",
     "alt": "{{label}} n° {{index}}",

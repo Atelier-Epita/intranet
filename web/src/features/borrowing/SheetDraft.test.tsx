@@ -31,7 +31,7 @@ function open(permissions: string[] = [Permissions.borrowingRead], extra = '') {
 }
 
 describe('SheetSlideout draft', () => {
-  it('adds checkout photos, accepts detected items, signs and submits', async () => {
+  it('adds checkout photos, accepts detected items and has the sheet signed', async () => {
     const user = userEvent.setup();
     const api = sheetApi(sheet());
     open();
@@ -59,32 +59,65 @@ describe('SheetSlideout draft', () => {
       expect(api.find(`PATCH ${B}/sheets/s1`)[2]?.body).toEqual({ checkout_photo_ids: [] }),
     );
 
-    const sign = within(panel).getByRole('region', { name: 'Signature et envoi' });
-    const signButton = within(sign).getByRole('button', {
-      name: 'Signer et envoyer en validation',
-    });
-    expect(signButton).toBeDisabled();
-    await user.click(within(sign).getByRole('checkbox', { name: /nom tapé/ }));
-    const signer = within(sign).getByRole('textbox', { name: /Nom du signataire/ });
-    await user.clear(signer);
-    await user.type(signer, 'Ada');
-    await user.click(signButton);
+    const sign = within(panel).getByRole('region', { name: 'Signature' });
+    await user.click(within(sign).getByRole('button', { name: 'Faire signer la fiche' }));
+    await waitFor(() => expect(api.find(`POST ${B}/sheets/s1/submit`)).toHaveLength(1));
+    const signing = await within(panel).findByRole('region', { name: "Signature de l'emprunteur" });
+    const frame = await within(signing).findByTitle("Signature de la fiche d'emprunt");
+    expect(frame.getAttribute('src')).toMatch(/^https:\/\/sign\.test\/embed\/sign\/tok#/);
+    expect(within(panel).getByText("Envoyée à l'emprunteur pour signature")).toBeInTheDocument();
+
+    await user.click(within(signing).getByRole('tab', { name: 'Sur son téléphone' }));
+    expect(
+      within(signing).getByRole('img', { name: 'QR code du lien de signature' }),
+    ).toHaveAttribute('src', 'data:image/png;base64,iVBORw0KGgo=');
+    expect(
+      within(signing).getByRole('link', { name: 'Ouvrir la page de signature' }),
+    ).toHaveAttribute('href', 'https://sign.test/sign/tok');
+
+    // The embedded page reports the signature: the sheet is refreshed at once.
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'https://evil.test',
+        data: { action: 'document-completed' },
+      }),
+    );
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'https://sign.test',
+        data: { action: 'document-completed' },
+      }),
+    );
     expect(await within(panel).findByRole('region', { name: 'Validation' })).toBeInTheDocument();
-    expect(api.find(`POST ${B}/sheets/s1/submit`)[0]?.body).toEqual({
-      signature_file_id: 'sig',
-      signer_name: 'Ada',
-    });
-    expect(getBorrowingContext()).toBeUndefined();
-    expect(within(panel).getByText('Signée par Ada et envoyée en validation')).toBeInTheDocument();
-    expect(await within(panel).findByRole('img', { name: 'Signature de Ada' })).toBeInTheDocument();
+    expect(api.find(`POST ${B}/sheets/s1/signing/refresh`)).toHaveLength(1);
+    expect(
+      within(panel).getByText('Signée électroniquement par Ada et envoyée en validation'),
+    ).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Fiche signée (PDF)' })).toBeInTheDocument();
+    expect(
+      within(panel).getByRole('button', { name: 'Certificat de signature' }),
+    ).toBeInTheDocument();
     expect(within(panel).getByText(/En attente d'un membre habilité/)).toBeInTheDocument();
+  });
+
+  it('withdraws a signature request to edit the sheet', async () => {
+    const user = userEvent.setup();
+    const api = sheetApi(
+      sheet({ status: 'awaiting_signature', signing: { requested_at: '2026-10-07T08:55:00Z' } }),
+    );
+    open();
+    const signing = await screen.findByRole('region', { name: "Signature de l'emprunteur" });
+    await user.click(within(signing).getByRole('button', { name: 'Modifier la fiche' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Modifier la fiche' });
+    await user.click(within(confirm).getByRole('button', { name: 'Modifier la fiche' }));
+    expect(await screen.findByRole('region', { name: 'Objets' })).toBeInTheDocument();
+    expect(api.find(`DELETE ${B}/sheets/s1/signing`)).toHaveLength(1);
   });
 
   it('shows the missing items error returned on submit next to the items', async () => {
     const user = userEvent.setup();
     const api = sheetApi(sheet({ lines: [] }), {
       'GET /v1/inventory/items': page([]),
-      'POST /v1/files': { id: 'sig' },
       [`POST ${B}/sheets/s1/submit`]: problem(422, 'validation_failed', {
         fields: { item_ids: 'required' },
       }),
@@ -92,10 +125,8 @@ describe('SheetSlideout draft', () => {
     open();
     const items = await screen.findByRole('region', { name: 'Objets' });
     expect(within(items).getByText(/au moins un objet/)).not.toHaveAttribute('role');
-    const sign = screen.getByRole('region', { name: 'Signature et envoi' });
-    await user.click(within(sign).getByRole('checkbox', { name: /nom tapé/ }));
-    await user.type(within(sign).getByRole('textbox', { name: /Nom du signataire/ }), 'Ada');
-    await user.click(within(sign).getByRole('button', { name: 'Signer et envoyer en validation' }));
+    const sign = screen.getByRole('region', { name: 'Signature' });
+    await user.click(within(sign).getByRole('button', { name: 'Faire signer la fiche' }));
     await waitFor(() => expect(api.find(`POST ${B}/sheets/s1/submit`)).toHaveLength(1));
     expect(await within(items).findByRole('alert')).toHaveTextContent(/au moins un objet/);
     expect(within(sign).getByRole('alert')).toHaveTextContent(/au moins un objet/);

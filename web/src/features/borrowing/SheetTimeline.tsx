@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Sheet } from '../../api/borrowingTypes';
-import { FileImage, PhotoGallery } from '../../components/PhotoGallery';
+import { FileButton } from '../../components/FileButton';
+import { PhotoGallery } from '../../components/PhotoGallery';
 import { Timeline } from '../../components/Timeline';
 import { formatDateTime } from '../../lib/dates';
 
@@ -12,24 +13,32 @@ interface Entry {
   body?: ReactNode;
 }
 
-/** Chronological history of a sheet with its signature, checkout and return photos. */
+/** Chronological history of a sheet with its signed PDF, checkout and return photos. */
 export function SheetTimeline({ sheet }: { sheet: Sheet }) {
   const { t, i18n } = useTranslation();
   const names = new Map(sheet.lines.map((l) => [l.item_id, l.name]));
   const entries: Entry[] = [
     { at: sheet.created_at, key: 'created', label: t('borrowing.timeline.created') },
   ];
-  if (sheet.submitted_at) {
+  if (sheet.signing) {
     entries.push({
-      at: sheet.submitted_at,
+      at: sheet.signing.requested_at,
+      key: 'signing',
+      label: t('borrowing.timeline.signing'),
+    });
+  }
+  if (sheet.submitted_at) {
+    const sig = sheet.signature;
+    entries.push({
+      at: sig?.signed_at ?? sheet.submitted_at,
       key: 'submitted',
-      label: t('borrowing.timeline.submitted', { name: sheet.signature?.signer_name ?? '' }),
-      body: sheet.signature && (
-        <div className="w-48 max-w-full rounded-lg bg-primary text-primary">
-          <FileImage
-            fileId={sheet.signature.file_id}
-            alt={t('borrowing.timeline.signatureAlt', { name: sheet.signature.signer_name })}
-          />
+      label: t('borrowing.timeline.submitted', { name: sig?.signer_name ?? '' }),
+      body: sig && (
+        <div className="flex flex-wrap gap-2">
+          <FileButton id={sig.file_id} label={t('borrowing.sign.signedPdf')} />
+          {sig.certificate_file_id && (
+            <FileButton id={sig.certificate_file_id} label={t('borrowing.sign.certificate')} />
+          )}
         </div>
       ),
     });

@@ -36,6 +36,13 @@ export const detection = {
   unresolved: ['ZZ-0000'],
 };
 
+/** Signing session served for s1 (Documenso at https://sign.test). */
+export const signingSession = {
+  token: 'tok',
+  signing_url: 'https://sign.test/sign/tok',
+  qr: 'data:image/png;base64,iVBORw0KGgo=',
+};
+
 /** Stateful sheet store: PATCH applies the patch, actions set the status. */
 export function sheetApi(initial: Sheet, extra: Record<string, unknown> = {}) {
   let current = initial;
@@ -60,16 +67,24 @@ export function sheetApi(initial: Sheet, extra: Record<string, unknown> = {}) {
             }
           : {}),
       }),
-    'POST /v1/files': (c: { body: FormData }) => ({
-      id: c.body.get('purpose') === 'signature' ? 'sig' : 'f1',
-    }),
+    'POST /v1/files': { id: 'f1' },
     [`POST ${B}/sheets/s1/detect-items`]: detection,
     [`POST ${B}/sheets/s1/submit`]: () =>
+      set({ status: 'awaiting_signature', signing: { requested_at: '2026-10-07T08:55:00Z' } }),
+    [`GET ${B}/sheets/s1/signing`]: signingSession,
+    [`POST ${B}/sheets/s1/signing/refresh`]: () =>
       set({
         status: 'pending_approval',
+        signing: undefined,
         submitted_at: '2026-10-07T09:00:00Z',
-        signature: { file_id: 'sig', signer_name: 'Ada', signed_at: '' },
+        signature: {
+          file_id: 'sig',
+          certificate_file_id: 'cert',
+          signer_name: 'Ada',
+          signed_at: '2026-10-07T09:00:00Z',
+        },
       }),
+    [`DELETE ${B}/sheets/s1/signing`]: () => set({ status: 'draft', signing: undefined }),
     [`POST ${B}/sheets/s1/approve`]: () =>
       set({ status: 'checked_out', approved_at: '2026-10-07T09:30:00Z' }),
     [`POST ${B}/sheets/s1/cancel`]: () =>

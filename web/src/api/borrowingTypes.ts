@@ -2,6 +2,7 @@
 
 export const SHEET_STATUSES = [
   'draft',
+  'awaiting_signature',
   'pending_approval',
   'checked_out',
   'partially_returned',
@@ -123,7 +124,15 @@ export interface Sheet {
   purpose?: string;
   status: SheetStatus;
   checkout_photo_ids: string[];
-  signature?: { file_id: string; signer_name: string; signed_at: string };
+  /** Signature request in progress (`awaiting_signature`). */
+  signing?: { requested_at: string };
+  /** Signed PDF and signing certificate (files of the sheet). */
+  signature?: {
+    file_id: string;
+    certificate_file_id?: string;
+    signer_name: string;
+    signed_at: string;
+  };
   returns: Return[];
   reminders: { due_soon_at?: string; overdue_at?: string };
   created_by: string;
@@ -134,6 +143,13 @@ export interface Sheet {
   approved_by?: string;
   returned_at?: string;
   cancelled_at?: string;
+}
+
+export interface SigningSession {
+  token: string;
+  signing_url: string;
+  /** PNG data URL of `signing_url`. */
+  qr: string;
 }
 
 export interface SheetFilters {

@@ -1,6 +1,6 @@
 import type { i18n } from 'i18next';
 
-type MetaKey = 'home' | 'events' | 'legal' | 'privacy' | 'login';
+type MetaKey = 'home' | 'events' | 'legal' | 'privacy' | 'login' | 'signed';
 
 /** Builds a route `head` returning the translated title (and description) of a page. */
 export function pageHead(key: MetaKey, withDescription = false) {

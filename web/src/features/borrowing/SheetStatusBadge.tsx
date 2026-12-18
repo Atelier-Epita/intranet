@@ -4,6 +4,7 @@ import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
 
 const TONES: Record<SheetStatus, StatusTone> = {
   draft: 'gray',
+  awaiting_signature: 'warning',
   pending_approval: 'brand',
   checked_out: 'blue',
   partially_returned: 'warning',

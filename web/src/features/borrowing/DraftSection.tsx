@@ -11,6 +11,7 @@ import { useConfirm } from '../../components/overlay/ConfirmDialog';
 import { toast } from '../../components/toast';
 import { clearBorrowingContext, setBorrowingContext } from '../../lib/borrowingContext';
 import { CheckoutPhotos, useCheckoutFlow } from './CheckoutPhotos';
+import { DueChips } from './DueChips';
 import { ItemPicker } from './ItemPicker';
 import { PanelSection } from './PanelSection';
 import { borrowingKeys, isoToLocal, localToIso, type PickedItem, sheetHref } from './queries';
@@ -136,6 +137,7 @@ function DueForm({ sheet }: { sheet: Sheet }) {
   return (
     <PanelSection title={t('borrowing.draft.due')}>
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
+        <DueChips value={due} onChange={setDue} />
         <div className="grid gap-4 sm:grid-cols-2">
           <TextInput
             label={t('borrowing.fields.due')}
