@@ -1,26 +1,24 @@
 // Package pdf renders quotes, invoices and credit notes as A4 PDF documents in pure Go
-// (go-pdf/fpdf) with embedded DejaVu Sans fonts (Bitstream Vera license, see fonts/LICENSE).
+// (go-pdf/fpdf) with the DejaVu Sans fonts of pkg/pdfx.
 // Output is deterministic for a given document (dates come from the document).
 package pdf
 
 import (
 	"bytes"
-	_ "embed"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/go-pdf/fpdf"
 
+	"github.com/Atelier-Epita/intranet/pkg/pdfx"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 )
 
 var (
-	//go:embed fonts/DejaVuSans.ttf
-	regular []byte
-	//go:embed fonts/DejaVuSans-Bold.ttf
-	bold []byte
+	regular = pdfx.Regular
+	bold    = pdfx.Bold
 )
 
 // Producer is the PDF producer name (also written in the XMP metadata).
