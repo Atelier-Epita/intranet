@@ -13,12 +13,13 @@ reconciled from it.
 | `members`       | Go     | Profiles, Workspace + Keycloak provisioning, membership terms, statuses, trainings, history       |
 | `audit`         | Go     | Kafka → immudb writer, audit query API                                                           |
 | `inventory`     | Go     | Items, consumables, locations, stock, maintenance, issues, labels                                |
-| `borrowing`     | Go     | Borrowing sheets, external persons, encrypted ID documents, signatures, photos                   |
+| `borrowing`     | Go     | Borrowing sheets, external persons, encrypted ID documents, photos                               |
 | `vision`        | Python | Stateless: CNI / EPITA card extraction (MRZ + lightweight OCR), QR code detection in photos      |
 | `events`        | Go     | Events, recurrence, ICS feeds, Google Calendar push                                              |
 | `projects`      | Go     | Projects, project roles, needs, products, costs, files                                           |
 | `finance`       | Go     | Customers, suppliers, quotes, invoices, credit notes, Factur-X, purchases, expenses, budgets, FEC |
 | `bank-sync`     | Go     | Bank providers (Wise API, PSD2 aggregator for LCL), read-only sync, consent renewal             |
+| `signatures`    | Go     | Electronic signature through Documenso: owner PDFs sent for signing, signed copy archived in S3   |
 | `notifications` | Go     | In-app center, e-mail, Discord webhooks, signed generic webhooks, preferences                    |
 | `files`         | Go     | Presigned URLs, upload pipeline (webp conversion, EXIF strip, SVG sanitising)                    |
 | `search`        | Go     | OpenSearch indexing from Kafka, permission-filtered fuzzy search                                 |
@@ -27,6 +28,7 @@ reconciled from it.
 | `mcp`           | Go     | Stateless MCP server for AI assistants: curated tools + OpenAPI-driven operations via the gateway |
 | `web`           | TS     | TanStack Start frontend (SSR public pages)                                                       |
 | `docs`          | —      | Docusaurus (user + developer documentation)                                                      |
+| `documenso`     | —      | Third-party e-signature server (AGPL, unmodified image, own Postgres), only called by `signatures` |
 
 ## Repository layout
 

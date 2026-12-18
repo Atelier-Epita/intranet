@@ -25,10 +25,11 @@ description: Index of the services, ports and implementation status.
 | web | TS | 3000 | — | none | Public pages, members, profile and administration screens |
 | [devices](./devices.md) | Go | 8094 | 9194 | MongoDB | Implemented |
 | [mcp](./mcp.md) | Go | 8096 | 9196 | none | Implemented (MCP server for AI assistants) |
+| [signatures](./signatures.md) | Go | 8097 | 9197 | MongoDB (+ Documenso) | Implemented (compose `signing` profile) |
 
 The HTTP ports are the code defaults (`HTTP_ADDR`); metrics are served on a private listener
 (`METRICS_ADDR`) — `:9090` by default for the phase 1 services, the listed port for the others. All Go services
-and vision run in the compose `apps` profile, except borrowing.
+and vision run in the compose `apps` profile, except borrowing; signatures and Documenso run in `signing`.
 
 Each page describes the service role and limits, its dependencies, its inputs and outputs (HTTP API, RPC,
 Kafka), its data and its environment variables. Variables shared by every Go service are listed in the

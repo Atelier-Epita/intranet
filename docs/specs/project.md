@@ -13,6 +13,7 @@ Other hostnames (given through env vars):
 - auth.atelier-maker.fr (Keycloak)
 - docs.atelier-maker.fr (Docusaurus)
 - mcp.atelier-maker.fr (MCP server for AI assistants)
+- sign.atelier-maker.fr (Documenso, electronic signature)
 
 ## Specs
 

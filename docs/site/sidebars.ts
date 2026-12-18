@@ -122,6 +122,7 @@ const sidebars: SidebarsConfig = {
         'dev/services/search',
         'dev/services/devices',
         'dev/services/mcp',
+        'dev/services/signatures',
       ],
     },
     'dev/libraries',
