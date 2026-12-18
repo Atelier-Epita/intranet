@@ -16,6 +16,8 @@ httpRoutes:
     enabled: true
   api:
     enabled: true
+  sign:
+    enabled: true
   redirect:
     enabled: true
 monitoring:

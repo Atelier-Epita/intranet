@@ -82,6 +82,11 @@ app.kubernetes.io/part-of: atelier
 {{- printf "%s://%s/mcp" (include "intranet.scheme" .) .Values.hosts.mcp -}}
 {{- end -}}
 
+{{/* Public URL of Documenso (signing pages, embedded signing). */}}
+{{- define "intranet.url.sign" -}}
+{{- printf "%s://%s" (include "intranet.scheme" .) .Values.hosts.sign -}}
+{{- end -}}
+
 {{/* In-cluster base URL of a service. */}}
 {{- define "intranet.svc.url" -}}
 {{- $s := index .root.Values.services .name -}}

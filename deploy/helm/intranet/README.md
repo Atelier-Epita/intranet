@@ -1,7 +1,7 @@
 # Helm chart
 
-Deploys the 15 Go services, `vision`, `web` and a self-managed Permify. MongoDB, Kafka, Valkey, PostgreSQL
-(Permify), immudb, S3, OpenSearch and Keycloak are external: describe them under `connections` in
+Deploys the 16 Go services, `vision`, `web`, a self-managed Permify and Documenso (electronic signature). MongoDB, Kafka, Valkey, PostgreSQL
+(Permify, Documenso), immudb, S3, OpenSearch and Keycloak are external: describe them under `connections` in
 `values.yaml`; credentials come from existing Secrets, the chart never creates one.
 
 ```sh
@@ -41,6 +41,41 @@ With `listenerSet.enabled`, routes attach to the ListenerSet and each listener s
 Certificate (same namespace). Cilium egress to external dependencies is derived from `connections`
 (`toFQDNs` / `toCIDR`); use `connections.<name>.egress.rules` for in-cluster targets, which FQDN rules
 cannot match.
+
+## Electronic signature (Documenso)
+
+`services.documenso` runs the unmodified `documenso/documenso` image on `hosts.sign` (`httpRoutes.sign`,
+`certificates.sign`, listener `sign`), one replica. Only `signatures` calls it; it calls back
+`signatures` for webhooks (allowed through `NEXT_PRIVATE_WEBHOOK_SSRF_BYPASS_HOSTS`, set by the chart).
+
+Before the first install:
+
+1. Create a PostgreSQL database and user for Documenso: `connections.documensoPostgres`, Secret
+   `<fullname>-documenso-postgres` (`username`, `password`) or a full URI (`uriSecret`).
+2. Create the `documenso` bucket on S3, writable with the `connections.s3` credentials
+   (`services.documenso.env.NEXT_PRIVATE_UPLOAD_BUCKET` to change its name).
+3. Create the Secret `<fullname>-documenso` (keys in `secrets.documenso`):
+   - `nextauth-secret`, `encryption-key`, `encryption-secondary-key`: `openssl rand -hex 32` each;
+     never change the encryption keys afterwards.
+   - `signing-certificate`: base64 of the `.p12` certificate used to seal documents, and
+     `signing-passphrase`. A self-signed one works (`openssl req -x509 …` then `openssl pkcs12 -export`);
+     a certificate from a trusted CA makes PDF readers show the signature as valid.
+   - `api-token` and `webhook-secret`: placeholders for now (step 6).
+4. Set SMTP for the first account only: `services.documenso.env` (`NEXT_PRIVATE_SMTP_HOST`, `_PORT`,
+   `_FROM_ADDRESS`, …) and `secretEnv` (`NEXT_PRIVATE_SMTP_USERNAME`, `_PASSWORD`), plus the SMTP egress in
+   `services.documenso.networkPolicy.egress` when Cilium policies are on.
+
+After the install:
+
+5. Set `services.documenso.env.NEXT_PUBLIC_DISABLE_SIGNUP: "false"`, upgrade, sign up on `https://<sign>`,
+   verify the e-mail, then set it back to `"true"` and upgrade again.
+6. In Documenso, team settings: create an **API token** without expiry, and a **webhook** to
+   `http://<fullname>-signatures:<port>/hooks/documenso` with the events `DOCUMENT_SIGNED`,
+   `DOCUMENT_COMPLETED`, `DOCUMENT_REJECTED`, `DOCUMENT_CANCELLED` and a random secret (≥ 24 characters).
+   Store both in `api-token` and `webhook-secret`, then restart `signatures`.
+
+Documents are deleted from Documenso once archived in S3 (`SIGNATURES_DELETE_AFTER_ARCHIVE`); back up the
+Documenso database like any other, it only holds documents being signed.
 
 ## Not covered
 

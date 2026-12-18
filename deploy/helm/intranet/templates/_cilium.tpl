@@ -6,7 +6,7 @@
 {{- range $c.mongodb.hosts -}}{{- $l = append $l (dict "host" .host "port" (int .port)) -}}{{- end -}}
 {{- else if eq .conn "kafka" -}}
 {{- range $c.kafka.brokers -}}{{- $l = append $l (dict "host" .host "port" (int .port)) -}}{{- end -}}
-{{- else if has .conn (list "valkey" "immudb" "postgres") -}}
+{{- else if has .conn (list "valkey" "immudb" "postgres" "documensoPostgres") -}}
 {{- $s := index $c .conn -}}
 {{- $l = append $l (dict "host" $s.host "port" (int $s.port)) -}}
 {{- else if eq .conn "permify" -}}
@@ -28,10 +28,11 @@
 {{/* Egress rules (JSON) towards the external connections used by a service. */}}
 {{- define "intranet.egress.connections" -}}
 {{- $root := .root -}}
-{{- $conns := dict "mongodb" "mongodb" "kafka" "kafka" "valkey" "valkey" "immudb" "immudb" "s3" "s3" "opensearch" "opensearch" "keycloak" "keycloak" "oidc" "oidc" "oidcIssuer" "oidc" "permifyServer" "postgres" "permify" "permify" -}}
+{{- $conns := dict "mongodb" "mongodb" "kafka" "kafka" "valkey" "valkey" "immudb" "immudb" "s3" "s3" "opensearch" "opensearch" "keycloak" "keycloak" "oidc" "oidc" "oidcIssuer" "oidc" "permifyServer" "postgres" "permify" "permify" "documensoServer" "documensoPostgres,s3" -}}
 {{- $out := list -}}
 {{- range .cfg.uses -}}
-{{- $conn := get $conns . -}}
+{{- range splitList "," (get $conns . | default "") -}}
+{{- $conn := . -}}
 {{- if $conn -}}
 {{- $e := (index $root.Values.connections $conn).egress -}}
 {{- if $e.rules -}}
@@ -41,6 +42,7 @@
 {{- $target := ternary (dict "toCIDR" (list (printf "%s/32" .host))) (dict "toFQDNs" (list (dict "matchName" .host))) (regexMatch "^[0-9.]+$" .host) -}}
 {{- $_ := set $target "toPorts" (list (dict "ports" (list (dict "port" (printf "%d" (int .port)) "protocol" "TCP")))) -}}
 {{- $out = append $out $target -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
