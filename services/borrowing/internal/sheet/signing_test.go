@@ -31,7 +31,7 @@ func TestRequestSignature(t *testing.T) {
 		t.Fatal("no service principal sent")
 	}
 	s, err := e.Sheets.Session(ctx, sh)
-	if err != nil || s.Token != "tok-"+sh.Signing.EnvelopeID {
+	if err != nil || s.Token != "tok-"+sh.Signing.EnvelopeID || !strings.HasPrefix(s.QR, "data:image/png;base64,") {
 		t.Fatalf("session %+v %v", s, err)
 	}
 	if v := e.Sheets.View(ctx, sh); v.Signing == nil || v.Signature != nil {

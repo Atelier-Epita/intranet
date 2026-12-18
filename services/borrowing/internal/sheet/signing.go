@@ -2,9 +2,12 @@ package sheet
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/skip2/go-qrcode"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
@@ -26,10 +29,12 @@ const (
 	ReasonWithdrawn = "withdrawn"
 )
 
-// Session is what the signer needs to sign: Token is a bearer secret of the borrower.
+// Session is what the signer needs to sign: Token is a bearer secret of the borrower. QR is a PNG
+// data URL of SigningURL, scanned by the borrower to sign on their phone.
 type Session struct {
 	Token      string `json:"token"`
 	SigningURL string `json:"signing_url"`
+	QR         string `json:"qr"`
 }
 
 // RequestSignature renders the sheet and sends it to the borrower for signature. The draft needs
@@ -127,7 +132,13 @@ func (s *Service) Session(ctx context.Context, sh Sheet) (Session, error) {
 	if env.Status != clients.EnvelopePending || len(env.Signers) == 0 || env.Signers[0].Token == "" {
 		return Session{}, wrongStatus("signature_closed", "the signature request is closed; refresh the sheet")
 	}
-	return Session{Token: env.Signers[0].Token, SigningURL: env.Signers[0].SigningURL}, nil
+	signer := env.Signers[0]
+	png, err := qrcode.Encode(signer.SigningURL, qrcode.Medium, 512)
+	if err != nil {
+		return Session{}, problem.Internal(err)
+	}
+	return Session{Token: signer.Token, SigningURL: signer.SigningURL,
+		QR: "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)}, nil
 }
 
 // Refresh reads the signature request again (after the signer finished) and applies it.

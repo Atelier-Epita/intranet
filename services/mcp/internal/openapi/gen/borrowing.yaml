@@ -384,10 +384,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [token, signing_url]
+                required: [token, signing_url, qr]
                 properties:
                   token: {type: string}
                   signing_url: {type: string, format: uri}
+                  qr: {type: string, description: 'PNG data URL of `signing_url`, to sign on the borrower phone'}
         '409': {$ref: '#/components/responses/Problem'}
         default: {$ref: '#/components/responses/Problem'}
     delete:
