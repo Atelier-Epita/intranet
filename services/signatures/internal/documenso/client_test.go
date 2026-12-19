@@ -39,9 +39,12 @@ func TestCreate(t *testing.T) {
 		if _, ok := meta["redirectUrl"]; ok {
 			t.Error("empty redirect sent")
 		}
-		f, _, err := r.FormFile("files")
+		f, fh, err := r.FormFile("files")
 		if err != nil {
 			t.Fatal(err)
+		}
+		if ct := fh.Header.Get("Content-Type"); ct != "application/pdf" {
+			t.Errorf("file content type %q", ct)
 		}
 		data, _ := io.ReadAll(f)
 		if string(data) != "%PDF-1.7" {
