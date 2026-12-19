@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/codenotary/immudb/pkg/api/schema"
@@ -33,7 +35,9 @@ const columns = "id, time, service, action, resource, outcome, actor_kind, actor
 // Store reads and writes audit records.
 // It uses the deprecated SQLQuery on purpose: VerifyRow needs the *schema.Row it returns.
 type Store struct {
-	c immu.ImmuClient
+	c  immu.ImmuClient
+	o  Options
+	mu sync.RWMutex // held exclusively while the session is reopened
 }
 
 // Options configure the immudb connection.
@@ -42,6 +46,8 @@ type Options struct {
 	Port                              int
 	// StateDir holds the client verification state; defaults to the OS temp dir.
 	StateDir string
+	// Logger reports session reopenings; defaults to slog.Default().
+	Logger *slog.Logger
 }
 
 // Open connects to immudb and ensures the schema.
@@ -49,11 +55,14 @@ func Open(ctx context.Context, o Options) (*Store, error) {
 	if o.StateDir == "" {
 		o.StateDir = os.TempDir()
 	}
+	if o.Logger == nil {
+		o.Logger = slog.Default()
+	}
 	c := immu.NewClient().WithOptions(immu.DefaultOptions().WithAddress(o.Address).WithPort(o.Port).WithDir(o.StateDir))
 	if err := c.OpenSession(ctx, []byte(o.User), []byte(o.Password), o.Database); err != nil {
 		return nil, fmt.Errorf("store: open session: %w", err)
 	}
-	s := &Store{c: c}
+	s := &Store{c: c, o: o}
 	for _, q := range ddl {
 		if _, err := c.SQLExec(ctx, q, nil); err != nil {
 			return nil, fmt.Errorf("store: schema: %w", err)
@@ -63,12 +72,18 @@ func Open(ctx context.Context, o Options) (*Store, error) {
 }
 
 // Close ends the session.
-func (s *Store) Close(ctx context.Context) error { return s.c.CloseSession(ctx) }
+func (s *Store) Close(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.c.CloseSession(ctx)
+}
 
 // Ping checks the session is alive.
 func (s *Store) Ping(ctx context.Context) error {
-	_, err := s.c.SQLQuery(ctx, "SELECT id FROM audit_records LIMIT 1", nil, false) //nolint:staticcheck // see Store
-	return err
+	return s.call(ctx, func(c immu.ImmuClient) error {
+		_, err := c.SQLQuery(ctx, "SELECT id FROM audit_records LIMIT 1", nil, false) //nolint:staticcheck // see Store
+		return err
+	})
 }
 
 // Insert stores r; inserting an existing ID is a no-op (idempotent replays).
@@ -78,13 +93,16 @@ func (s *Store) Insert(ctx context.Context, r audit.Record) error {
 		b, _ := json.Marshal(r.Refs)
 		refs = string(b)
 	}
-	_, err := s.c.SQLExec(ctx, `INSERT INTO audit_records(`+columns+`) VALUES (@id, @time, @service, @action,
+	err := s.call(ctx, func(c immu.ImmuClient) error {
+		_, err := c.SQLExec(ctx, `INSERT INTO audit_records(`+columns+`) VALUES (@id, @time, @service, @action,
 		@resource, @outcome, @actor_kind, @actor_id, @owner_kind, @owner_id, @admin_mode, @ip, @request_id,
 		@trace_id, @refs) ON CONFLICT DO NOTHING`, map[string]any{
-		"id": r.ID, "time": r.Time.UTC(), "service": r.Service, "action": r.Action, "resource": r.Resource,
-		"outcome": string(r.Outcome), "actor_kind": string(r.ActorKind), "actor_id": r.ActorID,
-		"owner_kind": r.OwnerKind, "owner_id": r.OwnerID, "admin_mode": r.AdminMode, "ip": r.IP,
-		"request_id": r.RequestID, "trace_id": r.TraceID, "refs": refs,
+			"id": r.ID, "time": r.Time.UTC(), "service": r.Service, "action": r.Action, "resource": r.Resource,
+			"outcome": string(r.Outcome), "actor_kind": string(r.ActorKind), "actor_id": r.ActorID,
+			"owner_kind": r.OwnerKind, "owner_id": r.OwnerID, "admin_mode": r.AdminMode, "ip": r.IP,
+			"request_id": r.RequestID, "trace_id": r.TraceID, "refs": refs,
+		})
+		return err
 	})
 	if err != nil {
 		return fmt.Errorf("store: insert: %w", err)
@@ -141,7 +159,11 @@ func (s *Store) Query(ctx context.Context, f Filter, limit int) ([]audit.Record,
 		q += " WHERE " + strings.Join(where, " AND ")
 	}
 	q += " ORDER BY id DESC LIMIT @limit"
-	res, err := s.c.SQLQuery(ctx, q, params, false) //nolint:staticcheck // see Store
+	var res *schema.SQLQueryResult
+	err := s.call(ctx, func(c immu.ImmuClient) (err error) {
+		res, err = c.SQLQuery(ctx, q, params, false) //nolint:staticcheck // see Store
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("store: query: %w", err)
 	}
@@ -154,7 +176,11 @@ func (s *Store) Query(ctx context.Context, f Filter, limit int) ([]audit.Record,
 
 // Get returns a record and verifies it cryptographically against the server state.
 func (s *Store) Get(ctx context.Context, id string) (audit.Record, bool, error) {
-	res, err := s.c.SQLQuery(ctx, "SELECT "+columns+" FROM "+table+" WHERE id = @id", map[string]any{"id": id}, false) //nolint:staticcheck // see Store
+	var res *schema.SQLQueryResult
+	err := s.call(ctx, func(c immu.ImmuClient) (err error) {
+		res, err = c.SQLQuery(ctx, "SELECT "+columns+" FROM "+table+" WHERE id = @id", map[string]any{"id": id}, false) //nolint:staticcheck // see Store
+		return err
+	})
 	if err != nil {
 		return audit.Record{}, false, fmt.Errorf("store: get: %w", err)
 	}
@@ -162,7 +188,10 @@ func (s *Store) Get(ctx context.Context, id string) (audit.Record, bool, error) 
 		return audit.Record{}, false, nil
 	}
 	row := res.Rows[0]
-	if err := s.c.VerifyRow(ctx, row, table, []*schema.SQLValue{{Value: &schema.SQLValue_S{S: id}}}); err != nil {
+	err = s.call(ctx, func(c immu.ImmuClient) error {
+		return c.VerifyRow(ctx, row, table, []*schema.SQLValue{{Value: &schema.SQLValue_S{S: id}}})
+	})
+	if err != nil {
 		return audit.Record{}, true, fmt.Errorf("store: verification failed: %w", err)
 	}
 	return decode(row), true, nil
