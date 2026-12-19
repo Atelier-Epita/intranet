@@ -11,6 +11,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"strings"
 	"time"
@@ -126,7 +127,11 @@ func (c *Client) Create(ctx context.Context, in NewEnvelope) (string, error) {
 	err = w.WriteField("payload", string(raw))
 	if err == nil {
 		var part io.Writer
-		if part, err = w.CreateFormFile("files", in.FileName); err == nil {
+		// CreateFormFile would send application/octet-stream, which Documenso rejects.
+		h := textproto.MIMEHeader{}
+		h.Set("Content-Disposition", multipart.FileContentDisposition("files", in.FileName))
+		h.Set("Content-Type", "application/pdf")
+		if part, err = w.CreatePart(h); err == nil {
 			_, err = part.Write(in.PDF)
 		}
 	}
