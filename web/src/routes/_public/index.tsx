@@ -9,7 +9,7 @@ import { HomePage } from '../../pages/HomePage';
 const PLANNING_DAYS = 5;
 
 export const Route = createFileRoute('/_public/')({
-  head: pageHead('home', true),
+  head: pageHead('home'),
   staleTime: 60_000,
   loader: async ({ abortController }) => {
     const today = isoDay(new Date());

@@ -129,6 +129,9 @@ const KNOWN = new Set([
   'mfa_challenge_not_found',
   'authz_unavailable',
   'session_unavailable',
+  // Discord.
+  'discord_error',
+  'discord_forbidden',
 ]);
 
 function messageKey(err: unknown): string {

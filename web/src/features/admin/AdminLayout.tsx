@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   FileShield02,
   Key01,
+  MessageChatSquare,
   ShieldTick,
   UsersCheck,
 } from '@untitledui/icons';
@@ -30,6 +31,7 @@ const ICONS: Record<AdminSection['key'], FC<{ className?: string }>> = {
   trainingTypes: ClipboardCheck,
   audit: FileShield02,
   notifications: Announcement02,
+  discord: MessageChatSquare,
 };
 
 /** Hub page: one card per section the user may open. */

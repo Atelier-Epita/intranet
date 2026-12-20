@@ -9,7 +9,8 @@
       "statuses": "Statuts",
       "trainingTypes": "Formations",
       "audit": "Journal d'audit",
-      "notifications": "Notifications"
+      "notifications": "Notifications",
+      "discord": "Discord"
     },
     "descriptions": {
       "roles": "Rôles, permissions et correspondance avec Keycloak.",
@@ -19,7 +20,8 @@
       "statuses": "Statuts d'adhésion personnalisables.",
       "trainingTypes": "Types de formation et durée de validité.",
       "audit": "Historique vérifiable des actions.",
-      "notifications": "Webhooks de l'organisation et annonces à tous les membres"
+      "notifications": "Webhooks de l'organisation et annonces à tous les membres",
+      "discord": "Serveurs Discord, rôles synchronisés et événements publiés."
     },
     "lead": "Paramètres de l'organisation, rôles, permissions et journal d'audit."
   },

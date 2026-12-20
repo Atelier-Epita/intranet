@@ -1,0 +1,113 @@
+{
+  "install": "Add to Discord",
+  "disabled": {
+    "title": "Discord integration not configured",
+    "body": "The Discord bot is not configured on this deployment. Set the application and bot token in the discord service configuration to enable role and event synchronisation."
+  },
+  "guild": "Server",
+  "status": "Status",
+  "statuses": {
+    "authorized": "Authorized",
+    "pending": "Pending"
+  },
+  "on": "On",
+  "off": "Off",
+  "open": "Open",
+  "authorizedAt": "Authorized on",
+  "lists": {
+    "authorized": "Authorized servers",
+    "authorizedLead": "The bot synchronises roles and events on these servers.",
+    "authorizedEmpty": "No authorized server",
+    "pending": "Awaiting authorization",
+    "pendingLead": "The bot joined these servers but does nothing there until they are authorized.",
+    "pendingEmpty": "No pending server",
+    "pendingHint": "Invite the bot with the “Add to Discord” button: the server will show up here."
+  },
+  "authorize": "Authorize",
+  "authorizeTitle": "Authorize {{name}}?",
+  "authorizeConfirm": "The bot will be able to give the mapped roles and publish public events on this server. A second factor may be requested.",
+  "authorized": "{{name}} is authorized.",
+  "revoke": "Revoke",
+  "revokeTitle": "Revoke {{name}}",
+  "revokeConfirm": "The roles given by the bot and the events it published will be removed, then the server is forgotten.",
+  "revoked": "Server revoked.",
+  "leave": "Also make the bot leave the server",
+  "leaveHint": "Without this option, the server goes back to awaiting authorization.",
+  "sensitive": "Sensitive action: a second factor may be requested.",
+  "tabs": {
+    "label": "Server sections",
+    "settings": "Settings",
+    "roles": "Role mappings",
+    "channels": "Channels",
+    "members": "Members",
+    "events": "Events"
+  },
+  "settings": {
+    "eventSync": "Event synchronisation",
+    "eventSyncHint": "Publishes the public events of the next 15 days on this server.",
+    "resync": "Resynchronise",
+    "resyncHint": "Applies roles and events again now (otherwise done automatically every 15 minutes).",
+    "resyncQueued": "Resynchronisation started."
+  },
+  "mappings": {
+    "lead": "Members who linked their Discord account get the Discord roles mapped to their intranet roles. The bot only removes roles it gave itself.",
+    "noRoles": "No intranet role",
+    "none": "No Discord role",
+    "editFor": "Edit the mapping of {{name}}",
+    "editTitle": "Discord roles for “{{name}}”",
+    "editLead": "Roles given on {{guild}} to holders of this role.",
+    "discordRoles": "Discord roles",
+    "noDiscordRoles": "This server has no assignable role.",
+    "blockedHint": "Greyed out roles cannot be given by the bot: move the bot's role above them in the Discord server settings. Roles with administration or moderation permissions are never given.",
+    "blocked": {
+      "above": "Above the bot's role",
+      "managed": "Managed by an integration",
+      "privileged": "Administration or moderation permissions"
+    },
+    "saved": "Mapping saved."
+  },
+  "channels": {
+    "empty": "No channel visible to the bot",
+    "uncategorised": "No category",
+    "emptyCategory": "No channel",
+    "types": {
+      "text": "text",
+      "voice": "voice",
+      "category": "category",
+      "announcement": "announcements",
+      "stage": "stage",
+      "forum": "forum",
+      "other": "other"
+    }
+  },
+  "members": {
+    "search": "Search a member",
+    "empty": "No member found",
+    "bot": "Bot",
+    "linked": "Linked"
+  },
+  "events": {
+    "lead": "Public events currently published on this server (next occurrence of each).",
+    "event": "Event",
+    "when": "Dates",
+    "range": "{{start}} – {{end}}",
+    "synced": "Synchronised on",
+    "empty": "No published event"
+  },
+  "link": {
+    "title": "Linked accounts",
+    "lead": "Link your Discord account to get your roles on the association's servers automatically.",
+    "notLinked": "No Discord account linked.",
+    "link": "Link my Discord account",
+    "linked": "Discord account linked",
+    "linkedSince": "Linked since {{date}}",
+    "unknownUser": "Discord account",
+    "unlink": "Unlink",
+    "unlinkConfirm": "The roles given to you automatically on Discord will be removed.",
+    "unlinked": "Discord account unlinked.",
+    "completing": "Linking the Discord account…",
+    "done": "Discord account {{name}} linked.",
+    "cancelled": "Linking cancelled.",
+    "failed": "Linking the Discord account failed."
+  }
+}

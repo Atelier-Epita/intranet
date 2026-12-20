@@ -1,0 +1,113 @@
+{
+  "install": "Ajouter à Discord",
+  "disabled": {
+    "title": "Intégration Discord non configurée",
+    "body": "Le bot Discord n'est pas configuré sur ce déploiement. Renseignez l'application et le jeton du bot dans la configuration du service discord pour activer la synchronisation des rôles et des événements."
+  },
+  "guild": "Serveur",
+  "status": "Statut",
+  "statuses": {
+    "authorized": "Autorisé",
+    "pending": "En attente"
+  },
+  "on": "Activée",
+  "off": "Désactivée",
+  "open": "Ouvrir",
+  "authorizedAt": "Autorisé le",
+  "lists": {
+    "authorized": "Serveurs autorisés",
+    "authorizedLead": "Le bot synchronise les rôles et les événements sur ces serveurs.",
+    "authorizedEmpty": "Aucun serveur autorisé",
+    "pending": "En attente d'autorisation",
+    "pendingLead": "Le bot a rejoint ces serveurs mais n'y fait rien tant qu'ils ne sont pas autorisés.",
+    "pendingEmpty": "Aucun serveur en attente",
+    "pendingHint": "Invitez le bot avec le bouton « Ajouter à Discord » : le serveur apparaîtra ici."
+  },
+  "authorize": "Autoriser",
+  "authorizeTitle": "Autoriser {{name}} ?",
+  "authorizeConfirm": "Le bot pourra attribuer les rôles correspondants et publier les événements publics sur ce serveur. Une confirmation par second facteur peut être demandée.",
+  "authorized": "{{name}} est autorisé.",
+  "revoke": "Révoquer",
+  "revokeTitle": "Révoquer {{name}}",
+  "revokeConfirm": "Les rôles attribués par le bot et les événements qu'il a publiés seront retirés, puis le serveur sera oublié.",
+  "revoked": "Serveur révoqué.",
+  "leave": "Faire aussi quitter le serveur au bot",
+  "leaveHint": "Sans cette option, le serveur repasse en attente d'autorisation.",
+  "sensitive": "Action sensible : une confirmation par second facteur peut être demandée.",
+  "tabs": {
+    "label": "Sections du serveur",
+    "settings": "Paramètres",
+    "roles": "Correspondance des rôles",
+    "channels": "Salons",
+    "members": "Membres",
+    "events": "Événements"
+  },
+  "settings": {
+    "eventSync": "Synchronisation des événements",
+    "eventSyncHint": "Publie sur ce serveur les événements publics des 15 prochains jours.",
+    "resync": "Resynchroniser",
+    "resyncHint": "Réapplique maintenant les rôles et les événements (sinon fait automatiquement toutes les 15 minutes).",
+    "resyncQueued": "Resynchronisation lancée."
+  },
+  "mappings": {
+    "lead": "Les membres ayant lié leur compte Discord reçoivent les rôles Discord correspondant à leurs rôles de l'intranet. Le bot ne retire que les rôles qu'il a lui-même attribués.",
+    "noRoles": "Aucun rôle dans l'intranet",
+    "none": "Aucun rôle Discord",
+    "editFor": "Modifier la correspondance de {{name}}",
+    "editTitle": "Rôles Discord pour « {{name}} »",
+    "editLead": "Rôles attribués sur {{guild}} aux titulaires de ce rôle.",
+    "discordRoles": "Rôles Discord",
+    "noDiscordRoles": "Ce serveur n'a aucun rôle attribuable.",
+    "blockedHint": "Les rôles grisés ne peuvent pas être attribués par le bot : placez le rôle du bot au-dessus d'eux dans les paramètres du serveur Discord. Les rôles portant des permissions d'administration ou de modération ne sont jamais attribués.",
+    "blocked": {
+      "above": "Au-dessus du rôle du bot",
+      "managed": "Géré par une intégration",
+      "privileged": "Permissions d'administration ou de modération"
+    },
+    "saved": "Correspondance enregistrée."
+  },
+  "channels": {
+    "empty": "Aucun salon visible par le bot",
+    "uncategorised": "Sans catégorie",
+    "emptyCategory": "Aucun salon",
+    "types": {
+      "text": "texte",
+      "voice": "vocal",
+      "category": "catégorie",
+      "announcement": "annonces",
+      "stage": "conférence",
+      "forum": "forum",
+      "other": "autre"
+    }
+  },
+  "members": {
+    "search": "Rechercher un membre",
+    "empty": "Aucun membre trouvé",
+    "bot": "Bot",
+    "linked": "Lié"
+  },
+  "events": {
+    "lead": "Événements publics actuellement publiés sur ce serveur (prochaine occurrence de chacun).",
+    "event": "Événement",
+    "when": "Dates",
+    "range": "{{start}} – {{end}}",
+    "synced": "Synchronisé le",
+    "empty": "Aucun événement publié"
+  },
+  "link": {
+    "title": "Comptes liés",
+    "lead": "Liez votre compte Discord pour recevoir automatiquement vos rôles sur les serveurs de l'association.",
+    "notLinked": "Aucun compte Discord lié.",
+    "link": "Lier mon compte Discord",
+    "linked": "Compte Discord lié",
+    "linkedSince": "Lié depuis le {{date}}",
+    "unknownUser": "Compte Discord",
+    "unlink": "Délier",
+    "unlinkConfirm": "Les rôles attribués automatiquement sur Discord vous seront retirés.",
+    "unlinked": "Compte Discord délié.",
+    "completing": "Liaison du compte Discord…",
+    "done": "Compte Discord {{name}} lié.",
+    "cancelled": "Liaison annulée.",
+    "failed": "La liaison du compte Discord a échoué."
+  }
+}

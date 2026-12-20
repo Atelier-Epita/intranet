@@ -115,8 +115,10 @@ describe('views', () => {
   });
 
   it('builds translated page heads', () => {
-    const head = pageHead('home', true)({ match: { context: { i18n: createI18n('en') } } });
+    const head = pageHead('home')({
+      match: { context: { i18n: createI18n('en') }, pathname: '/' },
+    });
     expect(head.meta[0]).toEqual({ title: "L'Atelier — EPITA makerspace" });
-    expect(head.meta).toHaveLength(2);
+    expect(head.meta).toContainEqual({ property: 'og:locale', content: 'en_GB' });
   });
 });

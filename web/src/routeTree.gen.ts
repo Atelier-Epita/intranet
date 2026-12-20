@@ -28,10 +28,12 @@ import { Route as AppProfileRouteImport } from './routes/app/profile'
 import { Route as AppSalesRouteImport } from './routes/app/sales'
 import { Route as AppSearchRouteImport } from './routes/app/search'
 import { Route as QCodeRouteImport } from './routes/q.$code'
+import { Route as PublicEventsEventIdRouteImport } from './routes/_public/events_.$eventId'
 import { Route as AppAdminIndexRouteImport } from './routes/app/admin/index'
 import { Route as AppAdminApiKeysRouteImport } from './routes/app/admin/api-keys'
 import { Route as AppAdminAssignmentsRouteImport } from './routes/app/admin/assignments'
 import { Route as AppAdminAuditLogRouteImport } from './routes/app/admin/audit-log'
+import { Route as AppAdminDiscordRouteImport } from './routes/app/admin/discord'
 import { Route as AppAdminNotificationsRouteImport } from './routes/app/admin/notifications'
 import { Route as AppAdminOrganizationRouteImport } from './routes/app/admin/organization'
 import { Route as AppAdminStatusesRouteImport } from './routes/app/admin/statuses'
@@ -95,6 +97,7 @@ import { Route as AppFinanceSuppliersIndexRouteImport } from './routes/app/finan
 import { Route as AppFinanceSuppliersPartyIdRouteImport } from './routes/app/finance/suppliers/$partyId'
 import { Route as AppFinanceSuppliersNewRouteImport } from './routes/app/finance/suppliers/new'
 import { Route as AppInventoryItemIdEditRouteImport } from './routes/app/inventory/$itemId_.edit'
+import { Route as AppProfileDiscordCallbackRouteImport } from './routes/app/profile_.discord.callback'
 import { Route as AppProjectsProjectIdEditRouteImport } from './routes/app/projects/$projectId_.edit'
 
 const PublicRoute = PublicRouteImport.update({
@@ -191,6 +194,11 @@ const QCodeRoute = QCodeRouteImport.update({
   path: '/q/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PublicEventsEventIdRoute = PublicEventsEventIdRouteImport.update({
+  id: '/events_/$eventId',
+  path: '/events/$eventId',
+  getParentRoute: () => PublicRoute,
+} as any)
 const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -209,6 +217,11 @@ const AppAdminAssignmentsRoute = AppAdminAssignmentsRouteImport.update({
 const AppAdminAuditLogRoute = AppAdminAuditLogRouteImport.update({
   id: '/audit-log',
   path: '/audit-log',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminDiscordRoute = AppAdminDiscordRouteImport.update({
+  id: '/discord',
+  path: '/discord',
   getParentRoute: () => AppAdminRoute,
 } as any)
 const AppAdminNotificationsRoute = AppAdminNotificationsRouteImport.update({
@@ -535,6 +548,12 @@ const AppInventoryItemIdEditRoute = AppInventoryItemIdEditRouteImport.update({
   path: '/inventory/$itemId/edit',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProfileDiscordCallbackRoute =
+  AppProfileDiscordCallbackRouteImport.update({
+    id: '/profile_/discord/callback',
+    path: '/profile/discord/callback',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdEditRoute =
   AppProjectsProjectIdEditRouteImport.update({
     id: '/projects/$projectId_/edit',
@@ -561,9 +580,11 @@ export interface FileRoutesByFullPath {
   '/app/search': typeof AppSearchRoute
   '/q/$code': typeof QCodeRoute
   '/app/': typeof AppIndexRoute
+  '/events/$eventId': typeof PublicEventsEventIdRoute
   '/app/admin/api-keys': typeof AppAdminApiKeysRoute
   '/app/admin/assignments': typeof AppAdminAssignmentsRoute
   '/app/admin/audit-log': typeof AppAdminAuditLogRoute
+  '/app/admin/discord': typeof AppAdminDiscordRoute
   '/app/admin/notifications': typeof AppAdminNotificationsRoute
   '/app/admin/organization': typeof AppAdminOrganizationRoute
   '/app/admin/statuses': typeof AppAdminStatusesRoute
@@ -619,6 +640,7 @@ export interface FileRoutesByFullPath {
   '/app/finance/suppliers/$partyId': typeof AppFinanceSuppliersPartyIdRoute
   '/app/finance/suppliers/new': typeof AppFinanceSuppliersNewRoute
   '/app/inventory/$itemId/edit': typeof AppInventoryItemIdEditRoute
+  '/app/profile/discord/callback': typeof AppProfileDiscordCallbackRoute
   '/app/projects/$projectId/edit': typeof AppProjectsProjectIdEditRoute
   '/app/admin/roles/': typeof AppAdminRolesIndexRoute
   '/app/borrowing/people/': typeof AppBorrowingPeopleIndexRoute
@@ -644,9 +666,11 @@ export interface FileRoutesByTo {
   '/q/$code': typeof QCodeRoute
   '/': typeof PublicIndexRoute
   '/app': typeof AppIndexRoute
+  '/events/$eventId': typeof PublicEventsEventIdRoute
   '/app/admin/api-keys': typeof AppAdminApiKeysRoute
   '/app/admin/assignments': typeof AppAdminAssignmentsRoute
   '/app/admin/audit-log': typeof AppAdminAuditLogRoute
+  '/app/admin/discord': typeof AppAdminDiscordRoute
   '/app/admin/notifications': typeof AppAdminNotificationsRoute
   '/app/admin/organization': typeof AppAdminOrganizationRoute
   '/app/admin/statuses': typeof AppAdminStatusesRoute
@@ -702,6 +726,7 @@ export interface FileRoutesByTo {
   '/app/finance/suppliers/$partyId': typeof AppFinanceSuppliersPartyIdRoute
   '/app/finance/suppliers/new': typeof AppFinanceSuppliersNewRoute
   '/app/inventory/$itemId/edit': typeof AppInventoryItemIdEditRoute
+  '/app/profile/discord/callback': typeof AppProfileDiscordCallbackRoute
   '/app/projects/$projectId/edit': typeof AppProjectsProjectIdEditRoute
   '/app/admin/roles': typeof AppAdminRolesIndexRoute
   '/app/borrowing/people': typeof AppBorrowingPeopleIndexRoute
@@ -734,9 +759,11 @@ export interface FileRoutesById {
   '/q/$code': typeof QCodeRoute
   '/_public/': typeof PublicIndexRoute
   '/app/': typeof AppIndexRoute
+  '/_public/events_/$eventId': typeof PublicEventsEventIdRoute
   '/app/admin/api-keys': typeof AppAdminApiKeysRoute
   '/app/admin/assignments': typeof AppAdminAssignmentsRoute
   '/app/admin/audit-log': typeof AppAdminAuditLogRoute
+  '/app/admin/discord': typeof AppAdminDiscordRoute
   '/app/admin/notifications': typeof AppAdminNotificationsRoute
   '/app/admin/organization': typeof AppAdminOrganizationRoute
   '/app/admin/statuses': typeof AppAdminStatusesRoute
@@ -792,6 +819,7 @@ export interface FileRoutesById {
   '/app/finance/suppliers/$partyId': typeof AppFinanceSuppliersPartyIdRoute
   '/app/finance/suppliers/new': typeof AppFinanceSuppliersNewRoute
   '/app/inventory/$itemId_/edit': typeof AppInventoryItemIdEditRoute
+  '/app/profile_/discord/callback': typeof AppProfileDiscordCallbackRoute
   '/app/projects/$projectId_/edit': typeof AppProjectsProjectIdEditRoute
   '/app/admin/roles/': typeof AppAdminRolesIndexRoute
   '/app/borrowing/people/': typeof AppBorrowingPeopleIndexRoute
@@ -824,9 +852,11 @@ export interface FileRouteTypes {
     | '/app/search'
     | '/q/$code'
     | '/app/'
+    | '/events/$eventId'
     | '/app/admin/api-keys'
     | '/app/admin/assignments'
     | '/app/admin/audit-log'
+    | '/app/admin/discord'
     | '/app/admin/notifications'
     | '/app/admin/organization'
     | '/app/admin/statuses'
@@ -882,6 +912,7 @@ export interface FileRouteTypes {
     | '/app/finance/suppliers/$partyId'
     | '/app/finance/suppliers/new'
     | '/app/inventory/$itemId/edit'
+    | '/app/profile/discord/callback'
     | '/app/projects/$projectId/edit'
     | '/app/admin/roles/'
     | '/app/borrowing/people/'
@@ -907,9 +938,11 @@ export interface FileRouteTypes {
     | '/q/$code'
     | '/'
     | '/app'
+    | '/events/$eventId'
     | '/app/admin/api-keys'
     | '/app/admin/assignments'
     | '/app/admin/audit-log'
+    | '/app/admin/discord'
     | '/app/admin/notifications'
     | '/app/admin/organization'
     | '/app/admin/statuses'
@@ -965,6 +998,7 @@ export interface FileRouteTypes {
     | '/app/finance/suppliers/$partyId'
     | '/app/finance/suppliers/new'
     | '/app/inventory/$itemId/edit'
+    | '/app/profile/discord/callback'
     | '/app/projects/$projectId/edit'
     | '/app/admin/roles'
     | '/app/borrowing/people'
@@ -996,9 +1030,11 @@ export interface FileRouteTypes {
     | '/q/$code'
     | '/_public/'
     | '/app/'
+    | '/_public/events_/$eventId'
     | '/app/admin/api-keys'
     | '/app/admin/assignments'
     | '/app/admin/audit-log'
+    | '/app/admin/discord'
     | '/app/admin/notifications'
     | '/app/admin/organization'
     | '/app/admin/statuses'
@@ -1054,6 +1090,7 @@ export interface FileRouteTypes {
     | '/app/finance/suppliers/$partyId'
     | '/app/finance/suppliers/new'
     | '/app/inventory/$itemId_/edit'
+    | '/app/profile_/discord/callback'
     | '/app/projects/$projectId_/edit'
     | '/app/admin/roles/'
     | '/app/borrowing/people/'
@@ -1209,6 +1246,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_public/events_/$eventId': {
+      id: '/_public/events_/$eventId'
+      path: '/events/$eventId'
+      fullPath: '/events/$eventId'
+      preLoaderRoute: typeof PublicEventsEventIdRouteImport
+      parentRoute: typeof PublicRoute
+    }
     '/app/admin/': {
       id: '/app/admin/'
       path: '/'
@@ -1235,6 +1279,13 @@ declare module '@tanstack/react-router' {
       path: '/audit-log'
       fullPath: '/app/admin/audit-log'
       preLoaderRoute: typeof AppAdminAuditLogRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/app/admin/discord': {
+      id: '/app/admin/discord'
+      path: '/discord'
+      fullPath: '/app/admin/discord'
+      preLoaderRoute: typeof AppAdminDiscordRouteImport
       parentRoute: typeof AppAdminRoute
     }
     '/app/admin/notifications': {
@@ -1678,6 +1729,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppInventoryItemIdEditRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/profile_/discord/callback': {
+      id: '/app/profile_/discord/callback'
+      path: '/profile/discord/callback'
+      fullPath: '/app/profile/discord/callback'
+      preLoaderRoute: typeof AppProfileDiscordCallbackRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/projects/$projectId_/edit': {
       id: '/app/projects/$projectId_/edit'
       path: '/projects/$projectId/edit'
@@ -1696,6 +1754,7 @@ interface PublicRouteChildren {
   PublicRecruitmentRoute: typeof PublicRecruitmentRoute
   PublicSignedRoute: typeof PublicSignedRoute
   PublicIndexRoute: typeof PublicIndexRoute
+  PublicEventsEventIdRoute: typeof PublicEventsEventIdRoute
 }
 
 const PublicRouteChildren: PublicRouteChildren = {
@@ -1706,6 +1765,7 @@ const PublicRouteChildren: PublicRouteChildren = {
   PublicRecruitmentRoute: PublicRecruitmentRoute,
   PublicSignedRoute: PublicSignedRoute,
   PublicIndexRoute: PublicIndexRoute,
+  PublicEventsEventIdRoute: PublicEventsEventIdRoute,
 }
 
 const PublicRouteWithChildren =
@@ -1715,6 +1775,7 @@ interface AppAdminRouteChildren {
   AppAdminApiKeysRoute: typeof AppAdminApiKeysRoute
   AppAdminAssignmentsRoute: typeof AppAdminAssignmentsRoute
   AppAdminAuditLogRoute: typeof AppAdminAuditLogRoute
+  AppAdminDiscordRoute: typeof AppAdminDiscordRoute
   AppAdminNotificationsRoute: typeof AppAdminNotificationsRoute
   AppAdminOrganizationRoute: typeof AppAdminOrganizationRoute
   AppAdminStatusesRoute: typeof AppAdminStatusesRoute
@@ -1728,6 +1789,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminApiKeysRoute: AppAdminApiKeysRoute,
   AppAdminAssignmentsRoute: AppAdminAssignmentsRoute,
   AppAdminAuditLogRoute: AppAdminAuditLogRoute,
+  AppAdminDiscordRoute: AppAdminDiscordRoute,
   AppAdminNotificationsRoute: AppAdminNotificationsRoute,
   AppAdminOrganizationRoute: AppAdminOrganizationRoute,
   AppAdminStatusesRoute: AppAdminStatusesRoute,
@@ -1870,6 +1932,7 @@ interface AppRouteChildren {
   AppBorrowingPeoplePersonIdRoute: typeof AppBorrowingPeoplePersonIdRoute
   AppEventsEventIdEditRoute: typeof AppEventsEventIdEditRoute
   AppInventoryItemIdEditRoute: typeof AppInventoryItemIdEditRoute
+  AppProfileDiscordCallbackRoute: typeof AppProfileDiscordCallbackRoute
   AppProjectsProjectIdEditRoute: typeof AppProjectsProjectIdEditRoute
   AppBorrowingPeopleIndexRoute: typeof AppBorrowingPeopleIndexRoute
 }
@@ -1903,6 +1966,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppBorrowingPeoplePersonIdRoute: AppBorrowingPeoplePersonIdRoute,
   AppEventsEventIdEditRoute: AppEventsEventIdEditRoute,
   AppInventoryItemIdEditRoute: AppInventoryItemIdEditRoute,
+  AppProfileDiscordCallbackRoute: AppProfileDiscordCallbackRoute,
   AppProjectsProjectIdEditRoute: AppProjectsProjectIdEditRoute,
   AppBorrowingPeopleIndexRoute: AppBorrowingPeopleIndexRoute,
 }

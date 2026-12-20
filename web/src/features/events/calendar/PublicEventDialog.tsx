@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { PublicEvent } from '../../../api/types';
 import { AppModal } from '../../../components/overlay/AppModal';
 import { formatDateTime } from '../../../lib/dates';
+import { eventIdOf } from '../../site/publicEvent';
 
 /** Details from the public response only; no authenticated event lookup is made. */
 export default function PublicEventDialog({
@@ -29,6 +30,13 @@ export default function PublicEventDialog({
         {event.external_guests_allowed && (
           <p className="font-medium text-sm text-teal-ink">{t('events.externalGuests')}</p>
         )}
+        <Link
+          to="/events/$eventId"
+          params={{ eventId: eventIdOf(event.id) }}
+          className="mr-6 inline-flex min-h-11 items-center font-bold underline underline-offset-4"
+        >
+          {t('events.openPage')}
+        </Link>
         <Link
           to="/recruitment"
           className="inline-flex min-h-11 items-center font-bold underline underline-offset-4"

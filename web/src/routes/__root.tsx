@@ -6,6 +6,7 @@ import { runtimeConfigScript } from '../api/config';
 import { PrefsProvider, usePrefs } from '../components/PrefsProvider';
 import { ensureI18n } from '../i18n/lazy';
 import type { Lang } from '../lib/cookies';
+import { SITE_NAME, siteHead } from '../lib/head';
 import { ariaLocale } from '../lib/locale';
 import type { RouterContext } from '../router';
 import globalCss from '../styles/global.css?url';
@@ -15,11 +16,13 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   beforeLoad: async ({ context }) => {
     await ensureI18n(context.i18n, context.i18n.language as Lang, 'core');
   },
-  head: () => ({
+  // Generic link preview; public pages override it, member pages never do (no private data).
+  head: (ctx) => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: "L'Atelier" },
+      { title: SITE_NAME },
+      ...siteHead(ctx).meta,
     ],
     links: [
       { rel: 'stylesheet', href: globalCss },

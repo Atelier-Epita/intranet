@@ -13,7 +13,7 @@ interface EventsSearch {
 }
 
 export const Route = createFileRoute('/_public/events')({
-  head: pageHead('events'),
+  head: pageHead('events', (t) => t('events.lead')),
   staleTime: 60_000,
   validateSearch: (search: Record<string, unknown>): EventsSearch => ({
     from: isIsoDay(search.from) ? search.from : undefined,

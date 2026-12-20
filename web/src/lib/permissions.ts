@@ -114,6 +114,9 @@ export const Permissions = {
   sitesManage: 'settings.site.manage',
   webhookManage: 'notifications.webhook.manage',
   broadcastSend: 'notifications.broadcast.send',
+  discordGuildRead: 'discord.guild.read',
+  discordGuildAuthorize: 'discord.guild.authorize',
+  discordGuildUpdate: 'discord.guild.update',
 } as const;
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions];

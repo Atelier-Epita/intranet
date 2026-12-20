@@ -4,6 +4,8 @@ declare global {
   interface Window {
     /** Public API URL handed over at runtime by the SSR shell (see `runtimeConfigScript`). */
     __ATELIER_API_URL__?: string;
+    /** Public site URL handed over by the SSR shell (link previews). */
+    __ATELIER_WEB_URL__?: string;
   }
 }
 
@@ -35,7 +37,21 @@ export function apiBaseUrl(): string {
   return internal ? trimSlash(internal) : publicApiUrl();
 }
 
-/** Inline script handing the public API URL to the browser; rendered by the SSR shell, `<` escaped. */
+/**
+ * Public site base URL (`PUBLIC_WEB_URL`, read at runtime by the SSR server and handed to the
+ * browser) for absolute links in link previews; empty when not configured.
+ */
+export function publicWebUrl(): string {
+  const runtime =
+    typeof window === 'undefined' ? serverEnv()?.PUBLIC_WEB_URL : window.__ATELIER_WEB_URL__;
+  return trimSlash(runtime ?? '');
+}
+
+const literal = (value: string) => JSON.stringify(value).replaceAll('<', '\\u003c');
+
+/** Inline script handing the public URLs to the browser; rendered by the SSR shell, `<` escaped. */
 export function runtimeConfigScript(): string {
-  return `window.__ATELIER_API_URL__=${JSON.stringify(publicApiUrl()).replaceAll('<', '\\u003c')};`;
+  const api = `window.__ATELIER_API_URL__=${literal(publicApiUrl())};`;
+  const web = publicWebUrl();
+  return web ? `${api}window.__ATELIER_WEB_URL__=${literal(web)};` : api;
 }

@@ -3,6 +3,7 @@ import type adminFr from './locales/admin.fr.json';
 import type borrowingFr from './locales/borrowing.fr.json';
 import type dashboardFr from './locales/dashboard.fr.json';
 import type devicesFr from './locales/devices.fr.json';
+import type discordFr from './locales/discord.fr.json';
 import type eventsFr from './locales/events.fr.json';
 import type financeFr from './locales/finance.fr.json';
 import type fr from './locales/fr.json';
@@ -30,6 +31,7 @@ declare module 'i18next' {
           sales: typeof salesFr;
           notifications: typeof notificationsFr;
           devices: typeof devicesFr;
+          discord: typeof discordFr;
           ui: typeof uiFr;
           hovercard: typeof hovercardFr;
           dashboard: typeof dashboardFr;

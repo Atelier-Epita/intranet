@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiBaseUrl, publicApiUrl, runtimeConfigScript } from './config';
+import { apiBaseUrl, publicApiUrl, publicWebUrl, runtimeConfigScript } from './config';
 
 afterEach(() => {
   delete window.__ATELIER_API_URL__;
+  delete window.__ATELIER_WEB_URL__;
   vi.unstubAllEnvs();
 });
 
@@ -32,5 +33,17 @@ describe('runtimeConfigScript', () => {
     expect(script).not.toContain('</script>');
     const literal = script.slice('window.__ATELIER_API_URL__='.length, -1);
     expect(JSON.parse(literal)).toBe('https://x.example.org/</script><script>alert(1)');
+  });
+});
+
+describe('publicWebUrl', () => {
+  it('is handed over with the API URL when configured', () => {
+    expect(publicWebUrl()).toBe('');
+    window.__ATELIER_API_URL__ = 'https://api.example.org';
+    window.__ATELIER_WEB_URL__ = 'https://www.example.org/';
+    expect(publicWebUrl()).toBe('https://www.example.org');
+    expect(runtimeConfigScript()).toBe(
+      'window.__ATELIER_API_URL__="https://api.example.org";window.__ATELIER_WEB_URL__="https://www.example.org";',
+    );
   });
 });

@@ -18,6 +18,7 @@ import { Tabs, tabPanelProps } from '../../components/Tabs';
 import { formatDate } from '../../lib/dates';
 import { saveDownload } from '../../lib/download';
 import { Permissions } from '../../lib/permissions';
+import { LinkedAccountsCard } from '../discord/LinkedAccountsCard';
 import { CalendarTokenSection } from '../events/CalendarTokenSection';
 import { MemberEditForm } from '../members/MemberEditModal';
 import { memberKeys } from '../members/queries';
@@ -78,6 +79,7 @@ export function ProfilePage() {
                 <CalendarTokenSection withHeading={false} />
               </Card>
             )}
+            <LinkedAccountsCard />
           </>
         )}
         {tab === 'security' && (

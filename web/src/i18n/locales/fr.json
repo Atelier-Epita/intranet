@@ -53,7 +53,16 @@
     "today": "Aujourd'hui",
     "busy": "Réservé",
     "subscribeTitle": "S'abonner au calendrier",
-    "subscribeLead": "Ajoutez les événements publics à votre agenda : il se met à jour automatiquement."
+    "subscribeLead": "Ajoutez les événements publics à votre agenda : il se met à jour automatiquement.",
+    "back": "Tous les événements",
+    "ended": "Terminé",
+    "endedLead": "Cet événement est passé.",
+    "nextOccurrence": "Prochaine date",
+    "recurring": "Événement récurrent",
+    "where": "Lieu",
+    "when": "Date",
+    "openPage": "Page de l'événement",
+    "pageTitle": "{{title}} — L'Atelier"
   },
   "footer": {
     "label": "Informations légales",
@@ -329,7 +338,9 @@
     "too_many_items": "Trop de fiches pour cette commande (5000 maximum).",
     "stock_reserved": "Le stock restant est réservé pour des commandes.",
     "reservation_not_found": "Réservation introuvable.",
-    "too_many_reservations": "Trop de réservations ouvertes sur cet article."
+    "too_many_reservations": "Trop de réservations ouvertes sur cet article.",
+    "discord_error": "Discord n'a pas répondu correctement. Réessayez dans un instant.",
+    "discord_forbidden": "Discord a refusé l'action : vérifiez les permissions du bot et la position de son rôle."
   },
   "camera": {
     "open": "Ouvrir la caméra",

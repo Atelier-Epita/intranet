@@ -36,6 +36,7 @@ Without it, public pages render with "information unavailable" fallbacks.
 | ------------------ | ------- | --------------------------------------------------- |
 | `VITE_API_URL`     | runtime | API base URL used by the browser (the SSR server hands it to the page; the build-time value is only a fallback) |
 | `API_INTERNAL_URL` | runtime | API base URL used by the SSR server (optional)      |
+| `PUBLIC_WEB_URL`   | runtime | Public site URL for absolute link preview tags (`og:url`, `og:image`); without it they are relative and Discord shows no image |
 | `PORT`, `HOST`     | runtime | SSR server listen address (default `0.0.0.0:3000`)  |
 
 ## Docker

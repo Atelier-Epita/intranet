@@ -9,7 +9,8 @@
       "statuses": "Statuses",
       "trainingTypes": "Trainings",
       "audit": "Audit log",
-      "notifications": "Notifications"
+      "notifications": "Notifications",
+      "discord": "Discord"
     },
     "descriptions": {
       "roles": "Roles, permissions and Keycloak mapping.",
@@ -19,7 +20,8 @@
       "statuses": "Customisable membership statuses.",
       "trainingTypes": "Training types and validity.",
       "audit": "Verifiable history of actions.",
-      "notifications": "Organisation webhooks and announcements to every member"
+      "notifications": "Organisation webhooks and announcements to every member",
+      "discord": "Discord servers, synchronised roles and published events."
     },
     "lead": "Organisation settings, roles, permissions and audit log."
   },

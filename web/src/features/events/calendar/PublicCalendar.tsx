@@ -1,7 +1,9 @@
+import { Link } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PublicEvent } from '../../../api/types';
 import { EventList } from '../../../components/EventList';
+import { eventIdOf } from '../../site/publicEvent';
 import { type PublicCalendarSeed, usePublicCalendar } from './usePublicCalendar';
 
 // Keep the calendar engine out of the public SSR path; retain readable events before hydration.
@@ -27,6 +29,15 @@ export function PublicCalendar(props: PublicCalendarProps) {
       days={props.days}
       today={props.today}
       siteName={props.siteName}
+      renderTitle={(event) => (
+        <Link
+          to="/events/$eventId"
+          params={{ eventId: eventIdOf(event.id) }}
+          className="underline-offset-4 hover:underline"
+        >
+          {event.title}
+        </Link>
+      )}
     />
   );
 

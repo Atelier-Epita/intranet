@@ -53,7 +53,16 @@
     "today": "Today",
     "busy": "Reserved",
     "subscribeTitle": "Subscribe to the calendar",
-    "subscribeLead": "Add the public events to your calendar app: it updates automatically."
+    "subscribeLead": "Add the public events to your calendar app: it updates automatically.",
+    "back": "All events",
+    "ended": "Ended",
+    "endedLead": "This event is over.",
+    "nextOccurrence": "Next date",
+    "recurring": "Recurring event",
+    "where": "Place",
+    "when": "Date",
+    "openPage": "Event page",
+    "pageTitle": "{{title}} — L'Atelier"
   },
   "footer": {
     "label": "Legal information",
@@ -328,7 +337,9 @@
     "too_many_items": "Too many items for this order (5000 maximum).",
     "stock_reserved": "The remaining stock is reserved for orders.",
     "reservation_not_found": "Reservation not found.",
-    "too_many_reservations": "Too many open reservations on this item."
+    "too_many_reservations": "Too many open reservations on this item.",
+    "discord_error": "Discord did not answer properly. Try again in a moment.",
+    "discord_forbidden": "Discord refused the action: check the bot's permissions and the position of its role."
   },
   "camera": {
     "open": "Open the camera",

@@ -60,6 +60,20 @@ export interface PublicEvent {
   busy?: boolean;
 }
 
+/** Public event page (`GET /v1/public/events/{id}`). */
+export interface PublicEventDetail {
+  id: string;
+  title: string;
+  description: string;
+  site_id: string;
+  location: string;
+  all_day: boolean;
+  external_guests_allowed: boolean;
+  recurring: boolean;
+  /** Next occurrence ending after now; null once the series is over. */
+  next?: { starts_at: string; ends_at: string } | null;
+}
+
 export interface AuthConfig {
   dev_login: boolean;
   oidc: boolean;

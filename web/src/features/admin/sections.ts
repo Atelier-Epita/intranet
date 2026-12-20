@@ -9,7 +9,8 @@ export interface AdminSection {
     | 'statuses'
     | 'trainingTypes'
     | 'audit'
-    | 'notifications';
+    | 'notifications'
+    | 'discord';
   to: string;
   /** The section is visible when the user holds at least one of these permissions. */
   anyOf: Permission[];
@@ -35,6 +36,11 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     key: 'notifications',
     to: '/app/admin/notifications',
     anyOf: [Permissions.webhookManage, Permissions.broadcastSend],
+  },
+  {
+    key: 'discord',
+    to: '/app/admin/discord',
+    anyOf: [Permissions.discordGuildRead, Permissions.discordGuildAuthorize],
   },
 ];
 
