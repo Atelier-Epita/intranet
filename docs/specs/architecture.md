@@ -25,6 +25,7 @@ reconciled from it.
 | `search`        | Go     | OpenSearch indexing from Kafka, permission-filtered fuzzy search                                 |
 | `devices`       | Go     | Device registry, label printing (mock), Moonraker sync, Cricut / embroidery libraries            |
 | `sales`         | Go     | Product catalogue, categories with attribute schemas, variants, bundles, assets; orders next     |
+| `discord`       | Go     | Discord bot: guild authorization, intranet role → Discord role sync, public events → Discord events ([spec](./discord.md)) |
 | `mcp`           | Go     | Stateless MCP server for AI assistants: curated tools + OpenAPI-driven operations via the gateway |
 | `web`           | TS     | TanStack Start frontend (SSR public pages)                                                       |
 | `docs`          | —      | Docusaurus (user + developer documentation)                                                      |
