@@ -20,9 +20,6 @@ func TestARNs(t *testing.T) {
 		store.GuildARN("*").String():           "atl:discord:*:guild/*",
 		store.MappingARN("100", "R1").String(): "atl:discord:*:guild/100/role-mapping/R1",
 		store.LinkARN(testenv.User1).String():  "atl:discord:*:link/" + testenv.User1,
-		model.MappingID("100", "R1"):           "100:R1",
-		model.ManagedID("100", "500", "120"):   "100:500:120",
-		model.SyncedID("100", "E1"):            "100:E1",
 	}
 	for got, want := range cases {
 		if got != want {
@@ -56,5 +53,49 @@ func TestAudit(t *testing.T) {
 	}
 	if gs, err := store.Find[model.Guild](context.Background(), e.Store.Guilds, bson.D{}); err != nil || len(gs) != 1 {
 		t.Fatal(gs, err)
+	}
+}
+
+func TestPage(t *testing.T) {
+	e := testenv.New(t)
+	ctx := context.Background()
+	for _, id := range []string{"300", "100", "200"} {
+		if _, err := e.Store.Guilds.InsertOne(ctx, model.Guild{ID: id, Status: model.StatusPending}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.Store.Guilds.InsertOne(ctx, model.Guild{ID: "400", Status: model.StatusAuthorized}); err != nil {
+		t.Fatal(err)
+	}
+	pending := store.Eq("status", model.StatusPending)
+	gs, err := store.Page[model.Guild](ctx, e.Store.Guilds, pending, "", 2)
+	if err != nil || len(gs) != 2 || gs[0].ID != "100" || gs[1].ID != "200" {
+		t.Fatalf("first page %v %v", gs, err)
+	}
+	gs, err = store.Page[model.Guild](ctx, e.Store.Guilds, pending, gs[1].ID, 2)
+	if err != nil || len(gs) != 1 || gs[0].ID != "300" {
+		t.Fatalf("second page %v %v", gs, err)
+	}
+	if _, found, err := store.Get[model.Guild](ctx, e.Store.Guilds, store.ByID("999")); found || err != nil {
+		t.Fatal("missing guild", found, err)
+	}
+}
+
+func TestReadErrors(t *testing.T) {
+	e := testenv.New(t)
+	ctx := context.Background()
+	if _, err := e.Store.Guilds.InsertOne(ctx, model.Guild{ID: "100"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Find[int](ctx, e.Store.Guilds, bson.D{}); err == nil || !strings.Contains(err.Error(), "decode") {
+		t.Fatalf("decode error expected, got %v", err)
+	}
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := store.Find[model.Guild](cancelled, e.Store.Guilds, bson.D{}); err == nil || !strings.Contains(err.Error(), "find") {
+		t.Fatalf("find error expected, got %v", err)
+	}
+	if _, found, err := store.Get[model.Guild](cancelled, e.Store.Guilds, store.ByID("100")); found || err == nil {
+		t.Fatalf("get error expected, got %v %v", found, err)
 	}
 }

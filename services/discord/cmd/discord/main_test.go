@@ -66,3 +66,18 @@ func TestServeUntilCancelled(t *testing.T) {
 		t.Fatal("invalid signing key accepted")
 	}
 }
+
+func TestRunStopsOnInvalidKey(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration test")
+	}
+	t.Setenv("PRINCIPAL_PUBLIC_KEY", "%%%")
+	t.Setenv("PRINCIPAL_SIGNING_KEY", "%%%")
+	t.Setenv("MONGO_URI", mongotest.URI(t))
+	t.Setenv("MONGO_DATABASE", "test_"+ids.New())
+	t.Setenv("DISCORD_BOT_TOKEN", "")
+	t.Setenv("LOG_LEVEL", "error")
+	if err := run(); err == nil {
+		t.Fatal("run() with an invalid public key succeeded")
+	}
+}
