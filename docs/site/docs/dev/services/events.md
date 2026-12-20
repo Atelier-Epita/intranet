@@ -94,6 +94,7 @@ OpenAPI: [API reference](/dev/api/events) (`services/events/openapi.yaml`).
 | Method | Path | Auth / permission |
 |---|---|---|
 | GET | `/v1/public/events?from&to` | anonymous; public occurrences and busy private ones (`busy: true`), `Cache-Control: public, max-age=60` |
+| GET | `/v1/public/events/:id` | anonymous; a public event: `{id, title, description, site_id, location, all_day, external_guests_allowed, recurring, next}`, `next` = next occurrence `{starts_at, ends_at}` ending after now (`null` once over). 404 `event_not_found` for missing, deleted and private (busy included) events alike. `public, max-age=60`. Used by the `discord` service and the public event page |
 | GET | `/v1/public/calendar.ics` | anonymous; public events and busy private ones |
 | GET | `/v1/public/calendar/<token>.ics` | token; events readable by the token owner, `private, no-store` |
 | GET | `/v1/events?site&project&mine` | authenticated; filtered by visibility rules (paginated events, not occurrences) |

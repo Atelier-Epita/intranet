@@ -83,6 +83,7 @@ func (h *Handler) now() time.Time {
 func (h *Handler) Register(r gin.IRouter) {
 	pub := r.Group("/v1/public")
 	pub.GET("/events", h.publicEvents)
+	pub.GET("/events/:id", h.publicEvent)
 	pub.GET("/calendar.ics", h.publicICS)
 	pub.GET("/calendar/:file", h.tokenICS)
 

@@ -63,6 +63,27 @@ paths:
                   next_cursor: {type: string}
         '400': {$ref: '#/components/responses/Problem'}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/public/events/{id}:
+    get:
+      tags: [public]
+      operationId: getPublicEvent
+      summary: A public event and its next occurrence (link previews, Discord sync)
+      description: >-
+        404 unless the event exists, is not deleted and is public. Private events, including those
+        shown as busy, answer exactly like missing ones.
+      security: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, description: Event ULID}}
+      responses:
+        '200':
+          description: Public event
+          headers:
+            Cache-Control: {$ref: '#/components/headers/PublicCache'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicEventDetail'}
+        '404': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/public/calendar.ics:
     get:
       tags: [public]
@@ -414,6 +435,29 @@ components:
         recurring: {type: boolean}
         created_by: {type: string, description: Empty when busy}
         busy: {type: boolean, description: 'Private occurrence shown as reserved (title "Réservé", redacted)'}
+    PublicEventDetail:
+      type: object
+      additionalProperties: false
+      required: [id, title, description, site_id, location, all_day, external_guests_allowed, recurring, next]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        description: {type: string}
+        site_id: {type: string}
+        location: {type: string}
+        all_day: {type: boolean}
+        external_guests_allowed: {type: boolean}
+        recurring: {type: boolean}
+        next:
+          description: Next occurrence whose end is after now (in progress included); null once the series is over
+          oneOf:
+            - type: 'null'
+            - type: object
+              additionalProperties: false
+              required: [starts_at, ends_at]
+              properties:
+                starts_at: {type: string, format: date-time}
+                ends_at: {type: string, format: date-time}
     PublicEvent:
       type: object
       additionalProperties: false
