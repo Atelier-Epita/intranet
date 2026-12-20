@@ -3,6 +3,8 @@
   "enabled": true,
   "defaultLocale": "fr",
   "internationalizationEnabled": true,
+  "ssoSessionIdleTimeout": 7200,
+  "ssoSessionMaxLifespan": 43200,
   "supportedLocales": [
     "fr",
     "en"

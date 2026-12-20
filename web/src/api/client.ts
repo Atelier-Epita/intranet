@@ -48,6 +48,13 @@ export function pageQuery(params: PageParams = {}): Record<string, QueryValue> {
   return { limit: params.limit, cursor: params.cursor };
 }
 
+let onUnauthorized: ((path: string) => void) | undefined;
+
+/** Registers the callback run when the API answers 401 (the session ended); `undefined` removes it. */
+export function setUnauthorizedHandler(handler: ((path: string) => void) | undefined): void {
+  onUnauthorized = handler;
+}
+
 async function toProblem(res: Response): Promise<Problem> {
   const fallback: Problem = {
     type: 'about:blank',
@@ -96,7 +103,10 @@ async function send(path: string, options: RequestOptions, accept: string): Prom
     });
   }
 
-  if (!res.ok) throw new ApiError(await toProblem(res));
+  if (!res.ok) {
+    if (res.status === 401) onUnauthorized?.(path);
+    throw new ApiError(await toProblem(res));
+  }
   return res;
 }
 

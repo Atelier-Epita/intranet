@@ -32,6 +32,11 @@ principal) → rate limit → API key audit → `/v1/auth/*` handlers, or route 
   These principals never carry a step-up ACR, so sensitive operations answer 403 `step_up_required`.
   Rejected tokens are audited (`gateway.oauth.authenticate`, `gateway.session.bearer`) and counted in
   `RATE_LIMIT_AUTH_FAILURES`.
+- **Session refresh**: OIDC sessions renew their Keycloak tokens on the first request less than 30 s before
+  expiry. A refresh refused with `invalid_grant` ends the session (401), so the realm's **SSO Session Idle**
+  and **SSO Session Max** must be at least `SESSION_IDLE_TIMEOUT` and `SESSION_ABSOLUTE_LIFETIME` (`2h` /
+  `12h`; the dev realm sets them). With Keycloak's defaults (30 min / 10 h) users are signed out after
+  30 minutes of inactivity. On a 401 the web app sends the browser back to the login page.
 
 ## Dependencies
 
@@ -87,7 +92,7 @@ Kafka publishing is asynchronous through a bounded buffer (`EVENT_BUFFER`); over
 | `OIDC_POST_LOGOUT_REDIRECT_URL` | `WEB_URL/` | After IdP logout |
 | `OIDC_SCOPES` | `openid,profile,email` | Requested scopes |
 | `OIDC_STEP_UP_ACR` | `passkey` | Session ACR set by a second factor step-up (must match authz `STEP_UP_ACR`) |
-| `SESSION_IDLE_TIMEOUT`, `SESSION_ABSOLUTE_LIFETIME` | `2h`, `12h` | Session lifetimes |
+| `SESSION_IDLE_TIMEOUT`, `SESSION_ABSOLUTE_LIFETIME` | `2h`, `12h` | Session lifetimes; must not exceed the realm's SSO Session Idle / Max (see below) |
 | `SESSION_COOKIE_SECURE` | `true` except development | Must stay `true` in production |
 | `AUTH_FLOW_TTL` | `10m` | Pending login lifetime |
 | `APIKEY_CACHE_TTL` | `1m` | API key validation cache |

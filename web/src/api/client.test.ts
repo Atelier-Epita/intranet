@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../test/render';
 import { setAdminMode } from './adminMode';
-import { ApiError, buildUrl, isAbortError, pageQuery, request } from './client';
+import {
+  ApiError,
+  buildUrl,
+  isAbortError,
+  pageQuery,
+  request,
+  setUnauthorizedHandler,
+} from './client';
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -100,5 +107,27 @@ describe('request', () => {
     const err = await request('/v1/a').catch((e: unknown) => e);
     expect(isAbortError(err)).toBe(true);
     expect(isAbortError(new Error('x'))).toBe(false);
+  });
+});
+
+describe('unauthorized handler', () => {
+  afterEach(() => setUnauthorizedHandler(undefined));
+
+  it('runs on 401 with the request path, then throws', async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    fetchMock.mockResolvedValue(
+      jsonResponse({ title: 'Unauthorized', status: 401 }, { status: 401 }),
+    );
+    await expect(request('/v1/x')).rejects.toBeInstanceOf(ApiError);
+    expect(handler).toHaveBeenCalledWith('/v1/x');
+  });
+
+  it('does not run on other errors', async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    fetchMock.mockResolvedValue(jsonResponse({ title: 'Forbidden', status: 403 }, { status: 403 }));
+    await expect(request('/v1/x')).rejects.toBeInstanceOf(ApiError);
+    expect(handler).not.toHaveBeenCalled();
   });
 });
