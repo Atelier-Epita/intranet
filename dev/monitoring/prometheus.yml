@@ -25,6 +25,8 @@ scrape_configs:
           - notifications:9189
           - search:9090
           - devices:9090
+          - signatures:9090
+          - discord:9090
   - job_name: vision
     static_configs: [{targets: ["vision:8090"]}]
   - job_name: alloy

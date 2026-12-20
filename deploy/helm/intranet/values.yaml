@@ -4,7 +4,8 @@
 # existing Secrets; the chart never creates one. Permify is deployed by the chart (services.permify).
 #
 # Secret reference convention: { secret: <name>, <xxx>Key: <key> }. An empty secret name falls back to
-# <fullname>-<group> (mongodb, valkey, immudb, s3, keycloak, oidc, postgres, permify, principal, crypto, apikey).
+# <fullname>-<group> (mongodb, valkey, immudb, s3, keycloak, oidc, postgres, permify, principal, crypto, apikey,
+# documenso, discord).
 # An empty key disables the variable.
 
 nameOverride: ""
@@ -117,6 +118,14 @@ connections:
     # Preshared key shared by authz and the chart's Permify; leave the key empty to run without authn.
     apiKey: {secret: "", key: ""}
     egress: {auto: true, rules: []}
+  # Discord REST API (discord.com) and gateway websocket (wss, port 443) used by the discord service.
+  # Resume URLs point to regional gateway hosts (gateway-<region>.discord.gg), hence the pattern.
+  discord:
+    fqdns:
+      - {matchName: discord.com}
+      - {matchName: gateway.discord.gg}
+      - {matchPattern: "*.discord.gg"}
+    egress: {auto: true, rules: []}
 
 secrets:
   principal: {secret: "", signingKey: signing-key, publicKey: public-key}
@@ -137,6 +146,13 @@ secrets:
     webhookSecretKey: webhook-secret
     # Secret of the Keycloak client used for SSO (services.documenso.env.NEXT_PRIVATE_OIDC_CLIENT_ID).
     oidcClientSecretKey: oidc-client-secret
+  # Discord application (default Secret <fullname>-discord), see the README "Discord" section. An empty
+  # bot token disables the integration.
+  discord:
+    secret: ""
+    applicationIdKey: application-id
+    clientSecretKey: client-secret
+    botTokenKey: bot-token
 
 # ---------------------------------------------------------------------------------------------------------
 # Public routing (Gateway API) and certificates (cert-manager)
@@ -401,7 +417,7 @@ defaults:
   args: []
 
   # Connection groups injected as environment: mongodb kafka valkey immudb s3 opensearch keycloak oidc permify
-  # principalSigningKey principalPublicKey kek apikeyPepper permifyServer documensoServer documensoClient.
+  # principalSigningKey principalPublicKey kek apikeyPepper permifyServer documensoServer documensoClient discord.
   uses: []
   mongo: {} # {database: <name>, credentials: {secret, usernameKey, passwordKey}} (per-service DB user)
   urls: [] # services whose <NAME>_URL is injected
@@ -497,6 +513,7 @@ services:
       /v1/search: search
       /v1/devices: devices
       /v1/sales: sales
+      /v1/discord: discord
     env:
       WEB_URL: '{{ include "intranet.url.web" . }}'
       WEB_ORIGINS: '{{ include "intranet.url.web" . }}'
@@ -570,6 +587,15 @@ services:
     port: 8097
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey, documensoClient]
     urls: [files, documenso]
+  # Discord bot: role synchronisation and public events pushed to Discord (docs/specs/discord.md).
+  # Egress to Discord through connections.discord.
+  discord:
+    port: 8098
+    uses: [mongodb, kafka, principalPublicKey, principalSigningKey, discord]
+    urls: [authz, events]
+    env:
+      PUBLIC_WEB_URL: '{{ include "intranet.url.web" . }}'
+      DISCORD_REDIRECT_URL: '{{ include "intranet.url.web" . }}/app/profile/discord/callback'
   notifications:
     port: 8089
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey]
@@ -620,6 +646,7 @@ services:
       HOST: 0.0.0.0
       API_INTERNAL_URL: '{{ include "intranet.svc.url" (dict "root" . "name" "gateway") }}'
       VITE_API_URL: '{{ include "intranet.url.api" . }}'
+      PUBLIC_WEB_URL: '{{ include "intranet.url.web" . }}'
     probes:
       startup: {path: /favicon.svg}
       liveness: {path: /favicon.svg}

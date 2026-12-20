@@ -224,6 +224,16 @@ postgres://{{ if $p.credentials.usernameKey }}$(DB_USERNAME):$(DB_PASSWORD)@{{ e
 {{- toJson $out -}}
 {{- end -}}
 
+{{/* Discord application (discord): application ID, OAuth2 client secret and bot token. */}}
+{{- define "intranet.env.discord" -}}
+{{- $d := .root.Values.secrets.discord -}}
+{{- $out := list -}}
+{{- range list (list "DISCORD_APPLICATION_ID" $d.applicationIdKey) (list "DISCORD_CLIENT_SECRET" $d.clientSecretKey) (list "DISCORD_BOT_TOKEN" $d.botTokenKey) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" $.root "env" (index . 0) "ref" (dict "secret" $d.secret "key" (index . 1)) "suffix" "discord") | fromJsonArray) -}}
+{{- end -}}
+{{- toJson $out -}}
+{{- end -}}
+
 {{/* Final env list (JSON) of a service: generated entries, then user "env" / "secretEnv" overriding by name. */}}
 {{- define "intranet.env" -}}
 {{- $cfg := .cfg -}}

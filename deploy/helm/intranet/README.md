@@ -1,6 +1,6 @@
 # Helm chart
 
-Deploys the 16 Go services, `vision`, `web`, a self-managed Permify and Documenso (electronic signature). MongoDB, Kafka, Valkey, PostgreSQL
+Deploys the 18 Go services, `vision`, `web`, a self-managed Permify and Documenso (electronic signature). MongoDB, Kafka, Valkey, PostgreSQL
 (Permify and Documenso databases), immudb, S3, SMTP, OpenSearch and Keycloak are external: describe them under `connections` in
 `values.yaml`; credentials come from existing Secrets, the chart never creates one.
 
@@ -83,6 +83,25 @@ After the install:
 
 Signers never need an account. Documents are deleted from Documenso once archived in S3
 (`SIGNATURES_DELETE_AFTER_ARCHIVE`); the Documenso database only holds documents being signed and accounts.
+
+## Discord
+
+`services.discord` runs the Discord bot (role synchronisation, public events pushed to Discord, see
+`docs/specs/discord.md`). One Discord application per deployment; without a bot token the service runs disabled
+(`GET /v1/discord/config` reports `enabled: false`, other routes answer 503). Egress to `discord.com` and the
+gateway websocket (`*.discord.gg`, port 443) comes from `connections.discord` (Cilium `toFQDNs`).
+
+1. In the [Discord developer portal](https://discord.com/developers/applications), create an application.
+   Its **Application ID** goes to the Secret key `application-id`.
+2. *Bot*: reset and copy the token (`bot-token`), enable the privileged intent **SERVER MEMBERS INTENT**
+   (needed to apply roles when members join). *Public Bot* may be turned off: guilds the bot joins stay
+   pending until authorized from the intranet anyway.
+3. *OAuth2*: copy the client secret (`client-secret`) and add the redirect URL
+   `https://<web>/app/profile/discord/callback` (account linking, `services.discord.env.DISCORD_REDIRECT_URL`).
+4. Create the Secret `<fullname>-discord` with `application-id`, `client-secret` and `bot-token`
+   (keys in `secrets.discord`), then restart `discord`.
+5. Invite the bot from the intranet admin tab *Discord* ("Add to Discord"), then authorize the server there
+   (step-up). Place the bot's role above the Discord roles it should manage.
 
 ## Not covered
 

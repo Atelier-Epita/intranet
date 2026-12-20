@@ -36,22 +36,23 @@ func TestLoadDefaults(t *testing.T) {
 	if !c.DevLoginEnabled() || c.CookieSecure || c.OIDC.Enabled() || c.WebURL != "http://localhost:3000" {
 		t.Fatalf("unexpected config: %+v", c)
 	}
-	if len(c.Routes) != 18 || c.Routes[0].Prefix != "/v1/public/calendar.ics" {
+	if len(c.Routes) != 19 || c.Routes[0].Prefix != "/v1/public/calendar.ics" {
 		t.Fatalf("routes not sorted by length: %+v", c.Routes)
 	}
-	finance, notifications, search, devices, sales := false, false, false, false, false
+	finance, notifications, search, devices, sales, discord := false, false, false, false, false, false
 	for _, r := range c.Routes {
 		finance = finance || r.Prefix == "/v1/finance" && r.Upstream.String() == "http://localhost:8091"
 		notifications = notifications || r.Prefix == "/v1/notifications" && r.Upstream.String() == "http://localhost:8089"
 		search = search || r.Prefix == "/v1/search" && r.Upstream.String() == "http://localhost:8093"
 		devices = devices || r.Prefix == "/v1/devices" && r.Upstream.String() == "http://localhost:8094"
 		sales = sales || r.Prefix == "/v1/sales" && r.Upstream.String() == "http://localhost:8095"
+		discord = discord || r.Prefix == "/v1/discord" && r.Upstream.String() == "http://localhost:8098"
 		if strings.HasPrefix(r.Prefix, "/internal") {
 			t.Fatalf("internal route exposed: %+v", r)
 		}
 	}
-	if !finance || !notifications || !search || !devices || !sales {
-		t.Fatalf("finance, notifications, search, devices or sales route missing: %+v", c.Routes)
+	if !finance || !notifications || !search || !devices || !sales || !discord {
+		t.Fatalf("finance, notifications, search, devices, sales or discord route missing: %+v", c.Routes)
 	}
 	if c.SessionIdle != 2*time.Hour || c.RateLimits.Window != time.Minute || c.OIDC.PostLogoutRedirectURL != "http://localhost:3000/" {
 		t.Fatalf("defaults: %+v", c)
