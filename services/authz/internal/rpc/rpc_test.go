@@ -47,7 +47,8 @@ func (f *fakeDecider) Effective(context.Context, principal.Principal) ([]string,
 	return []string{"a.b.c"}, true, f.err
 }
 
-func (f *fakeDecider) Roles(context.Context, principal.Principal) ([]string, []string, error) {
+func (f *fakeDecider) Roles(_ context.Context, p principal.Principal) ([]string, []string, error) {
+	f.last = p
 	return []string{"R1"}, []string{"PR1"}, f.err
 }
 

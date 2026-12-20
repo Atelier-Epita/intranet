@@ -20,6 +20,7 @@ The gateway only routes `/v1/*` prefixes, so these paths are not reachable from 
 | `EffectivePermissions` | Permission names granted anywhere, and whether admin mode is available | required | as `Check` |
 | `SubjectRoles` | Global and project roles the principal belongs to (event invitations) | required | as `Check` |
 | `LookupSubjects` | Users holding a permission on a resource (notification recipients) | service principal | as `Check`; `permission_denied` (not a service), `invalid_argument` (unknown permission, bad target) |
+| `UserRoles` | Global roles of several users, default role included (Discord role sync) | `discord` service principal | as `Check`; `permission_denied` (not the discord service), `invalid_argument` (above 100 users, empty ID) |
 | `AuthenticateAPIKey` | Validate a raw API key | none | `unauthenticated` (unknown, revoked, expired or malformed key), `unavailable` |
 | `StepUpChallenge` | Second factors of a user, and a WebAuthn assertion request when it has security keys | gateway service principal | `unauthenticated`, `permission_denied` (not the `gateway` service), `invalid_argument` (no `user_id`), `unavailable` |
 | `StepUpVerify` | Check a TOTP code or WebAuthn assertion of a user; failures count toward the lockout | gateway service principal | as `StepUpChallenge`; `resource_exhausted` (5 failures in 5 minutes), `failed_precondition` (no factor), `invalid_argument` (unknown kind). A wrong proof is `ok=false`, not an error |
@@ -106,6 +107,19 @@ and service principals are never returned. The default role cannot be enumerated
 `default_role` and its members are not listed. Admin mode and step-up are ignored (they gate the use of a
 permission, not its possession). Computed from the MongoDB grants. `authzclient.Client.Subjects` wraps it.
 
+### UserRoles
+
+| Message | Field | Type | Description |
+|---|---|---|---|
+| `UserRolesRequest` | `principal_token` | string | Token of the `discord` service principal (`kind=service`, `id=discord`) |
+| | `user_ids` | repeated string | Keycloak IDs, at most 100 |
+| `UserRolesResponse` | `users` | repeated `UserRoles` | One entry per requested user, in request order |
+| `UserRoles` | `user_id` | string | Keycloak ID |
+| | `role_ids` | repeated string | Sorted global role IDs: active assignments plus the default user role |
+
+Same computation as `SubjectRoles` for a user principal, project roles excluded. `authzclient.Client.UserRoles`
+wraps it (batches of 100, map keyed by user ID).
+
 ### AuthenticateAPIKey
 
 | Message | Field | Type | Description |
@@ -165,6 +179,7 @@ sequenceDiagram
 | gateway | `AuthenticateAPIKey` (results cached in Valkey), `EffectivePermissions` (`/v1/auth/me`), `StepUpChallenge` / `StepUpVerify` (`/v1/auth/step-up/*`, service token) | raw client `authzclient.New(AUTHZ_URL).RPC()` |
 | members, audit, files, events | `Check`, `LookupResources` | `authzclient.Client` |
 | notifications | `LookupSubjects` (recipient resolution, service token) | `authzclient.Client.Subjects` |
+| discord | `Check`, `LookupResources`; `UserRoles` (role sync, service token) | `authzclient.Client`, `authzclient.Client.UserRoles` |
 | inventory | `Check`, `LookupResources` (handler interfaces) | `authzclient.Scope`; not wired in a `main` yet |
 
 `CheckMany` has no caller yet.

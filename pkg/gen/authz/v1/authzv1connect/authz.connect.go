@@ -52,6 +52,8 @@ const (
 	// AuthzServiceLookupSubjectsProcedure is the fully-qualified name of the AuthzService's
 	// LookupSubjects RPC.
 	AuthzServiceLookupSubjectsProcedure = "/authz.v1.AuthzService/LookupSubjects"
+	// AuthzServiceUserRolesProcedure is the fully-qualified name of the AuthzService's UserRoles RPC.
+	AuthzServiceUserRolesProcedure = "/authz.v1.AuthzService/UserRoles"
 	// AuthzServiceStepUpChallengeProcedure is the fully-qualified name of the AuthzService's
 	// StepUpChallenge RPC.
 	AuthzServiceStepUpChallengeProcedure = "/authz.v1.AuthzService/StepUpChallenge"
@@ -79,6 +81,9 @@ type AuthzServiceClient interface {
 	// LookupSubjects returns the users holding a permission on a resource
 	// (used to resolve notification recipients). Service principals only.
 	LookupSubjects(context.Context, *connect.Request[v1.LookupSubjectsRequest]) (*connect.Response[v1.LookupSubjectsResponse], error)
+	// UserRoles returns the global roles of several users, default user role included
+	// (used to map intranet roles to Discord roles). The discord service principal only; at most 100 users.
+	UserRoles(context.Context, *connect.Request[v1.UserRolesRequest]) (*connect.Response[v1.UserRolesResponse], error)
 	// StepUpChallenge lists the second factors of a user and starts a WebAuthn assertion when the user
 	// has security keys. Gateway service principal only.
 	StepUpChallenge(context.Context, *connect.Request[v1.StepUpChallengeRequest]) (*connect.Response[v1.StepUpChallengeResponse], error)
@@ -141,6 +146,12 @@ func NewAuthzServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(authzServiceMethods.ByName("LookupSubjects")),
 			connect.WithClientOptions(opts...),
 		),
+		userRoles: connect.NewClient[v1.UserRolesRequest, v1.UserRolesResponse](
+			httpClient,
+			baseURL+AuthzServiceUserRolesProcedure,
+			connect.WithSchema(authzServiceMethods.ByName("UserRoles")),
+			connect.WithClientOptions(opts...),
+		),
 		stepUpChallenge: connect.NewClient[v1.StepUpChallengeRequest, v1.StepUpChallengeResponse](
 			httpClient,
 			baseURL+AuthzServiceStepUpChallengeProcedure,
@@ -165,6 +176,7 @@ type authzServiceClient struct {
 	authenticateAPIKey   *connect.Client[v1.AuthenticateAPIKeyRequest, v1.AuthenticateAPIKeyResponse]
 	subjectRoles         *connect.Client[v1.SubjectRolesRequest, v1.SubjectRolesResponse]
 	lookupSubjects       *connect.Client[v1.LookupSubjectsRequest, v1.LookupSubjectsResponse]
+	userRoles            *connect.Client[v1.UserRolesRequest, v1.UserRolesResponse]
 	stepUpChallenge      *connect.Client[v1.StepUpChallengeRequest, v1.StepUpChallengeResponse]
 	stepUpVerify         *connect.Client[v1.StepUpVerifyRequest, v1.StepUpVerifyResponse]
 }
@@ -204,6 +216,11 @@ func (c *authzServiceClient) LookupSubjects(ctx context.Context, req *connect.Re
 	return c.lookupSubjects.CallUnary(ctx, req)
 }
 
+// UserRoles calls authz.v1.AuthzService.UserRoles.
+func (c *authzServiceClient) UserRoles(ctx context.Context, req *connect.Request[v1.UserRolesRequest]) (*connect.Response[v1.UserRolesResponse], error) {
+	return c.userRoles.CallUnary(ctx, req)
+}
+
 // StepUpChallenge calls authz.v1.AuthzService.StepUpChallenge.
 func (c *authzServiceClient) StepUpChallenge(ctx context.Context, req *connect.Request[v1.StepUpChallengeRequest]) (*connect.Response[v1.StepUpChallengeResponse], error) {
 	return c.stepUpChallenge.CallUnary(ctx, req)
@@ -233,6 +250,9 @@ type AuthzServiceHandler interface {
 	// LookupSubjects returns the users holding a permission on a resource
 	// (used to resolve notification recipients). Service principals only.
 	LookupSubjects(context.Context, *connect.Request[v1.LookupSubjectsRequest]) (*connect.Response[v1.LookupSubjectsResponse], error)
+	// UserRoles returns the global roles of several users, default user role included
+	// (used to map intranet roles to Discord roles). The discord service principal only; at most 100 users.
+	UserRoles(context.Context, *connect.Request[v1.UserRolesRequest]) (*connect.Response[v1.UserRolesResponse], error)
 	// StepUpChallenge lists the second factors of a user and starts a WebAuthn assertion when the user
 	// has security keys. Gateway service principal only.
 	StepUpChallenge(context.Context, *connect.Request[v1.StepUpChallengeRequest]) (*connect.Response[v1.StepUpChallengeResponse], error)
@@ -291,6 +311,12 @@ func NewAuthzServiceHandler(svc AuthzServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(authzServiceMethods.ByName("LookupSubjects")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authzServiceUserRolesHandler := connect.NewUnaryHandler(
+		AuthzServiceUserRolesProcedure,
+		svc.UserRoles,
+		connect.WithSchema(authzServiceMethods.ByName("UserRoles")),
+		connect.WithHandlerOptions(opts...),
+	)
 	authzServiceStepUpChallengeHandler := connect.NewUnaryHandler(
 		AuthzServiceStepUpChallengeProcedure,
 		svc.StepUpChallenge,
@@ -319,6 +345,8 @@ func NewAuthzServiceHandler(svc AuthzServiceHandler, opts ...connect.HandlerOpti
 			authzServiceSubjectRolesHandler.ServeHTTP(w, r)
 		case AuthzServiceLookupSubjectsProcedure:
 			authzServiceLookupSubjectsHandler.ServeHTTP(w, r)
+		case AuthzServiceUserRolesProcedure:
+			authzServiceUserRolesHandler.ServeHTTP(w, r)
 		case AuthzServiceStepUpChallengeProcedure:
 			authzServiceStepUpChallengeHandler.ServeHTTP(w, r)
 		case AuthzServiceStepUpVerifyProcedure:
@@ -358,6 +386,10 @@ func (UnimplementedAuthzServiceHandler) SubjectRoles(context.Context, *connect.R
 
 func (UnimplementedAuthzServiceHandler) LookupSubjects(context.Context, *connect.Request[v1.LookupSubjectsRequest]) (*connect.Response[v1.LookupSubjectsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("authz.v1.AuthzService.LookupSubjects is not implemented"))
+}
+
+func (UnimplementedAuthzServiceHandler) UserRoles(context.Context, *connect.Request[v1.UserRolesRequest]) (*connect.Response[v1.UserRolesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("authz.v1.AuthzService.UserRoles is not implemented"))
 }
 
 func (UnimplementedAuthzServiceHandler) StepUpChallenge(context.Context, *connect.Request[v1.StepUpChallengeRequest]) (*connect.Response[v1.StepUpChallengeResponse], error) {

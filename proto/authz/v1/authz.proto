@@ -21,6 +21,9 @@ service AuthzService {
   // LookupSubjects returns the users holding a permission on a resource
   // (used to resolve notification recipients). Service principals only.
   rpc LookupSubjects(LookupSubjectsRequest) returns (LookupSubjectsResponse);
+  // UserRoles returns the global roles of several users, default user role included
+  // (used to map intranet roles to Discord roles). The discord service principal only; at most 100 users.
+  rpc UserRoles(UserRolesRequest) returns (UserRolesResponse);
   // StepUpChallenge lists the second factors of a user and starts a WebAuthn assertion when the user
   // has security keys. Gateway service principal only.
   rpc StepUpChallenge(StepUpChallengeRequest) returns (StepUpChallengeResponse);
@@ -143,6 +146,25 @@ message LookupSubjectsResponse {
   // True when the default user role grants the permission on the resource: every user holds it,
   // and user_ids only lists the explicit holders.
   bool default_role = 2;
+}
+
+message UserRolesRequest {
+  // Signed principal token of the calling service (KindService).
+  string principal_token = 1;
+  // Keycloak IDs of the users (at most 100).
+  repeated string user_ids = 2;
+}
+
+message UserRolesResponse {
+  // One entry per requested user, in request order.
+  repeated UserRoles users = 1;
+}
+
+// UserRoles lists the global roles of a user.
+message UserRoles {
+  string user_id = 1;
+  // Global role IDs: active assignments (manual and Keycloak-synced) plus the default user role, sorted.
+  repeated string role_ids = 2;
 }
 
 message StepUpChallengeRequest {

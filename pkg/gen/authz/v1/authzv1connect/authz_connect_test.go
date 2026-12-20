@@ -47,6 +47,14 @@ func (echoHandler) LookupSubjects(_ context.Context, r *connect.Request[v1.Looku
 	return connect.NewResponse(&v1.LookupSubjectsResponse{UserIds: []string{r.Msg.GetResource().GetArn()}}), nil
 }
 
+func (echoHandler) UserRoles(_ context.Context, r *connect.Request[v1.UserRolesRequest]) (*connect.Response[v1.UserRolesResponse], error) {
+	out := &v1.UserRolesResponse{}
+	for _, id := range r.Msg.GetUserIds() {
+		out.Users = append(out.Users, &v1.UserRoles{UserId: id})
+	}
+	return connect.NewResponse(out), nil
+}
+
 func (echoHandler) StepUpChallenge(_ context.Context, r *connect.Request[v1.StepUpChallengeRequest]) (*connect.Response[v1.StepUpChallengeResponse], error) {
 	return connect.NewResponse(&v1.StepUpChallengeResponse{WebauthnChallengeId: r.Msg.GetUserId()}), nil
 }
@@ -97,6 +105,10 @@ func TestClientHandlerRoundTrip(t *testing.T) {
 	if err != nil || !slices.Equal(subjects.Msg.GetUserIds(), []string{"arn"}) {
 		t.Errorf("LookupSubjects = %v, %v", subjects, err)
 	}
+	users, err := c.UserRoles(ctx, connect.NewRequest(&v1.UserRolesRequest{UserIds: []string{"u1"}}))
+	if err != nil || len(users.Msg.GetUsers()) != 1 || users.Msg.GetUsers()[0].GetUserId() != "u1" {
+		t.Errorf("UserRoles = %v, %v", users, err)
+	}
 	ch, err := c.StepUpChallenge(ctx, connect.NewRequest(&v1.StepUpChallengeRequest{UserId: "u1"}))
 	if err != nil || ch.Msg.GetWebauthnChallengeId() != "u1" {
 		t.Errorf("StepUpChallenge = %v, %v", ch, err)
@@ -134,6 +146,10 @@ func TestUnimplementedHandler(t *testing.T) {
 		},
 		"LookupSubjects": func() error {
 			_, err := c.LookupSubjects(ctx, connect.NewRequest(&v1.LookupSubjectsRequest{}))
+			return err
+		},
+		"UserRoles": func() error {
+			_, err := c.UserRoles(ctx, connect.NewRequest(&v1.UserRolesRequest{}))
 			return err
 		},
 		"StepUpChallenge": func() error {
