@@ -1,0 +1,164 @@
+// Package links binds intranet users to their Discord account through OAuth2 (scope identify,
+// authorization code + PKCE S256, state bound to the user). Only the Discord user ID is kept.
+package links
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"errors"
+	"net/url"
+	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
+	"github.com/Atelier-Epita/intranet/services/discord/internal/model"
+	"github.com/Atelier-Epita/intranet/services/discord/internal/store"
+)
+
+// AuthorizeURL is the Discord OAuth2 authorization endpoint.
+const AuthorizeURL = "https://discord.com/oauth2/authorize"
+
+// Roles removes the managed roles of an unlinked account.
+type Roles interface {
+	RemoveUser(ctx context.Context, userID, discordUserID string) error
+}
+
+// Service manages account links.
+type Service struct {
+	Store       *store.Store
+	API         discordapi.API
+	Roles       Roles
+	ClientID    string
+	RedirectURL string
+	Now         func() time.Time
+}
+
+// View is the link of a user as shown to them; username and avatar are looked up live.
+type View struct {
+	Linked        bool       `json:"linked"`
+	DiscordUserID string     `json:"discord_user_id,omitempty"`
+	Username      string     `json:"username,omitempty"`
+	AvatarURL     string     `json:"avatar_url,omitempty"`
+	LinkedAt      *time.Time `json:"linked_at,omitempty"`
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+func random() string {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+func hash(s string) string {
+	h := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(h[:])
+}
+
+// Get returns the link of a user.
+func (s *Service) Get(ctx context.Context, userID string) (View, error) {
+	l, found, err := store.Get[model.Link](ctx, s.Store.Links, store.ByID(userID))
+	if err != nil || !found {
+		return View{}, err
+	}
+	at := l.LinkedAt
+	v := View{Linked: true, DiscordUserID: l.DiscordUserID, LinkedAt: &at}
+	if u, err := s.API.User(ctx, l.DiscordUserID); err == nil {
+		v.Username, v.AvatarURL = u.Username, u.AvatarURL
+	} else if !errors.Is(err, discordapi.ErrNotFound) {
+		return View{}, err
+	}
+	return v, nil
+}
+
+// Start opens an account linking for userID and returns the Discord authorization URL.
+func (s *Service) Start(ctx context.Context, userID string) (string, error) {
+	state, verifier := random(), random()
+	st := model.LinkState{ID: hash(state), UserID: userID, Verifier: verifier, CreatedAt: s.now()}
+	if _, err := s.Store.LinkStates.InsertOne(ctx, st); err != nil {
+		return "", err
+	}
+	challenge := sha256.Sum256([]byte(verifier))
+	q := url.Values{
+		"response_type": {"code"}, "client_id": {s.ClientID}, "scope": {"identify"},
+		"redirect_uri": {s.RedirectURL}, "state": {state}, "prompt": {"consent"},
+		"code_challenge": {base64.RawURLEncoding.EncodeToString(challenge[:])}, "code_challenge_method": {"S256"},
+	}
+	return AuthorizeURL + "?" + q.Encode(), nil
+}
+
+// Callback completes an account linking started by userID: the state is consumed (single use),
+// the code exchanged and only the Discord user ID kept. The caller reconciles the user's roles.
+func (s *Service) Callback(ctx context.Context, userID, code, state string) (View, error) {
+	var st model.LinkState
+	err := s.Store.LinkStates.FindOneAndDelete(ctx, bson.D{{Key: "_id", Value: hash(state)}, {Key: "user_id", Value: userID}}).Decode(&st)
+	if mongox.IsNotFound(err) || err == nil && s.now().Sub(st.CreatedAt) > store.LinkStateTTL {
+		return View{}, problem.BadRequest("invalid_state", "the linking request is unknown or expired")
+	}
+	if err != nil {
+		return View{}, err
+	}
+	discordID, err := s.API.ExchangeCode(ctx, code, st.Verifier, s.RedirectURL)
+	if errors.Is(err, discordapi.ErrInvalidGrant) {
+		return View{}, problem.BadRequest("invalid_code", "the Discord authorization code is invalid or expired")
+	}
+	if err != nil {
+		return View{}, err
+	}
+	if err := s.link(ctx, userID, discordID); err != nil {
+		return View{}, err
+	}
+	return s.Get(ctx, userID)
+}
+
+func (s *Service) link(ctx context.Context, userID, discordID string) error {
+	prev, found, err := store.Get[model.Link](ctx, s.Store.Links, store.ByID(userID))
+	if err != nil {
+		return err
+	}
+	if found && prev.DiscordUserID != discordID {
+		if err := s.Roles.RemoveUser(ctx, userID, prev.DiscordUserID); err != nil {
+			return err
+		}
+	}
+	l := model.Link{UserID: userID, DiscordUserID: discordID, LinkedAt: s.now()}
+	err = s.Store.Tx(ctx, []audit.Record{store.Record(ctx, "discord.link.create", store.LinkARN(userID))}, func(ctx context.Context) error {
+		_, err := s.Store.Links.ReplaceOne(ctx, store.ByID(userID), l, options.Replace().SetUpsert(true))
+		return err
+	})
+	if mongox.IsDuplicate(err) {
+		return problem.Conflict("discord_account_linked", "this Discord account is linked to another user")
+	}
+	return err
+}
+
+// Unlink removes the roles the bot added to the user's Discord account, then the link.
+func (s *Service) Unlink(ctx context.Context, userID string) error {
+	if _, err := s.Store.LinkStates.DeleteMany(ctx, store.Eq("user_id", userID)); err != nil {
+		return err
+	}
+	l, found, err := store.Get[model.Link](ctx, s.Store.Links, store.ByID(userID))
+	if err != nil || !found {
+		return err
+	}
+	if err := s.Roles.RemoveUser(ctx, userID, l.DiscordUserID); err != nil {
+		return err
+	}
+	return s.Store.Tx(ctx, []audit.Record{store.Record(ctx, "discord.link.delete", store.LinkARN(userID))}, func(ctx context.Context) error {
+		_, err := s.Store.Links.DeleteOne(ctx, store.ByID(userID))
+		return err
+	})
+}

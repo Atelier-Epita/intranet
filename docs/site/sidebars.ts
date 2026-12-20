@@ -123,6 +123,7 @@ const sidebars: SidebarsConfig = {
         'dev/services/devices',
         'dev/services/mcp',
         'dev/services/signatures',
+        'dev/services/discord',
       ],
     },
     'dev/libraries',

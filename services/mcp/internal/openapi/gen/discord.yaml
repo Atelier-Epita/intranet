@@ -1,0 +1,493 @@
+openapi: 3.1.0
+info:
+  title: Discord API
+  version: 1.0.0
+  description: |
+    Discord bot integration: guild (server) authorization, intranet role → Discord role mappings, live
+    browsing of Discord data (channels, roles, members, never stored), public events pushed as Discord
+    scheduled events, and account linking.
+
+    One Discord application per deployment. A guild the bot joins is `pending` until an intranet admin
+    authorizes it; the bot does nothing in a pending guild. Guild ARN: `atl:discord:*:guild/<guildID>`.
+    `discord.guild.authorize` (sensitive, step-up) is checked on the guild to authorize or revoke it and on
+    `atl:discord:*:guild/*` to see pending guilds and the install link; `discord.guild.read` and
+    `discord.guild.update` are checked on the guild and can be delegated per guild. Lists of guilds are
+    filtered with authz `LookupResources`.
+
+    Role sync: the bot only removes the roles it added itself (recorded server-side); roles a member already
+    had, or that Discord admins give, are never touched. A managed role removed by hand is re-applied.
+    Event sync: every public event whose next occurrence starts within the sync window (15 days by default)
+    exists once on each authorized guild with event sync enabled, as an `EXTERNAL`, `GUILD_ONLY` scheduled
+    event whose description ends with the public event page link.
+
+    Without `DISCORD_BOT_TOKEN` the integration is disabled: `/config` reports `enabled: false` and every
+    other endpoint answers 503 (`discord_disabled`). Discord failures answer 503 (unavailable, rate limited)
+    or 502 (`discord_forbidden` when the bot lacks a permission, `discord_error`).
+servers:
+  - url: https://api.atelier-maker.fr
+security:
+  - session: []
+  - apiKey: []
+tags:
+  - name: config
+    description: Integration settings
+  - name: guilds
+    description: Guild administration and browsing
+  - name: link
+    description: The caller's Discord account (user sessions only, not API keys)
+paths:
+  /v1/discord/config:
+    get:
+      tags: [config]
+      operationId: getDiscordConfig
+      summary: Integration status and "Add to Discord" link
+      responses:
+        '200':
+          description: Configuration
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Config'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/discord/guilds:
+    get:
+      tags: [guilds]
+      operationId: listDiscordGuilds
+      summary: Guilds the bot belongs to (authorized ones filtered by discord.guild.read, pending ones need discord.guild.authorize)
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [authorized, pending]}, description: Both when omitted}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of guilds
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Guild'}}
+                  next_cursor: {type: string}
+        '422': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/discord/guilds/{guild}:
+    parameters:
+      - $ref: '#/components/parameters/guild'
+    get:
+      tags: [guilds]
+      operationId: getDiscordGuild
+      summary: A guild (discord.guild.read; pending guilds need discord.guild.authorize)
+      responses:
+        '200':
+          description: Guild
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Guild'}
+        '404': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [guilds]
+      operationId: updateDiscordGuild
+      summary: Update the settings of an authorized guild (discord.guild.update)
+      description: Disabling the event sync deletes the Discord events pushed to the guild.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                event_sync: {type: boolean}
+      responses:
+        '200':
+          description: Updated guild
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Guild'}
+        '404': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/discord/guilds/{guild}/authorize:
+    parameters:
+      - $ref: '#/components/parameters/guild'
+    post:
+      tags: [guilds]
+      operationId: authorizeDiscordGuild
+      summary: Authorize a pending guild (discord.guild.authorize, step-up)
+      responses:
+        '200':
+          description: Authorized guild; roles and events are synced in the background
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Guild'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/discord/guilds/{guild}/revoke:
+    parameters:
+      - $ref: '#/components/parameters/guild'
+    post:
+      tags: [guilds]
+      operationId: revokeDiscordGuild
+      summary: Revoke a guild (discord.guild.authorize, step-up)
+      description: >-
+        Removes the roles the bot assigned and the Discord events it pushed, forgets the guild and its role
+        mappings, then leaves it when `leave` is true. A pending guild can be revoked too (rejected invitation).
+        The guild is first marked as being revoked (hidden from lists, nothing new is done there); if the
+        revocation fails midway, calling it again or the periodic reconcile finishes it.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                leave: {type: boolean, default: false}
+      responses:
+        '204': {description: Revoked}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/discord/guilds/{guild}/resync:
+    parameters:
+      - $ref: '#/components/parameters/guild'
+    post:
+      tags: [guilds]
+      operationId: resyncDiscordGuild
+      summary: Reconcile the roles and events of an authorized guild now (discord.guild.update)
+      responses:
+        '202': {description: Reconcile started}
+        '404': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/discord/guilds/{guild}/channels:
+    parameters:
+      - $ref: '#/components/parameters/guild'
+    get:
+      tags: [guilds]
+      operationId: listDiscordChannels
+      summary: Channels of an authorized guild, by position (discord.guild.read, live from Discord)
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of channels
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Channel'}}
+                  next_cursor: {type: string}
+        '404': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/discord/guilds/{guild}/roles:
+    parameters:
+      - $ref: '#/components/parameters/guild'
+    get:
+      tags: [guilds]
+      operationId: listDiscordRoles
+      summary: Roles of an authorized guild, highest first (discord.guild.read, live from Discord)
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of roles
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Role'}}
+                  next_cursor: {type: string}
+        '404': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/discord/guilds/{guild}/members:
+    parameters:
+      - $ref: '#/components/parameters/guild'
+    get:
+      tags: [guilds]
+      operationId: listDiscordMembers
+      summary: Members of an authorized guild by user ID, or a name prefix search (discord.guild.read, live, never stored)
+      parameters:
+        - {name: query, in: query, schema: {type: string, maxLength: 100}, description: Username or nickname prefix; a search answers a single page}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of members
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Member'}}
+                  next_cursor: {type: string}
+        '400': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/discord/guilds/{guild}/role-mappings:
+    parameters:
+      - $ref: '#/components/parameters/guild'
+    get:
+      tags: [guilds]
+      operationId: listDiscordRoleMappings
+      summary: Role mappings of an authorized guild (discord.guild.read)
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of role mappings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/RoleMapping'}}
+                  next_cursor: {type: string}
+        '404': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/discord/guilds/{guild}/role-mappings/{intranetRoleID}:
+    parameters:
+      - $ref: '#/components/parameters/guild'
+      - {name: intranetRoleID, in: path, required: true, schema: {type: string, description: Global intranet role ULID (the default role included)}}
+    put:
+      tags: [guilds]
+      operationId: putDiscordRoleMapping
+      summary: Map an intranet role to Discord roles (discord.guild.update)
+      description: >-
+        Every Discord role must be assignable by the bot (below its highest role, not managed by an
+        integration, not @everyone, not privileged), else 422 with `fields.discord_role_ids = not_assignable`. The guild
+        members are reconciled in the background.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [discord_role_ids]
+              properties:
+                discord_role_ids: {type: array, maxItems: 25, items: {type: string, pattern: '^[0-9]{1,20}$'}}
+      responses:
+        '200':
+          description: Role mapping
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoleMapping'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [guilds]
+      operationId: deleteDiscordRoleMapping
+      summary: Delete a role mapping (discord.guild.update); the managed roles it gave are removed
+      responses:
+        '204': {description: Deleted}
+        '404': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/discord/guilds/{guild}/events:
+    parameters:
+      - $ref: '#/components/parameters/guild'
+    get:
+      tags: [guilds]
+      operationId: listDiscordSyncedEvents
+      summary: Intranet events pushed to an authorized guild (discord.guild.read)
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of synced events
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/SyncedEvent'}}
+                  next_cursor: {type: string}
+        '404': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/discord/me/link:
+    get:
+      tags: [link]
+      operationId: getDiscordLink
+      summary: The caller's Discord link (username and avatar looked up live)
+      responses:
+        '200':
+          description: Link
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Link'}
+        '403': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [link]
+      operationId: startDiscordLink
+      summary: Start linking a Discord account (OAuth2 identify, authorization code + PKCE)
+      description: >-
+        The state and the PKCE verifier are kept server-side for 10 minutes, bound to the caller and single
+        use. Discord redirects to the web page `/app/profile/discord/callback`, which posts `code` and `state`
+        to `/v1/discord/me/link/callback`.
+      responses:
+        '200':
+          description: Discord authorization URL to open
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authorize_url]
+                properties:
+                  authorize_url: {type: string, format: uri}
+        '403': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [link]
+      operationId: deleteDiscordLink
+      summary: Unlink the caller's Discord account; the roles the bot gave are removed first
+      responses:
+        '204': {description: Unlinked (also when nothing was linked)}
+        '403': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/discord/me/link/callback:
+    post:
+      tags: [link]
+      operationId: completeDiscordLink
+      summary: Complete the account linking
+      description: >-
+        Exchanges the code, reads the Discord user ID and discards the Discord token. 400 `invalid_state`
+        (unknown, expired, used or another user's state), 400 `invalid_code`, 409 `discord_account_linked`
+        (the Discord account is linked to another user). Roles are reconciled in the background.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, state]
+              properties:
+                code: {type: string, maxLength: 512}
+                state: {type: string, maxLength: 128}
+      responses:
+        '200':
+          description: Link
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Link'}
+        '400': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+    apiKey: {type: http, scheme: bearer}
+  parameters:
+    limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
+    cursor: {name: cursor, in: query, schema: {type: string}}
+    guild: {name: guild, in: path, required: true, schema: {type: string, pattern: '^[0-9]{1,20}$', description: Guild snowflake}}
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    Config:
+      type: object
+      required: [enabled, application_id, install_url]
+      properties:
+        enabled: {type: boolean}
+        application_id: {type: string}
+        install_url: {type: string, description: '"Add to Discord" link (scope bot); empty without discord.guild.authorize on atl:discord:*:guild/*'}
+    Guild:
+      type: object
+      required: [id, name, icon_url, status, event_sync, bot_top_role_position]
+      properties:
+        id: {type: string}
+        name: {type: string, description: Live from Discord; empty when Discord is unreachable}
+        icon_url: {type: string}
+        status: {type: string, enum: [authorized, pending]}
+        event_sync: {type: boolean}
+        authorized_at: {type: string, format: date-time}
+        bot_top_role_position: {type: integer, description: Position of the bot's highest role; only roles below it are assignable}
+    Channel:
+      type: object
+      required: [id, name, type, parent_id, position]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        type: {type: string, enum: [text, voice, category, announcement, stage, forum, other]}
+        parent_id: {type: string, description: Category ID, empty at the top level}
+        position: {type: integer}
+    Role:
+      type: object
+      required: [id, name, color, position, managed, privileged, assignable]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        color: {type: integer}
+        position: {type: integer}
+        managed: {type: boolean, description: Managed by an integration (bot, boost)}
+        privileged:
+          type: boolean
+          description: >-
+            Carries an administration or moderation permission (ADMINISTRATOR, MANAGE_GUILD, MANAGE_ROLES,
+            MANAGE_CHANNELS, MANAGE_WEBHOOKS, MANAGE_GUILD_EXPRESSIONS, MANAGE_EVENTS, MANAGE_THREADS,
+            MANAGE_NICKNAMES, BAN_MEMBERS, KICK_MEMBERS, MODERATE_MEMBERS, MENTION_EVERYONE, MANAGE_MESSAGES,
+            VIEW_AUDIT_LOG). Never assignable; a mapped role that becomes privileged stops being assigned and
+            the grants the bot made are removed.
+        assignable: {type: boolean}
+    Member:
+      type: object
+      required: [user_id, username, display_name, avatar_url, role_ids, bot, linked]
+      properties:
+        user_id: {type: string}
+        username: {type: string}
+        display_name: {type: string, description: Nickname, else global name, else username}
+        avatar_url: {type: string}
+        role_ids: {type: array, items: {type: string}}
+        bot: {type: boolean}
+        linked: {type: boolean, description: Linked to an intranet account}
+    RoleMapping:
+      type: object
+      required: [intranet_role_id, discord_role_ids, updated_at]
+      properties:
+        intranet_role_id: {type: string}
+        discord_role_ids: {type: array, items: {type: string}}
+        updated_at: {type: string, format: date-time}
+    SyncedEvent:
+      type: object
+      required: [intranet_event_id, discord_event_id, starts_at, ends_at, synced_at]
+      properties:
+        intranet_event_id: {type: string}
+        discord_event_id: {type: string}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        synced_at: {type: string, format: date-time}
+    Link:
+      type: object
+      required: [linked]
+      properties:
+        linked: {type: boolean}
+        discord_user_id: {type: string}
+        username: {type: string, description: Live from Discord}
+        avatar_url: {type: string, description: Live from Discord}
+        linked_at: {type: string, format: date-time}

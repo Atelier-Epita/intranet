@@ -129,4 +129,10 @@ var permissions = join(
 	[]Permission{{Name: "devices.job.submit", Scope: Project}, {Name: "devices.file.manage", Scope: Project}},
 	// Notifications.
 	[]Permission{{Name: "notifications.webhook.manage", Scope: Global}, {Name: "notifications.broadcast.send", Scope: Global}},
+	// Discord: guild permissions are delegable per guild (atl:discord:*:guild/<guildID>).
+	[]Permission{
+		{Name: "discord.guild.authorize", Scope: Global, Sensitive: true},
+		{Name: "discord.guild.read", Scope: Global},
+		{Name: "discord.guild.update", Scope: Global},
+	},
 )
