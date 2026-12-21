@@ -25,6 +25,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/members/internal/api"
 	"github.com/Atelier-Epita/intranet/services/members/internal/config"
 	"github.com/Atelier-Epita/intranet/services/members/internal/history"
+	"github.com/Atelier-Epita/intranet/services/members/internal/login"
 	"github.com/Atelier-Epita/intranet/services/members/internal/member"
 	"github.com/Atelier-Epita/intranet/services/members/internal/membership"
 	"github.com/Atelier-Epita/intranet/services/members/internal/provision"
@@ -123,6 +124,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	logins, err := kafkax.NewConsumer(kcfg, login.Group, []string{login.SessionTopic}, login.Handler(mem, log), log)
+	if err != nil {
+		return err
+	}
 
 	srv := httpx.New(cfg.Common, log)
 	srv.AddCheck("mongo", mongox.Ping(client))
@@ -137,6 +142,7 @@ func run() error {
 	g.Go(func() error { return srv.Run(ctx) })
 	g.Go(func() error { return outbox.NewRelay(db, producer, log).Run(ctx) })
 	g.Go(func() error { return cons.Run(ctx) })
+	g.Go(func() error { return logins.Run(ctx) })
 	g.Go(func() error {
 		lease.RunEvery(ctx, lease.New(db, "members-purge", 2*cfg.PurgeInterval), cfg.PurgeInterval, log, func(ctx context.Context) error {
 			n, err := mem.PurgeDue(ctx)

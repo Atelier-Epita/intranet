@@ -18,7 +18,7 @@ plain JSON keyed by actor). Topics are auto-created locally.
 | `authz.apikey.v1` | authz | `authz.apikey.created`, `rotated`, `revoked` | gateway (API key cache invalidation) |
 | `members.member.v1` | members | `members.member.created`, `updated`, `status_changed`, `deleted`, `restored`, `erased` | authz (`erased`: revoke keys, remove assignments, delete login history), files (`erased`: delete the member's files), borrowing (in progress, group `borrowing-erasure`), events (`erased`: revoke the calendar token, remove from invitations, group `events-erasure`) |
 | `files.file.v1` | files | `files.file.uploaded`, `deleted` (identifiers only) | none yet |
-| `gateway.session.v1` | gateway | `gateway.session.created`, `failed`, `ended` | authz (`created` and `failed` → login history) |
+| `gateway.session.v1` | gateway | `gateway.session.created`, `failed`, `ended` | authz (`created` and `failed` → login history), members (`created` → missing profile, group `members-login`) |
 | `inventory.item.v1` | inventory | `inventory.item.created`, `updated`, `moved`, `status_changed`, `deleted`, `restored`, `purged` | none yet |
 | `inventory.stock.v1` | inventory | `inventory.stock.moved`, `low` | none yet (notifications later) |
 | `inventory.maintenance.v1` | inventory | `inventory.maintenance.plan_created`, `plan_updated`, `plan_deleted`, `task_due`, `task_completed` | none yet |

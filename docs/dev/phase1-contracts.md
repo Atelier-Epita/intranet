@@ -94,6 +94,6 @@ plain address for administration and finance; public pages link to their contact
 | `authz.assignment.v1`    | authz    | members (history) |
 | `authz.apikey.v1`        | authz    | gateway (cache invalidation) |
 | `members.member.v1`      | members  | authz (erasure: revoke keys/assignments), search later |
-| `gateway.session.v1`     | gateway  | authz (login history) |
+| `gateway.session.v1`     | gateway  | authz (login history), members (profile at first login) |
 
 Event type = `<service>.<aggregate>.<event>` (e.g. `members.member.created`), CloudEvents JSON, key = aggregate ID.

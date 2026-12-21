@@ -34,8 +34,9 @@ Success returns `201` with the member and `workspace_initial_password` (shown on
 `keycloak_link_failed` or `store_failed`, `attempts`); `POST /v1/members/provisionings/:id/retry` resumes after
 the completed steps. Without `GOOGLE_*` / `KEYCLOAK_*` settings, logging fakes are used (refused in production).
 
-Members can also appear without provisioning: `GET /v1/members/me` creates a minimal profile at first login
-(source `first_login`, names from Keycloak, or `Membre #<8 chars>`), and `POST /v1/members/sync/:id` creates
+Members can also appear without provisioning: a minimal profile is created at first login (source
+`first_login`, names from Keycloak) by the `gateway.session.created` consumer, or by `GET /v1/members/me` if it
+comes first (`Membre #<8 chars>` when Keycloak does not know the user; the consumer skips them), and `POST /v1/members/sync/:id` creates
 or refreshes a member from its Keycloak account (source `sync`). The Workspace address is only kept when it
 belongs to `GOOGLE_DOMAIN`.
 
@@ -119,6 +120,7 @@ Both run on every replica, guarded by a MongoDB lease (`locks` collection) so on
 | Kafka out | `members.training.v1` | `type_created`, `type_updated`, `type_deleted`, `validated`, `revoked` (IDs and dates only) |
 | Kafka out | `audit.records.v1` | `members.member.create/update/status_change/delete/restore/erase`, `members.member.read_private`, `members.member.export`, `members.member.gdpr_export`, `members.provisioning.create/retry`, `members.status.create/update/delete`, `members.term.create`, `members.mandate.create/update/delete`, `members.training.create/update/delete/validate/revoke` |
 | Kafka in | `authz.assignment.v1` | `created` / `deleted` for user subjects → `role_history` (consumer group `members`) |
+| Kafka in | `gateway.session.v1` | `created` → missing member profile (consumer group `members-login`) |
 
 Events and audit records are written to the outbox in the same transaction as the state and relayed to Kafka
 (see [Kafka](../architecture/kafka.md)). Event key = aggregate ID.
@@ -146,7 +148,7 @@ Events and audit records are written to the outbox in the same transaction as th
 | `HTTP_ADDR` | `:8082` | Listen address |
 | `PRINCIPAL_PUBLIC_KEY` | required | Verifies `X-Atl-Principal` |
 | `AUTHZ_URL` | `http://localhost:8081` | authz ConnectRPC endpoint |
-| `KAFKA_BROKERS` | `localhost:19092` | Outbox relay and `authz.assignment.v1` consumer |
+| `KAFKA_BROKERS` | `localhost:19092` | Outbox relay, `authz.assignment.v1` and `gateway.session.v1` consumers |
 | `MONGO_URI` | `mongodb://localhost:27017/?directConnection=true` | MongoDB (replica set required) |
 | `MONGO_DATABASE` | `members` | Database name |
 | `CRYPTO_KEK_SOURCE` | `env` | `env` or `barbican` |

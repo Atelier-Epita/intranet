@@ -280,6 +280,38 @@ func TestSelfAndSync(t *testing.T) {
 	}
 }
 
+func TestEnsureFromLogin(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testenv.As(admin)
+	id := provision.NewUUID()
+	list := func() []member.View {
+		t.Helper()
+		vs, err := e.Members.List(ctx, member.Filter{Scope: authzclient.Scope{All: true}}, "", 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return vs
+	}
+	// Deleted Keycloak account: no ghost profile.
+	if err := e.Members.EnsureFromLogin(ctx, id); err != nil || len(list()) != 0 {
+		t.Fatalf("unknown account: %v %+v", err, list())
+	}
+	e.Directory.FailGet = errors.New("down")
+	if err := e.Members.EnsureFromLogin(ctx, id); code(err) != "unavailable" {
+		t.Fatalf("directory down: %v", err)
+	}
+	e.Directory.FailGet = nil
+	e.Directory.Add(provision.User{ID: id, FirstName: "Zoé", LastName: "Roux"})
+	for range 2 {
+		if err := e.Members.EnsureFromLogin(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if vs := list(); len(vs) != 1 || vs[0].ID != id || vs[0].DisplayName != "Zoé Roux" {
+		t.Fatalf("listed: %+v", vs)
+	}
+}
+
 func TestList(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.As(admin)

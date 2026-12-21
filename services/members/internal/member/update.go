@@ -104,7 +104,30 @@ func (s *Service) EnsureSelf(ctx context.Context, id string) (Member, error) {
 	if err != nil && !errors.Is(err, provision.ErrNotFound) {
 		return m, providerDown(err)
 	}
-	m, err = s.createFromDirectory(ctx, id, u, "first_login")
+	return s.createAtLogin(ctx, id, u)
+}
+
+// EnsureFromLogin creates the missing profile of a user who logged in. Unlike EnsureSelf it skips
+// users without a Keycloak account: login events may be replayed after the account was deleted.
+func (s *Service) EnsureFromLogin(ctx context.Context, id string) error {
+	_, err := s.Load(ctx, id)
+	if !errors.Is(err, errNotFound) {
+		return err
+	}
+	u, err := s.Directory.GetUser(ctx, id)
+	if errors.Is(err, provision.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return providerDown(err)
+	}
+	_, err = s.createAtLogin(ctx, id, u)
+	return err
+}
+
+// createAtLogin creates a first login profile, tolerating a concurrent creation.
+func (s *Service) createAtLogin(ctx context.Context, id string, u provision.User) (Member, error) {
+	m, err := s.createFromDirectory(ctx, id, u, "first_login")
 	var p *problem.Problem
 	if errors.As(err, &p) && p.Code == "concurrent_modification" {
 		return s.Load(ctx, id)
