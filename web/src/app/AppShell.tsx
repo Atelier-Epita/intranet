@@ -14,6 +14,7 @@ import { NotificationBell } from './NotificationBell';
 import { queryClient } from './queryClient';
 import { SearchBar } from './SearchBar';
 import { SessionProvider } from './SessionContext';
+import { ShareButton } from './ShareButton';
 import { SideNav } from './SideNav';
 import { StepUpProvider } from './StepUpDialog';
 import { UserMenu } from './UserMenu';
@@ -72,6 +73,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
                       <SearchBar />
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
+                      <ShareButton />
                       <NotificationBell />
                       <UserMenu me={me} />
                     </div>
