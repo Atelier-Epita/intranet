@@ -120,7 +120,7 @@ jobs:
         working-directory: services/vision
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.14"
           enable-cache: true
@@ -220,7 +220,7 @@ jobs:
           path: cov
       - id: c
         run: echo "go=$(find cov -name c.out | paste -sd, -)" >> "$GITHUB_OUTPUT"
-      - uses: SonarSource/sonarqube-scan-action@v8
+      - uses: SonarSource/sonarqube-scan-action@v9
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
