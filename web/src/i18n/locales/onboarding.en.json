@@ -6,6 +6,8 @@
   "photo": "Profile photo (optional)",
   "photoPick": "Choose a photo",
   "mfa": "Two-factor authentication (optional)",
+  "next": "Continue",
+  "back": "Back",
   "submit": "Finish",
   "done": "Profile completed.",
   "request": "Ask for the onboarding form again",

@@ -6,6 +6,8 @@
   "photo": "Photo de profil (facultatif)",
   "photoPick": "Choisir une photo",
   "mfa": "Authentification à deux facteurs (facultatif)",
+  "next": "Continuer",
+  "back": "Retour",
   "submit": "Terminer",
   "done": "Profil complété.",
   "request": "Redemander le formulaire d'accueil",

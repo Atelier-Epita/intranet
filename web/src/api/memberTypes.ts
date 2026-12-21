@@ -64,7 +64,11 @@ export type MemberPatch = Partial<Omit<MemberInput, 'status'>> & { avatar_key?: 
 /** Onboarding form of the caller. */
 export type OnboardingInput = Required<
   Pick<MemberInput, 'first_name' | 'last_name' | 'personal_email' | 'phone'>
-> & { avatar_key?: string };
+> & {
+  avatar_key?: string;
+  /** Saves the profile but keeps the onboarding pending. */
+  draft?: boolean;
+};
 
 export interface MemberFilters {
   q?: string;

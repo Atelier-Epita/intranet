@@ -17,10 +17,10 @@ La page comporte trois onglets : **Profil** (votre profil et **Mes données**), 
 
 À votre première connexion, un formulaire d'accueil s'affiche avant l'intranet :
 
-1. **Liez votre compte Discord** (étape absente si l'intégration Discord est désactivée).
-2. Vérifiez **Prénom** et **Nom**, puis indiquez votre **E-mail personnel** et votre **Téléphone** (obligatoires).
-3. Ajoutez si vous le souhaitez une **photo de profil** et un **second facteur**.
-4. Cliquez sur **Terminer**.
+1. Vérifiez **Prénom** et **Nom**, puis indiquez votre **E-mail personnel** et votre **Téléphone** (obligatoires).
+2. Ajoutez si vous le souhaitez une **photo de profil** et un **second facteur**, puis cliquez sur **Continuer**.
+3. **Liez votre compte Discord**. Cette étape est absente s'il est déjà lié ou si l'intégration est désactivée : le
+   bouton précédent s'appelle alors **Terminer**.
 
 Un administrateur peut vous redemander de remplir ce formulaire : il s'affichera à votre prochaine visite.
 

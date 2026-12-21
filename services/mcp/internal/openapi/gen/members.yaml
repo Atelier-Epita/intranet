@@ -99,6 +99,7 @@ paths:
                 personal_email: {type: string, format: email}
                 phone: {type: string}
                 avatar_key: {type: string, description: File ID of the profile photo}
+                draft: {type: boolean, description: Save the profile but keep the onboarding pending}
       responses:
         '200': {$ref: '#/components/responses/Member'}
         default: {$ref: '#/components/responses/Problem'}

@@ -47,8 +47,8 @@ pages by the onboarding form (checked once per visit). `PUT /v1/members/me/onboa
 personal e-mail, phone (all required) and the optional photo, then clears the flag; it answers
 `409 onboarding_not_required` otherwise, so names stay read-only outside the onboarding.
 `POST /v1/members/:id/onboarding` (`members.member.update`) sets the flag again. Both are recorded as
-`members.member.updated` (field `onboarding_required`). The Discord link is only required by the web app, when the
-integration is enabled and reachable.
+`members.member.updated` (field `onboarding_required`). The Discord link comes last and is only required by the web app, when the
+integration is enabled and reachable: the form is first saved with `draft: true`, which keeps the flag set.
 
 **Profile photos (files delegate)**: `avatar_key` is the ID of a file owned by `atl:members:*:member/<id>`. Through
 `POST /internal/v1/attachments/authorize`, users write files on their own profile and any user reads them: never

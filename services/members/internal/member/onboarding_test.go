@@ -27,7 +27,13 @@ func TestOnboarding(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}
-	v, err := e.Members.CompleteOnboarding(ctx, id, in)
+	draft := in
+	draft.Draft = true
+	v, err := e.Members.CompleteOnboarding(ctx, id, draft)
+	if err != nil || !v.OnboardingRequired || v.FirstName != "Zoé" {
+		t.Fatalf("draft: %v %+v", err, v)
+	}
+	v, err = e.Members.CompleteOnboarding(ctx, id, in)
 	if err != nil || v.OnboardingRequired || v.DisplayName != "Zoé Roux" || v.AvatarKey != avatar ||
 		v.Private == nil || v.Private.Phone != in.Phone {
 		t.Fatalf("complete: %v %+v", err, v)

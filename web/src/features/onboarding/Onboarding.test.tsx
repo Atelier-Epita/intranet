@@ -8,7 +8,10 @@ import { renderWithRouter } from '../../test/router';
 import { config } from '../discord/fixtures';
 import { OnboardingGate } from './OnboardingGate';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
 
 const me = (over: Partial<Member> = {}) =>
   member({ id: 'kc-1', onboarding_required: true, private: {}, ...over });
@@ -48,15 +51,43 @@ describe('OnboardingGate', () => {
     expect(await screen.findByText('contenu')).toBeVisible();
   });
 
-  it('asks to link Discord before the form', async () => {
-    setup({
+  it('saves the profile, then asks to link Discord', async () => {
+    const user = userEvent.setup();
+    const filled = me({ private: { personal_email: 'g@x.org', phone: '0102030405' } });
+    const api = setup({
+      'GET /v1/members/me': filled,
       'GET /v1/discord/config': config,
       'GET /v1/discord/me/link': { linked: false },
+      'PUT /v1/members/me/onboarding': filled,
     });
-    expect(
-      await screen.findByRole('button', { name: 'Lier mon compte Discord' }, { timeout: 5000 }),
-    ).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Terminer' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Continuer' }, { timeout: 5000 }));
+    expect(await screen.findByRole('button', { name: 'Lier mon compte Discord' })).toBeVisible();
+    expect(api.find('PUT /v1/members/me/onboarding')[0]?.body).toMatchObject({ draft: true });
+    expect(sessionStorage.getItem('onboarding-discord')).toBe('kc-1');
+    await user.click(screen.getByRole('button', { name: 'Retour' }));
+    expect(await screen.findByRole('button', { name: 'Continuer' })).toBeVisible();
+    expect(sessionStorage.getItem('onboarding-discord')).toBeNull();
+  });
+
+  it('finishes by itself when coming back from Discord', async () => {
+    sessionStorage.setItem('onboarding-discord', 'kc-1');
+    const api = setup({
+      'GET /v1/members/me': me({ private: { personal_email: 'g@x.org', phone: '0102030405' } }),
+      'GET /v1/discord/config': config,
+      'GET /v1/discord/me/link': { linked: true, username: 'grace' },
+      'PUT /v1/members/me/onboarding': me({ onboarding_required: undefined }),
+    });
+    await waitFor(() => expect(api.find('PUT /v1/members/me/onboarding')).toHaveLength(1), {
+      timeout: 5000,
+    });
+    expect(await screen.findByText('contenu')).toBeVisible();
+    expect(api.find('PUT /v1/members/me/onboarding')[0]?.body).toEqual({
+      first_name: 'Grace',
+      last_name: 'Hopper',
+      personal_email: 'g@x.org',
+      phone: '0102030405',
+    });
+    expect(sessionStorage.getItem('onboarding-discord')).toBeNull();
   });
 
   it('skips Discord when its service is down', async () => {

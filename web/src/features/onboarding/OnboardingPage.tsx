@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getMyLink } from '../../api/discord';
 import { completeOnboarding } from '../../api/members';
-import type { Member } from '../../api/memberTypes';
+import type { Member, OnboardingInput } from '../../api/memberTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { Card } from '../../components/Card';
 import { mergeFieldErrors } from '../../components/form/errors';
@@ -22,10 +22,30 @@ import { TwoFactorSection } from '../profile/TwoFactorSection';
 import { onboardingKey } from './queries';
 
 const FORM_ID = 'onboarding-form';
+/** Member ID whose profile is saved and who only has Discord left (survives the redirect). */
+const DISCORD_STEP = 'onboarding-discord';
+
+/** Saves the form; the gate opens the app once the onboarding is no longer required. */
+function useSave(onDraft?: () => void) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: OnboardingInput) => completeOnboarding(input),
+    onSuccess: (m) => {
+      if (m.onboarding_required) onDraft?.();
+      else {
+        sessionStorage.removeItem(DISCORD_STEP);
+        toast.success(t('onboarding.done'));
+      }
+      void client.invalidateQueries({ queryKey: memberKeys.all });
+      client.setQueryData(onboardingKey, m);
+    },
+  });
+}
 
 /**
- * Onboarding: Discord first (its redirect would lose a half-filled form), then the profile.
- * Discord is skipped when the integration is disabled or unavailable.
+ * Onboarding: the profile, then the Discord link. The profile is saved first because Discord
+ * redirects the page. Discord is skipped when linked, disabled or unavailable.
  */
 export function OnboardingPage({ member }: { member: Member }) {
   const { t } = useTranslation();
@@ -35,9 +55,32 @@ export function OnboardingPage({ member }: { member: Member }) {
     queryFn: ({ signal }) => getMyLink(signal),
     enabled: config.data?.enabled === true,
   });
-  let content = <OnboardingForm member={member} />;
+  const [discordStep, setDiscordStep] = useState(
+    () => sessionStorage.getItem(DISCORD_STEP) === member.id,
+  );
+  const needsLink = link.data?.linked === false;
+
+  function goTo(discord: boolean) {
+    if (discord) sessionStorage.setItem(DISCORD_STEP, member.id);
+    else sessionStorage.removeItem(DISCORD_STEP);
+    setDiscordStep(discord);
+  }
+
+  let content = <OnboardingForm member={member} needsLink={needsLink} onDraft={() => goTo(true)} />;
   if (config.isLoading || link.isLoading) content = <Skeleton lines={6} />;
-  else if (link.data?.linked === false) content = <LinkedAccountsCard />;
+  else if (discordStep && !needsLink) content = <Finish member={member} />;
+  else if (discordStep) {
+    content = (
+      <>
+        <LinkedAccountsCard />
+        <div>
+          <Button color="secondary" onPress={() => goTo(false)}>
+            {t('onboarding.back')}
+          </Button>
+        </div>
+      </>
+    );
+  }
   return (
     <section
       aria-labelledby="onboarding-title"
@@ -51,27 +94,34 @@ export function OnboardingPage({ member }: { member: Member }) {
   );
 }
 
-function OnboardingForm({ member }: { member: Member }) {
+/** Completes the onboarding with the saved profile once Discord is linked. */
+function Finish({ member }: { member: Member }) {
+  const { mutate, isError, error } = useSave();
+  const started = useRef(false);
+  const { first_name, last_name, personal_email, phone } = valuesOf(member);
+  const finish = () => mutate({ first_name, last_name, personal_email, phone });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    finish();
+  }, []);
+  return isError ? <ProblemAlert error={error} onRetry={finish} /> : <Skeleton lines={2} />;
+}
+
+interface OnboardingFormProps {
+  member: Member;
+  /** The Discord step follows: the profile is saved as a draft. */
+  needsLink: boolean;
+  onDraft: () => void;
+}
+
+function OnboardingForm({ member, needsLink, onDraft }: OnboardingFormProps) {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const [values, setValues] = useState(() => valuesOf(member));
   const [avatarKey, setAvatarKey] = useState(member.avatar_key);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const mutation = useMutation({
-    mutationFn: () =>
-      completeOnboarding({
-        first_name: values.first_name.trim(),
-        last_name: values.last_name.trim(),
-        personal_email: values.personal_email.trim(),
-        phone: values.phone.trim(),
-        avatar_key: avatarKey,
-      }),
-    onSuccess: (m) => {
-      toast.success(t('onboarding.done'));
-      void client.invalidateQueries({ queryKey: memberKeys.all });
-      client.setQueryData(onboardingKey, m);
-    },
-  });
+  const mutation = useSave(onDraft);
   const fieldErrors = mergeFieldErrors(errors, mutation.error);
 
   function submit(e: FormEvent) {
@@ -81,7 +131,15 @@ function OnboardingForm({ member }: { member: Member }) {
       if (!values[key].trim()) found[key] = 'required';
     }
     setErrors(found);
-    if (Object.keys(found).length === 0) mutation.mutate();
+    if (Object.keys(found).length > 0) return;
+    mutation.mutate({
+      first_name: values.first_name.trim(),
+      last_name: values.last_name.trim(),
+      personal_email: values.personal_email.trim(),
+      phone: values.phone.trim(),
+      avatar_key: avatarKey,
+      draft: needsLink || undefined,
+    });
   }
 
   const input = (
@@ -134,7 +192,7 @@ function OnboardingForm({ member }: { member: Member }) {
           isLoading={mutation.isPending}
           showTextWhileLoading
         >
-          {t('onboarding.submit')}
+          {t(needsLink ? 'onboarding.next' : 'onboarding.submit')}
         </Button>
       </div>
     </>

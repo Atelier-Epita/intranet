@@ -14,6 +14,8 @@ type Onboarding struct {
 	PersonalEmail string  `json:"personal_email"`
 	Phone         string  `json:"phone"`
 	AvatarKey     *string `json:"avatar_key"`
+	// Draft saves the profile but keeps the onboarding pending (a step remains).
+	Draft bool `json:"draft"`
 }
 
 // RequestOnboarding makes the member fill the onboarding form the next time they open the intranet.
@@ -40,7 +42,7 @@ func (s *Service) CompleteOnboarding(ctx context.Context, id string, in Onboardi
 	if !m.OnboardingRequired {
 		return View{}, problem.Conflict("onboarding_not_required", "the onboarding form is already completed")
 	}
-	required := false
+	required := in.Draft
 	p := Patch{FirstName: &in.FirstName, LastName: &in.LastName, PersonalEmail: &in.PersonalEmail, Phone: &in.Phone,
 		AvatarKey: in.AvatarKey, onboarding: &required}
 	// A generated display name follows the names; a chosen one is kept.
