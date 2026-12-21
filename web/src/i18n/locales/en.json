@@ -399,5 +399,15 @@
     "revoke": "Revoke",
     "revokeConfirm": "The feed will stop working in all your apps.",
     "revoked": "Feed revoked."
+  },
+  "share": {
+    "label": "Share this page",
+    "copied": "Link copied to the clipboard",
+    "copyFailed": "Link created, copy it by hand",
+    "failed": "Could not create the share link",
+    "title": "Shared link",
+    "redirecting": "Opening the shared page…",
+    "notFound": "This link does not exist or has expired",
+    "notFoundHint": "Short links expire 180 days after they were last shared. Ask for a new one."
   }
 }

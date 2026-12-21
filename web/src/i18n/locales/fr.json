@@ -400,5 +400,15 @@
     "revoke": "Révoquer",
     "revokeConfirm": "Le flux cessera de fonctionner dans toutes vos applications.",
     "revoked": "Flux révoqué."
+  },
+  "share": {
+    "label": "Partager cette page",
+    "copied": "Lien copié dans le presse-papiers",
+    "copyFailed": "Lien créé, copiez-le manuellement",
+    "failed": "Impossible de créer le lien de partage",
+    "title": "Lien partagé",
+    "redirecting": "Ouverture de la page partagée…",
+    "notFound": "Ce lien n'existe pas ou a expiré",
+    "notFoundHint": "Les liens courts expirent 180 jours après leur dernier partage. Demandez-en un nouveau."
   }
 }

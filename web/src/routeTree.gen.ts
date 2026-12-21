@@ -28,6 +28,7 @@ import { Route as AppProfileRouteImport } from './routes/app/profile'
 import { Route as AppSalesRouteImport } from './routes/app/sales'
 import { Route as AppSearchRouteImport } from './routes/app/search'
 import { Route as QCodeRouteImport } from './routes/q.$code'
+import { Route as SIdRouteImport } from './routes/s.$id'
 import { Route as PublicEventsEventIdRouteImport } from './routes/_public/events_.$eventId'
 import { Route as AppAdminIndexRouteImport } from './routes/app/admin/index'
 import { Route as AppAdminApiKeysRouteImport } from './routes/app/admin/api-keys'
@@ -64,6 +65,7 @@ import { Route as AppProjectsIndexRouteImport } from './routes/app/projects/inde
 import { Route as AppProjectsProjectIdRouteImport } from './routes/app/projects/$projectId'
 import { Route as AppProjectsNewRouteImport } from './routes/app/projects/new'
 import { Route as AppQCodeRouteImport } from './routes/app/q.$code'
+import { Route as AppSIdRouteImport } from './routes/app/s.$id'
 import { Route as AppSalesIndexRouteImport } from './routes/app/sales/index'
 import { Route as AppSalesCategoriesRouteImport } from './routes/app/sales/categories'
 import { Route as AppSalesDashboardRouteImport } from './routes/app/sales/dashboard'
@@ -192,6 +194,11 @@ const AppSearchRoute = AppSearchRouteImport.update({
 const QCodeRoute = QCodeRouteImport.update({
   id: '/q/$code',
   path: '/q/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SIdRoute = SIdRouteImport.update({
+  id: '/s/$id',
+  path: '/s/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PublicEventsEventIdRoute = PublicEventsEventIdRouteImport.update({
@@ -372,6 +379,11 @@ const AppProjectsNewRoute = AppProjectsNewRouteImport.update({
 const AppQCodeRoute = AppQCodeRouteImport.update({
   id: '/q/$code',
   path: '/q/$code',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSIdRoute = AppSIdRouteImport.update({
+  id: '/s/$id',
+  path: '/s/$id',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSalesIndexRoute = AppSalesIndexRouteImport.update({
@@ -579,6 +591,7 @@ export interface FileRoutesByFullPath {
   '/app/sales': typeof AppSalesRouteWithChildren
   '/app/search': typeof AppSearchRoute
   '/q/$code': typeof QCodeRoute
+  '/s/$id': typeof SIdRoute
   '/app/': typeof AppIndexRoute
   '/events/$eventId': typeof PublicEventsEventIdRoute
   '/app/admin/api-keys': typeof AppAdminApiKeysRoute
@@ -608,6 +621,7 @@ export interface FileRoutesByFullPath {
   '/app/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/app/projects/new': typeof AppProjectsNewRoute
   '/app/q/$code': typeof AppQCodeRoute
+  '/app/s/$id': typeof AppSIdRoute
   '/app/sales/categories': typeof AppSalesCategoriesRoute
   '/app/sales/dashboard': typeof AppSalesDashboardRoute
   '/app/sales/orders': typeof AppSalesOrdersRoute
@@ -664,6 +678,7 @@ export interface FileRoutesByTo {
   '/app/profile': typeof AppProfileRoute
   '/app/search': typeof AppSearchRoute
   '/q/$code': typeof QCodeRoute
+  '/s/$id': typeof SIdRoute
   '/': typeof PublicIndexRoute
   '/app': typeof AppIndexRoute
   '/events/$eventId': typeof PublicEventsEventIdRoute
@@ -694,6 +709,7 @@ export interface FileRoutesByTo {
   '/app/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/app/projects/new': typeof AppProjectsNewRoute
   '/app/q/$code': typeof AppQCodeRoute
+  '/app/s/$id': typeof AppSIdRoute
   '/app/sales/categories': typeof AppSalesCategoriesRoute
   '/app/sales/dashboard': typeof AppSalesDashboardRoute
   '/app/sales/orders': typeof AppSalesOrdersRoute
@@ -757,6 +773,7 @@ export interface FileRoutesById {
   '/app/sales': typeof AppSalesRouteWithChildren
   '/app/search': typeof AppSearchRoute
   '/q/$code': typeof QCodeRoute
+  '/s/$id': typeof SIdRoute
   '/_public/': typeof PublicIndexRoute
   '/app/': typeof AppIndexRoute
   '/_public/events_/$eventId': typeof PublicEventsEventIdRoute
@@ -787,6 +804,7 @@ export interface FileRoutesById {
   '/app/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/app/projects/new': typeof AppProjectsNewRoute
   '/app/q/$code': typeof AppQCodeRoute
+  '/app/s/$id': typeof AppSIdRoute
   '/app/sales/categories': typeof AppSalesCategoriesRoute
   '/app/sales/dashboard': typeof AppSalesDashboardRoute
   '/app/sales/orders': typeof AppSalesOrdersRoute
@@ -851,6 +869,7 @@ export interface FileRouteTypes {
     | '/app/sales'
     | '/app/search'
     | '/q/$code'
+    | '/s/$id'
     | '/app/'
     | '/events/$eventId'
     | '/app/admin/api-keys'
@@ -880,6 +899,7 @@ export interface FileRouteTypes {
     | '/app/projects/$projectId'
     | '/app/projects/new'
     | '/app/q/$code'
+    | '/app/s/$id'
     | '/app/sales/categories'
     | '/app/sales/dashboard'
     | '/app/sales/orders'
@@ -936,6 +956,7 @@ export interface FileRouteTypes {
     | '/app/profile'
     | '/app/search'
     | '/q/$code'
+    | '/s/$id'
     | '/'
     | '/app'
     | '/events/$eventId'
@@ -966,6 +987,7 @@ export interface FileRouteTypes {
     | '/app/projects/$projectId'
     | '/app/projects/new'
     | '/app/q/$code'
+    | '/app/s/$id'
     | '/app/sales/categories'
     | '/app/sales/dashboard'
     | '/app/sales/orders'
@@ -1028,6 +1050,7 @@ export interface FileRouteTypes {
     | '/app/sales'
     | '/app/search'
     | '/q/$code'
+    | '/s/$id'
     | '/_public/'
     | '/app/'
     | '/_public/events_/$eventId'
@@ -1058,6 +1081,7 @@ export interface FileRouteTypes {
     | '/app/projects/$projectId'
     | '/app/projects/new'
     | '/app/q/$code'
+    | '/app/s/$id'
     | '/app/sales/categories'
     | '/app/sales/dashboard'
     | '/app/sales/orders'
@@ -1108,6 +1132,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   KitRoute: typeof KitRoute
   QCodeRoute: typeof QCodeRoute
+  SIdRoute: typeof SIdRoute
   FinanceBankCallbackRoute: typeof FinanceBankCallbackRoute
 }
 
@@ -1244,6 +1269,13 @@ declare module '@tanstack/react-router' {
       path: '/q/$code'
       fullPath: '/q/$code'
       preLoaderRoute: typeof QCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/s/$id': {
+      id: '/s/$id'
+      path: '/s/$id'
+      fullPath: '/s/$id'
+      preLoaderRoute: typeof SIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_public/events_/$eventId': {
@@ -1496,6 +1528,13 @@ declare module '@tanstack/react-router' {
       path: '/q/$code'
       fullPath: '/app/q/$code'
       preLoaderRoute: typeof AppQCodeRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/s/$id': {
+      id: '/app/s/$id'
+      path: '/s/$id'
+      fullPath: '/app/s/$id'
+      preLoaderRoute: typeof AppSIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/sales/': {
@@ -1924,6 +1963,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdRoute: typeof AppProjectsProjectIdRoute
   AppProjectsNewRoute: typeof AppProjectsNewRoute
   AppQCodeRoute: typeof AppQCodeRoute
+  AppSIdRoute: typeof AppSIdRoute
   AppBorrowingIndexRoute: typeof AppBorrowingIndexRoute
   AppEventsIndexRoute: typeof AppEventsIndexRoute
   AppInventoryIndexRoute: typeof AppInventoryIndexRoute
@@ -1958,6 +1998,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdRoute: AppProjectsProjectIdRoute,
   AppProjectsNewRoute: AppProjectsNewRoute,
   AppQCodeRoute: AppQCodeRoute,
+  AppSIdRoute: AppSIdRoute,
   AppBorrowingIndexRoute: AppBorrowingIndexRoute,
   AppEventsIndexRoute: AppEventsIndexRoute,
   AppInventoryIndexRoute: AppInventoryIndexRoute,
@@ -1978,6 +2019,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   KitRoute: KitRoute,
   QCodeRoute: QCodeRoute,
+  SIdRoute: SIdRoute,
   FinanceBankCallbackRoute: FinanceBankCallbackRoute,
 }
 export const routeTree = rootRouteImport
