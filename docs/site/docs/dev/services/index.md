@@ -27,6 +27,7 @@ description: Index of the services, ports and implementation status.
 | [mcp](./mcp.md) | Go | 8096 | 9196 | none | Implemented (MCP server for AI assistants) |
 | [signatures](./signatures.md) | Go | 8097 | 9197 | MongoDB (+ Documenso) | Implemented (compose `signing` profile) |
 | [discord](./discord.md) | Go | 8098 | 9198 | MongoDB | Implemented (disabled without `DISCORD_BOT_TOKEN`) |
+| [shortlinks](./shortlinks.md) | Go | 8099 | 9199 | MongoDB | Implemented |
 
 The HTTP ports are the code defaults (`HTTP_ADDR`); metrics are served on a private listener
 (`METRICS_ADDR`) — `:9090` by default for the phase 1 services, the listed port for the others. All Go services

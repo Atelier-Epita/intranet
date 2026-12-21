@@ -19,6 +19,7 @@ use (
 	./services/projects
 	./services/sales
 	./services/search
+	./services/shortlinks
 	./services/signatures
 	./tools
 )

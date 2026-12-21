@@ -1,0 +1,95 @@
+openapi: 3.1.0
+info:
+  title: Short links API
+  version: 1.0.0
+  description: |
+    Short share links to intranet pages: `<web>/s/<id>` opens the page and state (search, filters, open panel)
+    of the shared path once the visitor is logged in. User sessions only: API keys and services get 403.
+
+    A link grants nothing: the target page runs its own permission checks. Only intranet paths (`/app…`)
+    are accepted, never another origin nor another short link, so a link cannot become an open redirect.
+
+    IDs are random URL-safe base64 (RFC 4648 §5, no padding), 6 characters by default. A colliding ID is
+    drawn again; after 4 collisions at one length the length grows by one character. A link lives 180 days;
+    sharing the same path again returns the same link and renews its lifetime. Expired links answer 404 and
+    their IDs become free again. Link ARN: `atl:shortlinks:*:link/<id>`.
+servers:
+  - url: https://api.atelier-maker.fr
+security:
+  - session: []
+tags:
+  - name: links
+    description: Short share links
+paths:
+  /v1/shortlinks:
+    post:
+      tags: [links]
+      operationId: createShortLink
+      summary: Shorten an intranet path (reuses and renews a live link to the same path)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path:
+                  type: string
+                  maxLength: 2048
+                  description: Same-origin intranet path with its query and fragment, e.g. `/app/search?q=dupont`
+      responses:
+        '200':
+          description: The short link
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ShortLink'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/shortlinks/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9_-]{1,22}$'}}
+    get:
+      tags: [links]
+      operationId: getShortLink
+      summary: Resolve a short link
+      responses:
+        '200':
+          description: The short link
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ShortLink'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: atl_session}
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: string}
+        instance: {type: string}
+        fields: {type: object, additionalProperties: {type: string}}
+    ShortLink:
+      type: object
+      required: [id, path, url, created_at, expires_at]
+      properties:
+        id: {type: string, description: URL-safe base64}
+        path: {type: string, description: Intranet path to open}
+        url: {type: string, description: 'Shareable address, `<web>/s/<id>`'}
+        created_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time, description: Renewed each time the same path is shared}
