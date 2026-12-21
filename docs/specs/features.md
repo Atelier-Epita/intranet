@@ -201,6 +201,12 @@ Entry point for selling what the makerspace produces (details in [sales](./sales
 - Narrowed search bars: filter/sort the list below, no menu.
 - Search as you type (debounced, see [frontend](./frontend.md)). Backend: OpenSearch.
 
+## Sharing
+
+- Discreet share button in the top bar: creates a short link `https://<web>/s/<id>` to the current page and
+  state, and copies it to the clipboard. Opening it follows the normal login flow and access checks.
+- Links expire after 180 days; sharing the same page again renews it ([decision](./decisions/2026-12-21-short-links.md)).
+
 ## Bulk operations
 
 - Pagination everywhere (cursor-based).
