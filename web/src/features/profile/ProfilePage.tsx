@@ -20,6 +20,7 @@ import { saveDownload } from '../../lib/download';
 import { Permissions } from '../../lib/permissions';
 import { LinkedAccountsCard } from '../discord/LinkedAccountsCard';
 import { CalendarTokenSection } from '../events/CalendarTokenSection';
+import { MemberAvatar } from '../members/MemberAvatar';
 import { MemberEditForm } from '../members/MemberEditModal';
 import { memberKeys } from '../members/queries';
 import { NotificationSettings, SETTINGS_ANCHOR } from '../notifications/NotificationSettings';
@@ -106,6 +107,7 @@ function MyProfile({ member }: { member: Member }) {
   const edit = useRouteOverlay('profile-edit');
   return (
     <div className="flex flex-col gap-5">
+      <MemberAvatar member={member} />
       <DetailList
         items={[
           { label: t('members.fields.name'), value: `${member.first_name} ${member.last_name}` },

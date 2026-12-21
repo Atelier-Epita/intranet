@@ -93,6 +93,7 @@ func (s *Service) View(ctx context.Context, m Member, withPrivate bool) (View, e
 		WorkspaceEmail: m.WorkspaceEmail, Pronouns: m.Pronouns, Locale: m.Locale, Poles: nonNil(m.Poles),
 		SiteIDs: nonNil(m.SiteIDs), Status: m.Status, AvatarKey: m.AvatarKey, CreatedAt: m.CreatedAt,
 		UpdatedAt: m.UpdatedAt, DeletedAt: m.DeletedAt, PurgeAt: m.PurgeAt, Erased: m.ErasedAt != nil,
+		OnboardingRequired: m.OnboardingRequired,
 	}
 	if !withPrivate || m.ErasedAt != nil {
 		return v, nil

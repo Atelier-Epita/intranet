@@ -48,7 +48,7 @@ type Handler struct {
 	Authz      Authorizer
 }
 
-// Register mounts routes under /v1/members.
+// Register mounts routes under /v1/members and the files delegate.
 func (h *Handler) Register(r gin.IRouter) {
 	g := r.Group("/v1/members", principal.RequireAuth())
 	g.GET("", h.list)
@@ -56,6 +56,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.GET("/directory", h.directory)
 	g.GET("/me", h.me)
 	g.GET("/me/export", h.gdprExport)
+	g.PUT("/me/onboarding", h.completeOnboarding)
 	g.GET("/export.csv", h.exportCSV)
 	g.POST("/import", h.importCSV)
 	g.POST("/bulk", h.bulk)
@@ -68,11 +69,13 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.PATCH("/:id", h.update)
 	g.DELETE("/:id", h.delete)
 	g.POST("/:id/restore", h.restore)
+	g.POST("/:id/onboarding", h.requestOnboarding)
 	g.PUT("/:id/status", h.setStatus)
 	g.GET("/:id/history", h.history)
 	g.GET("/:id/terms", h.terms)
 	h.registerMandates(g)
 	h.registerValidations(g)
+	r.Group("/internal/v1", principal.RequireAuth()).POST("/attachments/authorize", h.authorizeAttachment)
 }
 
 type pageQuery struct {

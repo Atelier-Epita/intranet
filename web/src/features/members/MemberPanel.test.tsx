@@ -64,6 +64,22 @@ describe('MemberPanel profile', () => {
     expect(within(dialog).getByText(/effacement prévu le/)).toBeInTheDocument();
   });
 
+  it('asks for the onboarding form again', async () => {
+    const user = userEvent.setup();
+    const { api } = setup(
+      { 'POST /v1/members/m1/onboarding': member({ onboarding_required: true }) },
+      [Permissions.membersUpdate],
+    );
+    const dialog = await panel();
+    await user.click(
+      within(dialog).getByRole('button', { name: "Redemander le formulaire d'accueil" }),
+    );
+    expect(
+      await within(dialog).findByRole('button', { name: "Formulaire d'accueil en attente" }),
+    ).toBeDisabled();
+    expect(api.find('POST /v1/members/m1/onboarding')).toHaveLength(1);
+  });
+
   it('reveals private fields on demand', async () => {
     const user = userEvent.setup();
     const { api } = setup({}, [Permissions.membersReadPrivate]);

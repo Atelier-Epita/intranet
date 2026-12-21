@@ -40,6 +40,20 @@ comes first (`Membre #<8 chars>` when Keycloak does not know the user; the consu
 or refreshes a member from its Keycloak account (source `sync`). The Workspace address is only kept when it
 belongs to `GOOGLE_DOMAIN`.
 
+## Onboarding
+
+Every new member (any source) starts with `onboarding_required`. While it is set, the web app replaces its private
+pages by the onboarding form (checked once per visit). `PUT /v1/members/me/onboarding` saves first and last name,
+personal e-mail, phone (all required) and the optional photo, then clears the flag; it answers
+`409 onboarding_not_required` otherwise, so names stay read-only outside the onboarding.
+`POST /v1/members/:id/onboarding` (`members.member.update`) sets the flag again. Both are recorded as
+`members.member.updated` (field `onboarding_required`). The Discord link is only required by the web app, when the
+integration is enabled and reachable.
+
+**Profile photos (files delegate)**: `avatar_key` is the ID of a file owned by `atl:members:*:member/<id>`. Through
+`POST /internal/v1/attachments/authorize`, users write files on their own profile and any user reads them: never
+attach a confidential file to this owner.
+
 ## Profile and privacy
 
 - Validation: names 1–64 characters, display name ≤ 64, pronouns ≤ 32, locale `fr`/`en` (default `fr`),

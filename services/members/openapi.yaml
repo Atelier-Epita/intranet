@@ -82,6 +82,26 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Member'}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/members/me/onboarding:
+    put:
+      operationId: completeOnboarding
+      summary: Submit the caller's onboarding form (409 onboarding_not_required unless onboarding_required is set)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [first_name, last_name, personal_email, phone]
+              properties:
+                first_name: {type: string, maxLength: 64}
+                last_name: {type: string, maxLength: 64}
+                personal_email: {type: string, format: email}
+                phone: {type: string}
+                avatar_key: {type: string, description: File ID of the profile photo}
+      responses:
+        '200': {$ref: '#/components/responses/Member'}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/members/me/export:
     get:
       operationId: exportMyData
@@ -378,6 +398,14 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Member'}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/members/{id}/onboarding:
+    post:
+      operationId: requestOnboarding
+      summary: Ask the member to fill the onboarding form at their next visit (members.member.update)
+      parameters: [{$ref: '#/components/parameters/id'}]
+      responses:
+        '200': {$ref: '#/components/responses/Member'}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/members/{id}/status:
     put:
       operationId: setMemberStatus
@@ -667,6 +695,7 @@ components:
         deleted_at: {type: string, format: date-time}
         purge_at: {type: string, format: date-time}
         erased: {type: boolean}
+        onboarding_required: {type: boolean, description: The member must fill the onboarding form}
         private:
           type: object
           description: Only for the member themself or with members.member.read_private

@@ -12,6 +12,7 @@ import type {
   MemberFilters,
   MemberInput,
   MemberPatch,
+  OnboardingInput,
   Status,
   StatusInput,
   Term,
@@ -52,6 +53,15 @@ export function getMember(id: string, withPrivate = false, signal?: Signal): Pro
 
 export function getMyMember(signal?: Signal): Promise<Member> {
   return request(`${BASE}/me`, { signal });
+}
+
+export function completeOnboarding(input: OnboardingInput): Promise<Member> {
+  return request(`${BASE}/me/onboarding`, { method: 'PUT', body: input });
+}
+
+/** Asks a member to fill the onboarding form at their next visit. */
+export function requestOnboarding(id: string): Promise<Member> {
+  return request(`${BASE}/${enc(id)}/onboarding`, { method: 'POST' });
 }
 
 export function createMember(input: MemberInput): Promise<CreatedMember> {

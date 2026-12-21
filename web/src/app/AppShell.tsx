@@ -7,6 +7,7 @@ import type { Me } from '../api/types';
 import { Logo } from '../components/Logo';
 import { ConfirmProvider } from '../components/overlay/ConfirmDialog';
 import { Toaster } from '../components/toast';
+import { OnboardingGate } from '../features/onboarding/OnboardingGate';
 import { BottomSheet } from './BottomSheet';
 import { MobileBar } from './MobileBar';
 import { NotificationBell } from './NotificationBell';
@@ -90,7 +91,9 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
                       tabIndex={-1}
                       className="legacy-flow mx-auto w-full min-w-0 max-w-[90rem] flex-1 px-4 py-6 outline-hidden max-lg:pb-28 sm:px-6 lg:px-8 lg:py-8"
                     >
-                      <Outlet />
+                      <OnboardingGate>
+                        <Outlet />
+                      </OnboardingGate>
                     </main>
                   </div>
                 </div>

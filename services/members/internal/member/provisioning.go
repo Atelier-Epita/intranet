@@ -284,6 +284,7 @@ func (s *Service) createMember(ctx context.Context, id string, pii PII, d Create
 		ID: id, FirstName: pii.FirstName, LastName: pii.LastName, DisplayName: pii.DisplayName,
 		WorkspaceEmail: pii.WorkspaceEmail, WorkspaceUserID: d.WorkspaceUserID, Pronouns: pii.Pronouns,
 		Locale: d.Locale, Poles: nonNil(d.Poles), SiteIDs: nonNil(d.SiteIDs), Status: d.Status, CreatedAt: now,
+		OnboardingRequired: true,
 	}
 	sealed, err := s.seal(ctx, id, pii)
 	if err != nil {

@@ -11,6 +11,7 @@ import type hovercardFr from './locales/hovercard.fr.json';
 import type inventoryFr from './locales/inventory.fr.json';
 import type membersFr from './locales/members.fr.json';
 import type notificationsFr from './locales/notifications.fr.json';
+import type onboardingFr from './locales/onboarding.fr.json';
 import type profileFr from './locales/profile.fr.json';
 import type projectsFr from './locales/projects.fr.json';
 import type publicFr from './locales/public.fr.json';
@@ -40,6 +41,7 @@ declare module 'i18next' {
           eventsApp: typeof eventsFr;
           projects: typeof projectsFr;
           members: typeof membersFr;
+          onboarding: typeof onboardingFr;
           profile: typeof profileFr;
           search: typeof searchFr;
           inventory: typeof inventoryFr;

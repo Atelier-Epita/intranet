@@ -1,0 +1,14 @@
+{
+  "title": "Welcome to the Atelier",
+  "lead": "Complete your profile to access the intranet.",
+  "identity": "Your information",
+  "privacy": "Your e-mail and phone number are encrypted and only visible to authorised people.",
+  "photo": "Profile photo (optional)",
+  "photoPick": "Choose a photo",
+  "mfa": "Two-factor authentication (optional)",
+  "submit": "Finish",
+  "done": "Profile completed.",
+  "request": "Ask for the onboarding form again",
+  "requested": "The form will show at the member's next visit.",
+  "pending": "Onboarding form pending"
+}

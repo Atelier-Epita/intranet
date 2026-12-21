@@ -13,6 +13,17 @@ Ouvrez-le depuis le menu utilisateur (votre nom, en haut à droite) → **Mon pr
 La page comporte trois onglets : **Profil** (votre profil et **Mes données**), **Sécurité**
 (**Authentification à deux facteurs**, **Mes clés d'API** et **Historique de connexion**) et **Notifications**.
 
+## Première connexion
+
+À votre première connexion, un formulaire d'accueil s'affiche avant l'intranet :
+
+1. **Liez votre compte Discord** (étape absente si l'intégration Discord est désactivée).
+2. Vérifiez **Prénom** et **Nom**, puis indiquez votre **E-mail personnel** et votre **Téléphone** (obligatoires).
+3. Ajoutez si vous le souhaitez une **photo de profil** et un **second facteur**.
+4. Cliquez sur **Terminer**.
+
+Un administrateur peut vous redemander de remplir ce formulaire : il s'affichera à votre prochaine visite.
+
 ## Consulter et modifier son profil
 
 La page affiche **Nom**, **Nom d'usage**, **Adresse Workspace**, **Pronoms** et **Langue**. Vos
@@ -25,8 +36,9 @@ Pour les changer : **Modifier**, corrigez les champs, puis **Enregistrer** (ou *
 |---|---|
 | Nom d'usage, pronoms, langue | Oui |
 | E-mail personnel, téléphone, date de naissance | Oui (données privées, chiffrées) |
-| Avatar | Pas encore à l'écran (API uniquement) |
-| Prénom, nom, pôles, sites | Non : demandez à un administrateur |
+| Photo | Dans le formulaire d'accueil |
+| Prénom, nom | Dans le formulaire d'accueil, sinon demandez à un administrateur |
+| Pôles, sites | Non : demandez à un administrateur |
 | Statut, mandats, formations | Non : gérés par les responsables |
 
 La **Langue** du profil est distincte de la langue de l'interface, qui se change dans le menu

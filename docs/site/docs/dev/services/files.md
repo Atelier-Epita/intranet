@@ -109,7 +109,7 @@ stored format (`.webp` for converted images). `size`, `content_type` and `sha256
 
 ## Dependencies
 
-- Services: **authz** (`Check` through `authzclient`); delegates from `FILES_DELEGATES` (borrowing, inventory).
+- Services: **authz** (`Check` through `authzclient`); delegates from `FILES_DELEGATES` (borrowing, inventory, projects, finance, devices, members).
 - Infrastructure: MongoDB (replica set, transactions), Kafka, S3 (Garage locally).
 - Libraries: `authzclient`, `httpx`, `kafkax`, `outbox`, `lease`, `mongox`, `s3x` (config only), `audit`,
   `cloudevent`, `catalog`, `arn`, `ids`, `pagination`, `principal`, `problem`, `config`, `logging`, `telemetry`
@@ -184,7 +184,7 @@ and `<variant>` is `original` or `thumb`.
 | `FILES_URL_TTL` | `5m` | Presigned URL lifetime (1 s to 7 days) |
 | `FILES_PURGE_DELAY` | `24h` | Soft delete to purge delay |
 | `FILES_PURGE_INTERVAL` | `15m` | Purge job period |
-| `FILES_DELEGATES` | empty | `service=url,...` delegates of attachment authorization (compose: `borrowing=http://borrowing:8087,inventory=http://inventory:8085`) |
+| `FILES_DELEGATES` | empty | `service=url,...` delegates of attachment authorization (compose: `borrowing=http://borrowing:8087,inventory=http://inventory:8085`, projects, finance, devices, members) |
 | `FILES_DELEGATE_TIMEOUT` | `3s` | Delegate call timeout (up to 1 m) |
 
 Plus the common `APP_ENV`, `LOG_LEVEL`, `OTEL_EXPORTER_OTLP_ENDPOINT`

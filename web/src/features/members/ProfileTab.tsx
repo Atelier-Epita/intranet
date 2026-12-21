@@ -3,7 +3,7 @@ import { Button } from '@ui/base/buttons/button';
 import { Edit01 } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getMember, setMemberStatus } from '../../api/members';
+import { getMember, requestOnboarding, setMemberStatus } from '../../api/members';
 import type { Member } from '../../api/memberTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
@@ -15,6 +15,7 @@ import { toast } from '../../components/toast';
 import { formatDate } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
 import { DepartureActions } from './DepartureActions';
+import { MemberAvatar } from './MemberAvatar';
 import { useMemberEditModal } from './overlays';
 import { memberKeys, siteNames, statusLabel, useSites, useStatuses } from './queries';
 
@@ -30,6 +31,7 @@ export function ProfileTab({ member }: { member: Member }) {
 
   return (
     <div className="flex flex-col gap-6">
+      <MemberAvatar member={member} />
       <DetailList
         items={[
           { label: t('members.fields.first_name'), value: member.first_name },
@@ -44,7 +46,7 @@ export function ProfileTab({ member }: { member: Member }) {
         ]}
       />
       {(canUpdate || self) && !member.erased && (
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button
             color="secondary"
             size="sm"
@@ -53,6 +55,7 @@ export function ProfileTab({ member }: { member: Member }) {
           >
             {t('members.edit.open')}
           </Button>
+          {canUpdate && !member.deleted_at && <OnboardingButton member={member} />}
         </div>
       )}
       {canPrivate && (
@@ -95,6 +98,33 @@ function PrivateFields({ memberId }: { memberId: string }) {
         )}
       </QueryState>
     </div>
+  );
+}
+
+/** Asks the member to fill the onboarding form again. */
+function OnboardingButton({ member }: { member: Member }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: () => requestOnboarding(member.id),
+    onSuccess: (m) => {
+      client.setQueryData(memberKeys.detail(member.id), m);
+      toast.success(t('onboarding.requested'));
+    },
+  });
+  return (
+    <>
+      <Button
+        color="secondary"
+        size="sm"
+        isDisabled={member.onboarding_required}
+        isLoading={mutation.isPending}
+        onPress={() => mutation.mutate()}
+      >
+        {t(member.onboarding_required ? 'onboarding.pending' : 'onboarding.request')}
+      </Button>
+      {mutation.isError && <ProblemAlert error={mutation.error} />}
+    </>
   );
 }
 

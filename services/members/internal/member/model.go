@@ -39,6 +39,8 @@ type Member struct {
 	DeletedAt       *time.Time `bson:"deleted_at,omitempty"`
 	PurgeAt         *time.Time `bson:"purge_at,omitempty"`
 	ErasedAt        *time.Time `bson:"erased_at,omitempty"`
+	// OnboardingRequired makes the web app ask for the onboarding form.
+	OnboardingRequired bool `bson:"onboarding_required,omitempty"`
 }
 
 // Private holds the fields only shown to the member or with members.member.read_private.
@@ -67,6 +69,8 @@ type View struct {
 	PurgeAt        *time.Time `json:"purge_at,omitempty"`
 	Erased         bool       `json:"erased,omitempty"`
 	Private        *Private   `json:"private,omitempty"`
+
+	OnboardingRequired bool `json:"onboarding_required,omitempty"`
 }
 
 // Input describes a member to create.
@@ -97,6 +101,8 @@ type Patch struct {
 	AvatarKey     *string   `json:"avatar_key"`
 	Poles         *[]string `json:"poles"`
 	SiteIDs       *[]string `json:"site_ids"`
+
+	onboarding *bool // set by the onboarding commands only
 }
 
 // AdminOnly reports whether the patch touches fields a member cannot change on their own profile.
@@ -231,6 +237,9 @@ func nonNil(s []string) []string {
 	}
 	return s
 }
+
+// defaultName is the display name of a member whose names are unknown.
+func defaultName(id string) string { return "Membre #" + shortID(id) }
 
 // shortID returns the pseudonymous suffix used after erasure.
 func shortID(id string) string {

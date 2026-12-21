@@ -9,6 +9,7 @@ import hovercardFr from './locales/hovercard.fr.json';
 import inventoryFr from './locales/inventory.fr.json';
 import membersFr from './locales/members.fr.json';
 import notificationsFr from './locales/notifications.fr.json';
+import onboardingFr from './locales/onboarding.fr.json';
 import profileFr from './locales/profile.fr.json';
 import projectsFr from './locales/projects.fr.json';
 import salesFr from './locales/sales.fr.json';
@@ -27,6 +28,7 @@ export const appFr = {
   inventory: inventoryFr,
   members: membersFr,
   notifications: notificationsFr,
+  onboarding: onboardingFr,
   profile: profileFr,
   projects: projectsFr,
   sales: salesFr,

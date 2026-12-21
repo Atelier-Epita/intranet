@@ -13,6 +13,12 @@ presentation, poles, public upcoming events, contact, legal footer.
 - Public and unauthenticated: exposed to scraping and DDoS. It must be server-side rendered, cached
   and very cheap to serve (HTTP caching, Valkey cache for public data, gateway rate limiting).
 
+## Onboarding
+
+New members fill a form at their first login, before anything else: first and last name, personal e-mail, phone
+and Discord link (when enabled); profile photo and second factor are optional. An administrator can ask a member
+to fill it again at their next visit.
+
 ## Event management
 
 The association hosts events and machine/room reservations in the makerspace.

@@ -1,0 +1,56 @@
+package api
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/Atelier-Epita/intranet/pkg/arn"
+	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/members/internal/member"
+)
+
+func (h *Handler) completeOnboarding(c *gin.Context) {
+	uid := principal.FromContext(c.Request.Context()).UserID()
+	if uid == "" {
+		fail(c, problem.Forbidden("only users have a member profile"))
+		return
+	}
+	var in member.Onboarding
+	if httpx.BindJSON(c, &in) {
+		reply(c, http.StatusOK)(h.Members.CompleteOnboarding(c.Request.Context(), uid, in))
+	}
+}
+
+func (h *Handler) requestOnboarding(c *gin.Context) {
+	if m, ok := h.loadMember(c, PermUpdate, false); ok {
+		reply(c, http.StatusOK)(h.Members.RequestOnboarding(c.Request.Context(), m.ID))
+	}
+}
+
+type attachmentRequest struct {
+	Owner  string `json:"owner" binding:"required,max=256"`
+	Action string `json:"action" binding:"required,oneof=read write"`
+}
+
+// authorizeAttachment answers the files service for profile photos: users write their own and,
+// like the directory, any user may read them.
+func (h *Handler) authorizeAttachment(c *gin.Context) {
+	var in attachmentRequest
+	if !httpx.BindJSON(c, &in) {
+		return
+	}
+	o, err := arn.Parse(in.Owner)
+	if err != nil || len(o.Path) != 1 || o.String() != member.ARN(o.Leaf().ID).String() {
+		fail(c, problem.NotFound("owner_not_found", "unknown attachment owner"))
+		return
+	}
+	uid := principal.FromContext(c.Request.Context()).UserID()
+	if uid == "" || (in.Action == "write" && uid != o.Leaf().ID) {
+		fail(c, problem.Forbidden("permission denied"))
+		return
+	}
+	c.Status(http.StatusNoContent)
+}

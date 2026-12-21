@@ -37,6 +37,12 @@ La liste des créations en échec (pour les relancer plus tard) n'a pas encore d
 que via l'API.
 :::
 
+## Redemander le formulaire d'accueil
+
+Permission : `members.member.update`. Sur la fiche du membre, onglet **Profil**, cliquez sur
+**Redemander le formulaire d'accueil** (*requestOnboarding*). Il s'affichera à sa prochaine visite ; le bouton indique
+**Formulaire d'accueil en attente** jusque-là. Les nouveaux membres le reçoivent automatiquement.
+
 ## Rechercher et filtrer
 
 La liste (*listMembers*) affiche 25 membres par page (**Page précédente** / **Page suivante**) avec les

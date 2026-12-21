@@ -54,6 +54,9 @@ func (s *Service) Update(ctx context.Context, id string, p Patch) (View, error) 
 	if p.SiteIDs != nil && !slices.Equal(*p.SiteIDs, m.SiteIDs) {
 		d.Fields, m.SiteIDs, d.SiteIDs = append(d.Fields, "site_ids"), nonNil(*p.SiteIDs), nonNil(*p.SiteIDs)
 	}
+	if p.onboarding != nil && *p.onboarding != m.OnboardingRequired {
+		d.Fields, m.OnboardingRequired = append(d.Fields, "onboarding_required"), *p.onboarding
+	}
 	if len(d.Fields) == 0 {
 		return s.View(ctx, m, true)
 	}
@@ -171,7 +174,7 @@ func (s *Service) createFromDirectory(ctx context.Context, id string, u provisio
 		pii.WorkspaceEmail = u.Email
 	}
 	if pii.DisplayName == "" {
-		pii.DisplayName = "Membre #" + shortID(id)
+		pii.DisplayName = defaultName(id)
 	}
 	return s.createMember(ctx, id, pii, CreatedData{Locale: "fr", Status: s.DefaultStatus, Source: source})
 }

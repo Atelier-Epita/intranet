@@ -40,6 +40,8 @@ export interface Member {
   deleted_at?: string;
   purge_at?: string;
   erased?: boolean;
+  /** The member must fill the onboarding form. */
+  onboarding_required?: boolean;
   private?: MemberPrivate;
 }
 
@@ -58,6 +60,11 @@ export interface MemberInput {
 }
 
 export type MemberPatch = Partial<Omit<MemberInput, 'status'>> & { avatar_key?: string };
+
+/** Onboarding form of the caller. */
+export type OnboardingInput = Required<
+  Pick<MemberInput, 'first_name' | 'last_name' | 'personal_email' | 'phone'>
+> & { avatar_key?: string };
 
 export interface MemberFilters {
   q?: string;

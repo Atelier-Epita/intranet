@@ -552,7 +552,7 @@ services:
     port: 8084
     uses: [mongodb, kafka, principalPublicKey, s3]
     urls: [authz]
-    delegates: [borrowing, inventory, projects, finance, devices]
+    delegates: [borrowing, inventory, projects, finance, devices, members]
     resources:
       requests: {cpu: 100m, memory: 128Mi}
       limits: {memory: 512Mi}

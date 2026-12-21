@@ -1,0 +1,14 @@
+{
+  "title": "Bienvenue à l'Atelier",
+  "lead": "Complétez votre profil pour accéder à l'intranet.",
+  "identity": "Vos informations",
+  "privacy": "Votre e-mail et votre téléphone sont chiffrés et visibles seulement par les personnes autorisées.",
+  "photo": "Photo de profil (facultatif)",
+  "photoPick": "Choisir une photo",
+  "mfa": "Authentification à deux facteurs (facultatif)",
+  "submit": "Terminer",
+  "done": "Profil complété.",
+  "request": "Redemander le formulaire d'accueil",
+  "requested": "Le formulaire s'affichera à la prochaine visite du membre.",
+  "pending": "Formulaire d'accueil en attente"
+}

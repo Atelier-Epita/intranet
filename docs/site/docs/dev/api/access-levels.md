@@ -33,7 +33,8 @@ Elevated and sensitive flags are declared in the permission catalogue (`pkg/cata
 `GET /v1/auth/step-up` (dev login only), `GET /v1/authz/me/permissions`, `GET /v1/authz/me/assignments`,
 `GET /v1/authz/me/logins`, `/v1/authz/me/api-keys` (users only), `/v1/authz/me/mfa` (users only; once a factor
 exists, adding or deleting one needs a step-up),
-`GET /v1/members/me`, `GET /v1/members/me/export` (GDPR export of the caller's own data). Members can also
+`GET /v1/members/me`, `GET /v1/members/me/export` (GDPR export of the caller's own data),
+`PUT /v1/members/me/onboarding` (only while the onboarding form is requested). Members can also
 read and partly update their own profile (`GET`/`PATCH /v1/members/{id}` on themselves).
 
 ## Elevated permissions (admin mode)
