@@ -514,6 +514,7 @@ services:
       /v1/devices: devices
       /v1/sales: sales
       /v1/discord: discord
+      /v1/shortlinks: shortlinks
     env:
       WEB_URL: '{{ include "intranet.url.web" . }}'
       WEB_ORIGINS: '{{ include "intranet.url.web" . }}'
@@ -596,6 +597,12 @@ services:
     env:
       PUBLIC_WEB_URL: '{{ include "intranet.url.web" . }}'
       DISCORD_REDIRECT_URL: '{{ include "intranet.url.web" . }}/app/profile/discord/callback'
+  # Short share links (<web>/s/<id>, 180-day lifetime), docs/specs/decisions/2026-12-21-short-links.md.
+  shortlinks:
+    port: 8099
+    uses: [mongodb, kafka, principalPublicKey]
+    env:
+      PUBLIC_WEB_URL: '{{ include "intranet.url.web" . }}'
   notifications:
     port: 8089
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey]
