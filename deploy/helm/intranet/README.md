@@ -1,6 +1,6 @@
 # Helm chart
 
-Deploys the 18 Go services, `vision`, `web`, a self-managed Permify and Documenso (electronic signature). MongoDB, Kafka, Valkey, PostgreSQL
+Deploys the 19 Go services, `vision`, `web`, a self-managed Permify and Documenso (electronic signature). MongoDB, Kafka, Valkey, PostgreSQL
 (Permify and Documenso databases), immudb, S3, SMTP, OpenSearch and Keycloak are external: describe them under `connections` in
 `values.yaml`; credentials come from existing Secrets, the chart never creates one.
 
