@@ -20,12 +20,19 @@ import { ShareButton } from './ShareButton';
 import { SideNav } from './SideNav';
 import { StepUpProvider } from './StepUpDialog';
 import { UserMenu } from './UserMenu';
+import { useAccountPrefs } from './useAccountPrefs';
 import { useAdminMode } from './useAdminMode';
 
 const NAV_ID = 'app-sidenav';
 
 /** Sidebar widths in rem. Under `labels` there is no room for them: it folds to the icons. */
 const SIDEBAR = { icons: 4.5, labels: 11.25, initial: 12, max: 17 };
+
+/** Runs the preference sync inside the query provider. */
+function AccountPrefs({ userId }: { userId: string }) {
+  useAccountPrefs(userId);
+  return null;
+}
 
 /**
  * Private application layout. Wide screens: fixed, resizable rectangular sidebar + sticky top bar.
@@ -46,6 +53,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
       <SessionProvider value={{ me, can }}>
         {/* React Aria links (Untitled buttons with href, menus) navigate through the router. */}
         <AriaRouterProvider navigate={(href) => void navigate({ href })}>
+          <AccountPrefs userId={me.id} />
           <ConfirmProvider>
             <StepUpProvider>
               <OnboardingGate>

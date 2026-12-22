@@ -2,6 +2,7 @@ package history
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -80,6 +81,12 @@ type lifecycle struct {
 	PurgeAt *time.Time `bson:"purge_at"`
 }
 
+// onlyPreferences reports whether an update only changed how the member displays the web app: it is
+// audited, but says nothing about their life in the association.
+func onlyPreferences(fields []string) bool {
+	return len(fields) > 0 && !slices.ContainsFunc(fields, func(f string) bool { return f != "theme" && f != "locale" })
+}
+
 func memberEvents(ctx context.Context, st *store.Store, id string) ([]Entry, error) {
 	evs, err := mongox.Find[eventstore.Event](ctx, st.DB.Collection(eventstore.Collection),
 		bson.D{{Key: "aggregate_id", Value: id}, {Key: "aggregate_type", Value: "member"}}, options.Find().SetLimit(perSource))
@@ -87,6 +94,9 @@ func memberEvents(ctx context.Context, st *store.Store, id string) ([]Entry, err
 	for _, e := range evs {
 		var l lifecycle
 		_ = e.Decode(&l)
+		if e.Type == member.EventUpdated && onlyPreferences(l.Fields) {
+			continue
+		}
 		d := map[string]any{}
 		switch e.Type {
 		case member.EventCreated:

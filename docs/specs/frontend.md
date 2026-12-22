@@ -77,6 +77,10 @@ Admin accounts are used as normal user accounts, like GitLab admin mode.
 ## Theme
 
 - Light theme by default, dark theme option.
+- Language and theme follow the member's account (`locale` and `theme` of the members service); cookies keep a copy so
+  that the server renders the right page at once. The account wins when a visit starts, unless the member changed the
+  preference in this browser since the last sync. Changes made elsewhere show at the next visit. Sidebar and window
+  widths depend on the screen and stay in the browser.
 - Every page sits on drawing paper (`.paper`, `styles/paper.css`): a flat paper colour with a repeated SVG grain.
   Public pages add the drafting grid (`data-grid`); the member area keeps the grain without the grid.
   Textures are static tiles, never gradients. Paper, rules and ink are the `paper`, `paper-soft`, `paper-line`,

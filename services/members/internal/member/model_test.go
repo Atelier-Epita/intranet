@@ -48,6 +48,11 @@ func TestValidate(t *testing.T) {
 	if err := (Patch{FirstName: s(" "), LastName: s(""), Poles: &[]string{"x"}, SiteIDs: &[]string{"-"}}).Validate(); err == nil {
 		t.Fatal("invalid patch accepted")
 	}
+	for theme, valid := range map[string]bool{"light": true, "dark": true, "": false, "sepia": false} {
+		if err := (Patch{Theme: &theme}).Validate(); (err == nil) != valid {
+			t.Fatalf("theme %q: %v", theme, err)
+		}
+	}
 	if (Patch{DisplayName: s("x")}).AdminOnly() || !(Patch{Poles: &[]string{}}).AdminOnly() {
 		t.Fatal("AdminOnly")
 	}

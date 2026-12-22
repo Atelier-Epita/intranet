@@ -31,6 +31,8 @@ export interface Member {
   workspace_email: string;
   pronouns?: string;
   locale?: string;
+  /** Only on the member's own profile; absent until they use the web app. */
+  theme?: 'light' | 'dark';
   poles: Pole[];
   site_ids: string[];
   status: string;
@@ -59,7 +61,10 @@ export interface MemberInput {
   status?: string;
 }
 
-export type MemberPatch = Partial<Omit<MemberInput, 'status'>> & { avatar_key?: string };
+export type MemberPatch = Partial<Omit<MemberInput, 'status'>> & {
+  avatar_key?: string;
+  theme?: 'light' | 'dark';
+};
 
 /** Onboarding form of the caller. */
 export type OnboardingInput = Required<

@@ -10,7 +10,7 @@ info:
     `members.member.read_private` (sensitive), `members.member.export` (sensitive),
     `members.member.force_delete` (sensitive), `members.status.manage`, `members.training.manage`,
     `members.training.validate`. A member can always read their own profile (with private fields) and update
-    its basic fields (display name, pronouns, locale, personal e-mail, phone, birth date, avatar). API keys do not
+    its basic fields (display name, pronouns, locale, theme, personal e-mail, phone, birth date, avatar). API keys do not
     have these rights on their owner: they need the permissions above.
     Resource ARNs: `atl:members:*:member/<id>` (site parents passed from `site_ids`), `atl:members:*:training/<id>`,
     `atl:members:*:status/<id>`.
@@ -676,7 +676,8 @@ components:
         phone: {type: string}
         birth_date: {type: string, format: date}
         pronouns: {type: string}
-        locale: {type: string, enum: [fr, en]}
+        locale: {type: string, enum: [fr, en], description: Language of the web app}
+        theme: {type: string, enum: [light, dark], description: Theme of the web app}
         avatar_key: {type: string}
         poles: {type: array, items: {$ref: '#/components/schemas/Pole'}}
         site_ids: {type: array, items: {type: string}}
@@ -690,6 +691,7 @@ components:
         workspace_email: {type: string}
         pronouns: {type: string}
         locale: {type: string}
+        theme: {type: string, enum: [light, dark], description: Returned with the private fields; absent until the member uses the web app}
         poles: {type: array, items: {$ref: '#/components/schemas/Pole'}}
         site_ids: {type: array, items: {type: string}}
         status: {type: string}

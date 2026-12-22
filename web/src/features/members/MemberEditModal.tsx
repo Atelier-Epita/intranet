@@ -7,6 +7,7 @@ import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { FormModal } from '../../components/form/FormModal';
 import { useFormSave } from '../../components/form/useFormSave';
+import { useSetLang } from '../../components/PrefsProvider';
 import { Skeleton } from '../../components/Skeleton';
 import { Permissions } from '../../lib/permissions';
 import { MemberFormFields } from './MemberFormFields';
@@ -25,6 +26,8 @@ export interface MemberEditFormProps {
 export function MemberEditForm({ member, privateLoaded, mode, onClose }: MemberEditFormProps) {
   const { t } = useTranslation();
   const client = useQueryClient();
+  const { me } = useSession();
+  const setLang = useSetLang();
   const [initial] = useState(() => valuesOf(member));
   const [values, setValues] = useState(initial);
   const { errors, modal } = useFormSave({
@@ -35,6 +38,7 @@ export function MemberEditForm({ member, privateLoaded, mode, onClose }: MemberE
     save: async (patch) => {
       const saved = await updateMember(member.id, patch);
       client.setQueryData(memberKeys.detail(member.id), { ...saved, private: undefined });
+      if (member.id === me.id && patch.locale) setLang?.(patch.locale);
     },
     invalidate: [memberKeys.all],
     onSaved: onClose,

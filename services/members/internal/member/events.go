@@ -48,6 +48,7 @@ type UpdatedData struct {
 	Fields    []string `bson:"fields" json:"fields"`
 	PII       PII      `bson:"pii" json:"pii"`
 	Locale    string   `bson:"locale,omitempty" json:"locale,omitempty"`
+	Theme     string   `bson:"theme,omitempty" json:"theme,omitempty"`
 	AvatarKey string   `bson:"avatar_key,omitempty" json:"avatar_key,omitempty"`
 	Poles     []string `bson:"poles,omitempty" json:"poles,omitempty"`
 	SiteIDs   []string `bson:"site_ids,omitempty" json:"site_ids,omitempty"`

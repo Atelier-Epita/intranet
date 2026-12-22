@@ -57,6 +57,7 @@ func (s *Service) update(ctx context.Context, id string, p Patch) (Member, error
 	str("display_name", p.DisplayName, &m.DisplayName, &clear.DisplayName)
 	str("pronouns", p.Pronouns, &m.Pronouns, &clear.Pronouns)
 	str("locale", p.Locale, &m.Locale, &d.Locale)
+	str("theme", p.Theme, &m.Theme, &d.Theme)
 	str("avatar_key", p.AvatarKey, &m.AvatarKey, &d.AvatarKey)
 	private, err := s.open(ctx, m.ID, PII{PersonalEmail: m.PersonalEmail, Phone: m.Phone, BirthDate: m.BirthDate})
 	if err != nil {

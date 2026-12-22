@@ -62,6 +62,11 @@ export function usePrefsTheme(): Theme {
   return useContext(PrefsContext)?.theme ?? 'light';
 }
 
+/** Changes the language; undefined outside a provider (isolated component tests). */
+export function useSetLang(): PrefsValue['setLang'] | undefined {
+  return useContext(PrefsContext)?.setLang;
+}
+
 export function usePrefs(): PrefsValue {
   const value = useContext(PrefsContext);
   if (!value) throw new Error('usePrefs must be used inside PrefsProvider');

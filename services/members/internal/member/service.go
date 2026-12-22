@@ -104,6 +104,7 @@ func (s *Service) PrivateView(ctx context.Context, m Member) (View, error) {
 	if err != nil {
 		return v, problem.Internal(err)
 	}
+	v.Theme = m.Theme
 	v.Private = &Private{PersonalEmail: p.PersonalEmail, Phone: p.Phone, BirthDate: p.BirthDate}
 	return v, nil
 }

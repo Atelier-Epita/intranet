@@ -30,6 +30,7 @@ type Member struct {
 	BirthDate       string     `bson:"birth_date,omitempty"`
 	Pronouns        string     `bson:"pronouns,omitempty"`
 	Locale          string     `bson:"locale"`
+	Theme           string     `bson:"theme,omitempty"`
 	Poles           []string   `bson:"poles"`
 	SiteIDs         []string   `bson:"site_ids"`
 	Status          string     `bson:"status"`
@@ -69,6 +70,8 @@ type View struct {
 	PurgeAt        *time.Time `json:"purge_at,omitempty"`
 	Erased         bool       `json:"erased,omitempty"`
 	Private        *Private   `json:"private,omitempty"`
+	// Theme is only set with the private fields; empty until the member uses the web app.
+	Theme string `json:"theme,omitempty"`
 
 	OnboardingRequired bool `json:"onboarding_required,omitempty"`
 }
@@ -98,6 +101,7 @@ type Patch struct {
 	BirthDate     *string   `json:"birth_date"`
 	Pronouns      *string   `json:"pronouns"`
 	Locale        *string   `json:"locale"`
+	Theme         *string   `json:"theme"`
 	AvatarKey     *string   `json:"avatar_key"`
 	Poles         *[]string `json:"poles"`
 	SiteIDs       *[]string `json:"site_ids"`
@@ -204,6 +208,7 @@ func (p Patch) Validate() error {
 		f.check(validName(*p.LastName), "last_name", "required")
 	}
 	f.profile(deref(p.PersonalEmail), deref(p.Phone), deref(p.BirthDate), deref(p.Pronouns), deref(p.Locale), deref(p.DisplayName))
+	f.check(p.Theme == nil || *p.Theme == "light" || *p.Theme == "dark", "theme", "oneof")
 	f.check(len(deref(p.AvatarKey)) <= 256, "avatar_key", "max")
 	if p.Poles != nil {
 		f.check(ValidPoles(*p.Poles), "poles", "oneof")

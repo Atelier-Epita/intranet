@@ -2,12 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import { lazy, type ReactNode, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getMyMember } from '../../api/members';
 import { useSession } from '../../app/SessionContext';
 import { UserMenu } from '../../app/UserMenu';
 import { Logo } from '../../components/Logo';
 import { Skeleton } from '../../components/Skeleton';
-import { onboardingKey } from './queries';
+import { ownMemberQuery } from './queries';
 
 const OnboardingPage = lazy(async () => ({
   default: (await import('./OnboardingPage')).OnboardingPage,
@@ -25,12 +24,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { me } = useSession();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { data } = useQuery({
-    queryKey: onboardingKey,
-    queryFn: ({ signal }) => getMyMember(signal),
-    staleTime: Number.POSITIVE_INFINITY,
-    gcTime: Number.POSITIVE_INFINITY,
-  });
+  const { data } = useQuery(ownMemberQuery);
   if (!data?.onboarding_required || pathname === DISCORD_CALLBACK) return children;
   return (
     <div className="paper flex min-h-dvh flex-col">
