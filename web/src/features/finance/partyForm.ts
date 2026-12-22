@@ -1,28 +1,11 @@
 import type { Party, PartyInput, PartyKind } from '../../api/financeTypes';
 import { PATTERNS } from '../../lib/forms';
-
-export interface PartyValues {
-  kind: PartyKind;
-  name: string;
-  siren: string;
-  siret: string;
-  vat_number: string;
-  line1: string;
-  line2: string;
-  postal_code: string;
-  city: string;
-  country: string;
-  emails: string;
-  phone: string;
-  user_id: string;
-  payment_terms_days: string;
-  notes: string;
-}
+import { opt } from './lineRows';
 
 /** Form values of a party (empty form when undefined). */
-export function partyValues(p?: Party): PartyValues {
+export function partyValues(p?: Party) {
   return {
-    kind: p?.kind ?? 'company',
+    kind: p?.kind ?? ('company' as PartyKind),
     name: p?.name ?? '',
     siren: p?.siren ?? '',
     siret: p?.siret ?? '',
@@ -40,14 +23,11 @@ export function partyValues(p?: Party): PartyValues {
   };
 }
 
-const opt = (s: string) => s.trim() || undefined;
+export type PartyValues = ReturnType<typeof partyValues>;
 
 /** Splits a comma / semicolon / space separated e-mail list. */
 export function splitEmails(value: string): string[] {
-  return value
-    .split(/[\s,;]+/)
-    .map((e) => e.trim())
-    .filter(Boolean);
+  return value.split(/[\s,;]+/).filter(Boolean);
 }
 
 /** Validates the values (mirrors the finance service rules) and builds the input. */

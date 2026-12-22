@@ -29,21 +29,17 @@ export function AddGrantModal({ permissions, sites, onAdd, onClose }: AddGrantMo
   const { t } = useTranslation();
   const message = useErrorMessage();
   const groups = groupByService(permissions);
-  const { selected, toggle, rangeProps } = useRangeSelect(
-    groups.flatMap(([, perms]) => perms.map((p) => p.name)),
-  );
+  const names = groups.flatMap(([, perms]) => perms.map((p) => p.name));
+  const { selected, toggle, rangeProps } = useRangeSelect(names);
+  const chosen = names.filter((name) => selected.has(name));
   const [scope, setScope] = useState<GrantScope>({ level: 'organization' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const serviceLabel = (service: string) =>
     t(`grants.services.${service}` as 'grants.services.members', { defaultValue: service });
 
-  const chosen = groups
-    .flatMap(([, perms]) => perms.map((p) => p.name))
-    .filter((n) => selected.has(n));
-
   function add() {
     const found: Record<string, string> = {};
-    if (selected.size === 0) found.permission = 'required';
+    if (chosen.length === 0) found.permission = 'required';
     const invalid = validateScope(scope);
     if (invalid === 'site') found.site = invalid;
     else if (invalid) found.id = invalid;
@@ -57,8 +53,7 @@ export function AddGrantModal({ permissions, sites, onAdd, onClose }: AddGrantMo
 
   return (
     <AppModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
       title={t('grants.add')}
       description={t('roles.grantsHint')}
       footer={

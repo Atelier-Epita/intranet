@@ -1,9 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem } from '../../test/app';
-import { chooseOption, typeDate } from '../../test/fields';
 import {
   account,
   bankTx,
@@ -14,17 +13,11 @@ import {
   quote,
 } from '../../test/financeFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
+import { chooseOption, typeDate } from '../../test/ui';
 import { BankCallbackPage, completeConsent } from './BankCallbackPage';
 import { consentRedirect } from './BankConnections';
 import { BankPage } from './BankPage';
 import { ProjectTreasuryTab } from './ProjectTreasuryTab';
-
-vi.setConfig({ testTimeout: 90_000 });
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 const MANAGER = [Permissions.accountRead, Permissions.accountManage];
 const soon = new Date(Date.now() + 2 * 86_400_000).toISOString();
@@ -71,7 +64,7 @@ describe('BankPage', () => {
     const api = mockApi(bankRoutes);
     renderWithRouter(<BankPage />, { url: '/app/finance/bank', permissions: MANAGER });
     expect(await screen.findByText(/Le consentement bancaire expire le/)).toBeInTheDocument();
-    expect(screen.getByText(/supprimez puis recréez/)).toBeInTheDocument();
+    expect(screen.getByText(/Renouveler le consentement/)).toBeInTheDocument();
     expect(screen.getByText(/consentement refusé/)).toBeInTheDocument();
     expect(screen.getByText(/refusé les identifiants/)).toBeInTheDocument();
     await rowAction(user, 'Attente', 'Reprendre le consentement');
@@ -118,6 +111,43 @@ describe('BankPage', () => {
     const confirm = await screen.findByRole('dialog', { name: 'Déconnecter' });
     await user.click(within(confirm).getByRole('button', { name: 'Déconnecter' }));
     await waitFor(() => expect(api.find('DELETE /v1/bank/connections/CN1')).toHaveLength(1));
+  });
+
+  it('fetches the history of a connection since a date', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({
+      ...bankRoutes,
+      'POST /v1/bank/connections/CN1/backfill': { accounts: 1, imported: 240 },
+    });
+    renderWithRouter(<BankPage />, { url: '/app/finance/bank', permissions: MANAGER });
+    await rowAction(user, 'Compte LCL', "Récupérer l'historique");
+    const dialog = await screen.findByRole('dialog', { name: /Récupérer l'historique de/ });
+    await user.click(within(dialog).getByRole('button', { name: "Récupérer l'historique" }));
+    await waitFor(() =>
+      expect(api.find('POST /v1/bank/connections/CN1/backfill')[0]?.body).toEqual({
+        from: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('renews an expiring consent by opening the bank page', async () => {
+    const user = userEvent.setup();
+    const go = vi.spyOn(consentRedirect, 'go').mockImplementation(() => undefined);
+    const api = mockApi({
+      ...bankRoutes,
+      'POST /v1/bank/connections/CN2/reconnect': connection({
+        id: 'CN2',
+        provider: 'enablebanking',
+        auth_url: 'https://bank.example/auth',
+      }),
+    });
+    renderWithRouter(<BankPage />, { url: '/app/finance/bank', permissions: MANAGER });
+    await rowAction(user, '^LCL', 'Renouveler le consentement');
+    const dialog = await screen.findByRole('dialog', { name: /Renouveler/ });
+    await user.click(within(dialog).getByRole('button', { name: 'Renouveler le consentement' }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith('https://bank.example/auth'));
+    expect(api.find('POST /v1/bank/connections/CN2/reconnect')).toHaveLength(1);
   });
 
   it('creates a Wise connection with a password token field', async () => {

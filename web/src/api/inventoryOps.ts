@@ -1,4 +1,4 @@
-import { pageQuery, request } from './client';
+import { enc, http, listPage, type Signal } from './client';
 import { INVENTORY_BASE as BASE } from './inventory';
 import type {
   Issue,
@@ -11,12 +11,8 @@ import type {
   LocationTypeInput,
   Plan,
   PlanInput,
-  Task,
 } from './inventoryTypes';
 import type { Page, PageParams } from './types';
-
-const enc = encodeURIComponent;
-type Signal = AbortSignal | undefined;
 
 export interface LocationQuery extends PageParams {
   site?: string;
@@ -27,57 +23,37 @@ export interface LocationQuery extends PageParams {
   q?: string;
 }
 
-export function listLocations(query: LocationQuery, signal?: Signal): Promise<Page<Location>> {
-  const { limit, cursor, ...rest } = query;
-  return request(`${BASE}/locations`, {
-    query: { ...rest, ...pageQuery({ limit, cursor }) },
-    signal,
-  });
-}
+export const listLocations = (query: LocationQuery, signal?: Signal) =>
+  listPage<Location>(`${BASE}/locations`, query, signal);
 
-export function getLocation(id: string, signal?: Signal): Promise<LocationDetail> {
-  return request(`${BASE}/locations/${enc(id)}`, { signal });
-}
+export const getLocation = (id: string, signal?: Signal) =>
+  http.get<LocationDetail>(`${BASE}/locations/${enc(id)}`, signal);
 
-export function createLocation(input: LocationInput): Promise<Location> {
-  return request(`${BASE}/locations`, { method: 'POST', body: input });
-}
+export const createLocation = (input: LocationInput) =>
+  http.post<Location>(`${BASE}/locations`, input);
 
-export function updateLocation(
+export const updateLocation = (
   id: string,
   patch: Partial<Pick<Location, 'name' | 'type' | 'description'>>,
-): Promise<Location> {
-  return request(`${BASE}/locations/${enc(id)}`, { method: 'PATCH', body: patch });
-}
+) => http.patch<Location>(`${BASE}/locations/${enc(id)}`, patch);
 
 /** Deletes an empty node (409 `location_not_empty` otherwise). */
-export function deleteLocation(id: string): Promise<void> {
-  return request(`${BASE}/locations/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteLocation = (id: string) => http.delete(`${BASE}/locations/${enc(id)}`);
 
 /** Re-parents a node with its subtree; an empty parent moves it to the root. */
-export function moveLocation(id: string, parentId: string): Promise<Location> {
-  return request(`${BASE}/locations/${enc(id)}/move`, {
-    method: 'POST',
-    body: { parent_id: parentId },
-  });
-}
+export const moveLocation = (id: string, parentId: string) =>
+  http.post<Location>(`${BASE}/locations/${enc(id)}/move`, { parent_id: parentId });
 
-export function listLocationTypes(site: string, signal?: Signal): Promise<Page<LocationType>> {
-  return request(`${BASE}/sites/${enc(site)}/location-types`, { signal });
-}
+export const listLocationTypes = (site: string, signal?: Signal) =>
+  http.get<Page<LocationType>>(`${BASE}/sites/${enc(site)}/location-types`, signal);
 
-export function createLocationType(site: string, input: LocationTypeInput): Promise<LocationType> {
-  return request(`${BASE}/sites/${enc(site)}/location-types`, { method: 'POST', body: input });
-}
+export const createLocationType = (site: string, input: LocationTypeInput) =>
+  http.post<LocationType>(`${BASE}/sites/${enc(site)}/location-types`, input);
 
-export function updateLocationType(id: string, input: LocationTypeInput): Promise<LocationType> {
-  return request(`${BASE}/location-types/${enc(id)}`, { method: 'PATCH', body: input });
-}
+export const updateLocationType = (id: string, input: LocationTypeInput) =>
+  http.patch<LocationType>(`${BASE}/location-types/${enc(id)}`, input);
 
-export function deleteLocationType(id: string): Promise<void> {
-  return request(`${BASE}/location-types/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteLocationType = (id: string) => http.delete(`${BASE}/location-types/${enc(id)}`);
 
 export interface MaintenanceQuery extends PageParams {
   site?: string;
@@ -85,43 +61,20 @@ export interface MaintenanceQuery extends PageParams {
   assignee?: string;
 }
 
-export function listPlans(query: MaintenanceQuery, signal?: Signal): Promise<Page<Plan>> {
-  const { limit, cursor, ...rest } = query;
-  return request(`${BASE}/maintenance/plans`, {
-    query: { ...rest, ...pageQuery({ limit, cursor }) },
-    signal,
-  });
-}
+export const listPlans = (query: MaintenanceQuery, signal?: Signal) =>
+  listPage<Plan>(`${BASE}/maintenance/plans`, query, signal);
 
-export function createPlan(input: PlanInput): Promise<Plan> {
-  return request(`${BASE}/maintenance/plans`, { method: 'POST', body: input });
-}
+export const createPlan = (input: PlanInput) => http.post<Plan>(`${BASE}/maintenance/plans`, input);
 
-export function updatePlan(
+export const updatePlan = (
   id: string,
   patch: Partial<Omit<PlanInput, 'item_id' | 'start_at'>> & { active?: boolean },
-): Promise<Plan> {
-  return request(`${BASE}/maintenance/plans/${enc(id)}`, { method: 'PATCH', body: patch });
-}
+) => http.patch<Plan>(`${BASE}/maintenance/plans/${enc(id)}`, patch);
 
-export function deletePlan(id: string): Promise<void> {
-  return request(`${BASE}/maintenance/plans/${enc(id)}`, { method: 'DELETE' });
-}
+export const deletePlan = (id: string) => http.delete(`${BASE}/maintenance/plans/${enc(id)}`);
 
-export function listTasks(query: MaintenanceQuery, signal?: Signal): Promise<Page<Task>> {
-  const { limit, cursor, ...rest } = query;
-  return request(`${BASE}/maintenance/tasks`, {
-    query: { ...rest, ...pageQuery({ limit, cursor }) },
-    signal,
-  });
-}
-
-export function completeTask(id: string, notes?: string): Promise<Plan> {
-  return request(`${BASE}/maintenance/tasks/${enc(id)}/complete`, {
-    method: 'POST',
-    body: { notes: notes || undefined },
-  });
-}
+export const completeTask = (id: string, notes?: string) =>
+  http.post<Plan>(`${BASE}/maintenance/tasks/${enc(id)}/complete`, { notes: notes || undefined });
 
 export interface IssueQuery extends PageParams {
   site?: string;
@@ -130,26 +83,19 @@ export interface IssueQuery extends PageParams {
   project?: string;
 }
 
-export function listIssues(query: IssueQuery, signal?: Signal): Promise<Page<Issue>> {
-  const { limit, cursor, ...rest } = query;
-  return request(`${BASE}/issues`, { query: { ...rest, ...pageQuery({ limit, cursor }) }, signal });
-}
+export const listIssues = (query: IssueQuery, signal?: Signal) =>
+  listPage<Issue>(`${BASE}/issues`, query, signal);
 
-export function reportIssue(input: IssueInput): Promise<Issue> {
-  return request(`${BASE}/issues`, { method: 'POST', body: input });
-}
+export const reportIssue = (input: IssueInput) => http.post<Issue>(`${BASE}/issues`, input);
 
-export function updateIssue(
+export const updateIssue = (
   id: string,
   patch: Partial<Pick<Issue, 'title' | 'description' | 'photos' | 'assignee_id'>>,
-): Promise<Issue> {
-  return request(`${BASE}/issues/${enc(id)}`, { method: 'PATCH', body: patch });
-}
+) => http.patch<Issue>(`${BASE}/issues/${enc(id)}`, patch);
 
 /** Moves an issue through open → in_progress → resolved. */
-export function setIssueStatus(id: string, status: IssueStatus, resolution?: string) {
-  return request<Issue>(`${BASE}/issues/${enc(id)}/status`, {
-    method: 'PUT',
-    body: { status, resolution: resolution || undefined },
+export const setIssueStatus = (id: string, status: IssueStatus, resolution?: string) =>
+  http.put<Issue>(`${BASE}/issues/${enc(id)}/status`, {
+    status,
+    resolution: resolution || undefined,
   });
-}

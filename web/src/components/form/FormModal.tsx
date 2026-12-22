@@ -7,8 +7,9 @@ import { AppModal, type ModalSize } from '../overlay/AppModal';
 import { AppSlideout } from '../overlay/AppSlideout';
 
 export interface FormModalProps {
-  isOpen: boolean;
-  onOpenChange: (open: boolean) => void;
+  /** Default true, for forms rendered only while open. */
+  isOpen?: boolean;
+  onClose: () => void;
   title: ReactNode;
   description?: ReactNode;
   /** Called on submit (Enter or the submit button); validate, then run the mutation. */
@@ -40,7 +41,7 @@ function isFieldProblem(error: unknown): boolean {
  */
 export function FormModal({
   isOpen,
-  onOpenChange,
+  onClose,
   title,
   description,
   onSubmit,
@@ -90,7 +91,7 @@ export function FormModal({
     </form>
   );
 
-  const common = { isOpen, onOpenChange, title, description, footer };
+  const common = { isOpen, onClose, title, description, footer };
   return variant === 'slideout' ? (
     <AppSlideout {...common} size={size === 'xl' ? 'lg' : size}>
       {body}

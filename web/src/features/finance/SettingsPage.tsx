@@ -8,9 +8,10 @@ import { QueryState } from '../../app/QueryState';
 import { Card } from '../../components/Card';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
+import { SensitiveNotice } from '../../components/SensitiveNotice';
 import { financeKeys } from './queries';
 import { SettingsFormModal } from './SettingsFormModal';
-import { DetailList, SensitiveNotice } from './ui';
+import { DetailList } from './ui';
 
 /** Finance settings overview; edition in a modal (sensitive). */
 export function SettingsPage() {

@@ -1,4 +1,5 @@
 import type { StatusTone } from '../../components/StatusBadge';
+import { formatDate } from '../../lib/dates';
 import { formatMoney } from '../../lib/money';
 import type { HoverContext, HoverSummary } from './types';
 
@@ -28,7 +29,7 @@ const TONES: Record<StatusTone, readonly string[]> = {
 };
 
 /** Badge tone of a lifecycle status (gray when unknown). */
-export function toneOf(status: string): StatusTone {
+function toneOf(status: string): StatusTone {
   const found = (Object.keys(TONES) as StatusTone[]).find((tone) => TONES[tone].includes(status));
   return found ?? 'gray';
 }
@@ -47,10 +48,7 @@ export const money = (ctx: HoverContext, cents: number | undefined) =>
   cents === undefined ? undefined : formatMoney(cents, ctx.lang);
 
 /** Medium date of an ISO instant or day. */
-export const day = (ctx: HoverContext, iso: string | undefined) =>
-  iso
-    ? new Intl.DateTimeFormat(ctx.lang, { dateStyle: 'medium' }).format(new Date(iso))
-    : undefined;
+export const day = (ctx: HoverContext, iso: string | undefined) => formatDate(iso, ctx.lang);
 
 /** Drops the facts without a value and keeps at most three. */
 export function facts(...pairs: [string, string | undefined | null][]): HoverSummary['facts'] {

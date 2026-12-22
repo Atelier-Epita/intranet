@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Fingerprint04, Passcode, ShieldTick } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
@@ -9,13 +9,13 @@ import { useStepUpRetry } from '../../app/stepUp';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { Notice } from '../../components/Notice';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { passkeysSupported } from '../../lib/mfa';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { authzKeys } from '../authz/queries';
 import { PasskeyEnrolModal } from './PasskeyEnrolModal';
 import { TotpEnrolModal } from './TotpEnrolModal';
@@ -24,17 +24,12 @@ import { TotpEnrolModal } from './TotpEnrolModal';
 export function TwoFactorSection() {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
-  const confirm = useConfirm();
+  const confirmDelete = useConfirmDelete();
   const retry = useStepUpRetry();
   const passkey = useRouteOverlay('mfa-passkey');
   const totp = useRouteOverlay('mfa-totp');
-  const pager = useCursorPagination();
   const supported = passkeysSupported();
-  const query = useQuery({
-    queryKey: [...authzKeys.myMfa, pager.cursor],
-    queryFn: ({ signal }) => listMyMfaFactors({ cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList(authzKeys.myMfa, {}, listMyMfaFactors, { limit: null });
   const refresh = () => client.invalidateQueries({ queryKey: authzKeys.myMfa });
   const remove = useMutation({
     // Deletion always needs a fresh step-up: the dialog opens, then the call is retried.
@@ -46,12 +41,11 @@ export function TwoFactorSection() {
   });
 
   async function onDelete(factor: MfaFactor) {
-    const ok = await confirm({
-      title: t('profile.mfa.delete'),
-      description: t('profile.mfa.deleteConfirm', { name: factor.name }),
-      confirmLabel: t('profile.mfa.delete'),
-      destructive: true,
-    });
+    const ok = await confirmDelete(
+      t('profile.mfa.delete'),
+      t('profile.mfa.deleteConfirm', { name: factor.name }),
+      t('profile.mfa.delete'),
+    );
     if (ok) remove.mutate(factor.id);
   }
 
@@ -112,11 +106,8 @@ export function TwoFactorSection() {
       <DataTable
         label={t('profile.mfa.title')}
         columns={columns}
-        rows={query.data?.items}
+        {...list}
         getRowId={(f) => f.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={
           <EmptyState
             compact
@@ -133,7 +124,6 @@ export function TwoFactorSection() {
             onAction: () => void onDelete(f),
           },
         ]}
-        pagination={pager.props(query.data?.next_cursor)}
       />
       {passkey.isOpen && supported && (
         <PasskeyEnrolModal

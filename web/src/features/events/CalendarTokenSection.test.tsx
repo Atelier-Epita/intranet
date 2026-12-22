@@ -1,16 +1,12 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mockApi, noContent, problem, renderApp } from '../../test/app';
 import { CalendarTokenSection } from './CalendarTokenSection';
 
 vi.mock('@tanstack/react-router', async () =>
   (await import('../../test/routerMock')).mockRouterModule(),
 );
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 const T = '/v1/events/me/calendar-token';
 const issued = {

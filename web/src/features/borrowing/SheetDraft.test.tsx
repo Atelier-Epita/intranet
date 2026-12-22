@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBorrowingContext } from '../../lib/borrowingContext';
 import { Permissions } from '../../lib/permissions';
 import { page, problem } from '../../test/app';
@@ -13,12 +13,6 @@ import { SheetSlideout } from './SheetSlideout';
 beforeEach(() => {
   removeCamera();
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  sessionStorage.clear();
 });
 
 const B = '/v1/borrowing';

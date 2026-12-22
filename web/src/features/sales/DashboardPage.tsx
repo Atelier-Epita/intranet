@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getDashboard } from '../../api/salesFollow';
 import type { Dashboard, DashboardRow } from '../../api/salesProductionTypes';
@@ -14,21 +13,7 @@ import { formatDateTime } from '../../lib/dates';
 import { formatMoney, formatRate } from '../../lib/money';
 import { salesKeys } from './access';
 import { OrderStatusBadge } from './orderUi';
-
-function Bar({ percent, label }: { percent: number; label: string }) {
-  return (
-    <div
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={percent}
-      className="h-2 w-24 overflow-hidden rounded-full bg-secondary"
-    >
-      <div className="h-full bg-brand-solid" style={{ width: `${percent}%` }} />
-    </div>
-  );
-}
+import { ProgressBar } from './productionUi';
 
 function useColumns(lang: string): Column<DashboardRow>[] {
   const { t } = useTranslation();
@@ -68,7 +53,7 @@ function useColumns(lang: string): Column<DashboardRow>[] {
       header: t('sales.dashboard.completion'),
       cell: (r) => (
         <span className="flex items-center gap-2">
-          <Bar percent={r.percent} label={t('sales.production.progressLabel')} />
+          <ProgressBar percent={r.percent} className="w-24" />
           <span className="tabular-nums">{r.percent}%</span>
         </span>
       ),
@@ -95,16 +80,7 @@ function useColumns(lang: string): Column<DashboardRow>[] {
 function Summary({ d, lang }: { d: Dashboard; lang: string }) {
   const { t } = useTranslation();
   const { todo = 0, in_progress: running = 0, done = 0, failed = 0 } = d.progress.tasks;
-  type Tile =
-    | 'active'
-    | 'completion'
-    | 'late'
-    | 'blocked'
-    | 'rework'
-    | 'tasksOpen'
-    | 'tasksDone'
-    | 'tasksFailed';
-  const tiles: [Tile, string, 'error'?][] = [
+  const tiles = [
     ['active', String(d.rows.length)],
     ['completion', `${d.progress.percent}%`],
     ['late', String(d.late), d.late ? 'error' : undefined],
@@ -113,7 +89,7 @@ function Summary({ d, lang }: { d: Dashboard; lang: string }) {
     ['tasksOpen', String(todo + running)],
     ['tasksDone', String(done)],
     ['tasksFailed', String(failed)],
-  ];
+  ] as const;
   return (
     <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {tiles.map(([key, value, tone]) => (
@@ -177,10 +153,9 @@ function Body({ d, lang }: { d: Dashboard; lang: string }) {
 /** Manager dashboard (`sales.dashboard.read`): the active orders, their progress and margin. */
 export function DashboardPage() {
   const { t, i18n } = useTranslation();
-  const [site] = useState('');
   const query = useQuery({
-    queryKey: salesKeys.dashboard(site),
-    queryFn: ({ signal }) => getDashboard(site || undefined, signal),
+    queryKey: salesKeys.dashboard(),
+    queryFn: ({ signal }) => getDashboard(signal),
     refetchInterval: 60_000,
   });
   return (

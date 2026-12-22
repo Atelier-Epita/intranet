@@ -12,7 +12,7 @@ import { useCursorPagination } from '../../lib/useCursorPagination';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { type PickedItem, pickedOf } from './queries';
 
-export interface ItemPickerProps {
+interface ItemPickerProps {
   items: PickedItem[];
   onChange: (items: PickedItem[]) => void;
   /** Restricts the search to a site (the sheet site once known). */
@@ -109,10 +109,7 @@ export function ItemPicker({ items, onChange, site, onPhoto, disabled }: ItemPic
         >
           {found.map((item) => (
             <li key={item.id} className={ROW}>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium text-primary text-sm">{item.name}</span>
-                <code className="text-tertiary text-xs">{item.short_code}</code>
-              </span>
+              <ItemName item={item} />
               <Button
                 size="sm"
                 color="secondary"
@@ -137,14 +134,7 @@ export function ItemPicker({ items, onChange, site, onPhoto, disabled }: ItemPic
           <ul className="divide-y divide-secondary overflow-hidden rounded-xl bg-secondary ring-1 ring-secondary">
             {items.map((item) => (
               <li key={item.id} className={ROW}>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-primary text-sm">
-                    {item.name}
-                  </span>
-                  {item.short_code && (
-                    <code className="text-tertiary text-xs">{item.short_code}</code>
-                  )}
-                </span>
+                <ItemName item={item} />
                 <Button
                   size="sm"
                   color="tertiary-destructive"
@@ -159,5 +149,14 @@ export function ItemPicker({ items, onChange, site, onPhoto, disabled }: ItemPic
         )}
       </section>
     </div>
+  );
+}
+
+function ItemName({ item }: { item: Pick<PickedItem, 'name' | 'short_code'> }) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block truncate font-medium text-primary text-sm">{item.name}</span>
+      {item.short_code && <code className="text-tertiary text-xs">{item.short_code}</code>}
+    </span>
   );
 }

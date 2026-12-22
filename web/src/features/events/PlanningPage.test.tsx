@@ -4,20 +4,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, page } from '../../test/app';
 import { calEvent, occurrence } from '../../test/eventFixtures';
-import { chooseOption } from '../../test/fields';
 import { sites } from '../../test/fixtures';
 import { project } from '../../test/projectFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import { sxMock } from '../../test/scheduleXMock';
+import { chooseOption } from '../../test/ui';
 import { PlanningPage, type PlanningSearch } from './PlanningPage';
-import { eventIdOf, weekStart } from './queries';
 
 vi.mock('@schedule-x/react', async () =>
   (await import('../../test/scheduleXMock')).mockScheduleXModule(),
 );
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   sxMock.events = [];
 });
 
@@ -117,12 +115,5 @@ describe('PlanningPage', () => {
     expect(await screen.findByRole('dialog', { name: 'Mon agenda personnel' })).toBeInTheDocument();
     expect(await screen.findByText(/Flux actif depuis/)).toBeInTheDocument();
     expect(currentSearch(router)).toBe('?modal=calendar-feed');
-  });
-
-  it('computes helpers', () => {
-    expect(weekStart('2026-10-08')).toBe('2026-10-05');
-    expect(weekStart('2026-10-11')).toBe('2026-10-05');
-    expect(eventIdOf('E1:1700000000')).toBe('E1');
-    expect(eventIdOf('E1')).toBe('E1');
   });
 });

@@ -10,7 +10,7 @@ import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { useAdminMode } from '../../app/useAdminMode';
 import { AppModal } from '../../components/overlay/AppModal';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { useConfirm, useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { toast } from '../../components/toast';
 import { formatDate, formatDateTime } from '../../lib/dates';
 import { EventDetails } from './EventDetails';
@@ -49,8 +49,7 @@ export function EventDetailsModal({ eventId, at, onClose, onEdit }: EventDetails
 
   return (
     <AppModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
       title={event ? (event.busy ? t('events.busy') : event.title) : t('ui.calendar.eventTitle')}
       description={description}
       size="lg"
@@ -99,9 +98,10 @@ function EventActions({ event, rights, at, onEdit, onDeleted, onError }: EventAc
   const { t } = useTranslation();
   const client = useQueryClient();
   const confirm = useConfirm();
+  const confirmDelete = useConfirmDelete();
   const [busy, setBusy] = useState(false);
 
-  async function run(action: () => Promise<CalEvent | undefined>, message: string) {
+  async function run(action: () => Promise<unknown>, message: string) {
     onError(null);
     setBusy(true);
     try {
@@ -142,17 +142,11 @@ function EventActions({ event, rights, at, onEdit, onDeleted, onError }: EventAc
   }
 
   async function remove() {
-    const ok = await confirm({
-      title: event.recurrence?.rrule ? t('eventsApp.deleteSeries') : t('eventsApp.deleteTitle'),
-      description: t('eventsApp.deleteConfirm', { title: event.title }),
-      confirmLabel: t('common.delete'),
-      destructive: true,
-    });
-    if (!ok) return;
-    await run(async () => {
-      await deleteEvent(event.id, event.version);
-      return undefined;
-    }, t('eventsApp.deleted'));
+    const ok = await confirmDelete(
+      event.recurrence?.rrule ? t('eventsApp.deleteSeries') : t('eventsApp.deleteTitle'),
+      t('eventsApp.deleteConfirm', { title: event.title }),
+    );
+    if (ok) await run(() => deleteEvent(event.id, event.version), t('eventsApp.deleted'));
   }
 
   return (

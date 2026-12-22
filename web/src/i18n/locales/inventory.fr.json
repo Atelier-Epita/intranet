@@ -104,7 +104,7 @@
     "columnsLabel": "Colonnes (* obligatoire) :",
     "notes": {
       "items": "Listes séparées par « | » (tags, required_training_type_ids), custom_fields au format clé=valeur|clé=valeur, décimales avec virgule acceptée (12,5), dates AAAA-MM-JJ, kind = tool ou machine, location = identifiant ou chemin depuis la racine du site (Salle A/Armoire 1).",
-      "consumables": "unit parmi piece, m, g, kg, ml, l, feuille. Mêmes règles que les outils pour les listes, décimales, dates et emplacements.",
+      "consumables": "unit parmi piece, m, g, kg, ml, l, sheet. Mêmes règles que les outils pour les listes, décimales, dates et emplacements.",
       "locations": "path = chemin des noms depuis la racine (Salle A/Armoire 1), type = clé d'un type de nœud du site ; lignes dans l'ordre, parents d'abord. Les chemins existants sont conservés."
     },
     "formatOutro": "Import tout ou rien : rien n'est écrit si une ligne est invalide. 5 000 lignes et 5 Mo au maximum. Validez d'abord le fichier.",
@@ -209,8 +209,7 @@
     "saved": "Mouvement enregistré.",
     "available": "Disponible",
     "reserved": "Réservé",
-    "reservations": "Réservations",
-    "noReservations": "Aucune réservation."
+    "reservations": "Réservations"
   },
   "maintenance": {
     "empty": "Aucun plan de maintenance.",

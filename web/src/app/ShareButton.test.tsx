@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockApi, problem, renderApp } from '../test/app';
 import { ShareButton } from './ShareButton';
 
@@ -20,11 +20,6 @@ function stubClipboard(clipboard: Partial<Clipboard>) {
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/app/search?q=dupont#r');
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.clearAllMocks();
 });
 
 function share() {

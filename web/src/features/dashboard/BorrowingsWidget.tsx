@@ -6,7 +6,7 @@ import { listSheets } from '../../api/borrowing';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDateTime } from '../../lib/dates';
 import { borrowingKeys } from '../borrowing/queries';
-import { rowLink, Widget, WidgetList, WidgetRow } from './Widget';
+import { ListWidget, rowLink, WidgetRow } from './Widget';
 
 const DUE_SOON_MS = 2 * 24 * 3600_000;
 
@@ -20,46 +20,39 @@ export function BorrowingsWidget() {
   });
   const now = Date.now();
   return (
-    <Widget
+    <ListWidget
       title={t('dashboard.borrowings.title')}
       icon={SwitchHorizontal01}
       more={{ to: '/app/borrowing' }}
       query={query}
       empty={t('dashboard.borrowings.empty')}
-      isEmpty={(page) => page.items.length === 0}
-    >
-      {(page) => (
-        <WidgetList>
-          {page.items.map((sheet) => {
-            const dueSoon = !sheet.overdue && Date.parse(sheet.due_at) - now < DUE_SOON_MS;
-            return (
-              <WidgetRow
-                key={sheet.id}
-                title={
-                  <Link
-                    to="/app/borrowing"
-                    search={{ panel: 'sheet', id: sheet.id }}
-                    className={rowLink}
-                  >
-                    {sheet.purpose ||
-                      t('dashboard.borrowings.items', { count: sheet.lines.length })}
-                  </Link>
-                }
-                meta={t('dashboard.borrowings.due', {
-                  date: formatDateTime(sheet.due_at, i18n.language),
-                })}
-                aside={
-                  sheet.overdue ? (
-                    <StatusBadge tone="error">{t('dashboard.borrowings.overdue')}</StatusBadge>
-                  ) : dueSoon ? (
-                    <StatusBadge tone="warning">{t('dashboard.borrowings.dueSoon')}</StatusBadge>
-                  ) : null
-                }
-              />
-            );
-          })}
-        </WidgetList>
-      )}
-    </Widget>
+      row={(sheet) => {
+        const dueSoon = !sheet.overdue && Date.parse(sheet.due_at) - now < DUE_SOON_MS;
+        return (
+          <WidgetRow
+            key={sheet.id}
+            title={
+              <Link
+                to="/app/borrowing"
+                search={{ panel: 'sheet', id: sheet.id }}
+                className={rowLink}
+              >
+                {sheet.purpose || t('dashboard.borrowings.items', { count: sheet.lines.length })}
+              </Link>
+            }
+            meta={t('dashboard.borrowings.due', {
+              date: formatDateTime(sheet.due_at, i18n.language),
+            })}
+            aside={
+              sheet.overdue ? (
+                <StatusBadge tone="error">{t('dashboard.borrowings.overdue')}</StatusBadge>
+              ) : dueSoon ? (
+                <StatusBadge tone="warning">{t('dashboard.borrowings.dueSoon')}</StatusBadge>
+              ) : null
+            }
+          />
+        );
+      }}
+    />
   );
 }

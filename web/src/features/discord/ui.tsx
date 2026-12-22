@@ -1,41 +1,27 @@
 import { Avatar } from '@ui/base/avatar/avatar';
 import { cx } from '@ui/utils/cx';
 import type { DiscordRole, Guild } from '../../api/discordTypes';
+import { initials } from '../../app/UserMenu';
 import { roleColor } from './queries';
 
-/** Up to two initials of a name ("Atelier Maker" → "AM"). */
-export function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() ?? '')
-    .join('');
-}
-
 /** Guild icon, initials when the guild has none. */
-export function GuildIcon({ guild, size = 'md' }: { guild: Guild; size?: 'sm' | 'md' | 'lg' }) {
+export function GuildIcon({ guild }: { guild: Guild }) {
   return (
     <Avatar
-      size={size}
+      size="sm"
       src={guild.icon_url || undefined}
       alt={guild.name}
-      initials={initialsOf(guild.name)}
+      initials={initials(guild.name)}
       className="shrink-0"
     />
   );
 }
 
 /** Discord role pill with its colour dot. */
-export function RoleBadge({ role, className }: { role: DiscordRole; className?: string }) {
+export function RoleBadge({ role }: { role: DiscordRole }) {
   const color = roleColor(role.color);
   return (
-    <span
-      className={cx(
-        'inline-flex max-w-full items-center gap-1.5 rounded-full bg-primary px-2 py-0.5 font-medium text-secondary text-xs ring-1 ring-secondary ring-inset',
-        className,
-      )}
-    >
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-primary px-2 py-0.5 font-medium text-secondary text-xs ring-1 ring-secondary ring-inset">
       <span
         aria-hidden="true"
         className={cx('size-2 shrink-0 rounded-full', !color && 'bg-fg-quaternary')}

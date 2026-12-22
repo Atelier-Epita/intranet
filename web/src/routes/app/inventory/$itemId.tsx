@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { guard } from '../../../app/guard';
 import { Permissions } from '../../../lib/permissions';
+import { searchText } from '../../../lib/searchText';
 
 /** Retired item page: the item now opens in a slide-out of the inventory list. */
 export const Route = createFileRoute('/app/inventory/$itemId')({
@@ -12,7 +13,7 @@ export const Route = createFileRoute('/app/inventory/$itemId')({
       search: {
         panel: 'item',
         id: ctx.params.itemId,
-        tab: typeof tab === 'string' ? tab : undefined,
+        tab: searchText(tab),
       },
       replace: true,
     });

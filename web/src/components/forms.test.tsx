@@ -1,65 +1,11 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderWithI18n } from '../test/render';
-import { ConfirmAction } from './ConfirmAction';
 import { CopyButton } from './CopyButton';
-import { InfoBubble } from './InfoBubble';
 import { SecretReveal } from './SecretReveal';
-import { Skeleton } from './Skeleton';
 import { Tabs, tabPanelProps } from './Tabs';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
-describe('ConfirmAction', () => {
-  it('asks before running and can be cancelled', async () => {
-    const onConfirm = vi.fn();
-    renderWithI18n(<ConfirmAction label="Supprimer" message="Sûr ?" onConfirm={onConfirm} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
-    expect(screen.getByText('Sûr ?')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
-    expect(screen.queryByText('Sûr ?')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Confirmer : Supprimer' }));
-    expect(onConfirm).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: 'Supprimer' })).toBeInTheDocument();
-  });
-
-  it('closes when the action fails so the page error is visible', async () => {
-    const onConfirm = vi.fn().mockRejectedValue(new Error('boom'));
-    renderWithI18n(<ConfirmAction label="Supprimer" message="Sûr ?" onConfirm={onConfirm} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Confirmer : Supprimer' }));
-    expect(onConfirm).toHaveBeenCalledOnce();
-    await waitFor(() => expect(screen.queryByText('Sûr ?')).toBeNull());
-  });
-
-  it('requires the exact text for strong confirmations', async () => {
-    const onConfirm = vi.fn(async () => {});
-    renderWithI18n(
-      <ConfirmAction
-        danger
-        label="Effacer"
-        message="Définitif"
-        confirmText="Grace"
-        onConfirm={onConfirm}
-      />,
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Effacer' }));
-    const confirm = screen.getByRole('button', { name: 'Confirmer : Effacer' });
-    expect(confirm).toBeDisabled();
-    await userEvent.type(
-      screen.getByRole('textbox', { name: 'Pour confirmer, saisissez « Grace »' }),
-      'Grace',
-    );
-    expect(confirm).toBeEnabled();
-    await userEvent.click(confirm);
-    expect(onConfirm).toHaveBeenCalledOnce();
-  });
-});
 
 describe('CopyButton and SecretReveal', () => {
   it('copies and reports success or failure', async () => {
@@ -79,19 +25,6 @@ describe('CopyButton and SecretReveal', () => {
     expect(screen.queryByText('atl_123')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /Afficher/ }));
     expect(screen.getByText('atl_123')).toBeInTheDocument();
-  });
-});
-
-describe('InfoBubble and Skeleton', () => {
-  it('renders a disclosure', () => {
-    renderWithI18n(<InfoBubble label="Format">Colonnes</InfoBubble>);
-    expect(screen.getByText('Format').closest('details')).toBeInTheDocument();
-    expect(screen.getByText('Colonnes')).toBeInTheDocument();
-  });
-
-  it('announces loading', () => {
-    renderWithI18n(<Skeleton lines={2} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Chargement…');
   });
 });
 

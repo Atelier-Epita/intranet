@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +8,7 @@ import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { authzKeys } from '../authz/queries';
 import { AdminHeader } from './AdminLayout';
 import { useItemModal, useRolePanel } from './overlays';
@@ -23,12 +22,7 @@ export function RolesPage() {
   const panel = useRolePanel();
   const create = useRouteOverlay('role-new');
   const edit = useItemModal('role-edit');
-  const pager = useCursorPagination();
-  const query = useQuery({
-    queryKey: [...authzKeys.roles, pager.cursor],
-    queryFn: ({ signal }) => listRoles({ cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList(authzKeys.roles, {}, listRoles, { limit: null });
   const columns: Column<Role>[] = [
     {
       id: 'name',
@@ -76,11 +70,8 @@ export function RolesPage() {
       <DataTable
         label={t('admin.sections.roles')}
         columns={columns}
-        rows={query.data?.items}
+        {...list}
         getRowId={(r) => r.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         onRowAction={(r) => panel.open({ id: r.id })}
         rowActions={(r) => [
           { id: 'open', label: t('roles.open'), onAction: () => panel.open({ id: r.id }) },
@@ -93,7 +84,6 @@ export function RolesPage() {
             ? [{ id: 'edit', label: t('common.edit'), onAction: () => edit.open({ item: r.id }) }]
             : []),
         ]}
-        pagination={pager.props(query.data?.next_cursor)}
       />
       <RolePanel />
       {can(Permissions.rolesCreate) && create.isOpen && (

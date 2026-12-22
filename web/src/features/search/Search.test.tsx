@@ -1,6 +1,6 @@
 import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { search } from '../../api/search';
 import type { SearchResult } from '../../api/types';
 import { SearchBar } from '../../app/SearchBar';
@@ -13,11 +13,6 @@ configure({ asyncUtilTimeout: 3000 });
 vi.mock('@tanstack/react-router', async () =>
   (await import('../../test/routerMock')).mockRouterModule(),
 );
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-  routerMock.navigate.mockClear();
-});
 
 const result = (over: Partial<SearchResult> = {}): SearchResult => ({
   type: 'item',

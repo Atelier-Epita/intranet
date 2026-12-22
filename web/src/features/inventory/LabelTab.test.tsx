@@ -1,18 +1,14 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { saveDownload } from '../../lib/download';
 import { Permissions } from '../../lib/permissions';
 import { type ApiCall, mockApi, page, problem, renderApp } from '../../test/app';
-import { chooseOption } from '../../test/fields';
 import { item, stubObjectUrls } from '../../test/stockFixtures';
+import { chooseOption } from '../../test/ui';
 import { LabelTab } from './LabelTab';
 
 vi.mock('../../lib/download', () => ({ saveDownload: vi.fn() }));
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.clearAllMocks();
-});
 
 const B = '/v1/inventory';
 const templates = [

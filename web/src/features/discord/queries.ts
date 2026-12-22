@@ -4,17 +4,14 @@ import type { Page, PageParams } from '../../api/types';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 
 export const discordKeys = {
-  all: ['discord'] as const,
   config: ['discord', 'config'] as const,
   guilds: ['discord', 'guilds'] as const,
-  guildList: (status: string, cursor?: string) => ['discord', 'guilds', status, cursor] as const,
   guild: (id: string) => ['discord', 'guild', id] as const,
   channels: (id: string) => ['discord', 'guild', id, 'channels'] as const,
   roles: (id: string) => ['discord', 'guild', id, 'roles'] as const,
-  members: (id: string, query: string, cursor?: string) =>
-    ['discord', 'guild', id, 'members', query, cursor] as const,
+  members: (id: string) => ['discord', 'guild', id, 'members'] as const,
   mappings: (id: string) => ['discord', 'guild', id, 'mappings'] as const,
-  events: (id: string, cursor?: string) => ['discord', 'guild', id, 'events', cursor] as const,
+  events: (id: string) => ['discord', 'guild', id, 'events'] as const,
   link: ['discord', 'me', 'link'] as const,
 };
 

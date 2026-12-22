@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Plus } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
@@ -7,30 +6,23 @@ import type { Project } from '../../api/projectTypes';
 import { useSession } from '../../app/SessionContext';
 import { DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
+import { SectionHeader } from '../../components/SectionHeader';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 
 /** Inventory items owned by a project (`project_id`). */
 export function InventoryTab({ project }: { project: Project }) {
   const { t } = useTranslation();
   const { can } = useSession();
-  const pager = useCursorPagination(project.id);
   const allowed = can(Permissions.inventoryRead);
-  const query = useQuery({
-    queryKey: ['inventory', 'list', 'project', project.id, pager.cursor],
-    queryFn: ({ signal }) =>
-      listItems({ project: project.id, cursor: pager.cursor, limit: 25 }, signal),
-    placeholderData: keepPreviousData,
+  const list = usePagedList(['inventory', 'list', 'project'], { project: project.id }, listItems, {
     enabled: allowed,
   });
   if (!allowed) return <p className="text-sm text-tertiary">{t('problem.forbidden')}</p>;
   return (
     <section aria-labelledby="project-items-title">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h3 id="project-items-title" className="font-semibold text-md text-primary">
-          {t('projects.tabs.inventory')}
-        </h3>
+      <SectionHeader title={t('projects.tabs.inventory')} titleId="project-items-title">
         {can(Permissions.inventoryCreate) && (
           <Link
             to="/app/inventory/new"
@@ -40,7 +32,7 @@ export function InventoryTab({ project }: { project: Project }) {
             {t('projects.inventory.add')}
           </Link>
         )}
-      </div>
+      </SectionHeader>
       <DataTable
         label={t('projects.tabs.inventory')}
         columns={[
@@ -69,13 +61,9 @@ export function InventoryTab({ project }: { project: Project }) {
             ),
           },
         ]}
-        rows={query.data?.items}
+        {...list}
         getRowId={(item) => item.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('projects.inventory.empty')} />}
-        pagination={pager.props(query.data?.next_cursor)}
       />
     </section>
   );

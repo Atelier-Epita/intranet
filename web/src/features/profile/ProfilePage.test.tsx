@@ -1,17 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createI18n } from '../../i18n';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, page, problem } from '../../test/app';
 import { member } from '../../test/fixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
-import { ProfilePage, parseProfileSearch } from './ProfilePage';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
+import { ProfilePage } from './ProfilePage';
+import { parseProfileSearch } from './search';
 
 const fr = createI18n('fr');
 

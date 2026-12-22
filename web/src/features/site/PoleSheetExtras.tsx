@@ -42,7 +42,7 @@ export function PoleSwitcher({ pole, onSelect }: { pole: Pole; onSelect: (pole: 
         >
           <PlanetGear />
           <span aria-hidden="true">
-            <PoleIllustration pole={name} label="" compact />
+            <PoleIllustration pole={name} />
           </span>
         </button>
       ))}

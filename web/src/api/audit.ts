@@ -1,16 +1,10 @@
 import type { AuditFilters, AuditRecord } from './authzTypes';
-import { pageQuery, request } from './client';
-import type { Page, PageParams } from './types';
+import { enc, http, listPage, type Signal } from './client';
+import type { PageParams } from './types';
 
-export function listAuditRecords(filters: AuditFilters & PageParams, signal?: AbortSignal) {
-  const { limit, cursor, ...rest } = filters;
-  return request<Page<AuditRecord>>('/v1/audit/records', {
-    query: { ...rest, ...pageQuery({ limit, cursor }) },
-    signal,
-  });
-}
+export const listAuditRecords = (filters: AuditFilters & PageParams, signal?: Signal) =>
+  listPage<AuditRecord>('/v1/audit/records', filters, signal);
 
 /** Gets a record verified against the immudb state (409 when verification fails). */
-export function getAuditRecord(id: string, signal?: AbortSignal): Promise<AuditRecord> {
-  return request(`/v1/audit/records/${encodeURIComponent(id)}`, { signal });
-}
+export const getAuditRecord = (id: string, signal?: Signal) =>
+  http.get<AuditRecord>(`/v1/audit/records/${enc(id)}`, signal);

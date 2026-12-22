@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,11 +8,11 @@ import {
   type DeviceInput,
   type DeviceKind,
 } from '../../api/deviceTypes';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextInput } from '../../components/form/fields';
+import { bindFields, useFormValues } from '../../components/form/formValues';
+import { useFormSave } from '../../components/form/useFormSave';
 import { AppModal } from '../../components/overlay/AppModal';
-import { toast } from '../../components/toast';
 import { SiteField } from '../common/SiteField';
 import { AgentSetup } from './AgentSetup';
 import { LocationField } from './pickers';
@@ -60,43 +59,30 @@ export interface RegisterModalProps {
 /** Registers a device, then shows its API key once with the agent setup instructions. */
 export function RegisterModal({ onClose, onOpenDevice }: RegisterModalProps) {
   const { t } = useTranslation();
-  const client = useQueryClient();
-  const [v, setV] = useState<RegisterValues>({
+  const [v, set] = useFormValues<RegisterValues>({
     kind: 'label_printer',
     name: '',
     site_id: '',
     location_id: '',
     model: '',
   });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (patch: Partial<RegisterValues>) => setV((cur) => ({ ...cur, ...patch }));
-  const register = useMutation({
-    mutationFn: registerDevice,
-    onSuccess: () => {
-      toast.success(t('devices.register.done'));
-      void client.invalidateQueries({ queryKey: deviceKeys.all });
-    },
+  const [creds, setCreds] = useState<DeviceCredentials>();
+  const { errors, modal } = useFormSave({
+    validate: () => registerInput(v),
+    save: registerDevice,
+    invalidate: [deviceKeys.all],
+    success: t('devices.register.done'),
+    onSaved: setCreds,
   });
-  const onOpenChange = (open: boolean) => !open && onClose();
 
-  if (register.data)
-    return <Credentials creds={register.data} onClose={onClose} onOpen={onOpenDevice} />;
+  if (creds) return <Credentials creds={creds} onClose={onClose} onOpen={onOpenDevice} />;
+  const field = bindFields(v, set, errors);
 
-  function submit() {
-    const { input, errors: found } = registerInput(v);
-    setErrors(found);
-    if (input) register.mutate(input);
-  }
-
-  const fieldErrors = mergeFieldErrors(errors, register.error);
   return (
     <FormModal
-      isOpen
-      onOpenChange={onOpenChange}
+      {...modal}
+      onClose={onClose}
       title={t('devices.register.title')}
-      onSubmit={submit}
-      isSubmitting={register.isPending}
-      error={register.error}
       submitLabel={t('devices.register.submit')}
     >
       <SelectField
@@ -106,37 +92,17 @@ export function RegisterModal({ onClose, onOpenDevice }: RegisterModalProps) {
         onChange={(kind) => set({ kind: kind as DeviceKind })}
         options={DEVICE_KINDS.map((k) => ({ id: k, label: t(`devices.kinds.${k}`) }))}
       />
-      <TextInput
-        label={t('devices.fields.name')}
-        isRequired
-        maxLength={100}
-        value={v.name}
-        onChange={(name) => set({ name })}
-        error={fieldErrors.name}
-      />
+      <TextInput label={t('devices.fields.name')} isRequired maxLength={100} {...field('name')} />
       <SiteField
         defaultToMember
         label={t('devices.fields.site')}
         isRequired
         value={v.site_id}
         onChange={(site_id) => set({ site_id, location_id: '' })}
-        error={fieldErrors.site_id}
+        error={errors.site_id}
       />
-      {v.site_id && (
-        <LocationField
-          key={v.site_id}
-          site={v.site_id}
-          value={v.location_id}
-          onChange={(location_id) => set({ location_id })}
-        />
-      )}
-      <TextInput
-        label={t('devices.fields.model')}
-        maxLength={100}
-        value={v.model}
-        onChange={(model) => set({ model })}
-        error={fieldErrors.model}
-      />
+      {v.site_id && <LocationField key={v.site_id} site={v.site_id} {...field('location_id')} />}
+      <TextInput label={t('devices.fields.model')} maxLength={100} {...field('model')} />
     </FormModal>
   );
 }
@@ -152,8 +118,7 @@ export function Credentials({ creds, onClose, onOpen }: CredentialsProps) {
   const { t } = useTranslation();
   return (
     <AppModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
       title={t('devices.setup.modalTitle')}
       size="lg"
       footer={(close) => (

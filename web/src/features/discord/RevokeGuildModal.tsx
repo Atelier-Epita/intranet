@@ -19,7 +19,7 @@ export function RevokeGuildModal() {
   return (
     <AppModal
       isOpen={modal.isOpen && id !== ''}
-      onOpenChange={modal.onOpenChange}
+      onClose={modal.close}
       size="sm"
       title={<RevokeTitle id={id} />}
     >

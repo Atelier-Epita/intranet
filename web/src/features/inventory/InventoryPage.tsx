@@ -1,10 +1,9 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Download01, MarkerPin01, Plus, Upload01 } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { exportInventoryCsv, listItems } from '../../api/inventory';
-import type { BulkAction, CsvDataset, Item, ItemFilters } from '../../api/inventoryTypes';
+import type { BulkAction, CsvDataset, Item } from '../../api/inventoryTypes';
 import { useProblemMessage } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { useAdminMode } from '../../app/useAdminMode';
@@ -15,8 +14,8 @@ import { PageHeader } from '../../components/PageHeader';
 import { toast } from '../../components/toast';
 import { saveDownload } from '../../lib/download';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
-import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { usePagedList } from '../../lib/usePagedList';
+import { useSearchText } from '../../lib/useSearchText';
 import { ImportModal } from './ImportModal';
 import { type Filters, InventoryFilters } from './InventoryFilters';
 import { ItemBulkModal } from './ItemBulkModal';
@@ -27,15 +26,11 @@ import { LocationsSlideout } from './LocationsSlideout';
 import { InventoryOverlays, inventoryKeys } from './queries';
 import { useItemLifecycle } from './useItemLifecycle';
 
-const PAGE_SIZE = 25;
-
-export interface InventoryPageProps {
-  /** Initial filters (from the URL, e.g. a location breadcrumb link). */
-  initial?: Filters;
-}
-
-/** Items list: narrowed search, filters, bulk actions, CSV export / import and overlays. */
-export function InventoryPage({ initial = {} }: InventoryPageProps) {
+/**
+ * Items list: narrowed search, filters, bulk actions, CSV export / import and overlays.
+ * `initial` filters come from the URL, e.g. a location breadcrumb link.
+ */
+export function InventoryPage({ initial = {} }: { initial?: Filters }) {
   const { t } = useTranslation();
   const { can } = useSession();
   const [adminMode] = useAdminMode();
@@ -47,49 +42,36 @@ export function InventoryPage({ initial = {} }: InventoryPageProps) {
   const editModal = useRouteOverlay(InventoryOverlays.edit);
   const importModal = useRouteOverlay(InventoryOverlays.import);
   const locationsPanel = useRouteOverlay(InventoryOverlays.locations, { param: 'panel' });
-  const [search, setSearch] = useState('');
+  const { text: search, setText: setSearch, q } = useSearchText();
   const [filters, setFilters] = useState<Filters>(initial);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulk, setBulk] = useState<BulkAction | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const debounced = useDebouncedValue(search.trim(), 300);
-  const all: ItemFilters = {
+  const all = {
     ...filters,
-    category: filters.category?.trim() || undefined,
-    tag: filters.tag?.trim() || undefined,
-    q: debounced.length >= 2 ? debounced : undefined,
+    category: filters.category?.trim(),
+    tag: filters.tag?.trim(),
+    q,
   };
   const resetKey = JSON.stringify(all);
-  const pager = useCursorPagination(resetKey);
   const [selectionKey, setSelectionKey] = useState(resetKey);
   if (selectionKey !== resetKey) {
     setSelectionKey(resetKey);
     setSelected(new Set());
   }
 
-  const query = useQuery({
-    queryKey: [...inventoryKeys.lists(), all, pager.cursor, adminMode],
-    queryFn: ({ signal }) => listItems({ ...all, cursor: pager.cursor, limit: PAGE_SIZE }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList([...inventoryKeys.lists(), adminMode], all, listItems);
 
   async function onExport() {
     setExporting(true);
     const dataset: CsvDataset = all.kind === 'consumable' ? 'consumables' : 'items';
-    const { q, site, location, status, category, tag, project, low_stock } = all;
+    const { include_deleted: _, kind, ...exported } = all;
     try {
       saveDownload(
         await exportInventoryCsv(dataset, {
-          q,
-          site,
-          location,
-          status,
-          category,
-          tag,
-          project,
-          low_stock,
-          kind: dataset === 'items' ? all.kind : undefined,
+          ...exported,
+          kind: dataset === 'items' ? kind : undefined,
         }),
       );
     } catch (err) {
@@ -186,16 +168,13 @@ export function InventoryPage({ initial = {} }: InventoryPageProps) {
         onSearch={setSearch}
         filters={filters}
         onFilters={setFilters}
-        count={query.data?.items.length}
+        count={list.query.data?.items.length}
       />
-      <DataTable<Item>
+      <DataTable
+        {...list}
         label={t('inventory.title')}
         columns={columns}
-        rows={query.data?.items}
         getRowId={(item) => item.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => void query.refetch()}
         empty={<EmptyState compact title={t('inventory.empty')} />}
         onRowAction={(item) => itemPanel.open({ id: item.id })}
         rowActions={rowActions}
@@ -213,14 +192,15 @@ export function InventoryPage({ initial = {} }: InventoryPageProps) {
             </Button>
           ))
         }
-        pagination={pager.props(query.data?.next_cursor)}
       />
-      <ItemBulkModal
-        action={bulk}
-        ids={[...selected]}
-        onClose={() => setBulk(null)}
-        onDone={() => setSelected(new Set())}
-      />
+      {bulk && (
+        <ItemBulkModal
+          action={bulk}
+          ids={[...selected]}
+          onClose={() => setBulk(null)}
+          onDone={() => setSelected(new Set())}
+        />
+      )}
       <ItemSlideout />
       {can(Permissions.inventoryCreate) && <ItemCreateModal />}
       {canUpdate && <ItemEditRouteModal />}

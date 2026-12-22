@@ -1,14 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { guardAny } from '../../app/guard';
+import { SALES_PERMISSIONS } from '../../features/sales/access';
 import { SalesLayout } from '../../features/sales/SalesLayout';
-import { Permissions } from '../../lib/permissions';
 
 export const Route = createFileRoute('/app/sales')({
-  beforeLoad: guardAny([
-    Permissions.salesProductRead,
-    Permissions.salesOrderRead,
-    Permissions.salesPromotionRead,
-    Permissions.salesItemRead,
-  ]),
+  beforeLoad: guardAny(SALES_PERMISSIONS),
   component: SalesLayout,
 });

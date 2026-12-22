@@ -1,13 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { type ApiCall, mockApi, page, problem } from '../../test/app';
-import { typeDate } from '../../test/fields';
 import { apiKey, catalog, sites } from '../../test/fixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
+import { typeDate } from '../../test/ui';
 import { ApiKeysSection } from './ApiKeysSection';
-
-afterEach(() => vi.unstubAllGlobals());
 
 const base = {
   'GET /v1/authz/me/api-keys': page([apiKey()]),

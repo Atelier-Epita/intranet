@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockApi, page, problem, renderApp } from '../../test/app';
 import { imageFile, removeCamera } from '../../test/camera';
 import { sites } from '../../test/fixtures';
@@ -15,11 +15,6 @@ vi.mock('@tanstack/react-router', async () =>
 beforeEach(() => {
   removeCamera();
   stubObjectUrls();
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
 const B = '/v1/borrowing';

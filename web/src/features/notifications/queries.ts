@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { WebhookScope } from '../../api/notificationTypes';
 
 /** Query keys of the notifications module. */
@@ -22,7 +23,9 @@ export function pollDelay(failures: number): number {
   return Math.min(POLL_BASE_MS * 2 ** Math.max(0, failures), POLL_MAX_MS);
 }
 
-/** i18n key of a notification type label (`borrowing.due_soon` → `notifications.types.borrowing.due_soon`). */
-export function typeLabelKey(type: string) {
-  return `notifications.types.${type}` as const;
+/** Translated notification types; unknown types are returned as is. */
+export function useTypeLabel() {
+  const { t } = useTranslation();
+  return (type: string) =>
+    t(`notifications.types.${type}` as 'notifications.label', { defaultValue: type });
 }

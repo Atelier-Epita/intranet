@@ -8,7 +8,7 @@ import type { LocationType } from '../../api/inventoryTypes';
 import { ProblemAlert, useProblemMessage } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { TextInput } from '../../components/form/fields';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { toast } from '../../components/toast';
 import { inventoryKeys, useLocationTypes } from './queries';
 
@@ -40,7 +40,7 @@ export function LocationTypesEditor({ site }: { site: string }) {
 function TypeRow({ type }: { type: LocationType }) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const confirm = useConfirm();
+  const confirmDelete = useConfirmDelete();
   const problem = useProblemMessage();
   const [name, setName] = useState(type.name);
   const [order, setOrder] = useState(String(type.order));
@@ -96,12 +96,8 @@ function TypeRow({ type }: { type: LocationType }) {
             iconLeading={Trash01}
             aria-label={`${t('common.delete')} ${type.name}`}
             onPress={async () => {
-              const ok = await confirm({
-                title: t('inventory.locationTypes.deleteConfirm', { name: type.name }),
-                confirmLabel: t('common.delete'),
-                destructive: true,
-              });
-              if (ok) remove.mutate();
+              const title = t('inventory.locationTypes.deleteConfirm', { name: type.name });
+              if (await confirmDelete(title)) remove.mutate();
             }}
           />
         </div>

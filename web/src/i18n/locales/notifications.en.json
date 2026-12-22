@@ -8,7 +8,6 @@
   "markRead": "Mark as read",
   "onlyUnread": "Unread only",
   "unreadBadge": "Unread",
-  "open": "Open",
   "page": {
     "title": "Notifications",
     "lead": "Your intranet notifications. Choose what you receive and on which channel in your profile.",
@@ -17,7 +16,6 @@
   "prefs": {
     "title": "Notifications",
     "lead": "For each notification type, choose the channels you receive it on. Discord and webhook use the personal webhooks below.",
-    "type": "Notification type",
     "optIn": "opt-in",
     "customised": "customised",
     "reset": "Defaults",
@@ -99,7 +97,6 @@
     "types": "Relayed types",
     "typesHint": "No type checked: every relayable type.",
     "submit": "Create the webhook",
-    "cancel": "Cancel",
     "active": "Active",
     "inactive": "Disabled",
     "enable": "Enable",
@@ -128,7 +125,6 @@
     "empty": "No deliveries.",
     "date": "Date",
     "notification": "Notification",
-    "channel": "Channel",
     "state": "Status",
     "attempts": "Attempts",
     "status": {
@@ -149,8 +145,5 @@
     "history": "Sent announcements",
     "empty": "No announcements sent.",
     "new": "New announcement"
-  },
-  "admin": {
-    "title": "Notifications"
   }
 }

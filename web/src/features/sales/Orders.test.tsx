@@ -1,22 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Order } from '../../api/salesTypes';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem } from '../../test/app';
-import { chooseOption, typeDate } from '../../test/fields';
 import { financeBase, party } from '../../test/financeFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import { category, order, orderLine, product, promotion, SELLER } from '../../test/salesFixtures';
-import { pickAsync, popoverClosed } from '../../test/ui';
+import { chooseOption, pickAsync, popoverClosed, typeDate } from '../../test/ui';
 import { OrdersPage } from './OrdersPage';
-
-vi.setConfig({ testTimeout: 90_000 });
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.clearAllMocks();
-});
 
 const B = '/v1/sales';
 const PERMS = [...SELLER, Permissions.customerRead];

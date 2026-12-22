@@ -1,19 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem } from '../../test/app';
 import { device, deviceBase, job } from '../../test/deviceFixtures';
-import { chooseOption } from '../../test/fields';
 import { currentSearch, renderWithRouter } from '../../test/router';
-import { pickAsync } from '../../test/ui';
+import { chooseOption, pickAsync } from '../../test/ui';
 import { DevicePanel } from './DevicePanel';
 import { logInput } from './JobModals';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 const MANAGER = [
   Permissions.devicesRead,

@@ -1,175 +1,210 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mockApi, noContent, page } from '../test/app';
+import { describe, expect, it } from 'vitest';
+import { mockApi } from '../test/app';
+import { expectRequests } from '../test/endpoints';
 import * as bank from './bank';
 import * as fin from './finance';
 import * as ops from './financeOps';
 
-afterEach(() => vi.unstubAllGlobals());
-
-const pdf = () => new Response('x', { headers: { 'Content-Disposition': 'filename="a.pdf"' } });
+const F = '/v1/finance';
 
 describe('finance API', () => {
-  it('maps parties, quotes and invoices to their endpoints', async () => {
-    const api = mockApi({
-      'GET /v1/finance/settings': {},
-      'PUT /v1/finance/settings': (c: { body: unknown }) => c.body,
-      'GET /v1/finance/customers': page([]),
-      'GET /v1/finance/suppliers/S1': { id: 'S1' },
-      'POST /v1/finance/customers': { id: 'C1' },
-      'PUT /v1/finance/customers/C1': { id: 'C1' },
-      'DELETE /v1/finance/customers/C1': noContent(),
-      'GET /v1/finance/quotes': page([]),
-      'GET /v1/finance/quotes/Q1': { id: 'Q1' },
-      'POST /v1/finance/quotes': { id: 'Q1' },
-      'PATCH /v1/finance/quotes/Q1': { id: 'Q1' },
-      'DELETE /v1/finance/quotes/Q1': noContent(),
-      'POST /v1/finance/quotes/Q1/status': { id: 'Q1' },
-      'POST /v1/finance/quotes/Q1/convert': { quote: {}, invoice: {} },
-      'GET /v1/finance/quotes/Q1/pdf': pdf,
-      'GET /v1/finance/invoices': page([]),
-      'GET /v1/finance/invoices/I1': { id: 'I1' },
-      'POST /v1/finance/invoices': { id: 'I1' },
-      'PATCH /v1/finance/invoices/I1': { id: 'I1' },
-      'DELETE /v1/finance/invoices/I1': noContent(),
-      'POST /v1/finance/invoices/I1/issue': { id: 'I1' },
-      'POST /v1/finance/invoices/I1/archive': { id: 'I1' },
-      'POST /v1/finance/invoices/I1/credit-notes': { id: 'A1' },
-      'GET /v1/finance/invoices/I1/pdf': pdf,
-      'GET /v1/finance/invoices/I1/facturx.xml': () => new Response('<x/>'),
-    });
-    await fin.getFinanceSettings();
-    await fin.putFinanceSettings({ vat_number: 'FR1' });
-    await fin.listParties('customers', { q: 'ep', kind: 'company', limit: 5 });
-    expect(api.calls[2]?.query.get('q')).toBe('ep');
-    expect(api.calls[2]?.query.get('limit')).toBe('5');
-    await fin.getParty('suppliers', 'S1');
-    await fin.createParty('customers', { kind: 'company', name: 'A' });
-    await fin.updateParty('customers', 'C1', { kind: 'company', name: 'B' });
-    await fin.deleteParty('customers', 'C1');
-    await fin.listQuotes({ status: 'draft', site: 'paris' });
-    expect(api.find('GET /v1/finance/quotes')[0]?.query.get('status')).toBe('draft');
-    await fin.getQuote('Q1');
-    await fin.createQuote({ site_id: 'paris', valid_until: '2026-11-01' });
-    await fin.updateQuote('Q1', { site_id: 'paris', valid_until: '2026-11-01' });
-    await fin.deleteQuote('Q1');
-    await fin.changeQuoteStatus('Q1', 'sent');
-    expect(api.find('POST /v1/finance/quotes/Q1/status')[0]?.body).toEqual({ status: 'sent' });
-    await fin.convertQuote('Q1');
-    expect((await fin.quotePdf('Q1')).filename).toBe('a.pdf');
-    await fin.listInvoices({ kind: 'credit_note' });
-    await fin.getInvoice('I1');
-    await fin.createInvoice({ site_id: 'paris' });
-    await fin.updateInvoice('I1', { site_id: 'paris' });
-    await fin.deleteInvoice('I1');
-    await fin.issueInvoice('I1');
-    await fin.archiveInvoice('I1');
-    await fin.createCreditNote('I1', { reason: 'erreur' });
-    await fin.invoicePdf('I1');
-    expect((await fin.invoiceFacturX('I1')).filename).toBe('invoice-I1.xml');
-    expect(fin.financeArn('paris', 'expense', 'E1')).toBe('atl:finance:paris:expense/E1');
+  it('calls the party, quote and invoice endpoints', () => {
+    const party = { kind: 'company', name: 'A' } as const;
+    const quote = { site_id: 'paris', valid_until: '2026-11-01' };
+    const invoice = { site_id: 'paris' };
+    return expectRequests([
+      [() => fin.getFinanceSettings(), `GET ${F}/settings`],
+      [
+        () => fin.putFinanceSettings({ vat_number: 'FR1' }),
+        `PUT ${F}/settings`,
+        { vat_number: 'FR1' },
+      ],
+      [
+        () => fin.listParties('customers', { q: 'ep', kind: 'company', limit: 5 }),
+        `GET ${F}/customers`,
+        undefined,
+        { q: 'ep', kind: 'company', limit: '5' },
+      ],
+      [() => fin.getParty('suppliers', 'S1'), `GET ${F}/suppliers/S1`],
+      [() => fin.createParty('customers', party), `POST ${F}/customers`, party],
+      [() => fin.updateParty('customers', 'C1', party), `PUT ${F}/customers/C1`, party],
+      [() => fin.deleteParty('customers', 'C1'), `DELETE ${F}/customers/C1`],
+      [
+        () => fin.listQuotes({ status: 'draft', site: 'paris' }),
+        `GET ${F}/quotes`,
+        undefined,
+        { status: 'draft', site: 'paris' },
+      ],
+      [() => fin.getQuote('Q1'), `GET ${F}/quotes/Q1`],
+      [() => fin.createQuote(quote), `POST ${F}/quotes`, quote],
+      [() => fin.updateQuote('Q1', quote), `PATCH ${F}/quotes/Q1`, quote],
+      [() => fin.deleteQuote('Q1'), `DELETE ${F}/quotes/Q1`],
+      [() => fin.changeQuoteStatus('Q1', 'sent'), `POST ${F}/quotes/Q1/status`, { status: 'sent' }],
+      [() => fin.convertQuote('Q1'), `POST ${F}/quotes/Q1/convert`],
+      [
+        () => fin.listInvoices({ kind: 'credit_note' }),
+        `GET ${F}/invoices`,
+        undefined,
+        { kind: 'credit_note' },
+      ],
+      [() => fin.getInvoice('I1'), `GET ${F}/invoices/I1`],
+      [() => fin.createInvoice(invoice), `POST ${F}/invoices`, invoice],
+      [() => fin.updateInvoice('I1', invoice), `PATCH ${F}/invoices/I1`, invoice],
+      [() => fin.deleteInvoice('I1'), `DELETE ${F}/invoices/I1`],
+      [() => fin.issueInvoice('I1'), `POST ${F}/invoices/I1/issue`],
+      [() => fin.archiveInvoice('I1'), `POST ${F}/invoices/I1/archive`],
+      [
+        () => fin.createCreditNote('I1', { reason: 'erreur' }),
+        `POST ${F}/invoices/I1/credit-notes`,
+        { reason: 'erreur' },
+      ],
+    ]);
   });
 
-  it('maps payments, purchases, expenses, budgets and accounting', async () => {
-    const api = mockApi({
-      'GET /v1/finance/payments': page([]),
-      'POST /v1/finance/payments': { id: 'P1' },
-      'GET /v1/finance/bank-transactions': page([]),
-      'POST /v1/finance/bank-transactions/T1/confirm': { id: 'P1' },
-      'POST /v1/finance/bank-transactions/T1/ignore': noContent(),
-      'GET /v1/finance/purchases': page([]),
-      'GET /v1/finance/purchases/PU1': { id: 'PU1' },
-      'POST /v1/finance/purchases': { id: 'PU1' },
-      'PATCH /v1/finance/purchases/PU1': { id: 'PU1' },
-      'POST /v1/finance/purchases/PU1/approve': { id: 'PU1' },
-      'POST /v1/finance/purchases/PU1/receive': { id: 'PU1' },
-      'POST /v1/finance/purchases/PU1/invoice': { id: 'PU1' },
-      'GET /v1/finance/expenses': page([]),
-      'GET /v1/finance/expenses/E1': { id: 'E1' },
-      'POST /v1/finance/expenses': { id: 'E1' },
-      'PATCH /v1/finance/expenses/E1': { id: 'E1' },
-      'DELETE /v1/finance/expenses/E1': noContent(),
-      'POST /v1/finance/expenses/E1/submit': { id: 'E1' },
-      'POST /v1/finance/expenses/E1/refuse': { id: 'E1' },
-      'GET /v1/finance/budgets': page([]),
-      'POST /v1/finance/budgets': { id: 'B1' },
-      'PATCH /v1/finance/budgets/B1': { id: 'B1' },
-      'DELETE /v1/finance/budgets/B1': noContent(),
-      'GET /v1/finance/journal': page([]),
-      'GET /v1/finance/exports/fec': () => new Response('FEC'),
-    });
-    await ops.listPayments({ site: 'paris', document: 'I1' });
-    expect(api.calls[0]?.query.get('document')).toBe('I1');
-    await ops.recordPayment({
+  it('calls the payment, purchase, expense, budget and journal endpoints', () => {
+    const payment = {
       site_id: 'paris',
       date: '2026-10-01',
-      method: 'cheque',
+      method: 'cheque' as const,
       amount_cents: 1,
       allocations: [],
-    });
-    await ops.listMatchTransactions({ site: 'paris', status: 'suggested' });
-    await ops.confirmMatch('T1');
-    expect(api.find('POST /v1/finance/bank-transactions/T1/confirm')[0]?.body).toEqual({});
-    await ops.ignoreMatch('T1');
-    await ops.listPurchases({ mine: false, status: 'requested' });
-    expect(api.find('GET /v1/finance/purchases')[0]?.query.has('mine')).toBe(false);
-    await ops.getPurchase('PU1');
-    await ops.requestPurchase({ site_id: 'paris', title: 't', lines: [] });
-    await ops.updatePurchase('PU1', { site_id: 'paris', title: 't', lines: [] });
-    await ops.movePurchase('PU1', 'approve', 'ok');
-    expect(api.find('POST /v1/finance/purchases/PU1/approve')[0]?.body).toEqual({ comment: 'ok' });
-    await ops.receivePurchase('PU1');
-    expect(api.find('POST /v1/finance/purchases/PU1/receive')[0]?.body).toBeUndefined();
-    await ops.receivePurchase('PU1', [{ line_id: '1', quantity_milli: 500 }]);
-    expect(api.find('POST /v1/finance/purchases/PU1/receive')[1]?.body).toEqual({
-      lines: [{ line_id: '1', quantity_milli: 500 }],
-    });
-    await ops.attachPurchaseInvoice('PU1', { reference: 'R', date: '2026-10-01' });
-    await ops.listExpenses({ mine: true });
-    expect(api.find('GET /v1/finance/expenses')[0]?.query.get('mine')).toBe('true');
-    await ops.getExpense('E1');
-    const input = {
+    };
+    const purchase = { site_id: 'paris', title: 't', lines: [] };
+    const received = [{ line_id: '1', quantity_milli: 500 }];
+    const supplierInvoice = { reference: 'R', date: '2026-10-01' };
+    const expense = {
       site_id: 'paris',
       title: 't',
       date: '2026-10-01',
       category: 'meals' as const,
       amount_cents: 1,
     };
-    await ops.createExpense(input);
-    await ops.updateExpense('E1', input);
-    await ops.deleteExpense('E1');
-    await ops.moveExpense('E1', 'submit');
-    await ops.moveExpense('E1', 'refuse', 'non');
-    await ops.listBudgets({ year: 2026 });
-    await ops.createBudget({ site_id: 'paris', name: 'b', fiscal_year: 2026 });
-    await ops.updateBudget('B1', { site_id: 'paris', name: 'b', fiscal_year: 2026 });
-    await ops.deleteBudget('B1');
-    await ops.listJournal({ site: 'paris', year: 2026, journal: 'VE' });
-    const fec = await ops.exportFec('paris', 2026);
-    expect(fec.filename).toBe('FEC-paris-2026.txt');
-    expect(api.find('GET /v1/finance/exports/fec')[0]?.query.get('year')).toBe('2026');
+    const budget = { site_id: 'paris', name: 'b', fiscal_year: 2026 };
+    const T1 = `${F}/bank-transactions/T1`;
+    return expectRequests([
+      [
+        () => ops.listPayments({ site: 'paris', document: 'I1' }),
+        `GET ${F}/payments`,
+        undefined,
+        { site: 'paris', document: 'I1' },
+      ],
+      [() => ops.recordPayment(payment), `POST ${F}/payments`, payment],
+      [
+        () => ops.listMatchTransactions({ site: 'paris', status: 'suggested' }),
+        `GET ${F}/bank-transactions`,
+        undefined,
+        { site: 'paris', status: 'suggested' },
+      ],
+      [() => ops.confirmMatch('T1'), `POST ${T1}/confirm`, {}],
+      [() => ops.ignoreMatch('T1'), `POST ${T1}/ignore`],
+      [
+        () => ops.reclassifyPage('paris', 'c'),
+        `POST ${F}/bank-transactions/reclassify`,
+        undefined,
+        { site: 'paris', limit: '100', cursor: 'c' },
+      ],
+      [
+        () => ops.listPurchases({ mine: false, status: 'requested' }),
+        `GET ${F}/purchases`,
+        undefined,
+        { status: 'requested' },
+      ],
+      [() => ops.getPurchase('PU1'), `GET ${F}/purchases/PU1`],
+      [() => ops.requestPurchase(purchase), `POST ${F}/purchases`, purchase],
+      [() => ops.updatePurchase('PU1', purchase), `PATCH ${F}/purchases/PU1`, purchase],
+      [
+        () => ops.movePurchase('PU1', 'approve', 'ok'),
+        `POST ${F}/purchases/PU1/approve`,
+        { comment: 'ok' },
+      ],
+      [() => ops.movePurchase('PU1', 'order', 'ok'), `POST ${F}/purchases/PU1/order`],
+      [() => ops.receivePurchase('PU1'), `POST ${F}/purchases/PU1/receive`],
+      [
+        () => ops.receivePurchase('PU1', received),
+        `POST ${F}/purchases/PU1/receive`,
+        { lines: received },
+      ],
+      [
+        () => ops.attachPurchaseInvoice('PU1', supplierInvoice),
+        `POST ${F}/purchases/PU1/invoice`,
+        supplierInvoice,
+      ],
+      [() => ops.listExpenses({ mine: true }), `GET ${F}/expenses`, undefined, { mine: 'true' }],
+      [() => ops.getExpense('E1'), `GET ${F}/expenses/E1`],
+      [() => ops.createExpense(expense), `POST ${F}/expenses`, expense],
+      [() => ops.updateExpense('E1', expense), `PATCH ${F}/expenses/E1`, expense],
+      [() => ops.deleteExpense('E1'), `DELETE ${F}/expenses/E1`],
+      [() => ops.moveExpense('E1', 'submit'), `POST ${F}/expenses/E1/submit`],
+      [
+        () => ops.moveExpense('E1', 'refuse', 'non'),
+        `POST ${F}/expenses/E1/refuse`,
+        { comment: 'non' },
+      ],
+      [() => ops.listBudgets({ year: 2026 }), `GET ${F}/budgets`, undefined, { year: '2026' }],
+      [() => ops.createBudget(budget), `POST ${F}/budgets`, budget],
+      [() => ops.updateBudget('B1', budget), `PATCH ${F}/budgets/B1`, budget],
+      [() => ops.deleteBudget('B1'), `DELETE ${F}/budgets/B1`],
+      [
+        () => ops.listJournal({ site: 'paris', year: 2026, journal: 'VE' }),
+        `GET ${F}/journal`,
+        undefined,
+        { site: 'paris', year: '2026', journal: 'VE' },
+      ],
+    ]);
+  });
+
+  it('downloads documents and exports uncached, naming files after the response', async () => {
+    const m = mockApi({
+      [`GET ${F}/quotes/Q1/pdf`]: () =>
+        new Response('x', { headers: { 'Content-Disposition': 'filename="a.pdf"' } }),
+      [`GET ${F}/invoices/I1/pdf`]: () => new Response('x'),
+      [`GET ${F}/invoices/I1/facturx.xml`]: () => new Response('<x/>'),
+      [`GET ${F}/exports/fec`]: () => new Response('FEC'),
+    });
+    expect((await fin.quotePdf('Q1')).filename).toBe('a.pdf');
+    expect((await fin.invoicePdf('I1')).filename).toBe('invoice-I1.pdf');
+    expect((await fin.invoiceFacturX('I1')).filename).toBe('invoice-I1.xml');
+    expect((await ops.exportFec('paris', 2026)).filename).toBe('FEC-paris-2026.txt');
+    expect(m.calls[3]?.query.get('year')).toBe('2026');
+    expect(m.fn.mock.calls.every(([, init]) => init?.cache === 'no-store')).toBe(true);
+  });
+
+  it('builds ARNs', () => {
+    expect(fin.financeArn('paris', 'expense', 'E1')).toBe('atl:finance:paris:expense/E1');
   });
 });
 
 describe('bank API', () => {
-  it('maps connections, accounts and transactions', async () => {
-    const api = mockApi({
-      'GET /v1/bank/connections': page([]),
-      'POST /v1/bank/connections': { id: 'CN1' },
-      'DELETE /v1/bank/connections/CN1': noContent(),
-      'GET /v1/bank/connections/CN1/callback': { id: 'CN1' },
-      'POST /v1/bank/connections/CN1/sync': { accounts: 1, imported: 2 },
-      'GET /v1/bank/accounts': page([]),
-      'GET /v1/bank/transactions': page([]),
-    });
-    await bank.listConnections({ site: 'paris' });
-    await bank.createConnection({ site_id: 'paris', provider: 'mock', name: 'n' });
-    await bank.deleteConnection('CN1');
-    await bank.completeConnection('CN1', { code: 'c', state: 'CN1.x' });
-    expect(api.find('GET /v1/bank/connections/CN1/callback')[0]?.query.get('state')).toBe('CN1.x');
-    expect(await bank.syncConnection('CN1')).toEqual({ accounts: 1, imported: 2 });
-    await bank.listAccounts({ connection: 'CN1' });
-    await bank.listTransactions({ direction: 'debit', from: '2026-01-01' });
-    expect(api.find('GET /v1/bank/transactions')[0]?.query.get('direction')).toBe('debit');
+  it('calls the connection, account and transaction endpoints', () => {
+    const connection = { site_id: 'paris', provider: 'mock', name: 'n' } as const;
+    const C = '/v1/bank/connections';
+    return expectRequests([
+      [() => bank.listConnections({ site: 'paris' }), `GET ${C}`, undefined, { site: 'paris' }],
+      [() => bank.createConnection(connection), `POST ${C}`, connection],
+      [() => bank.deleteConnection('CN1'), `DELETE ${C}/CN1`],
+      [
+        () => bank.completeConnection('CN1', { code: 'c', state: 'CN1.x' }),
+        `GET ${C}/CN1/callback`,
+        undefined,
+        { code: 'c', state: 'CN1.x' },
+      ],
+      [() => bank.syncConnection('CN1'), `POST ${C}/CN1/sync`],
+      [
+        () => bank.listAccounts({ connection: 'CN1' }),
+        'GET /v1/bank/accounts',
+        undefined,
+        { connection: 'CN1' },
+      ],
+      [
+        () => bank.listTransactions({ direction: 'debit', from: '2026-01-01' }),
+        'GET /v1/bank/transactions',
+        undefined,
+        { direction: 'debit', from: '2026-01-01' },
+      ],
+    ]);
+  });
+
+  it('reads the connection of a consent state', () => {
     expect(bank.connectionIdFromState('01ABC.rnd')).toBe('01ABC');
     expect(bank.connectionIdFromState('nodot')).toBeUndefined();
   });

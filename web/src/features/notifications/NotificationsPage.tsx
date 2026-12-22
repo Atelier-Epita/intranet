@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@ui/base/buttons/button';
 import { Bell01, CheckDone01 } from '@untitledui/icons';
@@ -13,7 +12,7 @@ import { FilterBar } from '../../components/FilterBar';
 import { ToggleField } from '../../components/form/fields';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { NotificationItem } from './NotificationItem';
 import { notificationKeys } from './queries';
 import { useReadActions, useUnreadCount } from './useNotifications';
@@ -22,13 +21,12 @@ import { useReadActions, useUnreadCount } from './useNotifications';
 export function NotificationsPage() {
   const { t, i18n } = useTranslation();
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const pager = useCursorPagination(String(unreadOnly));
-  const params = { unread: unreadOnly, cursor: pager.cursor, locale: i18n.language };
-  const query = useQuery({
-    queryKey: notificationKeys.list(params),
-    queryFn: ({ signal }) => listNotifications(params, signal),
-    placeholderData: keepPreviousData,
-  });
+  const { query, pagination } = usePagedList(
+    [...notificationKeys.all, 'list'],
+    { unread: unreadOnly, locale: i18n.language },
+    listNotifications,
+    { limit: null },
+  );
   const count = useUnreadCount();
   const { markRead, markAllRead } = useReadActions();
   const error = markRead.error ?? markAllRead.error;
@@ -78,11 +76,11 @@ export function NotificationsPage() {
           onChange={setUnreadOnly}
         />
       </FilterBar>
-      {error ? (
+      {error && (
         <div className="mb-4">
           <ProblemAlert error={error} />
         </div>
-      ) : null}
+      )}
       <Card bodyClassName="p-0 sm:p-0" aria-label={t('notifications.page.title')}>
         <QueryState query={query} lines={6}>
           {(page) =>
@@ -101,12 +99,7 @@ export function NotificationsPage() {
             )
           }
         </QueryState>
-        {query.data && (
-          <Pagination
-            {...pager.props(query.data.next_cursor)}
-            className="border-secondary border-t px-4"
-          />
-        )}
+        {query.data && <Pagination {...pagination} className="border-secondary border-t px-4" />}
       </Card>
     </section>
   );

@@ -42,7 +42,7 @@ export function useCheckoutFlow(sheet: Sheet) {
 
 export type CheckoutFlow = ReturnType<typeof useCheckoutFlow>;
 
-export interface DetectionListProps {
+interface DetectionListProps {
   detection: Detection;
   /** Suggestions that can be acted upon. */
   actionable: (s: Suggestion) => boolean;

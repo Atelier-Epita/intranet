@@ -1,10 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import { POLES } from '../../api/memberTypes';
 import { CheckboxGroup } from '../../components/form/CheckboxGroup';
 import { DateField } from '../../components/form/DateField';
 import { SelectField, TextInput } from '../../components/form/fields';
 import type { MemberFormMode, MemberValues } from './memberForm';
-import { statusLabel, useSites, useStatuses } from './queries';
+import { usePoleOptions, useSiteOptions, useStatusOptions } from './queries';
 
 export interface MemberFormFieldsProps {
   mode: MemberFormMode;
@@ -25,9 +24,10 @@ export function MemberFormFields({
   errors,
   showPrivate,
 }: MemberFormFieldsProps) {
-  const { t, i18n } = useTranslation();
-  const statuses = useStatuses();
-  const sites = useSites();
+  const { t } = useTranslation();
+  const statuses = useStatusOptions();
+  const poles = usePoleOptions();
+  const sites = useSiteOptions();
   const set = <K extends keyof MemberValues>(key: K, value: MemberValues[K]) =>
     onChange({ ...values, [key]: value });
   const names = mode !== 'self';
@@ -93,13 +93,7 @@ export function MemberFormFields({
             label={t('members.fields.status')}
             value={values.status || DEFAULT}
             onChange={(v) => set('status', v === DEFAULT ? '' : v)}
-            options={[
-              { id: DEFAULT, label: t('members.filters.default') },
-              ...(statuses.data ?? []).map((s) => ({
-                id: s.key,
-                label: statusLabel(statuses.data, s.key, i18n.language),
-              })),
-            ]}
+            options={[{ id: DEFAULT, label: t('members.filters.default') }, ...statuses]}
             error={errors.status}
           />
         )}
@@ -108,13 +102,13 @@ export function MemberFormFields({
         <>
           <CheckboxGroup
             legend={t('members.fields.poles')}
-            options={POLES.map((p) => ({ id: p, label: t(`members.poles.${p}`) }))}
+            options={poles}
             value={values.poles}
-            onChange={(poles) => set('poles', poles as MemberValues['poles'])}
+            onChange={(v) => set('poles', v as MemberValues['poles'])}
           />
           <CheckboxGroup
             legend={t('members.fields.sites')}
-            options={(sites.data ?? []).map((s) => ({ id: s.id, label: s.name }))}
+            options={sites}
             value={values.site_ids}
             onChange={(ids) => set('site_ids', ids)}
             error={errors.site_ids ? 'site' : undefined}

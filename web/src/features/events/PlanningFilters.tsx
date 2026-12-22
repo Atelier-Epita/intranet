@@ -1,20 +1,17 @@
 import { useTranslation } from 'react-i18next';
-import type { Site } from '../../api/types';
 import { FilterBar } from '../../components/FilterBar';
-import { SelectField, ToggleField } from '../../components/form/fields';
+import { ToggleField } from '../../components/form/fields';
+import { SiteField } from '../common/SiteField';
 import { ProjectPicker } from '../projects/ProjectPicker';
 import type { PlanningSearch } from './PlanningPage';
 
 export interface PlanningFiltersProps {
   search: PlanningSearch;
   onChange: (next: Partial<PlanningSearch>) => void;
-  sites?: Site[];
 }
 
-const ALL = 'all';
-
 /** Site, project and "my events" filters of the planning. */
-export function PlanningFilters({ search, onChange, sites }: PlanningFiltersProps) {
+export function PlanningFilters({ search, onChange }: PlanningFiltersProps) {
   const { t } = useTranslation();
   const active = Boolean(search.site || search.project || search.mine);
   return (
@@ -25,14 +22,10 @@ export function PlanningFilters({ search, onChange, sites }: PlanningFiltersProp
           : undefined
       }
     >
-      <SelectField
-        label={t('eventsApp.fields.site')}
-        value={search.site ?? ALL}
-        onChange={(site) => onChange({ site: site && site !== ALL ? site : undefined })}
-        options={[
-          { id: ALL, label: t('eventsApp.filters.allSites') },
-          ...(sites ?? []).map((s) => ({ id: s.id, label: s.name })),
-        ]}
+      <SiteField
+        allowAll={t('ui.filters.allSites')}
+        value={search.site ?? ''}
+        onChange={(site) => onChange({ site: site || undefined })}
       />
       <ProjectPicker
         label={t('eventsApp.filters.project')}

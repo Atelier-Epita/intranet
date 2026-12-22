@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { ShieldTick } from '@untitledui/icons';
 import { useState } from 'react';
@@ -11,19 +11,17 @@ import { useAdminMode } from '../../app/useAdminMode';
 import { Card } from '../../components/Card';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
-import { SelectField } from '../../components/form/fields';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { usePagedList } from '../../lib/usePagedList';
 import { ApiKeysTable } from '../authz/ApiKeysTable';
 import { authzKeys } from '../authz/queries';
+import { FilterSelect } from '../common/FilterSelect';
 import { MemberPicker } from '../devices/pickers';
 import { ProjectPicker } from '../projects/ProjectPicker';
 import { AdminHeader } from './AdminLayout';
-
-const ALL = 'all';
 
 /** Every API key (elevated: only listed in admin mode). */
 export function AllApiKeysPage() {
@@ -56,17 +54,16 @@ function KeysList() {
   const { t } = useTranslation();
   const { can } = useSession();
   const client = useQueryClient();
-  const confirm = useConfirm();
+  const confirmDelete = useConfirmDelete();
   const [ownerKind, setOwnerKind] = useState('');
   const [ownerId, setOwnerId] = useState('');
   const owner = useDebouncedValue(ownerId.trim(), 300);
-  const filters = { owner_kind: ownerKind || undefined, owner_id: owner || undefined };
-  const pager = useCursorPagination(JSON.stringify(filters));
-  const query = useQuery({
-    queryKey: [...authzKeys.allKeys, filters, pager.cursor],
-    queryFn: ({ signal }) => listApiKeys({ ...filters, cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList(
+    authzKeys.allKeys,
+    { owner_kind: ownerKind, owner_id: owner },
+    listApiKeys,
+    { limit: null },
+  );
   const revoke = useMutation({
     mutationFn: revokeApiKey,
     onSuccess: () => {
@@ -76,13 +73,9 @@ function KeysList() {
   });
 
   async function onRevoke(key: ApiKey) {
-    const ok = await confirm({
-      title: t('apiKeys.revoke'),
-      description: t('apiKeys.revokeConfirm', { name: key.name }),
-      confirmLabel: t('apiKeys.revoke'),
-      destructive: true,
-    });
-    if (ok) revoke.mutate(key.id);
+    const label = t('apiKeys.revoke');
+    const text = t('apiKeys.revokeConfirm', { name: key.name });
+    if (await confirmDelete(label, text, label)) revoke.mutate(key.id);
   }
 
   return (
@@ -97,15 +90,14 @@ function KeysList() {
             : undefined
         }
       >
-        <SelectField
+        <FilterSelect
           label={t('apiKeys.ownerKind')}
-          value={ownerKind || ALL}
-          onChange={(v) => {
-            setOwnerKind(v === ALL ? '' : v);
+          value={ownerKind}
+          onChange={(kind) => {
+            setOwnerKind(kind);
             setOwnerId('');
           }}
           options={[
-            { id: ALL, label: t('members.filters.all') },
             { id: 'user', label: t('apiKeys.owners.user') },
             { id: 'project', label: t('apiKeys.owners.project') },
           ]}
@@ -124,10 +116,7 @@ function KeysList() {
       )}
       <ApiKeysTable
         showOwner
-        rows={query.data?.items}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
+        {...list}
         rowActions={
           can(Permissions.apiKeysRevoke)
             ? (k) => [
@@ -140,7 +129,6 @@ function KeysList() {
               ]
             : undefined
         }
-        pagination={pager.props(query.data?.next_cursor)}
       />
     </>
   );

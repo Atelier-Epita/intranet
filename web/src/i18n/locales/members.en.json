@@ -4,7 +4,6 @@
   "searchPlaceholder": "Name or e-mail address…",
   "empty": "No member matches these criteria.",
   "create": "New member",
-  "creating": "Creating…",
   "createTitle": "New member",
   "createLead": "A Google Workspace account and a login account are created for every member.",
   "created": "Member created. Workspace address: {{email}}",
@@ -40,16 +39,12 @@
     "communication": "Communication"
   },
   "filters": {
-    "all": "All",
     "default": "Default",
     "includeDeleted": "Include departures"
   },
   "bulk": {
-    "label": "Bulk actions",
     "selected_one": "{{count}} member selected",
     "selected_other": "{{count}} members selected",
-    "action": "Action",
-    "choose": "Choose…",
     "apply": "Apply",
     "deleteWarning": "Accounts will be suspended and data erased after 15 days unless restored.",
     "done": "Done: {{ok}} member(s) updated.",
@@ -81,9 +76,9 @@
       "last_name": "Text, 64 characters at most",
       "personal_email": "E-mail address",
       "phone": "Digits, spaces and + . - ( ), 6 to 24 characters",
-      "poles": "List separated by | among tech, velo, textile, mecanique, impression_3d, communication",
+      "poles": "List separated by | among tech, bike, textile, mechanics, printing_3d, communication",
       "site": "Site identifier (lowercase, digits, - and _)",
-      "status": "Key of an existing status (actif by default)"
+      "status": "Key of an existing status (active by default)"
     },
     "file": "CSV file",
     "tooLarge": "The file exceeds 1 MiB.",
@@ -158,7 +153,6 @@
     "position": "Position",
     "starts_on": "Start",
     "ends_on": "End",
-    "since": "since {{from}}",
     "deleteConfirm": "Delete the “{{position}}” mandate?",
     "added": "Mandate added.",
     "deleted": "Mandate deleted.",
@@ -180,8 +174,6 @@
     "empty": "No validated training.",
     "active": "Valid",
     "inactive": "Expired or revoked",
-    "validatedOn": "validated on {{date}}",
-    "expiresOn": "expires on {{date}}",
     "revoke": "Revoke",
     "revokeConfirm": "Revoke the “{{name}}” training?",
     "validate": "Validate a training",

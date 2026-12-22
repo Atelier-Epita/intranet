@@ -23,7 +23,6 @@ export interface LineRow {
   discount: string;
   /** Inventory item (purchase lines). */
   itemId?: string;
-  itemName?: string;
   /** Catalogue product the line was started from (quotes, invoices; editor state only). */
   productId?: string;
   /** Server ID (purchase lines). */
@@ -31,6 +30,9 @@ export interface LineRow {
   /** Deduction line: the quantity is typed positive and sent negative. */
   adjustment?: boolean;
 }
+
+/** Trimmed text, undefined when blank. */
+export const opt = (text: string) => text.trim() || undefined;
 
 let seq = 0;
 const nextKey = () => `line-${++seq}`;
@@ -108,7 +110,7 @@ export function rowsToLines(rows: readonly LineRow[]): {
     const line: Line & { item_id?: string } = {
       description: row.description.trim(),
       quantity: quantity ?? 0,
-      unit: row.unit.trim() || undefined,
+      unit: opt(row.unit),
       unit_price_cents: price ?? 0,
       vat_rate_bp: row.vatRate,
       discount_bp: discount ?? 0,

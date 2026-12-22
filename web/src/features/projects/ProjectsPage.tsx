@@ -1,70 +1,59 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { cx } from '@ui/utils/cx';
 import { Plus } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listProjects } from '../../api/projects';
-import {
-  PROJECT_STATUSES,
-  type Project,
-  type ProjectFilters,
-  type ProjectStatus,
-} from '../../api/projectTypes';
+import { PROJECT_STATUSES, type Project, type ProjectFilters } from '../../api/projectTypes';
 import { useSession } from '../../app/SessionContext';
 import { useAdminMode } from '../../app/useAdminMode';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
-import { SelectField, TextInput } from '../../components/form/fields';
+import { TextInput } from '../../components/form/fields';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
-import { useSites } from '../members/queries';
+import { usePagedList } from '../../lib/usePagedList';
+import { useSearchText } from '../../lib/useSearchText';
+import { FilterSelect } from '../common/FilterSelect';
+import { SiteField, useSiteName } from '../common/SiteField';
 import { useProjectEditModal, useProjectPanel } from './overlays';
 import { ProjectFormModal } from './ProjectFormModal';
 import { ProjectPanel } from './ProjectPanel';
 import { capable, projectKeys, projectStatusTone } from './queries';
-
-const PAGE_SIZE = 25;
-const ALL = 'all';
 
 /** Projects visible to the caller: mine / all, status, site, tag and search filters. */
 export function ProjectsPage() {
   const { t, i18n } = useTranslation();
   const { can } = useSession();
   const [adminMode] = useAdminMode();
-  const sites = useSites();
+  const siteName = useSiteName();
   const panel = useProjectPanel();
   const create = useRouteOverlay('project-new');
   const edit = useProjectEditModal();
   const [mine, setMine] = useState(true);
-  const [status, setStatus] = useState<ProjectStatus | ''>('');
+  const [status, setStatus] = useState('');
   const [site, setSite] = useState('');
   const [tag, setTag] = useState('');
-  const [search, setSearch] = useState('');
-  const debounced = useDebouncedValue(search.trim(), 300);
+  const { text: search, setText: setSearch, q } = useSearchText();
   const debouncedTag = useDebouncedValue(tag.trim(), 300);
 
-  const filters: ProjectFilters = {
-    mine: mine || undefined,
-    status: status || undefined,
-    site: site || undefined,
-    tag: debouncedTag || undefined,
-    q: debounced.length >= 2 ? debounced : undefined,
+  const filters = {
+    mine,
+    status,
+    site,
+    tag: debouncedTag,
+    q,
   };
-  const pager = useCursorPagination(JSON.stringify(filters));
-  const query = useQuery({
-    queryKey: [...projectKeys.lists(), filters, pager.cursor, adminMode],
-    queryFn: ({ signal }) =>
-      listProjects({ ...filters, cursor: pager.cursor, limit: PAGE_SIZE }, signal),
-    placeholderData: keepPreviousData,
-  });
-  const siteName = (sid: string) => sites.data?.find((s) => s.id === sid)?.name ?? sid;
+  const list = usePagedList(
+    [...projectKeys.lists(), adminMode],
+    filters as ProjectFilters,
+    listProjects,
+  );
   const canCreate = can(Permissions.projectsCreate);
   const filtered = Boolean(status || site || tag || search);
 
@@ -134,7 +123,7 @@ export function ProjectsPage() {
           onChange: setSearch,
           label: t('projects.searchLabel'),
           placeholder: t('projects.searchPlaceholder'),
-          count: query.data?.items.length,
+          count: list.query.data?.items.length,
         }}
         onReset={
           filtered
@@ -147,34 +136,20 @@ export function ProjectsPage() {
             : undefined
         }
       >
-        <SelectField
+        <FilterSelect
           label={t('projects.fields.status')}
-          value={status || ALL}
-          onChange={(s) => setStatus(s === ALL ? '' : (s as ProjectStatus))}
-          options={[
-            { id: ALL, label: t('projects.filters.all') },
-            ...PROJECT_STATUSES.map((s) => ({ id: s, label: t(`projects.statuses.${s}`) })),
-          ]}
+          value={status}
+          onChange={setStatus}
+          options={PROJECT_STATUSES.map((s) => ({ id: s, label: t(`projects.statuses.${s}`) }))}
         />
-        <SelectField
-          label={t('projects.fields.site')}
-          value={site || ALL}
-          onChange={(s) => setSite(s === ALL ? '' : s)}
-          options={[
-            { id: ALL, label: t('projects.filters.all') },
-            ...(sites.data ?? []).map((s) => ({ id: s.id, label: s.name })),
-          ]}
-        />
+        <SiteField allowAll value={site} onChange={setSite} />
         <TextInput label={t('projects.fields.tag')} value={tag} onChange={setTag} />
       </FilterBar>
       <DataTable
         label={t('projects.title')}
         columns={columns}
-        rows={query.data?.items}
+        {...list}
         getRowId={(p) => p.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('projects.empty')} />}
         onRowAction={(p) => panel.open({ id: p.id })}
         rowActions={(p) => [
@@ -189,7 +164,6 @@ export function ProjectsPage() {
               ]
             : []),
         ]}
-        pagination={pager.props(query.data?.next_cursor)}
       />
       <ProjectPanel />
       {canCreate && create.isOpen && (

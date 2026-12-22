@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { Key, Selection, SortDescriptor } from 'react-aria-components';
 import { TableBody as AriaTableBody } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import type { Page } from '../../api/types';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { EmptyState } from '../EmptyState';
 import { Pagination, type PaginationProps } from '../Pagination';
@@ -39,15 +40,22 @@ export interface Sort {
   direction: 'ascending' | 'descending';
 }
 
+/** The part of a TanStack query the table reads: a page of rows, or a plain list. */
+export interface RowsQuery<T> {
+  data?: Page<T> | readonly T[];
+  isPending: boolean;
+  error: unknown;
+  refetch: () => unknown;
+}
+
 export interface DataTableProps<T> {
   /** Accessible name of the table. */
   label: string;
   columns: readonly Column<T>[];
-  rows: readonly T[] | undefined;
+  /** Loading, error and retry states, and the rows unless `rows` is given. */
+  query?: RowsQuery<T>;
+  rows?: readonly T[];
   getRowId: (row: T) => string;
-  isLoading?: boolean;
-  error?: unknown;
-  onRetry?: () => void;
   /** Shown when `rows` is empty (defaults to a generic empty state). */
   empty?: ReactNode;
   sort?: Sort;
@@ -73,11 +81,9 @@ export interface DataTableProps<T> {
 export function DataTable<T>({
   label,
   columns,
-  rows,
+  query,
+  rows = query?.data && ('items' in query.data ? query.data.items : query.data),
   getRowId,
-  isLoading,
-  error,
-  onRetry,
   empty,
   sort,
   onSortChange,
@@ -112,9 +118,9 @@ export function DataTable<T>({
           {bulkActions?.(new Set(selectedIds))}
         </BulkBar>
       )}
-      {error ? (
+      {query?.error ? (
         <div className="p-4">
-          <ProblemAlert error={error} onRetry={onRetry} />
+          <ProblemAlert error={query.error} onRetry={() => query.refetch()} />
         </div>
       ) : (
         <Table
@@ -153,7 +159,7 @@ export function DataTable<T>({
             items={items}
             dependencies={[columns, rowActions]}
             renderEmptyState={() =>
-              isLoading ? (
+              query?.isPending ? (
                 <TableSkeleton label={t('ui.table.loading')} />
               ) : (
                 (empty ?? <EmptyState title={t('ui.table.empty')} compact />)

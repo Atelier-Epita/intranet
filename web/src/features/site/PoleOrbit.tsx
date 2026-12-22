@@ -1,10 +1,10 @@
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '../../components/Logo';
-import { PlanetGear, RingGear, SunGear } from './Gear';
-import { PoleIllustration } from './PoleIllustration';
+import { RingGear, SunGear } from './Gear';
+import { PoleBubble } from './PoleBubble';
 import { PoleSheet } from './PoleSheet';
-import { POLES, type Pole, SEATS } from './poles';
+import { POLES, type Pole, seatStyle } from './poles';
 
 /** Shown on wide screens until a pole is picked, so the page is alive on arrival. */
 const FEATURED: Pole = 'printing_3d';
@@ -53,17 +53,9 @@ export function PoleOrbit({ selected, onSelect }: PoleOrbitProps) {
                 data-featured={(!selected && shown === pole) || undefined}
                 onClick={() => onSelect(selected === pole ? null : pole)}
                 className="orbit-node"
-                style={{ left: `${SEATS[i]?.[0]}%`, top: `${SEATS[i]?.[1]}%` } as CSSProperties}
+                style={seatStyle(i)}
               >
-                <span className="orbit-bubble">
-                  <PlanetGear />
-                  <span className="orbit-label">
-                    <span className="pole-icon block w-1/2" aria-hidden="true">
-                      <PoleIllustration pole={pole} label="" compact />
-                    </span>
-                    <span>{t(`home.poles.${pole}.name`)}</span>
-                  </span>
-                </span>
+                <PoleBubble pole={pole} />
               </button>
             ))}
           </div>

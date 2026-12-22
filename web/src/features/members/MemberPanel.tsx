@@ -1,9 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getMember } from '../../api/members';
 import type { Member } from '../../api/memberTypes';
-import { QueryState } from '../../app/QueryState';
-import { AppSlideout } from '../../components/overlay/AppSlideout';
+import { DocSlideout } from '../../components/overlay/DocSlideout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Tabs, tabPanelProps } from '../../components/Tabs';
 import { formatDateTime } from '../../lib/dates';
@@ -11,7 +9,7 @@ import { HistoryTab } from './HistoryTab';
 import { MandatesTab } from './MandatesTab';
 import { MEMBER_TABS, type MemberTab, useMemberPanel } from './overlays';
 import { ProfileTab } from './ProfileTab';
-import { memberKeys, memberName, statusLabel, useStatuses } from './queries';
+import { memberKeys, memberName, useStatusLabel } from './queries';
 import { TermsTab } from './TermsTab';
 import { TrainingsTab } from './TrainingsTab';
 
@@ -19,47 +17,34 @@ import { TrainingsTab } from './TrainingsTab';
 export function MemberPanel() {
   const { t, i18n } = useTranslation();
   const panel = useMemberPanel();
-  const statuses = useStatuses();
-  const id = panel.id ?? '';
-  const query = useQuery({
-    queryKey: memberKeys.detail(id),
-    queryFn: ({ signal }) => getMember(id, false, signal),
-    enabled: panel.isOpen && id !== '',
-  });
-  const member = query.data;
+  const statusLabel = useStatusLabel();
   return (
-    <AppSlideout
-      isOpen={panel.isOpen && id !== ''}
-      onOpenChange={panel.onOpenChange}
-      size="lg"
-      title={member ? memberName(member) : t('members.detailTitle')}
-      description={
-        member && (
-          <span className="flex flex-wrap items-center gap-2">
-            <StatusBadge tone="brand">
-              {statusLabel(statuses.data, member.status, i18n.language)}
+    <DocSlideout
+      panel={panel}
+      queryKey={memberKeys.detail}
+      load={(id, signal) => getMember(id, false, signal)}
+      title={(m) => (m ? memberName(m) : t('members.detailTitle'))}
+      status={(m) => (
+        <span className="flex flex-wrap items-center gap-2">
+          <StatusBadge tone="brand">{statusLabel(m.status)}</StatusBadge>
+          {m.deleted_at && (
+            <StatusBadge tone="error">
+              {t('members.departure.scheduled', {
+                date: formatDateTime(m.purge_at, i18n.language),
+              })}
             </StatusBadge>
-            {member.deleted_at && (
-              <StatusBadge tone="error">
-                {t('members.departure.scheduled', {
-                  date: formatDateTime(member.purge_at, i18n.language),
-                })}
-              </StatusBadge>
-            )}
-          </span>
-        )
-      }
+          )}
+        </span>
+      )}
     >
-      <QueryState query={query} lines={8}>
-        {(m) => (
-          <MemberTabs
-            member={m}
-            tab={panel.get('tab')}
-            onTab={(tab) => panel.open({ id: m.id, tab }, { replace: true })}
-          />
-        )}
-      </QueryState>
-    </AppSlideout>
+      {(m) => (
+        <MemberTabs
+          member={m}
+          tab={panel.get('tab')}
+          onTab={(tab) => panel.open({ id: m.id, tab }, { replace: true })}
+        />
+      )}
+    </DocSlideout>
   );
 }
 

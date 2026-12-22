@@ -10,8 +10,6 @@ export const deviceKeys = {
   prints: (id: string) => ['devices', 'prints', id] as const,
 };
 
-export const PAGE_SIZE = 25;
-
 /** Kinds served by an agent (heartbeat and job polling). */
 export const AGENT_KINDS: readonly DeviceKind[] = ['label_printer', 'raspberry_pi', 'other'];
 
@@ -36,8 +34,8 @@ export function statusTone(status: string): StatusTone {
   if (['online', 'done', 'completed'].includes(status)) return 'success';
   if (['error', 'failed', 'interrupted'].includes(status)) return 'error';
   if (['running', 'in_progress'].includes(status)) return 'brand';
-  if (['delivered'].includes(status)) return 'blue';
-  if (['pending'].includes(status)) return 'warning';
+  if (status === 'delivered') return 'blue';
+  if (status === 'pending') return 'warning';
   return 'gray';
 }
 

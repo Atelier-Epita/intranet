@@ -1,16 +1,12 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mockApi, page, renderApp } from '../../test/app';
 import { sites } from '../../test/fixtures';
 import { chooseOption, pickAsync } from '../../test/ui';
 import { ProjectField } from './ProjectField';
 import { SiteField } from './SiteField';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 function ControlledProjectField({ onChange }: { onChange: (id: string) => void }) {
   const [value, setValue] = useState('');

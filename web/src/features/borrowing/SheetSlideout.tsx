@@ -1,15 +1,13 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@ui/base/buttons/button';
 import { CheckCircle } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
-import { approveSheet, cancelSheet } from '../../api/borrowing';
+import { approveSheet } from '../../api/borrowing';
 import type { Sheet } from '../../api/borrowingTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { DetailList } from '../../components/DetailList';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
 import { RouteSlideout } from '../../components/overlay/RouteModal';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { toast } from '../../components/toast';
@@ -19,11 +17,12 @@ import { useSearchParam } from '../../lib/useSearchParam';
 import { ResourceLink } from '../hovercard/HoverCard';
 import { DraftSection } from './DraftSection';
 import { PanelSection } from './PanelSection';
-import { BorrowingOverlays, borrowingKeys, useSheet } from './queries';
+import { BorrowingOverlays, useSheet } from './queries';
 import { ReturnSection } from './ReturnSection';
 import { SheetStatusBadge } from './SheetStatusBadge';
 import { SheetTimeline } from './SheetTimeline';
 import { SigningSection, useSigningOutcome } from './SigningSection';
+import { useCancelSheet, useSheetAction } from './useSheetAction';
 
 const LINK = 'font-medium text-brand-secondary underline-offset-2 hover:underline';
 
@@ -162,20 +161,12 @@ function SheetBody({ sheet }: { sheet: Sheet }) {
 function ApprovalSection({ sheet }: { sheet: Sheet }) {
   const { t } = useTranslation();
   const { me, can } = useSession();
-  const confirm = useConfirm();
-  const client = useQueryClient();
-  const save = (next: Sheet) => {
-    client.setQueryData(borrowingKeys.sheet(sheet.id), next);
-    void client.invalidateQueries({ queryKey: borrowingKeys.lists() });
-  };
-  const approve = useMutation({
-    mutationFn: () => approveSheet(sheet.id),
-    onSuccess: (next) => {
-      save(next);
-      toast.success(t('borrowing.approval.done'));
-    },
-  });
-  const cancel = useMutation({ mutationFn: () => cancelSheet(sheet.id), onSuccess: save });
+  const approve = useSheetAction(
+    sheet,
+    () => approveSheet(sheet.id),
+    () => toast.success(t('borrowing.approval.done')),
+  );
+  const cancel = useCancelSheet(sheet);
   const self = sheet.borrower.kind === 'member' && sheet.borrower.member_id === me.id;
   const canApprove = can(Permissions.borrowingApprove);
   return (
@@ -192,19 +183,7 @@ function ApprovalSection({ sheet }: { sheet: Sheet }) {
             {self ? t('borrowing.approval.approveSelf') : t('borrowing.approval.approve')}
           </Button>
         )}
-        <Button
-          size="md"
-          color="secondary-destructive"
-          onPress={async () => {
-            const ok = await confirm({
-              title: t('borrowing.cancel'),
-              description: t('borrowing.cancelConfirm'),
-              confirmLabel: t('borrowing.cancel'),
-              destructive: true,
-            });
-            if (ok) cancel.mutate();
-          }}
-        >
+        <Button size="md" color="secondary-destructive" onPress={cancel.ask}>
           {t('borrowing.cancel')}
         </Button>
       </div>

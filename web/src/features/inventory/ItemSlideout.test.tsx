@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { setAdminMode } from '../../api/adminMode';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, page, problem } from '../../test/app';
@@ -10,12 +10,6 @@ import { currentSearch, renderWithRouter } from '../../test/router';
 import { item, location, stubObjectUrls } from '../../test/stockFixtures';
 import { chooseOption } from '../../test/ui';
 import { ItemSlideout } from './ItemSlideout';
-
-afterEach(() => {
-  setAdminMode(false);
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 const B = '/v1/inventory';
 const full = item({

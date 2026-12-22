@@ -5,12 +5,10 @@
   "editTitle": "Edit event",
   "myFeed": "My calendar (ICS)",
   "filters": {
-    "allSites": "All sites",
     "project": "Project",
     "mine": "My events"
   },
   "private": "Private",
-  "recurring": "Recurring",
   "yes": "Yes",
   "no": "No",
   "occurrenceOf": "occurrence of {{date}}",
@@ -61,9 +59,7 @@
   "items": {
     "search": "Search an item",
     "searchPlaceholder": "Item name or code",
-    "results": "Items found",
     "selected": "Selected items",
-    "add": "Add",
     "none": "No booked item.",
     "remove": "Remove item"
   },

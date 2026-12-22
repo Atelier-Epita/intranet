@@ -26,21 +26,21 @@ const PLANET = outline(18, 12.1, 14.7);
 /** Outer disc with an inward-toothed opening. */
 const RING = `M49.5 0A49.5 49.5 0 1 0 -49.5 0A49.5 49.5 0 1 0 49.5 0Z ${outline(60, 46.4, 43.8)}`;
 
-export function RingGear() {
+function CentredGear({ name, d }: { name: string; d: string }) {
   return (
-    <svg viewBox="-50 -50 100 100" className="gear gear-ring" aria-hidden="true" focusable="false">
-      <path d={RING} fillRule="evenodd" />
+    <svg
+      viewBox="-50 -50 100 100"
+      className={`gear gear-${name}`}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={d} fillRule="evenodd" />
     </svg>
   );
 }
 
-export function SunGear() {
-  return (
-    <svg viewBox="-50 -50 100 100" className="gear gear-sun" aria-hidden="true" focusable="false">
-      <path d={SUN} />
-    </svg>
-  );
-}
+export const RingGear = () => <CentredGear name="ring" d={RING} />;
+export const SunGear = () => <CentredGear name="sun" d={SUN} />;
 
 /** Half a pitch of phase puts a gap towards the sun and towards the ring on all six seats. */
 export function PlanetGear() {

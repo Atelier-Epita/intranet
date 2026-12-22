@@ -15,99 +15,20 @@ export interface ConfirmOptions {
   typeToConfirm?: string;
 }
 
-interface ConfirmDialogProps extends ConfirmOptions {
-  isOpen: boolean;
-  onCancel: () => void;
-  /** May be async: the button shows a spinner until it settles. */
-  onConfirm: () => unknown;
-  /** Error message shown in the dialog (e.g. after a failed attempt). */
-  error?: string;
-}
-
-/** Confirmation dialog (cancel / confirm), optionally guarded by a typed confirmation text. */
-export function ConfirmDialog({
-  isOpen,
-  onCancel,
-  onConfirm,
-  title,
-  description,
-  confirmLabel,
-  destructive,
-  typeToConfirm,
-  error,
-}: ConfirmDialogProps) {
-  const { t } = useTranslation();
-  const [typed, setTyped] = useState('');
-  const [busy, setBusy] = useState(false);
-  const blocked = typeToConfirm !== undefined && typed !== typeToConfirm;
-
-  async function confirm() {
-    setBusy(true);
-    try {
-      await onConfirm();
-    } finally {
-      setBusy(false);
-      setTyped('');
-    }
-  }
-
-  return (
-    <AppModal
-      isOpen={isOpen}
-      onOpenChange={(open) => {
-        if (!open) {
-          setTyped('');
-          onCancel();
-        }
-      }}
-      title={title}
-      description={description}
-      size="sm"
-      footer={
-        <>
-          <Button color="secondary" size="md" onPress={onCancel} isDisabled={busy}>
-            {t('ui.confirm.cancel')}
-          </Button>
-          <Button
-            color={destructive ? 'primary-destructive' : 'primary'}
-            size="md"
-            onPress={confirm}
-            isDisabled={blocked}
-            isLoading={busy}
-          >
-            {confirmLabel ?? t('ui.confirm.confirm')}
-          </Button>
-        </>
-      }
-    >
-      {error && (
-        <p role="alert" className="mb-3 text-error-primary text-sm">
-          {error}
-        </p>
-      )}
-      {typeToConfirm !== undefined && (
-        <Input
-          label={t('confirm.typeToConfirm', { text: typeToConfirm })}
-          value={typed}
-          onChange={setTyped}
-          autoComplete="off"
-        />
-      )}
-    </AppModal>
-  );
-}
-
 type Confirm = (options: ConfirmOptions) => Promise<boolean>;
 
 const ConfirmContext = createContext<Confirm | null>(null);
 
 /** Provides `useConfirm()`; mounted once by the app shell (and by `renderApp` in tests). */
 export function ConfirmProvider({ children }: { children: ReactNode }) {
-  const [options, setOptions] = useState<ConfirmOptions | null>(null);
+  const { t } = useTranslation();
+  const [options, setOptions] = useState<ConfirmOptions>();
+  const [typed, setTyped] = useState('');
   const resolver = useRef<((ok: boolean) => void) | null>(null);
 
   const confirm = useCallback<Confirm>((next) => {
     resolver.current?.(false);
+    setTyped('');
     setOptions(next);
     return new Promise<boolean>((resolve) => {
       resolver.current = resolve;
@@ -117,19 +38,44 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const settle = (ok: boolean) => {
     resolver.current?.(ok);
     resolver.current = null;
-    setOptions(null);
+    setOptions(undefined);
   };
 
+  const { typeToConfirm } = options ?? {};
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
-      <ConfirmDialog
-        title=""
-        {...options}
-        isOpen={options !== null}
-        onCancel={() => settle(false)}
-        onConfirm={() => settle(true)}
-      />
+      <AppModal
+        isOpen={options !== undefined}
+        onClose={() => settle(false)}
+        title={options?.title}
+        description={options?.description}
+        size="sm"
+        footer={
+          <>
+            <Button color="secondary" size="md" onPress={() => settle(false)}>
+              {t('ui.confirm.cancel')}
+            </Button>
+            <Button
+              color={options?.destructive ? 'primary-destructive' : 'primary'}
+              size="md"
+              onPress={() => settle(true)}
+              isDisabled={typeToConfirm !== undefined && typed !== typeToConfirm}
+            >
+              {options?.confirmLabel ?? t('ui.confirm.confirm')}
+            </Button>
+          </>
+        }
+      >
+        {typeToConfirm !== undefined && (
+          <Input
+            label={t('confirm.typeToConfirm', { text: typeToConfirm })}
+            value={typed}
+            onChange={setTyped}
+            autoComplete="off"
+          />
+        )}
+      </AppModal>
     </ConfirmContext.Provider>
   );
 }
@@ -142,4 +88,15 @@ export function useConfirm(): Confirm {
   const confirm = useContext(ConfirmContext);
   if (!confirm) throw new Error('useConfirm must be used inside ConfirmProvider');
   return confirm;
+}
+
+/**
+ * Red confirmation of a deletion, or of another destructive action when `confirmLabel` is given:
+ * `if (await confirmDelete(title, description)) remove.mutate(id);`.
+ */
+export function useConfirmDelete() {
+  const { t } = useTranslation();
+  const confirm = useConfirm();
+  return (title: string, description?: ReactNode, confirmLabel = t('common.delete')) =>
+    confirm({ title, description, confirmLabel, destructive: true });
 }

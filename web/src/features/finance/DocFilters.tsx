@@ -1,16 +1,40 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DocumentFilters } from '../../api/financeTypes';
 import { FilterBar } from '../../components/FilterBar';
-import { SelectField } from '../../components/form/fields';
-import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import type { useSearchText } from '../../lib/useSearchText';
+import { FilterSelect } from '../common/FilterSelect';
+import { SiteField } from '../common/SiteField';
 import { ProjectPicker } from '../projects/ProjectPicker';
 import { PartyPicker } from './pickers';
-import { ALL, SiteField, type StatusKind } from './ui';
+import type { StatusKind } from './ui';
+
+export interface StatusFilterProps {
+  kind: StatusKind;
+  statuses: readonly string[];
+  value: string;
+  onChange: (status: string) => void;
+}
+
+/** Status filter of a document list. */
+export function StatusFilter({ kind, statuses, ...props }: StatusFilterProps) {
+  const { t } = useTranslation();
+  return (
+    <FilterSelect
+      {...props}
+      label={t('finance.fields.status')}
+      options={statuses.map((s) => ({
+        id: s,
+        label: t(`finance.statuses.${kind}.${s}` as 'finance.statuses.quote.draft'),
+      }))}
+    />
+  );
+}
 
 export interface DocFiltersProps {
   kind: StatusKind;
   statuses: readonly string[];
+  search: ReturnType<typeof useSearchText>;
   value: DocumentFilters;
   onChange: (filters: DocumentFilters) => void;
   /** Number of rows shown (announced by the search). */
@@ -19,28 +43,15 @@ export interface DocFiltersProps {
   children?: ReactNode;
 }
 
-/** Debounced search (sent once two characters are typed) reported to the list filters. */
-export function useSearchFilter(onSearch: (q: string | undefined) => void) {
-  const [text, setText] = useState('');
-  const q = useDebouncedValue(text.trim(), 300);
-  const effective = q.length >= 2 ? q : '';
-  const report = useRef(onSearch);
-  report.current = onSearch;
-  const sent = useRef('');
-  useEffect(() => {
-    if (effective === sent.current) return;
-    sent.current = effective;
-    report.current(effective || undefined);
-  }, [effective]);
-  return { text, setText };
-}
-
 /** Search, status, site, customer and project filters of a quote / invoice list. */
-export function DocFilters({ kind, statuses, value, onChange, count, children }: DocFiltersProps) {
+export function DocFilters(props: DocFiltersProps) {
+  const { kind, statuses, search, value, onChange, count, children } = props;
   const { t } = useTranslation();
   const set = (patch: DocumentFilters) => onChange({ ...value, ...patch });
-  const search = useSearchFilter((q) => set({ q }));
-  const active = Object.values(value).some((v) => v !== undefined) || search.text !== '';
+  const reset = () => {
+    search.setText('');
+    onChange({});
+  };
   return (
     <FilterBar
       search={{
@@ -50,38 +61,29 @@ export function DocFilters({ kind, statuses, value, onChange, count, children }:
         placeholder: t('finance.searchDocuments'),
         count,
       }}
-      onReset={
-        active
-          ? () => {
-              search.setText('');
-              onChange({});
-            }
-          : undefined
-      }
+      onReset={search.text || Object.values(value).some(Boolean) ? reset : undefined}
     >
-      <SelectField
-        label={t('finance.fields.status')}
-        value={value.status ?? ALL}
-        onChange={(s) => set({ status: s === ALL ? undefined : s })}
-        options={[
-          { id: ALL, label: t('finance.all') },
-          ...statuses.map((s) => ({
-            id: s,
-            label: t(`finance.statuses.${kind}.${s}` as 'finance.statuses.quote.draft'),
-          })),
-        ]}
+      <StatusFilter
+        kind={kind}
+        statuses={statuses}
+        value={value.status ?? ''}
+        onChange={(status) => set({ status })}
       />
-      <SiteField value={value.site ?? ''} onChange={(s) => set({ site: s || undefined })} withAll />
+      <SiteField
+        value={value.site ?? ''}
+        onChange={(site) => set({ site })}
+        allowAll={t('ui.filters.allSites')}
+      />
       <PartyPicker
         party="customers"
         label={t('finance.fields.customer')}
         value={value.customer ?? ''}
-        onChange={(c) => set({ customer: c || undefined })}
+        onChange={(customer) => set({ customer })}
       />
       <ProjectPicker
         label={t('finance.fields.project')}
         value={value.project ?? ''}
-        onChange={(p) => set({ project: p || undefined })}
+        onChange={(project) => set({ project })}
       />
       {children}
     </FilterBar>

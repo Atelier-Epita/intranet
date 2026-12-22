@@ -13,13 +13,9 @@ import { useConfirm } from '../../components/overlay/ConfirmDialog';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
-import { notificationKeys, typeLabelKey } from './queries';
+import { notificationKeys, useTypeLabel } from './queries';
 
 type Selection = Record<string, Channel[]>;
-
-function selectionOf(prefs: Preferences): Selection {
-  return Object.fromEntries(prefs.types.map((e) => [e.type, e.channels]));
-}
 
 /** Channels of each notification type, edited in a modal (types × channels matrix). */
 export function PreferencesForm() {
@@ -47,8 +43,7 @@ function Summary({ prefs }: { prefs: Preferences }) {
   const confirm = useConfirm();
   const edit = useRouteOverlay('notification-prefs');
   const reset = useSave();
-  const label = (type: string) =>
-    t(typeLabelKey(type) as 'notifications.label', { defaultValue: type });
+  const label = useTypeLabel();
 
   async function onReset() {
     const ok = await confirm({
@@ -116,7 +111,10 @@ function Summary({ prefs }: { prefs: Preferences }) {
 
 function MatrixModal({ prefs, onClose }: { prefs: Preferences; onClose: () => void }) {
   const { t } = useTranslation();
-  const [selection, setSelection] = useState<Selection>(() => selectionOf(prefs));
+  const [selection, setSelection] = useState<Selection>(() =>
+    Object.fromEntries(prefs.types.map((e) => [e.type, e.channels])),
+  );
+  const label = useTypeLabel();
   const save = useSave();
 
   function toggle(type: string, channel: Channel, on: boolean) {
@@ -129,8 +127,7 @@ function MatrixModal({ prefs, onClose }: { prefs: Preferences; onClose: () => vo
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
       title={t('notifications.prefs.edit')}
       description={t('notifications.prefs.lead')}
       size="lg"
@@ -140,31 +137,26 @@ function MatrixModal({ prefs, onClose }: { prefs: Preferences; onClose: () => vo
       submitLabel={t('notifications.prefs.save')}
     >
       <div className="flex flex-col divide-y divide-secondary">
-        {prefs.types.map((entry) => {
-          const label = t(typeLabelKey(entry.type) as 'notifications.label', {
-            defaultValue: entry.type,
-          });
-          return (
-            <fieldset
-              key={entry.type}
-              className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center"
-            >
-              <legend className="float-left mb-1 w-full font-medium text-primary text-sm sm:mb-0 sm:w-56 sm:shrink-0">
-                {label}
-              </legend>
-              <div className="flex flex-wrap gap-x-5 gap-y-2">
-                {CHANNELS.map((c) => (
-                  <CheckboxField
-                    key={c}
-                    label={t(`notifications.channels.${c}`)}
-                    checked={(selection[entry.type] ?? []).includes(c)}
-                    onChange={(on) => toggle(entry.type, c, on)}
-                  />
-                ))}
-              </div>
-            </fieldset>
-          );
-        })}
+        {prefs.types.map((entry) => (
+          <fieldset
+            key={entry.type}
+            className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center"
+          >
+            <legend className="float-left mb-1 w-full font-medium text-primary text-sm sm:mb-0 sm:w-56 sm:shrink-0">
+              {label(entry.type)}
+            </legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {CHANNELS.map((c) => (
+                <CheckboxField
+                  key={c}
+                  label={t(`notifications.channels.${c}`)}
+                  checked={(selection[entry.type] ?? []).includes(c)}
+                  onChange={(on) => toggle(entry.type, c, on)}
+                />
+              ))}
+            </div>
+          </fieldset>
+        ))}
       </div>
     </FormModal>
   );

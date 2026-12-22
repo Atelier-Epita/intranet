@@ -1,4 +1,3 @@
-import { useMutation } from '@tanstack/react-query';
 import { ButtonUtility } from '@ui/base/buttons/button-utility';
 import { XClose } from '@untitledui/icons';
 import { useState } from 'react';
@@ -8,7 +7,7 @@ import { listMembers } from '../../api/members';
 import type { Member } from '../../api/memberTypes';
 import { AsyncPicker } from '../../components/form/AsyncPicker';
 import { FormModal } from '../../components/form/FormModal';
-import { toast } from '../../components/toast';
+import { useFormSave } from '../../components/form/useFormSave';
 import { memberKeys, memberName } from '../members/queries';
 
 export interface AssignModalProps {
@@ -21,33 +20,22 @@ export interface AssignModalProps {
 export function AssignModal({ roleId, onClose, onAssigned }: AssignModalProps) {
   const { t } = useTranslation();
   const [picked, setPicked] = useState<Member[]>([]);
-  const [error, setError] = useState<string>();
-  const mutation = useMutation({
-    mutationFn: () =>
+  const { errors, modal } = useFormSave({
+    validate: () => (picked.length > 0 ? { input: picked } : { errors: { members: 'required' } }),
+    save: (members) =>
       assignRole(
         roleId,
-        picked.map((m) => ({ kind: 'user', id: m.id })),
+        members.map((m) => ({ kind: 'user', id: m.id })),
       ),
-    onSuccess: () => {
-      toast.success(t('assignments.assigned', { count: picked.length }));
-      onAssigned();
-    },
+    success: t('assignments.assigned', { count: picked.length }),
+    onSaved: onAssigned,
   });
-
-  function submit() {
-    if (picked.length === 0) return setError('required');
-    setError(undefined);
-    mutation.mutate();
-  }
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      {...modal}
+      onClose={onClose}
       title={t('assignments.add')}
-      onSubmit={submit}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
       submitLabel={t('assignments.assign', { count: picked.length })}
     >
       <AsyncPicker<Member>
@@ -64,7 +52,7 @@ export function AssignModal({ roleId, onClose, onAssigned }: AssignModalProps) {
         getId={(m) => m.id}
         getLabel={memberName}
         getDescription={(m) => m.workspace_email}
-        error={error}
+        error={errors.members}
       />
       {picked.length > 0 && (
         <ul aria-label={t('assignments.picked')} className="flex flex-wrap gap-2">

@@ -16,8 +16,6 @@ export const bankKeys = {
   list: (kind: string) => ['bank', kind] as const,
 };
 
-export const PAGE_SIZE = 25;
-
 /** Quote statuses reachable through the status endpoint (services/finance quote.go). */
 export const QUOTE_TRANSITIONS: Record<QuoteStatus, readonly QuoteStatus[]> = {
   draft: ['sent'],
@@ -75,20 +73,20 @@ export function provisionalCover(inv: Invoice): 'full' | 'partial' | undefined {
   return provisional >= amountDue(inv) ? 'full' : 'partial';
 }
 
+/** Today in the association time zone (YYYY-MM-DD). */
+export function today(): string {
+  return isoDay(new Date());
+}
+
 /** True for an issued, unsettled invoice past its due date that no provisional match covers. */
-export function isOverdue(inv: Invoice, today = isoDay(new Date())): boolean {
+export function isOverdue(inv: Invoice, day = today()): boolean {
   return (
     inv.kind !== 'credit_note' &&
     (inv.status === 'issued' || inv.status === 'partially_paid') &&
     Boolean(inv.due_date) &&
-    (inv.due_date ?? '') < today &&
+    (inv.due_date ?? '') < day &&
     provisionalCover(inv) !== 'full'
   );
-}
-
-/** Today in the association time zone (YYYY-MM-DD). */
-export function today(): string {
-  return isoDay(new Date());
 }
 
 /** Current civil year. */

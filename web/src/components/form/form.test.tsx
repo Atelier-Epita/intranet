@@ -227,7 +227,7 @@ describe('FormModal', () => {
     return (
       <FormModal
         isOpen={open}
-        onOpenChange={setOpen}
+        onClose={() => setOpen(false)}
         title="Nouveau membre"
         onSubmit={onSubmit}
         error={error}
@@ -269,8 +269,7 @@ describe('FormModal', () => {
   it('renders as a slide-out with a pending submit', () => {
     renderApp(
       <FormModal
-        isOpen
-        onOpenChange={vi.fn()}
+        onClose={vi.fn()}
         title="Modifier"
         onSubmit={vi.fn()}
         isSubmitting

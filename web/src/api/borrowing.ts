@@ -13,81 +13,55 @@ import type {
   SheetPatch,
   SigningSession,
 } from './borrowingTypes';
-import { type Download, download, pageQuery, request } from './client';
-import type { Page, PageParams } from './types';
+import { download, enc, http, listPage, request, type Signal } from './client';
+import type { PageParams } from './types';
 
 const BASE = '/v1/borrowing';
-const enc = encodeURIComponent;
-type Signal = AbortSignal | undefined;
 
 /** Sheet ARN, owner of its checkout and return photos and of its signed PDF. */
 export function sheetArn(sheet: Pick<Sheet, 'id' | 'site_id'>): string {
   return `atl:borrowing:${sheet.site_id}:sheet/${sheet.id}`;
 }
 
-export function listSheets(filters: SheetFilters & PageParams, signal?: Signal) {
-  const { limit, cursor, ...rest } = filters;
-  return request<Page<Sheet>>(`${BASE}/sheets`, {
-    query: { ...rest, ...pageQuery({ limit, cursor }) },
-    signal,
-  });
-}
+export const listSheets = (filters: SheetFilters & PageParams, signal?: Signal) =>
+  listPage<Sheet>(`${BASE}/sheets`, filters, signal);
 
-export function getSheet(id: string, signal?: Signal): Promise<Sheet> {
-  return request(`${BASE}/sheets/${enc(id)}`, { signal });
-}
+export const getSheet = (id: string, signal?: Signal) =>
+  http.get<Sheet>(`${BASE}/sheets/${enc(id)}`, signal);
 
-export function createSheet(input: SheetInput): Promise<Sheet> {
-  return request(`${BASE}/sheets`, { method: 'POST', body: input });
-}
+export const createSheet = (input: SheetInput) => http.post<Sheet>(`${BASE}/sheets`, input);
 
-export function updateSheet(id: string, patch: SheetPatch): Promise<Sheet> {
-  return request(`${BASE}/sheets/${enc(id)}`, { method: 'PATCH', body: patch });
-}
+export const updateSheet = (id: string, patch: SheetPatch) =>
+  http.patch<Sheet>(`${BASE}/sheets/${enc(id)}`, patch);
 
 /** Renders the draft as a PDF and sends it to its borrower for electronic signature. */
-export function submitSheet(id: string): Promise<Sheet> {
-  return request(`${BASE}/sheets/${enc(id)}/submit`, { method: 'POST' });
-}
+export const submitSheet = (id: string) => http.post<Sheet>(`${BASE}/sheets/${enc(id)}/submit`);
 
 /** Signing session of a sheet awaiting signature (the token is a secret of the borrower). */
-export function getSigning(id: string, signal?: Signal): Promise<SigningSession> {
-  return request(`${BASE}/sheets/${enc(id)}/signing`, { signal });
-}
+export const getSigning = (id: string, signal?: Signal) =>
+  http.get<SigningSession>(`${BASE}/sheets/${enc(id)}/signing`, signal);
 
 /** Applies the signature outcome now (after the signer finished). */
-export function refreshSigning(id: string): Promise<Sheet> {
-  return request(`${BASE}/sheets/${enc(id)}/signing/refresh`, { method: 'POST' });
-}
+export const refreshSigning = (id: string) =>
+  http.post<Sheet>(`${BASE}/sheets/${enc(id)}/signing/refresh`);
 
 /** Withdraws the signature request: the sheet goes back to draft. */
-export function withdrawSigning(id: string): Promise<Sheet> {
-  return request(`${BASE}/sheets/${enc(id)}/signing`, { method: 'DELETE' });
-}
+export const withdrawSigning = (id: string) =>
+  http.delete<Sheet>(`${BASE}/sheets/${enc(id)}/signing`);
 
-export function approveSheet(id: string): Promise<Sheet> {
-  return request(`${BASE}/sheets/${enc(id)}/approve`, { method: 'POST' });
-}
+export const approveSheet = (id: string) => http.post<Sheet>(`${BASE}/sheets/${enc(id)}/approve`);
 
-export function cancelSheet(id: string): Promise<Sheet> {
-  return request(`${BASE}/sheets/${enc(id)}/cancel`, { method: 'POST' });
-}
+export const cancelSheet = (id: string) => http.post<Sheet>(`${BASE}/sheets/${enc(id)}/cancel`);
 
-export function returnItems(id: string, input: ReturnInput): Promise<Sheet> {
-  return request(`${BASE}/sheets/${enc(id)}/returns`, { method: 'POST', body: input });
-}
+export const returnItems = (id: string, input: ReturnInput) =>
+  http.post<Sheet>(`${BASE}/sheets/${enc(id)}/returns`, input);
 
 /** Detects QR codes in photos of the sheet and suggests the matching items. */
-export function detectItems(id: string, fileIds: string[]): Promise<Detection> {
-  return request(`${BASE}/sheets/${enc(id)}/detect-items`, {
-    method: 'POST',
-    body: { file_ids: fileIds },
-  });
-}
+export const detectItems = (id: string, fileIds: string[]) =>
+  http.post<Detection>(`${BASE}/sheets/${enc(id)}/detect-items`, { file_ids: fileIds });
 
-export function exportSheetsCsv(filters: SheetFilters): Promise<Download> {
-  return download(`${BASE}/sheets/export.csv`, 'borrowing-sheets.csv', { query: { ...filters } });
-}
+export const exportSheetsCsv = (filters: SheetFilters) =>
+  download(`${BASE}/sheets/export.csv`, 'borrowing-sheets.csv', { query: { ...filters } });
 
 /** Reads the identity fields of an ID document photo; nothing is stored. */
 export function extractIdentity(image: Blob, kind = 'auto'): Promise<ExtractedIdentity> {
@@ -103,17 +77,11 @@ export interface PersonQuery extends PageParams {
   site?: string;
 }
 
-export function listPersons(query: PersonQuery, signal?: Signal): Promise<Page<Person>> {
-  const { limit, cursor, ...rest } = query;
-  return request(`${BASE}/persons`, {
-    query: { ...rest, ...pageQuery({ limit, cursor }) },
-    signal,
-  });
-}
+export const listPersons = (query: PersonQuery, signal?: Signal) =>
+  listPage<Person>(`${BASE}/persons`, query, signal);
 
-export function getPerson(id: string, signal?: Signal): Promise<Person> {
-  return request(`${BASE}/persons/${enc(id)}`, { signal });
-}
+export const getPerson = (id: string, signal?: Signal) =>
+  http.get<Person>(`${BASE}/persons/${enc(id)}`, signal);
 
 /** Registers an external person, with the ID document photo when given (multipart). */
 export function createPerson(input: PersonInput, photo?: Blob): Promise<Person> {
@@ -126,9 +94,8 @@ export function createPerson(input: PersonInput, photo?: Blob): Promise<Person> 
   return request(`${BASE}/persons`, { method: 'POST', body });
 }
 
-export function updatePerson(id: string, patch: PersonPatch): Promise<Person> {
-  return request(`${BASE}/persons/${enc(id)}`, { method: 'PATCH', body: patch });
-}
+export const updatePerson = (id: string, patch: PersonPatch) =>
+  http.patch<Person>(`${BASE}/persons/${enc(id)}`, patch);
 
 export function replacePersonPhoto(id: string, photo: Blob): Promise<Person> {
   const body = new FormData();
@@ -137,9 +104,8 @@ export function replacePersonPhoto(id: string, photo: Blob): Promise<Person> {
 }
 
 /** Decrypted identity (sensitive, step-up, audited); never cached. */
-export function getPersonIdentity(id: string, signal?: Signal): Promise<Identity> {
-  return request(`${BASE}/persons/${enc(id)}/identity`, { signal, cache: 'no-store' });
-}
+export const getPersonIdentity = (id: string, signal?: Signal) =>
+  request<Identity>(`${BASE}/persons/${enc(id)}/identity`, { signal, cache: 'no-store' });
 
 /** ID document photo streamed by the audited endpoint (never a presigned URL, never cached). */
 export async function getPersonPhoto(id: string): Promise<Blob> {

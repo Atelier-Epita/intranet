@@ -2,7 +2,7 @@ import { isSearchType, type SearchType } from '../../api/search';
 import type { SearchResult } from '../../api/types';
 
 /** Decorative icon of each result type (labels come from i18n `search.types.*`). */
-export const TYPE_ICONS: Record<SearchType, string> = {
+const TYPE_ICONS: Record<SearchType, string> = {
   member: '👤',
   project: '🛠️',
   item: '🔧',

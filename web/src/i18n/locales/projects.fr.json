@@ -12,7 +12,6 @@
   "formerMember": "Ancien membre #{{id}}",
   "membersCount_one": "{{count}} membre",
   "membersCount_other": "{{count}} membres",
-  "editOne": "Modifier « {{name}} »",
   "removeConfirm": "Supprimer « {{name}} » ?",
   "deleteConfirm": "Le projet « {{name}} » sera supprimé (ses besoins, produits et coûts aussi). Tapez son nom pour confirmer.",
   "cancelConfirm": "Annuler le projet ? Cette action est définitive.",
@@ -20,9 +19,6 @@
   "scope": {
     "label": "Projets affichés",
     "mine": "Mes projets",
-    "all": "Tous"
-  },
-  "filters": {
     "all": "Tous"
   },
   "fields": {
@@ -131,7 +127,9 @@
     "empty": "Aucun fichier.",
     "uploaded": "Fichier « {{name}} » ajouté.",
     "name": "Nom",
-    "size": "Taille"
+    "size": "Taille",
+    "added": "Créé le",
+    "deleteConfirm": "Supprimer « {{name}} » ?"
   },
   "events": {
     "title": "Événements des {{days}} prochains jours",
@@ -164,7 +162,6 @@
   "picker": {
     "placeholder": "Rechercher un projet…",
     "clear": "Retirer le projet",
-    "none": "Aucun projet trouvé.",
     "label": "Projet"
   },
   "statusChanged": "Nouveau statut : {{status}}.",

@@ -47,33 +47,13 @@ export function paymentAccess(can: Can) {
   };
 }
 
-export type FinanceSectionKey =
-  | 'dashboard'
-  | 'customers'
-  | 'suppliers'
-  | 'quotes'
-  | 'invoices'
-  | 'payments'
-  | 'purchases'
-  | 'expenses'
-  | 'budgets'
-  | 'accounting'
-  | 'bank'
-  | 'settings';
-
-export interface FinanceSection {
-  key: FinanceSectionKey;
-  to: string;
-  visible: (can: Can) => boolean;
-}
-
 const any =
   (...perms: Permission[]) =>
   (can: Can) =>
     perms.some((p) => can(p));
 
 /** Sub-navigation of the finance hub. */
-export const FINANCE_SECTIONS: readonly FinanceSection[] = [
+const FINANCE_SECTIONS = [
   { key: 'dashboard', to: '/app/finance', visible: any(...FINANCE_PERMISSIONS) },
   { key: 'customers', to: '/app/finance/customers', visible: any(P.customerRead) },
   { key: 'suppliers', to: '/app/finance/suppliers', visible: any(P.supplierRead) },
@@ -94,9 +74,9 @@ export const FINANCE_SECTIONS: readonly FinanceSection[] = [
   { key: 'accounting', to: '/app/finance/accounting', visible: any(P.exportRun) },
   { key: 'bank', to: '/app/finance/bank', visible: any(P.accountRead, P.accountManage) },
   { key: 'settings', to: '/app/finance/settings', visible: any(P.organizationUpdate) },
-];
+] as const satisfies readonly { key: string; to: string; visible: (can: Can) => boolean }[];
 
-export function visibleFinanceSections(can: Can): FinanceSection[] {
+export function visibleFinanceSections(can: Can) {
   return FINANCE_SECTIONS.filter((s) => s.visible(can));
 }
 
@@ -113,9 +93,7 @@ export function capable(
 }
 
 /** Project treasury tab: quotes, invoices or purchases readable by the caller. */
-export function canSeeTreasury(can: Can): boolean {
-  return [P.quoteRead, P.invoiceRead, P.purchaseRead, P.purchaseRequest].some((p) => can(p));
-}
+export const canSeeTreasury = any(P.quoteRead, P.invoiceRead, P.purchaseRead, P.purchaseRequest);
 
 /** Rights on customers and suppliers. */
 export const PARTY_PERMS = {

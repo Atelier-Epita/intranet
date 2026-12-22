@@ -71,7 +71,7 @@ export function ProductBulkModal({
   return (
     <FormModal
       isOpen={action !== null}
-      onOpenChange={(open) => !open && close()}
+      onClose={close}
       title={action ? t(`sales.bulk.actions.${action}`) : ''}
       description={t('sales.bulk.selected', { count: ids.length })}
       onSubmit={submit}

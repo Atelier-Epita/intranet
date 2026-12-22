@@ -84,7 +84,7 @@ export function SearchBar() {
 
   return (
     <search className="relative w-full max-w-xl">
-      <label htmlFor={id} className="visually-hidden">
+      <label htmlFor={id} className="sr-only">
         {t('search.label')}
       </label>
       <SearchLg

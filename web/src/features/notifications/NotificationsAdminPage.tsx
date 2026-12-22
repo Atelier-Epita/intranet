@@ -1,4 +1,3 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Send01 } from '@untitledui/icons';
 import { useState } from 'react';
@@ -8,14 +7,13 @@ import type { Broadcast } from '../../api/notificationTypes';
 import { useSession } from '../../app/SessionContext';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { TextAreaField, TextInput } from '../../components/form/fields';
+import { useFormSave } from '../../components/form/useFormSave';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
-import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { AdminHeader } from '../admin/AdminLayout';
 import { notificationKeys } from './queries';
 import { WebhooksSection } from './WebhooksSection';
@@ -40,12 +38,7 @@ export function validLink(link: string): boolean {
 function Broadcasts() {
   const { t, i18n } = useTranslation();
   const compose = useRouteOverlay('broadcast');
-  const pager = useCursorPagination();
-  const query = useQuery({
-    queryKey: [...notificationKeys.broadcasts, pager.cursor],
-    queryFn: ({ signal }) => listBroadcasts({ cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList(notificationKeys.broadcasts, {}, listBroadcasts, { limit: null });
   const columns: Column<Broadcast>[] = [
     {
       id: 'title',
@@ -81,13 +74,9 @@ function Broadcasts() {
       <DataTable
         label={t('notifications.broadcasts.history')}
         columns={columns}
-        rows={query.data?.items}
+        {...list}
         getRowId={(b) => b.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('notifications.broadcasts.empty')} />}
-        pagination={pager.props(query.data?.next_cursor)}
       />
       {compose.isOpen && <BroadcastModal onClose={compose.close} />}
     </section>
@@ -96,40 +85,30 @@ function Broadcasts() {
 
 function BroadcastModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [link, setLink] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const send = useMutation({
-    mutationFn: sendBroadcast,
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: notificationKeys.broadcasts });
-      toast.success(t('notifications.broadcasts.sent'));
-      onClose();
-    },
+  const { errors, modal } = useFormSave({
+    validate: () => ({
+      input: { title: title.trim(), body: body.trim(), link: link.trim() || undefined },
+      errors: {
+        title: title.trim() ? undefined : 'required',
+        body: body.trim() ? undefined : 'required',
+        link: validLink(link.trim()) ? undefined : 'invalid',
+      },
+    }),
+    save: sendBroadcast,
+    invalidate: [notificationKeys.broadcasts],
+    success: t('notifications.broadcasts.sent'),
+    onSaved: onClose,
   });
-  const fieldErrors = mergeFieldErrors(errors, send.error);
-
-  function submit() {
-    const found: Record<string, string> = {};
-    if (!title.trim()) found.title = 'required';
-    if (!body.trim()) found.body = 'required';
-    if (!validLink(link.trim())) found.link = 'invalid';
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
-    send.mutate({ title: title.trim(), body: body.trim(), link: link.trim() || undefined });
-  }
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      {...modal}
+      onClose={onClose}
       title={t('notifications.broadcasts.new')}
       description={t('notifications.broadcasts.lead')}
-      onSubmit={submit}
-      isSubmitting={send.isPending}
-      error={send.error}
       submitLabel={t('notifications.broadcasts.send')}
     >
       <TextInput
@@ -137,7 +116,7 @@ function BroadcastModal({ onClose }: { onClose: () => void }) {
         value={title}
         onChange={setTitle}
         maxLength={200}
-        error={fieldErrors.title}
+        error={errors.title}
         isRequired
       />
       <TextAreaField
@@ -146,7 +125,7 @@ function BroadcastModal({ onClose }: { onClose: () => void }) {
         onChange={setBody}
         rows={5}
         maxLength={4000}
-        error={fieldErrors.body}
+        error={errors.body}
         isRequired
       />
       <TextInput
@@ -155,7 +134,7 @@ function BroadcastModal({ onClose }: { onClose: () => void }) {
         value={link}
         onChange={setLink}
         maxLength={500}
-        error={fieldErrors.link}
+        error={errors.link}
       />
     </FormModal>
   );

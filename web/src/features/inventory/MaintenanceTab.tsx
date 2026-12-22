@@ -10,14 +10,13 @@ import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { RowActionsMenu } from '../../components/data-table/RowActionsMenu';
 import { EmptyState } from '../../components/EmptyState';
-import { FormModal } from '../../components/form/FormModal';
-import { TextAreaField } from '../../components/form/fields';
 import { Notice } from '../../components/Notice';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
+import { NotesModal } from './NotesModal';
 import { PlanModal } from './PlanModal';
 import { inventoryKeys } from './queries';
 
@@ -59,11 +58,12 @@ export function MaintenanceTab({ item }: { item: Item }) {
 function PlanCard({ plan, manage }: { plan: Plan; manage: boolean }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
-  const confirm = useConfirm();
+  const confirmDelete = useConfirmDelete();
   const problem = useProblemMessage();
   const [completing, setCompleting] = useState(false);
-  const refresh = () =>
-    client.invalidateQueries({ queryKey: inventoryKeys.sub(plan.item_id, 'plans') });
+  const taskId = plan.open_task?.id;
+  const queryKey = inventoryKeys.sub(plan.item_id, 'plans');
+  const refresh = () => client.invalidateQueries({ queryKey });
   const onError = (err: unknown) => toast.error(problem(err));
   const toggle = useMutation({
     mutationFn: () => updatePlan(plan.id, { active: !plan.active }),
@@ -115,12 +115,8 @@ function PlanCard({ plan, manage }: { plan: Plan; manage: boolean }) {
                 label: t('common.delete'),
                 destructive: true,
                 onAction: async () => {
-                  const ok = await confirm({
-                    title: t('inventory.maintenance.deleteConfirm', { title: plan.title }),
-                    confirmLabel: t('common.delete'),
-                    destructive: true,
-                  });
-                  if (ok) remove.mutate();
+                  const title = t('inventory.maintenance.deleteConfirm', { title: plan.title });
+                  if (await confirmDelete(title)) remove.mutate();
                 },
               },
             ]}
@@ -146,53 +142,17 @@ function PlanCard({ plan, manage }: { plan: Plan; manage: boolean }) {
           )}
         </Notice>
       )}
-      {completing && plan.open_task && (
-        <CompleteModal
-          plan={plan}
-          taskId={plan.open_task.id}
-          onDone={refresh}
+      {completing && taskId && (
+        <NotesModal
+          title={t('inventory.maintenance.complete')}
+          description={plan.title}
+          label={t('inventory.maintenance.notes')}
+          save={(notes) => completeTask(taskId, notes)}
+          invalidate={queryKey}
+          success={t('inventory.maintenance.completed')}
           onClose={() => setCompleting(false)}
         />
       )}
     </li>
-  );
-}
-
-function CompleteModal(props: {
-  plan: Plan;
-  taskId: string;
-  onDone: () => unknown;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  const [notes, setNotes] = useState('');
-  const mutation = useMutation({
-    mutationFn: () => completeTask(props.taskId, notes.trim()),
-    onSuccess: () => {
-      toast.success(t('inventory.maintenance.completed'));
-      props.onClose();
-      return props.onDone();
-    },
-  });
-  return (
-    <FormModal
-      isOpen
-      onOpenChange={(open) => !open && props.onClose()}
-      title={t('inventory.maintenance.complete')}
-      description={props.plan.title}
-      onSubmit={() => mutation.mutate()}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
-      submitLabel={t('inventory.maintenance.complete')}
-      size="sm"
-    >
-      <TextAreaField
-        label={t('inventory.maintenance.notes')}
-        maxLength={4000}
-        rows={4}
-        value={notes}
-        onChange={setNotes}
-      />
-    </FormModal>
   );
 }

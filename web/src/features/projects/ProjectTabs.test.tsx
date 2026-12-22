@@ -1,17 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { mockApi, noContent, page, problem } from '../../test/app';
-import { chooseOption } from '../../test/fields';
 import { need, PROJECT_ID, product, project } from '../../test/projectFixtures';
 import { renderWithRouter } from '../../test/router';
+import { chooseOption } from '../../test/ui';
 import { CostsTab, costInput } from './CostsTab';
 import { NeedsTab, needInput } from './NeedsTab';
 import { ProductsTab, productInput } from './ProductsTab';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 const P = `/v1/projects/${PROJECT_ID}`;
 

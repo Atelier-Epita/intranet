@@ -1,12 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { type ApiCall, mockApi, page, problem } from '../../test/app';
 import { preferences } from '../../test/notificationFixtures';
 import { renderWithRouter } from '../../test/router';
 import { NotificationSettings } from './NotificationSettings';
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe('NotificationSettings', () => {
   it('summarises, edits in a modal and resets the preference matrix', async () => {

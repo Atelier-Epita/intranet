@@ -3,7 +3,7 @@ import type { Order } from '../../api/salesTypes';
 import type { Column } from '../../components/data-table/DataTable';
 import { formatDate } from '../../lib/dates';
 import { formatMoney } from '../../lib/money';
-import { useSiteName } from '../finance/ui';
+import { useSiteName } from '../common/SiteField';
 import { CustomerName, OrderStatusBadge } from './orderUi';
 
 /** Columns of the order list. */

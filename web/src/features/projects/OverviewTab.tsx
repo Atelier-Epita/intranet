@@ -1,36 +1,26 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Edit01, Trash01 } from '@untitledui/icons';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { changeProjectStatus, deleteProject, provisionProject } from '../../api/projects';
 import type { Project, ProjectStatus } from '../../api/projectTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { DetailRow as Row } from '../../components/DetailRow';
+import { useConfirm, useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
+import { useSiteName } from '../common/SiteField';
 import { ResourceLink } from '../hovercard/HoverCard';
-import { useSites } from '../members/queries';
 import { MemberName } from './MemberName';
 import { useProjectEditModal } from './overlays';
-import { capable, nextStatuses, projectKeys } from './queries';
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
-      <dt className="font-medium text-sm text-tertiary">{label}</dt>
-      <dd className="min-w-0 break-words text-primary text-sm">{children}</dd>
-    </div>
-  );
-}
+import { capable, projectKeys, TRANSITIONS } from './queries';
 
 /** Details, status transitions, roles provisioning, edition and deletion of a project. */
 export function OverviewTab({ project, onDeleted }: { project: Project; onDeleted: () => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const sites = useSites();
-  const site = sites.data?.find((s) => s.id === project.site_id)?.name ?? project.site_id;
+  const siteName = useSiteName();
   return (
     <div className="flex flex-col gap-6">
       {project.description && (
@@ -38,7 +28,7 @@ export function OverviewTab({ project, onDeleted }: { project: Project; onDelete
       )}
       <Provisioning project={project} />
       <dl className="divide-y divide-secondary">
-        <Row label={t('projects.fields.site')}>{site}</Row>
+        <Row label={t('projects.fields.site')}>{siteName(project.site_id)}</Row>
         <Row label={t('projects.fields.owner')}>
           <MemberName id={project.owner_id} erased={project.owner_erased} />
         </Row>
@@ -112,7 +102,7 @@ function Provisioning({ project }: { project: Project }) {
 
 function StatusActions({ project }: { project: Project }) {
   const { t } = useTranslation();
-  const confirm = useConfirm();
+  const confirmDelete = useConfirmDelete();
   const save = useSaveProject(project.id);
   const change = useMutation({
     mutationFn: (status: ProjectStatus) => changeProjectStatus(project.id, status),
@@ -121,16 +111,15 @@ function StatusActions({ project }: { project: Project }) {
       toast.success(t('projects.statusChanged', { status: t(`projects.statuses.${next.status}`) }));
     },
   });
-  const next = nextStatuses(project.status);
+  const next = TRANSITIONS[project.status] ?? [];
   if (!capable(project, 'update') || next.length === 0) return null;
 
   async function cancel() {
-    const ok = await confirm({
-      title: t('projects.transitions.cancelled'),
-      description: t('projects.cancelConfirm'),
-      confirmLabel: t('projects.transitions.cancelled'),
-      destructive: true,
-    });
+    const ok = await confirmDelete(
+      t('projects.transitions.cancelled'),
+      t('projects.cancelConfirm'),
+      t('projects.transitions.cancelled'),
+    );
     if (ok) change.mutate('cancelled');
   }
 
@@ -140,29 +129,17 @@ function StatusActions({ project }: { project: Project }) {
         {t('projects.statusTitle')}
       </h3>
       <div className="flex flex-wrap gap-2">
-        {next.map((s) =>
-          s === 'cancelled' ? (
-            <Button
-              key={s}
-              color="secondary-destructive"
-              size="sm"
-              isDisabled={change.isPending}
-              onPress={cancel}
-            >
-              {t('projects.transitions.cancelled')}
-            </Button>
-          ) : (
-            <Button
-              key={s}
-              color="secondary"
-              size="sm"
-              isDisabled={change.isPending}
-              onPress={() => change.mutate(s)}
-            >
-              {t(`projects.transitions.${s}`)}
-            </Button>
-          ),
-        )}
+        {next.map((s) => (
+          <Button
+            key={s}
+            color={s === 'cancelled' ? 'secondary-destructive' : 'secondary'}
+            size="sm"
+            isDisabled={change.isPending}
+            onPress={s === 'cancelled' ? cancel : () => change.mutate(s)}
+          >
+            {t(`projects.transitions.${s}`)}
+          </Button>
+        ))}
       </div>
       {change.isError && <ProblemAlert error={change.error} />}
     </section>

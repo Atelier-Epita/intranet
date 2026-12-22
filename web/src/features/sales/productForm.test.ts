@@ -104,7 +104,7 @@ describe('productInput', () => {
       { name: 'a', mode: 'per_order', description: '' },
       { name: '', mode: 'per_order', description: '' },
     ];
-    v.components = [{ product_id: '', label: '', variant_sku: '', quantity: '0' }];
+    v.components = [{ product_id: '', variant_sku: '', quantity: '0' }];
     const { input, errors } = productInput(v, schema);
     expect(input).toBeUndefined();
     expect(errors).toMatchObject({
@@ -149,14 +149,14 @@ describe('productInput', () => {
     const noAxes = productInput({ ...productValues(product()), variant_axes: [] }, schema);
     expect(noAxes.errors.variants).toBe('requires_axes');
     const bundle = productValues(product());
-    bundle.components = [{ product_id: 'P2', label: '', variant_sku: '', quantity: '1' }];
+    bundle.components = [{ product_id: 'P2', variant_sku: '', quantity: '1' }];
     expect(productInput(bundle, schema).errors.components).toBe('bundle_with_variants');
   });
 
   it('drops attributes outside the schema and converts decimal commas', () => {
     const v = productValues(product({ variant_axes: [], variants: [] }));
     v.attributes = { weight: '1,5', ghost: 'x', note: '  ' };
-    v.components = [{ product_id: 'P2', label: 'Mug', variant_sku: 'mug-b', quantity: '2' }];
+    v.components = [{ product_id: 'P2', variant_sku: 'mug-b', quantity: '2' }];
     v.cost = '3';
     const { input } = productInput(v, schema);
     expect(input?.attributes).toEqual({ weight: '1.5' });

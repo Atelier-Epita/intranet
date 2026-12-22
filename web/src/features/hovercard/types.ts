@@ -31,7 +31,7 @@ export interface HoverSummary {
 
 /** Display helpers handed to the summarizers. */
 export interface HoverContext {
-  t: (key: string, options?: Record<string, unknown>) => string;
+  t: (key: string) => string;
   lang: string;
 }
 

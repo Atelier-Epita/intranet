@@ -7,7 +7,6 @@ import { RecruitmentPage } from '../../pages/RecruitmentPage';
 import { renderWithI18n } from '../../test/render';
 import { NextEvent } from './NextEvent';
 import { PoleOrbit } from './PoleOrbit';
-import { StoolPlan } from './StoolPlan';
 
 vi.mock('@tanstack/react-router', async () => ({
   ...(await import('../../test/routerMock')).mockRouterModule(),
@@ -93,11 +92,6 @@ describe('site sections', () => {
       'Rejoindre',
     ]);
     expect(screen.getByRole('link', { name: 'Agenda' })).toHaveAttribute('aria-current', 'page');
-  });
-
-  it('keeps the stool drawing decorative', () => {
-    const { container } = renderWithI18n(<StoolPlan />);
-    expect(container.querySelector('.scroll-stool')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('renders the recruitment page in English', async () => {

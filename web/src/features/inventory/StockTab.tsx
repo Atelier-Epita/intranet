@@ -1,20 +1,20 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { addMovement, listMovements } from '../../api/inventory';
-import type { Item, Movement, MovementType } from '../../api/inventoryTypes';
+import type { Item, MovementType } from '../../api/inventoryTypes';
 import { useSession } from '../../app/SessionContext';
 import { DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextInput } from '../../components/form/fields';
+import { useFormSave } from '../../components/form/useFormSave';
 import { StatusBadge } from '../../components/StatusBadge';
-import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { ProjectField } from '../common/ProjectField';
 import { formatQuantity, inventoryKeys } from './queries';
 
@@ -23,14 +23,14 @@ export function StockTab({ item }: { item: Item }) {
   const { t, i18n } = useTranslation();
   const { can } = useSession();
   const [open, setOpen] = useState(false);
-  const pager = useCursorPagination(item.id);
   const unit = t(`inventory.units.${item.unit ?? 'piece'}`);
   const lang = i18n.language;
-  const query = useQuery({
-    queryKey: [...inventoryKeys.sub(item.id, 'movements'), pager.cursor],
-    queryFn: ({ signal }) => listMovements(item.id, { cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList(
+    inventoryKeys.sub(item.id, 'movements'),
+    {},
+    (params, signal) => listMovements(item.id, params, signal),
+    { limit: null },
+  );
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -70,15 +70,11 @@ export function StockTab({ item }: { item: Item }) {
           </ul>
         </section>
       )}
-      <DataTable<Movement>
+      <DataTable
+        {...list}
         label={t('inventory.stock.movements')}
-        rows={query.data?.items}
         getRowId={(m) => m.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => void query.refetch()}
         empty={<EmptyState compact title={t('inventory.stock.empty')} />}
-        pagination={pager.props(query.data?.next_cursor)}
         columns={[
           {
             id: 'at',
@@ -131,44 +127,39 @@ function MovementModal({ item, onClose }: { item: Item; onClose: () => void }) {
   const [project, setProject] = useState(item.project_id ?? '');
   const [reference, setReference] = useState('');
   const [reason, setReason] = useState('');
-  const [error, setError] = useState<string>();
-  const mutation = useMutation({
-    mutationFn: () =>
-      addMovement(item.id, {
-        type,
-        quantity: Number(quantity.replace(',', '.')),
-        project_id: type === 'out' && project ? project : undefined,
-        reference: reference.trim() || undefined,
-        reason: reason.trim() || undefined,
-        version: item.version,
-      }),
-    onSuccess: (res) => {
+  const { errors, modal } = useFormSave({
+    validate: () => {
+      const value = Number(quantity.replace(',', '.'));
+      let code: string | undefined;
+      if (quantity.trim() === '') code = 'required';
+      else if (!Number.isFinite(value) || (type !== 'adjust' && value <= 0)) code = 'invalid';
+      return {
+        input: {
+          type,
+          quantity: value,
+          project_id: type === 'out' && project ? project : undefined,
+          reference: reference.trim() || undefined,
+          reason: reason.trim() || undefined,
+          version: item.version,
+        },
+        errors: { quantity: code },
+      };
+    },
+    save: (input) => addMovement(item.id, input),
+    invalidate: [inventoryKeys.sub(item.id, 'movements'), inventoryKeys.lists()],
+    success: t('inventory.stock.saved'),
+    onSaved: (res) => {
       client.setQueryData(inventoryKeys.item(item.id), res.item);
-      void client.invalidateQueries({ queryKey: inventoryKeys.sub(item.id, 'movements') });
-      void client.invalidateQueries({ queryKey: inventoryKeys.lists() });
-      toast.success(t('inventory.stock.saved'));
       onClose();
     },
   });
 
-  function submit() {
-    const value = Number(quantity.replace(',', '.'));
-    let code: string | undefined;
-    if (quantity.trim() === '') code = 'required';
-    else if (!Number.isFinite(value) || (type !== 'adjust' && value <= 0)) code = 'invalid';
-    setError(code);
-    if (!code) mutation.mutate();
-  }
-
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      {...modal}
+      onClose={onClose}
       title={t('inventory.stock.add')}
       description={item.name}
-      onSubmit={submit}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
       submitLabel={t('inventory.stock.save')}
     >
       <SelectField
@@ -185,7 +176,7 @@ function MovementModal({ item, onClose }: { item: Item; onClose: () => void }) {
         isRequired
         inputMode="decimal"
         value={quantity}
-        error={error}
+        error={errors.quantity}
         hint={t(type === 'adjust' ? 'inventory.stock.adjustHint' : 'inventory.stock.quantityHint')}
         onChange={setQuantity}
       />

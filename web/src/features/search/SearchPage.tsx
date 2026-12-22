@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Button } from '@ui/base/buttons/button';
 import { cx } from '@ui/utils/cx';
@@ -17,7 +16,8 @@ import { Card } from '../../components/Card';
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { toggle } from '../../lib/toggle';
+import { usePagedList } from '../../lib/usePagedList';
 import { ResultLabel } from './ResultLabel';
 import { resultsHref, typeIcon } from './results';
 
@@ -38,22 +38,16 @@ export function SearchPage({ q, types }: SearchPageProps) {
   const [draft, setDraft] = useState(q);
   const [selected, setSelected] = useState<SearchType[]>(types);
   const valid = q.trim().length >= SEARCH_MIN_CHARS;
-  const pager = useCursorPagination(`${q}|${types.join(',')}`);
-  const query = useQuery({
-    queryKey: ['search', q, types, pager.cursor],
-    queryFn: ({ signal }) =>
-      search(q, signal, { types, limit: SEARCH_MAX_LIMIT, cursor: pager.cursor }),
-    enabled: valid,
-    placeholderData: keepPreviousData,
-  });
+  const { query, pagination } = usePagedList(
+    ['search'],
+    { q, types },
+    ({ q, ...options }, signal) => search(q, signal, options),
+    { limit: SEARCH_MAX_LIMIT, enabled: valid },
+  );
 
   function submit(e: FormEvent) {
     e.preventDefault();
     void navigate({ href: resultsHref(draft, selected) });
-  }
-
-  function toggle(type: SearchType, on: boolean) {
-    setSelected((s) => (on ? [...s, type] : s.filter((x) => x !== type)));
   }
 
   return (
@@ -104,7 +98,7 @@ export function SearchPage({ q, types }: SearchPageProps) {
                       type="checkbox"
                       className="sr-only"
                       checked={on}
-                      onChange={(e) => toggle(type, e.target.checked)}
+                      onChange={(e) => setSelected((s) => toggle(s, type, e.target.checked))}
                     />
                     <span aria-hidden="true">{typeIcon(type)}</span>
                     {t(`search.types.${type}`)}
@@ -150,12 +144,7 @@ export function SearchPage({ q, types }: SearchPageProps) {
               )
             }
           </QueryState>
-          {query.data && (
-            <Pagination
-              {...pager.props(query.data.next_cursor)}
-              className="border-secondary border-t px-3"
-            />
-          )}
+          {query.data && <Pagination {...pagination} className="border-secondary border-t px-3" />}
         </Card>
       )}
     </section>

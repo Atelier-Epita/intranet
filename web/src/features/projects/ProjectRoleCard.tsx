@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { ChevronDown } from '@untitledui/icons';
 import { useState } from 'react';
@@ -19,11 +19,11 @@ import { useSession } from '../../app/SessionContext';
 import { DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { AsyncPicker } from '../../components/form/AsyncPicker';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { memberKeys } from '../members/queries';
 import { MemberName } from './MemberName';
 import { grantNames, ProjectPermissions, projectGrants } from './ProjectPermissions';
@@ -33,7 +33,7 @@ import { projectKeys } from './queries';
 export function ProjectRoleCard({ project, role }: { project: Project; role: Role }) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const confirm = useConfirm();
+  const confirmDelete = useConfirmDelete();
   const [perms, setPerms] = useState(() => grantNames(role.grants));
   const refresh = () => client.invalidateQueries({ queryKey: projectKeys.roles(project.id) });
   const saveGrants = useMutation({
@@ -47,14 +47,15 @@ export function ProjectRoleCard({ project, role }: { project: Project; role: Rol
     mutationFn: () => deleteProjectRole(project, role.id),
     onSuccess: refresh,
   });
+  const error = saveGrants.error ?? remove.error;
   const dirty = perms.slice().sort().join() !== grantNames(role.grants).sort().join();
 
   async function removeRole() {
-    const ok = await confirm({
-      title: t('projects.removeConfirm', { name: role.name }),
-      confirmLabel: t('projects.members.deleteRole'),
-      destructive: true,
-    });
+    const ok = await confirmDelete(
+      t('projects.removeConfirm', { name: role.name }),
+      undefined,
+      t('projects.members.deleteRole'),
+    );
     if (ok) remove.mutate();
   }
 
@@ -92,9 +93,7 @@ export function ProjectRoleCard({ project, role }: { project: Project; role: Rol
             {t('projects.members.deleteRole')}
           </Button>
         </div>
-        {(saveGrants.error ?? remove.error) ? (
-          <ProblemAlert error={saveGrants.error ?? remove.error} />
-        ) : null}
+        {error ? <ProblemAlert error={error} /> : null}
         <RoleMembers project={project} role={role} />
       </div>
     </details>
@@ -105,14 +104,13 @@ function RoleMembers({ project, role }: { project: Project; role: Role }) {
   const { t } = useTranslation();
   const { can } = useSession();
   const client = useQueryClient();
-  const pager = useCursorPagination(role.id);
   const key = [...projectKeys.roles(project.id), role.id, 'assignments'];
-  const query = useQuery({
-    queryKey: [...key, pager.cursor],
-    queryFn: ({ signal }) =>
-      listProjectRoleAssignments(project, role.id, { cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList(
+    key,
+    {},
+    (page, signal) => listProjectRoleAssignments(project, role.id, page, signal),
+    { limit: null },
+  );
   const refresh = () => {
     void client.invalidateQueries({ queryKey: key });
     void client.invalidateQueries({ queryKey: projectKeys.detail(project.id) });
@@ -125,6 +123,8 @@ function RoleMembers({ project, role }: { project: Project; role: Role }) {
     mutationFn: (subject: Subject) => unassignProjectRole(project, role.id, [subject]),
     onSuccess: refresh,
   });
+
+  const error = assign.error ?? unassign.error;
 
   return (
     <div className="flex flex-col gap-3">
@@ -170,11 +170,8 @@ function RoleMembers({ project, role }: { project: Project; role: Role }) {
             ),
           },
         ]}
-        rows={query.data?.items}
+        {...list}
         getRowId={(a) => a.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('assignments.empty')} />}
         rowActions={(a) => [
           {
@@ -184,11 +181,8 @@ function RoleMembers({ project, role }: { project: Project; role: Role }) {
             onAction: () => unassign.mutate({ kind: a.subject_kind, id: a.subject_id }),
           },
         ]}
-        pagination={pager.props(query.data?.next_cursor)}
       />
-      {(assign.error ?? unassign.error) ? (
-        <ProblemAlert error={assign.error ?? unassign.error} />
-      ) : null}
+      {error ? <ProblemAlert error={error} /> : null}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Edit01 } from '@untitledui/icons';
 import { useState } from 'react';
@@ -10,10 +10,9 @@ import { useSession } from '../../app/SessionContext';
 import { Card } from '../../components/Card';
 import { DetailList } from '../../components/DetailList';
 import { AddressField } from '../../components/form/AddressField';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { TextInput } from '../../components/form/fields';
-import { toast } from '../../components/toast';
+import { useFormSave } from '../../components/form/useFormSave';
 import { PATTERNS } from '../../lib/forms';
 import { Permissions } from '../../lib/permissions';
 import { authzKeys } from '../authz/queries';
@@ -94,33 +93,17 @@ function OrganizationFormModal({ org, onClose }: { org: Organization; onClose: (
   const { t } = useTranslation();
   const client = useQueryClient();
   const [values, setValues] = useState(org);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const mutation = useMutation({
-    mutationFn: () => putOrganization(values),
-    onSuccess: (o) => {
-      client.setQueryData(authzKeys.organization, o);
-      toast.success(t('common.saved'));
+  const { errors, modal } = useFormSave({
+    validate: () => ({ input: values, errors: validateOrganization(values) }),
+    save: putOrganization,
+    onSaved: (saved) => {
+      client.setQueryData(authzKeys.organization, saved);
       onClose();
     },
   });
-  const fieldErrors = mergeFieldErrors(errors, mutation.error);
-
-  function submit() {
-    const found = validateOrganization(values);
-    setErrors(found);
-    if (Object.keys(found).length === 0) mutation.mutate();
-  }
 
   return (
-    <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
-      title={t('organization.legal')}
-      size="lg"
-      onSubmit={submit}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
-    >
+    <FormModal {...modal} onClose={onClose} title={t('organization.legal')} size="lg">
       <div className="grid gap-4 sm:grid-cols-2">
         {FIELDS.map((f) =>
           f.multiline ? (
@@ -131,7 +114,7 @@ function OrganizationFormModal({ org, onClose }: { org: Organization; onClose: (
               value={values[f.key] ?? ''}
               onChange={(v) => setValues({ ...values, [f.key]: v })}
               multiline
-              error={fieldErrors[f.key]}
+              error={errors[f.key]}
             />
           ) : (
             <TextInput
@@ -140,7 +123,7 @@ function OrganizationFormModal({ org, onClose }: { org: Organization; onClose: (
               type={f.type}
               value={values[f.key] ?? ''}
               onChange={(v) => setValues({ ...values, [f.key]: v })}
-              error={fieldErrors[f.key]}
+              error={errors[f.key]}
               isRequired={f.key === 'association_name'}
             />
           ),

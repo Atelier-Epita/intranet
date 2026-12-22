@@ -1,14 +1,12 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button } from '@ui/base/buttons/button';
 import { Checkbox } from '@ui/base/checkbox/checkbox';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deleteRoleMapping, putRoleMapping } from '../../api/discord';
 import type { DiscordRole, Guild } from '../../api/discordTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
+import { FormModal } from '../../components/form/FormModal';
+import { useFormSave } from '../../components/form/useFormSave';
 import { Notice } from '../../components/Notice';
-import { AppModal } from '../../components/overlay/AppModal';
-import { toast } from '../../components/toast';
 import { discordKeys } from './queries';
 import { RoleBadge } from './ui';
 
@@ -33,78 +31,56 @@ export function blockedReason(role: DiscordRole): 'managed' | 'privileged' | 'ab
 export function RoleMappingModal(props: RoleMappingModalProps) {
   const { guild, intranetRoleId, intranetRoleName, roles, onClose } = props;
   const { t } = useTranslation();
-  const client = useQueryClient();
-  const [selected, setSelected] = useState(() => new Set(props.selected));
-  const save = useMutation({
-    mutationFn: async () => {
-      if (selected.size === 0) await deleteRoleMapping(guild.id, intranetRoleId);
-      else await putRoleMapping(guild.id, intranetRoleId, [...selected]);
-    },
-    onSuccess: async () => {
-      toast.success(t('discord.mappings.saved'));
-      await client.invalidateQueries({ queryKey: discordKeys.mappings(guild.id) });
-      onClose();
-    },
+  const [selected, setSelected] = useState(props.selected);
+  const { modal } = useFormSave<readonly string[], unknown>({
+    validate: () => ({ input: selected }),
+    save: (ids) =>
+      ids.length === 0
+        ? deleteRoleMapping(guild.id, intranetRoleId)
+        : putRoleMapping(guild.id, intranetRoleId, [...ids]),
+    invalidate: [discordKeys.mappings(guild.id)],
+    success: t('discord.mappings.saved'),
+    onSaved: onClose,
   });
-  const toggle = (id: string, on: boolean) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  const anyBlocked = roles.some((r) => !r.assignable);
 
   return (
-    <AppModal
-      isOpen
-      onOpenChange={(open) => !open && !save.isPending && onClose()}
+    <FormModal
+      onSubmit={modal.onSubmit}
+      isSubmitting={modal.isSubmitting}
+      onClose={() => !modal.isSubmitting && onClose()}
       title={t('discord.mappings.editTitle', { name: intranetRoleName ?? '' })}
       description={t('discord.mappings.editLead', { guild: guild.name })}
-      size="md"
-      footer={(close) => (
-        <>
-          <Button color="secondary" size="md" onPress={close} isDisabled={save.isPending}>
-            {t('ui.form.cancel')}
-          </Button>
-          <Button
-            size="md"
-            isLoading={save.isPending}
-            showTextWhileLoading
-            onPress={() => save.mutate()}
-          >
-            {t('common.save')}
-          </Button>
-        </>
-      )}
+      submitLabel={t('common.save')}
     >
-      <div className="flex flex-col gap-4">
-        {anyBlocked && <Notice role="note">{t('discord.mappings.blockedHint')}</Notice>}
-        {roles.length === 0 ? (
-          <p className="text-sm text-tertiary">{t('discord.mappings.noDiscordRoles')}</p>
-        ) : (
-          <fieldset className="flex flex-col gap-3">
-            <legend className="sr-only">{t('discord.mappings.discordRoles')}</legend>
-            {roles.map((role) => {
-              const reason = blockedReason(role);
-              const checked = selected.has(role.id);
-              return (
-                <Checkbox
-                  key={role.id}
-                  label={<RoleBadge role={role} />}
-                  hint={reason && t(`discord.mappings.blocked.${reason}`)}
-                  aria-label={role.name}
-                  isSelected={checked}
-                  // A role that became unassignable can still be removed from the mapping.
-                  isDisabled={Boolean(reason) && !checked}
-                  onChange={(on) => toggle(role.id, on)}
-                />
-              );
-            })}
-          </fieldset>
-        )}
-        {save.isError && <ProblemAlert error={save.error} />}
-      </div>
-    </AppModal>
+      {roles.some((r) => !r.assignable) && (
+        <Notice role="note">{t('discord.mappings.blockedHint')}</Notice>
+      )}
+      {roles.length === 0 ? (
+        <p className="text-sm text-tertiary">{t('discord.mappings.noDiscordRoles')}</p>
+      ) : (
+        <fieldset className="flex flex-col gap-3">
+          <legend className="sr-only">{t('discord.mappings.discordRoles')}</legend>
+          {roles.map((role) => {
+            const reason = blockedReason(role);
+            const checked = selected.includes(role.id);
+            return (
+              <Checkbox
+                key={role.id}
+                label={<RoleBadge role={role} />}
+                hint={reason && t(`discord.mappings.blocked.${reason}`)}
+                aria-label={role.name}
+                isSelected={checked}
+                // A role that became unassignable can still be removed from the mapping.
+                isDisabled={Boolean(reason) && !checked}
+                onChange={(on) =>
+                  setSelected(on ? [...selected, role.id] : selected.filter((id) => id !== role.id))
+                }
+              />
+            );
+          })}
+        </fieldset>
+      )}
+      {modal.error && <ProblemAlert error={modal.error} />}
+    </FormModal>
   );
 }

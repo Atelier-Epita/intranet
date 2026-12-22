@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Organization } from '../../api/authzTypes';
 import type { TrainingType } from '../../api/memberTypes';
 import { Permissions } from '../../lib/permissions';
@@ -11,8 +11,6 @@ import { OrganizationPage, validateOrganization } from './OrganizationPage';
 import { validateSite } from './SitesEditor';
 import { StatusesPage, validateStatus } from './StatusesPage';
 import { TrainingTypesPage, validateTrainingType } from './TrainingTypesPage';
-
-afterEach(() => vi.unstubAllGlobals());
 
 const org: Organization = {
   association_name: "L'Atelier",

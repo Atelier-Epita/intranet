@@ -17,9 +17,9 @@ const OnboardingPage = lazy(async () => ({
 const DISCORD_CALLBACK = '/app/profile/discord/callback';
 
 /**
- * Replaces the whole private app (navigation and search included) by the onboarding page while the member has to fill it. Checked
- * once per visit, so a request from an administrator never interrupts ongoing work; the app
- * stays usable when the members service is down.
+ * Replaces the whole private app (navigation and search included) by the onboarding page while
+ * the member has to fill it. Checked once per visit, so a request from an administrator never
+ * interrupts ongoing work; the app stays usable when the members service is down.
  */
 export function OnboardingGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();

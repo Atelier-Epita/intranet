@@ -178,8 +178,7 @@ function StepUpDialog({ onVerified, onCancel }: StepUpDialogProps) {
 
   return (
     <AppModal
-      isOpen
-      onOpenChange={(open) => !open && !busy && onCancel()}
+      onClose={() => !busy && onCancel()}
       title={t('stepUp.title')}
       description={t('stepUp.lead')}
       size="sm"

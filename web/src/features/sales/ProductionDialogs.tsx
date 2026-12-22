@@ -1,11 +1,11 @@
-import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createItemGroup, printOrderLabels } from '../../api/salesProduction';
 import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextInput } from '../../components/form/fields';
-import { toast } from '../../components/toast';
-import { LABEL_FORMATS } from './productionUi';
+import { useFormSave } from '../../components/form/useFormSave';
+
+const LABEL_FORMATS = ['mini', 'small', 'medium', 'large'] as const;
 
 interface Props {
   order: string;
@@ -18,35 +18,31 @@ interface Props {
 export function GroupModal({ order, itemIds, onClose, onDone }: Props) {
   const { t } = useTranslation();
   const [name, setName] = useState('');
-  const [error, setError] = useState('');
-  const create = useMutation({
-    mutationFn: () => createItemGroup(order, name.trim(), itemIds),
-    onSuccess: () => {
-      toast.success(t('sales.production.grouped'));
+  const form = useFormSave({
+    validate: () => ({
+      input: name.trim(),
+      errors: { name: name.trim() ? undefined : 'required' },
+    }),
+    save: (input) => createItemGroup(order, input, itemIds),
+    success: t('sales.production.grouped'),
+    onSaved: () => {
       onDone();
       onClose();
     },
   });
   return (
     <FormModal
-      isOpen
-      onOpenChange={(o) => !o && onClose()}
+      onClose={onClose}
       title={t('sales.production.group')}
       description={t('sales.production.groupHint', { count: itemIds.length })}
       submitLabel={t('sales.production.group')}
-      isSubmitting={create.isPending}
-      error={create.error}
-      onSubmit={() => {
-        if (!name.trim()) return setError(t('sales.production.nameRequired'));
-        setError('');
-        create.mutate();
-      }}
+      {...form.modal}
     >
       <TextInput
         label={t('sales.production.groupName')}
         value={name}
         onChange={setName}
-        error={error || undefined}
+        error={form.errors.name}
         isRequired
         maxLength={120}
       />
@@ -60,29 +56,25 @@ export function PrintModal({ order, itemIds, onClose, onDone }: Props) {
   const [template, setTemplate] = useState('medium');
   const [copies, setCopies] = useState('1');
   const count = Math.min(50, Math.max(1, Math.trunc(Number(copies)) || 1));
-  const print = useMutation({
-    mutationFn: () => printOrderLabels(order, { item_ids: itemIds, template, copies: count }),
-    onSuccess: () => {
-      toast.success(t('sales.production.printQueued'));
+  const form = useFormSave({
+    validate: () => ({ input: { item_ids: itemIds, template, copies: count } }),
+    save: (input) => printOrderLabels(order, input),
+    success: t('sales.production.printQueued'),
+    onSaved: () => {
       onDone();
       onClose();
     },
   });
   return (
     <FormModal
-      isOpen
-      onOpenChange={(o) => !o && onClose()}
+      onClose={onClose}
       title={t('sales.production.print')}
       description={t(
         itemIds.length ? 'sales.production.printSelected' : 'sales.production.printDefault',
-        {
-          count: itemIds.length,
-        },
+        { count: itemIds.length },
       )}
       submitLabel={t('sales.production.print')}
-      isSubmitting={print.isPending}
-      error={print.error}
-      onSubmit={() => print.mutate()}
+      {...form.modal}
     >
       <SelectField
         label={t('sales.production.format')}

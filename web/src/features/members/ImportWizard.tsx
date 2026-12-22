@@ -77,8 +77,7 @@ export function ImportWizard({ onClose }: { onClose: () => void }) {
 
   return (
     <AppModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
       title={t('members.import.title')}
       description={t('members.import.lead')}
       size="lg"

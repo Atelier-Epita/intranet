@@ -112,8 +112,7 @@ export function EventEditor({ eventId, initial, onClose, onSaved }: EventEditorP
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
       title={editing ? t('eventsApp.editTitle') : t('eventsApp.createTitle')}
       size="lg"
       onSubmit={submit}

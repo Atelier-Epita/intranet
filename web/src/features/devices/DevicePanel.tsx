@@ -1,15 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
-import { Button } from '@ui/base/buttons/button';
-import { Plus } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import { getDevice } from '../../api/devices';
-import type { Device } from '../../api/deviceTypes';
-import { QueryState } from '../../app/QueryState';
+import type { Device, JobFilters } from '../../api/deviceTypes';
 import { useSession } from '../../app/SessionContext';
-import { AppSlideout } from '../../components/overlay/AppSlideout';
+import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { SectionHeader } from '../../components/SectionHeader';
 import { type TabItem, Tabs, tabPanelProps } from '../../components/Tabs';
 import { Permissions } from '../../lib/permissions';
-import { DeviceStatusBadge, SectionTitle } from './common';
+import { DeviceStatusBadge } from './common';
 import { DeviceEditModal } from './DeviceEditModal';
 import { GenericJobModal, ManualLogModal } from './JobModals';
 import { JobsTable } from './JobsTable';
@@ -37,33 +34,24 @@ export function deviceTabs(device: Pick<Device, 'kind'>): DeviceTab[] {
 export function DevicePanel() {
   const { t } = useTranslation();
   const panel = useDevicePanel();
-  const id = panel.id ?? '';
-  const query = useQuery({
-    queryKey: deviceKeys.detail(id),
-    queryFn: ({ signal }) => getDevice(id, signal),
-    enabled: panel.isOpen && id !== '',
-    refetchInterval: 30_000,
-  });
-  const device = query.data;
   return (
-    <AppSlideout
-      isOpen={panel.isOpen && id !== ''}
-      onOpenChange={panel.onOpenChange}
-      size="lg"
-      title={device?.name ?? t('devices.detailTitle')}
-      description={device && <DeviceStatusBadge kind="device" status={device.status} />}
+    <DocSlideout
+      panel={panel}
+      queryKey={deviceKeys.detail}
+      load={getDevice}
+      title={(d) => d?.name ?? t('devices.detailTitle')}
+      status={(d) => <DeviceStatusBadge kind="device" status={d.status} />}
+      refetchInterval={30_000}
     >
-      <QueryState query={query} lines={8}>
-        {(d) => (
-          <DeviceTabs
-            device={d}
-            tab={panel.get('tab')}
-            onTab={(tab) => panel.open({ id: d.id, tab }, { replace: true })}
-            onDeleted={panel.close}
-          />
-        )}
-      </QueryState>
-    </AppSlideout>
+      {(d) => (
+        <DeviceTabs
+          device={d}
+          tab={panel.get('tab')}
+          onTab={(tab) => panel.open({ id: d.id, tab }, { replace: true })}
+          onDeleted={panel.close}
+        />
+      )}
+    </DocSlideout>
   );
 }
 
@@ -102,31 +90,20 @@ function DeviceTabs({ device, tab, onTab, onDeleted }: DeviceTabsProps) {
         {active === 'status' && <StatusTab device={device} onDeleted={onDeleted} />}
         {active === 'prints' && <PrintsTab device={device} />}
         {active === 'jobs' && (
-          <section aria-labelledby="jobs-title">
-            <SectionTitle id="jobs-title" title={t('devices.jobs.title')}>
-              {submit && GENERIC_KINDS.includes(device.kind) && (
-                <Button color="secondary" size="sm" iconLeading={Plus} onPress={() => job.open()}>
-                  {t('devices.generic.title')}
-                </Button>
-              )}
-            </SectionTitle>
-            <JobsTable label={t('devices.jobs.title')} filters={{ device: device.id }} />
-          </section>
+          <JobsSection
+            title={t('devices.jobs.title')}
+            filters={{ device: device.id }}
+            action={t('devices.generic.title')}
+            onAction={submit && GENERIC_KINDS.includes(device.kind) ? job.open : undefined}
+          />
         )}
         {active === 'logs' && (
-          <section aria-labelledby="logs-title">
-            <SectionTitle id="logs-title" title={t('devices.tabs.logs')}>
-              {submit && (
-                <Button color="secondary" size="sm" iconLeading={Plus} onPress={() => log.open()}>
-                  {t('devices.log.title')}
-                </Button>
-              )}
-            </SectionTitle>
-            <JobsTable
-              label={t('devices.tabs.logs')}
-              filters={{ device: device.id, type: 'manual' }}
-            />
-          </section>
+          <JobsSection
+            title={t('devices.tabs.logs')}
+            filters={{ device: device.id, type: 'manual' }}
+            action={t('devices.log.title')}
+            onAction={submit ? log.open : undefined}
+          />
         )}
         {active === 'library' && <LibraryTab device={device} />}
       </div>
@@ -141,5 +118,27 @@ function DeviceTabs({ device, tab, onTab, onDeleted }: DeviceTabsProps) {
         <GenericJobModal device={device} onClose={job.close} />
       )}
     </>
+  );
+}
+
+interface JobsSectionProps {
+  title: string;
+  filters: JobFilters;
+  /** Label of the button opening the form. */
+  action: string;
+  onAction?: () => void;
+}
+
+function JobsSection({ title, filters, action, onAction }: JobsSectionProps) {
+  return (
+    <section aria-labelledby="jobs-title">
+      <SectionHeader
+        title={title}
+        titleId="jobs-title"
+        addLabel={onAction && action}
+        onAdd={() => onAction?.()}
+      />
+      <JobsTable label={title} filters={filters} />
+    </section>
   );
 }

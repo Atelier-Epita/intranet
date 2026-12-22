@@ -7,8 +7,7 @@
   "guild": "Serveur",
   "status": "Statut",
   "statuses": {
-    "authorized": "Autorisé",
-    "pending": "En attente"
+    "authorized": "Autorisé"
   },
   "on": "Activée",
   "off": "Désactivée",

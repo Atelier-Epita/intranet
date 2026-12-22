@@ -1,13 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { parseTypes } from '../../features/search/results';
 import { SearchPage } from '../../features/search/SearchPage';
-
-const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+import { searchText } from '../../lib/searchText';
 
 export const Route = createFileRoute('/app/search')({
   validateSearch: (search: Record<string, unknown>): { q?: string; types?: string } => ({
-    q: str(search.q),
-    types: str(search.types),
+    q: searchText(search.q),
+    types: searchText(search.types),
   }),
   component: SearchRoute,
 });

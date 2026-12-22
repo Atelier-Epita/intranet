@@ -1,4 +1,4 @@
-import { request } from './client';
+import { request, type Signal } from './client';
 import type { Page, SearchResult } from './types';
 
 /** Indexed resource types, in the display order of grouped results. */
@@ -36,13 +36,8 @@ export function isSearchType(value: string): value is SearchType {
 }
 
 /** Fuzzy search across the resources readable by the user (best matches first). */
-export function search(
-  q: string,
-  signal?: AbortSignal,
-  { types, limit, cursor }: SearchOptions = {},
-): Promise<Page<SearchResult>> {
-  return request('/v1/search', {
+export const search = (q: string, signal?: Signal, { types, limit, cursor }: SearchOptions = {}) =>
+  request<Page<SearchResult>>('/v1/search', {
     query: { q, types: types?.length ? types.join(',') : undefined, limit, cursor },
     signal,
   });
-}

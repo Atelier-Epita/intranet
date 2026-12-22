@@ -6,12 +6,14 @@ import { deleteDevice, rotateCredentials } from '../../api/devices';
 import type { Device } from '../../api/deviceTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { DetailRow } from '../../components/DetailRow';
+import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
+import { SectionHeader } from '../../components/SectionHeader';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
-import { useSites } from '../members/queries';
-import { InfoRow, KindLabel, SectionTitle } from './common';
+import { useSiteName } from '../common/SiteField';
+import { KindLabel } from './common';
 import { useDeviceModal } from './overlays';
 import { PrinterCard } from './PrinterCard';
 import { deviceKeys } from './queries';
@@ -20,26 +22,25 @@ import { Credentials } from './RegisterModal';
 /** Device overview: identity, metadata, printer state, API key and administration. */
 export function StatusTab({ device, onDeleted }: { device: Device; onDeleted: () => void }) {
   const { t, i18n } = useTranslation();
-  const sites = useSites();
-  const site = sites.data?.find((s) => s.id === device.site_id)?.name ?? device.site_id;
+  const siteName = useSiteName();
   const metadata = Object.entries(device.metadata ?? {});
   return (
     <div className="flex flex-col gap-6">
       <dl className="divide-y divide-secondary">
-        <InfoRow label={t('devices.fields.kind')}>
+        <DetailRow label={t('devices.fields.kind')}>
           <KindLabel kind={device.kind} />
-        </InfoRow>
-        <InfoRow label={t('devices.fields.site')}>{site}</InfoRow>
-        {device.model && <InfoRow label={t('devices.fields.model')}>{device.model}</InfoRow>}
-        <InfoRow label={t('devices.fields.lastSeen')}>
+        </DetailRow>
+        <DetailRow label={t('devices.fields.site')}>{siteName(device.site_id)}</DetailRow>
+        {device.model && <DetailRow label={t('devices.fields.model')}>{device.model}</DetailRow>}
+        <DetailRow label={t('devices.fields.lastSeen')}>
           {device.last_seen_at
             ? formatDateTime(device.last_seen_at, i18n.language)
             : t('devices.neverSeen')}
-        </InfoRow>
+        </DetailRow>
         {metadata.map(([k, v]) => (
-          <InfoRow key={k} label={<code>{k}</code>}>
+          <DetailRow key={k} label={<code>{k}</code>}>
             {v}
-          </InfoRow>
+          </DetailRow>
         ))}
       </dl>
       {device.kind === 'printer_3d' && <PrinterCard device={device} />}
@@ -51,7 +52,7 @@ export function StatusTab({ device, onDeleted }: { device: Device; onDeleted: ()
 function Admin({ device, onDeleted }: { device: Device; onDeleted: () => void }) {
   const { t } = useTranslation();
   const { can } = useSession();
-  const confirm = useConfirm();
+  const confirm = useConfirmDelete();
   const client = useQueryClient();
   const edit = useDeviceModal('device-edit');
   const rotate = useMutation({
@@ -71,7 +72,7 @@ function Admin({ device, onDeleted }: { device: Device; onDeleted: () => void })
 
   return (
     <section aria-labelledby="credentials-title" className="flex flex-col gap-3">
-      <SectionTitle id="credentials-title" title={t('devices.credentials.title')} />
+      <SectionHeader titleId="credentials-title" title={t('devices.credentials.title')} />
       <p className="text-sm text-tertiary">
         {device.key_prefix
           ? t('devices.credentials.prefix', { prefix: device.key_prefix })
@@ -91,12 +92,11 @@ function Admin({ device, onDeleted }: { device: Device; onDeleted: () => void })
               iconLeading={Key01}
               isLoading={rotate.isPending}
               onPress={async () => {
-                const ok = await confirm({
-                  title: t('devices.credentials.rotate'),
-                  description: t('devices.credentials.rotateConfirm'),
-                  confirmLabel: t('devices.credentials.rotate'),
-                  destructive: true,
-                });
+                const ok = await confirm(
+                  t('devices.credentials.rotate'),
+                  t('devices.credentials.rotateConfirm'),
+                  t('devices.credentials.rotate'),
+                );
                 if (ok) rotate.mutate();
               }}
             >
@@ -110,12 +110,10 @@ function Admin({ device, onDeleted }: { device: Device; onDeleted: () => void })
               iconLeading={Trash01}
               isLoading={remove.isPending}
               onPress={async () => {
-                const ok = await confirm({
-                  title: t('devices.settings.deleteTitle'),
-                  description: t('devices.settings.deleteConfirm', { name: device.name }),
-                  confirmLabel: t('common.delete'),
-                  destructive: true,
-                });
+                const ok = await confirm(
+                  t('devices.settings.deleteTitle'),
+                  t('devices.settings.deleteConfirm', { name: device.name }),
+                );
                 if (ok) remove.mutate();
               }}
             >

@@ -8,7 +8,6 @@ import type {
   MenuItemProps as AriaMenuItemProps,
   MenuProps as AriaMenuProps,
   PopoverProps as AriaPopoverProps,
-  SeparatorProps as AriaSeparatorProps,
   MenuItemRenderProps,
 } from 'react-aria-components';
 import {
@@ -19,7 +18,6 @@ import {
   MenuSection as AriaMenuSection,
   MenuTrigger as AriaMenuTrigger,
   Popover as AriaPopover,
-  Separator as AriaSeparator,
 } from 'react-aria-components';
 import { Avatar } from '../avatar/avatar';
 import { CheckboxBase } from '../checkbox/checkbox';
@@ -208,15 +206,6 @@ const DropdownPopover = (props: DropdownPopoverProps) => {
   );
 };
 
-const DropdownSeparator = (props: AriaSeparatorProps) => {
-  return (
-    <AriaSeparator
-      {...props}
-      className={cx('my-1 h-px w-full bg-border-secondary', props.className)}
-    />
-  );
-};
-
 const DropdownDotsButton = (props: AriaButtonProps & RefAttributes<HTMLButtonElement>) => {
   return (
     <AriaButton
@@ -244,6 +233,5 @@ export const Dropdown = {
   Section: AriaMenuSection,
   SectionHeader: AriaHeader,
   Item: DropdownItem,
-  Separator: DropdownSeparator,
   DotsButton: DropdownDotsButton,
 };

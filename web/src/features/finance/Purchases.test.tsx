@@ -1,20 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, page } from '../../test/app';
-import { chooseOption } from '../../test/fields';
 import { budget, financeBase, line, party, payment, purchase } from '../../test/financeFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
-import { pickAsync } from '../../test/ui';
+import { chooseOption, pickAsync } from '../../test/ui';
 import { PurchasesPage } from './PurchasesPage';
-
-vi.setConfig({ testTimeout: 90_000 });
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 const item = { id: 'item-1', name: 'PLA noir', short_code: 'AB12', unit: 'kg', kind: 'consumable' };
 

@@ -1,14 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { productsApi } from '../../api/projects';
 import type { Product, ProductInput, Project } from '../../api/projectTypes';
-import { ProblemAlert } from '../../app/ProblemAlert';
-import { type Column, DataTable } from '../../components/data-table/DataTable';
-import { EmptyState } from '../../components/EmptyState';
+import type { Column } from '../../components/data-table/DataTable';
 import { TextAreaField, TextInput } from '../../components/form/fields';
-import { useSubForm } from './overlays';
 import { capable } from './queries';
-import { SectionHeader, SubFormModal, useEditRemoveActions } from './SubFormModal';
-import { useSubList } from './useSubList';
+import { SubTable } from './SubTable';
 
 export interface ProductValues {
   name: string;
@@ -70,12 +66,6 @@ function Progress({ product: p }: { product: Product }) {
 /** Products to make for a project, with their progress. */
 export function ProductsTab({ project }: { project: Project }) {
   const { t } = useTranslation();
-  const actions = useEditRemoveActions();
-  const form = useSubForm('project-product');
-  const list = useSubList(project.id, 'products', productsApi);
-  const editable = capable(project, 'edit_needs');
-  const items = list.query.data?.items;
-  const editing = form.id && form.id !== 'new' ? items?.find((p) => p.id === form.id) : undefined;
 
   const columns: Column<Product>[] = [
     {
@@ -94,87 +84,58 @@ export function ProductsTab({ project }: { project: Project }) {
 
   return (
     <section aria-labelledby="products-title">
-      <SectionHeader
+      <SubTable
+        project={project}
+        kind="products"
+        texts="products"
+        api={productsApi}
+        modal="project-product"
         title={t('projects.tabs.products')}
         titleId="products-title"
-        addLabel={editable ? t('projects.products.add') : undefined}
-        onAdd={() => form.open({ sub: 'new' })}
-      />
-      {list.remove.isError && <ProblemAlert error={list.remove.error} />}
-      <DataTable
-        label={t('projects.tabs.products')}
+        editable={capable(project, 'edit_needs')}
         columns={columns}
-        rows={items}
-        getRowId={(p) => p.id}
-        isLoading={list.query.isPending}
-        error={list.query.error}
-        onRetry={() => list.query.refetch()}
-        empty={<EmptyState compact title={t('projects.products.empty')} />}
-        onRowAction={editable ? (p) => form.open({ sub: p.id }) : undefined}
-        rowActions={
-          editable
-            ? (p) =>
-                actions(
-                  p.name,
-                  () => form.open({ sub: p.id }),
-                  () => list.remove.mutate(p.id),
-                )
-            : undefined
-        }
-        pagination={list.pager.props(list.query.data?.next_cursor)}
-      />
-      {editable && form.isOpen && (form.id === 'new' || editing) && (
-        <SubFormModal
-          key={form.id}
-          projectId={project.id}
-          kind="products"
-          api={productsApi}
-          itemId={editing?.id}
-          title={editing ? t('projects.products.edit') : t('projects.products.add')}
-          initial={valuesOf(editing)}
-          validate={productInput}
-          onClose={form.close}
-        >
-          {(v, set, errors) => (
-            <>
+        nameOf={(p) => p.name}
+        valuesOf={valuesOf}
+        validate={productInput}
+        form={(v, set, errors) => (
+          <>
+            <TextInput
+              label={t('projects.products.name')}
+              value={v.name}
+              onChange={(name) => set({ name })}
+              maxLength={200}
+              error={errors.name}
+              isRequired
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
               <TextInput
-                label={t('projects.products.name')}
-                value={v.name}
-                onChange={(name) => set({ name })}
-                maxLength={200}
-                error={errors.name}
-                isRequired
+                label={t('projects.products.quantity')}
+                type="number"
+                inputMode="numeric"
+                value={v.quantity}
+                onChange={(quantity) => set({ quantity })}
+                error={errors.quantity}
               />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <TextInput
-                  label={t('projects.products.quantity')}
-                  type="number"
-                  inputMode="numeric"
-                  value={v.quantity}
-                  onChange={(quantity) => set({ quantity })}
-                  error={errors.quantity}
-                />
-                <TextInput
-                  label={t('projects.products.done')}
-                  type="number"
-                  inputMode="numeric"
-                  value={v.done_quantity}
-                  onChange={(done_quantity) => set({ done_quantity })}
-                  error={errors.done_quantity}
-                />
-              </div>
-              <TextAreaField
-                label={t('projects.products.notes')}
-                value={v.notes}
-                onChange={(notes) => set({ notes })}
-                rows={2}
-                maxLength={2000}
-                error={errors.notes}
+              <TextInput
+                label={t('projects.products.done')}
+                type="number"
+                inputMode="numeric"
+                value={v.done_quantity}
+                onChange={(done_quantity) => set({ done_quantity })}
+                error={errors.done_quantity}
               />
-            </>
-          )}
-        </SubFormModal>
-      )}
+            </div>
+            <TextAreaField
+              label={t('projects.products.notes')}
+              value={v.notes}
+              onChange={(notes) => set({ notes })}
+              rows={2}
+              maxLength={2000}
+              error={errors.notes}
+            />
+          </>
+        )}
+      />
     </section>
   );
 }

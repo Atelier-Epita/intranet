@@ -121,22 +121,8 @@ export const Permissions = {
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions];
 
-/** Deny-by-default permission check against the permissions returned by `/v1/auth/me`. */
-export function can(
-  granted: readonly string[] | undefined | null,
-  permission: string | undefined,
-): boolean {
-  if (!permission) return true;
-  return granted?.includes(permission) ?? false;
-}
-
-/** Returns a `can(permission)` helper bound to a permission list. */
+/** Deny-by-default `can(permission)` check bound to the permissions returned by `/v1/auth/me`. */
 export function createCan(granted: readonly string[] | undefined | null) {
   const set = new Set(granted ?? []);
   return (permission?: string): boolean => !permission || set.has(permission);
-}
-
-/** True when `check` allows at least one of `permissions`. */
-export function canAny(check: (p?: string) => boolean, permissions: readonly string[]): boolean {
-  return permissions.some((p) => check(p));
 }

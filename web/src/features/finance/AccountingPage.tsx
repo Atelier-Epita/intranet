@@ -7,19 +7,21 @@ import type { JournalEntry } from '../../api/financeOpsTypes';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
-import { SelectField, TextInput } from '../../components/form/fields';
+import { TextInput } from '../../components/form/fields';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { formatDate } from '../../lib/dates';
+import { usePagedList } from '../../lib/usePagedList';
+import { FilterSelect } from '../common/FilterSelect';
+import { SiteField } from '../common/SiteField';
 import { useSites } from '../members/queries';
 import { FecExportModal } from './FecExportModal';
 import { currentYear, financeKeys } from './queries';
-import { ALL, Money, SiteField } from './ui';
-import { usePagedList } from './usePagedList';
+import { Money } from './ui';
 
-export const JOURNAL_CODES = ['VE', 'AC', 'BQ', 'OD'] as const;
+const JOURNAL_CODES = ['VE', 'AC', 'BQ', 'OD'] as const;
 
-/** Journal browser (fiscal year, site, journal) and FEC export (sensitive, audited). */
+/** Journal browser (fiscal year, site, journal) and FEC export (audited). */
 export function AccountingPage() {
   const { t, i18n } = useTranslation();
   const sites = useSites();
@@ -29,11 +31,12 @@ export function AccountingPage() {
   const [year, setYear] = useState(String(currentYear()));
   const [journal, setJournal] = useState('');
   const validYear = /^\d{4}$/.test(year) ? Number(year) : undefined;
+  const ready = Boolean(site && validYear);
   const { query, pagination } = usePagedList(
     financeKeys.list('journal'),
-    { site, year: validYear ?? currentYear(), journal: journal || undefined },
+    { site, year: validYear ?? currentYear(), journal },
     listJournal,
-    { enabled: Boolean(site && validYear) },
+    { enabled: ready },
   );
   const columns: Column<JournalEntry>[] = [
     {
@@ -110,27 +113,22 @@ export function AccountingPage() {
           onChange={setYear}
           error={validYear ? undefined : 'invalid'}
         />
-        <SelectField
+        <FilterSelect
           label={t('finance.accounting.journal')}
-          value={journal || ALL}
-          onChange={(j) => setJournal(j === ALL ? '' : j)}
-          options={[
-            { id: ALL, label: t('finance.all') },
-            ...JOURNAL_CODES.map((c) => ({
-              id: c,
-              label: `${c} — ${t(`finance.accounting.journals.${c}`)}`,
-            })),
-          ]}
+          value={journal}
+          onChange={setJournal}
+          options={JOURNAL_CODES.map((c) => ({
+            id: c,
+            label: `${c} — ${t(`finance.accounting.journals.${c}`)}`,
+          }))}
         />
       </FilterBar>
       <DataTable
         label={t('finance.sections.accounting')}
         columns={columns}
-        rows={site && validYear ? query.data?.items : []}
+        rows={ready ? query.data?.items : []}
         getRowId={(e) => e.id}
-        isLoading={query.isPending && Boolean(site && validYear)}
-        error={query.error}
-        onRetry={() => query.refetch()}
+        query={ready ? query : undefined}
         empty={<EmptyState compact title={t('finance.accounting.empty')} />}
         pagination={pagination}
       />

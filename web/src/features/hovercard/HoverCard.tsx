@@ -12,14 +12,14 @@ import type { HoverKind } from './types';
 const OPEN_DELAY = 500;
 
 /** Summary of a resource (shared cache between the card and the names resolved by links). */
-export function useHoverSummary(kind: HoverKind, id: string, enabled = true) {
+function useHoverSummary(kind: HoverKind, id: string, enabled = true) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   return useQuery({
     queryKey: ['hovercard', kind, id, lang],
     queryFn: ({ signal }) =>
       HOVER_REGISTRY[kind].load(id, signal, {
-        t: t as unknown as (key: string, o?: Record<string, unknown>) => string,
+        t: t as unknown as (key: string) => string,
         lang,
       }),
     enabled: enabled && Boolean(id),
@@ -69,17 +69,16 @@ export interface ResourceHoverProps {
   id: string;
   /** A single focusable or hoverable element (link, button, badge…). */
   children: ReactNode;
-  isDisabled?: boolean;
 }
 
 /**
  * Wraps any element so that hovering or focusing it shows a short card describing the
  * resource. Nothing is fetched (nor the resource's API module loaded) until the card opens.
  */
-export function ResourceHover({ kind, id, children, isDisabled }: ResourceHoverProps) {
+export function ResourceHover({ kind, id, children }: ResourceHoverProps) {
   if (!id) return <>{children}</>;
   return (
-    <TooltipTrigger delay={OPEN_DELAY} closeDelay={100} isDisabled={isDisabled}>
+    <TooltipTrigger delay={OPEN_DELAY} closeDelay={100}>
       <Focusable>{children as never}</Focusable>
       <Tooltip
         offset={6}

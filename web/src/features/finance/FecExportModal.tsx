@@ -1,14 +1,14 @@
-import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { exportFec } from '../../api/financeOps';
 import { FormModal } from '../../components/form/FormModal';
 import { TextInput } from '../../components/form/fields';
-import { toast } from '../../components/toast';
+import { useFormSave } from '../../components/form/useFormSave';
 import { saveDownload } from '../../lib/download';
-import { Callout, SensitiveNotice, SiteField } from './ui';
+import { SiteField } from '../common/SiteField';
+import { Callout } from './ui';
 
-/** FEC export of a site and fiscal year: sensitive, audited download. */
+/** FEC export of a site and fiscal year: audited download. */
 export function FecExportModal({
   initialSite,
   initialYear,
@@ -21,36 +21,30 @@ export function FecExportModal({
   const { t } = useTranslation();
   const [site, setSite] = useState(initialSite);
   const [year, setYear] = useState(String(initialYear));
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const run = useMutation({
-    mutationFn: () => exportFec(site, Number(year)),
-    onSuccess: (file) => {
+  const { errors, modal } = useFormSave({
+    validate: () => ({
+      input: Number(year),
+      errors: {
+        site: site ? undefined : 'required',
+        year: /^\d{4}$/.test(year) ? undefined : 'invalid',
+      },
+    }),
+    save: (fiscalYear) => exportFec(site, fiscalYear),
+    success: t('finance.accounting.fecDone'),
+    onSaved: (file) => {
       saveDownload(file);
-      toast.success(t('finance.accounting.fecDone'));
       onClose();
     },
   });
 
-  function submit() {
-    const found: Record<string, string> = {};
-    if (!site) found.site = 'required';
-    if (!/^\d{4}$/.test(year)) found.year = 'invalid';
-    setErrors(found);
-    if (Object.keys(found).length === 0) run.mutate();
-  }
-
   return (
     <FormModal
-      isOpen
-      onOpenChange={(o) => !o && onClose()}
+      {...modal}
+      onClose={onClose}
       title={t('finance.accounting.fec')}
-      onSubmit={submit}
-      isSubmitting={run.isPending}
-      error={run.error}
       submitLabel={t('finance.accounting.fecDownload', { year })}
     >
       <Callout>{t('finance.accounting.fecNotice')}</Callout>
-      <SensitiveNotice />
       <div className="grid gap-4 sm:grid-cols-2">
         <SiteField value={site} onChange={setSite} isRequired error={errors.site} />
         <TextInput

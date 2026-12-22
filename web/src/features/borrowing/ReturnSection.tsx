@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,10 +13,11 @@ import { toast } from '../../components/toast';
 import { clearBorrowingContext, setBorrowingContext } from '../../lib/borrowingContext';
 import { DetectionList, usePhotoDetection } from './CheckoutPhotos';
 import { PanelSection } from './PanelSection';
-import { borrowingKeys, openLines, sheetHref } from './queries';
+import { sheetHref } from './queries';
 import { useAddedItem } from './useAddedItem';
+import { useSheetAction } from './useSheetAction';
 
-export interface ReturnSectionProps {
+interface ReturnSectionProps {
   sheet: Sheet;
   added?: string;
   onAdded?: () => void;
@@ -26,8 +26,7 @@ export interface ReturnSectionProps {
 /** Return (partial allowed): tick items (manually, by scan or from photos), photos, note. */
 export function ReturnSection({ sheet, added, onAdded }: ReturnSectionProps) {
   const { t } = useTranslation();
-  const client = useQueryClient();
-  const lines = openLines(sheet);
+  const lines = sheet.lines.filter((l) => !l.returned_at);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [photos, setPhotos] = useState<string[]>([]);
   const [note, setNote] = useState('');
@@ -35,23 +34,22 @@ export function ReturnSection({ sheet, added, onAdded }: ReturnSectionProps) {
   const { upload, detect } = usePhotoDetection(sheet, 'return', (fileId) =>
     setPhotos((list) => [...list, fileId]),
   );
-  const mutation = useMutation({
-    mutationFn: () =>
+  const mutation = useSheetAction(
+    sheet,
+    () =>
       returnItems(sheet.id, {
         item_ids: [...ticked],
         photo_ids: photos,
         condition_note: note.trim() || undefined,
       }),
-    onSuccess: (next) => {
+    (next) => {
       setTicked(new Set());
       setPhotos([]);
       setNote('');
       if (next.status === 'returned') clearBorrowingContext();
-      client.setQueryData(borrowingKeys.sheet(sheet.id), next);
-      void client.invalidateQueries({ queryKey: borrowingKeys.lists() });
       toast.success(t('borrowing.return.done'));
     },
-  });
+  );
 
   useEffect(() => {
     setBorrowingContext(sheetHref(sheet.id));

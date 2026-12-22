@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { promotion } from '../../test/salesFixtures';
-import { promotionInput, promotionValues, toggleId } from './promotionForm';
+import { promotionInput, promotionValues } from './promotionForm';
 
 describe('promotionValues', () => {
   it('starts from sensible defaults', () => {
@@ -85,13 +85,5 @@ describe('promotionInput', () => {
     expect(promotionInput({ ...base(), scope: 'product' }).errors.product_ids).toBe('required');
     expect(promotionInput({ ...base(), starts_on: 'nope' }).errors.starts_on).toBe('date');
     expect(promotionInput({ ...base(), name: '' }).input).toBeUndefined();
-  });
-});
-
-describe('toggleId', () => {
-  it('adds and removes without duplicates', () => {
-    expect(toggleId(['a'], 'b', true)).toEqual(['a', 'b']);
-    expect(toggleId(['a', 'b'], 'b', true)).toEqual(['a', 'b']);
-    expect(toggleId(['a', 'b'], 'a', false)).toEqual(['b']);
   });
 });

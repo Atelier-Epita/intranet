@@ -51,10 +51,7 @@
   --color-blue-ink: #30569b;
   --color-teal-wash: #e4f3ed;
   --color-teal-ink: #206655;
-  --color-violet-wash: #f0eafa;
   --color-violet-ink: #725197;
-  --color-rose-wash: #fbece6;
-  --color-rose-ink: #974d39;
 
   /* Flag artwork keeps its identifying colours in both themes. */
   --color-flag-fr-blue: #002654;
@@ -97,10 +94,7 @@
     --color-blue-ink: #acc9fb;
     --color-teal-wash: #203b37;
     --color-teal-ink: #9bd8c4;
-    --color-violet-wash: #352d48;
     --color-violet-ink: #d2bbee;
-    --color-rose-wash: #422e2b;
-    --color-rose-ink: #efbaa7;
     --color-alpha-white: #222838;
     --color-text-brand-primary: var(--color-brand-400);
     --color-text-brand-secondary: var(--color-brand-400);

@@ -1,22 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, page, problem } from '../../test/app';
 import { device, deviceBase, job } from '../../test/deviceFixtures';
-import { chooseOption } from '../../test/fields';
 import { currentSearch, renderWithRouter } from '../../test/router';
-import { AGENT_BUILD, agentEnv } from './AgentSetup';
+import { chooseOption } from '../../test/ui';
 import { DevicesPage } from './DevicesPage';
 import { LabelQueuePage } from './LabelQueuePage';
 import { parseDevicesSearch } from './overlays';
-import { cancellable, parsePayload, retryable, statusTone, validMoonrakerUrl } from './queries';
+import { cancellable, parsePayload, retryable, validMoonrakerUrl } from './queries';
 import { registerInput } from './RegisterModal';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 const MANAGER = [
   Permissions.devicesRead,
@@ -27,7 +21,7 @@ const MANAGER = [
 ];
 
 describe('helpers', () => {
-  it('validates payloads, URLs, job actions, tones and search params', () => {
+  it('validates payloads, URLs, job actions and search params', () => {
     expect(parsePayload('{"a":1}').payload).toEqual({ a: 1 });
     expect(parsePayload('').payload).toEqual({});
     expect(parsePayload('[1]').error).toBe('format');
@@ -40,12 +34,6 @@ describe('helpers', () => {
     expect(cancellable('done')).toBe(false);
     expect(retryable('failed', 'label')).toBe(true);
     expect(retryable('failed', 'manual')).toBe(false);
-    expect(statusTone('online')).toBe('success');
-    expect(statusTone('failed')).toBe('error');
-    expect(statusTone('running')).toBe('brand');
-    expect(statusTone('delivered')).toBe('blue');
-    expect(statusTone('pending')).toBe('warning');
-    expect(statusTone('queued')).toBe('gray');
     expect(parseDevicesSearch({ panel: 'device', id: 'D1', modal: 'nope', sub: '' })).toEqual({
       panel: 'device',
       id: 'D1',
@@ -55,7 +43,7 @@ describe('helpers', () => {
     });
   });
 
-  it('validates registrations and builds the agent environment', () => {
+  it('validates registrations', () => {
     const base = {
       kind: 'other' as const,
       name: ' Pi ',
@@ -71,8 +59,6 @@ describe('helpers', () => {
     expect(
       registerInput({ ...base, name: 'x'.repeat(101), model: 'y'.repeat(101) }).errors,
     ).toEqual({ name: 'max', model: 'max' });
-    expect(agentEnv('atl_k', 'https://api')).toContain('DEVICES_API_KEY=atl_k');
-    expect(AGENT_BUILD).toContain('GOARCH=arm64');
   });
 });
 

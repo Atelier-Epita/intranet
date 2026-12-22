@@ -14,8 +14,6 @@ import { QrScanner } from './QrScanner';
 
 afterEach(() => {
   removeCamera();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
 describe('CameraCapture', () => {

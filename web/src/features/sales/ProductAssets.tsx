@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fileUrl, uploadFile } from '../../api/files';
@@ -15,14 +15,15 @@ import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { DataTable, type RowAction } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FileUpload } from '../../components/form/FileUpload';
 import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextAreaField, TextInput } from '../../components/form/fields';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { bindFields, useFormValues } from '../../components/form/formValues';
+import { useFormSave } from '../../components/form/useFormSave';
+import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { toast } from '../../components/toast';
 import { Permissions as P } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { salesKeys } from './access';
 
 /** Accepted upload extensions (files service formats useful for products). */
@@ -50,27 +51,22 @@ export function ProductAssets({ productId }: { productId: string }) {
   const { t } = useTranslation();
   const { can } = useSession();
   const client = useQueryClient();
-  const confirm = useConfirm();
-  const pager = useCursorPagination(productId);
-  const [role, setRole] = useState<AssetRole>('design');
-  const [scope, setScope] = useState<AssetScope>('order');
+  const confirm = useConfirmDelete();
+  const [target, setTarget] = useFormValues<AssetTarget>({ role: 'design', scope: 'order' });
   const [editing, setEditing] = useState<Asset | null>(null);
   const [error, setError] = useState<unknown>(null);
   const key = salesKeys.assets(productId);
-  const query = useQuery({
-    queryKey: [...key, pager.cursor],
-    queryFn: ({ signal }) => listAssets(productId, { cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
+  const list = usePagedList(key, {}, (page, signal) => listAssets(productId, page, signal), {
+    limit: null,
   });
   const refresh = () => client.invalidateQueries({ queryKey: key });
   const upload = useMutation({
     mutationFn: async (file: File) => {
-      const stored = await uploadFile(file, { owner: productArn(productId), purpose: role });
+      const stored = await uploadFile(file, { owner: productArn(productId), purpose: target.role });
       return createAsset(productId, {
+        ...target,
         file_id: stored.id,
         name: file.name,
-        role,
-        scope,
         notes: '',
       });
     },
@@ -103,12 +99,7 @@ export function ProductAssets({ productId }: { productId: string }) {
             label: t('common.delete'),
             destructive: true,
             onAction: async () => {
-              const ok = await confirm({
-                title: t('sales.assets.deleteConfirm', { name: a.name }),
-                destructive: true,
-                confirmLabel: t('common.delete'),
-              });
-              if (!ok) return;
+              if (!(await confirm(t('sales.assets.deleteConfirm', { name: a.name })))) return;
               try {
                 await deleteAsset(productId, a.id);
                 toast.success(t('sales.deleted'));
@@ -133,18 +124,7 @@ export function ProductAssets({ productId }: { productId: string }) {
       {canUpload && (
         <div className="flex flex-col gap-3 rounded-lg bg-secondary p-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <SelectField
-              label={t('sales.assets.fields.role')}
-              value={role}
-              onChange={(r) => setRole(r as AssetRole)}
-              options={ASSET_ROLES.map((r) => ({ id: r, label: t(`sales.assets.roles.${r}`) }))}
-            />
-            <SelectField
-              label={t('sales.assets.fields.scope')}
-              value={scope}
-              onChange={(s) => setScope(s as AssetScope)}
-              options={ASSET_SCOPES.map((s) => ({ id: s, label: t(`sales.assets.scopes.${s}`) }))}
-            />
+            <TargetFields value={target} onChange={setTarget} />
           </div>
           <FileUpload
             label={t('sales.assets.upload')}
@@ -165,15 +145,11 @@ export function ProductAssets({ productId }: { productId: string }) {
       {error ? <ProblemAlert error={error} /> : null}
       <DataTable<Asset>
         label={t('sales.assets.title')}
-        rows={query.data?.items}
+        {...list}
         getRowId={(a) => a.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => void query.refetch()}
         empty={<EmptyState compact title={t('sales.assets.empty')} />}
         onRowAction={(a) => void open(a)}
         rowActions={actions}
-        pagination={pager.props(query.data?.next_cursor)}
         columns={[
           {
             id: 'name',
@@ -195,14 +171,38 @@ export function ProductAssets({ productId }: { productId: string }) {
         ]}
       />
       {editing && (
-        <AssetEditModal
-          productId={productId}
-          asset={editing}
-          onClose={() => setEditing(null)}
-          onSaved={refresh}
-        />
+        <AssetEditModal productId={productId} asset={editing} onClose={() => setEditing(null)} />
       )}
     </section>
+  );
+}
+
+type AssetTarget = Pick<AssetInput, 'role' | 'scope'>;
+
+/** What a file is and what it applies to. */
+function TargetFields({
+  value,
+  onChange,
+}: {
+  value: AssetTarget;
+  onChange: (patch: Partial<AssetTarget>) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <SelectField
+        label={t('sales.assets.fields.role')}
+        value={value.role}
+        onChange={(role) => onChange({ role: role as AssetRole })}
+        options={ASSET_ROLES.map((r) => ({ id: r, label: t(`sales.assets.roles.${r}`) }))}
+      />
+      <SelectField
+        label={t('sales.assets.fields.scope')}
+        value={value.scope}
+        onChange={(scope) => onChange({ scope: scope as AssetScope })}
+        options={ASSET_SCOPES.map((s) => ({ id: s, label: t(`sales.assets.scopes.${s}`) }))}
+      />
+    </>
   );
 }
 
@@ -210,70 +210,42 @@ function AssetEditModal({
   productId,
   asset,
   onClose,
-  onSaved,
 }: {
   productId: string;
   asset: Asset;
   onClose: () => void;
-  onSaved: () => void;
 }) {
   const { t } = useTranslation();
-  const [v, setV] = useState<AssetInput>({
+  const [v, set] = useFormValues<AssetInput>({
     name: asset.name,
     role: asset.role,
     scope: asset.scope,
     notes: asset.notes,
   });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const save = useMutation({
-    mutationFn: (input: AssetInput) => updateAsset(productId, asset.id, input),
-    onSuccess: () => {
-      toast.success(t('common.saved'));
-      onSaved();
-      onClose();
-    },
+  const form = useFormSave({
+    validate: () => ({
+      input: { ...v, name: v.name.trim(), notes: v.notes.trim() },
+      errors: { name: v.name.trim() ? undefined : 'required' },
+    }),
+    save: (input) => updateAsset(productId, asset.id, input),
+    invalidate: [salesKeys.assets(productId)],
+    onSaved: onClose,
   });
-  const all = mergeFieldErrors(errors, save.error);
+  const field = bindFields(v, set, form.errors);
   return (
-    <FormModal
-      isOpen
-      onOpenChange={(o) => !o && onClose()}
-      title={asset.name}
-      onSubmit={() => {
-        const found: Record<string, string> = v.name.trim() ? {} : { name: 'required' };
-        setErrors(found);
-        if (!found.name) save.mutate({ ...v, name: v.name.trim(), notes: v.notes.trim() });
-      }}
-      isSubmitting={save.isPending}
-      error={save.error}
-    >
+    <FormModal onClose={onClose} title={asset.name} {...form.modal}>
       <TextInput
         label={t('sales.assets.fields.name')}
         isRequired
         maxLength={200}
-        value={v.name}
-        error={all.name}
-        onChange={(name) => setV((c) => ({ ...c, name }))}
+        {...field('name')}
       />
-      <SelectField
-        label={t('sales.assets.fields.role')}
-        value={v.role}
-        onChange={(role) => setV((c) => ({ ...c, role: role as AssetRole }))}
-        options={ASSET_ROLES.map((r) => ({ id: r, label: t(`sales.assets.roles.${r}`) }))}
-      />
-      <SelectField
-        label={t('sales.assets.fields.scope')}
-        value={v.scope}
-        onChange={(scope) => setV((c) => ({ ...c, scope: scope as AssetScope }))}
-        options={ASSET_SCOPES.map((s) => ({ id: s, label: t(`sales.assets.scopes.${s}`) }))}
-      />
+      <TargetFields value={v} onChange={set} />
       <TextAreaField
         label={t('sales.assets.fields.notes')}
         rows={3}
         maxLength={2000}
-        value={v.notes}
-        error={all.notes}
-        onChange={(notes) => setV((c) => ({ ...c, notes }))}
+        {...field('notes')}
       />
     </FormModal>
   );

@@ -128,10 +128,10 @@ export function validateRecurrence(v: RecurrenceValues, startDay: string): Recor
 }
 
 /** Localised name of a weekday code. */
-export function weekdayName(day: Weekday, locale: string, width: 'long' | 'short' = 'long') {
+export function weekdayName(day: Weekday, locale: string) {
   // 2024-01-01 is a Monday.
   const date = new Date(Date.UTC(2024, 0, 1 + WEEKDAYS.indexOf(day), 12));
-  return new Intl.DateTimeFormat(locale, { weekday: width, timeZone: 'UTC' }).format(date);
+  return new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(date);
 }
 
 /** Human summary of a recurrence, e.g. "Toutes les 2 semaines le mardi, 10 fois". */

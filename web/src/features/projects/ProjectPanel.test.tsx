@@ -1,19 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { type AppRenderOptions, mockApi, noContent, page, problem } from '../../test/app';
 import { occurrence } from '../../test/eventFixtures';
 import { member, sites } from '../../test/fixtures';
 import { PROJECT_ID, project } from '../../test/projectFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
-import { formatSize } from './FilesTab';
+import { formatSize } from '../common/OwnerFiles';
 import { ProjectPanel, projectTabs } from './ProjectPanel';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 function openPanel(tab?: string, options: AppRenderOptions = {}) {
   const url = `/app/projects?panel=project&id=${PROJECT_ID}${tab ? `&tab=${tab}` : ''}`;

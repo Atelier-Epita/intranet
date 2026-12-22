@@ -12,12 +12,12 @@ import { DetailList } from '../../components/DetailList';
 import { SelectField } from '../../components/form/fields';
 import { Spoiler } from '../../components/Spoiler';
 import { toast } from '../../components/toast';
-import { formatDate } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
 import { DepartureActions } from './DepartureActions';
 import { MemberAvatar } from './MemberAvatar';
 import { useMemberEditModal } from './overlays';
-import { memberKeys, siteNames, statusLabel, useSites, useStatuses } from './queries';
+import { PrivateDetails } from './PrivateDetails';
+import { memberKeys, siteNames, useSites, useStatusOptions } from './queries';
 
 /** Profile tab: public fields, private fields on demand (may require step-up) and actions. */
 export function ProfileTab({ member }: { member: Member }) {
@@ -76,27 +76,13 @@ export function ProfileTab({ member }: { member: Member }) {
 
 /** Private fields; fetched (and audited server side) only once revealed. */
 function PrivateFields({ memberId }: { memberId: string }) {
-  const { t, i18n } = useTranslation();
   const query = useQuery({
     queryKey: memberKeys.sub(memberId, 'private'),
     queryFn: ({ signal }) => getMember(memberId, true, signal),
   });
   return (
     <div className="font-sans">
-      <QueryState query={query}>
-        {(m) => (
-          <DetailList
-            items={[
-              { label: t('members.fields.personal_email'), value: m.private?.personal_email },
-              { label: t('members.fields.phone'), value: m.private?.phone },
-              {
-                label: t('members.fields.birth_date'),
-                value: formatDate(m.private?.birth_date, i18n.language),
-              },
-            ]}
-          />
-        )}
-      </QueryState>
+      <QueryState query={query}>{(m) => <PrivateDetails value={m.private} />}</QueryState>
     </div>
   );
 }
@@ -129,9 +115,9 @@ function OnboardingButton({ member }: { member: Member }) {
 }
 
 function StatusForm({ member }: { member: Member }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const client = useQueryClient();
-  const statuses = useStatuses();
+  const statuses = useStatusOptions();
   const [status, setStatus] = useState(member.status);
   const mutation = useMutation({
     mutationFn: () => setMemberStatus(member.id, status),
@@ -152,10 +138,7 @@ function StatusForm({ member }: { member: Member }) {
           label={t('members.fields.status')}
           value={status}
           onChange={setStatus}
-          options={(statuses.data ?? []).map((s) => ({
-            id: s.key,
-            label: statusLabel(statuses.data, s.key, i18n.language),
-          }))}
+          options={statuses}
         />
         <Button
           color="secondary"

@@ -1,4 +1,4 @@
-import { ApiError, type Download, download, pageQuery, request } from './client';
+import { download, enc, http, importCsv, listPage, request, type Signal } from './client';
 import type {
   BulkInput,
   BulkResult,
@@ -20,182 +20,102 @@ import type {
   TrainingTypeInput,
   Validation,
 } from './memberTypes';
-import type { Page, PageParams } from './types';
+import type { PageParams } from './types';
 
 const BASE = '/v1/members';
-const enc = encodeURIComponent;
 
-type Signal = AbortSignal | undefined;
-
-export function listMembers(
-  filters: MemberFilters & PageParams,
-  signal?: Signal,
-): Promise<Page<Member>> {
-  const { limit, cursor, ...rest } = filters;
-  return request(BASE, { query: { ...rest, ...pageQuery({ limit, cursor }) }, signal });
-}
+export const listMembers = (filters: MemberFilters & PageParams, signal?: Signal) =>
+  listPage<Member>(BASE, filters, signal);
 
 /** Public cards of active members, readable by any member (search or IDs, max 100). */
-export function listDirectory(
-  filter: { q?: string; ids?: string[] } & PageParams,
+export const listDirectory = (
+  { ids, ...filters }: { q?: string; ids?: string[] } & PageParams,
   signal?: Signal,
-): Promise<Page<DirectoryEntry>> {
-  const { q, ids, ...page } = filter;
-  return request(`${BASE}/directory`, {
-    query: { q: q || undefined, ids: ids?.join(',') || undefined, ...pageQuery(page) },
-    signal,
-  });
-}
+) => listPage<DirectoryEntry>(`${BASE}/directory`, { ...filters, ids: ids?.join(',') }, signal);
 
-export function getMember(id: string, withPrivate = false, signal?: Signal): Promise<Member> {
-  return request(`${BASE}/${enc(id)}`, { query: { private: withPrivate || undefined }, signal });
-}
+export const getMember = (id: string, withPrivate = false, signal?: Signal) =>
+  request<Member>(`${BASE}/${enc(id)}`, { query: { private: withPrivate || undefined }, signal });
 
-export function getMyMember(signal?: Signal): Promise<Member> {
-  return request(`${BASE}/me`, { signal });
-}
+export const getMyMember = (signal?: Signal) => http.get<Member>(`${BASE}/me`, signal);
 
-export function completeOnboarding(input: OnboardingInput): Promise<Member> {
-  return request(`${BASE}/me/onboarding`, { method: 'PUT', body: input });
-}
+export const completeOnboarding = (input: OnboardingInput) =>
+  http.put<Member>(`${BASE}/me/onboarding`, input);
 
 /** Asks a member to fill the onboarding form at their next visit. */
-export function requestOnboarding(id: string): Promise<Member> {
-  return request(`${BASE}/${enc(id)}/onboarding`, { method: 'POST' });
-}
+export const requestOnboarding = (id: string) => http.post<Member>(`${BASE}/${enc(id)}/onboarding`);
 
-export function createMember(input: MemberInput): Promise<CreatedMember> {
-  return request(BASE, { method: 'POST', body: input });
-}
+export const createMember = (input: MemberInput) => http.post<CreatedMember>(BASE, input);
 
-export function updateMember(id: string, patch: MemberPatch): Promise<Member> {
-  return request(`${BASE}/${enc(id)}`, { method: 'PATCH', body: patch });
-}
+export const updateMember = (id: string, patch: MemberPatch) =>
+  http.patch<Member>(`${BASE}/${enc(id)}`, patch);
 
-export function setMemberStatus(id: string, status: string): Promise<Member> {
-  return request(`${BASE}/${enc(id)}/status`, { method: 'PUT', body: { status } });
-}
+export const setMemberStatus = (id: string, status: string) =>
+  http.put<Member>(`${BASE}/${enc(id)}/status`, { status });
 
 /** Departure (soft delete) or, with `force`, immediate erasure. */
-export function deleteMember(id: string, force = false): Promise<Member> {
-  return request(`${BASE}/${enc(id)}`, { method: 'DELETE', query: { force: force || undefined } });
-}
+export const deleteMember = (id: string, force = false) =>
+  http.delete<Member>(`${BASE}/${enc(id)}`, { force: force || undefined });
 
-export function restoreMember(id: string): Promise<Member> {
-  return request(`${BASE}/${enc(id)}/restore`, { method: 'POST' });
-}
+export const restoreMember = (id: string) => http.post<Member>(`${BASE}/${enc(id)}/restore`);
 
-export function retryProvisioning(id: string): Promise<CreatedMember> {
-  return request(`${BASE}/provisionings/${enc(id)}/retry`, { method: 'POST' });
-}
+export const retryProvisioning = (id: string) =>
+  http.post<CreatedMember>(`${BASE}/provisionings/${enc(id)}/retry`);
 
-export function bulkMembers(input: BulkInput): Promise<BulkResult> {
-  return request(`${BASE}/bulk`, { method: 'POST', body: input });
-}
+export const bulkMembers = (input: BulkInput) => http.post<BulkResult>(`${BASE}/bulk`, input);
 
-export function exportMembersCsv(filters: MemberFilters): Promise<Download> {
-  const { q, status, pole, site } = filters;
-  return download(`${BASE}/export.csv`, 'members.csv', { query: { q, status, pole, site } });
-}
+export const exportMembersCsv = ({ q, status, pole, site }: MemberFilters) =>
+  download(`${BASE}/export.csv`, 'members.csv', { query: { q, status, pole, site } });
 
 /** Imports a CSV; validation failures (422) resolve with the per-line report. */
-export async function importMembersCsv(file: File, dryRun: boolean): Promise<ImportReport> {
-  const body = new FormData();
-  body.append('file', file);
-  try {
-    return await request(`${BASE}/import`, {
-      method: 'POST',
-      query: { dry_run: dryRun || undefined },
-      body,
-    });
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 422 && 'valid' in err.problem) {
-      return err.problem as unknown as ImportReport;
-    }
-    throw err;
-  }
-}
+export const importMembersCsv = (file: File, dryRun: boolean) =>
+  importCsv<ImportReport>(`${BASE}/import`, file, dryRun);
 
-export function exportMyData(): Promise<Download> {
-  return download(`${BASE}/me/export`, 'my-data.json');
-}
+export const exportMyData = () => download(`${BASE}/me/export`, 'my-data.json');
 
-export function listHistory(id: string, page: PageParams, signal?: Signal) {
-  return request<Page<HistoryEntry>>(`${BASE}/${enc(id)}/history`, {
-    query: pageQuery(page),
-    signal,
+export const listHistory = (id: string, page: PageParams, signal?: Signal) =>
+  listPage<HistoryEntry>(`${BASE}/${enc(id)}/history`, page, signal);
+
+export const listTerms = (id: string, page: PageParams, signal?: Signal) =>
+  listPage<Term>(`${BASE}/${enc(id)}/terms`, page, signal);
+
+export const listMandates = (id: string, page: PageParams, signal?: Signal) =>
+  listPage<Mandate>(`${BASE}/${enc(id)}/mandates`, page, signal);
+
+export const createMandate = (id: string, input: MandateInput) =>
+  http.post<Mandate>(`${BASE}/${enc(id)}/mandates`, input);
+
+export const deleteMandate = (id: string, mandateId: string) =>
+  http.delete(`${BASE}/${enc(id)}/mandates/${enc(mandateId)}`);
+
+export const listMemberTrainings = (id: string, page: PageParams, signal?: Signal) =>
+  listPage<Validation>(`${BASE}/${enc(id)}/trainings`, page, signal);
+
+export const validateTraining = (id: string, trainingId: string, validatedAt?: string) =>
+  http.post<Validation>(`${BASE}/${enc(id)}/trainings`, {
+    training_id: trainingId,
+    validated_at: validatedAt,
   });
-}
 
-export function listTerms(id: string, page: PageParams, signal?: Signal) {
-  return request<Page<Term>>(`${BASE}/${enc(id)}/terms`, { query: pageQuery(page), signal });
-}
+export const revokeTraining = (id: string, validationId: string) =>
+  http.delete(`${BASE}/${enc(id)}/trainings/${enc(validationId)}`);
 
-export function listMandates(id: string, page: PageParams, signal?: Signal) {
-  return request<Page<Mandate>>(`${BASE}/${enc(id)}/mandates`, { query: pageQuery(page), signal });
-}
+export const listStatuses = (page: PageParams = {}, signal?: Signal) =>
+  listPage<Status>(`${BASE}/statuses`, page, signal);
 
-export function createMandate(id: string, input: MandateInput): Promise<Mandate> {
-  return request(`${BASE}/${enc(id)}/mandates`, { method: 'POST', body: input });
-}
+export const createStatus = (input: StatusInput) => http.post<Status>(`${BASE}/statuses`, input);
 
-export function deleteMandate(id: string, mandateId: string): Promise<void> {
-  return request(`${BASE}/${enc(id)}/mandates/${enc(mandateId)}`, { method: 'DELETE' });
-}
+export const updateStatus = (id: string, patch: Partial<StatusInput>) =>
+  http.patch<Status>(`${BASE}/statuses/${enc(id)}`, patch);
 
-export function listMemberTrainings(id: string, page: PageParams, signal?: Signal) {
-  return request<Page<Validation>>(`${BASE}/${enc(id)}/trainings`, {
-    query: pageQuery(page),
-    signal,
-  });
-}
+export const deleteStatus = (id: string) => http.delete(`${BASE}/statuses/${enc(id)}`);
 
-export function validateTraining(
-  id: string,
-  trainingId: string,
-  validatedAt?: string,
-): Promise<Validation> {
-  return request(`${BASE}/${enc(id)}/trainings`, {
-    method: 'POST',
-    body: { training_id: trainingId, validated_at: validatedAt },
-  });
-}
+export const listTrainingTypes = (page: PageParams = {}, signal?: Signal) =>
+  listPage<TrainingType>(`${BASE}/training-types`, page, signal);
 
-export function revokeTraining(id: string, validationId: string): Promise<void> {
-  return request(`${BASE}/${enc(id)}/trainings/${enc(validationId)}`, { method: 'DELETE' });
-}
+export const createTrainingType = (input: TrainingTypeInput) =>
+  http.post<TrainingType>(`${BASE}/training-types`, input);
 
-export function listStatuses(page: PageParams = {}, signal?: Signal) {
-  return request<Page<Status>>(`${BASE}/statuses`, { query: pageQuery(page), signal });
-}
+export const updateTrainingType = (id: string, input: TrainingTypeInput) =>
+  http.put<TrainingType>(`${BASE}/training-types/${enc(id)}`, input);
 
-export function createStatus(input: StatusInput): Promise<Status> {
-  return request(`${BASE}/statuses`, { method: 'POST', body: input });
-}
-
-export function updateStatus(id: string, patch: Partial<StatusInput>): Promise<Status> {
-  return request(`${BASE}/statuses/${enc(id)}`, { method: 'PATCH', body: patch });
-}
-
-export function deleteStatus(id: string): Promise<void> {
-  return request(`${BASE}/statuses/${enc(id)}`, { method: 'DELETE' });
-}
-
-export function listTrainingTypes(page: PageParams = {}, signal?: Signal) {
-  return request<Page<TrainingType>>(`${BASE}/training-types`, {
-    query: pageQuery(page),
-    signal,
-  });
-}
-
-export function createTrainingType(input: TrainingTypeInput): Promise<TrainingType> {
-  return request(`${BASE}/training-types`, { method: 'POST', body: input });
-}
-
-export function updateTrainingType(id: string, input: TrainingTypeInput): Promise<TrainingType> {
-  return request(`${BASE}/training-types/${enc(id)}`, { method: 'PUT', body: input });
-}
-
-export function deleteTrainingType(id: string): Promise<void> {
-  return request(`${BASE}/training-types/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteTrainingType = (id: string) => http.delete(`${BASE}/training-types/${enc(id)}`);

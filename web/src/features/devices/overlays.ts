@@ -1,4 +1,5 @@
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
+import { searchText } from '../../lib/searchText';
 
 /** Modal names of the devices pages (`?modal=<name>`). */
 export const DEVICE_MODALS = [
@@ -37,12 +38,11 @@ export function useDeviceModal(name: Exclude<DeviceModal, 'device-new'>) {
 
 /** Parses the search parameters of the devices route. */
 export function parseDevicesSearch(search: Record<string, unknown>): DevicesSearch {
-  const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
   return {
     panel: search.panel === 'device' ? 'device' : undefined,
-    id: str(search.id),
-    tab: str(search.tab),
+    id: searchText(search.id),
+    tab: searchText(search.tab),
     modal: DEVICE_MODALS.find((m) => m === search.modal),
-    sub: str(search.sub),
+    sub: searchText(search.sub),
   };
 }

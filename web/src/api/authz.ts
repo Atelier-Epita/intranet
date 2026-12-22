@@ -16,179 +16,115 @@ import type {
   Subject,
   TotpEnrolment,
 } from './authzTypes';
-import { pageQuery, request } from './client';
-import type { Page, PageParams, Site } from './types';
+import { enc, http, listPage, type Signal } from './client';
+import type { PageParams, Site } from './types';
 
 const BASE = '/v1/authz';
-const enc = encodeURIComponent;
-
-type Signal = AbortSignal | undefined;
 
 /** Loads the whole permission catalogue (follows every cursor). */
 export async function listAllPermissions(signal?: Signal): Promise<CatalogPermission[]> {
   const out: CatalogPermission[] = [];
   let cursor: string | undefined;
   do {
-    const page: Page<CatalogPermission> = await request(`${BASE}/permissions`, {
-      query: pageQuery({ limit: 200, cursor }),
-      signal,
-    });
+    const filters = { limit: 200, cursor };
+    const page = await listPage<CatalogPermission>(`${BASE}/permissions`, filters, signal);
     out.push(...page.items);
     cursor = page.next_cursor;
   } while (cursor);
   return out;
 }
 
-export function listRoles(page: PageParams = {}, signal?: Signal) {
-  return request<Page<Role>>(`${BASE}/roles`, {
-    query: { scope: 'global', ...pageQuery(page) },
-    signal,
-  });
-}
+export const listRoles = (page: PageParams = {}, signal?: Signal) =>
+  listPage<Role>(`${BASE}/roles`, { scope: 'global', ...page }, signal);
 
 /**
  * Role names for pickers, readable by any member: global roles, or the roles of a
  * project the caller can read.
  */
-export function listDirectoryRoles(
-  filter: { projectId?: string } & PageParams = {},
+export const listDirectoryRoles = (
+  { projectId, ...page }: { projectId?: string } & PageParams = {},
   signal?: Signal,
-): Promise<Page<RoleEntry>> {
-  const { projectId, ...page } = filter;
-  return request(`${BASE}/directory/roles`, {
-    query: projectId
-      ? { scope: 'project', project_id: projectId, ...pageQuery(page) }
-      : { scope: 'global', ...pageQuery(page) },
+) =>
+  listPage<RoleEntry>(
+    `${BASE}/directory/roles`,
+    { scope: projectId ? 'project' : 'global', project_id: projectId, ...page },
     signal,
-  });
-}
+  );
 
-export function getRole(id: string, signal?: Signal): Promise<Role> {
-  return request(`${BASE}/roles/${enc(id)}`, { signal });
-}
+export const getRole = (id: string, signal?: Signal) =>
+  http.get<Role>(`${BASE}/roles/${enc(id)}`, signal);
 
-export function createRole(input: RoleInput): Promise<Role> {
-  return request(`${BASE}/roles`, { method: 'POST', body: input });
-}
+export const createRole = (input: RoleInput) => http.post<Role>(`${BASE}/roles`, input);
 
-export function updateRole(id: string, patch: RolePatch): Promise<Role> {
-  return request(`${BASE}/roles/${enc(id)}`, { method: 'PATCH', body: patch });
-}
+export const updateRole = (id: string, patch: RolePatch) =>
+  http.patch<Role>(`${BASE}/roles/${enc(id)}`, patch);
 
-export function deleteRole(id: string): Promise<void> {
-  return request(`${BASE}/roles/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteRole = (id: string) => http.delete(`${BASE}/roles/${enc(id)}`);
 
-export function replaceRoleGrants(id: string, grants: Grant[]): Promise<Role> {
-  return request(`${BASE}/roles/${enc(id)}/grants`, { method: 'PUT', body: { grants } });
-}
+export const replaceRoleGrants = (id: string, grants: Grant[]) =>
+  http.put<Role>(`${BASE}/roles/${enc(id)}/grants`, { grants });
 
-export function listRoleAssignments(id: string, page: PageParams, signal?: Signal) {
-  return request<Page<Assignment>>(`${BASE}/roles/${enc(id)}/assignments`, {
-    query: pageQuery(page),
-    signal,
-  });
-}
+export const listRoleAssignments = (id: string, page: PageParams, signal?: Signal) =>
+  listPage<Assignment>(`${BASE}/roles/${enc(id)}/assignments`, page, signal);
 
-export function assignRole(id: string, subjects: Subject[]) {
-  return request<{ items: Assignment[] }>(`${BASE}/roles/${enc(id)}/assignments`, {
-    method: 'POST',
-    body: { subjects },
-  });
-}
+export const assignRole = (id: string, subjects: Subject[]) =>
+  http.post<{ items: Assignment[] }>(`${BASE}/roles/${enc(id)}/assignments`, { subjects });
 
-export function unassignRole(id: string, subjects: Subject[]) {
-  return request<{ removed: number }>(`${BASE}/roles/${enc(id)}/assignments/remove`, {
-    method: 'POST',
-    body: { subjects },
-  });
-}
+export const unassignRole = (id: string, subjects: Subject[]) =>
+  http.post<{ removed: number }>(`${BASE}/roles/${enc(id)}/assignments/remove`, { subjects });
 
-export function listMyApiKeys(page: PageParams, signal?: Signal) {
-  return request<Page<ApiKey>>(`${BASE}/me/api-keys`, { query: pageQuery(page), signal });
-}
+export const listMyApiKeys = (page: PageParams, signal?: Signal) =>
+  listPage<ApiKey>(`${BASE}/me/api-keys`, page, signal);
 
-export function createMyApiKey(input: ApiKeyInput): Promise<CreatedApiKey> {
-  return request(`${BASE}/me/api-keys`, { method: 'POST', body: input });
-}
+export const createMyApiKey = (input: ApiKeyInput) =>
+  http.post<CreatedApiKey>(`${BASE}/me/api-keys`, input);
 
-export function rotateMyApiKey(id: string): Promise<CreatedApiKey> {
-  return request(`${BASE}/me/api-keys/${enc(id)}/rotate`, { method: 'POST' });
-}
+export const rotateMyApiKey = (id: string) =>
+  http.post<CreatedApiKey>(`${BASE}/me/api-keys/${enc(id)}/rotate`);
 
-export function revokeMyApiKey(id: string): Promise<void> {
-  return request(`${BASE}/me/api-keys/${enc(id)}`, { method: 'DELETE' });
-}
+export const revokeMyApiKey = (id: string) => http.delete(`${BASE}/me/api-keys/${enc(id)}`);
 
-export function listApiKeys(
+export const listApiKeys = (
   filters: { owner_kind?: string; owner_id?: string } & PageParams,
   signal?: Signal,
-) {
-  const { limit, cursor, ...rest } = filters;
-  return request<Page<ApiKey>>(`${BASE}/api-keys`, {
-    query: { ...rest, ...pageQuery({ limit, cursor }) },
-    signal,
-  });
-}
+) => listPage<ApiKey>(`${BASE}/api-keys`, filters, signal);
 
-export function revokeApiKey(id: string): Promise<void> {
-  return request(`${BASE}/api-keys/${enc(id)}`, { method: 'DELETE' });
-}
+export const revokeApiKey = (id: string) => http.delete(`${BASE}/api-keys/${enc(id)}`);
 
-export function listMyMfaFactors(page: PageParams, signal?: Signal) {
-  return request<Page<MfaFactor>>(`${BASE}/me/mfa`, { query: pageQuery(page), signal });
-}
+export const listMyMfaFactors = (page: PageParams, signal?: Signal) =>
+  listPage<MfaFactor>(`${BASE}/me/mfa`, page, signal);
 
 /** Starts a TOTP enrolment; the factor counts once a code confirms it. */
-export function enrolTotp(name: string): Promise<TotpEnrolment> {
-  return request(`${BASE}/me/mfa/totp`, { method: 'POST', body: { name } });
-}
+export const enrolTotp = (name: string) =>
+  http.post<TotpEnrolment>(`${BASE}/me/mfa/totp`, { name });
 
-export function confirmTotp(id: string, code: string): Promise<MfaFactor> {
-  return request(`${BASE}/me/mfa/totp/${enc(id)}/confirm`, { method: 'POST', body: { code } });
-}
+export const confirmTotp = (id: string, code: string) =>
+  http.post<MfaFactor>(`${BASE}/me/mfa/totp/${enc(id)}/confirm`, { code });
 
-export function beginPasskey(name: string): Promise<PasskeyRegistration> {
-  return request(`${BASE}/me/mfa/webauthn/begin`, { method: 'POST', body: { name } });
-}
+export const beginPasskey = (name: string) =>
+  http.post<PasskeyRegistration>(`${BASE}/me/mfa/webauthn/begin`, { name });
 
-export function finishPasskey(
-  challengeId: string,
-  credential: RegistrationResponseJSON,
-): Promise<MfaFactor> {
-  return request(`${BASE}/me/mfa/webauthn/finish`, {
-    method: 'POST',
-    body: { challenge_id: challengeId, credential },
+export const finishPasskey = (challengeId: string, credential: RegistrationResponseJSON) =>
+  http.post<MfaFactor>(`${BASE}/me/mfa/webauthn/finish`, { challenge_id: challengeId, credential });
+
+export const deleteMyMfaFactor = (id: string) => http.delete(`${BASE}/me/mfa/${enc(id)}`);
+
+export const listMyLogins = (page: PageParams, signal?: Signal) =>
+  listPage<Login>(`${BASE}/me/logins`, page, signal);
+
+export const getOrganization = (signal?: Signal) =>
+  http.get<Organization>(`${BASE}/settings/organization`, signal);
+
+export const putOrganization = (org: Organization) =>
+  http.put<Organization>(`${BASE}/settings/organization`, org);
+
+export const listSites = (page: PageParams = {}, signal?: Signal) =>
+  listPage<Site>(`${BASE}/settings/sites`, page, signal);
+
+export const putSite = (site: Site) =>
+  http.put<Site>(`${BASE}/settings/sites/${enc(site.id)}`, {
+    name: site.name,
+    address: site.address,
   });
-}
 
-export function deleteMyMfaFactor(id: string): Promise<void> {
-  return request(`${BASE}/me/mfa/${enc(id)}`, { method: 'DELETE' });
-}
-
-export function listMyLogins(page: PageParams, signal?: Signal) {
-  return request<Page<Login>>(`${BASE}/me/logins`, { query: pageQuery(page), signal });
-}
-
-export function getOrganization(signal?: Signal): Promise<Organization> {
-  return request(`${BASE}/settings/organization`, { signal });
-}
-
-export function putOrganization(org: Organization): Promise<Organization> {
-  return request(`${BASE}/settings/organization`, { method: 'PUT', body: org });
-}
-
-export function listSites(page: PageParams = {}, signal?: Signal) {
-  return request<Page<Site>>(`${BASE}/settings/sites`, { query: pageQuery(page), signal });
-}
-
-export function putSite(site: Site): Promise<Site> {
-  return request(`${BASE}/settings/sites/${enc(site.id)}`, {
-    method: 'PUT',
-    body: { name: site.name, address: site.address },
-  });
-}
-
-export function deleteSite(id: string): Promise<void> {
-  return request(`${BASE}/settings/sites/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteSite = (id: string) => http.delete(`${BASE}/settings/sites/${enc(id)}`);

@@ -1,5 +1,5 @@
 import { screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mockApi, problem, renderApp } from '../../test/app';
 import { routerMock } from '../../test/routerMock';
 import { ShortLinkPage } from './ShortLinkPage';
@@ -7,11 +7,6 @@ import { ShortLinkPage } from './ShortLinkPage';
 vi.mock('@tanstack/react-router', async () =>
   (await import('../../test/routerMock')).mockRouterModule(),
 );
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  routerMock.navigate.mockClear();
-});
 
 const link = (path: string) => ({
   id: 'aZ3_k9',

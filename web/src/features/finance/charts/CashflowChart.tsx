@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatMoney } from '../../../lib/money';
-import { compactEuro, monthLabel, niceTicks } from './scale';
+import { AxisText, GridLines } from './Axis';
+import { monthLabel, niceTicks } from './scale';
 
 export interface MonthPoint {
   month: string;
@@ -10,15 +11,15 @@ export interface MonthPoint {
 }
 
 /** Series colours: blue / orange stay distinguishable under colour-vision deficiency. */
-export const INCOME = 'var(--color-blue-600)';
-export const OUTGO = 'var(--color-orange-500)';
+const INCOME = 'var(--color-blue-600)';
+const OUTGO = 'var(--color-orange-500)';
 
 const W = 640;
 const H = 260;
 const PAD = { top: 20, right: 8, bottom: 28, left: 48 };
 
 /** Legend swatch + label. */
-export function Legend({ items }: { items: { color: string; label: string }[] }) {
+function Legend({ items }: { items: { color: string; label: string }[] }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-tertiary">
       {items.map((i) => (
@@ -65,28 +66,7 @@ export function CashflowChart({ points }: { points: MonthPoint[] }) {
           role="img"
           aria-label={t('finance.dashboard.charts.cashflow')}
         >
-          {ticks.map((v) => (
-            <g key={v}>
-              <line
-                x1={PAD.left}
-                x2={W - PAD.right}
-                y1={y(v)}
-                y2={y(v)}
-                stroke="var(--color-border-secondary)"
-                strokeWidth={1}
-              />
-              <text
-                x={PAD.left - 6}
-                y={y(v)}
-                textAnchor="end"
-                dominantBaseline="middle"
-                fontSize={11}
-                fill="var(--color-text-tertiary)"
-              >
-                {compactEuro(v, i18n.language)}
-              </text>
-            </g>
-          ))}
+          <GridLines ticks={ticks} y={y} left={PAD.left} right={W - PAD.right} />
           {points.map((p, i) => {
             const cx = PAD.left + slot * i + slot / 2;
             return (
@@ -102,15 +82,9 @@ export function CashflowChart({ points }: { points: MonthPoint[] }) {
                 )}
                 <Bar x={cx - bar - 1} w={bar} y={y(p.in_cents)} base={y(0)} fill={INCOME} />
                 <Bar x={cx + 1} w={bar} y={y(p.out_cents)} base={y(0)} fill={OUTGO} />
-                <text
-                  x={cx}
-                  y={H - 8}
-                  textAnchor="middle"
-                  fontSize={11}
-                  fill="var(--color-text-tertiary)"
-                >
+                <AxisText x={cx} y={H - 8}>
                   {monthLabel(p.month, i18n.language)}
-                </text>
+                </AxisText>
                 {/* biome-ignore lint/a11y/noStaticElementInteractions: hover-only helper; the sr-only table carries the data */}
                 <rect
                   x={cx - slot / 2}

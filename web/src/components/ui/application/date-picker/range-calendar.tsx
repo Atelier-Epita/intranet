@@ -7,7 +7,7 @@ import { InputDateBase } from '@ui/base/input/input-date';
 import { useBreakpoint } from '@ui/hooks/use-breakpoint';
 import { cx } from '@ui/utils/cx';
 import { ChevronLeft, ChevronRight } from '@untitledui/icons';
-import type { HTMLAttributes, PropsWithChildren } from 'react';
+import type { PropsWithChildren } from 'react';
 import { Fragment, useContext, useState } from 'react';
 import { useDateFormatter } from 'react-aria';
 import type {
@@ -54,38 +54,6 @@ const RangeCalendarTitle = ({ part }: { part: 'start' | 'end' }) => {
   return part === 'start'
     ? formatter.format(context.visibleRange.start.toDate(context.timeZone))
     : formatter.format(context.visibleRange.end.toDate(context.timeZone));
-};
-
-interface RangePresetButtonProps extends HTMLAttributes<HTMLButtonElement> {
-  value: { start: DateValue; end: DateValue };
-}
-
-export const RangePresetButton = ({
-  value,
-  className,
-  children,
-  ...props
-}: RangePresetButtonProps) => {
-  const context = useSlottedContext(RangeCalendarContext);
-
-  const isSelected =
-    context?.value?.start?.compare(value.start) === 0 &&
-    context?.value?.end?.compare(value.end) === 0;
-
-  return (
-    <button
-      {...props}
-      className={cx(
-        'cursor-pointer rounded-md px-3 py-2 text-left text-sm font-medium text-white outline-focus-ring transition duration-100 ease-linear focus-visible:outline-2 focus-visible:outline-offset-2',
-        isSelected
-          ? 'bg-secondary text-secondary_hover hover:bg-secondary_hover'
-          : 'text-secondary hover:bg-primary_hover hover:text-secondary_hover',
-        className,
-      )}
-    >
-      {children}
-    </button>
-  );
 };
 
 interface MobilePresetButtonProps
@@ -183,9 +151,9 @@ export const RangeCalendar = ({
 
           {!isDesktop && (
             <div className="flex items-center gap-2 md:hidden">
-              <InputDateBase slot="start" size="sm" className="flex-1" />
+              <InputDateBase slot="start" className="flex-1" />
               <div className="text-md text-quaternary">–</div>
-              <InputDateBase slot="end" size="sm" className="flex-1" />
+              <InputDateBase slot="end" className="flex-1" />
             </div>
           )}
 

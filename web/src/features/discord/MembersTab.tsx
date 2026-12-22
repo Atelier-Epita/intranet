@@ -1,61 +1,54 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Avatar } from '@ui/base/avatar/avatar';
 import { Users01 } from '@untitledui/icons';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listMembers } from '../../api/discord';
 import type { DiscordMember, DiscordRole } from '../../api/discordTypes';
-import { ProblemAlert } from '../../app/ProblemAlert';
+import { QueryState } from '../../app/QueryState';
+import { initials } from '../../app/UserMenu';
 import { EmptyState } from '../../components/EmptyState';
 import { NarrowSearch } from '../../components/NarrowSearch';
 import { Pagination } from '../../components/Pagination';
-import { Skeleton } from '../../components/Skeleton';
 import { StatusBadge } from '../../components/StatusBadge';
-import { useCursorPagination } from '../../lib/useCursorPagination';
-import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { usePagedList } from '../../lib/usePagedList';
+import { useSearchText } from '../../lib/useSearchText';
 import { discordKeys } from './queries';
 import { useGuildRoles } from './RoleMappingsTab';
-import { initialsOf, RoleBadge } from './ui';
+import { RoleBadge } from './ui';
 
 /** Live member list of a guild (never stored), searchable by name. */
 export function MembersTab({ guildId }: { guildId: string }) {
   const { t } = useTranslation();
-  const [search, setSearch] = useState('');
-  const debounced = useDebouncedValue(search.trim(), 300);
-  // Searches start at two characters, like every search field.
-  const query = debounced.length >= 2 ? debounced : '';
-  const pager = useCursorPagination(query);
-  const members = useQuery({
-    queryKey: discordKeys.members(guildId, query, pager.cursor),
-    queryFn: ({ signal }) =>
-      listMembers(guildId, { query: query || undefined, cursor: pager.cursor, limit: 25 }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const { text, setText, q } = useSearchText();
+  const { query, pagination } = usePagedList(
+    discordKeys.members(guildId),
+    { query: q },
+    (params, signal) => listMembers(guildId, params, signal),
+  );
   const roles = useGuildRoles(guildId);
   const byId = new Map((roles.data ?? []).map((r) => [r.id, r]));
 
   return (
     <div className="flex flex-col gap-4">
       <NarrowSearch
-        value={search}
-        onChange={setSearch}
+        value={text}
+        onChange={setText}
         label={t('discord.members.search')}
         placeholder={t('discord.members.search')}
       />
-      {members.isError ? (
-        <ProblemAlert error={members.error} onRetry={() => members.refetch()} />
-      ) : !members.data ? (
-        <Skeleton lines={6} />
-      ) : members.data.items.length === 0 ? (
-        <EmptyState compact icon={Users01} title={t('discord.members.empty')} />
-      ) : (
-        <ul className="flex flex-col divide-y divide-secondary rounded-xl ring-1 ring-secondary">
-          {members.data.items.map((m) => (
-            <MemberRow key={m.user_id} member={m} byId={byId} />
-          ))}
-        </ul>
-      )}
-      <Pagination {...pager.props(members.data?.next_cursor)} />
+      <QueryState query={query} lines={6}>
+        {({ items }) =>
+          items.length === 0 ? (
+            <EmptyState compact icon={Users01} title={t('discord.members.empty')} />
+          ) : (
+            <ul className="flex flex-col divide-y divide-secondary rounded-xl ring-1 ring-secondary">
+              {items.map((m) => (
+                <MemberRow key={m.user_id} member={m} byId={byId} />
+              ))}
+            </ul>
+          )
+        }
+      </QueryState>
+      <Pagination {...pagination} />
     </div>
   );
 }
@@ -72,7 +65,7 @@ function MemberRow({ member, byId }: { member: DiscordMember; byId: Map<string, 
         size="sm"
         src={member.avatar_url || undefined}
         alt={name}
-        initials={initialsOf(name)}
+        initials={initials(name)}
         className="shrink-0"
       />
       <div className="min-w-0 flex-1">

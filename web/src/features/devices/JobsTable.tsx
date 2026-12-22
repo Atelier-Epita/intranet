@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -8,13 +8,13 @@ import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { type Column, DataTable, type RowAction } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { DeviceStatusBadge, StockState } from './common';
-import { cancellable, deviceKeys, PAGE_SIZE, retryable } from './queries';
+import { cancellable, deviceKeys, retryable } from './queries';
 
 /** Short description of a job payload (label code and copies, notes). */
 export function jobSummary(job: Job, t: TFunction) {
@@ -42,16 +42,9 @@ export interface JobsTableProps {
 export function JobsTable({ filters, label, showDevice }: JobsTableProps) {
   const { t, i18n } = useTranslation();
   const { can } = useSession();
-  const confirm = useConfirm();
+  const confirm = useConfirmDelete();
   const client = useQueryClient();
-  const resetKey = JSON.stringify(filters);
-  const pager = useCursorPagination(resetKey);
-  const query = useQuery({
-    queryKey: [...deviceKeys.jobs(), resetKey, pager.cursor],
-    queryFn: ({ signal }) =>
-      listJobs({ ...filters, cursor: pager.cursor, limit: PAGE_SIZE }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList(deviceKeys.jobs(), filters, listJobs);
   const done = (message: string) => () => {
     toast.success(message);
     void client.invalidateQueries({ queryKey: deviceKeys.jobs() });
@@ -76,12 +69,8 @@ export function JobsTable({ filters, label, showDevice }: JobsTableProps) {
         label: t('devices.jobs.cancel'),
         destructive: true,
         onAction: async () => {
-          const ok = await confirm({
-            title: t('devices.jobs.cancelConfirm'),
-            confirmLabel: t('devices.jobs.cancelJob'),
-            destructive: true,
-          });
-          if (ok) cancel.mutate(job.id);
+          if (await confirm(t('devices.jobs.cancelConfirm'), '', t('devices.jobs.cancelJob')))
+            cancel.mutate(job.id);
         },
       });
     }
@@ -166,18 +155,14 @@ export function JobsTable({ filters, label, showDevice }: JobsTableProps) {
   const error = cancel.error ?? retry.error ?? consume.error;
   return (
     <div className="flex flex-col gap-3">
-      {error ? <ProblemAlert error={error} /> : null}
+      {error && <ProblemAlert error={error} />}
       <DataTable
         label={label}
         columns={columns}
-        rows={query.data?.items}
+        {...list}
         getRowId={(j) => j.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('devices.jobs.empty')} />}
         rowActions={manage || submit ? actions : undefined}
-        pagination={pager.props(query.data?.next_cursor)}
       />
     </div>
   );

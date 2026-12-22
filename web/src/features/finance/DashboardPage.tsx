@@ -18,10 +18,11 @@ import { FilterBar } from '../../components/FilterBar';
 import { PageHeader } from '../../components/PageHeader';
 import { StatCard } from '../../components/StatCard';
 import { Permissions } from '../../lib/permissions';
+import { SiteField } from '../common/SiteField';
 import { BudgetBar } from './BudgetBar';
 import { ChartsSection } from './charts/ChartsSection';
 import { financeKeys } from './queries';
-import { Money, SiteField } from './ui';
+import { Money } from './ui';
 
 const LINK = 'font-semibold text-brand-secondary text-sm hover:underline';
 
@@ -39,7 +40,7 @@ export function DashboardPage() {
   ].some((p) => can(p));
   const query = useQuery({
     queryKey: [...financeKeys.all, 'summary', site],
-    queryFn: ({ signal }) => getFinanceSummary({ site: site || undefined }, signal),
+    queryFn: ({ signal }) => getFinanceSummary({ site }, signal),
     enabled: figures,
   });
   return (
@@ -50,7 +51,7 @@ export function DashboardPage() {
       ) : (
         <>
           <FilterBar>
-            <SiteField value={site} onChange={setSite} withAll />
+            <SiteField value={site} onChange={setSite} allowAll={t('ui.filters.allSites')} />
           </FilterBar>
           <QueryState query={query} lines={4}>
             {(s) => <Figures summary={s} />}

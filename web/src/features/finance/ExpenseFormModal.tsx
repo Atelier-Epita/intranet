@@ -1,47 +1,42 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Camera01 } from '@untitledui/icons';
 import { type FormEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getExpense } from '../../api/financeOps';
-import { EXPENSE_CATEGORIES, type Expense, type ExpenseCategory } from '../../api/financeOpsTypes';
+import { EXPENSE_CATEGORIES, type Expense, type ExpenseInput } from '../../api/financeOpsTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
-import { QueryState } from '../../app/QueryState';
 import { DateField } from '../../components/form/DateField';
 import { mergeFieldErrors } from '../../components/form/errors';
 import { FileUpload } from '../../components/form/FileUpload';
 import { SelectField, TextInput } from '../../components/form/fields';
+import { bindFields, useFormValues } from '../../components/form/formValues';
+import { LoadedForm } from '../../components/form/LoadedForm';
 import { AppModal } from '../../components/overlay/AppModal';
 import { toast } from '../../components/toast';
 import { hasLiveCamera } from '../../lib/camera';
+import { SiteField } from '../common/SiteField';
 import { ProjectPicker } from '../projects/ProjectPicker';
-import { type ExpenseValues, expenseInput, expenseValues, saveExpense } from './expenseForm';
+import type { EditorProps } from './DocumentListPage';
+import { expenseInput, expenseValues, saveExpense } from './expenseForm';
 import { financeKeys, today } from './queries';
 import { ReceiptCameraModal } from './ReceiptCameraModal';
-import { Callout, SiteField } from './ui';
-
-export interface ExpenseFormModalProps {
-  /** Claim to edit; undefined to create one. */
-  id?: string;
-  onClose: () => void;
-  onCreated: (e: Expense) => void;
-}
+import { Callout } from './ui';
+import { useStoreDoc } from './useStoreDoc';
 
 /** Expense claim editor with a receipt photo (camera or file), saved as draft or submitted. */
-export function ExpenseFormModal({ id, onClose, onCreated }: ExpenseFormModalProps) {
+export function ExpenseFormModal({ id, ...props }: EditorProps) {
   const { t } = useTranslation();
-  const query = useQuery({
-    queryKey: financeKeys.detail('expenses', id ?? ''),
-    queryFn: ({ signal }) => getExpense(id ?? '', signal),
-    enabled: Boolean(id),
-  });
-  if (!id) return <ExpenseForm onClose={onClose} onCreated={onCreated} />;
-  if (query.data)
-    return <ExpenseForm expense={query.data} onClose={onClose} onCreated={onCreated} />;
   return (
-    <AppModal isOpen onOpenChange={(o) => !o && onClose()} title={t('common.edit')}>
-      <QueryState query={query}>{() => null}</QueryState>
-    </AppModal>
+    <LoadedForm
+      id={id}
+      queryKey={(docId) => financeKeys.detail('expenses', docId)}
+      load={getExpense}
+      onClose={props.onClose}
+      title={t('common.edit')}
+    >
+      {(expense) => <ExpenseForm expense={expense} {...props} />}
+    </LoadedForm>
   );
 }
 
@@ -49,29 +44,25 @@ function ExpenseForm({
   expense,
   onClose,
   onCreated,
-}: Omit<ExpenseFormModalProps, 'id'> & { expense?: Expense }) {
+}: Omit<EditorProps, 'id'> & { expense?: Expense }) {
   const { t, i18n } = useTranslation();
-  const client = useQueryClient();
+  const store = useStoreDoc('expenses');
   const formId = useId();
-  const [v, setV] = useState<ExpenseValues>(() => expenseValues(expense, i18n.language));
+  const [v, set] = useFormValues(() => expenseValues(expense, i18n.language));
   const [photo, setPhoto] = useState<File | null>(null);
   const [camera, setCamera] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (patch: Partial<ExpenseValues>) => setV((cur) => ({ ...cur, ...patch }));
   const save = useMutation({
-    mutationFn: (a: {
-      submit: boolean;
-      input: NonNullable<ReturnType<typeof expenseInput>['input']>;
-    }) => saveExpense(expense, a.input, photo, a.submit),
+    mutationFn: (a: { submit: boolean; input: ExpenseInput }) =>
+      saveExpense(expense, a.input, photo, a.submit),
     onSuccess: (saved, a) => {
-      client.setQueryData(financeKeys.detail('expenses', saved.id), saved);
-      void client.invalidateQueries({ queryKey: financeKeys.list('expenses') });
+      void store(saved);
       toast.success(t(a.submit ? 'finance.expenses.submitted' : 'common.saved'));
       if (expense) onClose();
       else onCreated(saved);
     },
   });
-  const all = mergeFieldErrors(errors, save.error);
+  const field = bindFields(v, set, mergeFieldErrors(errors, save.error));
 
   function send(submit: boolean) {
     const values = expense ? { ...v, site_id: expense.site_id } : v;
@@ -82,8 +73,7 @@ function ExpenseForm({
 
   return (
     <AppModal
-      isOpen
-      onOpenChange={(o) => !o && onClose()}
+      onClose={onClose}
       title={expense ? expense.title : t('finance.expenses.new')}
       size="lg"
       footer={(close) => (
@@ -122,35 +112,17 @@ function ExpenseForm({
       >
         {expense?.status === 'submitted' && <Callout>{t('finance.expenses.editWarning')}</Callout>}
         <div className="grid gap-4 sm:grid-cols-2">
-          {!expense && (
-            <SiteField
-              defaultToMember
-              value={v.site_id}
-              onChange={(s) => set({ site_id: s })}
-              isRequired
-              error={all.site_id}
-            />
-          )}
+          {!expense && <SiteField defaultToMember {...field('site_id')} isRequired />}
           <TextInput
             label={t('finance.fields.title')}
             isRequired
             maxLength={200}
-            value={v.title}
-            onChange={(title) => set({ title })}
-            error={all.title}
+            {...field('title')}
           />
-          <DateField
-            label={t('finance.fields.date')}
-            isRequired
-            max={today()}
-            value={v.date}
-            onChange={(date) => set({ date })}
-            error={all.date}
-          />
+          <DateField label={t('finance.fields.date')} isRequired max={today()} {...field('date')} />
           <SelectField
             label={t('finance.expenses.category')}
-            value={v.category}
-            onChange={(c) => set({ category: c as ExpenseCategory })}
+            {...field('category')}
             options={EXPENSE_CATEGORIES.map((c) => ({
               id: c,
               label: t(`finance.expenses.categories.${c}`),
@@ -160,22 +132,17 @@ function ExpenseForm({
             label={t('finance.expenses.amount')}
             isRequired
             inputMode="decimal"
-            value={v.amount}
-            onChange={(amount) => set({ amount })}
-            error={all.amount_cents}
+            {...field('amount', 'amount_cents')}
           />
           <TextInput
             label={t('finance.expenses.vat')}
             inputMode="decimal"
-            value={v.vat}
-            onChange={(vat) => set({ vat })}
-            error={all.vat_cents}
+            {...field('vat', 'vat_cents')}
           />
           <ProjectPicker
             label={t('finance.fields.project')}
             site={v.site_id || undefined}
-            value={v.project_id}
-            onChange={(p) => set({ project_id: p })}
+            {...field('project_id')}
           />
         </div>
         <FileUpload

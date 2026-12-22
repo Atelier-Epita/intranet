@@ -1,5 +1,5 @@
-import { type Download, download, pageQuery, request } from './client';
-import { FINANCE_BASE as BASE, listPage } from './finance';
+import { download, enc, http, listPage, request, type Signal } from './client';
+import { FINANCE_BASE as BASE } from './finance';
 import type {
   Allocation,
   Budget,
@@ -20,134 +20,104 @@ import type {
 } from './financeOpsTypes';
 import type { Page, PageParams } from './types';
 
-const enc = encodeURIComponent;
-type Signal = AbortSignal | undefined;
-
 // Payments and bank reconciliation.
 
-export function listPayments(
+export const listPayments = (
   filters: { site: string; document?: string } & PageParams,
   signal?: Signal,
-) {
-  return listPage<Payment>('/payments', filters, signal);
-}
+) => listPage<Payment>(`${BASE}/payments`, filters, signal);
 
-export function recordPayment(input: PaymentInput): Promise<Payment> {
-  return request(`${BASE}/payments`, { method: 'POST', body: input });
-}
+export const recordPayment = (input: PaymentInput) => http.post<Payment>(`${BASE}/payments`, input);
 
-export function listMatchTransactions(
+export const listMatchTransactions = (
   filters: { site: string; status?: MatchStatus; review?: 'pending' } & PageParams,
   signal?: Signal,
-) {
-  return listPage<MatchTransaction>('/bank-transactions', filters, signal);
-}
+) => listPage<MatchTransaction>(`${BASE}/bank-transactions`, filters, signal);
 
 /** Records the payment of a transaction (best suggestion when no allocation is given). */
-export function confirmMatch(
+export const confirmMatch = (
   id: string,
   input: { allocations?: Allocation[]; method?: string } = {},
-): Promise<Payment> {
-  return request(`${BASE}/bank-transactions/${enc(id)}/confirm`, { method: 'POST', body: input });
-}
+) => http.post<Payment>(`${BASE}/bank-transactions/${enc(id)}/confirm`, input);
 
-export function ignoreMatch(id: string): Promise<void> {
-  return request(`${BASE}/bank-transactions/${enc(id)}/ignore`, { method: 'POST' });
-}
+export const ignoreMatch = (id: string) =>
+  http.post<void>(`${BASE}/bank-transactions/${enc(id)}/ignore`);
 
 /** Recomputes the categories and suggestions of one page of the unreviewed history. */
-export function reclassifyPage(site: string, cursor?: string): Promise<Page<{ id: string }>> {
-  return request(`${BASE}/bank-transactions/reclassify`, {
-    method: 'POST',
-    query: { site, ...pageQuery({ limit: 100, cursor }) },
+export const reclassifyPage = (site: string, cursor?: string) =>
+  http.post<Page<{ id: string }>>(`${BASE}/bank-transactions/reclassify`, undefined, {
+    site,
+    limit: 100,
+    cursor,
   });
-}
 
-export function listCategories(site: string, signal?: Signal) {
-  return request<{ items: FinanceCategory[] }>(`${BASE}/categories`, { query: { site }, signal });
-}
+export const listCategories = (site: string, signal?: Signal) =>
+  request<{ items: FinanceCategory[] }>(`${BASE}/categories`, { query: { site }, signal });
 
-export function createCategory(site: string, input: CategoryInput): Promise<FinanceCategory> {
-  return request(`${BASE}/categories`, { method: 'POST', query: { site }, body: input });
-}
+export const createCategory = (site: string, input: CategoryInput) =>
+  http.post<FinanceCategory>(`${BASE}/categories`, input, { site });
 
 /** Records the reviewed category of a transaction (replaces the provisional one). */
-export function setMatchCategory(id: string, category: string): Promise<void> {
-  return request(`${BASE}/bank-transactions/${enc(id)}/category`, {
-    method: 'PUT',
-    body: { category },
-  });
-}
+export const setMatchCategory = (id: string, category: string) =>
+  http.put<void>(`${BASE}/bank-transactions/${enc(id)}/category`, { category });
 
 // Purchases.
 
-export function listPurchases(filters: ListFilters & PageParams, signal?: Signal) {
-  const query = { ...filters, mine: filters.mine || undefined };
-  return listPage<Purchase>('/purchases', query, signal);
-}
+export const listPurchases = (filters: ListFilters & PageParams, signal?: Signal) =>
+  listPage<Purchase>(`${BASE}/purchases`, { ...filters, mine: filters.mine || undefined }, signal);
 
-export function getPurchase(id: string, signal?: Signal): Promise<Purchase> {
-  return request(`${BASE}/purchases/${enc(id)}`, { signal });
-}
+export const getPurchase = (id: string, signal?: Signal) =>
+  http.get<Purchase>(`${BASE}/purchases/${enc(id)}`, signal);
 
-export function requestPurchase(input: PurchaseInput): Promise<Purchase> {
-  return request(`${BASE}/purchases`, { method: 'POST', body: input });
-}
+export const requestPurchase = (input: PurchaseInput) =>
+  http.post<Purchase>(`${BASE}/purchases`, input);
 
-export function updatePurchase(id: string, input: PurchaseInput): Promise<Purchase> {
-  return request(`${BASE}/purchases/${enc(id)}`, { method: 'PATCH', body: input });
-}
+export const updatePurchase = (id: string, input: PurchaseInput) =>
+  http.patch<Purchase>(`${BASE}/purchases/${enc(id)}`, input);
 
 export type PurchaseAction = 'approve' | 'refuse' | 'order' | 'cancel';
 
 /** Workflow action on a purchase; approve / refuse take an optional comment. */
-export function movePurchase(id: string, action: PurchaseAction, comment?: string) {
-  const body = action === 'approve' || action === 'refuse' ? { comment } : undefined;
-  return request<Purchase>(`${BASE}/purchases/${enc(id)}/${action}`, { method: 'POST', body });
-}
+export const movePurchase = (id: string, action: PurchaseAction, comment?: string) =>
+  http.post<Purchase>(
+    `${BASE}/purchases/${enc(id)}/${action}`,
+    action === 'approve' || action === 'refuse' ? { comment } : undefined,
+  );
 
 /** Records a delivery; without lines everything still awaited is received. */
-export function receivePurchase(id: string, lines?: ReceiveLine[]): Promise<Purchase> {
-  const body = lines && lines.length > 0 ? { lines } : undefined;
-  return request(`${BASE}/purchases/${enc(id)}/receive`, { method: 'POST', body });
-}
+export const receivePurchase = (id: string, lines?: ReceiveLine[]) =>
+  http.post<Purchase>(
+    `${BASE}/purchases/${enc(id)}/receive`,
+    lines?.length ? { lines } : undefined,
+  );
 
-export function attachPurchaseInvoice(
+export const attachPurchaseInvoice = (
   id: string,
   input: { file_id?: string; reference: string; date: string },
-): Promise<Purchase> {
-  return request(`${BASE}/purchases/${enc(id)}/invoice`, { method: 'POST', body: input });
-}
+) => http.post<Purchase>(`${BASE}/purchases/${enc(id)}/invoice`, input);
 
 // Expense claims.
 
-export function listExpenses(filters: ListFilters & PageParams, signal?: Signal) {
-  const query = { ...filters, mine: filters.mine || undefined };
-  return listPage<Expense>('/expenses', query, signal);
-}
+export const listExpenses = (filters: ListFilters & PageParams, signal?: Signal) =>
+  listPage<Expense>(`${BASE}/expenses`, { ...filters, mine: filters.mine || undefined }, signal);
 
-export function getExpense(id: string, signal?: Signal): Promise<Expense> {
-  return request(`${BASE}/expenses/${enc(id)}`, { signal });
-}
+export const getExpense = (id: string, signal?: Signal) =>
+  http.get<Expense>(`${BASE}/expenses/${enc(id)}`, signal);
 
-export function createExpense(input: ExpenseInput): Promise<Expense> {
-  return request(`${BASE}/expenses`, { method: 'POST', body: input });
-}
+export const createExpense = (input: ExpenseInput) => http.post<Expense>(`${BASE}/expenses`, input);
 
-export function updateExpense(id: string, input: ExpenseInput): Promise<Expense> {
-  return request(`${BASE}/expenses/${enc(id)}`, { method: 'PATCH', body: input });
-}
+export const updateExpense = (id: string, input: ExpenseInput) =>
+  http.patch<Expense>(`${BASE}/expenses/${enc(id)}`, input);
 
-export function deleteExpense(id: string): Promise<void> {
-  return request(`${BASE}/expenses/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteExpense = (id: string) => http.delete(`${BASE}/expenses/${enc(id)}`);
 
 export type ExpenseAction = 'submit' | 'approve' | 'refuse';
 
-export function moveExpense(id: string, action: ExpenseAction, comment?: string) {
-  const body = action === 'submit' ? undefined : { comment };
-  return request<Expense>(`${BASE}/expenses/${enc(id)}/${action}`, { method: 'POST', body });
-}
+export const moveExpense = (id: string, action: ExpenseAction, comment?: string) =>
+  http.post<Expense>(
+    `${BASE}/expenses/${enc(id)}/${action}`,
+    action === 'submit' ? undefined : { comment },
+  );
 
 // Dashboard.
 
@@ -158,12 +128,8 @@ export interface FinanceSummary {
   budgets?: { fiscal_year: number; items: Budget[] };
 }
 
-export function getFinanceSummary(
-  filters: { site?: string; top?: number },
-  signal?: Signal,
-): Promise<FinanceSummary> {
-  return request(`${BASE}/summary`, { query: filters, signal });
-}
+export const getFinanceSummary = (filters: { site?: string; top?: number }, signal?: Signal) =>
+  request<FinanceSummary>(`${BASE}/summary`, { query: filters, signal });
 
 /** Dashboard chart series; series the caller may not see are absent. */
 export interface FinanceCharts {
@@ -176,47 +142,33 @@ export interface FinanceCharts {
   spending?: { category: string; total_cents: number }[];
 }
 
-export function getFinanceCharts(
-  filters: { site?: string; months?: number },
-  signal?: Signal,
-): Promise<FinanceCharts> {
-  return request(`${BASE}/summary/charts`, { query: filters, signal });
-}
+export const getFinanceCharts = (filters: { site?: string; months?: number }, signal?: Signal) =>
+  request<FinanceCharts>(`${BASE}/summary/charts`, { query: filters, signal });
 
 // Budgets.
 
-export function listBudgets(
+export const listBudgets = (
   filters: { site?: string; project?: string; year?: number } & PageParams,
   signal?: Signal,
-) {
-  return listPage<Budget>('/budgets', filters, signal);
-}
+) => listPage<Budget>(`${BASE}/budgets`, filters, signal);
 
-export function createBudget(input: BudgetInput): Promise<Budget> {
-  return request(`${BASE}/budgets`, { method: 'POST', body: input });
-}
+export const createBudget = (input: BudgetInput) => http.post<Budget>(`${BASE}/budgets`, input);
 
-export function updateBudget(id: string, input: BudgetInput): Promise<Budget> {
-  return request(`${BASE}/budgets/${enc(id)}`, { method: 'PATCH', body: input });
-}
+export const updateBudget = (id: string, input: BudgetInput) =>
+  http.patch<Budget>(`${BASE}/budgets/${enc(id)}`, input);
 
-export function deleteBudget(id: string): Promise<void> {
-  return request(`${BASE}/budgets/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteBudget = (id: string) => http.delete(`${BASE}/budgets/${enc(id)}`);
 
 // Accounting.
 
-export function listJournal(
+export const listJournal = (
   filters: { site: string; year: number; journal?: string } & PageParams,
   signal?: Signal,
-) {
-  return listPage<JournalEntry>('/journal', filters, signal);
-}
+) => listPage<JournalEntry>(`${BASE}/journal`, filters, signal);
 
 /** FEC export of a site and fiscal year (sensitive, audited). */
-export function exportFec(site: string, year: number): Promise<Download> {
-  return download(`${BASE}/exports/fec`, `FEC-${site}-${year}.txt`, {
+export const exportFec = (site: string, year: number) =>
+  download(`${BASE}/exports/fec`, `FEC-${site}-${year}.txt`, {
     query: { site, year },
     cache: 'no-store',
   });
-}

@@ -7,7 +7,6 @@ import {
   recurrenceSummary,
   untilDay,
   validateRecurrence,
-  weekdayName,
 } from './rrule';
 
 const TZ = 'Europe/Paris';
@@ -101,6 +100,5 @@ describe('rrule', () => {
     expect(
       recurrenceSummary({ ...NO_RECURRENCE, freq: 'custom', custom: 'FREQ=YEARLY' }, en.t, 'en'),
     ).toBe('Custom rule: FREQ=YEARLY');
-    expect(weekdayName('MO', 'en', 'short')).toBe('Mon');
   });
 });

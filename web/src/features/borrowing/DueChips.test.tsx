@@ -3,8 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithI18n } from '../../test/render';
 import { DueChips, dueChoices } from './DueChips';
+import { defaultDue } from './queries';
 
 describe('DueChips', () => {
+  it('defaults to tomorrow at the same local time rather than a fixed week-long loan', () => {
+    const now = new Date(2026, 9, 31, 23, 30);
+    expect(defaultDue(now)).toBe('2026-11-01T23:30');
+    expect(now.getDate()).toBe(31);
+    expect(defaultDue(new Date(2026, 11, 31, 10, 15))).toBe('2027-01-01T10:15');
+  });
+
   it('offers tonight only before closing time', () => {
     const morning = dueChoices(new Date(2026, 9, 6, 10, 0));
     expect(morning.map((c) => c.key)).toEqual(['tonight', 'tomorrow', 'days3', 'week']);

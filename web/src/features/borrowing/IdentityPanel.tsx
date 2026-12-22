@@ -163,7 +163,7 @@ function IdentityEdit(props: { person: Person; identity: Identity; onSaved: () =
       {photo.isError && <ProblemAlert error={photo.error} />}
       <FormModal
         isOpen={open}
-        onOpenChange={setOpen}
+        onClose={() => setOpen(false)}
         title={t('borrowing.identity.editContact')}
         onSubmit={() => save.mutate()}
         isSubmitting={save.isPending}

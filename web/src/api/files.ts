@@ -1,8 +1,7 @@
-import { pageQuery, request } from './client';
-import type { Page, PageParams } from './types';
+import { enc, http, listPage, request, type Signal } from './client';
+import type { PageParams } from './types';
 
 const BASE = '/v1/files';
-const enc = encodeURIComponent;
 
 /** Stored file metadata (`services/files/openapi.yaml`). */
 export interface StoredFile {
@@ -46,19 +45,11 @@ export function uploadFile(
   return request(BASE, { method: 'POST', body });
 }
 
-export function listFiles(owner: string, page: PageParams = {}, signal?: AbortSignal) {
-  return request<Page<StoredFile>>(BASE, { query: { owner, ...pageQuery(page) }, signal });
-}
+export const listFiles = (owner: string, page: PageParams = {}, signal?: Signal) =>
+  listPage<StoredFile>(BASE, { owner, ...page }, signal);
 
-export function deleteFile(id: string): Promise<void> {
-  return request(`${BASE}/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteFile = (id: string) => http.delete(`${BASE}/${enc(id)}`);
 
 /** Short-lived presigned download URL of a file variant. */
-export function fileUrl(
-  id: string,
-  variant: 'original' | 'thumb' = 'original',
-  signal?: AbortSignal,
-): Promise<FileUrl> {
-  return request(`${BASE}/${enc(id)}/url`, { query: { variant }, signal });
-}
+export const fileUrl = (id: string, variant: 'original' | 'thumb' = 'original', signal?: Signal) =>
+  request<FileUrl>(`${BASE}/${enc(id)}/url`, { query: { variant }, signal });

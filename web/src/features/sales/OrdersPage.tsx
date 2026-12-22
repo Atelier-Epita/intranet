@@ -3,25 +3,23 @@ import { Plus } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listOrders } from '../../api/sales';
-import { ORDER_STATUSES, type Order, type OrderFilters } from '../../api/salesTypes';
+import { ORDER_STATUSES, type Order } from '../../api/salesTypes';
 import { useSession } from '../../app/SessionContext';
 import { DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
-import { SelectField } from '../../components/form/fields';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { Permissions as P } from '../../lib/permissions';
-import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { usePagedList } from '../../lib/usePagedList';
+import { useSearchText } from '../../lib/useSearchText';
+import { FilterSelect } from '../common/FilterSelect';
+import { SiteField } from '../common/SiteField';
 import { PartyPicker } from '../finance/pickers';
-import { SiteField } from '../finance/ui';
-import { usePagedList } from '../finance/usePagedList';
 import { NEW, salesKeys } from './access';
 import { OrderFormModal } from './OrderFormModal';
 import { OrderPanel } from './OrderPanel';
 import { useOrderColumns } from './orderColumns';
-
-const ALL = 'all';
 
 /** Customer orders: filters, list, slide-out details and editor. */
 export function OrdersPage() {
@@ -29,20 +27,19 @@ export function OrdersPage() {
   const { can } = useSession();
   const panel = useRouteOverlay('order', { param: 'panel', keys: ['tab'] });
   const editor = useRouteOverlay('order-edit', { idKey: 'doc' });
-  const [search, setSearch] = useState('');
+  const { text, setText, q } = useSearchText();
   const [site, setSite] = useState('');
   const [status, setStatus] = useState('');
   const [customer, setCustomer] = useState('');
-  const q = useDebouncedValue(search.trim(), 300);
-  const filters: OrderFilters = {
-    q: q.length >= 2 ? q : undefined,
-    site: site || undefined,
-    status: status || undefined,
-    customer: customer || undefined,
-  };
-  const { query, pagination } = usePagedList(salesKeys.orders(), filters, listOrders);
+  const list = usePagedList(salesKeys.orders(), { q, site, status, customer }, listOrders);
   const columns = useOrderColumns();
-  const filtered = Boolean(search || site || status || customer);
+
+  function reset() {
+    setText('');
+    setSite('');
+    setStatus('');
+    setCustomer('');
+  }
 
   return (
     <section aria-labelledby="orders-title" data-ui>
@@ -59,32 +56,25 @@ export function OrdersPage() {
       />
       <FilterBar
         search={{
-          value: search,
-          onChange: setSearch,
+          value: text,
+          onChange: setText,
           label: t('sales.orders.search'),
           placeholder: t('sales.orders.searchPlaceholder'),
-          count: query.data?.items.length,
+          count: list.query.data?.items.length,
         }}
-        onReset={
-          filtered
-            ? () => {
-                setSearch('');
-                setSite('');
-                setStatus('');
-                setCustomer('');
-              }
-            : undefined
-        }
+        onReset={text || site || status || customer ? reset : undefined}
       >
-        <SiteField withAll value={site} onChange={setSite} label={t('sales.orders.fields.site')} />
-        <SelectField
+        <SiteField
+          allowAll={t('ui.filters.allSites')}
+          value={site}
+          onChange={setSite}
+          label={t('sales.orders.fields.site')}
+        />
+        <FilterSelect
           label={t('sales.orders.fields.status')}
-          value={status || ALL}
-          onChange={(s) => setStatus(s === ALL ? '' : s)}
-          options={[
-            { id: ALL, label: t('sales.all') },
-            ...ORDER_STATUSES.map((s) => ({ id: s, label: t(`sales.orders.statuses.${s}`) })),
-          ]}
+          value={status}
+          onChange={setStatus}
+          options={ORDER_STATUSES.map((s) => ({ id: s, label: t(`sales.orders.statuses.${s}`) }))}
         />
         {can(P.customerRead) && (
           <PartyPicker
@@ -96,16 +86,12 @@ export function OrdersPage() {
         )}
       </FilterBar>
       <DataTable<Order>
+        {...list}
         label={t('sales.sections.orders')}
         columns={columns}
-        rows={query.data?.items}
         getRowId={(o) => o.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => void query.refetch()}
         empty={<EmptyState compact title={t('sales.orders.empty')} />}
         onRowAction={(o) => panel.open({ id: o.id })}
-        pagination={pagination}
       />
       <OrderPanel />
       {editor.isOpen && editor.id && (

@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { consumePrint, listPrints } from '../../api/devices';
@@ -8,19 +8,19 @@ import { useSession } from '../../app/SessionContext';
 import { type Column, DataTable, type RowAction } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
-import { SelectField, ToggleField } from '../../components/form/fields';
+import { ToggleField } from '../../components/form/fields';
+import { SectionHeader } from '../../components/SectionHeader';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
+import { FilterSelect } from '../common/FilterSelect';
 import { ResourceLink } from '../hovercard/HoverCard';
 import { MemberName } from '../projects/MemberName';
 import { AttributionModal } from './AttributionModal';
-import { DeviceStatusBadge, SectionTitle, StockState } from './common';
+import { DeviceStatusBadge, StockState } from './common';
 import { useDeviceModal } from './overlays';
-import { deviceKeys, PAGE_SIZE } from './queries';
-
-const ALL = 'all';
+import { deviceKeys } from './queries';
 
 /** Prints of a 3D printer, newest first, with their attribution. */
 export function PrintsTab({ device }: { device: Device }) {
@@ -28,19 +28,13 @@ export function PrintsTab({ device }: { device: Device }) {
   const { can } = useSession();
   const client = useQueryClient();
   const attribution = useDeviceModal('device-attribution');
-  const [status, setStatus] = useState<PrintStatus | ''>('');
+  const [status, setStatus] = useState('');
   const [unattributed, setUnattributed] = useState(false);
-  const pager = useCursorPagination(`${status}|${unattributed}`);
-  const query = useQuery({
-    queryKey: [...deviceKeys.prints(device.id), status, unattributed, pager.cursor],
-    queryFn: ({ signal }) =>
-      listPrints(
-        device.id,
-        { status, unattributed, cursor: pager.cursor, limit: PAGE_SIZE },
-        signal,
-      ),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList(
+    deviceKeys.prints(device.id),
+    { status: status as PrintStatus | '', unattributed },
+    (params, signal) => listPrints(device.id, params, signal),
+  );
   const consume = useMutation({
     mutationFn: consumePrint,
     onSuccess: () => {
@@ -49,7 +43,7 @@ export function PrintsTab({ device }: { device: Device }) {
     },
   });
   const submit = can(Permissions.jobSubmit);
-  const selected = query.data?.items.find((p) => p.id === attribution.id);
+  const selected = list.query.data?.items.find((p) => p.id === attribution.id);
 
   function actions(p: Print): RowAction[] {
     if (!submit) return [];
@@ -117,16 +111,13 @@ export function PrintsTab({ device }: { device: Device }) {
 
   return (
     <section aria-labelledby="prints-title">
-      <SectionTitle id="prints-title" title={t('devices.prints.title')} />
+      <SectionHeader titleId="prints-title" title={t('devices.prints.title')} />
       <FilterBar>
-        <SelectField
+        <FilterSelect
           label={t('devices.fields.status')}
-          value={status || ALL}
-          onChange={(s) => setStatus(s === ALL ? '' : (s as PrintStatus))}
-          options={[
-            { id: ALL, label: t('devices.filters.all') },
-            ...PRINT_STATUSES.map((s) => ({ id: s, label: t(`devices.statuses.print.${s}`) })),
-          ]}
+          value={status}
+          onChange={setStatus}
+          options={PRINT_STATUSES.map((s) => ({ id: s, label: t(`devices.statuses.print.${s}`) }))}
         />
         <ToggleField
           label={t('devices.prints.unattributed')}
@@ -138,15 +129,11 @@ export function PrintsTab({ device }: { device: Device }) {
       <DataTable
         label={t('devices.prints.title')}
         columns={columns}
-        rows={query.data?.items}
+        {...list}
         getRowId={(p) => p.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('devices.prints.empty')} />}
         onRowAction={submit ? (p) => attribution.open({ sub: p.id }) : undefined}
         rowActions={submit ? actions : undefined}
-        pagination={pager.props(query.data?.next_cursor)}
       />
       {submit && attribution.isOpen && attribution.id && (
         <AttributionModal

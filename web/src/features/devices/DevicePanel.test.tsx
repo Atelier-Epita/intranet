@@ -1,17 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { type AppRenderOptions, mockApi, noContent, page } from '../../test/app';
 import { device, deviceBase, job, print, printer } from '../../test/deviceFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import { DevicePanel, deviceTabs } from './DevicePanel';
 import { moonrakerInput } from './MoonrakerModal';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 const MANAGER = [
   Permissions.devicesRead,

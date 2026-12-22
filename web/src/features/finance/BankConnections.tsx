@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,13 +9,14 @@ import {
 } from '../../api/bank';
 import { type Column, DataTable, type RowAction } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
+import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
+import { usePagedList } from '../../lib/usePagedList';
+import { useSiteName } from '../common/SiteField';
 import { BankBackfillModal } from './BankBackfillModal';
 import { bankKeys } from './queries';
-import { FinanceStatus, useSiteName } from './ui';
-import { useActionDialog } from './useActionDialog';
-import { usePagedList } from './usePagedList';
+import { FinanceStatus } from './ui';
 
 const NOTICE_MS = 7 * 86_400_000;
 
@@ -38,13 +38,12 @@ export const consentRedirect = {
 export function BankConnections({ site, manage }: { site: string; manage: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const client = useQueryClient();
   const siteName = useSiteName();
   const dialog = useActionDialog();
   const [backfilling, setBackfilling] = useState<Connection | null>(null);
   const { query, pagination } = usePagedList(
     bankKeys.list('connections'),
-    { site: site || undefined },
+    { site },
     listConnections,
   );
 
@@ -56,8 +55,8 @@ export function BankConnections({ site, manage }: { site: string; manage: boolea
       run: async () => {
         const res = await syncConnection(c.id);
         toast.success(t('finance.bank.synced', { accounts: res.accounts, count: res.imported }));
-        await client.invalidateQueries({ queryKey: bankKeys.all });
       },
+      invalidate: bankKeys.all,
     });
   }
 
@@ -140,68 +139,60 @@ export function BankConnections({ site, manage }: { site: string; manage: boolea
     },
   ];
 
-  const actions = (c: Connection): RowAction[] =>
-    manage
+  const actions = (c: Connection): RowAction[] => [
+    ...(c.status === 'pending' && c.auth_url
       ? [
-          ...(c.status === 'pending' && c.auth_url
-            ? [
-                {
-                  id: 'consent',
-                  label: t('finance.bank.resumeConsent'),
-                  onAction: () => consentRedirect.go(c.auth_url ?? ''),
-                },
-              ]
-            : []),
-          ...(c.status === 'active'
-            ? [
-                { id: 'sync', label: t('finance.bank.sync'), onAction: () => sync(c) },
-                {
-                  id: 'backfill',
-                  label: t('finance.bank.backfill'),
-                  onAction: () => setBackfilling(c),
-                },
-              ]
-            : []),
-          ...(c.institution && consentState(c) !== 'ok'
-            ? [
-                {
-                  id: 'reconnect',
-                  label: t('finance.bank.reconnect'),
-                  onAction: () => reconnect(c),
-                },
-              ]
-            : []),
           {
-            id: 'disconnect',
-            label: t('finance.bank.disconnect'),
-            destructive: true,
-            onAction: () =>
-              dialog.ask({
-                title: t('finance.bank.disconnect'),
-                description: t('finance.bank.disconnectConfirm', { name: c.name }),
-                confirmLabel: t('finance.bank.disconnect'),
-                destructive: true,
-                sensitive: true,
-                success: t('finance.bank.disconnectedToast'),
-                run: async () => {
-                  await deleteConnection(c.id);
-                  await client.invalidateQueries({ queryKey: bankKeys.all });
-                },
-              }),
+            id: 'consent',
+            label: t('finance.bank.resumeConsent'),
+            onAction: () => consentRedirect.go(c.auth_url ?? ''),
           },
         ]
-      : [];
+      : []),
+    ...(c.status === 'active'
+      ? [
+          { id: 'sync', label: t('finance.bank.sync'), onAction: () => sync(c) },
+          {
+            id: 'backfill',
+            label: t('finance.bank.backfill'),
+            onAction: () => setBackfilling(c),
+          },
+        ]
+      : []),
+    ...(c.institution && consentState(c) !== 'ok'
+      ? [
+          {
+            id: 'reconnect',
+            label: t('finance.bank.reconnect'),
+            onAction: () => reconnect(c),
+          },
+        ]
+      : []),
+    {
+      id: 'disconnect',
+      label: t('finance.bank.disconnect'),
+      destructive: true,
+      onAction: () =>
+        dialog.ask({
+          title: t('finance.bank.disconnect'),
+          description: t('finance.bank.disconnectConfirm', { name: c.name }),
+          confirmLabel: t('finance.bank.disconnect'),
+          destructive: true,
+          sensitive: true,
+          success: t('finance.bank.disconnectedToast'),
+          run: () => deleteConnection(c.id),
+          invalidate: bankKeys.all,
+        }),
+    },
+  ];
 
   return (
     <>
       <DataTable
         label={t('finance.bank.connections')}
         columns={columns}
-        rows={query.data?.items}
+        query={query}
         getRowId={(c) => c.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('finance.bank.noConnection')} />}
         rowActions={manage ? actions : undefined}
         pagination={pagination}

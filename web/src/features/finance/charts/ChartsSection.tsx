@@ -21,7 +21,7 @@ const AGING_COLOR = {
 export function ChartsSection({ site }: { site: string }) {
   const query = useQuery({
     queryKey: [...financeKeys.all, 'charts', site],
-    queryFn: ({ signal }) => getFinanceCharts({ site: site || undefined }, signal),
+    queryFn: ({ signal }) => getFinanceCharts({ site }, signal),
   });
   return (
     <QueryState query={query} lines={6}>

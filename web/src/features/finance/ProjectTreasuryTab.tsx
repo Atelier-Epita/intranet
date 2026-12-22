@@ -7,12 +7,10 @@ import { useSession } from '../../app/SessionContext';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { Permissions } from '../../lib/permissions';
+import { usePagedList } from '../../lib/usePagedList';
 import { invoiceColumns, purchaseColumns, quoteColumns } from './columns';
 import { financeKeys } from './queries';
 import { PanelSection } from './ui';
-import { usePagedList } from './usePagedList';
-
-const LIMIT = 10;
 
 /** Quotes, invoices and purchase requests of a project (project-scoped permissions). */
 export function ProjectTreasuryTab({ projectId }: { projectId: string }) {
@@ -23,35 +21,26 @@ export function ProjectTreasuryTab({ projectId }: { projectId: string }) {
     <div className="flex flex-col gap-6" data-ui>
       {can(Permissions.quoteRead) && (
         <ProjectList
-          kind="quotes"
-          title={t('finance.sections.quotes')}
-          empty={t('finance.quotes.empty')}
+          kind="quote"
           projectId={projectId}
           columns={quoteColumns(t, lang)}
-          fetch={(p, s) => listQuotes({ project: projectId, ...p }, s)}
-          to={{ to: '/app/finance/quotes', panel: 'quote' }}
+          fetch={listQuotes}
         />
       )}
       {can(Permissions.invoiceRead) && (
         <ProjectList
-          kind="invoices"
-          title={t('finance.sections.invoices')}
-          empty={t('finance.invoices.empty')}
+          kind="invoice"
           projectId={projectId}
           columns={invoiceColumns(t, lang)}
-          fetch={(p, s) => listInvoices({ project: projectId, ...p }, s)}
-          to={{ to: '/app/finance/invoices', panel: 'invoice' }}
+          fetch={listInvoices}
         />
       )}
       {(can(Permissions.purchaseRead) || can(Permissions.purchaseRequest)) && (
         <ProjectList
-          kind="purchases"
-          title={t('finance.sections.purchases')}
-          empty={t('finance.purchases.empty')}
+          kind="purchase"
           projectId={projectId}
           columns={purchaseColumns(t, lang)}
-          fetch={(p, s) => listPurchases({ project: projectId, ...p }, s)}
-          to={{ to: '/app/finance/purchases', panel: 'purchase' }}
+          fetch={listPurchases}
         />
       )}
     </div>
@@ -59,42 +48,34 @@ export function ProjectTreasuryTab({ projectId }: { projectId: string }) {
 }
 
 interface ProjectListProps<T> {
-  kind: string;
-  title: string;
-  empty: string;
+  kind: 'quote' | 'invoice' | 'purchase';
   projectId: string;
   columns: Column<T>[];
-  fetch: (page: PageParams, signal: AbortSignal) => Promise<Page<T>>;
-  /** Finance page opening the document slide-out. */
-  to: {
-    to: '/app/finance/quotes' | '/app/finance/invoices' | '/app/finance/purchases';
-    panel: string;
-  };
+  fetch: (filters: { project: string } & PageParams, signal: AbortSignal) => Promise<Page<T>>;
 }
 
 function ProjectList<T extends { id: string }>(props: ProjectListProps<T>) {
+  const { kind, projectId, columns, fetch } = props;
+  const { t } = useTranslation();
   const navigate = useNavigate();
-  const { query, pagination } = usePagedList(
-    [...financeKeys.list(props.kind), 'project'],
-    { project: props.projectId },
-    (f, signal) => props.fetch({ cursor: f.cursor, limit: f.limit }, signal),
-    { limit: LIMIT },
+  const list = usePagedList(
+    [...financeKeys.list(`${kind}s`), 'project'],
+    { project: projectId },
+    fetch,
+    { limit: 10 },
   );
+  const title = t(`finance.sections.${kind}s`);
   return (
-    <PanelSection title={props.title}>
+    <PanelSection title={title}>
       <DataTable
-        label={props.title}
-        columns={props.columns}
-        rows={query.data?.items}
+        {...list}
+        label={title}
+        columns={columns}
         getRowId={(row) => row.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
-        empty={<EmptyState compact title={props.empty} />}
+        empty={<EmptyState compact title={t(`finance.${kind}s.empty`)} />}
         onRowAction={(row) =>
-          navigate({ to: props.to.to, search: { panel: props.to.panel, id: row.id } })
+          navigate({ to: `/app/finance/${kind}s`, search: { panel: kind, id: row.id } })
         }
-        pagination={pagination}
       />
     </PanelSection>
   );

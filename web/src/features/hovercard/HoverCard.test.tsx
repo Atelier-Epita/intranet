@@ -5,16 +5,9 @@ import { mockApi } from '../../test/app';
 import { renderWithRouter } from '../../test/router';
 import { ResourceLink } from './HoverCard';
 import { HOVER_REGISTRY } from './registry';
-import type { HoverKind } from './types';
 import { HOVER_KINDS } from './types';
 
 describe('hovercard', () => {
-  it('registers a definition for every kind', () => {
-    for (const kind of HOVER_KINDS) {
-      expect(HOVER_REGISTRY[kind].target('X1').search).toBeTruthy();
-    }
-  });
-
   it('fetches nothing until the link is focused or hovered, then shows a short summary', async () => {
     const user = userEvent.setup();
     const api = mockApi({
@@ -93,7 +86,7 @@ describe('hovercard', () => {
       'GET /v1/devices/X1': { name: 'Printer', model: 'K', status: 'online' },
     });
     const ctx = { t: (k: string) => k, lang: 'fr' };
-    for (const kind of HOVER_KINDS as readonly HoverKind[]) {
+    for (const kind of HOVER_KINDS) {
       const summary = await HOVER_REGISTRY[kind].load('X1', new AbortController().signal, ctx);
       expect(summary.title, kind).toBeTruthy();
     }

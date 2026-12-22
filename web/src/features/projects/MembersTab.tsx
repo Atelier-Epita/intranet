@@ -1,34 +1,32 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createProjectRole, listProjectRoles } from '../../api/projectAccess';
 import type { Project } from '../../api/projectTypes';
 import { QueryState } from '../../app/QueryState';
 import { EmptyState } from '../../components/EmptyState';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { TextInput } from '../../components/form/fields';
+import { useFormSave } from '../../components/form/useFormSave';
 import { Pagination } from '../../components/Pagination';
+import { SectionHeader } from '../../components/SectionHeader';
 import { StatusBadge } from '../../components/StatusBadge';
-import { toast } from '../../components/toast';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { MemberName } from './MemberName';
 import { useSubForm } from './overlays';
 import { ProjectPermissions, projectGrants } from './ProjectPermissions';
 import { ProjectRoleCard } from './ProjectRoleCard';
 import { projectKeys } from './queries';
-import { SectionHeader } from './SubFormModal';
 
 /** Project members and project roles (authz project endpoints). */
 export function MembersTab({ project }: { project: Project }) {
   const { t } = useTranslation();
   const form = useSubForm('project-role');
-  const pager = useCursorPagination(project.id);
-  const query = useQuery({
-    queryKey: [...projectKeys.roles(project.id), pager.cursor],
-    queryFn: ({ signal }) => listProjectRoles(project, { cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const { query, pagination } = usePagedList(
+    projectKeys.roles(project.id),
+    {},
+    (page, signal) => listProjectRoles(project, page, signal),
+    { limit: null },
+  );
   return (
     <section aria-labelledby="project-members-title" className="flex flex-col gap-6">
       <div>
@@ -63,7 +61,7 @@ export function MembersTab({ project }: { project: Project }) {
                 {page.items.map((role) => (
                   <ProjectRoleCard key={role.id} project={project} role={role} />
                 ))}
-                <Pagination {...pager.props(page.next_cursor)} />
+                <Pagination {...pagination} />
               </div>
             )
           }
@@ -76,41 +74,30 @@ export function MembersTab({ project }: { project: Project }) {
 
 function RoleCreateModal({ project, onClose }: { project: Project; onClose: () => void }) {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [perms, setPerms] = useState<string[]>([]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const mutation = useMutation({
-    mutationFn: () =>
-      createProjectRole(project, {
+  const { errors, modal } = useFormSave({
+    validate: () => ({
+      input: {
         name: name.trim(),
         description: description.trim() || undefined,
         grants: projectGrants(project, perms),
-      }),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: projectKeys.roles(project.id) });
-      toast.success(t('projects.members.roleCreated'));
-      onClose();
-    },
+      },
+      errors: { name: name.trim() ? undefined : 'required' },
+    }),
+    save: (input) => createProjectRole(project, input),
+    invalidate: [projectKeys.roles(project.id)],
+    success: t('projects.members.roleCreated'),
+    onSaved: onClose,
   });
-  const fieldErrors = mergeFieldErrors(errors, mutation.error);
-
-  function submit() {
-    const found: Record<string, string> = name.trim() ? {} : { name: 'required' };
-    setErrors(found);
-    if (Object.keys(found).length === 0) mutation.mutate();
-  }
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
       title={t('projects.members.createRole')}
       size="lg"
-      onSubmit={submit}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
+      {...modal}
       submitLabel={t('projects.members.createRole')}
     >
       <TextInput
@@ -118,7 +105,7 @@ function RoleCreateModal({ project, onClose }: { project: Project; onClose: () =
         value={name}
         onChange={setName}
         maxLength={100}
-        error={fieldErrors.name}
+        error={errors.name}
         isRequired
       />
       <TextInput
@@ -126,7 +113,7 @@ function RoleCreateModal({ project, onClose }: { project: Project; onClose: () =
         value={description}
         onChange={setDescription}
         maxLength={1000}
-        error={fieldErrors.description}
+        error={errors.description}
       />
       <ProjectPermissions
         project={project}

@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
 import { useState } from 'react';
@@ -10,11 +10,11 @@ import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { authzKeys } from '../authz/queries';
 import { memberKeys, memberName } from '../members/queries';
 import { AssignModal } from './AssignModal';
@@ -44,15 +44,12 @@ export function RoleAssignments({ roleId }: { roleId: string }) {
   const { t } = useTranslation();
   const { can } = useSession();
   const client = useQueryClient();
-  const confirm = useConfirm();
-  const pager = useCursorPagination(roleId);
+  const confirmDelete = useConfirmDelete();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [assigning, setAssigning] = useState(false);
   const key = authzKeys.roleAssignments(roleId);
-  const query = useQuery({
-    queryKey: [...key, pager.cursor],
-    queryFn: ({ signal }) => listRoleAssignments(roleId, { cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
+  const list = usePagedList(key, {}, (p, signal) => listRoleAssignments(roleId, p, signal), {
+    limit: null,
   });
   const unassign = useMutation({
     mutationFn: (subjects: Subject[]) => unassignRole(roleId, subjects),
@@ -63,17 +60,13 @@ export function RoleAssignments({ roleId }: { roleId: string }) {
     },
   });
   const canAssign = can(Permissions.rolesAssign);
-  const rows = query.data?.items;
-  const manual = new Set((rows ?? []).filter((a) => a.source === 'manual').map(subjectKey));
+  const rows = list.query.data?.items ?? [];
+  const manual = new Set(rows.filter((a) => a.source === 'manual').map(subjectKey));
 
   async function remove(keys: string[]) {
-    const ok = await confirm({
-      title: t('assignments.unassign', { count: keys.length }),
-      description: t('assignments.unassignConfirm'),
-      confirmLabel: t('assignments.unassign', { count: keys.length }),
-      destructive: true,
-    });
-    if (ok) unassign.mutate(keys.map(toSubject));
+    const label = t('assignments.unassign', { count: keys.length });
+    if (await confirmDelete(label, t('assignments.unassignConfirm'), label))
+      unassign.mutate(keys.map(toSubject));
   }
 
   const columns: Column<Assignment>[] = [
@@ -116,11 +109,8 @@ export function RoleAssignments({ roleId }: { roleId: string }) {
       <DataTable
         label={t('assignments.current')}
         columns={columns}
-        rows={rows}
         getRowId={subjectKey}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
+        {...list}
         empty={<EmptyState compact title={t('assignments.empty')} />}
         rowActions={
           canAssign
@@ -153,7 +143,6 @@ export function RoleAssignments({ roleId }: { roleId: string }) {
             {t('assignments.unassign', { count: ids.size })}
           </Button>
         )}
-        pagination={pager.props(query.data?.next_cursor)}
       />
       {assigning && (
         <AssignModal

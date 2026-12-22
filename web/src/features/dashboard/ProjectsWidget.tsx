@@ -6,7 +6,7 @@ import { listProjects } from '../../api/projects';
 import type { ProjectStatus } from '../../api/projectTypes';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
 import { projectKeys } from '../projects/queries';
-import { rowLink, Widget, WidgetList, WidgetRow } from './Widget';
+import { ListWidget, rowLink, WidgetRow } from './Widget';
 
 const TONES: Partial<Record<ProjectStatus, StatusTone>> = {
   in_progress: 'brand',
@@ -24,38 +24,28 @@ export function ProjectsWidget() {
     queryFn: ({ signal }) => listProjects(filters, signal),
   });
   return (
-    <Widget
+    <ListWidget
       title={t('dashboard.projects.title')}
       icon={Folder}
       more={{ to: '/app/projects' }}
       query={query}
       empty={t('dashboard.projects.empty')}
-      isEmpty={(page) => page.items.length === 0}
-    >
-      {(page) => (
-        <WidgetList>
-          {page.items.map((p) => (
-            <WidgetRow
-              key={p.id}
-              title={
-                <Link
-                  to="/app/projects"
-                  search={{ panel: 'project', id: p.id }}
-                  className={rowLink}
-                >
-                  {p.name}
-                </Link>
-              }
-              meta={p.tags.length > 0 ? p.tags.join(' · ') : undefined}
-              aside={
-                <StatusBadge tone={TONES[p.status] ?? 'gray'}>
-                  {t(`projects.statuses.${p.status}`)}
-                </StatusBadge>
-              }
-            />
-          ))}
-        </WidgetList>
+      row={(p) => (
+        <WidgetRow
+          key={p.id}
+          title={
+            <Link to="/app/projects" search={{ panel: 'project', id: p.id }} className={rowLink}>
+              {p.name}
+            </Link>
+          }
+          meta={p.tags.length > 0 ? p.tags.join(' · ') : undefined}
+          aside={
+            <StatusBadge tone={TONES[p.status] ?? 'gray'}>
+              {t(`projects.statuses.${p.status}`)}
+            </StatusBadge>
+          }
+        />
       )}
-    </Widget>
+    />
   );
 }

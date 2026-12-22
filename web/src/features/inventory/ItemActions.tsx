@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Edit01, Flag01, Package } from '@untitledui/icons';
 import { useState } from 'react';
@@ -10,15 +10,13 @@ import { useAdminMode } from '../../app/useAdminMode';
 import { type RowAction, RowActionsMenu } from '../../components/data-table/RowActionsMenu';
 import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextInput } from '../../components/form/fields';
-import { toast } from '../../components/toast';
+import { useFormSave } from '../../components/form/useFormSave';
 import { Permissions } from '../../lib/permissions';
 import { SiteField } from '../common/SiteField';
-import { ItemEditModal } from './ItemFormModal';
+import { ItemFormDialog } from './ItemFormModal';
 import { LocationSelect } from './LocationSelect';
 import { inventoryKeys } from './queries';
 import { useItemLifecycle } from './useItemLifecycle';
-
-type Dialog = 'edit' | 'status' | 'move' | null;
 
 /**
  * Actions of the item slide-out: edit, status, move, then delete / restore / force delete in
@@ -29,10 +27,11 @@ export function ItemActions({ item, onPurged }: { item: Item; onPurged: () => vo
   const { can } = useSession();
   const [adminMode] = useAdminMode();
   const lifecycle = useItemLifecycle();
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const [dialog, setDialog] = useState<'edit' | 'status' | 'move' | null>(null);
   const canUpdate = can(Permissions.inventoryUpdate) && !item.deleted_at;
   const canDelete = can(Permissions.inventoryDelete);
   if (!canUpdate && !canDelete) return null;
+  const close = () => setDialog(null);
 
   const more: RowAction[] = [];
   if (canDelete && item.deleted_at) {
@@ -96,41 +95,50 @@ export function ItemActions({ item, onPurged }: { item: Item; onPurged: () => vo
         </>
       )}
       <RowActionsMenu actions={more} label={t('inventory.moreActions')} />
-      <ItemEditModal item={item} isOpen={dialog === 'edit'} onClose={() => setDialog(null)} />
-      {dialog === 'status' && <StatusModal item={item} onClose={() => setDialog(null)} />}
-      {dialog === 'move' && <MoveModal item={item} onClose={() => setDialog(null)} />}
+      {dialog === 'edit' && <ItemFormDialog item={item} onClose={close} onSaved={close} />}
+      {dialog === 'status' && <StatusModal item={item} onClose={close} />}
+      {dialog === 'move' && <MoveModal item={item} onClose={close} />}
     </div>
   );
 }
 
-function useSaveItem(item: Item, onClose: () => void) {
-  const { t } = useTranslation();
+/** Dialog changing the item through one of its dedicated endpoints. */
+function useItemSave<I>(
+  item: Item,
+  onClose: () => void,
+  input: I | undefined,
+  save: (input: I) => Promise<Item>,
+) {
   const client = useQueryClient();
-  return (next: Item) => {
-    client.setQueryData(inventoryKeys.item(item.id), next);
-    void client.invalidateQueries({ queryKey: inventoryKeys.lists() });
-    toast.success(t('common.saved'));
-    onClose();
-  };
+  return useFormSave({
+    validate: () => ({ input }),
+    save,
+    invalidate: [inventoryKeys.lists()],
+    onSaved: (next) => {
+      client.setQueryData(inventoryKeys.item(item.id), next);
+      onClose();
+    },
+  }).modal;
 }
 
-function StatusModal({ item, onClose }: { item: Item; onClose: () => void }) {
+interface DialogProps {
+  item: Item;
+  onClose: () => void;
+}
+
+function StatusModal({ item, onClose }: DialogProps) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<ItemStatus>(item.status);
   const [reason, setReason] = useState('');
-  const mutation = useMutation({
-    mutationFn: () => setItemStatus(item.id, status, reason.trim()),
-    onSuccess: useSaveItem(item, onClose),
-  });
+  const modal = useItemSave(item, onClose, status === item.status ? undefined : status, (next) =>
+    setItemStatus(item.id, next, reason.trim()),
+  );
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      {...modal}
+      onClose={onClose}
       title={t('inventory.status.title')}
       description={item.name}
-      onSubmit={() => status !== item.status && mutation.mutate()}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
       submitLabel={t('inventory.status.apply')}
       size="sm"
     >
@@ -150,23 +158,19 @@ function StatusModal({ item, onClose }: { item: Item; onClose: () => void }) {
   );
 }
 
-function MoveModal({ item, onClose }: { item: Item; onClose: () => void }) {
+function MoveModal({ item, onClose }: DialogProps) {
   const { t } = useTranslation();
   const [site, setSite] = useState(item.site_id);
   const [location, setLocation] = useState(item.location_id ?? '');
-  const mutation = useMutation({
-    mutationFn: () => moveItem(item.id, site, location),
-    onSuccess: useSaveItem(item, onClose),
-  });
+  const modal = useItemSave(item, onClose, { site, location }, (to) =>
+    moveItem(item.id, to.site, to.location),
+  );
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      {...modal}
+      onClose={onClose}
       title={t('inventory.move.title')}
       description={item.name}
-      onSubmit={() => mutation.mutate()}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
       submitLabel={t('inventory.move.apply')}
     >
       <SiteField

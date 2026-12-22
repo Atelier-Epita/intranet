@@ -160,12 +160,9 @@ function NodeRow(props: {
       {hasChildItems ? (
         <AriaButton
           slot="chevron"
-          aria-label={t(
-            isExpanded ? 'inventory.locations.collapse' : 'inventory.locations.expand',
-            {
-              name: node.name,
-            },
-          )}
+          aria-label={t(`inventory.locations.${isExpanded ? 'collapse' : 'expand'}`, {
+            name: node.name,
+          })}
           className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-quaternary hover:bg-secondary"
         >
           <ChevronRight

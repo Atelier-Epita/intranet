@@ -32,24 +32,10 @@ const DRAWINGS: Record<Pole, string[]> = {
   ],
 };
 
-/** Branded image placeholder; can be replaced with a photo through the PoleSections image map. */
-export function PoleIllustration({
-  pole,
-  label,
-  compact = false,
-}: {
-  pole: Pole;
-  label: string;
-  /** Crops the empty margins, for small or framed uses. */
-  compact?: boolean;
-}) {
+/** Line drawing of a pole, cropped to its content; decorative, always beside the name. */
+export function PoleIllustration({ pole }: { pole: Pole }) {
   return (
-    <svg
-      viewBox={compact ? '70 40 430 340' : '0 0 560 420'}
-      role="img"
-      aria-label={label}
-      className="pole-illustration"
-    >
+    <svg viewBox="70 40 430 340" aria-hidden="true" className="pole-illustration">
       <path
         d="M60 84h32m-16-16v32m390 210h32m-16-16v32M78 346h80m-80 8h50"
         className="pole-illustration-registration"

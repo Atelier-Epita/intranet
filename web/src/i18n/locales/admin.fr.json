@@ -109,7 +109,6 @@
   },
   "statuses": {
     "add": "Nouveau statut",
-    "form": "Statut",
     "key": "Clé",
     "keyHint": "Minuscules, chiffres et _ ; non modifiable ensuite.",
     "label": "Libellé",
@@ -125,7 +124,6 @@
   },
   "trainingTypes": {
     "add": "Nouvelle formation",
-    "form": "Formation",
     "empty": "Aucun type de formation.",
     "name": "Nom",
     "description": "Description",
@@ -135,14 +133,12 @@
     "validity_many": "valable {{count}} jours",
     "validity_other": "valable {{count}} jours",
     "noExpiry": "sans expiration",
-    "allSites": "Tous les sites",
     "deleteConfirm": "Supprimer la formation « {{name}} » ? Les validations existantes sont conservées.",
     "edit": "Modifier la formation",
     "delete": "Supprimer la formation",
     "deleted": "Formation supprimée."
   },
   "audit": {
-    "filters": "Filtres du journal",
     "empty": "Aucun enregistrement.",
     "details": "Détails",
     "verified": "Vérifié",

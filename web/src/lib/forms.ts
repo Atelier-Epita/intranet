@@ -10,12 +10,6 @@ export function problemCode(err: unknown): string | undefined {
   return err instanceof ApiError ? err.code : undefined;
 }
 
-/** Trims a string and returns undefined when empty (optional fields are omitted). */
-export function optional(value: FormDataEntryValue | null | undefined): string | undefined {
-  const s = typeof value === 'string' ? value.trim() : '';
-  return s === '' ? undefined : s;
-}
-
 /** Trimmed string value of a form field ('' when missing). */
 export function text(form: FormData, name: string): string {
   const value = form.get(name);

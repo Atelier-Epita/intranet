@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, page, problem, renderApp } from '../../test/app';
 import { occurrence } from '../../test/eventFixtures';
@@ -12,8 +12,6 @@ import { DashboardPage } from './DashboardPage';
 vi.mock('@tanstack/react-router', async () =>
   (await import('../../test/routerMock')).mockRouterModule(),
 );
-
-afterEach(() => vi.unstubAllGlobals());
 
 const ALL = [
   Permissions.eventsRead,

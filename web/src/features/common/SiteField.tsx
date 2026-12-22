@@ -1,37 +1,42 @@
-import { SelectField } from '../../components/form/fields';
+import { useTranslation } from 'react-i18next';
+import { SelectField, type SelectFieldProps } from '../../components/form/fields';
 import { useSites } from '../members/queries';
 import { FilterSelect } from './FilterSelect';
 import { useSiteDefault } from './useSiteDefault';
 
-export interface SiteFieldProps {
-  label: string;
-  /** Selected site ID ('' when none). */
-  value: string;
-  onChange: (id: string) => void;
-  /** Adds an "all sites" choice (filters). */
-  allowAll?: boolean;
-  error?: string;
-  isRequired?: boolean;
-  isDisabled?: boolean;
-  className?: string;
-  placeholder?: string;
+export interface SiteFieldProps extends Omit<SelectFieldProps, 'label' | 'options'> {
+  /** Default "Site". */
+  label?: string;
+  /** Adds a first choice with an empty value: "Tous", or the given text. */
+  allowAll?: boolean | string;
   /** Opt in for creation forms only; existing values and manual choices win. */
   defaultToMember?: boolean;
 }
 
 /** Site choice from the organisation settings (first 200 sites). */
-export function SiteField({ allowAll, defaultToMember = false, ...props }: SiteFieldProps) {
+export function SiteField({ allowAll, defaultToMember = false, ...rest }: SiteFieldProps) {
+  const { t } = useTranslation();
   const sites = useSites();
   const onChange = useSiteDefault(
-    props.value,
-    props.onChange,
+    rest.value,
+    rest.onChange,
     sites.data,
-    defaultToMember && !allowAll && !props.isDisabled,
+    defaultToMember && !allowAll && !rest.isDisabled,
   );
-  const options = (sites.data ?? []).map((s) => ({ id: s.id, label: s.name }));
+  const props = {
+    ...rest,
+    label: rest.label ?? t('ui.fields.site'),
+    options: (sites.data ?? []).map((s) => ({ id: s.id, label: s.name })),
+  };
   return allowAll ? (
-    <FilterSelect {...props} options={options} />
+    <FilterSelect {...props} allLabel={allowAll === true ? undefined : allowAll} />
   ) : (
-    <SelectField {...props} onChange={onChange} options={options} />
+    <SelectField {...props} onChange={onChange} />
   );
+}
+
+/** Name of a site from its id, which is returned until the sites are loaded. */
+export function useSiteName(): (id: string) => string {
+  const sites = useSites();
+  return (id) => sites.data?.find((s) => s.id === id)?.name ?? id;
 }

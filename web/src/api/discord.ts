@@ -1,4 +1,4 @@
-import { pageQuery, request } from './client';
+import { enc, http, listPage, type Signal } from './client';
 import type {
   Channel,
   DiscordConfig,
@@ -11,122 +11,71 @@ import type {
   RoleMapping,
   SyncedEvent,
 } from './discordTypes';
-import type { Page, PageParams } from './types';
+import type { PageParams } from './types';
 
 const BASE = '/v1/discord';
-const enc = encodeURIComponent;
-
-type Signal = AbortSignal | undefined;
 
 const guildPath = (id: string) => `${BASE}/guilds/${enc(id)}`;
 
 /** Whether the integration is configured, and the bot invite link. */
-export function getDiscordConfig(signal?: Signal): Promise<DiscordConfig> {
-  return request(`${BASE}/config`, { signal });
-}
+export const getDiscordConfig = (signal?: Signal) =>
+  http.get<DiscordConfig>(`${BASE}/config`, signal);
 
 /** Guilds the caller may read (`authorized`), or awaiting authorization (`pending`). */
-export function listGuilds(
-  params: PageParams & { status: GuildStatus },
-  signal?: Signal,
-): Promise<Page<Guild>> {
-  return request(`${BASE}/guilds`, {
-    query: { status: params.status, ...pageQuery(params) },
-    signal,
-  });
-}
+export const listGuilds = (params: PageParams & { status: GuildStatus }, signal?: Signal) =>
+  listPage<Guild>(`${BASE}/guilds`, params, signal);
 
-export function getGuild(id: string, signal?: Signal): Promise<Guild> {
-  return request(guildPath(id), { signal });
-}
+export const getGuild = (id: string, signal?: Signal) => http.get<Guild>(guildPath(id), signal);
 
 /** Authorizes a pending guild (sensitive: step-up). */
-export function authorizeGuild(id: string): Promise<Guild> {
-  return request(`${guildPath(id)}/authorize`, { method: 'POST' });
-}
+export const authorizeGuild = (id: string) => http.post<Guild>(`${guildPath(id)}/authorize`);
 
 /** Revokes a guild, removing the managed roles and events; `leave` also makes the bot leave. */
-export function revokeGuild(id: string, leave: boolean): Promise<void> {
-  return request(`${guildPath(id)}/revoke`, { method: 'POST', body: { leave } });
-}
+export const revokeGuild = (id: string, leave: boolean) =>
+  http.post<void>(`${guildPath(id)}/revoke`, { leave });
 
-export function updateGuild(id: string, patch: GuildPatch): Promise<Guild> {
-  return request(guildPath(id), { method: 'PATCH', body: patch });
-}
+export const updateGuild = (id: string, patch: GuildPatch) =>
+  http.patch<Guild>(guildPath(id), patch);
 
 /** Queues a full role and event reconcile of the guild. */
-export function resyncGuild(id: string): Promise<void> {
-  return request(`${guildPath(id)}/resync`, { method: 'POST' });
-}
+export const resyncGuild = (id: string) => http.post<void>(`${guildPath(id)}/resync`);
 
-export function listChannels(id: string, params: PageParams = {}, signal?: Signal) {
-  return request<Page<Channel>>(`${guildPath(id)}/channels`, { query: pageQuery(params), signal });
-}
+export const listChannels = (id: string, params: PageParams = {}, signal?: Signal) =>
+  listPage<Channel>(`${guildPath(id)}/channels`, params, signal);
 
-export function listDiscordRoles(id: string, params: PageParams = {}, signal?: Signal) {
-  return request<Page<DiscordRole>>(`${guildPath(id)}/roles`, {
-    query: pageQuery(params),
-    signal,
-  });
-}
+export const listDiscordRoles = (id: string, params: PageParams = {}, signal?: Signal) =>
+  listPage<DiscordRole>(`${guildPath(id)}/roles`, params, signal);
 
 /** Guild members, looked up live from Discord. */
-export function listMembers(
+export const listMembers = (
   id: string,
   params: PageParams & { query?: string } = {},
   signal?: Signal,
-) {
-  return request<Page<DiscordMember>>(`${guildPath(id)}/members`, {
-    query: { query: params.query, ...pageQuery(params) },
-    signal,
-  });
-}
+) => listPage<DiscordMember>(`${guildPath(id)}/members`, params, signal);
 
-export function listRoleMappings(id: string, params: PageParams = {}, signal?: Signal) {
-  return request<Page<RoleMapping>>(`${guildPath(id)}/role-mappings`, {
-    query: pageQuery(params),
-    signal,
-  });
-}
+export const listRoleMappings = (id: string, params: PageParams = {}, signal?: Signal) =>
+  listPage<RoleMapping>(`${guildPath(id)}/role-mappings`, params, signal);
 
 /** Replaces the Discord roles given to holders of an intranet role (422 if one is not assignable). */
-export function putRoleMapping(
-  id: string,
-  intranetRoleId: string,
-  discordRoleIds: string[],
-): Promise<RoleMapping> {
-  return request(`${guildPath(id)}/role-mappings/${enc(intranetRoleId)}`, {
-    method: 'PUT',
-    body: { discord_role_ids: discordRoleIds },
+export const putRoleMapping = (id: string, intranetRoleId: string, discordRoleIds: string[]) =>
+  http.put<RoleMapping>(`${guildPath(id)}/role-mappings/${enc(intranetRoleId)}`, {
+    discord_role_ids: discordRoleIds,
   });
-}
 
-export function deleteRoleMapping(id: string, intranetRoleId: string): Promise<void> {
-  return request(`${guildPath(id)}/role-mappings/${enc(intranetRoleId)}`, { method: 'DELETE' });
-}
+export const deleteRoleMapping = (id: string, intranetRoleId: string) =>
+  http.delete(`${guildPath(id)}/role-mappings/${enc(intranetRoleId)}`);
 
-export function listSyncedEvents(id: string, params: PageParams = {}, signal?: Signal) {
-  return request<Page<SyncedEvent>>(`${guildPath(id)}/events`, {
-    query: pageQuery(params),
-    signal,
-  });
-}
+export const listSyncedEvents = (id: string, params: PageParams = {}, signal?: Signal) =>
+  listPage<SyncedEvent>(`${guildPath(id)}/events`, params, signal);
 
 /** The caller's Discord account link. */
-export function getMyLink(signal?: Signal): Promise<DiscordLink> {
-  return request(`${BASE}/me/link`, { signal });
-}
+export const getMyLink = (signal?: Signal) => http.get<DiscordLink>(`${BASE}/me/link`, signal);
 
 /** Starts the account linking: the Discord authorization page to open. */
-export function startLink(): Promise<{ authorize_url: string }> {
-  return request(`${BASE}/me/link`, { method: 'POST' });
-}
+export const startLink = () => http.post<{ authorize_url: string }>(`${BASE}/me/link`);
 
 /** Completes the account linking with the code and state Discord redirected with. */
-export function completeLink(code: string, state: string): Promise<DiscordLink> {
-  return request(`${BASE}/me/link/callback`, { method: 'POST', body: { code, state } });
-}
+export const completeLink = (code: string, state: string) =>
+  http.post<DiscordLink>(`${BASE}/me/link/callback`, { code, state });
 
-export function unlink(): Promise<void> {
-  return request(`${BASE}/me/link`, { method: 'DELETE' });
-}
+export const unlink = () => http.delete(`${BASE}/me/link`);

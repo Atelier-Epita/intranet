@@ -1,11 +1,11 @@
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@ui/base/buttons/button';
 import { ArrowLeft, UserPlus01 } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listPersons } from '../../api/borrowing';
-import { PERSON_STATUSES, type Person, type PersonStatus } from '../../api/borrowingTypes';
+import { PERSON_STATUSES, type PersonStatus } from '../../api/borrowingTypes';
 import { DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
@@ -14,8 +14,8 @@ import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
-import { useCursorPagination } from '../../lib/useCursorPagination';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { usePagedList } from '../../lib/usePagedList';
 import { FilterSelect } from '../common/FilterSelect';
 import { ExternalPersonForm } from './ExternalPersonForm';
 import { PersonSlideout } from './PersonSlideout';
@@ -31,12 +31,7 @@ export function PersonsPage() {
   const [status, setStatus] = useState<PersonStatus | ''>('active');
   const debounced = useDebouncedValue(search.trim(), 300);
   const filters = { q: debounced.length >= 3 ? debounced : undefined, status: status || undefined };
-  const pager = useCursorPagination(JSON.stringify(filters));
-  const query = useQuery({
-    queryKey: [...borrowingKeys.persons(), filters, pager.cursor],
-    queryFn: ({ signal }) => listPersons({ ...filters, cursor: pager.cursor, limit: 25 }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList(borrowingKeys.persons(), filters, listPersons);
 
   return (
     <section aria-labelledby="persons-title" data-ui>
@@ -59,7 +54,7 @@ export function PersonsPage() {
         search={{
           value: search,
           onChange: setSearch,
-          count: query.data?.items.length,
+          count: list.query.data?.items.length,
           label: t('borrowing.borrower.searchPerson'),
           placeholder: t('borrowing.borrower.searchPersonPlaceholder'),
         }}
@@ -74,16 +69,12 @@ export function PersonsPage() {
           onChange={(v) => setStatus(v as PersonStatus | '')}
         />
       </FilterBar>
-      <DataTable<Person>
+      <DataTable
+        {...list}
         label={t('borrowing.persons.title')}
-        rows={query.data?.items}
         getRowId={(p) => p.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => void query.refetch()}
         empty={<EmptyState compact title={t('borrowing.persons.empty')} />}
         onRowAction={(p) => panel.open({ id: p.id })}
-        pagination={pager.props(query.data?.next_cursor)}
         columns={[
           {
             id: 'name',

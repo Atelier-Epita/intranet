@@ -1,15 +1,12 @@
 import { screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
-import { PrefsProvider } from '../components/PrefsProvider';
 import { ErrorView, NotFound } from '../components/StatusViews';
 import { createI18n } from '../i18n';
 import { pageHead } from '../lib/head';
 import { createCan, Permissions } from '../lib/permissions';
 import { jsonResponse, renderWithI18n } from '../test/render';
-import { AppShell } from './AppShell';
 import { guard } from './guard';
-import { ModulePage } from './ModulePage';
 import { queryClient, shouldRetry } from './queryClient';
 import { loadSession } from './session';
 
@@ -34,7 +31,6 @@ beforeEach(() => {
 
 afterEach(() => {
   fetchMock.mockReset();
-  vi.unstubAllGlobals();
 });
 
 describe('loadSession', () => {
@@ -53,13 +49,6 @@ describe('loadSession', () => {
   });
 
   it('rethrows other errors', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ title: 'Boom', status: 500 }, { status: 500 }));
-    queryClient.setDefaultOptions({ queries: { retry: false } });
-    await expect(loadSession('/app')).rejects.toBeInstanceOf(ApiError);
-    queryClient.setDefaultOptions({ queries: { retry: shouldRetry } });
-  });
-
-  it('keeps the retry policy reachable', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ title: 'Nope', status: 403 }, { status: 403 }));
     await expect(loadSession('/app')).rejects.toBeInstanceOf(ApiError);
   });
@@ -84,11 +73,6 @@ describe('guard', () => {
 });
 
 describe('views', () => {
-  it('renders module placeholder, status views and the shell', () => {
-    renderWithI18n(<ModulePage module="finance" />);
-    expect(screen.getByRole('heading', { name: 'Finances' })).toBeInTheDocument();
-  });
-
   it('renders not found and error views', () => {
     const reset = vi.fn();
     renderWithI18n(
@@ -100,18 +84,6 @@ describe('views', () => {
     expect(screen.getByText('Page introuvable')).toBeInTheDocument();
     screen.getByRole('button', { name: 'Réessayer' }).click();
     expect(reset).toHaveBeenCalled();
-  });
-
-  it('renders the app shell with landmarks', () => {
-    renderWithI18n(
-      <PrefsProvider initialTheme="light">
-        <AppShell me={me} can={createCan([])} />
-      </PrefsProvider>,
-    );
-    expect(screen.getByRole('banner')).toBeInTheDocument();
-    expect(screen.getByRole('main')).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Modules' })).toBeInTheDocument();
-    expect(screen.getByTestId('outlet')).toBeInTheDocument();
   });
 
   it('builds translated page heads', () => {

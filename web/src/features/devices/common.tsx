@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StockLine } from '../../api/deviceTypes';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -39,35 +38,5 @@ export function StockState({ line }: { line: StockLine }) {
         </span>
       )}
     </span>
-  );
-}
-
-/** Label / value row of a description list (stacked on phones). */
-export function InfoRow({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return (
-    <div className="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
-      <dt className="font-medium text-sm text-tertiary">{label}</dt>
-      <dd className="min-w-0 break-words text-primary text-sm">{children}</dd>
-    </div>
-  );
-}
-
-/** Heading of a panel section with optional actions on the right. */
-export function SectionTitle({
-  id,
-  title,
-  children,
-}: {
-  id: string;
-  title: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <h3 id={id} className="font-semibold text-md text-primary">
-        {title}
-      </h3>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
-    </div>
   );
 }

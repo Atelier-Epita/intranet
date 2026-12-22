@@ -7,8 +7,7 @@
   "guild": "Server",
   "status": "Status",
   "statuses": {
-    "authorized": "Authorized",
-    "pending": "Pending"
+    "authorized": "Authorized"
   },
   "on": "On",
   "off": "Off",

@@ -1,9 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getGuild } from '../../api/discord';
 import type { Guild } from '../../api/discordTypes';
-import { QueryState } from '../../app/QueryState';
-import { AppSlideout } from '../../components/overlay/AppSlideout';
+import { DocSlideout } from '../../components/overlay/DocSlideout';
 import { Tabs, tabPanelProps } from '../../components/Tabs';
 import { ChannelsTab } from './ChannelsTab';
 import { EventsTab } from './EventsTab';
@@ -17,22 +15,15 @@ import { GuildIcon } from './ui';
 export function GuildPanel() {
   const { t } = useTranslation();
   const panel = useGuildPanel();
-  const id = panel.id ?? '';
-  const query = useQuery({
-    queryKey: discordKeys.guild(id),
-    queryFn: ({ signal }) => getGuild(id, signal),
-    enabled: panel.isOpen && id !== '',
-  });
-  const guild = query.data;
   return (
-    <AppSlideout
-      isOpen={panel.isOpen && id !== ''}
-      onOpenChange={panel.onOpenChange}
-      size="lg"
-      title={
+    <DocSlideout
+      panel={panel}
+      queryKey={discordKeys.guild}
+      load={getGuild}
+      title={(guild) =>
         guild ? (
           <span className="flex min-w-0 items-center gap-3">
-            <GuildIcon guild={guild} size="sm" />
+            <GuildIcon guild={guild} />
             <span className="truncate">{guild.name}</span>
           </span>
         ) : (
@@ -40,16 +31,14 @@ export function GuildPanel() {
         )
       }
     >
-      <QueryState query={query} lines={8}>
-        {(g) => (
-          <GuildTabs
-            guild={g}
-            tab={panel.get('tab')}
-            onTab={(tab) => panel.open({ id: g.id, tab }, { replace: true })}
-          />
-        )}
-      </QueryState>
-    </AppSlideout>
+      {(guild) => (
+        <GuildTabs
+          guild={guild}
+          tab={panel.get('tab')}
+          onTab={(tab) => panel.open({ id: guild.id, tab }, { replace: true })}
+        />
+      )}
+    </DocSlideout>
   );
 }
 

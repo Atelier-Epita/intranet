@@ -1,4 +1,3 @@
-import { BadgeWithButton } from '@ui/base/badges/badges';
 import { Button } from '@ui/base/buttons/button';
 import { Checkbox } from '@ui/base/checkbox/checkbox';
 import { useState } from 'react';
@@ -7,6 +6,7 @@ import { DateField } from '../../components/form/DateField';
 import { SelectField, TextInput } from '../../components/form/fields';
 import { formatDate, formatDateTime } from '../../lib/dates';
 import { zonedToIso } from '../../lib/zonedTime';
+import { RemovableBadges } from './RemovableBadges';
 import {
   FREQS,
   type Freq,
@@ -131,6 +131,8 @@ function Exceptions({ value: v, onChange, start, allDay, timeZone }: RecurrenceE
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const [exception, setException] = useState('');
+  const dateLabel = (d: string) =>
+    allDay ? formatDate(d, locale) : formatDateTime(d, locale, timeZone);
   const time = allDay ? '' : start.slice(10);
 
   function addException() {
@@ -147,25 +149,13 @@ function Exceptions({ value: v, onChange, start, allDay, timeZone }: RecurrenceE
       {v.exdates.length === 0 ? (
         <p className="text-sm text-tertiary">{t('eventsApp.recurrence.noExceptions')}</p>
       ) : (
-        <ul className="flex flex-wrap gap-2">
-          {v.exdates.map((d) => {
-            const label = allDay ? formatDate(d, locale) : formatDateTime(d, locale, timeZone);
-            return (
-              <li key={d}>
-                <BadgeWithButton
-                  color="gray"
-                  size="md"
-                  buttonLabel={t('eventsApp.recurrence.removeException', { date: label })}
-                  onButtonClick={() =>
-                    onChange({ ...v, exdates: v.exdates.filter((x) => x !== d) })
-                  }
-                >
-                  {label}
-                </BadgeWithButton>
-              </li>
-            );
-          })}
-        </ul>
+        <RemovableBadges
+          values={v.exdates}
+          onChange={(exdates) => onChange({ ...v, exdates })}
+          removeLabel={(d) => t('eventsApp.recurrence.removeException', { date: dateLabel(d) })}
+        >
+          {dateLabel}
+        </RemovableBadges>
       )}
       <div className="flex flex-wrap items-end gap-3">
         <DateField

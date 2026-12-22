@@ -1,19 +1,21 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { putFinanceSettings } from '../../api/finance';
 import { ACCOUNT_KEYS, type FinanceSettings, JOURNAL_KEYS } from '../../api/financeOpsTypes';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { CheckboxField, TextAreaField, TextInput } from '../../components/form/fields';
-import { toast } from '../../components/toast';
+import { useFormValues } from '../../components/form/formValues';
+import { useFormSave } from '../../components/form/useFormSave';
+import { SensitiveNotice } from '../../components/SensitiveNotice';
 import { financeKeys } from './queries';
-import { SensitiveNotice } from './ui';
+
+/** Upper case without spaces, undefined when blank. */
+const compactUpper = (v = '') => v.replace(/\s/g, '').toUpperCase() || undefined;
 
 /** Validates the settings (IBAN checksum, account numbers, ranges). */
 export function settingsErrors(s: FinanceSettings): Record<string, string> {
   const errors: Record<string, string> = {};
-  const iban = (s.iban ?? '').replace(/\s/g, '').toUpperCase();
+  const iban = compactUpper(s.iban);
   if (iban && !validIban(iban)) errors.iban = 'iban';
   const terms = s.payment_terms_days;
   if (terms !== undefined && (!Number.isInteger(terms) || terms < 0 || terms > 60)) {
@@ -52,42 +54,27 @@ export function SettingsFormModal({
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const [s, setS] = useState<FinanceSettings>(initial);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (patch: Partial<FinanceSettings>) => setS((cur) => ({ ...cur, ...patch }));
-  const save = useMutation({
-    mutationFn: putFinanceSettings,
-    onSuccess: (saved) => {
+  const [s, set] = useFormValues(initial);
+  const { errors, modal } = useFormSave({
+    validate: () => {
+      const input: FinanceSettings = {
+        ...s,
+        iban: compactUpper(s.iban),
+        vat_number: compactUpper(s.vat_number),
+      };
+      return { input, errors: settingsErrors(input) };
+    },
+    save: putFinanceSettings,
+    onSaved: (saved) => {
       client.setQueryData(financeKeys.settings(), saved);
-      toast.success(t('common.saved'));
       onClose();
     },
   });
-  const all = mergeFieldErrors(errors, save.error);
-
-  function submit() {
-    const clean: FinanceSettings = {
-      ...s,
-      iban: s.iban?.replace(/\s/g, '').toUpperCase() || undefined,
-      vat_number: s.vat_number?.replace(/\s/g, '').toUpperCase() || undefined,
-    };
-    const found = settingsErrors(clean);
-    setErrors(found);
-    if (Object.keys(found).length === 0) save.mutate(clean);
-  }
 
   const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3';
   const legend = 'mb-3 font-semibold text-md text-primary';
   return (
-    <FormModal
-      isOpen
-      onOpenChange={(o) => !o && onClose()}
-      title={t('finance.sections.settings')}
-      size="xl"
-      onSubmit={submit}
-      isSubmitting={save.isPending}
-      error={save.error}
-    >
+    <FormModal {...modal} onClose={onClose} title={t('finance.sections.settings')} size="xl">
       <SensitiveNotice />
       <div className={grid}>
         {(['vat_number', 'iban', 'bic'] as const).map((k) => (
@@ -97,7 +84,7 @@ export function SettingsFormModal({
             autoComplete="off"
             value={s[k] ?? ''}
             onChange={(v) => set({ [k]: v })}
-            error={all[k]}
+            error={errors[k]}
           />
         ))}
         <TextInput
@@ -105,14 +92,14 @@ export function SettingsFormModal({
           inputMode="numeric"
           value={s.payment_terms_days === undefined ? '' : String(s.payment_terms_days)}
           onChange={(v) => set({ payment_terms_days: toNumber(v) })}
-          error={all.payment_terms_days}
+          error={errors.payment_terms_days}
         />
         <TextInput
           label={t('finance.settings.fiscal_year_start_month')}
           inputMode="numeric"
           value={s.fiscal_year_start_month === undefined ? '' : String(s.fiscal_year_start_month)}
           onChange={(v) => set({ fiscal_year_start_month: toNumber(v) })}
-          error={all.fiscal_year_start_month}
+          error={errors.fiscal_year_start_month}
         />
       </div>
       <CheckboxField
@@ -136,7 +123,7 @@ export function SettingsFormModal({
             maxLength={8}
             value={s.accounts?.[k] ?? ''}
             onChange={(v) => set({ accounts: { ...s.accounts, [k]: v } })}
-            error={all[`accounts.${k}`]}
+            error={errors[`accounts.${k}`]}
           />
         ))}
       </fieldset>

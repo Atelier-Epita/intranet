@@ -1,13 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { type ApiCall, mockApi, noContent, page, problem } from '../../test/app';
 import { delivery, preferences, webhook } from '../../test/notificationFixtures';
 import { renderWithRouter } from '../../test/router';
 import { webhookUrlError } from './WebhookForm';
 import { WebhooksSection } from './WebhooksSection';
-
-afterEach(() => vi.unstubAllGlobals());
 
 async function rowMenu(user: ReturnType<typeof userEvent.setup>, row: number, item: string) {
   const menus = await screen.findAllByRole('button', { name: 'Actions' });

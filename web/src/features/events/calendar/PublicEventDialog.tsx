@@ -18,7 +18,7 @@ export default function PublicEventDialog({
   const { t, i18n } = useTranslation();
   if (event.busy) return null;
   return (
-    <AppModal isOpen title={event.title} onOpenChange={(open) => !open && onClose()}>
+    <AppModal title={event.title} onClose={onClose}>
       <div className="space-y-4">
         <p className="rounded-lg bg-blue-wash p-3 text-blue-ink text-sm">
           {formatDateTime(event.starts_at, i18n.language)} –{' '}

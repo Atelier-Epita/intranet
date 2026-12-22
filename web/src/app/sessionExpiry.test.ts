@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { redirectOnSessionExpired } from './sessionExpiry';
 
 const assign = vi.fn();
@@ -15,7 +15,6 @@ function at(href: string): void {
 }
 
 beforeEach(() => assign.mockReset());
-afterEach(() => vi.unstubAllGlobals());
 
 describe('redirectOnSessionExpired', () => {
   it('sends the private app to the login page, back to the current page', () => {

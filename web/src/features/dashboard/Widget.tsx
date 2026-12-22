@@ -3,15 +3,15 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 import { cx } from '@ui/utils/cx';
 import type { FC, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ProblemAlert } from '../../app/ProblemAlert';
+import type { Page } from '../../api/types';
+import { QueryState } from '../../app/QueryState';
 import { Card } from '../../components/Card';
 import { EmptyState } from '../../components/EmptyState';
-import { Skeleton } from '../../components/Skeleton';
 
 export interface WidgetProps<T> {
   title: string;
   description?: string;
-  icon?: FC<{ className?: string }>;
+  icon: FC<{ className?: string }>;
   /** "See all" destination. */
   more?: LinkProps;
   query: UseQueryResult<T>;
@@ -19,7 +19,6 @@ export interface WidgetProps<T> {
   empty: string;
   isEmpty: (data: T) => boolean;
   children: (data: T) => ReactNode;
-  className?: string;
 }
 
 /**
@@ -35,15 +34,13 @@ export function Widget<T>({
   empty,
   isEmpty,
   children,
-  className,
 }: WidgetProps<T>) {
   const { t } = useTranslation();
   return (
     <Card
-      className={className}
       title={
         <span className="flex items-center gap-2">
-          {Icon && <Icon className="size-5 text-fg-quaternary" aria-hidden="true" />}
+          <Icon className="size-5 text-fg-quaternary" aria-hidden="true" />
           {title}
         </span>
       }
@@ -60,16 +57,25 @@ export function Widget<T>({
         )
       }
     >
-      {query.isPending ? (
-        <Skeleton lines={3} />
-      ) : query.isError ? (
-        <ProblemAlert error={query.error} onRetry={() => query.refetch()} />
-      ) : isEmpty(query.data) ? (
-        <EmptyState title={empty} compact />
-      ) : (
-        children(query.data)
-      )}
+      <QueryState query={query}>
+        {(data) => (isEmpty(data) ? <EmptyState title={empty} compact /> : children(data))}
+      </QueryState>
     </Card>
+  );
+}
+
+export interface ListWidgetProps<T>
+  extends Omit<WidgetProps<Pick<Page<T>, 'items'>>, 'isEmpty' | 'children'> {
+  /** Row of an item, a `WidgetRow` with its key. */
+  row: (item: T) => ReactNode;
+}
+
+/** Widget showing the first items of a list. */
+export function ListWidget<T>({ row, ...props }: ListWidgetProps<T>) {
+  return (
+    <Widget {...props} isEmpty={({ items }) => items.length === 0}>
+      {({ items }) => <WidgetList>{items.map(row)}</WidgetList>}
+    </Widget>
   );
 }
 

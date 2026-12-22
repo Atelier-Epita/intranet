@@ -1,15 +1,14 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createLocation, moveLocation, updateLocation } from '../../api/inventoryOps';
 import type { Location } from '../../api/inventoryTypes';
 import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextInput } from '../../components/form/fields';
-import { toast } from '../../components/toast';
+import { useFormSave } from '../../components/form/useFormSave';
 import { LocationSelect } from './LocationSelect';
 import { inventoryKeys, useLocationTypes } from './queries';
 
-export interface LocationFormModalProps {
+interface LocationFormModalProps {
   site: string;
   /** Parent of a new node ('' for a root node). */
   parent?: Location;
@@ -21,50 +20,40 @@ export interface LocationFormModalProps {
 /** Creates a node under `parent` (or at the root) or edits `location`. */
 export function LocationFormModal({ site, parent, location, onClose }: LocationFormModalProps) {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const types = useLocationTypes(site);
   const [name, setName] = useState(location?.name ?? '');
   const [type, setType] = useState(location?.type ?? '');
   const [description, setDescription] = useState(location?.description ?? '');
-  const [nameError, setNameError] = useState<string>();
   const chosenType = type || types.data?.[0]?.key || '';
-  const mutation = useMutation({
-    mutationFn: () =>
+  const { errors, modal } = useFormSave({
+    validate: () => {
+      let code = name.includes('/') ? 'no_slash' : undefined;
+      if (!name.trim()) code = 'required';
+      const input = { name: name.trim(), type: chosenType, description };
+      return { input: chosenType ? input : undefined, errors: { name: code } };
+    },
+    save: (input) =>
       location
-        ? updateLocation(location.id, { name: name.trim(), type: chosenType, description })
+        ? updateLocation(location.id, input)
         : createLocation({
+            ...input,
             site_id: site,
             parent_id: parent?.id,
-            type: chosenType,
-            name: name.trim(),
             description: description.trim() || undefined,
           }),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: inventoryKeys.locations() });
-      toast.success(location ? t('common.saved') : t('inventory.locations.created'));
-      onClose();
-    },
+    invalidate: [inventoryKeys.locations()],
+    success: location ? undefined : t('inventory.locations.created'),
+    onSaved: onClose,
   });
-
-  function submit() {
-    let code: string | undefined;
-    if (!name.trim()) code = 'required';
-    else if (name.includes('/')) code = 'no_slash';
-    setNameError(code);
-    if (!code && chosenType) mutation.mutate();
-  }
 
   let title = t('inventory.locations.addRoot');
   if (location) title = t('inventory.locations.editTitle');
   else if (parent) title = t('inventory.locations.addIn', { name: parent.name });
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      {...modal}
+      onClose={onClose}
       title={title}
-      onSubmit={submit}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
       submitLabel={location ? t('common.save') : t('inventory.locations.add')}
     >
       <TextInput
@@ -72,10 +61,10 @@ export function LocationFormModal({ site, parent, location, onClose }: LocationF
         isRequired
         maxLength={100}
         value={name}
-        error={nameError === 'required' ? 'required' : undefined}
+        error={errors.name === 'no_slash' ? undefined : errors.name}
         onChange={setName}
       />
-      {nameError === 'no_slash' && (
+      {errors.name === 'no_slash' && (
         <p role="alert" className="-mt-2 text-error-primary text-sm">
           {t('inventory.locations.noSlash')}
         </p>
@@ -99,24 +88,19 @@ export function LocationFormModal({ site, parent, location, onClose }: LocationF
 /** Re-parents a node with its subtree (empty parent = root). */
 export function LocationMoveModal({ node, onClose }: { node: Location; onClose: () => void }) {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const [target, setTarget] = useState('');
-  const mutation = useMutation({
-    mutationFn: () => moveLocation(node.id, target),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: inventoryKeys.locations() });
-      toast.success(t('inventory.locations.moved', { name: node.name }));
-      onClose();
-    },
+  const { modal } = useFormSave({
+    validate: () => ({ input: target }),
+    save: (parentId) => moveLocation(node.id, parentId),
+    invalidate: [inventoryKeys.locations()],
+    success: t('inventory.locations.moved', { name: node.name }),
+    onSaved: onClose,
   });
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      {...modal}
+      onClose={onClose}
       title={t('inventory.locations.moveTitle', { name: node.name })}
-      onSubmit={() => mutation.mutate()}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
       submitLabel={t('inventory.locations.moveApply')}
     >
       <LocationSelect

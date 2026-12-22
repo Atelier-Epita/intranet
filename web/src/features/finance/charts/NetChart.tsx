@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { formatMoney } from '../../../lib/money';
+import { AxisText, GridLines } from './Axis';
 import type { MonthPoint } from './CashflowChart';
-import { compactEuro, monthLabel, niceTicks } from './scale';
+import { monthLabel, niceTicks } from './scale';
 
 const W = 640;
 const H = 200;
@@ -23,9 +24,7 @@ export function NetChart({ points }: { points: MonthPoint[] }) {
   const x = (i: number) =>
     PAD.left + (series.length === 1 ? innerW / 2 : (innerW * i) / (series.length - 1));
   const y = (v: number) => PAD.top + innerH - ((v - lo) / span) * innerH;
-  const ticks = [lo, ...niceTicks(hi, 3).filter((v) => v > 0)].filter(
-    (v, i, a) => a.indexOf(v) === i,
-  );
+  const ticks = [...new Set([lo, ...niceTicks(hi, 3).filter((v) => v > 0), 0])];
   const last = series[series.length - 1];
   const path = series.map((s, i) => `${i ? 'L' : 'M'}${x(i)},${y(s.value)}`).join(' ');
   return (
@@ -36,40 +35,12 @@ export function NetChart({ points }: { points: MonthPoint[] }) {
         role="img"
         aria-label={t('finance.dashboard.charts.net')}
       >
-        {[...new Set([...ticks, 0])].map((v) => (
-          <g key={v}>
-            <line
-              x1={PAD.left}
-              x2={W - PAD.right}
-              y1={y(v)}
-              y2={y(v)}
-              stroke={v === 0 ? 'var(--color-border-primary)' : 'var(--color-border-secondary)'}
-              strokeWidth={1}
-            />
-            <text
-              x={PAD.left - 6}
-              y={y(v)}
-              textAnchor="end"
-              dominantBaseline="middle"
-              fontSize={11}
-              fill="var(--color-text-tertiary)"
-            >
-              {compactEuro(v, i18n.language)}
-            </text>
-          </g>
-        ))}
+        <GridLines ticks={ticks} y={y} left={PAD.left} right={W - PAD.right} strongZero />
         {series.map((s, i) =>
           i % Math.ceil(series.length / 8) === 0 ? (
-            <text
-              key={s.month}
-              x={x(i)}
-              y={H - 8}
-              textAnchor="middle"
-              fontSize={11}
-              fill="var(--color-text-tertiary)"
-            >
+            <AxisText key={s.month} x={x(i)} y={H - 8}>
               {monthLabel(s.month, i18n.language)}
-            </text>
+            </AxisText>
           ) : null,
         )}
         <path

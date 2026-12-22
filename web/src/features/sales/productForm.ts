@@ -1,13 +1,14 @@
 import type { Attribute, Product, ProductInput, ProductKind, TaskMode } from '../../api/salesTypes';
 import type { FieldErrors } from '../../components/form/errors';
+import { isIsoDay } from '../../lib/dates';
 import { centsToInput, parseMoney } from '../../lib/money';
+import { recode } from './recode';
 
-export const SKU_RE = /^[A-Z0-9][A-Z0-9._-]{0,39}$/;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const SKU_RE = /^[A-Z0-9][A-Z0-9._-]{0,39}$/;
 const NUMBER_RE = /^-?\d+(\.\d+)?$/;
 const ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
-export const MAX_COMPONENT_QTY = 1000;
+const MAX_COMPONENT_QTY = 1000;
 
 export interface VariantValues {
   sku: string;
@@ -19,8 +20,6 @@ export interface VariantValues {
 
 export interface ComponentValues {
   product_id: string;
-  /** Display name of the picked product. */
-  label: string;
   variant_sku: string;
   quantity: string;
 }
@@ -85,18 +84,17 @@ export function productValues(p?: Product, lang = 'fr'): ProductValues {
     supplier_id: p?.supplier_id ?? '',
     supplier_ref: p?.supplier_ref ?? '',
     inventory_item_id: p?.inventory_item_id ?? '',
-    attributes: { ...(p?.attributes ?? {}) },
-    variant_axes: [...(p?.variant_axes ?? [])],
+    attributes: p?.attributes ?? {},
+    variant_axes: p?.variant_axes ?? [],
     variants: (p?.variants ?? []).map((v) => ({
       sku: v.sku,
-      values: { ...v.values },
+      values: v.values,
       delta: deltaToInput(v.price_delta_cents, lang),
       inventory_item_id: v.inventory_item_id ?? '',
       active: v.active,
     })),
     components: (p?.components ?? []).map((c) => ({
       product_id: c.product_id,
-      label: c.product_id,
       variant_sku: c.variant_sku ?? '',
       quantity: String(c.quantity),
     })),
@@ -116,7 +114,7 @@ export function checkAttribute(a: Attribute, value: string): string | undefined 
     case 'number':
       return NUMBER_RE.test(v.replace(',', '.')) ? undefined : 'attr_number';
     case 'date':
-      return DATE_RE.test(v) && !Number.isNaN(Date.parse(v)) ? undefined : 'attr_date';
+      return isIsoDay(v) ? undefined : 'attr_date';
     case 'bool':
       return v === 'true' || v === 'false' ? undefined : 'attr_bool';
     case 'enum':
@@ -253,20 +251,14 @@ export function productInput(
 }
 
 /** Maps server codes that are ambiguous out of context to sales-specific messages. */
-export function salesFieldErrors(errors: FieldErrors): FieldErrors {
-  const out: FieldErrors = {};
-  for (const [k, code] of Object.entries(errors)) {
-    if (code === 'format' && (k === 'sku' || /^variants\[\d+\]\.sku$/.test(k))) {
-      out[k] = 'sku_format';
-    } else if (code === 'range' && /^components\[\d+\]\.quantity$/.test(k)) {
-      out[k] = 'quantity_range';
-    } else if (code === 'range' && /(price_cents|cost_cents|price_delta_cents)$/.test(k)) {
-      out[k] = 'amount';
-    } else if (['number', 'date', 'bool'].includes(code) && /(^attributes\.|\.values\.)/.test(k)) {
-      out[k] = `attr_${code}`;
-    } else {
-      out[k] = code;
+export const salesFieldErrors = (errors: FieldErrors) =>
+  recode(errors, (key, code) => {
+    if (code === 'format' && /^(variants\[\d+\]\.)?sku$/.test(key)) return 'sku_format';
+    if (code === 'range' && /^components\[\d+\]\.quantity$/.test(key)) return 'quantity_range';
+    if (code === 'range' && /(price_cents|cost_cents|price_delta_cents)$/.test(key))
+      return 'amount';
+    if (['number', 'date', 'bool'].includes(code) && /(^attributes\.|\.values\.)/.test(key)) {
+      return `attr_${code}`;
     }
-  }
-  return out;
-}
+    return code;
+  });

@@ -2,31 +2,24 @@ import { uploadFile } from '../../api/files';
 import { financeArn } from '../../api/finance';
 import { createExpense, moveExpense, updateExpense } from '../../api/financeOps';
 import type { Expense, ExpenseCategory, ExpenseInput } from '../../api/financeOpsTypes';
+import { isIsoDay } from '../../lib/dates';
 import { centsToInput, parseMoney } from '../../lib/money';
 import { today } from './queries';
 
-export interface ExpenseValues {
-  site_id: string;
-  project_id: string;
-  title: string;
-  date: string;
-  category: ExpenseCategory;
-  amount: string;
-  vat: string;
-}
-
 /** Form values of a claim (new claim when undefined). */
-export function expenseValues(e?: Expense, lang = 'fr'): ExpenseValues {
+export function expenseValues(e?: Expense, lang = 'fr') {
   return {
     site_id: e?.site_id ?? '',
     project_id: e?.project_id ?? '',
     title: e?.title ?? '',
     date: e?.date ?? today(),
-    category: e?.category ?? 'supplies',
+    category: e?.category ?? ('supplies' as ExpenseCategory),
     amount: centsToInput(e?.amount_cents, lang),
     vat: e?.vat_cents ? centsToInput(e.vat_cents, lang) : '',
   };
 }
+
+export type ExpenseValues = ReturnType<typeof expenseValues>;
 
 /** Validates an expense claim (amount including VAT, VAT not above it). */
 export function expenseInput(
@@ -39,7 +32,7 @@ export function expenseInput(
   if (!v.site_id) errors.site_id = 'required';
   if (!v.title.trim()) errors.title = 'required';
   else if (v.title.trim().length > 200) errors.title = 'max';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date)) errors.date = 'datetime';
+  if (!isIsoDay(v.date)) errors.date = 'datetime';
   else if (v.date > today()) errors.date = 'past';
   if (!amount) errors.amount_cents = 'amount';
   if (vat === undefined || (amount && vat > amount)) errors.vat_cents = 'amount';

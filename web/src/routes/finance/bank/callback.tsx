@@ -1,6 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-
-const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+import { searchText } from '../../../lib/searchText';
 
 /**
  * `BANK_REDIRECT_URL` of bank-sync. The real handler lives under /app (login enforced, and the
@@ -8,9 +7,9 @@ const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
  */
 export const Route = createFileRoute('/finance/bank/callback')({
   validateSearch: (search: Record<string, unknown>) => ({
-    code: str(search.code),
-    state: str(search.state),
-    error: str(search.error),
+    code: searchText(search.code),
+    state: searchText(search.state),
+    error: searchText(search.error),
   }),
   beforeLoad: ({ search }) => {
     throw redirect({ to: '/app/finance/bank/callback', search, replace: true });

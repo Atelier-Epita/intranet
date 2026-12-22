@@ -5,11 +5,7 @@
     "labels": "File d'étiquettes"
   },
   "empty": "Aucune machine ne correspond à ces critères.",
-  "lastSeen": "Vue le {{date}}",
   "neverSeen": "Jamais vue",
-  "filters": {
-    "all": "Tous"
-  },
   "fields": {
     "kind": "Type",
     "name": "Nom",
@@ -168,7 +164,6 @@
     "unattributed": "Non attribuées seulement",
     "notAttributed": "Non attribuée",
     "filament": "{{m}} m de filament",
-    "project": "Projet",
     "attribute": "Attribuer",
     "attributeTitle": "Attribuer l'impression {{file}}",
     "member": "Membre",

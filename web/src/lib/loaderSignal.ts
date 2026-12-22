@@ -1,5 +1,5 @@
 /** Upper bound for SSR data fetching so a slow API never blocks public pages. */
-export const LOADER_TIMEOUT_MS = 3000;
+const LOADER_TIMEOUT_MS = 3000;
 
 /** Combines the router abort signal with a timeout. */
 export function loaderSignal(

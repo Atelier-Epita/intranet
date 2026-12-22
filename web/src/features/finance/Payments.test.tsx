@@ -1,9 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem } from '../../test/app';
-import { chooseOption } from '../../test/fields';
 import {
   expense,
   financeBase,
@@ -13,14 +12,8 @@ import {
   purchase,
 } from '../../test/financeFixtures';
 import { renderWithRouter } from '../../test/router';
+import { chooseOption } from '../../test/ui';
 import { PaymentsPage } from './PaymentsPage';
-
-vi.setConfig({ testTimeout: 90_000 });
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.clearAllMocks();
-});
 
 const candidates = {
   'GET /v1/finance/invoices': (c: { query: URLSearchParams }) =>

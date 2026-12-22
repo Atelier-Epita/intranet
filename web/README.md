@@ -66,20 +66,10 @@ inside `<main class="legacy-flow">`, which restores element margins for legacy m
 components set `data-ui` on their root to opt out.
 
 List pages are the only full pages. Details, create / edit forms and confirmations open in a
-**modal or slide-out driven by the URL** (deep-linkable, Back closes):
+**modal or slide-out driven by the URL** (deep-linkable, Back closes).
 
-```tsx
-const memberModal = useRouteOverlay('member'); // ?modal=member&id=…
-<DataTable label={t('members.title')} columns={columns} rows={page.data?.items}
-  getRowId={(m) => m.id} isLoading={page.isPending} error={page.error} onRetry={page.refetch}
-  onRowAction={(m) => memberModal.open({ id: m.id })}
-  rowActions={(m) => [{ id: 'delete', label: t('common.delete'), destructive: true,
-    onAction: async () => { if (await confirm({ title: t('members.deleteTitle'), destructive: true })) remove.mutate(m.id); } }]}
-  pagination={cursor.props(page.data?.next_cursor)} />
-<RouteModal name="member" title={t('members.detail')} size="lg">
-  {({ id }) => <MemberDetails id={id} />}
-</RouteModal>
-```
+Use `useRouteOverlay('member')` with `<RouteModal name="member">` (`?modal=member&id=…`), and `DataTable` for the list
+(`onRowAction`, `rowActions`, `pagination={cursor.props(next_cursor)}`).
 
 Forms: `FormModal` (or `variant="slideout"`) + fields from `components/form` (`TextInput`,
 `TextAreaField`, `SelectField`, `CheckboxField`, `ToggleField`, `DateField`, `DateRangeField`,
@@ -100,15 +90,6 @@ It is decorative, scales with its view box, and introduces no global SVG styles 
 it with `relative z-10`; the decoration never intercepts clicks. It accepts `placement` (right
 or any corner), `size` (`sm`, `md`, `lg`), `mirrored`, and `intensity` (`subtle`, `soft`, `accent`).
 Default opacity is 14%; reserve the 40% accent for dark heroes, using one decoration per section.
-
-```tsx
-import { BrandDecoration } from './components/brand/BrandDecoration';
-
-<section className="relative rounded-xl bg-primary p-6">
-  <BrandDecoration part="upper" placement="top-right" size="sm" />
-  <div className="relative z-10">{/* title, text and actions */}</div>
-</section>
-```
 
 `PageHeader` includes a subtle decoration by default (`decorated={false}` opts out).
 `LanguageFlag` adds a small SVG flag to the native language picker; language names remain visible

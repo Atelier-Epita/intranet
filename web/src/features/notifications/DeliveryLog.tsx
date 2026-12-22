@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { listDeliveries } from '../../api/notifications';
 import type { Delivery } from '../../api/notificationTypes';
@@ -6,7 +5,7 @@ import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
 import { formatDateTime } from '../../lib/dates';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { notificationKeys } from './queries';
 
 const TONES: Record<Delivery['status'], StatusTone> = {
@@ -18,13 +17,12 @@ const TONES: Record<Delivery['status'], StatusTone> = {
 /** Delivery log of one webhook, newest first. */
 export function DeliveryLog({ webhook }: { webhook: string }) {
   const { t, i18n } = useTranslation();
-  const pager = useCursorPagination();
-  const query = useQuery({
-    queryKey: [...notificationKeys.deliveries(webhook), pager.cursor, i18n.language],
-    queryFn: ({ signal }) =>
-      listDeliveries({ webhook, cursor: pager.cursor, locale: i18n.language, limit: 10 }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList(
+    notificationKeys.deliveries(webhook),
+    { webhook, locale: i18n.language },
+    listDeliveries,
+    { limit: 10 },
+  );
   const columns: Column<Delivery>[] = [
     {
       id: 'date',
@@ -60,13 +58,9 @@ export function DeliveryLog({ webhook }: { webhook: string }) {
     <DataTable
       label={t('notifications.deliveries.title')}
       columns={columns}
-      rows={query.data?.items}
+      {...list}
       getRowId={(d) => d.id}
-      isLoading={query.isPending}
-      error={query.error}
-      onRetry={() => query.refetch()}
       empty={<EmptyState compact title={t('notifications.deliveries.empty')} />}
-      pagination={pager.props(query.data?.next_cursor)}
     />
   );
 }

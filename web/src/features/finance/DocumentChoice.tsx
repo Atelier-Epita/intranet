@@ -10,9 +10,9 @@ import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { amountDue, financeKeys } from './queries';
 
 /** Documents fetched per search. */
-export const CANDIDATE_LIMIT = 20;
+const CANDIDATE_LIMIT = 20;
 
-export interface Candidate {
+interface Candidate {
   id: string;
   label: string;
   due_cents: number;
@@ -22,16 +22,15 @@ export interface Candidate {
  * Documents of a site that can take a payment: unpaid invoices, invoiced purchases (both searched
  * server side with q), approved claims.
  */
-export async function loadCandidates(
+async function loadCandidates(
   kind: AllocationKind,
   site: string,
   q = '',
   signal?: AbortSignal,
 ): Promise<Candidate[]> {
-  const search = q || undefined;
   if (kind === 'invoice') {
     const page = await listInvoices(
-      { site, status: 'issued,partially_paid', kind: 'invoice', q: search, limit: CANDIDATE_LIMIT },
+      { site, status: 'issued,partially_paid', kind: 'invoice', q, limit: CANDIDATE_LIMIT },
       signal,
     );
     return page.items.map((i) => ({
@@ -42,7 +41,7 @@ export async function loadCandidates(
   }
   if (kind === 'purchase') {
     const page = await listPurchases(
-      { site, status: 'invoiced', q: search, limit: CANDIDATE_LIMIT },
+      { site, status: 'invoiced', q, limit: CANDIDATE_LIMIT },
       signal,
     );
     return page.items.map((p) => ({

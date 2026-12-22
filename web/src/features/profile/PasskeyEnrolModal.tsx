@@ -42,8 +42,7 @@ export function PasskeyEnrolModal({ onAdded, onClose }: EnrolModalProps) {
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
       title={t('profile.mfa.passkey.title')}
       description={t('profile.mfa.passkey.lead')}
       onSubmit={submit}

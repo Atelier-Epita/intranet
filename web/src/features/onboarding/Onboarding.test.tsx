@@ -1,17 +1,12 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Member } from '../../api/memberTypes';
 import { mockApi, page, problem } from '../../test/app';
+import { config } from '../../test/discordFixtures';
 import { member } from '../../test/fixtures';
 import { renderWithRouter } from '../../test/router';
-import { config } from '../discord/fixtures';
 import { OnboardingGate } from './OnboardingGate';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  sessionStorage.clear();
-});
 
 const me = (over: Partial<Member> = {}) =>
   member({ id: 'kc-1', onboarding_required: true, private: {}, ...over });

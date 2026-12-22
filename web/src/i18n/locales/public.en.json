@@ -4,28 +4,22 @@
     "metaDescription": "L'Atelier is the student association running the EPITA makerspace: fabrication, prototyping and maker culture.",
     "poles": {
       "tech": {
-        "name": "Tech",
-        "description": "Runs the association IT infrastructure: accounts, hosting and services."
+        "name": "Tech"
       },
       "bike": {
-        "name": "Bike",
-        "description": "Maintenance and repair of bikes and scooters, electric ones included."
+        "name": "Bike"
       },
       "textile": {
-        "name": "Textile",
-        "description": "Embroidery and flocking on clothing, from design to production."
+        "name": "Textile"
       },
       "mechanics": {
-        "name": "Mechanics",
-        "description": "Woodworking, CNC machining and laser cutting with a wide range of tools."
+        "name": "Mechanics"
       },
       "printing_3d": {
-        "name": "3D printing",
-        "description": "A 3D printer farm to prototype your ideas quickly."
+        "name": "3D printing"
       },
       "communication": {
-        "name": "Communication",
-        "description": "Promotion of the association, social media and recruitment of new members."
+        "name": "Communication"
       }
     },
     "contactTitle": "Contact us",

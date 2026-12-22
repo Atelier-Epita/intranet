@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, page } from '../../test/app';
 import { budget, expense, financeBase, issued, purchase, quote } from '../../test/financeFixtures';
@@ -11,11 +11,6 @@ import { ExpensesPage } from './ExpensesPage';
 import { InvoicesPage } from './InvoicesPage';
 import { PurchasesPage } from './PurchasesPage';
 import { QuotesPage } from './QuotesPage';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.clearAllMocks();
-});
 
 const empty = {
   'GET /v1/finance/quotes': page([]),

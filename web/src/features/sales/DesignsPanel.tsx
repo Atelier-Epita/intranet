@@ -2,9 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getOrder } from '../../api/sales';
 import { attachDesigns, deleteDesign, listDesigns, rescopeDesign } from '../../api/salesFollow';
-import type { Design, DesignScope } from '../../api/salesProductionTypes';
+import type { DesignScope } from '../../api/salesProductionTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { SelectField, TextAreaField } from '../../components/form/fields';
@@ -14,6 +13,7 @@ import { ActionRow, PanelSection } from '../../components/PanelSection';
 import { toast } from '../../components/toast';
 import { salesKeys } from './access';
 import { type DesignAsset, parseMapping } from './designForm';
+import { useOrder } from './queries';
 import { useDesignAssets } from './useDesignAssets';
 
 interface Props {
@@ -29,7 +29,7 @@ export function DesignsPanel({ order, selected }: Props) {
   return (
     <AppSlideout
       isOpen={panel.isOpen}
-      onOpenChange={panel.onOpenChange}
+      onClose={panel.close}
       size="lg"
       title={t('sales.designs.title')}
       description={t('sales.designs.description')}
@@ -42,11 +42,8 @@ export function DesignsPanel({ order, selected }: Props) {
 function DesignsBody({ order, selected }: Props) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const orderQuery = useQuery({
-    queryKey: salesKeys.order(order),
-    queryFn: ({ signal }) => getOrder(order, signal),
-  });
-  const { assets } = useDesignAssets(orderQuery.data);
+  const orderData = useOrder(order);
+  const assets = useDesignAssets(orderData);
   const designs = useQuery({
     queryKey: salesKeys.designs(order),
     queryFn: ({ signal }) => listDesigns(order, signal),
@@ -55,13 +52,12 @@ function DesignsBody({ order, selected }: Props) {
     void client.invalidateQueries({ queryKey: salesKeys.designs(order) });
     void client.invalidateQueries({ queryKey: salesKeys.items() });
   };
-  const rescope = useMutation({
-    mutationFn: (d: Design) => rescopeDesign(d.id, { scope: 'order' }),
+  const action = useMutation({
+    mutationFn: (run: () => Promise<unknown>) => run(),
     onSuccess: refresh,
   });
-  const remove = useMutation({ mutationFn: (d: Design) => deleteDesign(d.id), onSuccess: refresh });
   const names = new Map(assets.map((a) => [a.id, a.name]));
-  const lines = orderQuery.data?.lines ?? [];
+  const lines = orderData?.lines ?? [];
   return (
     <div className="flex flex-col gap-6">
       <PanelSection title={t('sales.designs.attached')}>
@@ -90,14 +86,20 @@ function DesignsBody({ order, selected }: Props) {
                     </span>
                     <ActionRow>
                       {d.scope !== 'order' && (
-                        <Button size="sm" color="secondary" onPress={() => rescope.mutate(d)}>
+                        <Button
+                          size="sm"
+                          color="secondary"
+                          onPress={() =>
+                            action.mutate(() => rescopeDesign(d.id, { scope: 'order' }))
+                          }
+                        >
                           {t('sales.designs.promote')}
                         </Button>
                       )}
                       <Button
                         size="sm"
                         color="tertiary-destructive"
-                        onPress={() => remove.mutate(d)}
+                        onPress={() => action.mutate(() => deleteDesign(d.id))}
                       >
                         {t('sales.designs.remove')}
                       </Button>
@@ -108,8 +110,7 @@ function DesignsBody({ order, selected }: Props) {
             )
           }
         </QueryState>
-        {rescope.isError && <ProblemAlert error={rescope.error} />}
-        {remove.isError && <ProblemAlert error={remove.error} />}
+        {action.isError && <ProblemAlert error={action.error} />}
       </PanelSection>
       <AttachForm
         order={order}
@@ -161,15 +162,8 @@ function AttachForm({
       done();
     },
   });
-  const scopes: { id: DesignScope; label: string; off?: boolean }[] = [
-    { id: 'order', label: t('sales.designs.scopes.order') },
-    { id: 'line', label: t('sales.designs.scopes.line') },
-    {
-      id: 'items',
-      label: t('sales.designs.scopes.items', { count: selected.length }),
-      off: selected.length === 0,
-    },
-  ];
+  const scopes: DesignScope[] =
+    selected.length > 0 ? ['order', 'line', 'items'] : ['order', 'line'];
   const ready =
     asset !== '' && (scope !== 'line' || line !== '') && (scope !== 'items' || selected.length > 0);
   return (
@@ -185,7 +179,10 @@ function AttachForm({
           label={t('sales.designs.scope')}
           value={scope}
           onChange={(v) => setScope(v as DesignScope)}
-          options={scopes.filter((s) => !s.off).map((s) => ({ id: s.id, label: s.label }))}
+          options={scopes.map((s) => ({
+            id: s,
+            label: t(`sales.designs.scopes.${s}`, { count: selected.length }),
+          }))}
         />
         {scope === 'line' && (
           <SelectField

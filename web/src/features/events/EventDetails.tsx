@@ -1,15 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CalEvent } from '../../api/eventTypes';
 import { getProject } from '../../api/projects';
 import { useSession } from '../../app/SessionContext';
+import { DetailRow as Row } from '../../components/DetailRow';
 import { StatusBadge } from '../../components/StatusBadge';
 import { addDays, formatDate, formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
 import { isoToZoned } from '../../lib/zonedTime';
-import { useSites } from '../members/queries';
+import { useSiteName } from '../common/SiteField';
 import { projectKeys } from '../projects/queries';
 import { ItemName, MemberName, RoleName } from './labels';
 import { parseRecurrence, recurrenceSummary } from './rrule';
@@ -26,15 +26,6 @@ export function eventPeriod(
     return first === last ? from : `${from} – ${formatDate(last, locale)}`;
   }
   return `${formatDateTime(e.starts_at, locale, e.timezone)} – ${formatDateTime(e.ends_at, locale, e.timezone)}`;
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
-      <dt className="font-medium text-sm text-tertiary">{label}</dt>
-      <dd className="min-w-0 break-words text-primary text-sm">{children}</dd>
-    </div>
-  );
 }
 
 /** Name of the linked project (link to its panel), falling back to its ID. */
@@ -62,15 +53,10 @@ function ProjectLink({ id }: { id: string }) {
 export function EventDetails({ event: e }: { event: CalEvent }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
-  const sites = useSites();
-  const site = sites.data?.find((s) => s.id === e.site_id)?.name ?? e.site_id;
+  const siteName = useSiteName();
   const recurrence = parseRecurrence(e.recurrence?.rrule, e.recurrence?.exdates, e.timezone);
-  const invitees = e.invitees ?? {};
-  const hasInvitees =
-    (invitees.user_ids?.length ?? 0) +
-      (invitees.role_ids?.length ?? 0) +
-      (invitees.project_role_ids?.length ?? 0) >
-    0;
+  const { user_ids = [], role_ids = [], project_role_ids = [] } = e.invitees ?? {};
+  const hasInvitees = user_ids.length + role_ids.length + project_role_ids.length > 0;
 
   return (
     <dl className="divide-y divide-secondary" data-ui>
@@ -88,7 +74,7 @@ export function EventDetails({ event: e }: { event: CalEvent }) {
           )}
         </Row>
       )}
-      <Row label={t('eventsApp.fields.site')}>{site}</Row>
+      <Row label={t('eventsApp.fields.site')}>{siteName(e.site_id)}</Row>
       <Row label={t('eventsApp.fields.location')}>{e.location || '—'}</Row>
       <Row label={t('eventsApp.fields.items')}>
         {e.item_ids.length === 0 ? (
@@ -122,9 +108,9 @@ export function EventDetails({ event: e }: { event: CalEvent }) {
           {e.visibility === 'private' && (
             <Row label={t('eventsApp.invitees.title')}>
               {!hasInvitees && !e.invite_read_private_holders && t('eventsApp.invitees.none')}
-              <InviteeList ids={invitees.user_ids} kind="member" />
-              <InviteeList ids={invitees.role_ids} kind="role" />
-              <InviteeList ids={invitees.project_role_ids} kind="role" projectId={e.project_id} />
+              <InviteeList ids={user_ids} kind="member" />
+              <InviteeList ids={role_ids} kind="role" />
+              <InviteeList ids={project_role_ids} kind="role" projectId={e.project_id} />
               {e.invite_read_private_holders && <p>{t('eventsApp.fields.inviteHolders')}</p>}
               {e.show_as_busy && (
                 <p className="text-tertiary">{t('eventsApp.fields.showAsBusy')}</p>
@@ -142,14 +128,14 @@ export function EventDetails({ event: e }: { event: CalEvent }) {
 }
 
 interface InviteeListProps {
-  ids?: string[];
+  ids: string[];
   kind: 'member' | 'role';
   /** Project of the listed project roles. */
   projectId?: string;
 }
 
 function InviteeList({ ids, kind, projectId }: InviteeListProps) {
-  if (!ids?.length) return null;
+  if (!ids.length) return null;
   return (
     <ul className="mb-1 flex flex-wrap gap-1.5">
       {ids.map((id) => (

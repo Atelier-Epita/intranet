@@ -22,11 +22,6 @@ export const TRANSITIONS: Record<ProjectStatus, readonly ProjectStatus[]> = {
   cancelled: [],
 };
 
-/** Statuses reachable from a project status. */
-export function nextStatuses(status: ProjectStatus): readonly ProjectStatus[] {
-  return TRANSITIONS[status] ?? [];
-}
-
 const STATUS_TONES: Record<ProjectStatus, StatusTone> = {
   draft: 'gray',
   quoted: 'blue',
@@ -40,11 +35,6 @@ const STATUS_TONES: Record<ProjectStatus, StatusTone> = {
 /** Badge tone of a project status. */
 export function projectStatusTone(status: ProjectStatus): StatusTone {
   return STATUS_TONES[status] ?? 'gray';
-}
-
-/** Formats an amount in euro cents for the given language. */
-export function formatCents(cents: number, lang: string): string {
-  return new Intl.NumberFormat(lang, { style: 'currency', currency: 'EUR' }).format(cents / 100);
 }
 
 /** Parses a user-entered euro amount ("12,50", "-3") into cents; undefined when invalid. */

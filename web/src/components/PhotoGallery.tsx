@@ -1,10 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
 import { cx } from '@ui/utils/cx';
 import { ImageX, Trash01 } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import { fileUrl } from '../api/files';
+import { useThumbnail } from '../lib/useThumbnail';
 
-const URL_STALE_MS = 60_000;
 const THUMB =
   'block aspect-square w-full rounded-lg bg-secondary object-cover ring-1 ring-secondary';
 
@@ -19,11 +18,7 @@ export function FileImage({
   className?: string;
 }) {
   const { t } = useTranslation();
-  const thumb = useQuery({
-    queryKey: ['files', 'url', fileId, 'thumb'],
-    queryFn: ({ signal }) => fileUrl(fileId, 'thumb', signal),
-    staleTime: URL_STALE_MS,
-  });
+  const thumb = useThumbnail(fileId);
 
   async function openOriginal() {
     try {

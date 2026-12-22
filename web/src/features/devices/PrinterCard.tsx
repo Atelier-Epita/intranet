@@ -7,10 +7,10 @@ import type { Device } from '../../api/deviceTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { Card } from '../../components/Card';
+import { DetailRow } from '../../components/DetailRow';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
-import { InfoRow } from './common';
 import { useDeviceModal } from './overlays';
 import { deviceKeys } from './queries';
 
@@ -84,17 +84,17 @@ export function PrinterCard({ device }: { device: Device }) {
     >
       {p ? (
         <dl className="divide-y divide-secondary">
-          <InfoRow label={t('devices.printer.state')}>
+          <DetailRow label={t('devices.printer.state')}>
             {t(
               `devices.printer.states.${p.state ?? 'unknown'}` as 'devices.printer.states.unknown',
               {
                 defaultValue: p.state,
               },
             )}
-          </InfoRow>
-          {p.filename && <InfoRow label={t('devices.printer.file')}>{p.filename}</InfoRow>}
+          </DetailRow>
+          {p.filename && <DetailRow label={t('devices.printer.file')}>{p.filename}</DetailRow>}
           {progress !== undefined && (
-            <InfoRow label={t('devices.printer.progress')}>
+            <DetailRow label={t('devices.printer.progress')}>
               <span className="flex items-center gap-3">
                 <progress
                   max={100}
@@ -104,12 +104,12 @@ export function PrinterCard({ device }: { device: Device }) {
                 />
                 <span className="tabular-nums">{progress} %</span>
               </span>
-            </InfoRow>
+            </DetailRow>
           )}
-          <InfoRow label={t('devices.printer.extruder')}>
+          <DetailRow label={t('devices.printer.extruder')}>
             {temp(p.extruder_temp, p.extruder_target)}
-          </InfoRow>
-          <InfoRow label={t('devices.printer.bed')}>{temp(p.bed_temp, p.bed_target)}</InfoRow>
+          </DetailRow>
+          <DetailRow label={t('devices.printer.bed')}>{temp(p.bed_temp, p.bed_target)}</DetailRow>
         </dl>
       ) : (
         <p className="text-sm text-tertiary">{t('devices.printer.noState')}</p>

@@ -1,44 +1,24 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button } from '@ui/base/buttons/button';
-import { Plus } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deleteCategory, getCategory, listCategories, restoreCategory } from '../../api/sales';
 import type { Category } from '../../api/salesTypes';
-import { QueryState } from '../../app/QueryState';
-import { useSession } from '../../app/SessionContext';
-import { type Column, DataTable } from '../../components/data-table/DataTable';
-import { EmptyState } from '../../components/EmptyState';
-import { FilterBar } from '../../components/FilterBar';
-import { ToggleField } from '../../components/form/fields';
-import { AppModal } from '../../components/overlay/AppModal';
-import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
-import { PageHeader } from '../../components/PageHeader';
+import type { Column } from '../../components/data-table/DataTable';
+import { LoadedForm } from '../../components/form/LoadedForm';
 import { Permissions as P } from '../../lib/permissions';
-import { useActionDialog } from '../finance/useActionDialog';
-import { usePagedList } from '../finance/usePagedList';
-import { NEW, salesKeys } from './access';
+import { usePagedList } from '../../lib/usePagedList';
+import { salesKeys } from './access';
+import { CataloguePage } from './CataloguePage';
 import { CategoryFormModal } from './CategoryFormModal';
-import { useTrashActions } from './trash';
 
 /** Product categories and their attribute schemas. */
 export function CategoriesPage() {
   const { t } = useTranslation();
-  const { can } = useSession();
-  const client = useQueryClient();
-  const dialog = useActionDialog();
-  const modal = useRouteOverlay('category');
   const [trash, setTrash] = useState(false);
-  const { query, pagination } = usePagedList(
+  const list = usePagedList(
     salesKeys.categories(),
     { deleted: trash || undefined },
     listCategories,
   );
-  const canCreate = can(P.salesProductCreate);
-  const canUpdate = can(P.salesProductUpdate);
-  const canDelete = can(P.salesProductDelete);
-  const refresh = () => client.invalidateQueries({ queryKey: salesKeys.all });
-
   const columns: Column<Category>[] = [
     {
       id: 'name',
@@ -61,85 +41,39 @@ export function CategoriesPage() {
         ),
     },
   ];
-
-  const actions = useTrashActions<Category>({
-    dialog,
-    keys: {
-      restoreConfirm: 'sales.categories.restoreConfirm',
-      deleteConfirm: 'sales.categories.deleteConfirm',
-      trashHint: 'sales.categories.deleteHint',
-    },
-    open: (id) => modal.open({ id }),
-    remove: deleteCategory,
-    restore: restoreCategory,
-    refresh,
-    canUpdate,
-    canDelete,
-  });
-
   return (
-    <section aria-labelledby="categories-title" data-ui>
-      <PageHeader
-        titleId="categories-title"
-        title={t('sales.sections.categories')}
-        description={t('sales.categories.intro')}
-        actions={
-          canCreate && (
-            <Button iconLeading={Plus} size="md" onPress={() => modal.open({ id: NEW })}>
-              {t('sales.categories.new')}
-            </Button>
-          )
-        }
-      />
-      {canDelete && (
-        <FilterBar onReset={trash ? () => setTrash(false) : undefined}>
-          <ToggleField label={t('sales.trash')} checked={trash} onChange={setTrash} />
-        </FilterBar>
+    <CataloguePage<Category>
+      resource="categories"
+      overlay="category"
+      permissions={{
+        create: P.salesProductCreate,
+        update: P.salesProductUpdate,
+        delete: P.salesProductDelete,
+      }}
+      remove={deleteCategory}
+      restore={restoreCategory}
+      invalidate={salesKeys.all}
+      trashHint={t('sales.categories.deleteHint')}
+      trash={trash}
+      onTrash={setTrash}
+      onReset={trash ? () => setTrash(false) : undefined}
+      description={t('sales.categories.intro')}
+      columns={columns}
+      list={list}
+      form={({ id, onClose }) => (
+        <LoadedForm
+          key={id}
+          id={id}
+          queryKey={salesKeys.category}
+          load={getCategory}
+          onClose={onClose}
+          title={t('sales.open')}
+          size="lg"
+          lines={4}
+        >
+          {(category) => <CategoryFormModal category={category} onClose={onClose} />}
+        </LoadedForm>
       )}
-      <DataTable<Category>
-        label={t('sales.sections.categories')}
-        columns={columns}
-        rows={query.data?.items}
-        getRowId={(c) => c.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        empty={
-          <EmptyState
-            compact
-            title={t(trash ? 'sales.categories.trashEmpty' : 'sales.categories.empty')}
-          />
-        }
-        onRowAction={canUpdate ? (c) => !c.deleted_at && modal.open({ id: c.id }) : undefined}
-        rowActions={actions}
-        pagination={pagination}
-      />
-      {dialog.element}
-      {modal.isOpen && modal.id && (
-        <CategoryLoader
-          key={modal.id}
-          id={modal.id === NEW ? undefined : modal.id}
-          onClose={modal.close}
-        />
-      )}
-    </section>
-  );
-}
-
-function CategoryLoader({ id, onClose }: { id?: string; onClose: () => void }) {
-  const { t } = useTranslation();
-  const query = useQuery({
-    queryKey: salesKeys.category(id ?? ''),
-    queryFn: ({ signal }) => getCategory(id ?? '', signal),
-    enabled: Boolean(id),
-  });
-  if (!id) return <CategoryFormModal onClose={onClose} />;
-  if (query.data) return <CategoryFormModal category={query.data} onClose={onClose} />;
-  return (
-    <AppModal isOpen onOpenChange={(o) => !o && onClose()} title={t('sales.open')} size="lg">
-      <QueryState query={query} lines={4}>
-        {() => null}
-      </QueryState>
-    </AppModal>
+    />
   );
 }

@@ -1,10 +1,9 @@
 import { Link } from '@tanstack/react-router';
-import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '../../components/Logo';
-import { PlanetGear, RingGear, SunGear } from './Gear';
-import { PoleIllustration } from './PoleIllustration';
-import { POLES, SEATS } from './poles';
+import { RingGear, SunGear } from './Gear';
+import { PoleBubble } from './PoleBubble';
+import { POLES, seatStyle } from './poles';
 import './hero-gear.css';
 
 /**
@@ -28,17 +27,9 @@ export function HeroGear() {
               to="/"
               search={{ view: 'poles', pole, from: 'home' } as never}
               className="orbit-node"
-              style={{ left: `${SEATS[i]?.[0]}%`, top: `${SEATS[i]?.[1]}%` } as CSSProperties}
+              style={seatStyle(i)}
             >
-              <span className="orbit-bubble">
-                <PlanetGear />
-                <span className="orbit-label">
-                  <span className="pole-icon block w-1/2" aria-hidden="true">
-                    <PoleIllustration pole={pole} label="" compact />
-                  </span>
-                  <span>{t(`home.poles.${pole}.name`)}</span>
-                </span>
-              </span>
+              <PoleBubble pole={pole} />
             </Link>
           ))}
         </span>

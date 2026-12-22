@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { toast } from '../../components/toast';
 import { saveDownload } from '../../lib/download';
 import { Permissions } from '../../lib/permissions';
@@ -13,12 +13,6 @@ import { SalesLayout } from './SalesLayout';
 
 vi.mock('../../lib/download', () => ({ saveDownload: vi.fn() }));
 vi.mock('../../components/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.setConfig({ testTimeout: 90_000 });
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.clearAllMocks();
-});
 
 const B = '/v1/sales';
 const ITEM = '01JABCDEFGHJKMNPQRSTVWXYZ0';

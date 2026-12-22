@@ -1,4 +1,4 @@
-import { type Download, download, pageQuery, type QueryValue, request } from './client';
+import { download, enc, http, listPage, type Signal } from './client';
 import type { FinanceSettings } from './financeOpsTypes';
 import type {
   DocumentFilters,
@@ -13,142 +13,95 @@ import type {
   QuoteInput,
   QuoteStatus,
 } from './financeTypes';
-import type { Page, PageParams } from './types';
+import type { PageParams } from './types';
 
 export const FINANCE_BASE = '/v1/finance';
 const BASE = FINANCE_BASE;
-const enc = encodeURIComponent;
 
-type Signal = AbortSignal | undefined;
+export const getFinanceSettings = (signal?: Signal) =>
+  http.get<FinanceSettings>(`${BASE}/settings`, signal);
 
-/** GET of a cursor page with filters (empty values skipped). */
-export function listPage<T>(
-  path: string,
-  filters: object & PageParams,
-  signal?: Signal,
-): Promise<Page<T>> {
-  const { limit, cursor, ...rest } = filters as Record<string, QueryValue> & PageParams;
-  return request(`${BASE}${path}`, { query: { ...rest, ...pageQuery({ limit, cursor }) }, signal });
-}
-
-export function getFinanceSettings(signal?: Signal): Promise<FinanceSettings> {
-  return request(`${BASE}/settings`, { signal });
-}
-
-export function putFinanceSettings(settings: FinanceSettings): Promise<FinanceSettings> {
-  return request(`${BASE}/settings`, { method: 'PUT', body: settings });
-}
+export const putFinanceSettings = (settings: FinanceSettings) =>
+  http.put<FinanceSettings>(`${BASE}/settings`, settings);
 
 // Customers and suppliers.
 
-export function listParties(
+export const listParties = (
   role: PartyRole,
   filters: { q?: string; kind?: PartyKind; user_id?: string } & PageParams,
   signal?: Signal,
-) {
-  return listPage<Party>(`/${role}`, filters, signal);
-}
+) => listPage<Party>(`${BASE}/${role}`, filters, signal);
 
-export function getParty(role: PartyRole, id: string, signal?: Signal): Promise<Party> {
-  return request(`${BASE}/${role}/${enc(id)}`, { signal });
-}
+export const getParty = (role: PartyRole, id: string, signal?: Signal) =>
+  http.get<Party>(`${BASE}/${role}/${enc(id)}`, signal);
 
-export function createParty(role: PartyRole, input: PartyInput): Promise<Party> {
-  return request(`${BASE}/${role}`, { method: 'POST', body: input });
-}
+export const createParty = (role: PartyRole, input: PartyInput) =>
+  http.post<Party>(`${BASE}/${role}`, input);
 
-export function updateParty(role: PartyRole, id: string, input: PartyInput): Promise<Party> {
-  return request(`${BASE}/${role}/${enc(id)}`, { method: 'PUT', body: input });
-}
+export const updateParty = (role: PartyRole, id: string, input: PartyInput) =>
+  http.put<Party>(`${BASE}/${role}/${enc(id)}`, input);
 
-export function deleteParty(role: PartyRole, id: string): Promise<void> {
-  return request(`${BASE}/${role}/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteParty = (role: PartyRole, id: string) =>
+  http.delete(`${BASE}/${role}/${enc(id)}`);
 
 // Quotes.
 
-export function listQuotes(filters: DocumentFilters & PageParams, signal?: Signal) {
-  return listPage<Quote>('/quotes', filters, signal);
-}
+export const listQuotes = (filters: DocumentFilters & PageParams, signal?: Signal) =>
+  listPage<Quote>(`${BASE}/quotes`, filters, signal);
 
-export function getQuote(id: string, signal?: Signal): Promise<Quote> {
-  return request(`${BASE}/quotes/${enc(id)}`, { signal });
-}
+export const getQuote = (id: string, signal?: Signal) =>
+  http.get<Quote>(`${BASE}/quotes/${enc(id)}`, signal);
 
-export function createQuote(input: QuoteInput): Promise<Quote> {
-  return request(`${BASE}/quotes`, { method: 'POST', body: input });
-}
+export const createQuote = (input: QuoteInput) => http.post<Quote>(`${BASE}/quotes`, input);
 
-export function updateQuote(id: string, input: QuoteInput): Promise<Quote> {
-  return request(`${BASE}/quotes/${enc(id)}`, { method: 'PATCH', body: input });
-}
+export const updateQuote = (id: string, input: QuoteInput) =>
+  http.patch<Quote>(`${BASE}/quotes/${enc(id)}`, input);
 
-export function deleteQuote(id: string): Promise<void> {
-  return request(`${BASE}/quotes/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteQuote = (id: string) => http.delete(`${BASE}/quotes/${enc(id)}`);
 
-export function changeQuoteStatus(id: string, status: QuoteStatus): Promise<Quote> {
-  return request(`${BASE}/quotes/${enc(id)}/status`, { method: 'POST', body: { status } });
-}
+export const changeQuoteStatus = (id: string, status: QuoteStatus) =>
+  http.post<Quote>(`${BASE}/quotes/${enc(id)}/status`, { status });
 
 /** Converts an accepted quote into a draft invoice. */
-export function convertQuote(id: string): Promise<{ quote: Quote; invoice: Invoice }> {
-  return request(`${BASE}/quotes/${enc(id)}/convert`, { method: 'POST' });
-}
+export const convertQuote = (id: string) =>
+  http.post<{ quote: Quote; invoice: Invoice }>(`${BASE}/quotes/${enc(id)}/convert`);
 
-export function quotePdf(id: string): Promise<Download> {
-  return download(`${BASE}/quotes/${enc(id)}/pdf`, `quote-${id}.pdf`, { cache: 'no-store' });
-}
+export const quotePdf = (id: string) =>
+  download(`${BASE}/quotes/${enc(id)}/pdf`, `quote-${id}.pdf`, { cache: 'no-store' });
 
 // Invoices and credit notes.
 
-export function listInvoices(filters: DocumentFilters & PageParams, signal?: Signal) {
-  return listPage<Invoice>('/invoices', filters, signal);
-}
+export const listInvoices = (filters: DocumentFilters & PageParams, signal?: Signal) =>
+  listPage<Invoice>(`${BASE}/invoices`, filters, signal);
 
-export function getInvoice(id: string, signal?: Signal): Promise<Invoice> {
-  return request(`${BASE}/invoices/${enc(id)}`, { signal });
-}
+export const getInvoice = (id: string, signal?: Signal) =>
+  http.get<Invoice>(`${BASE}/invoices/${enc(id)}`, signal);
 
-export function createInvoice(input: InvoiceInput): Promise<Invoice> {
-  return request(`${BASE}/invoices`, { method: 'POST', body: input });
-}
+export const createInvoice = (input: InvoiceInput) => http.post<Invoice>(`${BASE}/invoices`, input);
 
-export function updateInvoice(id: string, input: InvoiceInput): Promise<Invoice> {
-  return request(`${BASE}/invoices/${enc(id)}`, { method: 'PATCH', body: input });
-}
+export const updateInvoice = (id: string, input: InvoiceInput) =>
+  http.patch<Invoice>(`${BASE}/invoices/${enc(id)}`, input);
 
-export function deleteInvoice(id: string): Promise<void> {
-  return request(`${BASE}/invoices/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteInvoice = (id: string) => http.delete(`${BASE}/invoices/${enc(id)}`);
 
 /** Issues a draft: assigns the definitive number, freezes it (sensitive). */
-export function issueInvoice(id: string): Promise<Invoice> {
-  return request(`${BASE}/invoices/${enc(id)}/issue`, { method: 'POST' });
-}
+export const issueInvoice = (id: string) => http.post<Invoice>(`${BASE}/invoices/${enc(id)}/issue`);
 
 /** Retries the PDF archiving of an issued invoice. */
-export function archiveInvoice(id: string): Promise<Invoice> {
-  return request(`${BASE}/invoices/${enc(id)}/archive`, { method: 'POST' });
-}
+export const archiveInvoice = (id: string) =>
+  http.post<Invoice>(`${BASE}/invoices/${enc(id)}/archive`);
 
 /** Drafts a credit note (whole invoice when `lines` is empty). */
-export function createCreditNote(
-  id: string,
-  input: { lines?: Line[]; reason?: string },
-): Promise<Invoice> {
-  return request(`${BASE}/invoices/${enc(id)}/credit-notes`, { method: 'POST', body: input });
-}
+export const createCreditNote = (id: string, input: { lines?: Line[]; reason?: string }) =>
+  http.post<Invoice>(`${BASE}/invoices/${enc(id)}/credit-notes`, input);
 
-export function invoicePdf(id: string): Promise<Download> {
-  return download(`${BASE}/invoices/${enc(id)}/pdf`, `invoice-${id}.pdf`, { cache: 'no-store' });
-}
+export const invoicePdf = (id: string) =>
+  download(`${BASE}/invoices/${enc(id)}/pdf`, `invoice-${id}.pdf`, { cache: 'no-store' });
 
-export function invoiceFacturX(id: string): Promise<Download> {
-  return download(`${BASE}/invoices/${enc(id)}/facturx.xml`, `invoice-${id}.xml`, {
+export const invoiceFacturX = (id: string) =>
+  download(`${BASE}/invoices/${enc(id)}/facturx.xml`, `invoice-${id}.xml`, {
     cache: 'no-store',
   });
-}
 
 /** ARN of a finance resource (files owner). */
 export function financeArn(site: string, type: string, id: string): string {

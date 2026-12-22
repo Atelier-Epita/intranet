@@ -5,16 +5,16 @@ import { SecretReveal } from '../../components/SecretReveal';
 import { AGENT_KINDS } from './queries';
 
 /** Environment of the reference agent (`services/devices/cmd/devices-agent`). */
-export function agentEnv(apiKey: string, apiUrl = publicApiUrl()): string {
+function agentEnv(apiKey: string): string {
   return [
-    `DEVICES_API_URL=${apiUrl}`,
+    `DEVICES_API_URL=${publicApiUrl()}`,
     `DEVICES_API_KEY=${apiKey}`,
     'DEVICES_AGENT_DRIVER=mock',
     'DEVICES_AGENT_OUTPUT=-',
   ].join('\n');
 }
 
-export const AGENT_BUILD =
+const AGENT_BUILD =
   'GOOS=linux GOARCH=arm64 go build -o devices-agent ./services/devices/cmd/devices-agent';
 
 function Code({ children }: { children: string }) {

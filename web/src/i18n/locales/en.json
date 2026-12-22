@@ -18,15 +18,13 @@
     "saved": "Changes saved.",
     "edit": "Edit",
     "delete": "Delete",
-    "remove": "Remove"
+    "remove": "Remove",
+    "sensitiveHint": "Sensitive action: you may be asked to confirm with your second factor (passkey or TOTP app).",
+    "deleted": "Deleted."
   },
   "nav": {
     "label": "Main navigation",
-    "home": "Home",
-    "events": "Events",
-    "contact": "Contact",
-    "login": "Log in",
-    "intranet": "Intranet"
+    "home": "Home"
   },
   "prefs": {
     "language": "Language",
@@ -42,14 +40,10 @@
     "title": "Public events",
     "lead": "Workshops, open hours and meetups open to the public.",
     "noEventDay": "No event",
-    "none": "No public event in this period.",
     "loadError": "Unable to load events right now.",
     "allDay": "All day",
     "timeRange": "{{start}} – {{end}}",
     "externalGuests": "Open to external guests",
-    "period": "From {{from}} to {{to}}",
-    "previousPeriod": "Previous week",
-    "nextPeriod": "Next week",
     "today": "Today",
     "busy": "Reserved",
     "subscribeTitle": "Subscribe to the calendar",
@@ -84,12 +78,7 @@
       "sales": "Sales",
       "devices": "Machines",
       "admin": "Administration"
-    },
-    "comingSoonTitle": "Coming soon",
-    "comingSoonBody": "This module is under development.",
-    "welcome": "Hello {{name}}!",
-    "dashboardLead": "Follow the association activity here.",
-    "loadError": "Unable to load your session. Please try again."
+    }
   },
   "user": {
     "menu": "User menu",
@@ -115,8 +104,6 @@
     "hidden": "Hidden content"
   },
   "confirm": {
-    "confirm": "Confirm: {{action}}",
-    "cancel": "Cancel",
     "typeToConfirm": "To confirm, type “{{text}}”"
   },
   "copy": {
@@ -391,7 +378,6 @@
     "lead": "A personal ICS feed includes public events and the private events you may see. Its address is secret: do not share it.",
     "active": "Feed active since {{date}}.",
     "none": "No personal feed.",
-    "once": "Copy this address now: it will not be shown again.",
     "url": "Personal feed address",
     "create": "Create my feed",
     "rotate": "Regenerate address",

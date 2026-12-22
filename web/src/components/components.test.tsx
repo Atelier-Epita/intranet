@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { PublicEvent } from '../api/types';
 import { renderWithI18n } from '../test/render';
-import { ComingSoon } from './ComingSoon';
 import { EventList, groupByDay } from './EventList';
 import { Logo } from './Logo';
 import { matchesQuery, NarrowSearch } from './NarrowSearch';
@@ -118,15 +117,33 @@ describe('EventList', () => {
     expect(screen.getByText("Aujourd'hui")).toBeInTheDocument();
     expect(screen.getByText('Aucun événement')).toBeInTheDocument();
   });
+
+  it('shows busy slots as reserved with the site and location only', () => {
+    const at = ['2026-10-08T07:00:00Z', '2026-10-08T09:00:00Z'] as const;
+    const extra = { site_id: 'paris', location: 'Découpe laser', external_guests_allowed: true };
+    renderWithI18n(
+      <EventList
+        events={[
+          { ...event('a', ...at, extra), title: 'Réservé', busy: true },
+          { ...event('b', ...at, extra), title: 'Portes ouvertes' },
+        ]}
+        days={['2026-10-08']}
+        today="2026-10-08"
+        siteName={(id) => (id === 'paris' ? 'Paris' : undefined)}
+        renderExtra={() => <span>extra</span>}
+      />,
+      'en',
+    );
+    expect(screen.getByText('Reserved')).toBeInTheDocument();
+    expect(screen.getByText('Portes ouvertes')).toBeInTheDocument();
+    expect(screen.getAllByText('Paris · Découpe laser')).toHaveLength(2);
+    // Badges and extras are only shown for visible events.
+    expect(screen.getAllByText('Open to external guests')).toHaveLength(1);
+    expect(screen.getAllByText('extra')).toHaveLength(1);
+  });
 });
 
 describe('misc', () => {
-  it('renders the coming soon placeholder', () => {
-    renderWithI18n(<ComingSoon title="Projets" />, 'en');
-    expect(screen.getByRole('heading', { level: 1, name: 'Projets' })).toBeInTheDocument();
-    expect(screen.getByText('Coming soon')).toBeInTheDocument();
-  });
-
   it('renders the logo as an image only when titled', () => {
     const { rerender } = renderWithI18n(<Logo title="L'Atelier" />);
     expect(screen.getByRole('img', { name: "L'Atelier" })).toBeInTheDocument();

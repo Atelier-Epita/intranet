@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { getSheet } from '../../api/borrowing';
-import type { Sheet } from '../../api/borrowingTypes';
 import type { Item } from '../../api/inventoryTypes';
 
 /** Query keys of the borrowing module. */
@@ -74,9 +73,4 @@ export function isoToLocal(iso: string): string {
   const d = new Date(iso);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** Lines of a sheet not returned yet. */
-export function openLines(sheet: Sheet) {
-  return sheet.lines.filter((l) => !l.returned_at);
 }

@@ -1,4 +1,4 @@
-import { ApiError, type Download, download, pageQuery, type QueryValue, request } from './client';
+import { download, enc, http, importCsv, listPage, type Signal } from './client';
 import type {
   Asset,
   AssetInput,
@@ -21,126 +21,70 @@ import type {
   ReceiptInput,
   SalesImportReport,
 } from './salesTypes';
-import type { Page, PageParams } from './types';
+import type { PageParams } from './types';
 
-export const SALES_BASE = '/v1/sales';
-const BASE = SALES_BASE;
-const enc = encodeURIComponent;
-
-type Signal = AbortSignal | undefined;
-
-function listPage<T>(
-  path: string,
-  filters: object & PageParams,
-  signal?: Signal,
-): Promise<Page<T>> {
-  const { limit, cursor, ...rest } = filters as Record<string, QueryValue> & PageParams;
-  return request(`${BASE}${path}`, { query: { ...rest, ...pageQuery({ limit, cursor }) }, signal });
-}
+const BASE = '/v1/sales';
 
 // Categories.
 
-export function listCategories(filters: { deleted?: boolean } & PageParams, signal?: Signal) {
-  return listPage<Category>('/categories', filters, signal);
-}
+export const listCategories = (filters: { deleted?: boolean } & PageParams, signal?: Signal) =>
+  listPage<Category>(`${BASE}/categories`, filters, signal);
 
-export function getCategory(id: string, signal?: Signal): Promise<Category> {
-  return request(`${BASE}/categories/${enc(id)}`, { signal });
-}
+export const getCategory = (id: string, signal?: Signal) =>
+  http.get<Category>(`${BASE}/categories/${enc(id)}`, signal);
 
-export function createCategory(input: CategoryInput): Promise<Category> {
-  return request(`${BASE}/categories`, { method: 'POST', body: input });
-}
+export const createCategory = (input: CategoryInput) =>
+  http.post<Category>(`${BASE}/categories`, input);
 
-export function updateCategory(id: string, input: CategoryInput): Promise<Category> {
-  return request(`${BASE}/categories/${enc(id)}`, { method: 'PUT', body: input });
-}
+export const updateCategory = (id: string, input: CategoryInput) =>
+  http.put<Category>(`${BASE}/categories/${enc(id)}`, input);
 
-export function deleteCategory(id: string): Promise<void> {
-  return request(`${BASE}/categories/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteCategory = (id: string) => http.delete(`${BASE}/categories/${enc(id)}`);
 
-export function restoreCategory(id: string): Promise<Category> {
-  return request(`${BASE}/categories/${enc(id)}/restore`, { method: 'POST' });
-}
+export const restoreCategory = (id: string) =>
+  http.post<Category>(`${BASE}/categories/${enc(id)}/restore`);
 
 // Products.
 
-export function listProducts(filters: ProductFilters & PageParams, signal?: Signal) {
-  return listPage<Product>('/products', filters, signal);
-}
+export const listProducts = (filters: ProductFilters & PageParams, signal?: Signal) =>
+  listPage<Product>(`${BASE}/products`, filters, signal);
 
-export function getProduct(id: string, signal?: Signal): Promise<Product> {
-  return request(`${BASE}/products/${enc(id)}`, { signal });
-}
+export const getProduct = (id: string, signal?: Signal) =>
+  http.get<Product>(`${BASE}/products/${enc(id)}`, signal);
 
-export function createProduct(input: ProductInput): Promise<Product> {
-  return request(`${BASE}/products`, { method: 'POST', body: input });
-}
+export const createProduct = (input: ProductInput) => http.post<Product>(`${BASE}/products`, input);
 
-export function updateProduct(id: string, input: ProductInput): Promise<Product> {
-  return request(`${BASE}/products/${enc(id)}`, { method: 'PUT', body: input });
-}
+export const updateProduct = (id: string, input: ProductInput) =>
+  http.put<Product>(`${BASE}/products/${enc(id)}`, input);
 
-export function deleteProduct(id: string): Promise<void> {
-  return request(`${BASE}/products/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteProduct = (id: string) => http.delete(`${BASE}/products/${enc(id)}`);
 
-export function restoreProduct(id: string): Promise<Product> {
-  return request(`${BASE}/products/${enc(id)}/restore`, { method: 'POST' });
-}
+export const restoreProduct = (id: string) =>
+  http.post<Product>(`${BASE}/products/${enc(id)}/restore`);
 
-export async function bulkProducts(input: BulkInput): Promise<BulkResult[]> {
-  const res = await request<{ results: BulkResult[] }>(`${BASE}/products/bulk`, {
-    method: 'POST',
-    body: input,
-  });
-  return res.results;
-}
+export const bulkProducts = (input: BulkInput) =>
+  http.post<{ results: BulkResult[] }>(`${BASE}/products/bulk`, input).then((r) => r.results);
 
 /** Downloads the live products as CSV (re-importable as is). */
-export function exportProducts(): Promise<Download> {
-  return download(`${BASE}/products/export.csv`, 'produits.csv');
-}
+export const exportProducts = () => download(`${BASE}/products/export.csv`, 'produits.csv');
 
 /** Imports products from a CSV; validation failures (422) resolve with the line errors. */
-export async function importProducts(file: File, dryRun: boolean): Promise<SalesImportReport> {
-  const body = new FormData();
-  body.append('file', file);
-  try {
-    return await request(`${BASE}/products/import`, {
-      method: 'POST',
-      query: { dry_run: dryRun || undefined },
-      body,
-    });
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 422 && 'valid' in err.problem) {
-      return err.problem as unknown as SalesImportReport;
-    }
-    throw err;
-  }
-}
+export const importProducts = (file: File, dryRun: boolean) =>
+  importCsv<SalesImportReport>(`${BASE}/products/import`, file, dryRun);
 
 // Product assets.
 
-export function listAssets(productId: string, page: PageParams = {}, signal?: Signal) {
-  return listPage<Asset>(`/products/${enc(productId)}/assets`, page, signal);
-}
+export const listAssets = (productId: string, page: PageParams = {}, signal?: Signal) =>
+  listPage<Asset>(`${BASE}/products/${enc(productId)}/assets`, page, signal);
 
-export function createAsset(productId: string, input: AssetInput): Promise<Asset> {
-  return request(`${BASE}/products/${enc(productId)}/assets`, { method: 'POST', body: input });
-}
+export const createAsset = (productId: string, input: AssetInput) =>
+  http.post<Asset>(`${BASE}/products/${enc(productId)}/assets`, input);
 
-export function updateAsset(productId: string, id: string, input: AssetInput): Promise<Asset> {
-  return request(`${BASE}/products/${enc(productId)}/assets/${enc(id)}`, {
-    method: 'PATCH',
-    body: input,
-  });
-}
+export const updateAsset = (productId: string, id: string, input: AssetInput) =>
+  http.patch<Asset>(`${BASE}/products/${enc(productId)}/assets/${enc(id)}`, input);
 
-export function deleteAsset(productId: string, id: string): Promise<void> {
-  return request(`${BASE}/products/${enc(productId)}/assets/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteAsset = (productId: string, id: string) =>
+  http.delete(`${BASE}/products/${enc(productId)}/assets/${enc(id)}`);
 
 /** ARN of a product, owner of its uploaded files. */
 export function productArn(id: string): string {
@@ -149,74 +93,50 @@ export function productArn(id: string): string {
 
 // Promotions.
 
-export function listPromotions(filters: PromotionFilters & PageParams, signal?: Signal) {
-  return listPage<Promotion>('/promotions', filters, signal);
-}
+export const listPromotions = (filters: PromotionFilters & PageParams, signal?: Signal) =>
+  listPage<Promotion>(`${BASE}/promotions`, filters, signal);
 
-export function getPromotion(id: string, signal?: Signal): Promise<Promotion> {
-  return request(`${BASE}/promotions/${enc(id)}`, { signal });
-}
+export const getPromotion = (id: string, signal?: Signal) =>
+  http.get<Promotion>(`${BASE}/promotions/${enc(id)}`, signal);
 
-export function createPromotion(input: PromotionInput): Promise<Promotion> {
-  return request(`${BASE}/promotions`, { method: 'POST', body: input });
-}
+export const createPromotion = (input: PromotionInput) =>
+  http.post<Promotion>(`${BASE}/promotions`, input);
 
-export function updatePromotion(id: string, input: PromotionInput): Promise<Promotion> {
-  return request(`${BASE}/promotions/${enc(id)}`, { method: 'PUT', body: input });
-}
+export const updatePromotion = (id: string, input: PromotionInput) =>
+  http.put<Promotion>(`${BASE}/promotions/${enc(id)}`, input);
 
-export function deletePromotion(id: string): Promise<void> {
-  return request(`${BASE}/promotions/${enc(id)}`, { method: 'DELETE' });
-}
+export const deletePromotion = (id: string) => http.delete(`${BASE}/promotions/${enc(id)}`);
 
-export function restorePromotion(id: string): Promise<Promotion> {
-  return request(`${BASE}/promotions/${enc(id)}/restore`, { method: 'POST' });
-}
+export const restorePromotion = (id: string) =>
+  http.post<Promotion>(`${BASE}/promotions/${enc(id)}/restore`);
 
 // Orders.
 
-export function listOrders(filters: OrderFilters & PageParams, signal?: Signal) {
-  return listPage<Order>('/orders', filters, signal);
-}
+export const listOrders = (filters: OrderFilters & PageParams, signal?: Signal) =>
+  listPage<Order>(`${BASE}/orders`, filters, signal);
 
-export function getOrder(id: string, signal?: Signal): Promise<Order> {
-  return request(`${BASE}/orders/${enc(id)}`, { signal });
-}
+export const getOrder = (id: string, signal?: Signal) =>
+  http.get<Order>(`${BASE}/orders/${enc(id)}`, signal);
 
-export function createOrder(input: OrderInput): Promise<Order> {
-  return request(`${BASE}/orders`, { method: 'POST', body: input });
-}
+export const createOrder = (input: OrderInput) => http.post<Order>(`${BASE}/orders`, input);
 
-export function updateOrder(id: string, input: OrderInput): Promise<Order> {
-  return request(`${BASE}/orders/${enc(id)}`, { method: 'PUT', body: input });
-}
+export const updateOrder = (id: string, input: OrderInput) =>
+  http.put<Order>(`${BASE}/orders/${enc(id)}`, input);
 
-export function deleteOrder(id: string): Promise<void> {
-  return request(`${BASE}/orders/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteOrder = (id: string) => http.delete(`${BASE}/orders/${enc(id)}`);
 
-export function changeOrderStatus(id: string, status: OrderStatus): Promise<Order> {
-  return request(`${BASE}/orders/${enc(id)}/status`, { method: 'POST', body: { status } });
-}
+export const changeOrderStatus = (id: string, status: OrderStatus) =>
+  http.post<Order>(`${BASE}/orders/${enc(id)}/status`, { status });
 
-export function createOrderQuote(id: string): Promise<Order> {
-  return request(`${BASE}/orders/${enc(id)}/quote`, { method: 'POST' });
-}
+export const createOrderQuote = (id: string) => http.post<Order>(`${BASE}/orders/${enc(id)}/quote`);
 
-export function createOrderInvoice(id: string, input: InvoiceRequest): Promise<Order> {
-  return request(`${BASE}/orders/${enc(id)}/invoices`, { method: 'POST', body: input });
-}
+export const createOrderInvoice = (id: string, input: InvoiceRequest) =>
+  http.post<Order>(`${BASE}/orders/${enc(id)}/invoices`, input);
 
-export function receiveOrderLine(id: string, line: string, input: ReceiptInput): Promise<Order> {
-  return request(`${BASE}/orders/${enc(id)}/lines/${enc(line)}/receipt`, {
-    method: 'POST',
-    body: input,
-  });
-}
+export const receiveOrderLine = (id: string, line: string, input: ReceiptInput) =>
+  http.post<Order>(`${BASE}/orders/${enc(id)}/lines/${enc(line)}/receipt`, input);
 
-export async function listOrderRevisions(id: string, signal?: Signal): Promise<OrderRevision[]> {
-  const res = await request<{ items: OrderRevision[] }>(`${BASE}/orders/${enc(id)}/revisions`, {
-    signal,
-  });
-  return res.items;
-}
+export const listOrderRevisions = (id: string, signal?: Signal) =>
+  http
+    .get<{ items: OrderRevision[] }>(`${BASE}/orders/${enc(id)}/revisions`, signal)
+    .then((r) => r.items);

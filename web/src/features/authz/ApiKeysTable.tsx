@@ -7,10 +7,7 @@ import { formatDateTime } from '../../lib/dates';
 import { KEY_STATE_TONES, keyState } from './apiKeys';
 
 export interface ApiKeysTableProps
-  extends Pick<
-    DataTableProps<ApiKey>,
-    'rows' | 'isLoading' | 'error' | 'onRetry' | 'rowActions' | 'pagination' | 'header'
-  > {
+  extends Pick<DataTableProps<ApiKey>, 'query' | 'rows' | 'rowActions' | 'pagination'> {
   /** Show the owner column (administration list). */
   showOwner?: boolean;
 }

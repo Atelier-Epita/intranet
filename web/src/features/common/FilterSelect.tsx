@@ -1,24 +1,20 @@
 import { useTranslation } from 'react-i18next';
-import { SelectField, type SelectOption } from '../../components/form/fields';
+import { SelectField, type SelectFieldProps } from '../../components/form/fields';
 
 const ALL = '__all';
 
-export interface FilterSelectProps {
-  label: string;
-  /** Selected id ('' for "all"). */
-  value: string;
-  onChange: (id: string) => void;
-  options: readonly SelectOption[];
-  className?: string;
+export interface FilterSelectProps extends SelectFieldProps {
+  /** Text of the first choice, whose value is '' (default "Tous"). */
+  allLabel?: string;
 }
 
-/** List filter: a select whose first choice ("Tous") clears the filter. */
-export function FilterSelect({ value, onChange, options, ...props }: FilterSelectProps) {
+/** Select whose first choice stands for "no restriction" and gives an empty value. */
+export function FilterSelect({ value, onChange, options, allLabel, ...props }: FilterSelectProps) {
   const { t } = useTranslation();
   return (
     <SelectField
       {...props}
-      options={[{ id: ALL, label: t('ui.filters.all') }, ...options]}
+      options={[{ id: ALL, label: allLabel ?? t('ui.filters.all') }, ...options]}
       value={value || ALL}
       onChange={(id) => onChange(id === ALL ? '' : id)}
     />

@@ -100,9 +100,3 @@ export function promotionInput(v: PromotionValues): {
     },
   };
 }
-
-/** Moves `id` in or out of a selection (product or category ids of a promotion). */
-export function toggleId(ids: readonly string[], id: string, on: boolean): string[] {
-  const rest = ids.filter((i) => i !== id);
-  return on ? [...rest, id] : rest;
-}

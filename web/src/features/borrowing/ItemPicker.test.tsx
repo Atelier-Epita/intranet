@@ -8,8 +8,6 @@ import { ItemPicker } from './ItemPicker';
 
 afterEach(() => {
   removeCamera();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
 describe('ItemPicker scans', () => {

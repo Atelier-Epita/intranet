@@ -1,16 +1,15 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { CheckCircle, Edit01, PackageCheck, ShoppingCart01, XCircle } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import { movePurchase, type PurchaseAction } from '../../api/financeOps';
 import type { Purchase } from '../../api/financeOpsTypes';
 import { useSession } from '../../app/SessionContext';
+import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { Permissions } from '../../lib/permissions';
 import { capable, paymentAccess } from './access';
-import { useActionModal, useEditorModal } from './overlays';
-import { financeKeys } from './queries';
+import { useDocModal } from './overlays';
 import { ActionRow } from './ui';
-import { useActionDialog } from './useActionDialog';
+import { useStoreDoc } from './useStoreDoc';
 
 /** Workflow actions of a purchase allowed to the caller (server capabilities first). */
 export function usePurchaseRights(purchase: Purchase) {
@@ -43,27 +42,21 @@ export interface PurchaseActionsProps {
 /** Buttons of the purchase slide-out; forms open in modals, simple moves are confirmed. */
 export function PurchaseActions({ purchase, rights }: PurchaseActionsProps) {
   const { t } = useTranslation();
-  const client = useQueryClient();
+  const store = useStoreDoc('purchases');
   const dialog = useActionDialog();
-  const editor = useEditorModal('purchase-edit');
-  const decision = useActionModal('purchase-decision');
-  const receive = useActionModal('purchase-receive');
-  const invoice = useActionModal('purchase-invoice');
-  const pay = useActionModal('purchase-payment');
+  const editor = useDocModal('purchase-edit');
+  const decision = useDocModal('purchase-decision');
+  const receive = useDocModal('purchase-receive');
+  const invoice = useDocModal('purchase-invoice');
+  const pay = useDocModal('purchase-payment');
 
   function move(action: PurchaseAction, title: string, label: string, success: string) {
-    const destructive = action === 'cancel';
     dialog.ask({
       title,
       confirmLabel: label,
-      destructive,
-      sensitive: true,
+      destructive: action === 'cancel',
       success,
-      run: async () => {
-        const p = await movePurchase(purchase.id, action);
-        client.setQueryData(financeKeys.detail('purchases', p.id), p);
-        await client.invalidateQueries({ queryKey: financeKeys.list('purchases') });
-      },
+      run: async () => store(await movePurchase(purchase.id, action)),
     });
   }
 

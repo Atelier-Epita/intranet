@@ -17,7 +17,7 @@ function render(content: Content, overlay: RouteOverlay) {
 }
 
 export type RouteModalProps = RouteOverlayProps &
-  Omit<AppModalProps, 'isOpen' | 'onOpenChange' | 'children' | 'footer'> & {
+  Omit<AppModalProps, 'isOpen' | 'onClose' | 'children' | 'footer'> & {
     footer?: Content;
   };
 
@@ -31,7 +31,7 @@ export function RouteModal({ name, keys, idKey, children, footer, ...props }: Ro
     <AppModal
       {...props}
       isOpen={overlay.isOpen}
-      onOpenChange={overlay.onOpenChange}
+      onClose={overlay.close}
       footer={footer ? render(footer, overlay) : undefined}
     >
       {overlay.isOpen ? render(children, overlay) : null}
@@ -40,7 +40,7 @@ export function RouteModal({ name, keys, idKey, children, footer, ...props }: Ro
 }
 
 export type RouteSlideoutProps = RouteOverlayProps &
-  Omit<AppSlideoutProps, 'isOpen' | 'onOpenChange' | 'children' | 'footer'> & {
+  Omit<AppSlideoutProps, 'isOpen' | 'onClose' | 'children' | 'footer'> & {
     footer?: Content;
   };
 
@@ -58,7 +58,7 @@ export function RouteSlideout({
     <AppSlideout
       {...props}
       isOpen={overlay.isOpen}
-      onOpenChange={overlay.onOpenChange}
+      onClose={overlay.close}
       footer={footer ? render(footer, overlay) : undefined}
     >
       {overlay.isOpen ? render(children, overlay) : null}

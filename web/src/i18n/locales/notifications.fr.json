@@ -8,7 +8,6 @@
   "markRead": "Marquer comme lu",
   "onlyUnread": "Non lues uniquement",
   "unreadBadge": "Non lue",
-  "open": "Ouvrir",
   "page": {
     "title": "Notifications",
     "lead": "Les notifications de l'intranet. Choisissez ce que vous recevez et par quel canal dans votre profil.",
@@ -17,7 +16,6 @@
   "prefs": {
     "title": "Notifications",
     "lead": "Choisissez, pour chaque type de notification, les canaux sur lesquels vous la recevez. Discord et webhook utilisent les webhooks personnels ci-dessous.",
-    "type": "Type de notification",
     "optIn": "sur inscription",
     "customised": "personnalisé",
     "reset": "Valeurs par défaut",
@@ -99,7 +97,6 @@
     "types": "Types diffusés",
     "typesHint": "Aucun type coché : tous les types diffusables.",
     "submit": "Créer le webhook",
-    "cancel": "Annuler",
     "active": "Actif",
     "inactive": "Désactivé",
     "enable": "Activer",
@@ -128,7 +125,6 @@
     "empty": "Aucun envoi.",
     "date": "Date",
     "notification": "Notification",
-    "channel": "Canal",
     "state": "État",
     "attempts": "Tentatives",
     "status": {
@@ -143,14 +139,11 @@
     "subject": "Titre",
     "body": "Message",
     "link": "Lien",
-    "linkHint": "Chemin de l'intranet commençant par /, par exemple /app/evenements.",
+    "linkHint": "Chemin de l'intranet commençant par /, par exemple /app/events.",
     "send": "Envoyer l'annonce",
     "sent": "Annonce envoyée.",
     "history": "Annonces envoyées",
     "empty": "Aucune annonce envoyée.",
     "new": "Nouvelle annonce"
-  },
-  "admin": {
-    "title": "Notifications"
   }
 }

@@ -1,27 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { type AppRenderOptions, mockApi, page, problem } from '../../test/app';
-import { chooseOption } from '../../test/fields';
 import { sites } from '../../test/fixtures';
 import { PROJECT_ID, project } from '../../test/projectFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
+import { chooseOption } from '../../test/ui';
 import { parseProjectsSearch } from './overlays';
 import { validateProject } from './ProjectFormModal';
 import { ProjectsPage } from './ProjectsPage';
-import {
-  capable,
-  formatCents,
-  nextStatuses,
-  parseEuros,
-  parseTags,
-  projectStatusTone,
-} from './queries';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+import { capable, parseEuros, parseTags, projectStatusTone } from './queries';
 
 const P = `/v1/projects/${PROJECT_ID}`;
 const writer = [Permissions.projectsRead, Permissions.projectsCreate];
@@ -31,16 +20,13 @@ function renderPage(url: string, options: AppRenderOptions = {}) {
 }
 
 describe('project helpers', () => {
-  it('computes transitions, tones, money, tags and search params', () => {
-    expect(nextStatuses('draft')).toEqual(['quoted', 'in_progress', 'cancelled']);
-    expect(nextStatuses('closed')).toEqual([]);
+  it('computes tones, money, tags and search params', () => {
     expect(projectStatusTone('cancelled')).toBe('error');
     expect(projectStatusTone('in_progress')).toBe('brand');
     expect(projectStatusTone('closed')).toBe('gray');
     expect(parseEuros('12,5')).toBe(1250);
     expect(parseEuros('-3')).toBe(-300);
     expect(parseEuros('1.234')).toBeUndefined();
-    expect(formatCents(1250, 'en')).toBe('€12.50');
     expect(parseTags(' a, b ,a,, ')).toEqual(['a', 'b']);
     expect(capable(project(), 'update')).toBe(true);
     expect(capable(project({ capabilities: undefined }), 'update')).toBe(false);

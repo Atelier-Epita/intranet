@@ -2,8 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { guard } from '../../../app/guard';
 import { InventoryPage } from '../../../features/inventory/InventoryPage';
 import { Permissions } from '../../../lib/permissions';
-
-const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+import { searchText } from '../../../lib/searchText';
 
 /** Inventory list state in the URL: initial filters and the open modal / slide-out. */
 export interface InventorySearch {
@@ -20,12 +19,12 @@ export interface InventorySearch {
 export const Route = createFileRoute('/app/inventory/')({
   beforeLoad: guard(Permissions.inventoryRead),
   validateSearch: (search: Record<string, unknown>): InventorySearch => ({
-    site: str(search.site),
-    location: str(search.location),
-    modal: str(search.modal),
-    panel: str(search.panel),
-    id: str(search.id),
-    tab: str(search.tab),
+    site: searchText(search.site),
+    location: searchText(search.location),
+    modal: searchText(search.modal),
+    panel: searchText(search.panel),
+    id: searchText(search.id),
+    tab: searchText(search.tab),
   }),
   component: InventoryRoute,
 });

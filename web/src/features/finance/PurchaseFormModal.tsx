@@ -1,49 +1,39 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getPurchase, listBudgets, requestPurchase, updatePurchase } from '../../api/financeOps';
-import type { Purchase, PurchaseInput } from '../../api/financeOpsTypes';
-import { QueryState } from '../../app/QueryState';
+import type { Purchase } from '../../api/financeOpsTypes';
 import { useSession } from '../../app/SessionContext';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
-import { SelectField, TextAreaField, TextInput } from '../../components/form/fields';
-import { AppModal } from '../../components/overlay/AppModal';
-import { toast } from '../../components/toast';
+import { TextAreaField, TextInput } from '../../components/form/fields';
+import { bindFields, useFormValues } from '../../components/form/formValues';
+import { LoadedForm } from '../../components/form/LoadedForm';
+import { useFormSave } from '../../components/form/useFormSave';
 import { Permissions } from '../../lib/permissions';
+import { FilterSelect } from '../common/FilterSelect';
+import { SiteField } from '../common/SiteField';
 import { ProjectPicker } from '../projects/ProjectPicker';
+import type { EditorProps } from './DocumentListPage';
 import { LineEditor } from './LineEditor';
 import { PartyPicker, StockItemPicker } from './pickers';
-import { type PurchaseValues, purchaseInput, purchaseValues } from './purchaseForm';
+import { purchaseInput, purchaseValues } from './purchaseForm';
 import { currentYear, financeKeys } from './queries';
-import { SiteField } from './ui';
-
-const NONE = 'none';
-
-export interface PurchaseFormModalProps {
-  /** Request to edit; undefined to create one. */
-  id?: string;
-  onClose: () => void;
-  onCreated: (p: Purchase) => void;
-}
+import { useStoreDoc } from './useStoreDoc';
 
 /** Purchase request editor: budget, supplier, lines linked to consumables. */
-export function PurchaseFormModal({ id, onClose, onCreated }: PurchaseFormModalProps) {
+export function PurchaseFormModal({ id, ...props }: EditorProps) {
   const { t } = useTranslation();
-  const query = useQuery({
-    queryKey: financeKeys.detail('purchases', id ?? ''),
-    queryFn: ({ signal }) => getPurchase(id ?? '', signal),
-    enabled: Boolean(id),
-  });
-  if (!id) return <PurchaseForm onClose={onClose} onCreated={onCreated} />;
-  if (query.data)
-    return <PurchaseForm purchase={query.data} onClose={onClose} onCreated={onCreated} />;
   return (
-    <AppModal isOpen onOpenChange={(o) => !o && onClose()} title={t('common.edit')} size="xl">
-      <QueryState query={query} lines={8}>
-        {() => null}
-      </QueryState>
-    </AppModal>
+    <LoadedForm
+      id={id}
+      queryKey={(docId) => financeKeys.detail('purchases', docId)}
+      load={getPurchase}
+      onClose={props.onClose}
+      title={t('common.edit')}
+      size="xl"
+      lines={8}
+    >
+      {(purchase) => <PurchaseForm purchase={purchase} {...props} />}
+    </LoadedForm>
   );
 }
 
@@ -51,52 +41,38 @@ function PurchaseForm({
   purchase,
   onClose,
   onCreated,
-}: Omit<PurchaseFormModalProps, 'id'> & { purchase?: Purchase }) {
+}: Omit<EditorProps, 'id'> & { purchase?: Purchase }) {
   const { t, i18n } = useTranslation();
   const { can } = useSession();
-  const client = useQueryClient();
-  const [v, setV] = useState<PurchaseValues>(() => purchaseValues(purchase, i18n.language));
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (patch: Partial<PurchaseValues>) => setV((cur) => ({ ...cur, ...patch }));
+  const store = useStoreDoc('purchases');
+  const [v, set] = useFormValues(() => purchaseValues(purchase, i18n.language));
   const budgets = useQuery({
     queryKey: [...financeKeys.list('budgets'), 'choice', v.site_id, v.project_id],
     queryFn: ({ signal }) =>
       listBudgets(
-        { site: v.site_id, project: v.project_id || undefined, year: currentYear(), limit: 100 },
+        { site: v.site_id, project: v.project_id, year: currentYear(), limit: 100 },
         signal,
       ),
     enabled: Boolean(v.site_id),
   });
-  const save = useMutation({
-    mutationFn: (input: PurchaseInput) =>
-      purchase ? updatePurchase(purchase.id, input) : requestPurchase(input),
-    onSuccess: (p) => {
-      client.setQueryData(financeKeys.detail('purchases', p.id), p);
-      void client.invalidateQueries({ queryKey: financeKeys.list('purchases') });
-      toast.success(t(purchase ? 'common.saved' : 'finance.purchases.requested'));
+  const { errors, modal } = useFormSave({
+    validate: () => purchaseInput(purchase ? { ...v, site_id: purchase.site_id } : v),
+    save: (input) => (purchase ? updatePurchase(purchase.id, input) : requestPurchase(input)),
+    success: t(purchase ? 'common.saved' : 'finance.purchases.requested'),
+    onSaved: (saved) => {
+      void store(saved);
       if (purchase) onClose();
-      else onCreated(p);
+      else onCreated(saved);
     },
   });
-  const all = mergeFieldErrors(errors, save.error);
-
-  function submit() {
-    const { input, errors: found } = purchaseInput(
-      purchase ? { ...v, site_id: purchase.site_id } : v,
-    );
-    setErrors(found);
-    if (input) save.mutate(input);
-  }
+  const field = bindFields(v, set, errors);
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(o) => !o && onClose()}
+      {...modal}
+      onClose={onClose}
       title={purchase ? purchase.title : t('finance.purchases.new')}
       size="xl"
-      onSubmit={submit}
-      isSubmitting={save.isPending}
-      error={save.error}
       submitLabel={purchase ? t('common.save') : t('finance.purchases.submit')}
     >
       <div className="grid gap-4 sm:grid-cols-2">
@@ -106,42 +82,34 @@ function PurchaseForm({
             value={v.site_id}
             onChange={(s) => set({ site_id: s, budget_id: '' })}
             isRequired
-            error={all.site_id}
+            error={errors.site_id}
           />
         )}
         <TextInput
           label={t('finance.fields.title')}
           isRequired
           maxLength={200}
-          value={v.title}
-          onChange={(title) => set({ title })}
-          error={all.title}
+          {...field('title')}
         />
         <ProjectPicker
           label={t('finance.fields.project')}
           site={v.site_id || undefined}
           value={v.project_id}
           onChange={(p) => set({ project_id: p, budget_id: '' })}
-          error={all.project_id}
+          error={errors.project_id}
         />
-        <SelectField
+        <FilterSelect
           label={t('finance.fields.budget')}
           hint={t('finance.purchases.budgetHint')}
-          value={v.budget_id || NONE}
-          onChange={(b) => set({ budget_id: b === NONE ? '' : b })}
-          error={all.budget_id}
-          options={[
-            { id: NONE, label: t('finance.none') },
-            ...(budgets.data?.items ?? []).map((b) => ({ id: b.id, label: b.name })),
-          ]}
+          {...field('budget_id')}
+          allLabel={t('finance.none')}
+          options={(budgets.data?.items ?? []).map((b) => ({ id: b.id, label: b.name }))}
         />
         {can(Permissions.supplierRead) && (
           <PartyPicker
             party="suppliers"
             label={t('finance.fields.supplier')}
-            value={v.supplier_id}
-            onChange={(s) => set({ supplier_id: s })}
-            error={all.supplier_id}
+            {...field('supplier_id')}
           />
         )}
         <TextInput
@@ -149,21 +117,18 @@ function PurchaseForm({
           hint={t('finance.purchases.accountHint')}
           inputMode="numeric"
           maxLength={8}
-          value={v.account}
-          onChange={(account) => set({ account })}
-          error={all.account}
+          {...field('account')}
         />
       </div>
       <TextAreaField
         label={t('finance.purchases.justification')}
         rows={3}
-        value={v.justification}
-        onChange={(justification) => set({ justification })}
+        {...field('justification')}
       />
       <LineEditor
         rows={v.rows}
         onChange={(rows) => set({ rows })}
-        errors={all}
+        errors={errors}
         extra={(row, update, i) => (
           <StockItemPicker
             label={t('finance.purchases.item')}

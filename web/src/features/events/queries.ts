@@ -8,7 +8,6 @@ import { Permissions } from '../../lib/permissions';
 
 /** Query keys of the events module. */
 export const eventKeys = {
-  all: ['events'] as const,
   occurrences: () => ['events', 'occurrences'] as const,
   detail: (id: string) => ['events', 'detail', id] as const,
   token: () => ['events', 'calendar-token'] as const,
@@ -36,33 +35,14 @@ export function useEvent(id: string, enabled = true) {
   });
 }
 
-/** Whether `err` is a 409 (stale version or concurrent modification). */
-export function isConflict(err: unknown): boolean {
-  return err instanceof ApiError && err.status === 409;
-}
-
 /**
  * Handles a 409 on an event write (stale version): reloads the event so the caller shows the
  * latest version. Returns whether `err` was a conflict.
  */
 export function refetchOnConflict(client: QueryClient, eventId: string, err: unknown): boolean {
-  if (!isConflict(err)) return false;
+  if (!(err instanceof ApiError && err.status === 409)) return false;
   void client.invalidateQueries({ queryKey: eventKeys.detail(eventId) });
   return true;
-}
-
-export { type PlanningView, VIEWS } from './search';
-
-/** Monday (YYYY-MM-DD) of the week containing `day`. */
-export function weekStart(day: string): string {
-  const d = new Date(`${day}T12:00:00Z`);
-  const offset = (d.getUTCDay() + 6) % 7;
-  return new Date(d.getTime() - offset * 86_400_000).toISOString().slice(0, 10);
-}
-
-/** Event ID of an occurrence ID (`<event>:<unix start>` for recurring events). */
-export function eventIdOf(occurrenceId: string): string {
-  return occurrenceId.split(':')[0] ?? occurrenceId;
 }
 
 type Check = (permission?: string) => boolean;

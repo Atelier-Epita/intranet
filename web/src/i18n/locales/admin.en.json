@@ -105,7 +105,6 @@
   },
   "statuses": {
     "add": "New status",
-    "form": "Status",
     "key": "Key",
     "keyHint": "Lowercase, digits and _; cannot be changed later.",
     "label": "Label",
@@ -121,7 +120,6 @@
   },
   "trainingTypes": {
     "add": "New training",
-    "form": "Training",
     "empty": "No training type.",
     "name": "Name",
     "description": "Description",
@@ -130,14 +128,12 @@
     "validity_one": "valid for {{count}} day",
     "validity_other": "valid for {{count}} days",
     "noExpiry": "never expires",
-    "allSites": "Every site",
     "deleteConfirm": "Delete the “{{name}}” training? Existing validations are kept.",
     "edit": "Edit the training",
     "delete": "Delete the training",
     "deleted": "Training deleted."
   },
   "audit": {
-    "filters": "Audit log filters",
     "empty": "No record.",
     "details": "Details",
     "verified": "Verified",

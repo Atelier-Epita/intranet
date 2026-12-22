@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
 import { useState } from 'react';
@@ -9,15 +8,13 @@ import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { AddressField } from '../../components/form/AddressField';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { TextInput } from '../../components/form/fields';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
-import { toast } from '../../components/toast';
+import { useFormSave } from '../../components/form/useFormSave';
 import { PATTERNS } from '../../lib/forms';
 import { Permissions } from '../../lib/permissions';
 import { siteKeys, useSites } from '../members/queries';
-import { useItemModal } from './overlays';
+import { useItemEditor } from './useItemEditor';
 
 const EMPTY: Site = { id: '', name: '', address: '' };
 
@@ -25,30 +22,19 @@ const EMPTY: Site = { id: '', name: '', address: '' };
 export function SitesEditor() {
   const { t } = useTranslation();
   const { can } = useSession();
-  const client = useQueryClient();
-  const confirm = useConfirm();
   const sites = useSites();
-  const form = useItemModal('site');
-  const remove = useMutation({
-    mutationFn: deleteSite,
-    onSuccess: () => {
-      toast.success(t('organization.siteDeleted'));
-      return client.invalidateQueries({ queryKey: siteKeys.all });
-    },
-  });
   const manage = can(Permissions.sitesManage);
-  const editing =
-    form.id && form.id !== 'new' ? sites.data?.find((s) => s.id === form.id) : undefined;
-
-  async function onDelete(s: Site) {
-    const ok = await confirm({
+  const editor = useItemEditor<Site>({
+    name: 'site',
+    rows: sites.data,
+    remove: deleteSite,
+    queryKey: siteKeys.all,
+    texts: (s) => ({
       title: t('organization.deleteSite'),
       description: t('organization.deleteSiteConfirm', { name: s.name }),
-      confirmLabel: t('common.delete'),
-      destructive: true,
-    });
-    if (ok) remove.mutate(s.id);
-  }
+      deleted: t('organization.siteDeleted'),
+    }),
+  });
 
   const columns: Column<Site>[] = [
     { id: 'name', header: t('organization.siteName'), isRowHeader: true, cell: (s) => s.name },
@@ -68,36 +54,25 @@ export function SitesEditor() {
           {t('organization.sites')}
         </h2>
         {manage && (
-          <Button size="sm" iconLeading={Plus} onPress={() => form.open({ item: 'new' })}>
+          <Button size="sm" iconLeading={Plus} onPress={editor.add}>
             {t('organization.addSite')}
           </Button>
         )}
       </div>
-      {remove.isError && <ProblemAlert error={remove.error} />}
+      {editor.removeError && <ProblemAlert error={editor.removeError} />}
       <DataTable
         label={t('organization.sites')}
         columns={columns}
-        rows={sites.data}
+        query={sites}
         getRowId={(s) => s.id}
-        isLoading={sites.isPending}
-        error={sites.error}
-        onRetry={() => sites.refetch()}
-        rowActions={
-          manage
-            ? (s) => [
-                { id: 'edit', label: t('common.edit'), onAction: () => form.open({ item: s.id }) },
-                {
-                  id: 'delete',
-                  label: t('common.delete'),
-                  destructive: true,
-                  onAction: () => void onDelete(s),
-                },
-              ]
-            : undefined
-        }
+        rowActions={manage ? editor.rowActions : undefined}
       />
-      {manage && form.isOpen && (form.id === 'new' || editing) && (
-        <SiteFormModal key={form.id} site={editing} onClose={form.close} />
+      {manage && editor.form && (
+        <SiteFormModal
+          key={editor.form.key}
+          site={editor.form.item}
+          onClose={editor.form.onClose}
+        />
       )}
     </section>
   );
@@ -115,33 +90,19 @@ export function validateSite(site: Site): Record<string, string> {
 
 function SiteFormModal({ site: initial, onClose }: { site?: Site; onClose: () => void }) {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const [site, setSite] = useState(initial ?? EMPTY);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const mutation = useMutation({
-    mutationFn: () => putSite({ ...site, name: site.name.trim(), address: site.address.trim() }),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: siteKeys.all });
-      toast.success(t('common.saved'));
-      onClose();
-    },
+  const { errors, modal } = useFormSave({
+    validate: () => ({ input: site, errors: validateSite(site) }),
+    save: (s) => putSite({ ...s, name: s.name.trim(), address: s.address.trim() }),
+    invalidate: [siteKeys.all],
+    onSaved: onClose,
   });
-  const fieldErrors = mergeFieldErrors(errors, mutation.error);
-
-  function submit() {
-    const found = validateSite(site);
-    setErrors(found);
-    if (Object.keys(found).length === 0) mutation.mutate();
-  }
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      {...modal}
+      onClose={onClose}
       title={initial ? t('organization.editSite') : t('organization.addSite')}
-      onSubmit={submit}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
     >
       <TextInput
         label={t('organization.siteId')}
@@ -150,7 +111,7 @@ function SiteFormModal({ site: initial, onClose }: { site?: Site; onClose: () =>
         onChange={(id) => setSite({ ...site, id })}
         maxLength={64}
         isDisabled={Boolean(initial)}
-        error={fieldErrors.id}
+        error={errors.id}
         isRequired
       />
       <TextInput
@@ -158,7 +119,7 @@ function SiteFormModal({ site: initial, onClose }: { site?: Site; onClose: () =>
         value={site.name}
         onChange={(name) => setSite({ ...site, name })}
         maxLength={200}
-        error={fieldErrors.name}
+        error={errors.name}
         isRequired
       />
       <AddressField
@@ -166,7 +127,7 @@ function SiteFormModal({ site: initial, onClose }: { site?: Site; onClose: () =>
         value={site.address}
         onChange={(address) => setSite({ ...site, address })}
         maxLength={500}
-        error={fieldErrors.address}
+        error={errors.address}
       />
     </FormModal>
   );

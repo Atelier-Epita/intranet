@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { stubObjectUrls } from '../test/stockFixtures';
 import {
   clearBorrowingContext,
@@ -8,12 +8,6 @@ import {
 } from './borrowingContext';
 import { captureFrame, codeFromQr, createQrDetector, hasLiveCamera, stopStream } from './camera';
 import { useObjectUrl } from './useObjectUrl';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  sessionStorage.clear();
-});
 
 describe('camera helpers', () => {
   it('extracts label codes from QR texts', () => {

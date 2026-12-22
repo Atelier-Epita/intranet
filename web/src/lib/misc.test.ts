@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parsePrefs, readDocumentCookie, writePrefCookie } from './cookies';
-import { hasPreviousPage, nextPage, previousPage } from './cursorTrail';
 import { addDays, dayRange, formatDay, formatTime, isIsoDay, isoDay, startOfDayIso } from './dates';
-import { LOADER_TIMEOUT_MS, loaderSignal } from './loaderSignal';
+import { loaderSignal } from './loaderSignal';
 import { safeRedirect } from './redirect';
 
 describe('dates', () => {
@@ -29,20 +28,6 @@ describe('dates', () => {
   it('formats days and times', () => {
     expect(formatDay('2026-10-06', 'fr')).toBe('mardi 6 octobre');
     expect(formatTime('2026-10-06T16:30:00Z', 'fr')).toBe('18:30');
-  });
-});
-
-describe('cursor trail', () => {
-  it('goes forward and back', () => {
-    const p1 = {};
-    expect(hasPreviousPage(p1)).toBe(false);
-    const p2 = nextPage(p1, 'c2');
-    expect(p2).toEqual({ cursor: 'c2', trail: '' });
-    expect(hasPreviousPage(p2)).toBe(true);
-    const p3 = nextPage(p2, 'c3');
-    expect(p3).toEqual({ cursor: 'c3', trail: '~c2' });
-    expect(previousPage(p3)).toEqual({ cursor: 'c2', trail: '' });
-    expect(previousPage(previousPage(p3))).toEqual({ cursor: undefined, trail: undefined });
   });
 });
 
@@ -86,7 +71,5 @@ describe('loaderSignal', () => {
     expect(signal.aborted).toBe(false);
     ctrl.abort();
     expect(signal.aborted).toBe(true);
-    vi.useRealTimers();
-    expect(LOADER_TIMEOUT_MS).toBeGreaterThan(0);
   });
 });

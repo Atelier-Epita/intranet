@@ -5,8 +5,6 @@ import { CalendarTokenSection } from '../CalendarTokenSection';
 import { EventDetailsModal } from '../EventDetailsModal';
 import { EventEditor } from '../EventEditor';
 
-export { EVENT_MODALS, type EventModalName } from '../search';
-
 /**
  * Event modals of the planning, driven by the URL: `?modal=event&id=…&at=…` (details),
  * `?modal=event-new&start=…&end=…` (creation prefilled with the clicked slot),
@@ -45,7 +43,7 @@ export function EventModals({ canCreate }: { canCreate: boolean }) {
       )}
       <AppModal
         isOpen={feed.isOpen}
-        onOpenChange={feed.onOpenChange}
+        onClose={feed.close}
         title={t('calendarToken.title')}
         size="md"
       >

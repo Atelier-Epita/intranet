@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { PenTool01 } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
@@ -8,29 +7,20 @@ import { ProblemAlert } from '../../app/ProblemAlert';
 import { toast } from '../../components/toast';
 import { serverFieldErrors } from '../../lib/forms';
 import { PanelSection } from './PanelSection';
-import { borrowingKeys } from './queries';
+import { useSheetAction } from './useSheetAction';
 
-export interface SignSubmitProps {
-  sheet: Sheet;
-  /** Called when the API refuses the submission because the sheet has no item. */
-  onItemsRequired?: () => void;
-}
-
-/** Sends the draft to its borrower for electronic signature (the sheet is rendered as a PDF). */
-export function SignSubmit({ sheet, onItemsRequired }: SignSubmitProps) {
+/**
+ * Sends the draft to its borrower for electronic signature (the sheet is rendered as a PDF).
+ * `onItemsRequired` runs when the API refuses it because the sheet has no item.
+ */
+export function SignSubmit(props: { sheet: Sheet; onItemsRequired: () => void }) {
+  const { sheet, onItemsRequired } = props;
   const { t } = useTranslation();
-  const client = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: () => submitSheet(sheet.id),
-    onSuccess: (next) => {
-      client.setQueryData(borrowingKeys.sheet(sheet.id), next);
-      void client.invalidateQueries({ queryKey: borrowingKeys.lists() });
-      toast.success(t('borrowing.sign.sent'));
-    },
-    onError: (err) => {
-      if (serverFieldErrors(err).item_ids) onItemsRequired?.();
-    },
-  });
+  const mutation = useSheetAction(
+    sheet,
+    () => submitSheet(sheet.id),
+    () => toast.success(t('borrowing.sign.sent')),
+  );
   const itemsError = mutation.isError && Boolean(serverFieldErrors(mutation.error).item_ids);
 
   return (
@@ -47,7 +37,11 @@ export function SignSubmit({ sheet, onItemsRequired }: SignSubmitProps) {
         iconLeading={PenTool01}
         className="max-sm:w-full sm:self-start"
         isLoading={mutation.isPending}
-        onPress={() => mutation.mutate()}
+        onPress={() =>
+          mutation.mutate(undefined, {
+            onError: (err) => serverFieldErrors(err).item_ids && onItemsRequired(),
+          })
+        }
       >
         {t('borrowing.sign.submit')}
       </Button>

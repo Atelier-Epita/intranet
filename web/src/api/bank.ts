@@ -1,10 +1,8 @@
-import { pageQuery, request } from './client';
-import type { Page, PageParams } from './types';
+import { enc, http, listPage, request, type Signal } from './client';
+import type { PageParams } from './types';
 
 /** Bank-sync API (`services/bank-sync/openapi.yaml`). */
 const BASE = '/v1/bank';
-const enc = encodeURIComponent;
-type Signal = AbortSignal | undefined;
 
 export const BANK_PROVIDERS = ['mock', 'wise', 'enablebanking'] as const;
 export type BankProvider = (typeof BANK_PROVIDERS)[number];
@@ -74,62 +72,41 @@ export interface TransactionFilters {
   direction?: 'credit' | 'debit';
 }
 
-function page<T>(path: string, query: object & PageParams, signal?: Signal) {
-  const { limit, cursor, ...rest } = query as Record<string, string | undefined> & PageParams;
-  return request<Page<T>>(`${BASE}${path}`, {
-    query: { ...rest, ...pageQuery({ limit, cursor }) },
-    signal,
-  });
-}
-
-export function listConnections(filters: { site?: string } & PageParams, signal?: Signal) {
-  return page<Connection>('/connections', filters, signal);
-}
+export const listConnections = (filters: { site?: string } & PageParams, signal?: Signal) =>
+  listPage<Connection>(`${BASE}/connections`, filters, signal);
 
 /** Creates a connection: active at once, or pending with an `auth_url` to open. */
-export function createConnection(input: ConnectionInput): Promise<Connection> {
-  return request(`${BASE}/connections`, { method: 'POST', body: input });
-}
+export const createConnection = (input: ConnectionInput) =>
+  http.post<Connection>(`${BASE}/connections`, input);
 
-export function deleteConnection(id: string): Promise<void> {
-  return request(`${BASE}/connections/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteConnection = (id: string) => http.delete(`${BASE}/connections/${enc(id)}`);
 
 /** Completes the consent flow with the parameters the bank sent back. */
-export function completeConnection(
+export const completeConnection = (
   id: string,
   params: { code?: string; state: string; error?: string },
-): Promise<Connection> {
-  return request(`${BASE}/connections/${enc(id)}/callback`, { query: params });
-}
+) => request<Connection>(`${BASE}/connections/${enc(id)}/callback`, { query: params });
 
 /** Starts a new consent (expiring, expired or rejected connection): returns the `auth_url` to open. */
-export function reconnectConnection(id: string): Promise<Connection> {
-  return request(`${BASE}/connections/${enc(id)}/reconnect`, { method: 'POST' });
-}
+export const reconnectConnection = (id: string) =>
+  http.post<Connection>(`${BASE}/connections/${enc(id)}/reconnect`);
 
 /** Imports the history of a connection since `from` (YYYY-MM-DD); transactions already known are skipped. */
-export function backfillConnection(
-  id: string,
-  from: string,
-): Promise<{ accounts: number; imported: number }> {
-  return request(`${BASE}/connections/${enc(id)}/backfill`, { method: 'POST', body: { from } });
-}
+export const backfillConnection = (id: string, from: string) =>
+  http.post<{ accounts: number; imported: number }>(`${BASE}/connections/${enc(id)}/backfill`, {
+    from,
+  });
 
-export function syncConnection(id: string): Promise<{ accounts: number; imported: number }> {
-  return request(`${BASE}/connections/${enc(id)}/sync`, { method: 'POST' });
-}
+export const syncConnection = (id: string) =>
+  http.post<{ accounts: number; imported: number }>(`${BASE}/connections/${enc(id)}/sync`);
 
-export function listAccounts(
+export const listAccounts = (
   filters: { site?: string; connection?: string } & PageParams,
   signal?: Signal,
-) {
-  return page<BankAccount>('/accounts', filters, signal);
-}
+) => listPage<BankAccount>(`${BASE}/accounts`, filters, signal);
 
-export function listTransactions(filters: TransactionFilters & PageParams, signal?: Signal) {
-  return page<BankTransaction>('/transactions', filters, signal);
-}
+export const listTransactions = (filters: TransactionFilters & PageParams, signal?: Signal) =>
+  listPage<BankTransaction>(`${BASE}/transactions`, filters, signal);
 
 /** Connection ID encoded in a consent state (`<connection id>.<random>`). */
 export function connectionIdFromState(state: string): string | undefined {

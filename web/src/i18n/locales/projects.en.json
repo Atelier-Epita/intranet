@@ -12,7 +12,6 @@
   "formerMember": "Former member #{{id}}",
   "membersCount_one": "{{count}} member",
   "membersCount_other": "{{count}} members",
-  "editOne": "Edit “{{name}}”",
   "removeConfirm": "Delete “{{name}}”?",
   "deleteConfirm": "Project “{{name}}” will be deleted (with its needs, products and costs). Type its name to confirm.",
   "cancelConfirm": "Cancel the project? This cannot be undone.",
@@ -20,9 +19,6 @@
   "scope": {
     "label": "Displayed projects",
     "mine": "My projects",
-    "all": "All"
-  },
-  "filters": {
     "all": "All"
   },
   "fields": {
@@ -131,7 +127,9 @@
     "empty": "No file.",
     "uploaded": "File “{{name}}” uploaded.",
     "name": "Name",
-    "size": "Size"
+    "size": "Size",
+    "added": "Created",
+    "deleteConfirm": "Delete “{{name}}”?"
   },
   "events": {
     "title": "Events in the next {{days}} days",
@@ -164,7 +162,6 @@
   "picker": {
     "placeholder": "Search a project…",
     "clear": "Remove the project",
-    "none": "No project found.",
     "label": "Project"
   },
   "statusChanged": "New status: {{status}}.",

@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, page, problem } from '../../test/app';
 import { imageFile, removeCamera } from '../../test/camera';
@@ -12,11 +12,6 @@ import { PersonsPage } from './PersonsPage';
 
 beforeEach(() => {
   removeCamera();
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
 const B = '/v1/borrowing';

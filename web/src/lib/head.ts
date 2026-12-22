@@ -1,7 +1,7 @@
 import type { i18n } from 'i18next';
 import { publicWebUrl } from '../api/config';
 
-type MetaKey = 'home' | 'events' | 'legal' | 'privacy' | 'login' | 'signed';
+type MetaKey = 'home' | 'events' | 'legal' | 'privacy' | 'login' | 'recruitment' | 'signed';
 
 /** A `<meta>` (or `<title>`) entry of a route `head`. */
 export type MetaTag =

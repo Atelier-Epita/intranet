@@ -1,22 +1,16 @@
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { cx } from '@ui/utils/cx';
-import { Download01, ShieldTick } from '@untitledui/icons';
+import { Download01 } from '@untitledui/icons';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Download } from '../../api/client';
 import type { Invoice } from '../../api/financeTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
-import { SelectField } from '../../components/form/fields';
 import { StatusBadge } from '../../components/StatusBadge';
 import { saveDownload } from '../../lib/download';
 import { formatMoney } from '../../lib/money';
-import { useSiteDefault } from '../common/useSiteDefault';
-import { useSites } from '../members/queries';
 import { provisionalCover, statusTone } from './queries';
-
-/** Value of the "all" option of the filter selects. */
-export const ALL = 'all';
 
 /** Amount in euro cents, formatted for the current language. */
 export function Money({ cents }: { cents: number | undefined }) {
@@ -45,21 +39,6 @@ export function InvoiceStatus({ invoice }: { invoice: Invoice }) {
   if (!cover) return <FinanceStatus kind="invoice" status={invoice.status} />;
   return (
     <StatusBadge tone="warning">{t(`finance.statuses.invoice.provisional_${cover}`)}</StatusBadge>
-  );
-}
-
-/** Notice next to sensitive actions (a second factor may be requested). */
-export function SensitiveNotice({ children }: { children?: ReactNode }) {
-  const { t } = useTranslation();
-  return (
-    <p
-      className="flex items-start gap-2 rounded-lg bg-secondary px-3 py-2 text-sm text-tertiary ring-1 ring-secondary"
-      role="note"
-      data-ui
-    >
-      <ShieldTick className="mt-0.5 size-4 shrink-0 text-fg-brand-primary" aria-hidden="true" />
-      <span>{children ?? t('finance.sensitiveHint')}</span>
-    </p>
   );
 }
 
@@ -112,52 +91,6 @@ export function DownloadButton({
 }
 
 export { FileButton } from '../../components/FileButton';
-
-/** Name of a site, falling back to its id. */
-export function useSiteName(): (id: string) => string {
-  const sites = useSites();
-  return (id) => sites.data?.find((s) => s.id === id)?.name ?? id;
-}
-
-export interface SiteFieldProps {
-  defaultToMember?: boolean;
-  value: string;
-  onChange: (site: string) => void;
-  /** Adds an "all sites" option (filters). */
-  withAll?: boolean;
-  label?: string;
-  isRequired?: boolean;
-  error?: string;
-}
-
-/** Site select (sites from the organisation settings). */
-export function SiteField({
-  value,
-  onChange,
-  withAll,
-  label,
-  isRequired,
-  error,
-  defaultToMember = false,
-}: SiteFieldProps) {
-  const { t } = useTranslation();
-  const sites = useSites();
-  const change = useSiteDefault(value, onChange, sites.data, defaultToMember && !withAll);
-  const options = [
-    ...(withAll ? [{ id: ALL, label: t('finance.allSites') }] : []),
-    ...(sites.data ?? []).map((s) => ({ id: s.id, label: s.name })),
-  ];
-  return (
-    <SelectField
-      label={label ?? t('finance.fields.site')}
-      options={options}
-      value={withAll ? value || ALL : value}
-      onChange={(v) => change(v === ALL ? '' : v)}
-      isRequired={isRequired}
-      error={error}
-    />
-  );
-}
 
 /** Row of a DetailList; falsy values are skipped. */
 export type DetailItem = { label: string; value: ReactNode } | false | null | undefined | '';

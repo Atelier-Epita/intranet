@@ -105,8 +105,7 @@ function CreateFlow({ overlay }: { overlay: RouteOverlay }) {
 
   return (
     <AppModal
-      isOpen
-      onOpenChange={overlay.onOpenChange}
+      onClose={overlay.close}
       title={t('borrowing.create.title')}
       size="lg"
       footer={

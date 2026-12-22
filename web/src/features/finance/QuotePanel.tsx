@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Button } from '@ui/base/buttons/button';
 import { Edit01, Trash01 } from '@untitledui/icons';
@@ -12,73 +12,60 @@ import {
 } from '../../api/finance';
 import type { Quote, QuoteStatus } from '../../api/financeTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
-import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
-import { AppSlideout } from '../../components/overlay/AppSlideout';
+import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { toast } from '../../components/toast';
 import { formatDate } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
 import { capable } from './access';
 import { DocHeader } from './DocHeader';
 import { LinesTable } from './LinesTable';
-import { useEditorModal, useFinancePanel } from './overlays';
+import { useDocModal, useFinancePanel } from './overlays';
 import { financeKeys, QUOTE_TRANSITIONS } from './queries';
 import { TotalsView } from './TotalsView';
 import { ActionRow, DownloadButton, FinanceStatus } from './ui';
-import { useActionDialog } from './useActionDialog';
+import { useStoreDoc } from './useStoreDoc';
 
 /** Quote slide-out (`?panel=quote&id=…`): details, status transitions, PDF, conversion. */
 export function QuotePanel() {
   const { t } = useTranslation();
   const panel = useFinancePanel('quote');
-  const id = panel.id ?? '';
-  const query = useQuery({
-    queryKey: financeKeys.detail('quotes', id),
-    queryFn: ({ signal }) => getQuote(id, signal),
-    enabled: panel.isOpen && id !== '',
-  });
-  const q = query.data;
   return (
-    <AppSlideout
-      isOpen={panel.isOpen && id !== ''}
-      onOpenChange={panel.onOpenChange}
-      size="lg"
-      title={
+    <DocSlideout
+      panel={panel}
+      queryKey={(id) => financeKeys.detail('quotes', id)}
+      load={getQuote}
+      title={(q) =>
         q
           ? t('finance.quotes.title', { number: q.number || t('finance.quotes.draftNumber') })
           : t('finance.sections.quotes')
       }
-      description={q && <FinanceStatus kind="quote" status={q.status} />}
+      status={(q) => <FinanceStatus kind="quote" status={q.status} />}
     >
-      <QueryState query={query} lines={8}>
-        {(quote) => <QuoteDetails quote={quote} onDeleted={panel.close} />}
-      </QueryState>
-    </AppSlideout>
+      {(quote) => <QuoteDetails quote={quote} onDeleted={panel.close} />}
+    </DocSlideout>
   );
 }
 
 function QuoteDetails({ quote, onDeleted }: { quote: Quote; onDeleted: () => void }) {
   const { t, i18n } = useTranslation();
   const { can } = useSession();
-  const client = useQueryClient();
   const navigate = useNavigate();
-  const editor = useEditorModal('quote-edit');
+  const editor = useDocModal('quote-edit');
   const dialog = useActionDialog();
-  const refresh = (q: Quote) => {
-    client.setQueryData(financeKeys.detail('quotes', q.id), q);
-    void client.invalidateQueries({ queryKey: financeKeys.list('quotes') });
-  };
+  const store = useStoreDoc('quotes');
   const move = useMutation({
     mutationFn: (status: QuoteStatus) => changeQuoteStatus(quote.id, status),
     onSuccess: (q) => {
-      refresh(q);
+      void store(q);
       toast.success(t('finance.quotes.statusChanged'));
     },
   });
   const convert = useMutation({
     mutationFn: () => convertQuote(quote.id),
     onSuccess: async (res) => {
-      refresh(res.quote);
+      void store(res.quote);
       toast.success(t('finance.quotes.converted'));
       await navigate({
         to: '/app/finance/invoices',
@@ -158,15 +145,10 @@ function QuoteDetails({ quote, onDeleted }: { quote: Quote; onDeleted: () => voi
             size="sm"
             iconLeading={Trash01}
             onPress={() =>
-              dialog.ask({
+              dialog.askDelete({
                 title: t('finance.quotes.deleteConfirm'),
-                confirmLabel: t('common.delete'),
-                destructive: true,
-                success: t('finance.deleted'),
-                run: async () => {
-                  await deleteQuote(quote.id);
-                  await client.invalidateQueries({ queryKey: financeKeys.list('quotes') });
-                },
+                run: () => deleteQuote(quote.id),
+                invalidate: financeKeys.list('quotes'),
                 onDone: onDeleted,
               })
             }

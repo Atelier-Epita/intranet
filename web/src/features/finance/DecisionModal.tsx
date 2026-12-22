@@ -7,7 +7,6 @@ import { useStepUpRetry } from '../../app/stepUp';
 import { TextAreaField } from '../../components/form/fields';
 import { AppModal } from '../../components/overlay/AppModal';
 import { toast } from '../../components/toast';
-import { SensitiveNotice } from './ui';
 
 export interface DecisionModalProps {
   title: string;
@@ -34,8 +33,7 @@ export function DecisionModal({ title, decide, onClose }: DecisionModalProps) {
   });
   return (
     <AppModal
-      isOpen
-      onOpenChange={(o) => !o && !move.isPending && onClose()}
+      onClose={() => !move.isPending && onClose()}
       title={title}
       size="md"
       footer={
@@ -55,7 +53,6 @@ export function DecisionModal({ title, decide, onClose }: DecisionModalProps) {
       }
     >
       <div className="flex flex-col gap-4">
-        <SensitiveNotice />
         <TextAreaField
           label={t('finance.comment')}
           rows={3}

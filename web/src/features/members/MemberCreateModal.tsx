@@ -55,8 +55,7 @@ export function MemberCreateModal({ onClose, onOpenMember }: MemberCreateModalPr
     const id = created.member.id;
     return (
       <AppModal
-        isOpen
-        onOpenChange={(open) => !open && onOpenMember(id)}
+        onClose={() => onOpenMember(id)}
         title={t('members.initialPassword')}
         description={t('members.created', { email: created.member.workspace_email })}
         footer={<Button onPress={() => onOpenMember(id)}>{t('members.passwordDone')}</Button>}
@@ -83,8 +82,7 @@ export function MemberCreateModal({ onClose, onOpenMember }: MemberCreateModalPr
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
       title={t('members.createTitle')}
       description={t('members.createLead')}
       size="lg"
@@ -124,8 +122,7 @@ function ProvisioningModal({
   const pending = provisioning.state === 'pending';
   return (
     <AppModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
       title={t('members.provisioning.title')}
       size="sm"
       footer={

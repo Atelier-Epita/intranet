@@ -1,30 +1,22 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mockApi, page, problem, renderApp } from '../../test/app';
 import { project } from '../../test/projectFixtures';
 import { ProjectPicker } from './ProjectPicker';
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
 function Harness({ initial = '', onPick }: { initial?: string; onPick: (id: string) => void }) {
   const [value, setValue] = useState(initial);
   return (
-    <>
-      <label htmlFor="pp">Projet</label>
-      <ProjectPicker
-        id="pp"
-        value={value}
-        site="paris"
-        onChange={(id) => {
-          setValue(id);
-          onPick(id);
-        }}
-      />
-    </>
+    <ProjectPicker
+      value={value}
+      site="paris"
+      onChange={(id) => {
+        setValue(id);
+        onPick(id);
+      }}
+    />
   );
 }
 

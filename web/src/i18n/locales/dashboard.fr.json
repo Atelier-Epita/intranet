@@ -1,5 +1,4 @@
 {
-  "title": "Tableau de bord",
   "greeting": "Bonjour {{name}}",
   "lead": "Voici ce qui vous attend aujourd'hui, {{date}}.",
   "seeAll": "Voir tout",

@@ -1,17 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem, renderApp } from '../../test/app';
-import { typeDate } from '../../test/fields';
 import { statuses } from '../../test/fixtures';
 import { renderWithRouter } from '../../test/router';
+import { typeDate } from '../../test/ui';
 import { HistoryTab, historyDetails } from './HistoryTab';
 import { MandatesTab, validateMandate } from './MandatesTab';
 import { TermsTab } from './TermsTab';
 import { TrainingsTab, validationDateError } from './TrainingsTab';
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe('HistoryTab', () => {
   it('shows entries with details and paginates', async () => {

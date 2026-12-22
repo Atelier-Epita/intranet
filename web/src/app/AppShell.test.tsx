@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { setAdminMode } from '../api/adminMode';
 import { PrefsProvider } from '../components/PrefsProvider';
 import { createCan, Permissions } from '../lib/permissions';
@@ -12,11 +12,6 @@ import { initials } from './UserMenu';
 vi.mock('@tanstack/react-router', async () =>
   (await import('../test/routerMock')).mockRouterModule(),
 );
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  setAdminMode(false);
-});
 
 function renderShell() {
   vi.stubGlobal(

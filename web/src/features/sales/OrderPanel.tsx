@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Button } from '@ui/base/buttons/button';
 import { Edit01, Trash01 } from '@untitledui/icons';
@@ -7,18 +7,17 @@ import { useTranslation } from 'react-i18next';
 import { changeOrderStatus, createOrderQuote, deleteOrder, getOrder } from '../../api/sales';
 import { createOrderProject, syncOrderProduction } from '../../api/salesProduction';
 import type { Order, OrderStatus } from '../../api/salesTypes';
-import { ProblemAlert } from '../../app/ProblemAlert';
-import { QueryState } from '../../app/QueryState';
 import { DetailList } from '../../components/DetailList';
-import { AppSlideout } from '../../components/overlay/AppSlideout';
+import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { ActionRow, PanelSection } from '../../components/PanelSection';
 import { toast } from '../../components/toast';
 import { formatDate } from '../../lib/dates';
+import { useSiteName } from '../common/SiteField';
 import { TotalsView } from '../finance/TotalsView';
-import { useSiteName } from '../finance/ui';
-import { useActionDialog } from '../finance/useActionDialog';
 import { salesKeys } from './access';
+import { MutationErrors } from './MutationErrors';
 import {
   OrderDocuments,
   OrderLinesTable,
@@ -33,26 +32,34 @@ import { CustomerName, OrderStatusBadge } from './orderUi';
 export function OrderPanel() {
   const { t } = useTranslation();
   const panel = useRouteOverlay('order', { param: 'panel', keys: ['tab'] });
-  const id = panel.id ?? '';
-  const query = useQuery({
-    queryKey: salesKeys.order(id),
-    queryFn: ({ signal }) => getOrder(id, signal),
-    enabled: panel.isOpen && id !== '',
-  });
-  const o = query.data;
   return (
-    <AppSlideout
-      isOpen={panel.isOpen && id !== ''}
-      onOpenChange={panel.onOpenChange}
-      size="lg"
-      title={o ? t('sales.orders.title', { number: o.number }) : t('sales.sections.orders')}
-      description={o && <OrderStatusBadge status={o.status} />}
+    <DocSlideout<Order>
+      panel={panel}
+      queryKey={salesKeys.order}
+      load={getOrder}
+      title={(o) =>
+        o ? t('sales.orders.title', { number: o.number }) : t('sales.sections.orders')
+      }
+      status={(o) => <OrderStatusBadge status={o.status} />}
     >
-      <QueryState query={query} lines={8}>
-        {(order) => <OrderDetails order={order} onDeleted={panel.close} />}
-      </QueryState>
-    </AppSlideout>
+      {(order) => <OrderDetails order={order} onDeleted={panel.close} />}
+    </DocSlideout>
   );
+}
+
+/** Action answering the updated order. */
+function useOrderAction<V = void>(
+  run: (input: V) => Promise<Order>,
+  success: string,
+  refresh: (order: Order) => void,
+) {
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (order) => {
+      refresh(order);
+      toast.success(success);
+    },
+  });
 }
 
 function OrderDetails({ order, onDeleted }: { order: Order; onDeleted: () => void }) {
@@ -70,27 +77,21 @@ function OrderDetails({ order, onDeleted }: { order: Order; onDeleted: () => voi
     void client.invalidateQueries({ queryKey: salesKeys.orders() });
     void client.invalidateQueries({ queryKey: salesKeys.stock(o.id) });
   };
-  const move = useMutation({
-    mutationFn: (status: OrderStatus) => changeOrderStatus(order.id, status),
-    onSuccess: (o) => {
-      refresh(o);
-      toast.success(t('sales.orders.statusChanged'));
-    },
-  });
-  const quote = useMutation({
-    mutationFn: () => createOrderQuote(order.id),
-    onSuccess: (o) => {
-      refresh(o);
-      toast.success(t('sales.orders.quoteCreated'));
-    },
-  });
-  const project = useMutation({
-    mutationFn: () => createOrderProject(order.id),
-    onSuccess: (o) => {
-      refresh(o);
-      toast.success(t('sales.production.projectCreated'));
-    },
-  });
+  const move = useOrderAction(
+    (status: OrderStatus) => changeOrderStatus(order.id, status),
+    t('sales.orders.statusChanged'),
+    refresh,
+  );
+  const quote = useOrderAction(
+    () => createOrderQuote(order.id),
+    t('sales.orders.quoteCreated'),
+    refresh,
+  );
+  const project = useOrderAction(
+    () => createOrderProject(order.id),
+    t('sales.production.projectCreated'),
+    refresh,
+  );
   const sync = useMutation({
     mutationFn: () => syncOrderProduction(order.id),
     onSuccess: (r) => {
@@ -199,15 +200,11 @@ function OrderDetails({ order, onDeleted }: { order: Order; onDeleted: () => voi
             size="sm"
             iconLeading={Trash01}
             onPress={() =>
-              dialog.ask({
+              dialog.askDelete({
                 title: t('sales.orders.deleteConfirm', { number: order.number }),
-                confirmLabel: t('common.delete'),
-                destructive: true,
                 success: t('sales.deleted'),
-                run: async () => {
-                  await deleteOrder(order.id);
-                  await client.invalidateQueries({ queryKey: salesKeys.orders() });
-                },
+                run: () => deleteOrder(order.id),
+                invalidate: salesKeys.orders(),
                 onDone: onDeleted,
               })
             }
@@ -216,10 +213,7 @@ function OrderDetails({ order, onDeleted }: { order: Order; onDeleted: () => voi
           </Button>
         )}
       </ActionRow>
-      {move.isError && <ProblemAlert error={move.error} />}
-      {quote.isError && <ProblemAlert error={quote.error} />}
-      {project.isError && <ProblemAlert error={project.error} />}
-      {sync.isError && <ProblemAlert error={sync.error} />}
+      <MutationErrors of={[move, quote, project, sync]} />
       <DetailList
         rows={[
           [

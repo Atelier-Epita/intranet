@@ -20,8 +20,6 @@ import { Popover } from './popover';
 import { SelectItem } from './select-item';
 import { type CommonProps, SelectContext, type SelectItemType, sizes } from './select-shared';
 
-export { type CommonProps, SelectContext, type SelectItemType, sizes } from './select-shared';
-
 export interface SelectProps
   extends Omit<AriaSelectProps<SelectItemType>, 'children' | 'items'>,
     RefAttributes<HTMLDivElement>,

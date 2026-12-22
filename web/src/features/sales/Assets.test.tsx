@@ -1,19 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem } from '../../test/app';
 import { renderWithRouter } from '../../test/router';
 import { asset, SELLER } from '../../test/salesFixtures';
 import { chooseOption } from '../../test/ui';
 import { ProductAssets } from './ProductAssets';
-
-vi.setConfig({ testTimeout: 90_000 });
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.clearAllMocks();
-});
 
 const B = '/v1/sales/products/P1/assets';
 

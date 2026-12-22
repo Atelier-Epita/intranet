@@ -4,28 +4,22 @@
     "metaDescription": "L'Atelier est l'association étudiante qui anime le makerspace de l'EPITA : fabrication, prototypage et culture maker.",
     "poles": {
       "tech": {
-        "name": "Tech",
-        "description": "Gère l'infrastructure informatique de l'association : comptes, hébergement et services."
+        "name": "Tech"
       },
       "bike": {
-        "name": "Vélo",
-        "description": "Entretien et réparation de vélos et trottinettes, y compris électriques."
+        "name": "Vélo"
       },
       "textile": {
-        "name": "Textile",
-        "description": "Broderie et flocage de vêtements, de la conception du motif à la réalisation."
+        "name": "Textile"
       },
       "mechanics": {
-        "name": "Mécanique",
-        "description": "Travail du bois, usinage CNC et découpe laser avec un large parc d'outils."
+        "name": "Mécanique"
       },
       "printing_3d": {
-        "name": "Impression 3D",
-        "description": "Une ferme d'imprimantes 3D pour prototyper rapidement vos idées."
+        "name": "Impression 3D"
       },
       "communication": {
-        "name": "Communication",
-        "description": "Promotion de l'association, réseaux sociaux et recrutement de nouveaux membres."
+        "name": "Communication"
       }
     },
     "contactTitle": "Nous contacter",

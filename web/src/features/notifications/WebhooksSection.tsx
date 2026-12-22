@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
 import { useState } from 'react';
@@ -9,12 +9,12 @@ import { ProblemAlert } from '../../app/ProblemAlert';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { AppModal } from '../../components/overlay/AppModal';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { useConfirm, useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { SecretReveal } from '../../components/SecretReveal';
 import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { DeliveryLog } from './DeliveryLog';
 import { notificationKeys } from './queries';
 import { WebhookFormModal } from './WebhookForm';
@@ -24,15 +24,16 @@ export function WebhooksSection({ scope }: { scope: WebhookScope }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const confirm = useConfirm();
-  const pager = useCursorPagination();
+  const confirmDelete = useConfirmDelete();
   const [creating, setCreating] = useState(false);
   const [secret, setSecret] = useState<Webhook | null>(null);
   const [logOf, setLogOf] = useState<Webhook | null>(null);
-  const query = useQuery({
-    queryKey: [...notificationKeys.webhooks(scope), pager.cursor],
-    queryFn: ({ signal }) => listWebhooks(scope, { cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList(
+    notificationKeys.webhooks(scope),
+    {},
+    (params, signal) => listWebhooks(scope, params, signal),
+    { limit: null },
+  );
   const refresh = () => client.invalidateQueries({ queryKey: notificationKeys.webhooks(scope) });
   const update = useMutation({
     mutationFn: ({ id, ...patch }: { id: string; active?: boolean; rotate_secret?: boolean }) =>
@@ -59,6 +60,7 @@ export function WebhooksSection({ scope }: { scope: WebhookScope }) {
     },
   });
   const org = scope === 'organization';
+  const title = t(org ? 'notifications.webhooks.orgTitle' : 'notifications.webhooks.title');
   const error = update.error ?? remove.error ?? test.error;
 
   async function onRotate(w: Webhook) {
@@ -71,13 +73,9 @@ export function WebhooksSection({ scope }: { scope: WebhookScope }) {
   }
 
   async function onDelete(w: Webhook) {
-    const ok = await confirm({
-      title: t('notifications.webhooks.delete'),
-      description: t('notifications.webhooks.deleteConfirm', { name: w.name }),
-      confirmLabel: t('notifications.webhooks.delete'),
-      destructive: true,
-    });
-    if (ok) remove.mutate(w.id);
+    const action = t('notifications.webhooks.delete');
+    const text = t('notifications.webhooks.deleteConfirm', { name: w.name });
+    if (await confirmDelete(action, text, action)) remove.mutate(w.id);
   }
 
   const columns: Column<Webhook>[] = [
@@ -135,7 +133,7 @@ export function WebhooksSection({ scope }: { scope: WebhookScope }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-64">
           <h2 id={`webhooks-${scope}`} className="font-semibold text-lg text-primary">
-            {t(org ? 'notifications.webhooks.orgTitle' : 'notifications.webhooks.title')}
+            {title}
           </h2>
           <p className="mt-1 text-sm text-tertiary">
             {t(org ? 'notifications.webhooks.orgLead' : 'notifications.webhooks.lead')}
@@ -145,15 +143,12 @@ export function WebhooksSection({ scope }: { scope: WebhookScope }) {
           {t('notifications.webhooks.create')}
         </Button>
       </div>
-      {error ? <ProblemAlert error={error} /> : null}
+      {error && <ProblemAlert error={error} />}
       <DataTable
-        label={t(org ? 'notifications.webhooks.orgTitle' : 'notifications.webhooks.title')}
+        label={title}
         columns={columns}
-        rows={query.data?.items}
+        {...list}
         getRowId={(w) => w.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('notifications.webhooks.empty')} />}
         rowActions={(w) => [
           {
@@ -183,7 +178,6 @@ export function WebhooksSection({ scope }: { scope: WebhookScope }) {
             onAction: () => void onDelete(w),
           },
         ]}
-        pagination={pager.props(query.data?.next_cursor)}
       />
       {creating && (
         <WebhookFormModal
@@ -199,7 +193,7 @@ export function WebhooksSection({ scope }: { scope: WebhookScope }) {
       )}
       <AppModal
         isOpen={secret !== null}
-        onOpenChange={(open) => !open && setSecret(null)}
+        onClose={() => setSecret(null)}
         title={t('notifications.webhooks.secret')}
         description={secret && t('notifications.webhooks.secretFor', { name: secret.name })}
         footer={(close) => (
@@ -212,7 +206,7 @@ export function WebhooksSection({ scope }: { scope: WebhookScope }) {
       </AppModal>
       <AppModal
         isOpen={logOf !== null}
-        onOpenChange={(open) => !open && setLogOf(null)}
+        onClose={() => setLogOf(null)}
         title={t('notifications.deliveries.title')}
         description={logOf?.name}
         size="lg"

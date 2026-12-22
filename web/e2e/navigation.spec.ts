@@ -25,3 +25,11 @@ test('following a module link opens it and marks it as the current page', async 
     'page',
   );
 });
+
+test('production staff open the sales module on their first section', async ({ page }) => {
+  await mockApi(page, { permissions: ['sales.item.read'] });
+  await page.goto('/app');
+  await page.getByRole('link', { name: 'Ventes' }).click();
+  await expect(page).toHaveURL(/\/app\/sales\/production$/);
+  await expect(page.getByRole('heading', { name: 'Production' })).toBeVisible();
+});

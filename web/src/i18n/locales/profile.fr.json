@@ -19,7 +19,7 @@
   },
   "mfa": {
     "title": "Authentification à deux facteurs",
-    "lead": "Une clé d'accès ou une application TOTP confirme votre identité avant les actions sensibles (données privées, finances, audit…). Enregistrez-en au moins deux pour ne pas être bloqué si vous perdez un appareil.",
+    "lead": "Une clé d'accès ou une application TOTP confirme votre identité avant les actions sensibles : gestion des rôles, création, export et suppression de membres, réglages de l'organisation et des sites, connexions bancaires, autorisation de serveurs Discord, consultation de l'identité d'un emprunteur. Enregistrez-en au moins deux pour ne pas être bloqué si vous perdez un appareil.",
     "empty": "Aucun second facteur enregistré.",
     "emptyHint": "Ajoutez une clé d'accès ou une application TOTP pour valider les actions sensibles.",
     "name": "Nom",

@@ -99,11 +99,8 @@ function PersonView({ person }: { person: Person }) {
       <PanelSection title={t('borrowing.persons.sheets')}>
         <DataTable<Sheet>
           label={t('borrowing.persons.sheets')}
-          rows={sheets.data?.items}
+          query={sheets}
           getRowId={(s) => s.id}
-          isLoading={sheets.isPending}
-          error={sheets.error}
-          onRetry={() => void sheets.refetch()}
           empty={<EmptyState compact title={t('borrowing.empty')} />}
           onRowAction={(s) =>
             void navigate({

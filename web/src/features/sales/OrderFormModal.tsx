@@ -1,23 +1,21 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { createOrder, getOrder, updateOrder } from '../../api/sales';
-import type { Order, OrderInput } from '../../api/salesTypes';
-import { QueryState } from '../../app/QueryState';
+import type { Order } from '../../api/salesTypes';
 import { useSession } from '../../app/SessionContext';
 import { DateField } from '../../components/form/DateField';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { TextAreaField, TextInput } from '../../components/form/fields';
-import { AppModal } from '../../components/overlay/AppModal';
-import { toast } from '../../components/toast';
+import { bindFields, useFormValues } from '../../components/form/formValues';
+import { LoadedForm } from '../../components/form/LoadedForm';
+import { useFormSave } from '../../components/form/useFormSave';
 import { Permissions as P } from '../../lib/permissions';
+import { SiteField, useSiteName } from '../common/SiteField';
 import { PartyPicker } from '../finance/pickers';
-import { SiteField, useSiteName } from '../finance/ui';
 import { salesKeys } from './access';
 import { OrderLines } from './OrderLines';
 import { OrderPromotions } from './OrderPromotions';
-import { type OrderValues, orderFieldErrors, orderInput, orderValues } from './orderForm';
+import { orderFieldErrors, orderInput, orderValues } from './orderForm';
 
 interface OrderFormModalProps {
   /** Order to edit; undefined to create one. */
@@ -29,19 +27,18 @@ interface OrderFormModalProps {
 /** Creation, edition or amendment of an order. */
 export function OrderFormModal({ id, onClose }: OrderFormModalProps) {
   const { t } = useTranslation();
-  const query = useQuery({
-    queryKey: salesKeys.order(id ?? ''),
-    queryFn: ({ signal }) => getOrder(id ?? '', signal),
-    enabled: Boolean(id),
-  });
-  if (!id) return <OrderForm onClose={onClose} />;
-  if (query.data) return <OrderForm order={query.data} onClose={onClose} />;
   return (
-    <AppModal isOpen onOpenChange={(o) => !o && onClose()} title={t('sales.open')} size="xl">
-      <QueryState query={query} lines={6}>
-        {() => null}
-      </QueryState>
-    </AppModal>
+    <LoadedForm
+      id={id}
+      queryKey={salesKeys.order}
+      load={getOrder}
+      onClose={onClose}
+      title={t('sales.open')}
+      size="xl"
+      lines={6}
+    >
+      {(order) => <OrderForm order={order} onClose={onClose} />}
+    </LoadedForm>
   );
 }
 
@@ -50,36 +47,29 @@ function OrderForm({ order, onClose }: { order?: Order; onClose: (created?: stri
   const { can } = useSession();
   const client = useQueryClient();
   const siteName = useSiteName();
-  const amend = Boolean(order) && order?.status !== 'draft';
-  const [v, setV] = useState<OrderValues>(() => orderValues(order, i18n.language));
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (patch: Partial<OrderValues>) => setV((cur) => ({ ...cur, ...patch }));
-  const save = useMutation({
-    mutationFn: (input: OrderInput) => (order ? updateOrder(order.id, input) : createOrder(input)),
-    onSuccess: async (saved) => {
+  const amend = order !== undefined && order.status !== 'draft';
+  const [v, set] = useFormValues(() => orderValues(order, i18n.language));
+  const form = useFormSave({
+    validate: () => orderInput(v, { amend }),
+    save: async (input) => {
+      const saved = await (order ? updateOrder(order.id, input) : createOrder(input));
       client.setQueryData(salesKeys.order(saved.id), saved);
-      await client.invalidateQueries({ queryKey: salesKeys.orders() });
-      toast.success(t('common.saved'));
-      onClose(order ? undefined : saved.id);
+      return saved;
     },
+    invalidate: [salesKeys.orders()],
+    onSaved: (saved) => onClose(order ? undefined : saved.id),
   });
-  const all = orderFieldErrors(mergeFieldErrors(errors, save.error));
+  const all = orderFieldErrors(form.errors);
+  const field = bindFields(v, set, all);
 
   return (
     <FormModal
-      isOpen
       variant="slideout"
-      onOpenChange={(o) => !o && onClose()}
+      onClose={onClose}
       title={order ? order.number : t('sales.orders.new')}
       description={amend ? t('sales.orders.amendHint') : undefined}
       size="xl"
-      onSubmit={() => {
-        const { input, errors: found } = orderInput(v, { amend });
-        setErrors(found);
-        if (input) save.mutate(input);
-      }}
-      isSubmitting={save.isPending}
-      error={save.error}
+      {...form.modal}
     >
       <div className="grid gap-4 sm:grid-cols-2">
         {order ? (
@@ -93,9 +83,7 @@ function OrderForm({ order, onClose }: { order?: Order; onClose: (created?: stri
           <SiteField
             defaultToMember
             isRequired
-            value={v.site_id}
-            error={all.site_id}
-            onChange={(site_id) => set({ site_id })}
+            {...field('site_id')}
             label={t('sales.orders.fields.site')}
           />
         )}
@@ -103,27 +91,14 @@ function OrderForm({ order, onClose }: { order?: Order; onClose: (created?: stri
           <PartyPicker
             party="customers"
             label={t('sales.orders.fields.customer')}
-            value={v.customer_id}
-            error={all.customer_id}
             hint={t('sales.orders.customerHint')}
-            onChange={(customer_id) => set({ customer_id })}
+            {...field('customer_id')}
           />
         ) : (
           <p className="self-end text-sm text-tertiary">{t('sales.orders.noCustomerRight')}</p>
         )}
-        <TextInput
-          label={t('sales.orders.fields.subject')}
-          maxLength={300}
-          value={v.subject}
-          error={all.subject}
-          onChange={(subject) => set({ subject })}
-        />
-        <DateField
-          label={t('sales.orders.fields.delivery_date')}
-          value={v.delivery_date}
-          error={all.delivery_date}
-          onChange={(delivery_date) => set({ delivery_date })}
-        />
+        <TextInput label={t('sales.orders.fields.subject')} maxLength={300} {...field('subject')} />
+        <DateField label={t('sales.orders.fields.delivery_date')} {...field('delivery_date')} />
       </div>
       <OrderLines lines={v.lines} errors={all} onChange={(lines) => set({ lines })} />
       <OrderPromotions
@@ -136,9 +111,7 @@ function OrderForm({ order, onClose }: { order?: Order; onClose: (created?: stri
         label={t('sales.orders.fields.notes')}
         rows={3}
         maxLength={2000}
-        value={v.notes}
-        error={all.notes}
-        onChange={(notes) => set({ notes })}
+        {...field('notes')}
       />
       {amend && (
         <TextAreaField
@@ -147,9 +120,7 @@ function OrderForm({ order, onClose }: { order?: Order; onClose: (created?: stri
           rows={2}
           maxLength={2000}
           hint={t('sales.orders.reasonHint')}
-          value={v.reason}
-          error={all.reason}
-          onChange={(reason) => set({ reason })}
+          {...field('reason')}
         />
       )}
     </FormModal>

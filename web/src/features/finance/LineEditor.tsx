@@ -2,7 +2,7 @@ import { Button } from '@ui/base/buttons/button';
 import { ButtonUtility } from '@ui/base/buttons/button-utility';
 import { cx } from '@ui/utils/cx';
 import { Plus, Trash01 } from '@untitledui/icons';
-import { type ReactNode, useId } from 'react';
+import { type InputHTMLAttributes, type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErrorMessage } from '../../components/form/errors';
 import { formatMoney, formatRate, VAT_RATES } from '../../lib/money';
@@ -22,17 +22,20 @@ const CONTROL =
   'h-10 w-full min-w-0 rounded-lg bg-primary px-3 text-md text-primary shadow-xs outline-hidden ring-1 ring-primary ring-inset focus:ring-2 focus:ring-brand aria-invalid:ring-error_subtle sm:text-sm';
 
 interface CellProps {
-  label: string;
-  /** Accessible name including the line number. */
-  name: string;
+  /** Text of the label (`finance.lines.<field>`). */
+  field: 'description' | 'quantity' | 'unit' | 'unitPrice' | 'vat' | 'discount';
+  /** Line number, for the accessible name. */
+  line: number;
   error?: string;
   className?: string;
-  children: (a11y: Record<string, unknown>) => ReactNode;
+  children: (control: Record<string, unknown> & { className: string }) => ReactNode;
 }
 
-function Cell({ label, name, error, className, children }: CellProps) {
+function Cell({ field, line, error, className, children }: CellProps) {
+  const { t } = useTranslation();
   const id = useId();
   const message = useErrorMessage()(error);
+  const label = t(`finance.lines.${field}`);
   return (
     <div className={cx('flex min-w-0 flex-col gap-1', className)}>
       <label htmlFor={id} className="font-medium text-secondary text-xs">
@@ -41,7 +44,7 @@ function Cell({ label, name, error, className, children }: CellProps) {
       {children({
         id,
         className: CONTROL,
-        'aria-label': name,
+        'aria-label': t('finance.lines.cellLabel', { field: label, n: line }),
         'aria-invalid': error ? true : undefined,
         'aria-describedby': error ? `${id}-err` : undefined,
       })}
@@ -58,12 +61,6 @@ function Cell({ label, name, error, className, children }: CellProps) {
 export function LineEditor({ rows, onChange, errors = {}, extra }: LineEditorProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const update = (key: string, patch: Partial<LineRow>) =>
-    onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  const label = (field: string) => t(`finance.lines.${field}` as 'finance.lines.unit');
-  const name = (field: string, n: number) =>
-    t('finance.lines.cellLabel', { field: label(field), n });
-
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" data-ui>
       <legend className="mb-2 font-semibold text-md text-primary">
@@ -77,8 +74,29 @@ export function LineEditor({ rows, onChange, errors = {}, extra }: LineEditorPro
       <ol className="flex flex-col gap-3">
         {rows.map((row, i) => {
           const net = rowNet(row);
-          const set = (patch: Partial<LineRow>) => update(row.key, patch);
-          const err = (field: string) => errors[`lines[${i}].${field}`];
+          const set = (patch: Partial<LineRow>) =>
+            onChange(rows.map((r) => (r.key === row.key ? { ...r, ...patch } : r)));
+          const cell = (field: CellProps['field'], errorKey: string = field) => ({
+            field,
+            line: i + 1,
+            error: errors[`lines[${i}].${errorKey}`],
+          });
+          const input = (
+            field: 'quantity' | 'unit' | 'unitPrice' | 'discount',
+            errorKey: string,
+            props: InputHTMLAttributes<HTMLInputElement>,
+          ) => (
+            <Cell {...cell(field, errorKey)}>
+              {(control) => (
+                <input
+                  {...control}
+                  value={row[field]}
+                  onChange={(e) => set({ [field]: e.target.value })}
+                  {...props}
+                />
+              )}
+            </Cell>
+          );
           return (
             <li
               key={row.key}
@@ -90,16 +108,11 @@ export function LineEditor({ rows, onChange, errors = {}, extra }: LineEditorPro
                 </span>
               )}
               <div className="flex items-start gap-2">
-                <Cell
-                  label={label('description')}
-                  name={name('description', i + 1)}
-                  error={err('description')}
-                  className="flex-1"
-                >
+                <Cell {...cell('description')} className="flex-1">
                   {(a) => (
                     <textarea
                       {...a}
-                      className={cx(a.className as string, 'h-auto min-h-10 py-2')}
+                      className={cx(a.className, 'h-auto min-h-10 py-2')}
                       rows={2}
                       maxLength={1000}
                       value={row.description}
@@ -119,48 +132,13 @@ export function LineEditor({ rows, onChange, errors = {}, extra }: LineEditorPro
               </div>
               {extra?.(row, set, i)}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                <Cell
-                  label={label('quantity')}
-                  name={name('quantity', i + 1)}
-                  error={err('quantity')}
-                >
-                  {(a) => (
-                    <input
-                      {...a}
-                      inputMode="decimal"
-                      value={row.quantity}
-                      onChange={(e) => set({ quantity: e.target.value })}
-                    />
-                  )}
-                </Cell>
-                <Cell label={label('unit')} name={name('unit', i + 1)} error={err('unit')}>
-                  {(a) => (
-                    <input
-                      {...a}
-                      maxLength={16}
-                      value={row.unit}
-                      onChange={(e) => set({ unit: e.target.value })}
-                    />
-                  )}
-                </Cell>
-                <Cell
-                  label={label('unitPrice')}
-                  name={name('unitPrice', i + 1)}
-                  error={err('unit_price_cents')}
-                >
-                  {(a) => (
-                    <input
-                      {...a}
-                      inputMode="decimal"
-                      value={row.unitPrice}
-                      onChange={(e) => set({ unitPrice: e.target.value })}
-                    />
-                  )}
-                </Cell>
-                <Cell label={label('vat')} name={name('vat', i + 1)} error={err('vat_rate_bp')}>
-                  {(a) => (
+                {input('quantity', 'quantity', { inputMode: 'decimal' })}
+                {input('unit', 'unit', { maxLength: 16 })}
+                {input('unitPrice', 'unit_price_cents', { inputMode: 'decimal' })}
+                <Cell {...cell('vat', 'vat_rate_bp')}>
+                  {(control) => (
                     <select
-                      {...a}
+                      {...control}
                       value={row.vatRate}
                       onChange={(e) => set({ vatRate: Number(e.target.value) })}
                     >
@@ -172,24 +150,16 @@ export function LineEditor({ rows, onChange, errors = {}, extra }: LineEditorPro
                     </select>
                   )}
                 </Cell>
-                <Cell
-                  label={label('discount')}
-                  name={name('discount', i + 1)}
-                  error={err('discount_bp')}
-                >
-                  {(a) => (
-                    <input
-                      {...a}
-                      inputMode="decimal"
-                      placeholder="0"
-                      disabled={row.adjustment}
-                      value={row.adjustment ? '' : row.discount}
-                      onChange={(e) => set({ discount: e.target.value })}
-                    />
-                  )}
-                </Cell>
+                {input('discount', 'discount_bp', {
+                  inputMode: 'decimal',
+                  placeholder: '0',
+                  disabled: row.adjustment,
+                  ...(row.adjustment ? { value: '' } : {}),
+                })}
                 <div className="flex flex-col gap-1">
-                  <span className="font-medium text-secondary text-xs">{label('net')}</span>
+                  <span className="font-medium text-secondary text-xs">
+                    {t('finance.lines.net')}
+                  </span>
                   <span className="flex h-10 items-center justify-end font-semibold text-primary text-sm tabular-nums">
                     {net === undefined ? '—' : formatMoney(net, lang)}
                   </span>

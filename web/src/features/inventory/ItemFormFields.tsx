@@ -79,7 +79,6 @@ export function ItemFormFields({ values, onChange, errors, create }: ItemFormFie
         {create && (
           <SiteField
             defaultToMember
-            label={t('inventory.fields.site')}
             isRequired
             error={errors.site_id}
             value={values.site_id}

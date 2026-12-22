@@ -1,23 +1,22 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Edit01, Send01, Trash01 } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import { deleteInvoice, getInvoice, invoicePdf, issueInvoice } from '../../api/finance';
 import type { Invoice } from '../../api/financeTypes';
-import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
-import { AppSlideout } from '../../components/overlay/AppSlideout';
+import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { Permissions } from '../../lib/permissions';
 import { ResourceLink } from '../hovercard/HoverCard';
 import { capable } from './access';
 import { DocHeader } from './DocHeader';
 import { IssuedInvoice } from './IssuedInvoice';
 import { LinesTable } from './LinesTable';
-import { useEditorModal, useFinancePanel } from './overlays';
+import { useDocModal, useFinancePanel } from './overlays';
 import { financeKeys } from './queries';
 import { TotalsView } from './TotalsView';
 import { ActionRow, Callout, DownloadButton, InvoiceStatus } from './ui';
-import { useActionDialog } from './useActionDialog';
+import { useStoreDoc } from './useStoreDoc';
 
 const LINK = 'font-medium text-brand-secondary text-sm hover:underline';
 
@@ -25,37 +24,22 @@ const LINK = 'font-medium text-brand-secondary text-sm hover:underline';
 export function InvoicePanel() {
   const { t } = useTranslation();
   const panel = useFinancePanel('invoice');
-  const id = panel.id ?? '';
-  const query = useQuery({
-    queryKey: financeKeys.detail('invoices', id),
-    queryFn: ({ signal }) => getInvoice(id, signal),
-    enabled: panel.isOpen && id !== '',
-  });
-  const inv = query.data;
-  const number = inv?.number || t('finance.invoices.draftNumber');
   return (
-    <AppSlideout
-      isOpen={panel.isOpen && id !== ''}
-      onOpenChange={panel.onOpenChange}
-      size="lg"
-      title={
+    <DocSlideout
+      panel={panel}
+      queryKey={(id) => financeKeys.detail('invoices', id)}
+      load={getInvoice}
+      title={(inv) =>
         inv
-          ? t(
-              inv.kind === 'credit_note'
-                ? 'finance.invoices.creditTitle'
-                : 'finance.invoices.title',
-              {
-                number,
-              },
-            )
+          ? t(`finance.invoices.${inv.kind === 'credit_note' ? 'creditTitle' : 'title'}`, {
+              number: inv.number || t('finance.invoices.draftNumber'),
+            })
           : t('finance.sections.invoices')
       }
-      description={inv && <InvoiceStatus invoice={inv} />}
+      status={(inv) => <InvoiceStatus invoice={inv} />}
     >
-      <QueryState query={query} lines={8}>
-        {(invoice) => <InvoiceDetails invoice={invoice} onDeleted={panel.close} />}
-      </QueryState>
-    </AppSlideout>
+      {(invoice) => <InvoiceDetails invoice={invoice} onDeleted={panel.close} />}
+    </DocSlideout>
   );
 }
 
@@ -91,12 +75,11 @@ function InvoiceDetails({ invoice, onDeleted }: { invoice: Invoice; onDeleted: (
 function DraftInvoice({ invoice, onDeleted }: { invoice: Invoice; onDeleted: () => void }) {
   const { t } = useTranslation();
   const { can } = useSession();
-  const client = useQueryClient();
-  const editor = useEditorModal('invoice-edit');
+  const store = useStoreDoc('invoices');
+  const editor = useDocModal('invoice-edit');
   const dialog = useActionDialog();
   const credit = invoice.kind === 'credit_note';
   const issueLabel = t(credit ? 'finance.invoices.issueCredit' : 'finance.invoices.issue');
-  const refreshList = () => client.invalidateQueries({ queryKey: financeKeys.list('invoices') });
   return (
     <>
       <ActionRow>
@@ -109,13 +92,8 @@ function DraftInvoice({ invoice, onDeleted }: { invoice: Invoice; onDeleted: () 
                 title: issueLabel,
                 description: <Callout>{t('finance.invoices.issueWarning')}</Callout>,
                 confirmLabel: issueLabel,
-                sensitive: true,
                 success: t('finance.invoices.issued'),
-                run: async () => {
-                  const issued = await issueInvoice(invoice.id);
-                  client.setQueryData(financeKeys.detail('invoices', issued.id), issued);
-                  await refreshList();
-                },
+                run: async () => store(await issueInvoice(invoice.id)),
               })
             }
           >
@@ -139,15 +117,10 @@ function DraftInvoice({ invoice, onDeleted }: { invoice: Invoice; onDeleted: () 
             size="sm"
             iconLeading={Trash01}
             onPress={() =>
-              dialog.ask({
+              dialog.askDelete({
                 title: t('finance.invoices.deleteConfirm'),
-                confirmLabel: t('common.delete'),
-                destructive: true,
-                success: t('finance.deleted'),
-                run: async () => {
-                  await deleteInvoice(invoice.id);
-                  await refreshList();
-                },
+                run: () => deleteInvoice(invoice.id),
+                invalidate: financeKeys.list('invoices'),
                 onDone: onDeleted,
               })
             }

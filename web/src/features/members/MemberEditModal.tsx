@@ -1,14 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getMember, updateMember } from '../../api/members';
 import type { Member } from '../../api/memberTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
+import { useFormSave } from '../../components/form/useFormSave';
 import { Skeleton } from '../../components/Skeleton';
-import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
 import { MemberFormFields } from './MemberFormFields';
 import { type MemberFormMode, toPatch, validateMember, valuesOf } from './memberForm';
@@ -28,40 +27,27 @@ export function MemberEditForm({ member, privateLoaded, mode, onClose }: MemberE
   const client = useQueryClient();
   const [initial] = useState(() => valuesOf(member));
   const [values, setValues] = useState(initial);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const mutation = useMutation({
-    mutationFn: () => updateMember(member.id, toPatch(values, initial, mode, privateLoaded)),
-    onSuccess: (m) => {
-      client.setQueryData(memberKeys.detail(member.id), { ...m, private: undefined });
-      void client.invalidateQueries({ queryKey: memberKeys.all });
-      toast.success(t('common.saved'));
-      onClose();
+  const { errors, modal } = useFormSave({
+    validate: () => ({
+      input: toPatch(values, initial, mode, privateLoaded),
+      errors: validateMember(values, mode),
+    }),
+    save: async (patch) => {
+      const saved = await updateMember(member.id, patch);
+      client.setQueryData(memberKeys.detail(member.id), { ...saved, private: undefined });
     },
+    invalidate: [memberKeys.all],
+    onSaved: onClose,
   });
-  const fieldErrors = mergeFieldErrors(errors, mutation.error);
-
-  function submit() {
-    const found = validateMember(values, mode);
-    setErrors(found);
-    if (Object.keys(found).length === 0) mutation.mutate();
-  }
 
   return (
-    <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
-      title={t('members.edit.title')}
-      size="lg"
-      onSubmit={submit}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
-    >
+    <FormModal onClose={onClose} title={t('members.edit.title')} size="lg" {...modal}>
       {!privateLoaded && <p className="text-sm text-tertiary">{t('members.edit.privateHint')}</p>}
       <MemberFormFields
         mode={mode}
         values={values}
         onChange={setValues}
-        errors={fieldErrors}
+        errors={errors}
         showPrivate={privateLoaded}
       />
     </FormModal>
@@ -93,12 +79,7 @@ export function MemberEditModal({ memberId, onClose }: { memberId: string; onClo
     );
   }
   return (
-    <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
-      title={t('members.edit.title')}
-      onSubmit={() => undefined}
-    >
+    <FormModal onClose={onClose} title={t('members.edit.title')} onSubmit={() => undefined}>
       {query.isError ? (
         <ProblemAlert error={query.error} onRetry={() => query.refetch()} />
       ) : query.data ? (

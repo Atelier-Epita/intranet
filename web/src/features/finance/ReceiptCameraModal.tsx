@@ -30,8 +30,7 @@ export function ReceiptCameraModal({
 
   return (
     <AppModal
-      isOpen
-      onOpenChange={(o) => !o && onClose()}
+      onClose={onClose}
       title={t('finance.expenses.cameraTitle')}
       size="md"
       footer={(close) => (

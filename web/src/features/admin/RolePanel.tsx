@@ -1,15 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Edit01, Trash01 } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import { deleteRole, getRole } from '../../api/authz';
 import type { Role } from '../../api/authzTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
-import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { DetailList } from '../../components/DetailList';
-import { AppSlideout } from '../../components/overlay/AppSlideout';
 import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { DocSlideout } from '../../components/overlay/DocSlideout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Tabs, tabPanelProps } from '../../components/Tabs';
 import { toast } from '../../components/toast';
@@ -23,32 +22,23 @@ import { RoleGrants } from './RoleGrants';
 export function RolePanel() {
   const { t } = useTranslation();
   const panel = useRolePanel();
-  const id = panel.id ?? '';
-  const query = useQuery({
-    queryKey: authzKeys.role(id),
-    queryFn: ({ signal }) => getRole(id, signal),
-    enabled: panel.isOpen && id !== '',
-  });
-  const role = query.data;
   return (
-    <AppSlideout
-      isOpen={panel.isOpen && id !== ''}
-      onOpenChange={panel.onOpenChange}
-      size="lg"
-      title={role?.name ?? t('roles.detailTitle')}
-      description={role?.system && <StatusBadge tone="gray">{t('roles.system')}</StatusBadge>}
+    <DocSlideout
+      panel={panel}
+      queryKey={authzKeys.role}
+      load={getRole}
+      title={(r) => r?.name ?? t('roles.detailTitle')}
+      status={(r) => r.system && <StatusBadge tone="gray">{t('roles.system')}</StatusBadge>}
     >
-      <QueryState query={query} lines={8}>
-        {(r) => (
-          <RoleTabs
-            role={r}
-            tab={panel.get('tab')}
-            onTab={(tab) => panel.open({ id: r.id, tab }, { replace: true })}
-            onDeleted={panel.close}
-          />
-        )}
-      </QueryState>
-    </AppSlideout>
+      {(r) => (
+        <RoleTabs
+          role={r}
+          tab={panel.get('tab')}
+          onTab={(tab) => panel.open({ id: r.id, tab }, { replace: true })}
+          onDeleted={panel.close}
+        />
+      )}
+    </DocSlideout>
   );
 }
 

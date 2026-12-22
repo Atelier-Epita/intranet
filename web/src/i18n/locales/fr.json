@@ -18,15 +18,13 @@
     "saved": "Modifications enregistrées.",
     "edit": "Modifier",
     "delete": "Supprimer",
-    "remove": "Retirer"
+    "remove": "Retirer",
+    "sensitiveHint": "Action sensible : une validation par second facteur (clé d'accès ou application TOTP) peut être demandée.",
+    "deleted": "Supprimé."
   },
   "nav": {
     "label": "Navigation principale",
-    "home": "Accueil",
-    "events": "Événements",
-    "contact": "Contact",
-    "login": "Se connecter",
-    "intranet": "Intranet"
+    "home": "Accueil"
   },
   "prefs": {
     "language": "Langue",
@@ -42,14 +40,10 @@
     "title": "Événements publics",
     "lead": "Ateliers, permanences et rencontres ouverts au public.",
     "noEventDay": "Aucun événement",
-    "none": "Aucun événement public sur cette période.",
     "loadError": "Impossible de charger les événements pour le moment.",
     "allDay": "Toute la journée",
     "timeRange": "{{start}} – {{end}}",
     "externalGuests": "Ouvert aux personnes extérieures",
-    "period": "Du {{from}} au {{to}}",
-    "previousPeriod": "Semaine précédente",
-    "nextPeriod": "Semaine suivante",
     "today": "Aujourd'hui",
     "busy": "Réservé",
     "subscribeTitle": "S'abonner au calendrier",
@@ -84,12 +78,7 @@
       "sales": "Ventes",
       "devices": "Machines",
       "admin": "Administration"
-    },
-    "comingSoonTitle": "Bientôt disponible",
-    "comingSoonBody": "Ce module est en cours de développement.",
-    "welcome": "Bonjour {{name}} !",
-    "dashboardLead": "Retrouvez ici l'activité de l'association.",
-    "loadError": "Impossible de charger votre session. Merci de réessayer."
+    }
   },
   "user": {
     "menu": "Menu utilisateur",
@@ -116,8 +105,6 @@
     "hidden": "Contenu masqué"
   },
   "confirm": {
-    "confirm": "Confirmer : {{action}}",
-    "cancel": "Annuler",
     "typeToConfirm": "Pour confirmer, saisissez « {{text}} »"
   },
   "copy": {
@@ -392,7 +379,6 @@
     "lead": "Un flux ICS personnel inclut les événements publics et les événements privés que vous pouvez voir. Son adresse est secrète : ne la partagez pas.",
     "active": "Flux actif depuis le {{date}}.",
     "none": "Aucun flux personnel.",
-    "once": "Copiez cette adresse maintenant : elle ne sera plus affichée.",
     "url": "Adresse du flux personnel",
     "create": "Créer mon flux",
     "rotate": "Régénérer l'adresse",

@@ -1,17 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem, renderApp } from '../../test/app';
 import { imageFile, removeCamera } from '../../test/camera';
 import { item } from '../../test/stockFixtures';
 import { IssuesTab } from './IssuesTab';
 import { MaintenanceTab } from './MaintenanceTab';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 const B = '/v1/inventory';
 const plan = {

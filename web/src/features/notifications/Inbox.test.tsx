@@ -1,24 +1,22 @@
 import { configure, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { NotificationBell } from '../../app/NotificationBell';
 import { mockApi, noContent, page, problem, renderApp } from '../../test/app';
 import { notification } from '../../test/notificationFixtures';
 import { NotificationsPage } from './NotificationsPage';
-import { POLL_BASE_MS, POLL_MAX_MS, pollDelay, typeLabelKey } from './queries';
+import { POLL_BASE_MS, POLL_MAX_MS, pollDelay } from './queries';
 
 configure({ asyncUtilTimeout: 3000 });
 vi.mock('@tanstack/react-router', async () =>
   (await import('../../test/routerMock')).mockRouterModule(),
 );
-afterEach(() => vi.unstubAllGlobals());
 
 describe('polling', () => {
   it('backs off after failures', () => {
     expect(pollDelay(0)).toBe(POLL_BASE_MS);
     expect(pollDelay(2)).toBe(POLL_BASE_MS * 4);
     expect(pollDelay(50)).toBe(POLL_MAX_MS);
-    expect(typeLabelKey('borrowing.overdue')).toBe('notifications.types.borrowing.overdue');
   });
 });
 

@@ -1,22 +1,17 @@
-import type { UseQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { Payment } from '../../api/financeOpsTypes';
-import type { Page } from '../../api/types';
-import { type Column, DataTable } from '../../components/data-table/DataTable';
+import { type Column, DataTable, type DataTableProps } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
-import type { PaginationProps } from '../../components/Pagination';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDate } from '../../lib/dates';
 import { Money } from './ui';
 
-export interface PaymentTableProps {
-  query: UseQueryResult<Page<Payment>>;
-  pagination: PaginationProps;
+export interface PaymentTableProps extends Pick<DataTableProps<Payment>, 'query' | 'pagination'> {
   empty?: string;
 }
 
 /** Recorded payments (history page and document slide-outs). */
-export function PaymentTable({ query, pagination, empty }: PaymentTableProps) {
+export function PaymentTable({ empty, ...list }: PaymentTableProps) {
   const { t, i18n } = useTranslation();
   const columns: Column<Payment>[] = [
     {
@@ -78,13 +73,9 @@ export function PaymentTable({ query, pagination, empty }: PaymentTableProps) {
     <DataTable
       label={t('finance.sections.payments')}
       columns={columns}
-      rows={query.data?.items}
+      {...list}
       getRowId={(p) => p.id}
-      isLoading={query.isPending}
-      error={query.error}
-      onRetry={() => query.refetch()}
       empty={<EmptyState compact title={empty ?? t('finance.payments.empty')} />}
-      pagination={pagination}
     />
   );
 }

@@ -1,10 +1,6 @@
 {
   "navLabel": "Finance sections",
-  "sensitiveHint": "Sensitive action: you may be asked to confirm with your second factor (passkey or TOTP app).",
-  "all": "All",
   "none": "None",
-  "create": "Create",
-  "backToList": "← Back to the list",
   "open": "Open",
   "saveDraft": "Save draft",
   "comment": "Comment",
@@ -93,8 +89,6 @@
     "unpaidCount_other": "{{count}} invoices",
     "overdueCount_one": "{{count}} overdue",
     "overdueCount_other": "{{count}} overdue",
-    "seeInvoices": "See invoices",
-    "approvals": "Pending approvals",
     "budgets": "{{year}} budget consumption",
     "seeBudgets": "See budgets",
     "pickSection": "Pick a section in the menu above.",
@@ -138,16 +132,10 @@
     "address": "Billing address",
     "deleteConfirm": "Delete “{{name}}”? Issued invoices keep their copy.",
     "userLink": "Link to a member (optional)",
-    "linkedTo": "Linked to {{name}}",
-    "notLinked": "No linked member.",
     "unlink": "Remove link",
-    "link": "Link",
     "searchMember": "Search a member",
-    "memberResults": "Members found",
-    "noMember": "No member found.",
     "picker": {
       "placeholder": "Type at least 2 characters",
-      "none": "No results.",
       "clear": "Clear selection"
     },
     "kinds": {
@@ -275,7 +263,6 @@
   "payments": {
     "tabs": {
       "list": "History",
-      "record": "Manual entry",
       "match": "Bank reconciliation",
       "sumup": "SumUp payouts"
     },
@@ -409,7 +396,6 @@
     "pickerPlaceholder": "Search a purchase…",
     "pickerClear": "Remove the purchase",
     "itemPlaceholder": "Consumable…",
-    "itemResults": "Consumables found",
     "unlinkItem": "Unlink the item of line {{n}}",
     "requestedBy": "Requested by",
     "decidedBy": "decided by",
@@ -432,7 +418,6 @@
     "receiveHelp": "Enter the delivered quantities; the rest can be received later. Stock items are added to the inventory.",
     "ordered": "Ordered",
     "alreadyReceived": "Already received",
-    "receivedNow": "Received now",
     "receivedFor": "Received quantity: {{name}}",
     "receiveRange": "Between 0 and {{max}}.",
     "receiveNothing": "Enter at least one received quantity.",
@@ -466,7 +451,6 @@
     "vat": "Of which VAT (optional)",
     "vatOf": "of which VAT",
     "receipt": "Receipt photo (optional)",
-    "receiptReady": "Receipt ready: {{name}}",
     "receipts": "Receipts",
     "noReceipt": "No receipt.",
     "openReceipt": "Open receipt {{n}}",
@@ -491,7 +475,6 @@
       "OD": "Miscellaneous"
     },
     "empty": "No entries.",
-    "account": "Account",
     "label": "Label",
     "debit": "Debit",
     "credit": "Credit",
@@ -559,9 +542,8 @@
     },
     "tokenHint": "The token is encrypted and will never be shown again.",
     "consentExpiring": "The bank consent expires on {{date}}: remember to reconnect the bank.",
-    "consentExpired": "The bank consent expired: delete and create the connection again.",
+    "consentExpired": "The bank consent expired: use “Renew consent” in the actions of the connection, its accounts are kept.",
     "connectionError": "The bank rejected the credentials of this connection.",
-    "lastSync": "Last synchronisation: {{date}}",
     "neverSynced": "Never synchronised",
     "syncErrors": {
       "consent": "consent refused",
@@ -569,7 +551,6 @@
       "unavailable": "bank unavailable"
     },
     "sync": "Synchronise",
-    "syncing": "Synchronising…",
     "backfill": "Fetch the history",
     "backfillTitle": "Fetch the history of “{{name}}”",
     "backfillHelp": "Imports the transactions since this date; the ones already known are skipped. Banks sometimes limit how far back they answer.",
@@ -591,8 +572,6 @@
     "balance": "Balance",
     "lastSyncCol": "Synchronised",
     "disconnected": "Disconnected",
-    "from": "From",
-    "to": "To",
     "credit": "Credits",
     "debit": "Debits",
     "counterparty": "Counterparty",
@@ -603,10 +582,8 @@
     "syncTitle": "Synchronise “{{name}}”?"
   },
   "search": "Search",
-  "allSites": "All sites",
   "approved": "Request approved.",
   "refused": "Request refused.",
-  "deleted": "Deleted.",
   "yes": "Yes",
   "no": "No",
   "searchDocuments": "Number, subject, customer…",

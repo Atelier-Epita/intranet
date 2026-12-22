@@ -1,14 +1,12 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getPurchase, movePurchase } from '../../api/financeOps';
 import type { Purchase } from '../../api/financeOpsTypes';
-import { QueryState } from '../../app/QueryState';
-import { AppSlideout } from '../../components/overlay/AppSlideout';
+import { DocSlideout } from '../../components/overlay/DocSlideout';
 import { MemberName } from '../projects/MemberName';
 import { DecisionModal } from './DecisionModal';
 import { DocHeader } from './DocHeader';
 import { LinesTable } from './LinesTable';
-import { useActionModal, useFinancePanel } from './overlays';
+import { useDocModal, useFinancePanel } from './overlays';
 import { PaymentFormModal } from './PaymentFormModal';
 import { PurchaseActions, usePurchaseRights } from './PurchaseActions';
 import { PurchaseReceiveModal } from './PurchaseReceiveModal';
@@ -17,45 +15,33 @@ import { financeKeys } from './queries';
 import { SupplierInvoiceModal } from './SupplierInvoiceModal';
 import { TotalsView } from './TotalsView';
 import { FileButton, FinanceStatus, PanelSection } from './ui';
+import { useStoreDoc } from './useStoreDoc';
 
 /** Purchase slide-out (`?panel=purchase&id=…`): timeline, lines, totals and workflow actions. */
 export function PurchasePanel() {
   const { t } = useTranslation();
   const panel = useFinancePanel('purchase');
-  const id = panel.id ?? '';
-  const query = useQuery({
-    queryKey: financeKeys.detail('purchases', id),
-    queryFn: ({ signal }) => getPurchase(id, signal),
-    enabled: panel.isOpen && id !== '',
-  });
-  const p = query.data;
   return (
-    <AppSlideout
-      isOpen={panel.isOpen && id !== ''}
-      onOpenChange={panel.onOpenChange}
-      size="lg"
-      title={p?.title ?? t('finance.sections.purchases')}
-      description={p && <FinanceStatus kind="purchase" status={p.status} />}
+    <DocSlideout
+      panel={panel}
+      queryKey={(id) => financeKeys.detail('purchases', id)}
+      load={getPurchase}
+      title={(p) => p?.title ?? t('finance.sections.purchases')}
+      status={(p) => <FinanceStatus kind="purchase" status={p.status} />}
     >
-      <QueryState query={query} lines={8}>
-        {(purchase) => <PurchaseDetails purchase={purchase} />}
-      </QueryState>
-    </AppSlideout>
+      {(purchase) => <PurchaseDetails purchase={purchase} />}
+    </DocSlideout>
   );
 }
 
 function PurchaseDetails({ purchase }: { purchase: Purchase }) {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const rights = usePurchaseRights(purchase);
-  const decision = useActionModal('purchase-decision');
-  const receive = useActionModal('purchase-receive');
-  const invoice = useActionModal('purchase-invoice');
-  const pay = useActionModal('purchase-payment');
-  const refresh = (p: Purchase) => {
-    client.setQueryData(financeKeys.detail('purchases', p.id), p);
-    void client.invalidateQueries({ queryKey: financeKeys.list('purchases') });
-  };
+  const decision = useDocModal('purchase-decision');
+  const receive = useDocModal('purchase-receive');
+  const invoice = useDocModal('purchase-invoice');
+  const pay = useDocModal('purchase-payment');
+  const store = useStoreDoc('purchases');
   return (
     <div className="flex flex-col gap-6">
       <PurchaseActions purchase={purchase} rights={rights} />
@@ -102,9 +88,9 @@ function PurchaseDetails({ purchase }: { purchase: Purchase }) {
       {rights.decide && decision.isOpen && (
         <DecisionModal
           title={t('finance.purchases.decision')}
-          decide={async (action, comment) =>
-            refresh(await movePurchase(purchase.id, action, comment))
-          }
+          decide={async (action, comment) => {
+            void store(await movePurchase(purchase.id, action, comment));
+          }}
           onClose={decision.close}
         />
       )}

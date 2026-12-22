@@ -15,8 +15,10 @@ const SIZES: Record<ModalSize, string> = {
 };
 
 export interface AppModalProps {
-  isOpen: boolean;
-  onOpenChange: (open: boolean) => void;
+  /** Default true, for overlays rendered only while open. */
+  isOpen?: boolean;
+  /** Escape, close button, backdrop click or the `close` of the footer. */
+  onClose: () => void;
   /** Visible title, also the accessible name of the dialog. */
   title: ReactNode;
   description?: ReactNode;
@@ -34,8 +36,8 @@ export interface AppModalProps {
  * trigger. Full-screen sheet on phones; the body scrolls while header and footer stay visible.
  */
 export function AppModal({
-  isOpen,
-  onOpenChange,
+  isOpen = true,
+  onClose,
   title,
   description,
   size = 'md',
@@ -48,7 +50,7 @@ export function AppModal({
   return (
     <ModalOverlay
       isOpen={isOpen}
-      onOpenChange={onOpenChange}
+      onOpenChange={(open) => !open && onClose()}
       isDismissable={isDismissable}
       className="max-sm:items-stretch max-sm:px-0 max-sm:[--modal-pb:0px] max-sm:[--modal-pt:0px]"
     >

@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { AlertTriangle } from '@untitledui/icons';
 import { useState } from 'react';
@@ -9,16 +9,15 @@ import { useProblemMessage } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { EmptyState } from '../../components/EmptyState';
-import { FormModal } from '../../components/form/FormModal';
-import { TextAreaField } from '../../components/form/fields';
 import { Pagination } from '../../components/Pagination';
 import { PhotoGallery } from '../../components/PhotoGallery';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { IssueReportModal } from './IssueReportModal';
+import { NotesModal } from './NotesModal';
 import { inventoryKeys } from './queries';
 
 const NEXT: Record<IssueStatus, IssueStatus | undefined> = {
@@ -38,12 +37,12 @@ export function IssuesTab({ item }: { item: Item }) {
   const { t } = useTranslation();
   const { can } = useSession();
   const [reporting, setReporting] = useState(false);
-  const pager = useCursorPagination(item.id);
-  const query = useQuery({
-    queryKey: [...inventoryKeys.sub(item.id, 'issues'), pager.cursor],
-    queryFn: ({ signal }) => listIssues({ item: item.id, cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const { query, pagination } = usePagedList(
+    inventoryKeys.sub(item.id, 'issues'),
+    { item: item.id },
+    listIssues,
+    { limit: null },
+  );
   return (
     <div className="flex flex-col gap-4">
       {can(Permissions.issueReport) && !item.deleted_at && (
@@ -67,7 +66,7 @@ export function IssuesTab({ item }: { item: Item }) {
                   <IssueCard key={issue.id} issue={issue} handle={can(Permissions.issueHandle)} />
                 ))}
               </ul>
-              <Pagination {...pager.props(page.next_cursor)} />
+              <Pagination {...pagination} />
             </>
           )
         }
@@ -83,11 +82,10 @@ function IssueCard({ issue, handle }: { issue: Issue; handle: boolean }) {
   const problem = useProblemMessage();
   const [resolving, setResolving] = useState(false);
   const next = NEXT[issue.status];
-  const refresh = () =>
-    client.invalidateQueries({ queryKey: inventoryKeys.sub(issue.item_id, 'issues') });
+  const queryKey = inventoryKeys.sub(issue.item_id, 'issues');
   const start = useMutation({
     mutationFn: () => setIssueStatus(issue.id, 'in_progress'),
-    onSuccess: refresh,
+    onSuccess: () => client.invalidateQueries({ queryKey }),
     onError: (err) => toast.error(problem(err)),
   });
   return (
@@ -122,42 +120,16 @@ function IssueCard({ issue, handle }: { issue: Issue; handle: boolean }) {
         </Button>
       )}
       {resolving && (
-        <ResolveModal issue={issue} onDone={refresh} onClose={() => setResolving(false)} />
+        <NotesModal
+          title={t('inventory.issues.to.resolved')}
+          description={issue.title}
+          label={t('inventory.issues.resolution')}
+          save={(resolution) => setIssueStatus(issue.id, 'resolved', resolution)}
+          invalidate={queryKey}
+          success={t('inventory.issues.resolved')}
+          onClose={() => setResolving(false)}
+        />
       )}
     </li>
-  );
-}
-
-function ResolveModal(props: { issue: Issue; onDone: () => unknown; onClose: () => void }) {
-  const { t } = useTranslation();
-  const [resolution, setResolution] = useState('');
-  const mutation = useMutation({
-    mutationFn: () => setIssueStatus(props.issue.id, 'resolved', resolution.trim()),
-    onSuccess: () => {
-      toast.success(t('inventory.issues.resolved'));
-      props.onClose();
-      return props.onDone();
-    },
-  });
-  return (
-    <FormModal
-      isOpen
-      onOpenChange={(open) => !open && props.onClose()}
-      title={t('inventory.issues.to.resolved')}
-      description={props.issue.title}
-      onSubmit={() => mutation.mutate()}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
-      submitLabel={t('inventory.issues.to.resolved')}
-      size="sm"
-    >
-      <TextAreaField
-        label={t('inventory.issues.resolution')}
-        maxLength={4000}
-        rows={4}
-        value={resolution}
-        onChange={setResolution}
-      />
-    </FormModal>
   );
 }

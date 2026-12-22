@@ -1,14 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createRole, getRole, updateRole } from '../../api/authz';
 import type { Role, RoleInput } from '../../api/authzTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { TextAreaField, TextInput } from '../../components/form/fields';
+import { useFormSave } from '../../components/form/useFormSave';
 import { Skeleton } from '../../components/Skeleton';
-import { toast } from '../../components/toast';
 import { authzKeys } from '../authz/queries';
 
 /** Mirrors `roles.Input` validation. */
@@ -48,46 +47,32 @@ export function RoleFormModal({ roleId, onClose, onSaved }: RoleFormModalProps) 
       keycloak_role: query.data.keycloak_role ?? '',
     });
   }
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const mutation = useMutation({
-    mutationFn: (v: Required<Omit<RoleInput, 'grants'>>) => {
-      const body = {
-        name: v.name.trim(),
-        description: v.description.trim(),
-        keycloak_role: v.keycloak_role.trim(),
-      };
-      return editing && roleId
-        ? updateRole(roleId, body)
+  const { errors, modal } = useFormSave({
+    validate: () => (values ? { input: values, errors: validateRole(values) } : {}),
+    save: async (v) => {
+      const name = v.name.trim();
+      const description = v.description.trim();
+      const keycloak_role = v.keycloak_role.trim();
+      const role = await (roleId
+        ? updateRole(roleId, { name, description, keycloak_role })
         : createRole({
-            name: body.name,
-            description: body.description || undefined,
-            keycloak_role: body.keycloak_role || undefined,
-          });
-    },
-    onSuccess: (role) => {
+            name,
+            description: description || undefined,
+            keycloak_role: keycloak_role || undefined,
+          }));
       client.setQueryData(authzKeys.role(role.id), role);
-      void client.invalidateQueries({ queryKey: authzKeys.roles });
-      toast.success(editing ? t('common.saved') : t('roles.created', { name: role.name }));
-      onSaved(role);
+      return role;
     },
+    invalidate: [authzKeys.roles],
+    success: (role) => (editing ? t('common.saved') : t('roles.created', { name: role.name })),
+    onSaved,
   });
-  const fieldErrors = mergeFieldErrors(errors, mutation.error);
-
-  function submit() {
-    if (!values) return;
-    const found = validateRole(values);
-    setErrors(found);
-    if (Object.keys(found).length === 0) mutation.mutate(values);
-  }
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      {...modal}
+      onClose={onClose}
       title={editing ? t('roles.edit') : t('roles.create')}
-      onSubmit={submit}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
       submitLabel={editing ? undefined : t('roles.createSubmit')}
     >
       {values ? (
@@ -97,7 +82,7 @@ export function RoleFormModal({ roleId, onClose, onSaved }: RoleFormModalProps) 
             value={values.name}
             onChange={(name) => setValues({ ...values, name })}
             maxLength={100}
-            error={fieldErrors.name}
+            error={errors.name}
             isRequired
           />
           <TextAreaField
@@ -106,7 +91,7 @@ export function RoleFormModal({ roleId, onClose, onSaved }: RoleFormModalProps) 
             onChange={(description) => setValues({ ...values, description })}
             rows={3}
             maxLength={1000}
-            error={fieldErrors.description}
+            error={errors.description}
           />
           <TextInput
             label={t('roles.keycloakRole')}
@@ -114,7 +99,7 @@ export function RoleFormModal({ roleId, onClose, onSaved }: RoleFormModalProps) 
             value={values.keycloak_role}
             onChange={(keycloak_role) => setValues({ ...values, keycloak_role })}
             maxLength={100}
-            error={fieldErrors.keycloak_role}
+            error={errors.keycloak_role}
           />
         </>
       ) : query.isError ? (

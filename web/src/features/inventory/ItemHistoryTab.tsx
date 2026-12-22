@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { itemHistory } from '../../api/inventory';
 import type { ItemHistoryEntry } from '../../api/inventoryTypes';
@@ -7,7 +6,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { Timeline } from '../../components/Timeline';
 import { formatDateTime } from '../../lib/dates';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { inventoryKeys } from './queries';
 
 function details(entry: ItemHistoryEntry): string {
@@ -21,12 +20,12 @@ function details(entry: ItemHistoryEntry): string {
 /** Item timeline, newest first (edits, moves, status, borrowing, stock, maintenance, issues). */
 export function ItemHistoryTab({ itemId }: { itemId: string }) {
   const { t, i18n } = useTranslation();
-  const pager = useCursorPagination(itemId);
-  const query = useQuery({
-    queryKey: [...inventoryKeys.sub(itemId, 'history'), pager.cursor],
-    queryFn: ({ signal }) => itemHistory(itemId, { cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const { query, pagination } = usePagedList(
+    inventoryKeys.sub(itemId, 'history'),
+    {},
+    (params, signal) => itemHistory(itemId, params, signal),
+    { limit: null },
+  );
   return (
     <QueryState query={query} lines={5}>
       {(page) =>
@@ -49,7 +48,7 @@ export function ItemHistoryTab({ itemId }: { itemId: string }) {
                 body: details(entry) ? <p className="break-words">{details(entry)}</p> : undefined,
               }))}
             />
-            <Pagination {...pager.props(page.next_cursor)} />
+            <Pagination {...pagination} />
           </>
         )
       }

@@ -8,7 +8,7 @@ import { useSession } from '../../app/SessionContext';
 import { Permissions } from '../../lib/permissions';
 import { borrowingKeys } from '../borrowing/queries';
 import { financeKeys } from '../finance/queries';
-import { rowLink, Widget, WidgetList, WidgetRow } from './Widget';
+import { ListWidget, rowLink, WidgetRow } from './Widget';
 
 interface Pending {
   key: string;
@@ -28,71 +28,58 @@ export function ApprovalsWidget() {
   const finance = can(Permissions.purchaseApprove) || can(Permissions.expenseApprove);
   const query = useQuery({
     queryKey: [...borrowingKeys.all, ...financeKeys.all, 'dashboard-approvals', sheets, finance],
-    queryFn: async ({ signal }): Promise<Pending[]> => {
+    queryFn: async ({ signal }): Promise<{ items: Pending[] }> => {
       const [pendingSheets, summary] = await Promise.all([
-        sheets
-          ? listSheets({ status: 'pending_approval', limit: 50 }, signal)
-          : Promise.resolve(null),
-        finance ? getFinanceSummary({}, signal) : Promise.resolve(null),
+        sheets ? listSheets({ status: 'pending_approval', limit: 50 }, signal) : null,
+        finance ? getFinanceSummary({}, signal) : null,
       ]);
-      const rows: Pending[] = [];
-      if (pendingSheets) {
-        rows.push({
+      const { purchases, expenses } = summary?.approvals ?? {};
+      const items: Pending[] = [
+        {
           key: 'sheets',
           label: t('dashboard.approvals.sheets'),
-          count: pendingSheets.items.length,
+          count: pendingSheets?.items.length ?? 0,
           link: { to: '/app/borrowing' },
-        });
-      }
-      const approvals = summary?.approvals;
-      if (approvals?.purchases !== undefined) {
-        rows.push({
+        },
+        {
           key: 'purchases',
           label: t('dashboard.approvals.purchases'),
-          count: approvals.purchases,
+          count: purchases ?? 0,
           link: { to: '/app/finance/purchases' },
-        });
-      }
-      if (approvals?.expenses !== undefined) {
-        rows.push({
+        },
+        {
           key: 'expenses',
           label: t('dashboard.approvals.expenses'),
-          count: approvals.expenses,
+          count: expenses ?? 0,
           link: { to: '/app/finance/expenses' },
-        });
-      }
-      return rows.filter((r) => r.count > 0);
+        },
+      ];
+      return { items: items.filter((r) => r.count > 0) };
     },
     enabled: sheets || finance,
   });
   if (!sheets && !finance) return null;
   return (
-    <Widget
+    <ListWidget
       title={t('dashboard.approvals.title')}
       icon={ClipboardCheck}
       query={query}
       empty={t('dashboard.approvals.empty')}
-      isEmpty={(rows) => rows.length === 0}
-    >
-      {(rows) => (
-        <WidgetList>
-          {rows.map((row) => (
-            <WidgetRow
-              key={row.key}
-              title={
-                <Link {...row.link} className={rowLink}>
-                  {row.label}
-                </Link>
-              }
-              aside={
-                <span className="inline-flex min-w-7 justify-center rounded-full bg-brand-solid px-2 py-0.5 font-semibold text-black text-sm">
-                  {row.count}
-                </span>
-              }
-            />
-          ))}
-        </WidgetList>
+      row={(row) => (
+        <WidgetRow
+          key={row.key}
+          title={
+            <Link {...row.link} className={rowLink}>
+              {row.label}
+            </Link>
+          }
+          aside={
+            <span className="inline-flex min-w-7 justify-center rounded-full bg-brand-solid px-2 py-0.5 font-semibold text-black text-sm">
+              {row.count}
+            </span>
+          }
+        />
       )}
-    </Widget>
+    />
   );
 }

@@ -8,15 +8,15 @@ import { FilterBar } from '../../components/FilterBar';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { type TabItem, Tabs, tabPanelProps } from '../../components/Tabs';
+import { usePagedList } from '../../lib/usePagedList';
+import { useSearchParam } from '../../lib/useSearchParam';
+import { SiteField } from '../common/SiteField';
 import { useSites } from '../members/queries';
 import { paymentAccess } from './access';
 import { MatchList } from './MatchList';
-import { useSearchParam } from './overlays';
 import { PaymentFormModal } from './PaymentFormModal';
 import { PaymentTable } from './PaymentTable';
 import { financeKeys } from './queries';
-import { SiteField } from './ui';
-import { usePagedList } from './usePagedList';
 
 type PaymentTab = 'list' | 'match';
 
@@ -90,6 +90,5 @@ export function PaymentsPage() {
 }
 
 function PaymentHistory({ site }: { site: string }) {
-  const { query, pagination } = usePagedList(financeKeys.list('payments'), { site }, listPayments);
-  return <PaymentTable query={query} pagination={pagination} />;
+  return <PaymentTable {...usePagedList(financeKeys.list('payments'), { site }, listPayments)} />;
 }

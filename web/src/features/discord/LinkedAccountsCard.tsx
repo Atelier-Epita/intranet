@@ -7,12 +7,12 @@ import { getMyLink, startLink, unlink } from '../../api/discord';
 import type { DiscordLink } from '../../api/discordTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
+import { initials } from '../../app/UserMenu';
 import { Card } from '../../components/Card';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { toast } from '../../components/toast';
 import { formatDate } from '../../lib/dates';
 import { discordKeys, useDiscordConfig } from './queries';
-import { initialsOf } from './ui';
 
 /** Sends the browser to Discord's authorization page (a test seam). */
 export const browser = {
@@ -42,7 +42,7 @@ function DiscordLinkSection() {
 function LinkState({ link }: { link: DiscordLink }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
-  const confirm = useConfirm();
+  const confirm = useConfirmDelete();
   const start = useMutation({
     mutationFn: startLink,
     onSuccess: ({ authorize_url }) => browser.assign(authorize_url),
@@ -56,13 +56,8 @@ function LinkState({ link }: { link: DiscordLink }) {
   });
 
   async function onUnlink() {
-    const ok = await confirm({
-      title: t('discord.link.unlink'),
-      description: t('discord.link.unlinkConfirm'),
-      confirmLabel: t('discord.link.unlink'),
-      destructive: true,
-    });
-    if (ok) remove.mutate();
+    const action = t('discord.link.unlink');
+    if (await confirm(action, t('discord.link.unlinkConfirm'), action)) remove.mutate();
   }
 
   const name = link.username ?? t('discord.link.unknownUser');
@@ -74,7 +69,7 @@ function LinkState({ link }: { link: DiscordLink }) {
             size="md"
             src={link.avatar_url || undefined}
             alt={name}
-            initials={initialsOf(name)}
+            initials={initials(name)}
           />
           <div className="min-w-0 flex-1 basis-40">
             <p className="truncate font-medium text-primary text-sm">{name}</p>

@@ -15,7 +15,7 @@ import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { DetailList } from '../../components/DetailList';
-import { AppSlideout } from '../../components/overlay/AppSlideout';
+import { DocSlideout } from '../../components/overlay/DocSlideout';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { ActionRow, PanelSection } from '../../components/PanelSection';
 import { formatDateTime } from '../../lib/dates';
@@ -27,31 +27,26 @@ import { ItemStatusBadge, itemTitle, TaskStatusBadge } from './productionUi';
 export function ItemPanel() {
   const { t } = useTranslation();
   const panel = useRouteOverlay('item', { param: 'panel' });
-  const id = panel.id ?? '';
-  const query = useQuery({
-    queryKey: salesKeys.item(id),
-    queryFn: ({ signal }) => getItem(id, signal),
-    enabled: panel.isOpen && id !== '',
-  });
-  const item = query.data;
   return (
-    <AppSlideout
-      isOpen={panel.isOpen && id !== ''}
-      onOpenChange={panel.onOpenChange}
-      size="lg"
-      title={item ? itemTitle(item) : t('sales.sections.production')}
-      description={item && <ItemStatusBadge status={item.status} />}
+    <DocSlideout<ProductionItem>
+      panel={panel}
+      queryKey={salesKeys.item}
+      load={getItem}
+      title={(item) => (item ? itemTitle(item) : t('sales.sections.production'))}
+      status={(item) => <ItemStatusBadge status={item.status} />}
+      lines={6}
     >
-      <QueryState query={query} lines={6}>
-        {(it) => <ItemDetails item={it} onOpen={(child) => panel.open({ id: child })} />}
-      </QueryState>
-    </AppSlideout>
+      {(item) => <ItemDetails item={item} onOpen={(id) => panel.open({ id })} />}
+    </DocSlideout>
   );
 }
 
 type ActionKey = 'start' | 'finish' | 'skip' | 'stop' | 'reopen';
 
-const NEXT: Record<string, { status: TaskStatus; key: ActionKey }[]> = {
+type Step = { status: TaskStatus; key: ActionKey };
+
+/** Next statuses of a task; the first one is the default step of a whole group. */
+const NEXT: Record<TaskStatus, [Step, ...Step[]]> = {
   todo: [
     { status: 'in_progress', key: 'start' },
     { status: 'skipped', key: 'skip' },
@@ -70,30 +65,15 @@ function ItemDetails({ item, onOpen }: { item: ProductionItem; onOpen: (id: stri
   const client = useQueryClient();
   const { me } = useSession();
   const canTask = item.capabilities.update_task;
-  const refresh = () => {
-    void client.invalidateQueries({ queryKey: salesKeys.items() });
-    void client.invalidateQueries({ queryKey: salesKeys.progress(item.order_id) });
-  };
-  const move = useMutation({
-    mutationFn: (v: { task: ProductionTask; status: TaskStatus; cascade: boolean }) =>
-      setTaskStatus(v.task.id, v.status, v.cascade),
-    onSuccess: refresh,
-  });
-  const status = useMutation({
-    mutationFn: (s: string) => updateItem(item.id, { status: s }),
-    onSuccess: refresh,
-  });
-  const ungroup = useMutation({
-    mutationFn: () => ungroupItem(item.id),
-    onSuccess: refresh,
-  });
-  const assign = useMutation({
-    mutationFn: (task: ProductionTask) => updateTask(task.id, { assignee_id: me.id }),
+  const action = useMutation({
+    mutationFn: (run: () => Promise<unknown>) => run(),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: salesKeys.item(item.id) });
-      refresh();
+      void client.invalidateQueries({ queryKey: salesKeys.items() });
+      void client.invalidateQueries({ queryKey: salesKeys.progress(item.order_id) });
     },
   });
+  const move = (task: ProductionTask, status: TaskStatus, cascade = false) =>
+    action.mutate(() => setTaskStatus(task.id, status, cascade));
   const isGroup = item.kind === 'group';
   const [failing, setFailing] = useState(false);
   return (
@@ -107,16 +87,23 @@ function ItemDetails({ item, onOpen }: { item: ProductionItem; onOpen: (id: stri
       {item.notes && <p className="whitespace-pre-line text-sm text-tertiary">{item.notes}</p>}
       <ActionRow>
         {item.capabilities.update && item.tasks.length === 0 && item.status !== 'done' && (
-          <Button size="sm" onPress={() => status.mutate('done')}>
+          <Button
+            size="sm"
+            onPress={() => action.mutate(() => updateItem(item.id, { status: 'done' }))}
+          >
             {t('sales.production.markDone')}
           </Button>
         )}
         {item.capabilities.update && (item.parent_id || isGroup) && (
-          <Button color="secondary" size="sm" onPress={() => ungroup.mutate()}>
+          <Button
+            color="secondary"
+            size="sm"
+            onPress={() => action.mutate(() => ungroupItem(item.id))}
+          >
             {t(isGroup ? 'sales.production.disband' : 'sales.production.leaveGroup')}
           </Button>
         )}
-        {item.capabilities.report_failure && item.status !== 'failed' && item.kind !== 'group' && (
+        {item.capabilities.report_failure && item.status !== 'failed' && !isGroup && (
           <Button color="secondary-destructive" size="sm" onPress={() => setFailing(true)}>
             {t('sales.failure.open')}
           </Button>
@@ -128,10 +115,7 @@ function ItemDetails({ item, onOpen }: { item: ProductionItem; onOpen: (id: stri
           {t('sales.failure.because', { reason: item.failure_reason })}
         </p>
       )}
-      {move.isError && <ProblemAlert error={move.error} />}
-      {status.isError && <ProblemAlert error={status.error} />}
-      {ungroup.isError && <ProblemAlert error={ungroup.error} />}
-      {assign.isError && <ProblemAlert error={assign.error} />}
+      {action.isError && <ProblemAlert error={action.error} />}
       <PanelSection title={t('sales.production.tasks')}>
         {item.tasks.length === 0 && (
           <p className="text-sm text-tertiary">{t('sales.production.noTasks')}</p>
@@ -151,18 +135,24 @@ function ItemDetails({ item, onOpen }: { item: ProductionItem; onOpen: (id: stri
               )}
               {canTask && (
                 <ActionRow>
-                  {(NEXT[task.status] ?? []).map((n) => (
+                  {NEXT[task.status].map((n) => (
                     <Button
                       key={n.status}
                       size="sm"
                       color="secondary"
-                      onPress={() => move.mutate({ task, status: n.status, cascade: false })}
+                      onPress={() => move(task, n.status)}
                     >
                       {t(`sales.production.actions.${n.key}`)}
                     </Button>
                   ))}
                   {task.assignee_id !== me.id && (
-                    <Button size="sm" color="tertiary" onPress={() => assign.mutate(task)}>
+                    <Button
+                      size="sm"
+                      color="tertiary"
+                      onPress={() =>
+                        action.mutate(() => updateTask(task.id, { assignee_id: me.id }))
+                      }
+                    >
                       {t('sales.production.assignMe')}
                     </Button>
                   )}
@@ -170,13 +160,7 @@ function ItemDetails({ item, onOpen }: { item: ProductionItem; onOpen: (id: stri
                     <Button
                       size="sm"
                       color="tertiary"
-                      onPress={() =>
-                        move.mutate({
-                          task,
-                          status: NEXT[task.status]?.[0]?.status ?? 'todo',
-                          cascade: true,
-                        })
-                      }
+                      onPress={() => move(task, NEXT[task.status][0].status, true)}
                     >
                       {t('sales.production.applyToAll')}
                     </Button>

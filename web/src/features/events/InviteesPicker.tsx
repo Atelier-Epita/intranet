@@ -1,13 +1,14 @@
-import { BadgeWithButton } from '@ui/base/badges/badges';
 import { Checkbox } from '@ui/base/checkbox/checkbox';
 import { useTranslation } from 'react-i18next';
 import type { RoleEntry } from '../../api/authzTypes';
 import { listDirectory } from '../../api/members';
 import type { DirectoryEntry } from '../../api/memberTypes';
 import { AsyncPicker } from '../../components/form/AsyncPicker';
+import { toggle } from '../../lib/toggle';
 import { memberKeys } from '../members/queries';
 import { MemberName, RoleName } from './labels';
 import { useDirectoryRoles } from './queries';
+import { RemovableBadges } from './RemovableBadges';
 
 export interface InviteesValue {
   user_ids: string[];
@@ -21,9 +22,6 @@ export interface InviteesPickerProps {
   /** Project of the event (its roles can be invited). */
   projectId?: string;
 }
-
-const toggle = (list: string[], id: string, on: boolean) =>
-  on ? [...new Set([...list, id])] : list.filter((x) => x !== id);
 
 /**
  * Invited members (search), global roles and project roles of a private event. Uses the
@@ -117,20 +115,15 @@ function MemberInvitees({ ids, onChange }: MemberInviteesProps) {
         getLabel={(m) => m.display_name}
       />
       {ids.length > 0 && (
-        <ul aria-label={t('eventsApp.invitees.members')} className="flex flex-wrap gap-2">
-          {ids.map((id) => (
-            <li key={id}>
-              <BadgeWithButton
-                color="blue"
-                size="md"
-                buttonLabel={t('eventsApp.invitees.remove')}
-                onButtonClick={() => onChange(toggle(ids, id, false))}
-              >
-                <MemberName id={id} />
-              </BadgeWithButton>
-            </li>
-          ))}
-        </ul>
+        <RemovableBadges
+          label={t('eventsApp.invitees.members')}
+          color="blue"
+          values={ids}
+          onChange={onChange}
+          removeLabel={() => t('eventsApp.invitees.remove')}
+        >
+          {(id) => <MemberName id={id} />}
+        </RemovableBadges>
       )}
     </div>
   );

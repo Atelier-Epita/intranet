@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createCategory, listCategories, setMatchCategory } from '../../api/financeOps';
@@ -8,10 +8,10 @@ import {
   type FinanceCategory,
   type MatchTransaction,
 } from '../../api/financeOpsTypes';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextInput } from '../../components/form/fields';
-import { toast } from '../../components/toast';
+import { bindFields, useFormValues } from '../../components/form/formValues';
+import { useFormSave } from '../../components/form/useFormSave';
 import { financeKeys } from './queries';
 
 /** Categories usable on a site, grouped for manual correction. */
@@ -25,7 +25,7 @@ export function useCategories(site: string) {
 }
 
 /** Categories that fit the direction of a bank movement. */
-export function fitting(categories: FinanceCategory[], amountCents: number): FinanceCategory[] {
+function fitting(categories: FinanceCategory[], amountCents: number): FinanceCategory[] {
   const want: CategoryDirection = amountCents >= 0 ? 'credit' : 'debit';
   return categories.filter((c) => c.direction === 'both' || c.direction === want);
 }
@@ -41,15 +41,13 @@ export function CategoryPickerModal({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const [value, setValue] = useState(tx.category ?? '');
-  const save = useMutation({
-    mutationFn: () => setMatchCategory(tx.id, value),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: financeKeys.all });
-      toast.success(t('finance.payments.categories.saved'));
-      onClose();
-    },
+  const { modal } = useFormSave({
+    validate: () => ({ input: value || undefined }),
+    save: (category) => setMatchCategory(tx.id, category),
+    invalidate: [financeKeys.all],
+    success: t('finance.payments.categories.saved'),
+    onSaved: onClose,
   });
   const scores = new Map((tx.category_suggestions ?? []).map((s) => [s.id, s.score]));
   const options = fitting(categories, tx.amount_cents)
@@ -63,13 +61,10 @@ export function CategoryPickerModal({
     }));
   return (
     <FormModal
-      isOpen
-      onOpenChange={(o) => !o && onClose()}
+      {...modal}
+      onClose={onClose}
       title={t('finance.payments.categories.pickTitle')}
       description={tx.counterparty}
-      onSubmit={() => value && save.mutate()}
-      isSubmitting={save.isPending}
-      error={save.error}
       submitLabel={t('finance.payments.categories.save')}
     >
       <SelectField
@@ -83,6 +78,8 @@ export function CategoryPickerModal({
   );
 }
 
+const nameError = (text: string) => (!text ? 'required' : text.length > 100 ? 'max' : undefined);
+
 /** Creates a custom category in an existing or a new group. */
 export function CategoryFormModal({
   site,
@@ -94,35 +91,23 @@ export function CategoryFormModal({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const client = useQueryClient();
-  const [v, setV] = useState({ group: '', name: '', direction: 'both' as CategoryDirection });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (patch: Partial<typeof v>) => setV((cur) => ({ ...cur, ...patch }));
-  const create = useMutation({
-    mutationFn: () => createCategory(site, { ...v, group: v.group.trim(), name: v.name.trim() }),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: financeKeys.list('categories') });
-      toast.success(t('finance.payments.categories.created'));
-      onClose();
+  const [v, set] = useFormValues({ group: '', name: '', direction: 'both' as CategoryDirection });
+  const { errors, modal } = useFormSave({
+    validate: () => {
+      const input = { ...v, group: v.group.trim(), name: v.name.trim() };
+      return { input, errors: { name: nameError(input.name), group: nameError(input.group) } };
     },
+    save: (input) => createCategory(site, input),
+    invalidate: [financeKeys.list('categories')],
+    success: t('finance.payments.categories.created'),
+    onSaved: onClose,
   });
-  const all = mergeFieldErrors(errors, create.error);
+  const field = bindFields(v, set, errors);
   return (
     <FormModal
-      isOpen
-      onOpenChange={(o) => !o && onClose()}
+      {...modal}
+      onClose={onClose}
       title={t('finance.payments.categories.newTitle')}
-      onSubmit={() => {
-        const found: Record<string, string> = {};
-        for (const k of ['name', 'group'] as const) {
-          if (!v[k].trim()) found[k] = 'required';
-          else if (v[k].trim().length > 100) found[k] = 'max';
-        }
-        setErrors(found);
-        if (Object.keys(found).length === 0) create.mutate();
-      }}
-      isSubmitting={create.isPending}
-      error={create.error}
       submitLabel={t('finance.payments.categories.create')}
     >
       <div className="grid gap-4 sm:grid-cols-2">
@@ -130,23 +115,18 @@ export function CategoryFormModal({
           label={t('finance.payments.categories.name')}
           isRequired
           maxLength={100}
-          value={v.name}
-          onChange={(name) => set({ name })}
-          error={all.name}
+          {...field('name')}
         />
         <TextInput
           label={t('finance.payments.categories.group')}
           hint={t('finance.payments.categories.groupHint', { groups: groups.join(', ') })}
           isRequired
           maxLength={100}
-          value={v.group}
-          onChange={(group) => set({ group })}
-          error={all.group}
+          {...field('group')}
         />
         <SelectField
           label={t('finance.payments.categories.direction')}
-          value={v.direction}
-          onChange={(d) => set({ direction: d as CategoryDirection })}
+          {...field('direction')}
           options={CATEGORY_DIRECTIONS.map((d) => ({
             id: d,
             label: t(`finance.payments.categories.directions.${d}`),

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { completeLink } from '../../api/discord';
 import { useProblemMessage } from '../../app/ProblemAlert';
 import { toast } from '../../components/toast';
+import { searchText } from '../../lib/searchText';
 import { discordKeys } from './queries';
 
 export interface LinkCallbackSearch {
@@ -15,8 +16,11 @@ export interface LinkCallbackSearch {
 
 /** Parses the query Discord redirects with; anything else is dropped. */
 export function parseLinkCallbackSearch(search: Record<string, unknown>): LinkCallbackSearch {
-  const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
-  return { code: str(search.code), state: str(search.state), error: str(search.error) };
+  return {
+    code: searchText(search.code),
+    state: searchText(search.state),
+    error: searchText(search.error),
+  };
 }
 
 /**

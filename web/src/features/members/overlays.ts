@@ -1,4 +1,5 @@
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
+import { searchText } from '../../lib/searchText';
 
 export const MEMBER_TABS = ['profile', 'history', 'mandates', 'trainings', 'memberships'] as const;
 export type MemberTab = (typeof MEMBER_TABS)[number];
@@ -43,13 +44,12 @@ export function useMemberSubForm(name: 'member-mandate' | 'member-training') {
 
 /** Parses the search parameters of the members route. */
 export function parseMembersSearch(search: Record<string, unknown>): MembersSearch {
-  const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
   return {
     panel: search.panel === 'member' ? 'member' : undefined,
-    id: str(search.id),
+    id: searchText(search.id),
     tab: MEMBER_TABS.find((tab) => tab === search.tab),
     modal: MEMBER_MODALS.find((m) => m === search.modal),
-    member: str(search.member),
-    sub: str(search.sub),
+    member: searchText(search.member),
+    sub: searchText(search.sub),
   };
 }

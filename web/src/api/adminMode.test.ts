@@ -1,10 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { isAdminMode, setAdminMode, subscribeAdminMode } from './adminMode';
-
-afterEach(() => {
-  vi.restoreAllMocks();
-  setAdminMode(false);
-});
 
 describe('admin mode', () => {
   it('persists in sessionStorage and notifies subscribers', () => {

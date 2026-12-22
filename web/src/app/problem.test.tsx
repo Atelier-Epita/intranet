@@ -2,7 +2,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isAdminMode, setAdminMode } from '../api/adminMode';
+import { isAdminMode } from '../api/adminMode';
 import { ApiError } from '../api/client';
 import { PrefsProvider } from '../components/PrefsProvider';
 import { createI18n } from '../i18n';
@@ -21,8 +21,6 @@ vi.mock('@tanstack/react-router', async () =>
 );
 
 afterEach(() => {
-  setAdminMode(false);
-  routerMock.invalidate.mockClear();
   window.history.replaceState(null, '', '/');
 });
 
@@ -83,6 +81,7 @@ describe('ProblemAlert', () => {
     [apiError(429), 'Trop de requêtes'],
     [apiError(500), "L'opération a échoué"],
     [apiError(409, 'status_in_use'), 'encore utilisé'],
+    [apiError(409, 'some_new_code'), 'en conflit'],
     [new Error('boom'), "L'opération a échoué"],
   ])('maps errors to messages (%#)', async (error, text) => {
     const onRetry = vi.fn();
@@ -147,7 +146,6 @@ describe('session, guards and navigation', () => {
     }
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => render(<Probe />)).toThrow('useSession must be used inside SessionProvider');
-    vi.restoreAllMocks();
   });
 
   it('guardAny redirects unless one permission is held', () => {

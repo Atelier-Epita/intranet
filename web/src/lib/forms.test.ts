@@ -1,23 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import { grantResource, parseGrantResource, permissionParts, validateScope } from './arn';
 import { formatDate, formatDateTime } from './dates';
 import { saveDownload } from './download';
-import {
-  compact,
-  optional,
-  PATTERNS,
-  pastDate,
-  problemCode,
-  serverFieldErrors,
-  text,
-} from './forms';
-import { canAny, createCan } from './permissions';
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
+import { compact, PATTERNS, pastDate, problemCode, serverFieldErrors, text } from './forms';
 
 describe('arn', () => {
   it('splits permission names', () => {
@@ -77,13 +63,9 @@ describe('forms', () => {
     expect(problemCode('nope')).toBeUndefined();
   });
 
-  it('reads optional and text values', () => {
+  it('reads trimmed text values', () => {
     const form = new FormData();
     form.set('a', '  hi ');
-    form.set('b', '   ');
-    expect(optional(form.get('a'))).toBe('hi');
-    expect(optional(form.get('b'))).toBeUndefined();
-    expect(optional(null)).toBeUndefined();
     expect(text(form, 'a')).toBe('hi');
     expect(text(form, 'missing')).toBe('');
   });
@@ -114,14 +96,6 @@ describe('dates formatting', () => {
   });
 });
 
-describe('permissions', () => {
-  it('checks any of several permissions', () => {
-    const can = createCan(['a']);
-    expect(canAny(can, ['b', 'a'])).toBe(true);
-    expect(canAny(can, ['b'])).toBe(false);
-  });
-});
-
 describe('saveDownload', () => {
   it('clicks a temporary link and revokes the URL', () => {
     vi.useFakeTimers();
@@ -134,6 +108,5 @@ describe('saveDownload', () => {
     expect(document.querySelector('a[download]')).toBeNull();
     vi.runAllTimers();
     expect(revoke).toHaveBeenCalledWith('blob:x');
-    vi.unstubAllGlobals();
   });
 });

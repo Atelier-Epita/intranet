@@ -1,4 +1,4 @@
-import { request } from './client';
+import { enc, http, request, type Signal } from './client';
 
 /** A short share link (`<web>/s/<id>`) to an intranet path. */
 export interface ShortLink {
@@ -13,11 +13,9 @@ export interface ShortLink {
 const BASE = '/v1/shortlinks';
 
 /** Shortens an intranet path; sharing the same path again returns the same link. */
-export function createShortLink(path: string, signal?: AbortSignal): Promise<ShortLink> {
-  return request(BASE, { method: 'POST', body: { path }, signal });
-}
+export const createShortLink = (path: string, signal?: Signal) =>
+  request<ShortLink>(BASE, { method: 'POST', body: { path }, signal });
 
 /** Resolves a short link (404 when unknown or expired). */
-export function getShortLink(id: string, signal?: AbortSignal): Promise<ShortLink> {
-  return request(`${BASE}/${encodeURIComponent(id)}`, { signal });
-}
+export const getShortLink = (id: string, signal?: Signal) =>
+  http.get<ShortLink>(`${BASE}/${enc(id)}`, signal);

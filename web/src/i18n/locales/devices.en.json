@@ -5,11 +5,7 @@
     "labels": "Label queue"
   },
   "empty": "No device matches these filters.",
-  "lastSeen": "Seen {{date}}",
   "neverSeen": "Never seen",
-  "filters": {
-    "all": "All"
-  },
   "fields": {
     "kind": "Kind",
     "name": "Name",
@@ -168,7 +164,6 @@
     "unattributed": "Unattributed only",
     "notAttributed": "Not attributed",
     "filament": "{{m}} m of filament",
-    "project": "Project",
     "attribute": "Attribute",
     "attributeTitle": "Attribute the print {{file}}",
     "member": "Member",

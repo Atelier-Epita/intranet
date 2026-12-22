@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Edit01, ShieldTick } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +11,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { Skeleton } from '../../components/Skeleton';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { discordKeys, fetchAll, useMappingModal } from './queries';
 import { RoleMappingModal } from './RoleMappingModal';
 import { RoleBadge } from './ui';
@@ -32,12 +32,11 @@ export function RoleMappingsTab({ guild }: { guild: Guild }) {
   const { t } = useTranslation();
   const { can } = useSession();
   const modal = useMappingModal();
-  const pager = useCursorPagination();
-  const intranet = useQuery({
-    queryKey: ['authz', 'directory', 'roles', 'global', pager.cursor],
-    queryFn: ({ signal }) => listDirectoryRoles({ cursor: pager.cursor, limit: 25 }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const { query: intranet, pagination } = usePagedList(
+    ['authz', 'directory', 'roles', 'global'],
+    {},
+    listDirectoryRoles,
+  );
   const roles = useGuildRoles(guild.id);
   const mappings = useQuery({
     queryKey: discordKeys.mappings(guild.id),
@@ -81,7 +80,7 @@ export function RoleMappingsTab({ guild }: { guild: Guild }) {
           ))}
         </ul>
       )}
-      <Pagination {...pager.props(intranet.data.next_cursor)} />
+      <Pagination {...pagination} />
       {canUpdate && modal.isOpen && modal.id && (
         <RoleMappingModal
           guild={guild}
@@ -98,10 +97,7 @@ export function RoleMappingsTab({ guild }: { guild: Guild }) {
 
 /** Discord roles of a mapping; deleted roles are skipped. */
 function targetsOf(mapping: RoleMapping | undefined, byId: Map<string, DiscordRole>) {
-  return (mapping?.discord_role_ids ?? []).flatMap((id) => {
-    const role = byId.get(id);
-    return role ? [role] : [];
-  });
+  return (mapping?.discord_role_ids ?? []).flatMap((id) => byId.get(id) ?? []);
 }
 
 function MappingRow({

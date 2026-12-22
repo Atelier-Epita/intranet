@@ -1,9 +1,9 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { mockApi, page, renderApp } from '../../test/app';
-import { chooseOption } from '../../test/fields';
+import { chooseOption } from '../../test/ui';
 import { SiteField } from './SiteField';
 
 const sites = [
@@ -19,7 +19,6 @@ function Form({ initial = '', defaults = true }: { initial?: string; defaults?: 
     </>
   );
 }
-afterEach(() => vi.unstubAllGlobals());
 
 describe('creation site defaults', () => {
   it('uses the first configured site attached to the member rather than the first list entry', async () => {

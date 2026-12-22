@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listAuditRecords } from '../../api/audit';
@@ -12,9 +11,8 @@ import { RouteModal } from '../../components/overlay/RouteModal';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
 import { formatDateTime } from '../../lib/dates';
-import { compact } from '../../lib/forms';
-import { useCursorPagination } from '../../lib/useCursorPagination';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { usePagedList } from '../../lib/usePagedList';
 import { MemberPicker } from '../devices/pickers';
 import { AdminHeader } from './AdminLayout';
 import { AuditRecordDetail } from './AuditRecordDetail';
@@ -33,25 +31,20 @@ export function rangeToIso(range: DateRange | null): { from?: string; to?: strin
   return { from: new Date(`${range.start}T00:00:00`).toISOString(), to: to.toISOString() };
 }
 
-/** Audit log viewer (sensitive: may require a step-up); records open in a modal. */
+/** Audit log viewer; records open in a modal. */
 export function AuditPage() {
   const { t, i18n } = useTranslation();
   const details = useRouteOverlay('audit-record');
   const [text, setText] = useState({ actor_id: '', resource: '', action: '' });
   const [range, setRange] = useState<DateRange | null>(null);
   const debounced = useDebouncedValue(text, 400);
-  const filters: AuditFilters = compact({
-    actor_id: debounced.actor_id.trim() || undefined,
-    resource: debounced.resource.trim() || undefined,
-    action: debounced.action.trim() || undefined,
+  const filters: AuditFilters = {
+    actor_id: debounced.actor_id.trim(),
+    resource: debounced.resource.trim(),
+    action: debounced.action.trim(),
     ...rangeToIso(range),
-  });
-  const pager = useCursorPagination(JSON.stringify(filters));
-  const query = useQuery({
-    queryKey: ['audit', 'records', filters, pager.cursor],
-    queryFn: ({ signal }) => listAuditRecords({ ...filters, cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
-  });
+  };
+  const list = usePagedList(['audit', 'records'], filters, listAuditRecords, { limit: null });
   const filtered = Boolean(text.actor_id || text.resource || text.action || range);
 
   const columns: Column<AuditRecord>[] = [
@@ -135,17 +128,13 @@ export function AuditPage() {
       <DataTable
         label={t('admin.sections.audit')}
         columns={columns}
-        rows={query.data?.items}
+        {...list}
         getRowId={(r) => r.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('audit.empty')} />}
         onRowAction={(r) => details.open({ id: r.id })}
         rowActions={(r) => [
           { id: 'details', label: t('audit.details'), onAction: () => details.open({ id: r.id }) },
         ]}
-        pagination={pager.props(query.data?.next_cursor)}
       />
       <RouteModal name="audit-record" title={t('audit.recordTitle')} size="lg">
         {({ id }) => (id ? <AuditRecordDetail id={id} /> : null)}

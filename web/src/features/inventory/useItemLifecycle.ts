@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { deleteItem, restoreItem } from '../../api/inventory';
 import type { Item } from '../../api/inventoryTypes';
 import { useProblemMessage } from '../../app/ProblemAlert';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { useConfirm, useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { toast } from '../../components/toast';
 import { inventoryKeys } from './queries';
 
@@ -14,6 +14,7 @@ import { inventoryKeys } from './queries';
 export function useItemLifecycle() {
   const { t } = useTranslation();
   const confirm = useConfirm();
+  const confirmDelete = useConfirmDelete();
   const client = useQueryClient();
   const problem = useProblemMessage();
 
@@ -36,12 +37,10 @@ export function useItemLifecycle() {
 
   return {
     remove: async (item: Item) =>
-      (await confirm({
-        title: t('inventory.deleteTitle', { name: item.name }),
-        description: t('inventory.deleteConfirm'),
-        confirmLabel: t('common.delete'),
-        destructive: true,
-      })) && run(() => deleteItem(item.id), item, t('inventory.deleted_toast')),
+      (await confirmDelete(
+        t('inventory.deleteTitle', { name: item.name }),
+        t('inventory.deleteConfirm'),
+      )) && run(() => deleteItem(item.id), item, t('inventory.deleted_toast')),
     forceRemove: async (item: Item) =>
       (await confirm({
         title: t('inventory.forceDelete'),

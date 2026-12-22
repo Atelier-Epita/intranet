@@ -1,19 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem } from '../../test/app';
-import { chooseOption } from '../../test/fields';
 import { financeBase, invoice, issued, payment } from '../../test/financeFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
+import { chooseOption } from '../../test/ui';
 import { InvoicesPage } from './InvoicesPage';
-
-vi.setConfig({ testTimeout: 90_000 });
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 const I = [
   Permissions.invoiceRead,
@@ -71,6 +64,31 @@ describe('InvoicesPage', () => {
       expect(api.find('GET /v1/finance/invoices').at(-1)?.query.has('q')).toBe(false),
     );
     await user.click(screen.getByRole('button', { name: /initialiser/ }));
+  });
+
+  it('flags invoices settled by unconfirmed bank matches and keeps them out of the overdue ones', async () => {
+    const gross = issued().totals?.gross_cents ?? 0;
+    mockApi({
+      ...financeBase,
+      'GET /v1/finance/invoices': page([
+        issued({ due_date: '2020-01-01', provisional_paid_cents: gross }),
+        issued({
+          id: 'I2',
+          number: 'F-PARIS-2026-0002',
+          due_date: '2999-01-01',
+          provisional_paid_cents: 1000,
+        }),
+        issued({ id: 'I3', number: 'F-PARIS-2026-0003', due_date: '2999-01-01' }),
+      ]),
+    });
+    render();
+    expect(await screen.findByText('Payée (à confirmer)')).toBeInTheDocument();
+    expect(screen.getByText('Partiellement payée (à confirmer)')).toBeInTheDocument();
+    const plain = (await screen.findByRole('rowheader', { name: 'F-PARIS-2026-0003' })).closest(
+      'tr',
+    );
+    expect(within(plain as HTMLElement).getByText('Émise')).toBeInTheDocument();
+    expect(screen.queryByText('En retard')).not.toBeInTheDocument();
   });
 
   it('requires an exemption reason with a 0 % line', async () => {

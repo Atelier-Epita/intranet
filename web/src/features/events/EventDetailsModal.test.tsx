@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { type AppRenderOptions, mockApi, noContent, page, problem } from '../../test/app';
 import { calEvent, directoryRoutes } from '../../test/eventFixtures';
@@ -9,10 +9,6 @@ import { project } from '../../test/projectFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import { item } from '../../test/stockFixtures';
 import { EventModals } from './calendar/EventModals';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 const ID = calEvent().id;
 const E = `/v1/events/${ID}`;

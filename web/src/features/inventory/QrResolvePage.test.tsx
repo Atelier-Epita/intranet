@@ -1,16 +1,11 @@
 import { screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { setBorrowingContext } from '../../lib/borrowingContext';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, problem } from '../../test/app';
 import { renderWithRouter } from '../../test/router';
 import { item } from '../../test/stockFixtures';
 import { QrResolvePage } from './QrResolvePage';
-
-afterEach(() => {
-  sessionStorage.clear();
-  vi.unstubAllGlobals();
-});
 
 const perms = [Permissions.inventoryRead];
 

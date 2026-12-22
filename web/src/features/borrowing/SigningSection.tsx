@@ -1,9 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Copy01, Edit05, LinkExternal01, RefreshCw01 } from '@untitledui/icons';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cancelSheet, getSigning, refreshSigning, withdrawSigning } from '../../api/borrowing';
+import { getSigning, refreshSigning, withdrawSigning } from '../../api/borrowing';
 import type { Sheet } from '../../api/borrowingTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
@@ -13,13 +13,14 @@ import { toast } from '../../components/toast';
 import { PanelSection } from './PanelSection';
 import { borrowingKeys } from './queries';
 import { embedOutcome, embedSigningUrl, signingOrigin } from './signing';
+import { useCancelSheet, useSheetAction } from './useSheetAction';
 
 /** Delay between two reads of the sheet while the borrower signs elsewhere. */
 const POLL_MS = 4000;
 
 type Mode = 'here' | 'phone';
 
-export interface SigningSectionProps {
+interface SigningSectionProps {
   sheet: Sheet;
   /** Called before the sheet goes back to draft because the user withdrew the request. */
   onWithdraw?: () => void;
@@ -45,19 +46,9 @@ export function SigningSection({ sheet, onWithdraw }: SigningSectionProps) {
     gcTime: 0,
     retry: false,
   });
-  const save = (next: Sheet) => {
-    client.setQueryData(borrowingKeys.sheet(sheet.id), next);
-    void client.invalidateQueries({ queryKey: borrowingKeys.lists() });
-  };
-  const refresh = useMutation({ mutationFn: () => refreshSigning(sheet.id), onSuccess: save });
-  const withdraw = useMutation({
-    mutationFn: () => withdrawSigning(sheet.id),
-    onSuccess: (next) => {
-      onWithdraw?.();
-      save(next);
-    },
-  });
-  const cancel = useMutation({ mutationFn: () => cancelSheet(sheet.id), onSuccess: save });
+  const refresh = useSheetAction(sheet, () => refreshSigning(sheet.id));
+  const withdraw = useSheetAction(sheet, () => withdrawSigning(sheet.id), onWithdraw);
+  const cancel = useCancelSheet(sheet);
 
   // The borrower may sign on another device: read the sheet again until it leaves this status.
   useEffect(() => {
@@ -141,15 +132,7 @@ export function SigningSection({ sheet, onWithdraw }: SigningSectionProps) {
           size="md"
           color="secondary-destructive"
           isLoading={cancel.isPending}
-          onPress={async () => {
-            const ok = await confirm({
-              title: t('borrowing.cancel'),
-              description: t('borrowing.cancelConfirm'),
-              confirmLabel: t('borrowing.cancel'),
-              destructive: true,
-            });
-            if (ok) cancel.mutate();
-          }}
+          onPress={cancel.ask}
         >
           {t('borrowing.cancel')}
         </Button>

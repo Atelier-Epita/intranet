@@ -2,18 +2,15 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { costEntriesApi, projectCosts } from '../../api/projects';
 import type { CostEntry, CostEntryInput, Project, ProjectCosts } from '../../api/projectTypes';
-import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
-import { EmptyState } from '../../components/EmptyState';
 import { DateField } from '../../components/form/DateField';
 import { TextInput } from '../../components/form/fields';
 import { StatCard } from '../../components/StatCard';
 import { formatDate } from '../../lib/dates';
-import { useSubForm } from './overlays';
-import { capable, formatCents, parseEuros, projectKeys } from './queries';
-import { SectionHeader, SubFormModal, useEditRemoveActions } from './SubFormModal';
-import { useSubList } from './useSubList';
+import { formatMoney } from '../../lib/money';
+import { capable, parseEuros, projectKeys } from './queries';
+import { SubTable } from './SubTable';
 
 export interface CostValues {
   label: string;
@@ -49,16 +46,10 @@ const valuesOf = (c?: CostEntry): CostValues => ({
 export function CostsTab({ project }: { project: Project }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const actions = useEditRemoveActions();
-  const form = useSubForm('project-cost');
   const summary = useQuery({
     queryKey: projectKeys.sub(project.id, 'costs'),
     queryFn: ({ signal }) => projectCosts(project.id, signal),
   });
-  const list = useSubList(project.id, 'cost-entries', costEntriesApi);
-  const editable = capable(project, 'update');
-  const items = list.query.data?.items;
-  const editing = form.id && form.id !== 'new' ? items?.find((c) => c.id === form.id) : undefined;
 
   const columns: Column<CostEntry>[] = [
     { id: 'label', header: t('projects.costs.label'), isRowHeader: true, cell: (c) => c.label },
@@ -67,7 +58,7 @@ export function CostsTab({ project }: { project: Project }) {
       id: 'amount',
       header: t('projects.costs.amount'),
       className: 'text-right tabular-nums',
-      cell: (c) => formatCents(c.amount_cents, lang),
+      cell: (c) => formatMoney(c.amount_cents, lang),
     },
   ];
 
@@ -80,49 +71,20 @@ export function CostsTab({ project }: { project: Project }) {
         <QueryState query={summary}>{(costs) => <CostSummary costs={costs} />}</QueryState>
       </div>
       <div>
-        <SectionHeader
+        <SubTable
+          project={project}
+          kind="cost-entries"
+          texts="costs"
+          api={costEntriesApi}
+          modal="project-cost"
           title={t('projects.costs.entries')}
           titleId="cost-entries-title"
-          addLabel={editable ? t('projects.costs.add') : undefined}
-          onAdd={() => form.open({ sub: 'new' })}
-        />
-        {list.remove.isError && <ProblemAlert error={list.remove.error} />}
-        <DataTable
-          label={t('projects.costs.entries')}
+          editable={capable(project, 'update')}
           columns={columns}
-          rows={items}
-          getRowId={(c) => c.id}
-          isLoading={list.query.isPending}
-          error={list.query.error}
-          onRetry={() => list.query.refetch()}
-          empty={<EmptyState compact title={t('projects.costs.empty')} />}
-          onRowAction={editable ? (c) => form.open({ sub: c.id }) : undefined}
-          rowActions={
-            editable
-              ? (c) =>
-                  actions(
-                    c.label,
-                    () => form.open({ sub: c.id }),
-                    () => list.remove.mutate(c.id),
-                  )
-              : undefined
-          }
-          pagination={list.pager.props(list.query.data?.next_cursor)}
-        />
-      </div>
-      {editable && form.isOpen && (form.id === 'new' || editing) && (
-        <SubFormModal
-          key={form.id}
-          projectId={project.id}
-          kind="cost-entries"
-          api={costEntriesApi}
-          itemId={editing?.id}
-          title={editing ? t('projects.costs.edit') : t('projects.costs.add')}
-          initial={valuesOf(editing)}
+          nameOf={(c) => c.label}
+          valuesOf={valuesOf}
           validate={costInput}
-          onClose={form.close}
-        >
-          {(v, set, errors) => (
+          form={(v, set, errors) => (
             <>
               <TextInput
                 label={t('projects.costs.label')}
@@ -150,15 +112,15 @@ export function CostsTab({ project }: { project: Project }) {
               />
             </>
           )}
-        </SubFormModal>
-      )}
+        />
+      </div>
     </section>
   );
 }
 
 function CostSummary({ costs }: { costs: ProjectCosts }) {
   const { t, i18n } = useTranslation();
-  const money = (c: number) => formatCents(c, i18n.language);
+  const money = (c: number) => formatMoney(c, i18n.language);
   const na = t('projects.costs.unavailable');
   return (
     <div className="flex flex-col gap-4">

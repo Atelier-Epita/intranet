@@ -1,11 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { useCursorPagination } from './useCursorPagination';
 import { useDebouncedValue } from './useDebouncedValue';
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 describe('useDebouncedValue', () => {
   it('updates after the delay only', () => {
@@ -40,9 +36,6 @@ describe('useCursorPagination', () => {
     act(() => result.current.props(undefined).onPrevious());
     expect(result.current.cursor).toBe('c1');
     rerender({ k: 'b' });
-    expect(result.current.cursor).toBeUndefined();
-    act(() => result.current.props('c9').onNext());
-    act(() => result.current.reset());
     expect(result.current.cursor).toBeUndefined();
   });
 });

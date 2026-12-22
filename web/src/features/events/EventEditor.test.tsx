@@ -1,20 +1,15 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, page, problem } from '../../test/app';
 import { calEvent, directoryRoutes } from '../../test/eventFixtures';
-import { chooseOption, typeDate } from '../../test/fields';
 import { sites } from '../../test/fixtures';
 import { project } from '../../test/projectFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import { item } from '../../test/stockFixtures';
-import { pickAsync } from '../../test/ui';
+import { chooseOption, pickAsync, typeDate } from '../../test/ui';
 import { EventModals } from './calendar/EventModals';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 const PROJECT = '01J0000000000000000000000P';
 const base = {

@@ -3,8 +3,7 @@ import { guardAny } from '../../../../app/guard';
 import { BankPage } from '../../../../features/finance/BankPage';
 import { type FinanceSearch, parseFinanceSearch } from '../../../../features/finance/overlays';
 import { Permissions } from '../../../../lib/permissions';
-
-const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+import { searchText } from '../../../../lib/searchText';
 
 export const Route = createFileRoute('/app/finance/bank/')({
   beforeLoad: guardAny([Permissions.accountRead, Permissions.accountManage]),
@@ -13,7 +12,7 @@ export const Route = createFileRoute('/app/finance/bank/')({
   ): FinanceSearch & { consent?: 'ok' | 'error'; reason?: string } => ({
     ...parseFinanceSearch(search),
     consent: search.consent === 'ok' || search.consent === 'error' ? search.consent : undefined,
-    reason: str(search.reason),
+    reason: searchText(search.reason),
   }),
   component: BankRoute,
 });

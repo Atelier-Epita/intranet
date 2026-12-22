@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { getBorrowingContext } from '../../lib/borrowingContext';
 import { Permissions } from '../../lib/permissions';
 import { problem } from '../../test/app';
@@ -12,12 +12,6 @@ import { SheetSlideout } from './SheetSlideout';
 
 beforeEach(() => {
   removeCamera();
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-  sessionStorage.clear();
 });
 
 const B = '/v1/borrowing';

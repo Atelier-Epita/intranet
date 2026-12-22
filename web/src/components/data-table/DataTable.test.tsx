@@ -90,15 +90,14 @@ describe('DataTable', () => {
 
   it('shows loading, empty and error states and the pagination', async () => {
     const user = userEvent.setup();
-    const onRetry = vi.fn();
+    const refetch = vi.fn();
     const onNext = vi.fn();
     const first = renderApp(
       <DataTable
         label="Objets"
         columns={COLUMNS}
-        rows={undefined}
-        getRowId={(r) => r.id}
-        isLoading
+        query={{ isPending: true, error: null, refetch }}
+        getRowId={(r: Row) => r.id}
       />,
     );
     expect(screen.getByRole('status')).toHaveTextContent('Chargement…');
@@ -108,7 +107,7 @@ describe('DataTable', () => {
       <DataTable
         label="Objets"
         columns={COLUMNS}
-        rows={[]}
+        query={{ data: { items: [] }, isPending: false, error: null, refetch }}
         getRowId={(r: Row) => r.id}
         pagination={{ hasPrevious: false, hasNext: true, onPrevious: vi.fn(), onNext }}
       />,
@@ -128,14 +127,12 @@ describe('DataTable', () => {
       <DataTable
         label="Objets"
         columns={COLUMNS}
-        rows={undefined}
+        query={{ isPending: false, error: err, refetch }}
         getRowId={(r: Row) => r.id}
-        error={err}
-        onRetry={onRetry}
       />,
     );
     await user.click(screen.getByRole('button', { name: 'Réessayer' }));
-    expect(onRetry).toHaveBeenCalled();
+    expect(refetch).toHaveBeenCalled();
   });
 
   it('accepts a custom empty state', () => {

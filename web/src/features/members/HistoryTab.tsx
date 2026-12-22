@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { listHistory } from '../../api/members';
 import type { HistoryEntry } from '../../api/memberTypes';
@@ -6,7 +5,7 @@ import { QueryState } from '../../app/QueryState';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { formatDateTime } from '../../lib/dates';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { memberKeys } from './queries';
 
 /** Scalar details of a history entry, e.g. `status : board · year : 2026`. */
@@ -21,12 +20,12 @@ export function historyDetails(entry: HistoryEntry): string {
 /** Timeline (newest first) of a member. */
 export function HistoryTab({ memberId }: { memberId: string }) {
   const { t, i18n } = useTranslation();
-  const pager = useCursorPagination(memberId);
-  const query = useQuery({
-    queryKey: [...memberKeys.sub(memberId, 'history'), pager.cursor],
-    queryFn: ({ signal }) => listHistory(memberId, { cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const { query, pagination } = usePagedList(
+    memberKeys.sub(memberId, 'history'),
+    {},
+    (page, signal) => listHistory(memberId, page, signal),
+    { limit: null },
+  );
   return (
     <QueryState query={query} lines={5}>
       {(page) =>
@@ -54,7 +53,7 @@ export function HistoryTab({ memberId }: { memberId: string }) {
                 );
               })}
             </ol>
-            <Pagination {...pager.props(page.next_cursor)} />
+            <Pagination {...pagination} />
           </>
         )
       }

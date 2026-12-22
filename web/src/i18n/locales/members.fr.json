@@ -4,7 +4,6 @@
   "searchPlaceholder": "Nom ou adresse e-mail…",
   "empty": "Aucun membre ne correspond à ces critères.",
   "create": "Nouveau membre",
-  "creating": "Création…",
   "createTitle": "Nouveau membre",
   "createLead": "Un compte Google Workspace et un compte de connexion sont créés pour chaque membre.",
   "created": "Membre créé. Adresse Workspace : {{email}}",
@@ -40,17 +39,13 @@
     "communication": "Communication"
   },
   "filters": {
-    "all": "Tous",
     "default": "Par défaut",
     "includeDeleted": "Inclure les départs"
   },
   "bulk": {
-    "label": "Actions groupées",
     "selected_one": "{{count}} membre sélectionné",
     "selected_many": "{{count}} membres sélectionnés",
     "selected_other": "{{count}} membres sélectionnés",
-    "action": "Action",
-    "choose": "Choisir…",
     "apply": "Appliquer",
     "deleteWarning": "Les comptes seront suspendus et les données effacées au bout de 15 jours, sauf restauration.",
     "done": "Terminé : {{ok}} membre(s) mis à jour.",
@@ -84,9 +79,9 @@
       "last_name": "Texte, 64 caractères au maximum",
       "personal_email": "Adresse e-mail",
       "phone": "Chiffres, espaces et + . - ( ), 6 à 24 caractères",
-      "poles": "Liste séparée par | parmi tech, velo, textile, mecanique, impression_3d, communication",
+      "poles": "Liste séparée par | parmi tech, bike, textile, mechanics, printing_3d, communication",
       "site": "Identifiant de site (minuscules, chiffres, - et _)",
-      "status": "Clé d'un statut existant (actif par défaut)"
+      "status": "Clé d'un statut existant (active par défaut)"
     },
     "file": "Fichier CSV",
     "tooLarge": "Le fichier dépasse 1 Mio.",
@@ -165,7 +160,6 @@
     "position": "Poste",
     "starts_on": "Début",
     "ends_on": "Fin",
-    "since": "depuis le {{from}}",
     "deleteConfirm": "Supprimer le mandat « {{position}} » ?",
     "added": "Mandat ajouté.",
     "deleted": "Mandat supprimé.",
@@ -187,8 +181,6 @@
     "empty": "Aucune formation validée.",
     "active": "Valide",
     "inactive": "Expirée ou révoquée",
-    "validatedOn": "validée le {{date}}",
-    "expiresOn": "expire le {{date}}",
     "revoke": "Révoquer",
     "revokeConfirm": "Révoquer la formation « {{name}} » ?",
     "validate": "Valider une formation",

@@ -4,33 +4,18 @@ import type {
   PaymentInput,
   PaymentMethod,
 } from '../../api/financeOpsTypes';
+import { isIsoDay } from '../../lib/dates';
 import { centsToInput, parseMoney } from '../../lib/money';
+import { opt } from './lineRows';
 import { today } from './queries';
-
-export interface AllocationRow {
-  key: string;
-  kind: AllocationKind;
-  id: string;
-  amount: string;
-}
-
-export interface PaymentValues {
-  date: string;
-  method: PaymentMethod;
-  incoming: boolean;
-  amount: string;
-  fees: string;
-  reference: string;
-  allocations: AllocationRow[];
-}
 
 let seq = 0;
 
 /** A new allocation row. */
-export function allocationRow(a?: Partial<Allocation>, lang = 'fr'): AllocationRow {
+export function allocationRow(a?: Partial<Allocation>, lang = 'fr') {
   return {
     key: `alloc-${++seq}`,
-    kind: a?.kind ?? 'invoice',
+    kind: a?.kind ?? ('invoice' as AllocationKind),
     id: a?.id ?? '',
     amount: a?.amount_cents ? centsToInput(a.amount_cents, lang) : '',
   };
@@ -40,11 +25,11 @@ export function allocationRow(a?: Partial<Allocation>, lang = 'fr'): AllocationR
 export function paymentValues(
   options: { allocation?: Allocation; incoming?: boolean; method?: PaymentMethod } = {},
   lang = 'fr',
-): PaymentValues {
+) {
   const a = options.allocation;
   return {
     date: today(),
-    method: options.method ?? 'transfer',
+    method: options.method ?? ('transfer' as PaymentMethod),
     incoming: options.incoming ?? (a ? a.kind === 'invoice' : true),
     amount: a ? centsToInput(a.amount_cents, lang) : '',
     fees: '',
@@ -52,6 +37,8 @@ export function paymentValues(
     allocations: [allocationRow(a, lang)],
   };
 }
+
+export type PaymentValues = ReturnType<typeof paymentValues>;
 
 /** Single-document payment: the allocation follows the amount plus the fees. */
 export function withSingleAllocation(v: PaymentValues, lang = 'fr'): PaymentValues {
@@ -71,7 +58,7 @@ export function paymentInput(
   const amount = parseMoney(v.amount);
   const fees = v.incoming && v.fees.trim() ? parseMoney(v.fees) : 0;
   if (!site) errors.site_id = 'required';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date)) errors.date = 'datetime';
+  if (!isIsoDay(v.date)) errors.date = 'datetime';
   if (!amount) errors.amount_cents = 'amount';
   if (fees === undefined) errors.fees_cents = 'amount';
   const allocations: Allocation[] = v.allocations.map((a, i) => {
@@ -95,7 +82,7 @@ export function paymentInput(
       incoming: v.incoming,
       amount_cents: amount,
       fees_cents: v.incoming ? fees : undefined,
-      reference: v.reference.trim() || undefined,
+      reference: opt(v.reference),
       allocations,
     },
   };

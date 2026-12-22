@@ -95,7 +95,7 @@ export function parseCustomFields(text: string): Record<string, string> {
 
 /** Client-side validation mirroring the inventory schema limits. */
 export function validateItem(v: ItemValues, create: boolean): Record<string, string> {
-  const errors: Record<string, string | undefined> = {};
+  const errors: Record<string, string> = {};
   if (!v.name.trim()) errors.name = 'required';
   else if (v.name.length > 200) errors.name = 'max';
   if (create && !v.site_id) errors.site_id = 'required';
@@ -107,7 +107,7 @@ export function validateItem(v: ItemValues, create: boolean): Record<string, str
   if (v.custom_fields.split('\n').some((l) => l.trim() && l.indexOf('=') <= 0)) {
     errors.custom_fields = 'invalid';
   }
-  return Object.fromEntries(Object.entries(errors).filter(([, e]) => e)) as Record<string, string>;
+  return errors;
 }
 
 const blank = (s: string) => (s.trim() === '' ? undefined : s.trim());

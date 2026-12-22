@@ -1,5 +1,6 @@
 import type { AttributeType, Category, CategoryInput } from '../../api/salesTypes';
 import type { FieldErrors } from '../../components/form/errors';
+import { recode } from './recode';
 
 const KEY_RE = /^[a-z][a-z0-9_]{0,39}$/;
 export const MAX_ATTRIBUTES = 30;
@@ -21,14 +22,13 @@ export interface CategoryValues {
 
 /** Suggests an attribute key from its label ("Taille du motif" → "taille_du_motif"). */
 export function keyFromLabel(label: string): string {
-  const key = label
+  return label
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^[^a-z]+|_+$/g, '')
     .slice(0, 40);
-  return key;
 }
 
 export function categoryValues(c?: Category): CategoryValues {
@@ -87,10 +87,7 @@ export function categoryInput(v: CategoryValues): { input?: CategoryInput; error
 }
 
 /** Maps the attribute key format code to its specific message. */
-export function categoryFieldErrors(errors: FieldErrors): FieldErrors {
-  const out: FieldErrors = {};
-  for (const [k, code] of Object.entries(errors)) {
-    out[k] = code === 'format' && /^attributes\[\d+\]\.key$/.test(k) ? 'attribute_key' : code;
-  }
-  return out;
-}
+export const categoryFieldErrors = (errors: FieldErrors) =>
+  recode(errors, (key, code) =>
+    code === 'format' && /^attributes\[\d+\]\.key$/.test(key) ? 'attribute_key' : code,
+  );

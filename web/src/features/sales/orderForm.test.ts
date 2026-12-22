@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { order, orderLine, product } from '../../test/salesFixtures';
 import {
   catalogPrice,
-  defaultSourcing,
   invoiceRequest,
   lineFromProduct,
   lineTotal,
@@ -10,7 +9,6 @@ import {
   orderFieldErrors,
   orderInput,
   orderValues,
-  toggleIndex,
   withVariant,
 } from './orderForm';
 
@@ -25,8 +23,7 @@ describe('catalogue lines', () => {
   it('prices a variant and defaults the sourcing', () => {
     expect(catalogPrice(T, 'TS-01-XL')).toBe(1450);
     expect(catalogPrice(T, '')).toBe(1250);
-    expect(defaultSourcing('good')).toBe('resold');
-    expect(defaultSourcing('service')).toBe('service_only');
+    expect(lineFromProduct({ ...T, kind: 'service' }, newLine()).sourcing).toBe('service_only');
   });
 
   it('fills a line from a product and follows the variant price until edited', () => {
@@ -83,10 +80,6 @@ describe('orderValues', () => {
     expect(v.lines[1]?.product_id).toBe('');
     expect(v.promotions).toEqual([{ promotion_id: 'PR1', name: 'Rentrée', code: '', lines: [1] }]);
   });
-
-  it('starts empty with the default site', () => {
-    expect(orderValues(undefined, 'fr', 'paris')).toMatchObject({ site_id: 'paris', lines: [] });
-  });
 });
 
 describe('orderInput', () => {
@@ -99,7 +92,8 @@ describe('orderInput', () => {
     attributes: { color: 'rouge' },
   });
   const values = () => ({
-    ...orderValues(undefined, 'fr', 'paris'),
+    ...orderValues(),
+    site_id: 'paris',
     customer_id: 'CU1',
     lines: [free()],
   });
@@ -239,13 +233,5 @@ describe('invoiceRequest', () => {
       invoiceRequest({ ...base, mode: 'delivery', quantities: { L1: '3', L2: '1.5' } }, left)
         .errors,
     ).toEqual({ 'quantities.L1': 'quantity_range', 'quantities.L2': 'quantity_range' });
-  });
-});
-
-describe('toggleIndex', () => {
-  it('adds and removes an index', () => {
-    expect(toggleIndex([0], 2, true)).toEqual([0, 2]);
-    expect(toggleIndex([0, 2], 2, true)).toEqual([0, 2]);
-    expect(toggleIndex([0, 2], 0, false)).toEqual([2]);
   });
 });

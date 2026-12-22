@@ -36,6 +36,3 @@ export const IMPORT_COLUMNS: Record<CsvDataset, string[]> = {
   ],
   locations: ['site*', 'path*', 'type*', 'description'],
 };
-
-/** Largest accepted CSV file. */
-export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;

@@ -7,8 +7,10 @@ import { listPromotions } from '../../api/sales';
 import { useSession } from '../../app/SessionContext';
 import { CheckboxField, SelectField, TextInput } from '../../components/form/fields';
 import { Permissions as P } from '../../lib/permissions';
+import { toggle } from '../../lib/toggle';
 import { salesKeys } from './access';
-import { type LineValues, type PromotionValues, toggleIndex } from './orderForm';
+import type { LineValues, PromotionValues } from './orderForm';
+import { rowEditor } from './rows';
 
 interface PromotionsProps {
   promotions: PromotionValues[];
@@ -33,13 +35,12 @@ export function OrderPromotions({ promotions, lines, error, onChange }: Promotio
   const offered = (active.data?.items ?? []).filter(
     (p) => !promotions.some((u) => u.promotion_id === p.id),
   );
+  const rows = rowEditor(promotions, onChange);
   const add = (use: PromotionValues) => {
-    onChange([...promotions, use]);
+    rows.add(use);
     setPick('');
     setCode('');
   };
-  const set = (i: number, patch: Partial<PromotionValues>) =>
-    onChange(promotions.map((p, j) => (j === i ? { ...p, ...patch } : p)));
 
   return (
     <section className="flex flex-col gap-3" aria-label={t('sales.orders.promotions')}>
@@ -64,7 +65,7 @@ export function OrderPromotions({ promotions, lines, error, onChange }: Promotio
                   color="tertiary-destructive"
                   iconLeading={Trash01}
                   aria-label={t('sales.orders.removePromotion', { name: p.name || p.code })}
-                  onPress={() => onChange(promotions.filter((_, j) => j !== i))}
+                  onPress={() => rows.remove(i)}
                 />
               </div>
               {(scope === 'line' || p.lines.length > 0) && (
@@ -77,7 +78,7 @@ export function OrderPromotions({ promotions, lines, error, onChange }: Promotio
                       key={l.key}
                       label={l.description || t('sales.orders.lineN', { n: n + 1 })}
                       checked={p.lines.includes(n)}
-                      onChange={(on) => set(i, { lines: toggleIndex(p.lines, n, on) })}
+                      onChange={(on) => rows.update(i, { lines: toggle(p.lines, n, on) })}
                     />
                   ))}
                 </fieldset>

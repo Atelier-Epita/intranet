@@ -1,4 +1,5 @@
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
+import { searchText } from '../../lib/searchText';
 
 export const ROLE_TABS = ['overview', 'grants', 'assignments'] as const;
 export type RoleTab = (typeof ROLE_TABS)[number];
@@ -16,13 +17,12 @@ export interface AdminSearch {
 
 /** Parses the overlay search parameters of an administration route. */
 export function parseAdminSearch(search: Record<string, unknown>): AdminSearch {
-  const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
   return {
-    panel: str(search.panel),
-    id: str(search.id),
-    tab: str(search.tab),
-    modal: str(search.modal),
-    item: str(search.item),
+    panel: searchText(search.panel),
+    id: searchText(search.id),
+    tab: searchText(search.tab),
+    modal: searchText(search.modal),
+    item: searchText(search.item),
   };
 }
 

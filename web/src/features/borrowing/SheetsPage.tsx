@@ -1,16 +1,10 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@ui/base/buttons/button';
 import { Download01, Plus, Users01 } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { exportSheetsCsv, listSheets } from '../../api/borrowing';
-import {
-  SHEET_STATUSES,
-  type Sheet,
-  type SheetFilters,
-  type SheetStatus,
-} from '../../api/borrowingTypes';
+import { SHEET_STATUSES, type SheetFilters, type SheetStatus } from '../../api/borrowingTypes';
 import { useProblemMessage } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { useAdminMode } from '../../app/useAdminMode';
@@ -25,8 +19,8 @@ import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
 import { saveDownload } from '../../lib/download';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
-import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { usePagedList } from '../../lib/usePagedList';
+import { useSearchText } from '../../lib/useSearchText';
 import { FilterSelect } from '../common/FilterSelect';
 import { SiteField } from '../common/SiteField';
 import { BorrowingOverlays, borrowingKeys } from './queries';
@@ -34,7 +28,6 @@ import { SheetCreateModal } from './SheetCreateModal';
 import { SheetSlideout } from './SheetSlideout';
 import { SheetStatusBadge } from './SheetStatusBadge';
 
-const PAGE_SIZE = 25;
 type Scope = 'mine' | 'all' | 'approval';
 
 /** Borrowing sheets: mine / all / to approve, filters, search, the create stepper and slide-out. */
@@ -49,8 +42,7 @@ export function SheetsPage() {
   const [status, setStatus] = useState<SheetStatus | ''>('');
   const [site, setSite] = useState('');
   const [overdue, setOverdue] = useState(false);
-  const [search, setSearch] = useState('');
-  const debounced = useDebouncedValue(search.trim(), 300);
+  const { text: search, setText: setSearch, q } = useSearchText();
   const scopes: Scope[] = [
     'mine',
     'all',
@@ -60,17 +52,11 @@ export function SheetsPage() {
   const filters: SheetFilters = {
     mine: scope === 'mine' || undefined,
     status: scope === 'approval' ? 'pending_approval' : status || undefined,
-    site: site || undefined,
+    site,
     overdue: overdue || undefined,
-    q: debounced.length >= 2 ? debounced : undefined,
+    q,
   };
-  const pager = useCursorPagination(JSON.stringify(filters));
-  const query = useQuery({
-    queryKey: [...borrowingKeys.lists(), filters, pager.cursor, adminMode],
-    queryFn: ({ signal }) =>
-      listSheets({ ...filters, cursor: pager.cursor, limit: PAGE_SIZE }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList([...borrowingKeys.lists(), adminMode], filters, listSheets);
 
   async function onExport() {
     try {
@@ -122,7 +108,7 @@ export function SheetsPage() {
           search={{
             value: search,
             onChange: setSearch,
-            count: query.data?.items.length,
+            count: list.query.data?.items.length,
             label: t('borrowing.searchLabel'),
             placeholder: t('borrowing.searchPlaceholder'),
           }}
@@ -145,7 +131,7 @@ export function SheetsPage() {
               onChange={(v) => setStatus(v as SheetStatus | '')}
             />
           )}
-          <SiteField allowAll label={t('inventory.fields.site')} value={site} onChange={setSite} />
+          <SiteField allowAll value={site} onChange={setSite} />
           <div className="flex min-h-10 items-center sm:mb-0.5">
             <CheckboxField
               label={t('borrowing.filters.overdue')}
@@ -154,16 +140,12 @@ export function SheetsPage() {
             />
           </div>
         </FilterBar>
-        <DataTable<Sheet>
+        <DataTable
+          {...list}
           label={t('borrowing.title')}
-          rows={query.data?.items}
           getRowId={(s) => s.id}
-          isLoading={query.isPending}
-          error={query.error}
-          onRetry={() => void query.refetch()}
           empty={<EmptyState compact title={t('borrowing.empty')} />}
           onRowAction={(s) => sheetPanel.open({ id: s.id })}
-          pagination={pager.props(query.data?.next_cursor)}
           columns={[
             {
               id: 'borrower',

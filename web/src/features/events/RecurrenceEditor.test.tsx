@@ -2,8 +2,8 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { chooseOption, typeDate } from '../../test/fields';
 import { renderWithI18n } from '../../test/render';
+import { chooseOption, typeDate } from '../../test/ui';
 import { RecurrenceEditor } from './RecurrenceEditor';
 import { NO_RECURRENCE, type RecurrenceValues } from './rrule';
 

@@ -1,4 +1,5 @@
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
+import { searchText } from '../../lib/searchText';
 
 /** Search parameters of the projects page (list filters live in the page state). */
 export interface ProjectsSearch {
@@ -46,13 +47,12 @@ export function useSubForm(name: SubFormModal) {
 
 /** Parses the search parameters of the projects route. */
 export function parseProjectsSearch(search: Record<string, unknown>): ProjectsSearch {
-  const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
   return {
     panel: search.panel === 'project' ? 'project' : undefined,
-    id: str(search.id),
-    tab: str(search.tab),
+    id: searchText(search.id),
+    tab: searchText(search.tab),
     modal: PROJECT_MODALS.find((m) => m === search.modal),
-    project: str(search.project),
-    sub: str(search.sub),
+    project: searchText(search.project),
+    sub: searchText(search.sub),
   };
 }

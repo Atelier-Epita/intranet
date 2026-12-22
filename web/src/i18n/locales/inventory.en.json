@@ -104,7 +104,7 @@
     "columnsLabel": "Columns (* required):",
     "notes": {
       "items": "Lists separated by \"|\" (tags, required_training_type_ids), custom_fields as key=value|key=value, decimals may use a comma (12,5), dates YYYY-MM-DD, kind = tool or machine, location = ID or name path from the site root (Salle A/Armoire 1).",
-      "consumables": "unit among piece, m, g, kg, ml, l, feuille. Same rules as tools for lists, decimals, dates and locations.",
+      "consumables": "unit among piece, m, g, kg, ml, l, sheet. Same rules as tools for lists, decimals, dates and locations.",
       "locations": "path = name path from the root (Salle A/Armoire 1), type = node type key of the site; lines in order, parents first. Existing paths are kept."
     },
     "formatOutro": "All-or-nothing import: nothing is written when a line is invalid. 5,000 lines and 5 MB at most. Validate the file first.",
@@ -209,8 +209,7 @@
     "saved": "Movement recorded.",
     "available": "Available",
     "reserved": "Reserved",
-    "reservations": "Reservations",
-    "noReservations": "No reservation."
+    "reservations": "Reservations"
   },
   "maintenance": {
     "empty": "No maintenance plan.",

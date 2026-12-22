@@ -1,16 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mockApi, noContent, problem } from '../../test/app';
+import { config } from '../../test/discordFixtures';
 import { renderWithRouter } from '../../test/router';
-import { config } from './fixtures';
 import { LinkCallbackPage, parseLinkCallbackSearch } from './LinkCallbackPage';
 import { browser, LinkedAccountsCard } from './LinkedAccountsCard';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 const L = '/v1/discord/me/link';
 

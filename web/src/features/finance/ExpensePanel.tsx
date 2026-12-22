@@ -1,18 +1,18 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { CheckCircle, Edit01, Send01, Trash01 } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import { deleteExpense, getExpense, moveExpense } from '../../api/financeOps';
 import type { Expense } from '../../api/financeOpsTypes';
-import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
-import { AppSlideout } from '../../components/overlay/AppSlideout';
+import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { formatDate } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
+import { useSiteName } from '../common/SiteField';
 import { MemberName } from '../projects/MemberName';
 import { capable, paymentAccess } from './access';
 import { DecisionModal } from './DecisionModal';
-import { useActionModal, useEditorModal, useFinancePanel } from './overlays';
+import { useDocModal, useFinancePanel } from './overlays';
 import { PaymentFormModal } from './PaymentFormModal';
 import { financeKeys } from './queries';
 import {
@@ -23,52 +23,40 @@ import {
   FinanceStatus,
   Money,
   PanelSection,
-  useSiteName,
 } from './ui';
-import { useActionDialog } from './useActionDialog';
+import { useStoreDoc } from './useStoreDoc';
 
 /** Expense claim slide-out (`?panel=expense&id=…`). */
 export function ExpensePanel() {
   const { t } = useTranslation();
   const panel = useFinancePanel('expense');
-  const id = panel.id ?? '';
-  const query = useQuery({
-    queryKey: financeKeys.detail('expenses', id),
-    queryFn: ({ signal }) => getExpense(id, signal),
-    enabled: panel.isOpen && id !== '',
-  });
-  const e = query.data;
   return (
-    <AppSlideout
-      isOpen={panel.isOpen && id !== ''}
-      onOpenChange={panel.onOpenChange}
+    <DocSlideout
+      panel={panel}
+      queryKey={(id) => financeKeys.detail('expenses', id)}
+      load={getExpense}
+      title={(e) => e?.title ?? t('finance.sections.expenses')}
+      status={(e) => <FinanceStatus kind="expense" status={e.status} />}
       size="md"
-      title={e?.title ?? t('finance.sections.expenses')}
-      description={e && <FinanceStatus kind="expense" status={e.status} />}
+      lines={6}
     >
-      <QueryState query={query} lines={6}>
-        {(expense) => <ExpenseDetails expense={expense} onDeleted={panel.close} />}
-      </QueryState>
-    </AppSlideout>
+      {(expense) => <ExpenseDetails expense={expense} onDeleted={panel.close} />}
+    </DocSlideout>
   );
 }
 
 function ExpenseDetails({ expense, onDeleted }: { expense: Expense; onDeleted: () => void }) {
   const { t, i18n } = useTranslation();
   const { me, can } = useSession();
-  const client = useQueryClient();
+  const store = useStoreDoc('expenses');
   const siteName = useSiteName();
   const dialog = useActionDialog();
-  const editor = useEditorModal('expense-edit');
-  const decision = useActionModal('expense-decision');
-  const pay = useActionModal('expense-payment');
+  const editor = useDocModal('expense-edit');
+  const decision = useDocModal('expense-decision');
+  const pay = useDocModal('expense-payment');
   const mine = expense.requester_id === me.id;
   const s = expense.status;
   const due = expense.amount_cents - (expense.paid_cents ?? 0);
-  const refresh = async (e: Expense) => {
-    client.setQueryData(financeKeys.detail('expenses', e.id), e);
-    await client.invalidateQueries({ queryKey: financeKeys.list('expenses') });
-  };
   const canEdit = capable(expense, 'edit', mine && (s === 'draft' || s === 'submitted'));
   const canSubmit = canEdit && capable(expense, 'submit', s === 'draft');
   const canDelete = capable(expense, 'delete', mine && (s === 'draft' || s === 'rejected'));
@@ -96,7 +84,7 @@ function ExpenseDetails({ expense, onDeleted }: { expense: Expense; onDeleted: (
                 title: t('finance.expenses.submit'),
                 confirmLabel: t('finance.expenses.submit'),
                 success: t('finance.expenses.submitted'),
-                run: async () => refresh(await moveExpense(expense.id, 'submit')),
+                run: async () => store(await moveExpense(expense.id, 'submit')),
               })
             }
           >
@@ -129,15 +117,10 @@ function ExpenseDetails({ expense, onDeleted }: { expense: Expense; onDeleted: (
             size="sm"
             iconLeading={Trash01}
             onPress={() =>
-              dialog.ask({
+              dialog.askDelete({
                 title: t('finance.expenses.deleteConfirm'),
-                confirmLabel: t('common.delete'),
-                destructive: true,
-                success: t('finance.deleted'),
-                run: async () => {
-                  await deleteExpense(expense.id);
-                  await client.invalidateQueries({ queryKey: financeKeys.list('expenses') });
-                },
+                run: () => deleteExpense(expense.id),
+                invalidate: financeKeys.list('expenses'),
                 onDone: onDeleted,
               })
             }
@@ -192,9 +175,7 @@ function ExpenseDetails({ expense, onDeleted }: { expense: Expense; onDeleted: (
       {canDecide && decision.isOpen && (
         <DecisionModal
           title={t('finance.purchases.decision')}
-          decide={async (action, comment) =>
-            refresh(await moveExpense(expense.id, action, comment))
-          }
+          decide={async (action, comment) => store(await moveExpense(expense.id, action, comment))}
           onClose={decision.close}
         />
       )}

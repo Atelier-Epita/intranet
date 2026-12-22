@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { CheckVerified01, Server01 } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +14,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { formatDate } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { discordKeys, useGuildPanel, useRevokeModal } from './queries';
 import { GuildIcon } from './ui';
 
@@ -27,13 +27,8 @@ export function GuildSection({ status }: { status: GuildStatus }) {
   const retry = useStepUpRetry();
   const panel = useGuildPanel();
   const revoke = useRevokeModal();
-  const pager = useCursorPagination();
   const canAuthorize = can(Permissions.discordGuildAuthorize);
-  const query = useQuery({
-    queryKey: discordKeys.guildList(status, pager.cursor),
-    queryFn: ({ signal }) => listGuilds({ status, cursor: pager.cursor, limit: 25 }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList(discordKeys.guilds, { status }, listGuilds);
   const authorize = useMutation({
     // Sensitive: the step-up dialog opens when the API asks for it, then the call is retried.
     mutationFn: (g: Guild) => retry(() => authorizeGuild(g.id)),
@@ -60,7 +55,7 @@ export function GuildSection({ status }: { status: GuildStatus }) {
       isRowHeader: true,
       cell: (g) => (
         <span className="flex min-w-0 items-center gap-3">
-          <GuildIcon guild={g} size="sm" />
+          <GuildIcon guild={g} />
           <span className="truncate font-medium text-primary">{g.name}</span>
         </span>
       ),
@@ -119,11 +114,8 @@ export function GuildSection({ status }: { status: GuildStatus }) {
       <DataTable
         label={t(`discord.lists.${status}`)}
         columns={columns}
-        rows={query.data?.items}
+        {...list}
         getRowId={(g) => g.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         onRowAction={pending ? undefined : (g) => panel.open({ id: g.id })}
         rowActions={
           pending
@@ -146,7 +138,6 @@ export function GuildSection({ status }: { status: GuildStatus }) {
                   : []),
               ]
         }
-        pagination={pager.props(query.data?.next_cursor)}
         empty={
           <EmptyState
             compact

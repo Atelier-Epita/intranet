@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
 import { useState } from 'react';
@@ -15,44 +14,39 @@ import { useSession } from '../../app/SessionContext';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
-import { SelectField } from '../../components/form/fields';
 import { matchesQuery } from '../../components/NarrowSearch';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
-import { useSites } from '../members/queries';
+import { usePagedList } from '../../lib/usePagedList';
+import { FilterSelect } from '../common/FilterSelect';
+import { SiteField, useSiteName } from '../common/SiteField';
 import { DeviceStatusBadge, KindLabel } from './common';
 import { DevicePanel } from './DevicePanel';
-import { DevicesNav } from './DevicesLayout';
+import { DevicesNav } from './DevicesNav';
 import { useDevicePanel } from './overlays';
-import { deviceKeys, PAGE_SIZE } from './queries';
+import { deviceKeys } from './queries';
 import { RegisterModal } from './RegisterModal';
-
-const ALL = 'all';
 
 /** Registered devices of the readable sites, filtered by site, kind and status. */
 export function DevicesPage() {
   const { t, i18n } = useTranslation();
   const { can } = useSession();
-  const sites = useSites();
+  const siteName = useSiteName();
   const panel = useDevicePanel();
   const register = useRouteOverlay('device-new');
   const [site, setSite] = useState('');
-  const [kind, setKind] = useState<DeviceKind | ''>('');
-  const [status, setStatus] = useState<DeviceStatus | ''>('');
+  const [kind, setKind] = useState('');
+  const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
-  const pager = useCursorPagination(`${site}|${kind}|${status}`);
-  const query = useQuery({
-    queryKey: [...deviceKeys.lists(), site, kind, status, pager.cursor],
-    queryFn: ({ signal }) =>
-      listDevices({ site, kind, status, cursor: pager.cursor, limit: PAGE_SIZE }, signal),
-    placeholderData: keepPreviousData,
-  });
-  const siteName = (id: string) => sites.data?.find((s) => s.id === id)?.name ?? id;
+  const list = usePagedList(
+    deviceKeys.lists(),
+    { site, kind: kind as DeviceKind | '', status: status as DeviceStatus | '' },
+    listDevices,
+  );
   // The API filters by site, kind and status; the search narrows the loaded page.
-  const rows = query.data?.items.filter(
+  const rows = list.query.data?.items.filter(
     (d) => !search.trim() || matchesQuery(`${d.name} ${d.model ?? ''}`, search),
   );
   const canCreate = can(Permissions.devicesCreate);
@@ -128,45 +122,31 @@ export function DevicesPage() {
             : undefined
         }
       >
-        <SelectField
-          label={t('devices.fields.site')}
-          value={site || ALL}
-          onChange={(s) => setSite(s === ALL ? '' : s)}
-          options={[
-            { id: ALL, label: t('devices.filters.all') },
-            ...(sites.data ?? []).map((s) => ({ id: s.id, label: s.name })),
-          ]}
-        />
-        <SelectField
+        <SiteField allowAll value={site} onChange={setSite} />
+        <FilterSelect
           label={t('devices.fields.kind')}
-          value={kind || ALL}
-          onChange={(k) => setKind(k === ALL ? '' : (k as DeviceKind))}
-          options={[
-            { id: ALL, label: t('devices.filters.all') },
-            ...DEVICE_KINDS.map((k) => ({ id: k, label: t(`devices.kinds.${k}`) })),
-          ]}
+          value={kind}
+          onChange={setKind}
+          options={DEVICE_KINDS.map((k) => ({ id: k, label: t(`devices.kinds.${k}`) }))}
         />
-        <SelectField
+        <FilterSelect
           label={t('devices.fields.status')}
-          value={status || ALL}
-          onChange={(s) => setStatus(s === ALL ? '' : (s as DeviceStatus))}
-          options={[
-            { id: ALL, label: t('devices.filters.all') },
-            ...DEVICE_STATUSES.map((s) => ({ id: s, label: t(`devices.statuses.device.${s}`) })),
-          ]}
+          value={status}
+          onChange={setStatus}
+          options={DEVICE_STATUSES.map((s) => ({
+            id: s,
+            label: t(`devices.statuses.device.${s}`),
+          }))}
         />
       </FilterBar>
       <DataTable
         label={t('devices.sections.list')}
         columns={columns}
+        {...list}
         rows={rows}
         getRowId={(d) => d.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('devices.empty')} />}
         onRowAction={(d) => panel.open({ id: d.id })}
-        pagination={pager.props(query.data?.next_cursor)}
       />
       <DevicePanel />
       {canCreate && register.isOpen && (

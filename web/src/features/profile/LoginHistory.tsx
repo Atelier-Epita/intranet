@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { listMyLogins } from '../../api/authz';
 import type { Login } from '../../api/authzTypes';
@@ -6,18 +5,13 @@ import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDateTime } from '../../lib/dates';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { authzKeys } from '../authz/queries';
 
 /** The caller's login history, newest first. */
 export function LoginHistory() {
   const { t, i18n } = useTranslation();
-  const pager = useCursorPagination();
-  const query = useQuery({
-    queryKey: [...authzKeys.myLogins, pager.cursor],
-    queryFn: ({ signal }) => listMyLogins({ cursor: pager.cursor, limit: 20 }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList(authzKeys.myLogins, {}, listMyLogins, { limit: 20 });
   const columns: Column<Login>[] = [
     {
       id: 'time',
@@ -46,13 +40,9 @@ export function LoginHistory() {
     <DataTable
       label={t('profile.logins.title')}
       columns={columns}
-      rows={query.data?.items}
+      {...list}
       getRowId={(l) => l.id}
-      isLoading={query.isPending}
-      error={query.error}
-      onRetry={() => query.refetch()}
       empty={<EmptyState compact title={t('profile.logins.empty')} />}
-      pagination={pager.props(query.data?.next_cursor)}
     />
   );
 }

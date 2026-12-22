@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
@@ -19,15 +18,15 @@ import {
 import { type Column, DataTable, type RowAction } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
-import { SelectField } from '../../components/form/fields';
+import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { formatDate } from '../../lib/dates';
+import { usePagedList } from '../../lib/usePagedList';
+import { FilterSelect } from '../common/FilterSelect';
 import { CategoryFormModal, CategoryPickerModal, useCategories } from './CategoryModals';
 import { financeKeys } from './queries';
-import { ALL, FinanceStatus, Money, SensitiveNotice } from './ui';
-import { useActionDialog } from './useActionDialog';
-import { usePagedList } from './usePagedList';
+import { FinanceStatus, Money } from './ui';
 
 /** Readable matching criteria of a suggestion (`amount+number` → "amount + number"). */
 function reasonLabel(reason: string, t: TFunction): string {
@@ -51,23 +50,21 @@ const TONES = { high: 'success', medium: 'warning', low: 'gray' } as const;
 /** Bank transactions to reconcile, with match suggestions to confirm or ignore. */
 export function MatchList({ site }: { site: string }) {
   const { t, i18n } = useTranslation();
-  const client = useQueryClient();
   const dialog = useActionDialog();
-  const [status, setStatus] = useState<MatchStatus | 'review' | ''>('suggested');
+  const [status, setStatus] = useState('suggested');
   const [picking, setPicking] = useState<MatchTransaction | null>(null);
   const [creating, setCreating] = useState(false);
   const categories = useCategories(site);
   const known = categories.data?.items ?? [];
-  const { query, pagination } = usePagedList(
+  const list = usePagedList(
     financeKeys.list('matches'),
     {
       site,
-      status: status && status !== 'review' ? status : undefined,
+      status: status === 'review' ? undefined : (status as MatchStatus),
       review: status === 'review' ? ('pending' as const) : undefined,
     },
     listMatchTransactions,
   );
-  const done = () => client.invalidateQueries({ queryKey: ['finance'] });
   const open = (tx: MatchTransaction) => tx.status === 'new' || tx.status === 'suggested';
 
   function confirm(tx: MatchTransaction, s?: MatchSuggestion) {
@@ -80,15 +77,13 @@ export function MatchList({ site }: { site: string }) {
           })
         : t('finance.payments.confirmBest'),
       confirmLabel: t('finance.payments.confirm'),
-      sensitive: true,
       success: t('finance.payments.recorded'),
-      run: async () => {
-        await confirmMatch(
+      run: () =>
+        confirmMatch(
           tx.id,
           s ? { allocations: [{ kind: s.kind, id: s.id, amount_cents: s.amount_cents }] } : {},
-        );
-        await done();
-      },
+        ),
+      invalidate: financeKeys.all,
     });
   }
 
@@ -184,7 +179,6 @@ export function MatchList({ site }: { site: string }) {
       title: t('finance.payments.reclassify.title'),
       description: t('finance.payments.reclassify.help'),
       confirmLabel: t('finance.payments.reclassify.action'),
-      sensitive: true,
       run: async () => {
         let total = 0;
         let cursor: string | undefined;
@@ -194,8 +188,8 @@ export function MatchList({ site }: { site: string }) {
           cursor = result.next_cursor ?? undefined;
         } while (cursor);
         toast.success(t('finance.payments.reclassify.done', { count: total }));
-        await done();
       },
+      invalidate: financeKeys.all,
     });
   }
 
@@ -205,10 +199,8 @@ export function MatchList({ site }: { site: string }) {
       description: t('finance.payments.categories.validateHelp'),
       confirmLabel: t('finance.payments.categories.validate'),
       success: t('finance.payments.categories.validated'),
-      run: async () => {
-        await setMatchCategory(tx.id, tx.category ?? '');
-        await done();
-      },
+      run: () => setMatchCategory(tx.id, tx.category ?? ''),
+      invalidate: financeKeys.all,
     });
   }
 
@@ -228,10 +220,8 @@ export function MatchList({ site }: { site: string }) {
                 title: t('finance.payments.ignoreTitle'),
                 confirmLabel: t('finance.payments.ignore'),
                 success: t('finance.payments.ignored'),
-                run: async () => {
-                  await ignoreMatch(tx.id);
-                  await done();
-                },
+                run: () => ignoreMatch(tx.id),
+                invalidate: financeKeys.all,
               }),
           },
         ]
@@ -254,14 +244,12 @@ export function MatchList({ site }: { site: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <SensitiveNotice />
       <FilterBar className="mb-0">
-        <SelectField
+        <FilterSelect
           label={t('finance.fields.status')}
-          value={status || ALL}
-          onChange={(s) => setStatus(s === ALL ? '' : (s as MatchStatus | 'review'))}
+          value={status}
+          onChange={setStatus}
           options={[
-            { id: ALL, label: t('finance.all') },
             { id: 'review', label: t('finance.payments.toReview') },
             ...MATCH_STATUSES.map((s) => ({ id: s, label: t(`finance.statuses.match.${s}`) })),
           ]}
@@ -276,14 +264,10 @@ export function MatchList({ site }: { site: string }) {
       <DataTable
         label={t('finance.payments.tabs.match')}
         columns={columns}
-        rows={query.data?.items}
+        {...list}
         getRowId={(tx) => tx.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('finance.payments.noTransactions')} />}
         rowActions={actions}
-        pagination={pagination}
       />
       {picking && (
         <CategoryPickerModal tx={picking} categories={known} onClose={() => setPicking(null)} />

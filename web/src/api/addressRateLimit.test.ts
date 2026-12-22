@@ -1,11 +1,10 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { AddressRateLimit } from './addressRateLimit';
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-10-10T12:00:00Z'));
 });
-afterEach(() => vi.useRealTimers());
 
 it('honors HTTP-date Retry-After using the server clock and does not shorten existing cooldowns', () => {
   const rate = new AddressRateLimit();

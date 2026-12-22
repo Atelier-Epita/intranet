@@ -10,13 +10,7 @@ export interface BarRow {
 }
 
 /** Labelled horizontal bars sharing one scale; the amounts are printed, so colour is decorative. */
-export function HorizontalBars({
-  rows,
-  color = 'var(--color-blue-600)',
-}: {
-  rows: BarRow[];
-  color?: string;
-}) {
+export function HorizontalBars({ rows }: { rows: BarRow[] }) {
   const { i18n } = useTranslation();
   const max = Math.max(1, ...rows.map((r) => r.cents));
   return (
@@ -35,7 +29,10 @@ export function HorizontalBars({
           <div className="h-2 w-full overflow-hidden rounded-full bg-quaternary" aria-hidden="true">
             <span
               className="block h-full rounded-full"
-              style={{ width: `${(r.cents / max) * 100}%`, background: r.color ?? color }}
+              style={{
+                width: `${(r.cents / max) * 100}%`,
+                background: r.color ?? 'var(--color-blue-600)',
+              }}
             />
           </div>
         </li>

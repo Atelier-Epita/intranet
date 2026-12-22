@@ -9,7 +9,7 @@ import type { Location } from '../../api/inventoryTypes';
 import { ProblemAlert, useProblemMessage } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { ToggleField } from '../../components/form/fields';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { RouteSlideout } from '../../components/overlay/RouteModal';
 import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
@@ -42,7 +42,7 @@ function LocationsManager() {
   const { can } = useSession();
   const sites = useSites();
   const client = useQueryClient();
-  const confirm = useConfirm();
+  const confirmDelete = useConfirmDelete();
   const problem = useProblemMessage();
   const [chosen, setChosen] = useState('');
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -61,24 +61,15 @@ function LocationsManager() {
       setDialog({ command, node });
       return;
     }
-    const ok = await confirm({
-      title: t('inventory.locations.deleteConfirm', { name: node.name }),
-      confirmLabel: t('common.delete'),
-      destructive: true,
-    });
-    if (ok) remove.mutate(node);
+    if (await confirmDelete(t('inventory.locations.deleteConfirm', { name: node.name })))
+      remove.mutate(node);
   }
 
   const close = () => setDialog(null);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end gap-3">
-        <SiteField
-          label={t('inventory.fields.site')}
-          className="w-full sm:w-56"
-          value={site}
-          onChange={setChosen}
-        />
+        <SiteField className="w-full sm:w-56" value={site} onChange={setChosen} />
         {site && can(Permissions.locationCreate) && (
           <Button size="md" iconLeading={Plus} onPress={() => setDialog({ command: 'root' })}>
             {t('inventory.locations.addRoot')}

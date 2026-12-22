@@ -10,15 +10,12 @@ import {
   type NeedStatus,
   type Project,
 } from '../../api/projectTypes';
-import { ProblemAlert } from '../../app/ProblemAlert';
-import { type Column, DataTable } from '../../components/data-table/DataTable';
-import { EmptyState } from '../../components/EmptyState';
+import type { Column } from '../../components/data-table/DataTable';
 import { SelectField, TextInput } from '../../components/form/fields';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
-import { useSubForm } from './overlays';
+import { FilterSelect } from '../common/FilterSelect';
 import { capable } from './queries';
-import { SectionHeader, SubFormModal, useEditRemoveActions } from './SubFormModal';
-import { useSubList } from './useSubList';
+import { SubTable } from './SubTable';
 
 export interface NeedValues {
   kind: NeedKind;
@@ -63,18 +60,11 @@ const STATUS_TONES: Record<NeedStatus, StatusTone> = {
   available: 'success',
 };
 
-const ALL = 'all';
-
 /** Needs of a project (materials, tools, consumables, products) with their procurement status. */
 export function NeedsTab({ project }: { project: Project }) {
   const { t } = useTranslation();
-  const actions = useEditRemoveActions();
-  const form = useSubForm('project-need');
-  const [status, setStatus] = useState<NeedStatus | ''>('');
-  const list = useSubList(project.id, 'needs', needsApi, { status: status || undefined });
-  const editable = capable(project, 'edit_needs');
-  const items = list.query.data?.items;
-  const editing = form.id && form.id !== 'new' ? items?.find((n) => n.id === form.id) : undefined;
+  const [status, setStatus] = useState('');
+  const statuses = NEED_STATUSES.map((s) => ({ id: s, label: t(`projects.needStatuses.${s}`) }));
 
   const columns: Column<Need>[] = [
     {
@@ -111,104 +101,71 @@ export function NeedsTab({ project }: { project: Project }) {
 
   return (
     <section aria-labelledby="needs-title">
-      <SectionHeader
+      <SubTable
+        project={project}
+        kind="needs"
+        texts="needs"
+        api={needsApi}
+        modal="project-need"
         title={t('projects.tabs.needs')}
         titleId="needs-title"
-        addLabel={editable ? t('projects.needs.add') : undefined}
-        onAdd={() => form.open({ sub: 'new' })}
-      />
-      <SelectField
-        label={t('projects.fields.status')}
-        className="mb-4 sm:w-56"
-        value={status || ALL}
-        onChange={(s) => setStatus(s === ALL ? '' : (s as NeedStatus))}
-        options={[
-          { id: ALL, label: t('projects.filters.all') },
-          ...NEED_STATUSES.map((s) => ({ id: s, label: t(`projects.needStatuses.${s}`) })),
-        ]}
-      />
-      {list.remove.isError && <ProblemAlert error={list.remove.error} />}
-      <DataTable
-        label={t('projects.tabs.needs')}
+        editable={capable(project, 'edit_needs')}
         columns={columns}
-        rows={items}
-        getRowId={(n) => n.id}
-        isLoading={list.query.isPending}
-        error={list.query.error}
-        onRetry={() => list.query.refetch()}
-        empty={<EmptyState compact title={t('projects.needs.empty')} />}
-        onRowAction={editable ? (n) => form.open({ sub: n.id }) : undefined}
-        rowActions={
-          editable
-            ? (n) =>
-                actions(
-                  n.description,
-                  () => form.open({ sub: n.id }),
-                  () => list.remove.mutate(n.id),
-                )
-            : undefined
-        }
-        pagination={list.pager.props(list.query.data?.next_cursor)}
-      />
-      {editable && form.isOpen && (form.id === 'new' || editing) && (
-        <SubFormModal
-          key={form.id}
-          projectId={project.id}
-          kind="needs"
-          api={needsApi}
-          itemId={editing?.id}
-          title={editing ? t('projects.needs.edit') : t('projects.needs.add')}
-          initial={valuesOf(editing)}
-          validate={needInput}
-          onClose={form.close}
-        >
-          {(v, set, errors) => (
-            <>
-              <SelectField
-                label={t('projects.needs.kind')}
-                value={v.kind}
-                onChange={(kind) => set({ kind: (kind || v.kind) as NeedKind })}
-                options={NEED_KINDS.map((k) => ({ id: k, label: t(`projects.needKinds.${k}`) }))}
-              />
+        nameOf={(n) => n.description}
+        filters={{ status }}
+        valuesOf={valuesOf}
+        validate={needInput}
+        form={(v, set, errors) => (
+          <>
+            <SelectField
+              label={t('projects.needs.kind')}
+              value={v.kind}
+              onChange={(kind) => set({ kind: (kind || v.kind) as NeedKind })}
+              options={NEED_KINDS.map((k) => ({ id: k, label: t(`projects.needKinds.${k}`) }))}
+            />
+            <TextInput
+              label={t('projects.needs.description')}
+              value={v.description}
+              onChange={(description) => set({ description })}
+              maxLength={500}
+              error={errors.description}
+              isRequired
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
               <TextInput
-                label={t('projects.needs.description')}
-                value={v.description}
-                onChange={(description) => set({ description })}
-                maxLength={500}
-                error={errors.description}
+                label={t('projects.needs.quantity')}
+                inputMode="decimal"
+                value={v.quantity}
+                onChange={(quantity) => set({ quantity })}
+                error={errors.quantity}
                 isRequired
               />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <TextInput
-                  label={t('projects.needs.quantity')}
-                  inputMode="decimal"
-                  value={v.quantity}
-                  onChange={(quantity) => set({ quantity })}
-                  error={errors.quantity}
-                  isRequired
-                />
-                <TextInput
-                  label={t('projects.needs.unit')}
-                  value={v.unit}
-                  onChange={(unit) => set({ unit })}
-                  maxLength={16}
-                  error={errors.unit}
-                />
-              </div>
-              <SelectField
-                label={t('projects.fields.status')}
-                value={v.status}
-                onChange={(s) => set({ status: (s || v.status) as NeedStatus })}
-                options={NEED_STATUSES.map((s) => ({
-                  id: s,
-                  label: t(`projects.needStatuses.${s}`),
-                }))}
-                error={errors.status}
+              <TextInput
+                label={t('projects.needs.unit')}
+                value={v.unit}
+                onChange={(unit) => set({ unit })}
+                maxLength={16}
+                error={errors.unit}
               />
-            </>
-          )}
-        </SubFormModal>
-      )}
+            </div>
+            <SelectField
+              label={t('projects.fields.status')}
+              value={v.status}
+              onChange={(s) => set({ status: (s || v.status) as NeedStatus })}
+              options={statuses}
+              error={errors.status}
+            />
+          </>
+        )}
+      >
+        <FilterSelect
+          label={t('projects.fields.status')}
+          className="mb-4 sm:w-56"
+          value={status}
+          onChange={setStatus}
+          options={statuses}
+        />
+      </SubTable>
     </section>
   );
 }

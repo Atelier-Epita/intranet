@@ -1,20 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { isAdminMode, setAdminMode } from '../../api/adminMode';
 import type { AuditRecord } from '../../api/authzTypes';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem } from '../../test/app';
-import { typeDate } from '../../test/fields';
 import { apiKey } from '../../test/fixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
+import { typeDate } from '../../test/ui';
 import { AllApiKeysPage } from './AllApiKeysPage';
 import { AuditPage, rangeToIso } from './AuditPage';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  setAdminMode(false);
-});
 
 const record: AuditRecord = {
   id: 'a1',

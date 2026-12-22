@@ -4,22 +4,21 @@ import { PlanningPage, type PlanningSearch } from '../../../features/events/Plan
 import { EVENT_MODALS, VIEWS } from '../../../features/events/search';
 import { isIsoDay } from '../../../lib/dates';
 import { Permissions } from '../../../lib/permissions';
-
-const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+import { searchText } from '../../../lib/searchText';
 
 export const Route = createFileRoute('/app/events/')({
   beforeLoad: guard(Permissions.eventsRead),
   validateSearch: (search: Record<string, unknown>): PlanningSearch => ({
     view: VIEWS.find((v) => v === search.view),
     from: isIsoDay(search.from) ? search.from : undefined,
-    site: str(search.site),
-    project: str(search.project),
+    site: searchText(search.site),
+    project: searchText(search.project),
     mine: search.mine === true || search.mine === 'true' ? true : undefined,
     modal: EVENT_MODALS.find((m) => m === search.modal),
-    id: str(search.id),
-    at: str(search.at),
-    start: str(search.start),
-    end: str(search.end),
+    id: searchText(search.id),
+    at: searchText(search.at),
+    start: searchText(search.start),
+    end: searchText(search.end),
   }),
   component: PlanningRoute,
 });

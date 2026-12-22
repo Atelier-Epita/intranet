@@ -4,7 +4,6 @@ import { apiBaseUrl, publicApiUrl, publicWebUrl, runtimeConfigScript } from './c
 afterEach(() => {
   delete window.__ATELIER_API_URL__;
   delete window.__ATELIER_WEB_URL__;
-  vi.unstubAllEnvs();
 });
 
 describe('publicApiUrl', () => {

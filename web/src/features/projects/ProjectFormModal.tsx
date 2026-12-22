@@ -1,15 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createProject, getProject, updateProject } from '../../api/projects';
 import type { Project } from '../../api/projectTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { TextAreaField, TextInput } from '../../components/form/fields';
+import { useFormSave } from '../../components/form/useFormSave';
 import { Skeleton } from '../../components/Skeleton';
-import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
 import { SiteField } from '../common/SiteField';
 import { PartyPicker } from '../finance/pickers';
@@ -75,9 +74,9 @@ export function ProjectFormModal({ projectId, onClose, onSaved }: ProjectFormMod
   const project = editing ? query.data : undefined;
   const [v, setValues] = useState<ProjectValues | null>(editing ? null : EMPTY_PROJECT);
   if (!v && project && capable(project, 'update')) setValues(valuesOf(project));
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const mutation = useMutation({
-    mutationFn: (values: ProjectValues) => {
+  const { errors, modal } = useFormSave({
+    validate: () => (v ? { input: v, errors: validateProject(v) } : {}),
+    save: (values: ProjectValues) => {
       const common = {
         name: values.name.trim(),
         description: values.description.trim(),
@@ -91,21 +90,13 @@ export function ProjectFormModal({ projectId, onClose, onSaved }: ProjectFormMod
             customer_id: values.customer_id.trim() || undefined,
           });
     },
-    onSuccess: (saved) => {
+    invalidate: [projectKeys.lists()],
+    success: (saved) => (editing ? t('common.saved') : t('projects.created', { name: saved.name })),
+    onSaved: (saved) => {
       client.setQueryData(projectKeys.detail(saved.id), saved);
-      void client.invalidateQueries({ queryKey: projectKeys.lists() });
-      toast.success(editing ? t('common.saved') : t('projects.created', { name: saved.name }));
       onSaved(saved);
     },
   });
-  const fieldErrors = mergeFieldErrors(errors, mutation.error);
-
-  function submit() {
-    if (!v) return;
-    const found = validateProject(v);
-    setErrors(found);
-    if (Object.keys(found).length === 0) mutation.mutate(v);
-  }
 
   const set = (key: keyof ProjectValues, value: string) => v && setValues({ ...v, [key]: value });
   let body: ReactNode;
@@ -117,17 +108,16 @@ export function ProjectFormModal({ projectId, onClose, onSaved }: ProjectFormMod
           value={v.name}
           onChange={(name) => set('name', name)}
           maxLength={200}
-          error={fieldErrors.name}
+          error={errors.name}
           isRequired
         />
         <SiteField
           defaultToMember={!editing}
-          label={t('projects.fields.site')}
           placeholder={t('projects.chooseSite')}
           value={v.site_id}
           onChange={(site) => set('site_id', site)}
           isDisabled={editing}
-          error={fieldErrors.site_id}
+          error={errors.site_id}
           isRequired
         />
         <TextAreaField
@@ -136,14 +126,14 @@ export function ProjectFormModal({ projectId, onClose, onSaved }: ProjectFormMod
           onChange={(description) => set('description', description)}
           rows={5}
           maxLength={5000}
-          error={fieldErrors.description}
+          error={errors.description}
         />
         <TextInput
           label={t('projects.fields.tags')}
           hint={t('projects.fields.tagsHint')}
           value={v.tags}
           onChange={(tags) => set('tags', tags)}
-          error={fieldErrors.tags}
+          error={errors.tags}
         />
         {(can(Permissions.customerRead) || v.customer_id) && (
           <PartyPicker
@@ -152,7 +142,7 @@ export function ProjectFormModal({ projectId, onClose, onSaved }: ProjectFormMod
             hint={t('projects.fields.customerHint')}
             value={v.customer_id}
             onChange={(customer) => set('customer_id', customer)}
-            error={fieldErrors.customer_id}
+            error={errors.customer_id}
             isDisabled={!can(Permissions.customerRead)}
           />
         )}
@@ -172,12 +162,9 @@ export function ProjectFormModal({ projectId, onClose, onSaved }: ProjectFormMod
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
       title={editing ? t('projects.editTitle') : t('projects.createTitle')}
-      onSubmit={submit}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
+      {...modal}
       submitLabel={editing ? undefined : t('projects.createSubmit')}
     >
       {body}

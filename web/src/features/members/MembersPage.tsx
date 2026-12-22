@@ -1,84 +1,80 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Download01, Plus, Upload01 } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { exportMembersCsv, listMembers } from '../../api/members';
-import { type BulkResult, type Member, type MemberFilters, POLES } from '../../api/memberTypes';
+import type { BulkResult, Member, MemberFilters } from '../../api/memberTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { useAdminMode } from '../../app/useAdminMode';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
-import { SelectField, ToggleField } from '../../components/form/fields';
+import { ToggleField } from '../../components/form/fields';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { StatusBadge } from '../../components/StatusBadge';
 import { saveDownload } from '../../lib/download';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
-import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { usePagedList } from '../../lib/usePagedList';
+import { useSearchText } from '../../lib/useSearchText';
+import { FilterSelect } from '../common/FilterSelect';
+import { SiteField } from '../common/SiteField';
 import { BulkActions } from './BulkActions';
 import { ImportWizard } from './ImportWizard';
 import { MemberCreateModal } from './MemberCreateModal';
 import { MemberEditModal } from './MemberEditModal';
 import { MemberPanel } from './MemberPanel';
 import { useMemberEditModal, useMemberPanel } from './overlays';
-import { memberKeys, memberName, siteNames, statusLabel, useSites, useStatuses } from './queries';
-
-const PAGE_SIZE = 25;
-const ALL = 'all';
+import {
+  memberKeys,
+  memberName,
+  siteNames,
+  usePoleOptions,
+  useSites,
+  useStatusLabel,
+  useStatusOptions,
+} from './queries';
 
 /** Members list: narrowed search, filters, bulk actions, CSV export and import. */
 export function MembersPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { can } = useSession();
   const [adminMode] = useAdminMode();
-  const statuses = useStatuses();
+  const statusLabel = useStatusLabel();
+  const statuses = useStatusOptions();
+  const poles = usePoleOptions();
   const sites = useSites();
   const panel = useMemberPanel();
   const create = useRouteOverlay('member-new');
   const importer = useRouteOverlay('member-import');
   const edit = useMemberEditModal();
-  const [search, setSearch] = useState('');
+  const { text: search, setText: setSearch, q } = useSearchText();
   const [filters, setFilters] = useState<Omit<MemberFilters, 'q'>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [failures, setFailures] = useState<BulkResult['results']>([]);
   const [problem, setProblem] = useState<unknown>(null);
-  const [exporting, setExporting] = useState(false);
 
-  const debounced = useDebouncedValue(search.trim(), 300);
-  const all: MemberFilters = { ...filters, q: debounced.length >= 2 ? debounced : undefined };
+  const all: MemberFilters = { ...filters, q };
   const resetKey = JSON.stringify(all);
-  const pager = useCursorPagination(resetKey);
   const [selectionKey, setSelectionKey] = useState(resetKey);
   if (selectionKey !== resetKey) {
     setSelectionKey(resetKey);
     setSelected(new Set());
   }
-  const query = useQuery({
-    queryKey: [...memberKeys.lists(), all, pager.cursor, adminMode],
-    queryFn: ({ signal }) =>
-      listMembers({ ...all, cursor: pager.cursor, limit: PAGE_SIZE }, signal),
-    placeholderData: keepPreviousData,
-  });
-  const set = (key: keyof MemberFilters) => (value: string) =>
-    setFilters({ ...filters, [key]: value === ALL ? undefined : value });
+  const list = usePagedList([...memberKeys.lists(), adminMode], all, listMembers);
+  const set = (key: 'status' | 'pole' | 'site') => (value: string) =>
+    setFilters({ ...filters, [key]: value });
   const filtered = Boolean(search || filters.status || filters.pole || filters.site);
   const canBulk = can(Permissions.membersUpdate) || can(Permissions.membersDelete);
 
-  async function onExport() {
-    setExporting(true);
-    setProblem(null);
-    try {
-      saveDownload(await exportMembersCsv(all));
-    } catch (err) {
-      setProblem(err);
-    } finally {
-      setExporting(false);
-    }
-  }
+  const download = useMutation({
+    mutationFn: () => exportMembersCsv(all),
+    onMutate: () => setProblem(null),
+    onSuccess: saveDownload,
+    onError: setProblem,
+  });
 
   const columns: Column<Member>[] = [
     {
@@ -102,11 +98,7 @@ export function MembersPage() {
       id: 'status',
       header: t('members.fields.status'),
       hideBelow: 'sm',
-      cell: (m) => (
-        <StatusBadge tone="brand">
-          {statusLabel(statuses.data, m.status, i18n.language)}
-        </StatusBadge>
-      ),
+      cell: (m) => <StatusBadge tone="brand">{statusLabel(m.status)}</StatusBadge>,
     },
     {
       id: 'poles',
@@ -121,10 +113,6 @@ export function MembersPage() {
       cell: (m) => siteNames(sites.data, m.site_ids),
     },
   ];
-  const options = (items: { id: string; label: string }[]) => [
-    { id: ALL, label: t('members.filters.all') },
-    ...items,
-  ];
 
   return (
     <section aria-labelledby="members-title" data-ui>
@@ -137,11 +125,11 @@ export function MembersPage() {
               <Button
                 color="secondary"
                 iconLeading={Download01}
-                onPress={onExport}
-                isLoading={exporting}
+                onPress={() => download.mutate()}
+                isLoading={download.isPending}
                 showTextWhileLoading
               >
-                {exporting ? t('members.exporting') : t('members.export')}
+                {download.isPending ? t('members.exporting') : t('members.export')}
               </Button>
             )}
             {can(Permissions.membersCreate) && (
@@ -163,7 +151,7 @@ export function MembersPage() {
           onChange: setSearch,
           label: t('members.searchLabel'),
           placeholder: t('members.searchPlaceholder'),
-          count: query.data?.items.length,
+          count: list.query.data?.items.length,
         }}
         onReset={
           filtered
@@ -174,29 +162,19 @@ export function MembersPage() {
             : undefined
         }
       >
-        <SelectField
+        <FilterSelect
           label={t('members.fields.status')}
-          value={filters.status ?? ALL}
+          value={filters.status ?? ''}
           onChange={set('status')}
-          options={options(
-            (statuses.data ?? []).map((s) => ({
-              id: s.key,
-              label: statusLabel(statuses.data, s.key, i18n.language),
-            })),
-          )}
+          options={statuses}
         />
-        <SelectField
+        <FilterSelect
           label={t('members.fields.pole')}
-          value={filters.pole ?? ALL}
+          value={filters.pole ?? ''}
           onChange={set('pole')}
-          options={options(POLES.map((p) => ({ id: p, label: t(`members.poles.${p}`) })))}
+          options={poles}
         />
-        <SelectField
-          label={t('members.fields.site')}
-          value={filters.site ?? ALL}
-          onChange={set('site')}
-          options={options((sites.data ?? []).map((s) => ({ id: s.id, label: s.name })))}
-        />
+        <SiteField allowAll value={filters.site ?? ''} onChange={set('site')} />
         {can(Permissions.membersDelete) && (
           <ToggleField
             className="sm:!w-auto self-center"
@@ -217,11 +195,8 @@ export function MembersPage() {
       <DataTable
         label={t('members.title')}
         columns={columns}
-        rows={query.data?.items}
+        {...list}
         getRowId={(m) => m.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('members.empty')} />}
         onRowAction={(m) => panel.open({ id: m.id })}
         rowActions={(m) => [
@@ -243,7 +218,6 @@ export function MembersPage() {
             onError={setProblem}
           />
         )}
-        pagination={pager.props(query.data?.next_cursor)}
       />
       <MemberPanel />
       {can(Permissions.membersCreate) && create.isOpen && (

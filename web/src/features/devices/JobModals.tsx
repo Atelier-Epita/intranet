@@ -1,14 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deviceArn, logJob, submitJob } from '../../api/devices';
-import type { Device, JobInput, LogInput } from '../../api/deviceTypes';
+import type { Device, LogInput } from '../../api/deviceTypes';
 import { listFiles } from '../../api/files';
 import { FormModal } from '../../components/form/FormModal';
-import { SelectField, TextAreaField, TextInput } from '../../components/form/fields';
-import { toast } from '../../components/toast';
+import { TextAreaField, TextInput } from '../../components/form/fields';
+import { useFormSave } from '../../components/form/useFormSave';
+import { FilterSelect } from '../common/FilterSelect';
 import { ProjectPicker } from '../projects/ProjectPicker';
 import { ItemPicker } from './pickers';
 import { deviceKeys, parsePayload } from './queries';
@@ -48,64 +49,48 @@ interface ModalProps {
   onClose: () => void;
 }
 
-const NONE = '__none';
-
 /** Manual job log of a cutter or embroidery machine, with the consumables used. */
 export function ManualLogModal({ device, onClose }: ModalProps) {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const [projectId, setProjectId] = useState('');
   const [fileId, setFileId] = useState('');
   const [notes, setNotes] = useState('');
   const [rows, setRows] = useState<ConsumableRow[]>([{ itemId: '', quantity: '' }]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
   const owner = deviceArn(device);
   const files = useQuery({
     queryKey: ['files', 'owner', owner, 'log'],
     queryFn: ({ signal }) => listFiles(owner, { limit: 100 }, signal),
   });
-  const save = useMutation({
-    mutationFn: (input: LogInput) => logJob(device.id, input),
-    onSuccess: () => {
-      toast.success(t('devices.log.saved'));
-      void client.invalidateQueries({ queryKey: deviceKeys.jobs() });
-      onClose();
-    },
+  const { errors, modal } = useFormSave({
+    validate: () => logInput({ projectId, fileId, notes, rows }),
+    save: (input) => logJob(device.id, input),
+    invalidate: [deviceKeys.jobs()],
+    success: t('devices.log.saved'),
+    onSaved: onClose,
   });
   const setRow = (i: number, patch: Partial<ConsumableRow>) =>
     setRows((cur) => cur.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
-  function submit() {
-    const { input, errors: found } = logInput({ projectId, fileId, notes, rows });
-    setErrors(found);
-    if (input) save.mutate(input);
-  }
-
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      {...modal}
+      onClose={onClose}
       title={t('devices.log.title')}
       size="lg"
-      onSubmit={submit}
-      isSubmitting={save.isPending}
-      error={save.error}
       submitLabel={t('devices.log.submit')}
     >
       <ProjectPicker
         label={t('devices.fields.project')}
         value={projectId}
         site={device.site_id}
-        onChange={(p) => setProjectId(p)}
+        onChange={setProjectId}
       />
-      <SelectField
+      <FilterSelect
         label={t('devices.log.file')}
-        value={fileId || NONE}
-        onChange={(f) => setFileId(f === NONE ? '' : f)}
-        options={[
-          { id: NONE, label: '—' },
-          ...(files.data?.items ?? []).map((f) => ({ id: f.id, label: f.name })),
-        ]}
+        value={fileId}
+        onChange={setFileId}
+        allLabel="—"
+        options={(files.data?.items ?? []).map((f) => ({ id: f.id, label: f.name }))}
       />
       <TextAreaField
         label={t('devices.log.notes')}
@@ -164,33 +149,27 @@ export function ManualLogModal({ device, onClose }: ModalProps) {
 /** Generic job for a Raspberry Pi (free-form JSON payload). */
 export function GenericJobModal({ device, onClose }: ModalProps) {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const [raw, setRaw] = useState('{\n  "action": "ping"\n}');
   const [projectId, setProjectId] = useState('');
-  const [error, setError] = useState<string>();
-  const send = useMutation({
-    mutationFn: (input: JobInput) => submitJob(device.id, input),
-    onSuccess: () => {
-      toast.success(t('devices.generic.queued'));
-      void client.invalidateQueries({ queryKey: deviceKeys.jobs() });
-      onClose();
+  const { errors, modal } = useFormSave({
+    validate: () => {
+      const { payload, error } = parsePayload(raw);
+      return {
+        input: payload && { payload, project_id: projectId || undefined },
+        errors: { payload: error },
+      };
     },
+    save: (input) => submitJob(device.id, input),
+    invalidate: [deviceKeys.jobs()],
+    success: t('devices.generic.queued'),
+    onSaved: onClose,
   });
-
-  function submit() {
-    const { payload, error: found } = parsePayload(raw);
-    setError(found);
-    if (payload) send.mutate({ payload, project_id: projectId || undefined });
-  }
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      {...modal}
+      onClose={onClose}
       title={t('devices.generic.title')}
-      onSubmit={submit}
-      isSubmitting={send.isPending}
-      error={send.error}
       submitLabel={t('devices.generic.submit')}
     >
       <TextAreaField
@@ -199,14 +178,14 @@ export function GenericJobModal({ device, onClose }: ModalProps) {
         value={raw}
         onChange={setRaw}
         hint={t('devices.generic.hint')}
-        error={error}
+        error={errors.payload}
         className="font-mono"
       />
       <ProjectPicker
         label={t('devices.fields.project')}
         value={projectId}
         site={device.site_id}
-        onChange={(p) => setProjectId(p)}
+        onChange={setProjectId}
       />
     </FormModal>
   );

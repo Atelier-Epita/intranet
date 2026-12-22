@@ -1,13 +1,13 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createWebhook, getPreferences } from '../../api/notifications';
 import type { Webhook, WebhookKind, WebhookScope } from '../../api/notificationTypes';
 import { CheckboxGroup } from '../../components/form/CheckboxGroup';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextInput } from '../../components/form/fields';
-import { notificationKeys, typeLabelKey } from './queries';
+import { useFormSave } from '../../components/form/useFormSave';
+import { notificationKeys, useTypeLabel } from './queries';
 
 /** Validates a webhook URL for its kind; returns an error code or undefined. */
 export function webhookUrlError(kind: WebhookKind, url: string): string | undefined {
@@ -37,42 +37,36 @@ export function WebhookFormModal({ scope, onCreated, onClose }: WebhookFormModal
   const [url, setUrl] = useState('');
   const [locale, setLocale] = useState('fr');
   const [types, setTypes] = useState<string[]>([]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const typeLabel = useTypeLabel();
   const prefs = useQuery({
     queryKey: notificationKeys.prefs,
     queryFn: ({ signal }) => getPreferences(signal),
     enabled: scope === 'organization',
   });
   const orgTypes = (prefs.data?.types ?? []).filter((p) => p.organization).map((p) => p.type);
-  const mutation = useMutation({ mutationFn: createWebhook, onSuccess: onCreated });
-  const fieldErrors = mergeFieldErrors(errors, mutation.error);
-
-  function submit() {
-    const found: Record<string, string> = {};
-    if (!name.trim()) found.name = 'required';
-    const urlError = webhookUrlError(kind, url);
-    if (urlError) found.url = urlError;
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
-    mutation.mutate({
-      scope,
-      kind,
-      name: name.trim(),
-      url: url.trim(),
-      locale,
-      types: scope === 'organization' ? types : undefined,
-    });
-  }
+  const { errors, modal } = useFormSave({
+    validate: () => ({
+      input: {
+        scope,
+        kind,
+        name: name.trim(),
+        url: url.trim(),
+        locale,
+        types: scope === 'organization' ? types : undefined,
+      },
+      errors: { name: name.trim() ? undefined : 'required', url: webhookUrlError(kind, url) },
+    }),
+    save: createWebhook,
+    success: null,
+    onSaved: onCreated,
+  });
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      {...modal}
+      onClose={onClose}
       title={t('notifications.webhooks.create')}
       size={scope === 'organization' ? 'lg' : 'md'}
-      onSubmit={submit}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
       submitLabel={t('notifications.webhooks.submit')}
     >
       <div className="grid gap-4 sm:grid-cols-2">
@@ -90,7 +84,7 @@ export function WebhookFormModal({ scope, onCreated, onClose }: WebhookFormModal
           value={name}
           onChange={setName}
           maxLength={100}
-          error={fieldErrors.name}
+          error={errors.name}
           isRequired
         />
       </div>
@@ -101,7 +95,7 @@ export function WebhookFormModal({ scope, onCreated, onClose }: WebhookFormModal
         value={url}
         onChange={setUrl}
         maxLength={2048}
-        error={fieldErrors.url}
+        error={errors.url}
         isRequired
       />
       <SelectField
@@ -119,7 +113,7 @@ export function WebhookFormModal({ scope, onCreated, onClose }: WebhookFormModal
             legend={t('notifications.webhooks.types')}
             options={orgTypes.map((type) => ({
               id: type,
-              label: t(typeLabelKey(type) as 'notifications.label', { defaultValue: type }),
+              label: typeLabel(type),
             }))}
             value={types}
             onChange={setTypes}

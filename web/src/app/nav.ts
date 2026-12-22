@@ -13,6 +13,7 @@ import {
 import type { FC, SVGProps } from 'react';
 import { ADMIN_PERMISSIONS } from '../features/admin/sections';
 import { FINANCE_PERMISSIONS } from '../features/finance/access';
+import { SALES_PERMISSIONS } from '../features/sales/access';
 import { type Permission, Permissions } from '../lib/permissions';
 
 export type ModuleKey =
@@ -55,11 +56,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {
     key: 'sales',
     to: '/app/sales',
-    anyOf: [
-      Permissions.salesProductRead,
-      Permissions.salesOrderRead,
-      Permissions.salesPromotionRead,
-    ],
+    anyOf: SALES_PERMISSIONS,
   },
   { key: 'devices', to: '/app/devices', permission: Permissions.devicesRead },
   { key: 'admin', to: '/app/admin', anyOf: ADMIN_PERMISSIONS },

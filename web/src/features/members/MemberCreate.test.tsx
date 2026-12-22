@@ -1,13 +1,11 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, page, problem } from '../../test/app';
 import { member, sites, statuses } from '../../test/fixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import { MembersPage } from './MembersPage';
-
-afterEach(() => vi.unstubAllGlobals());
 
 const base = {
   'GET /v1/members/statuses': page(statuses),

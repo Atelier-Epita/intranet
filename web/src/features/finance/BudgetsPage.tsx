@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
 import { useState } from 'react';
@@ -10,25 +9,24 @@ import { type Column, DataTable, type RowAction } from '../../components/data-ta
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
 import { TextInput } from '../../components/form/fields';
+import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Permissions } from '../../lib/permissions';
+import { usePagedList } from '../../lib/usePagedList';
+import { SiteField, useSiteName } from '../common/SiteField';
 import { ProjectPicker } from '../projects/ProjectPicker';
 import { capable } from './access';
 import { BudgetBar } from './BudgetBar';
 import { BudgetFormModal } from './BudgetFormModal';
 import { NEW } from './overlays';
 import { currentYear, financeKeys } from './queries';
-import { SiteField, useSiteName } from './ui';
-import { useActionDialog } from './useActionDialog';
-import { usePagedList } from './usePagedList';
 
 /** Site and project budgets of a fiscal year with their consumption. */
 export function BudgetsPage() {
   const { t } = useTranslation();
   const { can } = useSession();
-  const client = useQueryClient();
   const siteName = useSiteName();
   const dialog = useActionDialog();
   const modal = useRouteOverlay('budget');
@@ -37,13 +35,12 @@ export function BudgetsPage() {
   const [year, setYear] = useState(String(currentYear()));
   const manage = can(Permissions.budgetManage);
   const filters = {
-    site: site || undefined,
-    project: project || undefined,
+    site,
+    project,
     year: /^\d{4}$/.test(year) ? Number(year) : undefined,
   };
   const { query, pagination } = usePagedList(financeKeys.list('budgets'), filters, listBudgets);
-  const editing =
-    modal.id && modal.id !== NEW ? query.data?.items.find((b) => b.id === modal.id) : undefined;
+  const editing = query.data?.items.find((b) => b.id === modal.id);
 
   const columns: Column<Budget>[] = [
     {
@@ -87,16 +84,10 @@ export function BudgetsPage() {
             label: t('common.delete'),
             destructive: true,
             onAction: () =>
-              dialog.ask({
+              dialog.askDelete({
                 title: t('finance.budgets.deleteConfirm', { name: b.name }),
-                confirmLabel: t('common.delete'),
-                destructive: true,
-                sensitive: true,
-                success: t('finance.deleted'),
-                run: async () => {
-                  await deleteBudget(b.id);
-                  await client.invalidateQueries({ queryKey: financeKeys.list('budgets') });
-                },
+                run: () => deleteBudget(b.id),
+                invalidate: financeKeys.list('budgets'),
               }),
           },
         ]
@@ -117,7 +108,7 @@ export function BudgetsPage() {
         }
       />
       <FilterBar>
-        <SiteField value={site} onChange={setSite} withAll />
+        <SiteField value={site} onChange={setSite} allowAll={t('ui.filters.allSites')} />
         <ProjectPicker label={t('finance.fields.project')} value={project} onChange={setProject} />
         <TextInput
           label={t('finance.fields.year')}
@@ -130,11 +121,8 @@ export function BudgetsPage() {
       <DataTable
         label={t('finance.sections.budgets')}
         columns={columns}
-        rows={query.data?.items}
+        query={query}
         getRowId={(b) => b.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('finance.budgets.empty')} />}
         rowActions={actions}
         pagination={pagination}

@@ -1,10 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getProject } from '../../api/projects';
 import type { Project } from '../../api/projectTypes';
-import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
-import { AppSlideout } from '../../components/overlay/AppSlideout';
+import { DocSlideout } from '../../components/overlay/DocSlideout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { type TabItem, Tabs, tabPanelProps } from '../../components/Tabs';
 import { canSeeTreasury } from '../finance/access';
@@ -58,38 +56,27 @@ export function projectTabs(project: Project, can: Can = () => false): ProjectTa
 export function ProjectPanel() {
   const { t } = useTranslation();
   const panel = useProjectPanel();
-  const id = panel.id ?? '';
-  const query = useQuery({
-    queryKey: projectKeys.detail(id),
-    queryFn: ({ signal }) => getProject(id, signal),
-    enabled: panel.isOpen && id !== '',
-  });
-  const project = query.data;
   return (
-    <AppSlideout
-      isOpen={panel.isOpen && id !== ''}
-      onOpenChange={panel.onOpenChange}
-      size="lg"
-      title={project?.name ?? t('projects.detailTitle')}
-      description={
-        project && (
-          <StatusBadge tone={projectStatusTone(project.status)}>
-            {t(`projects.statuses.${project.status}`)}
-          </StatusBadge>
-        )
-      }
+    <DocSlideout
+      panel={panel}
+      queryKey={projectKeys.detail}
+      load={getProject}
+      title={(p) => p?.name ?? t('projects.detailTitle')}
+      status={(p) => (
+        <StatusBadge tone={projectStatusTone(p.status)}>
+          {t(`projects.statuses.${p.status}`)}
+        </StatusBadge>
+      )}
     >
-      <QueryState query={query} lines={8}>
-        {(p) => (
-          <ProjectTabs
-            project={p}
-            tab={panel.get('tab')}
-            onTab={(tab) => panel.open({ id: p.id, tab }, { replace: true })}
-            onDeleted={panel.close}
-          />
-        )}
-      </QueryState>
-    </AppSlideout>
+      {(p) => (
+        <ProjectTabs
+          project={p}
+          tab={panel.get('tab')}
+          onTab={(tab) => panel.open({ id: p.id, tab }, { replace: true })}
+          onDeleted={panel.close}
+        />
+      )}
+    </DocSlideout>
   );
 }
 

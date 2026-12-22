@@ -1,20 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem } from '../../test/app';
-import { chooseOption } from '../../test/fields';
-import { financeBase, invoice, party, quote } from '../../test/financeFixtures';
+import { financeBase, invoice, party, quote, TREASURER } from '../../test/financeFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
-import { pickAsync } from '../../test/ui';
+import { chooseOption, pickAsync } from '../../test/ui';
 import { QuotesPage } from './QuotesPage';
-
-vi.setConfig({ testTimeout: 90_000 });
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 const Q = [
   Permissions.quoteRead,
@@ -180,4 +172,27 @@ describe('QuotesPage', () => {
     expect(screen.getByRole('region', { name: 'Totaux enregistrés' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'p1' })).toBeInTheDocument();
   });
+
+  it.each([true, false])(
+    'links the order it comes from to its readers only (%s)',
+    async (reader) => {
+      mockApi({
+        ...financeBase,
+        'GET /v1/finance/quotes': page([quote()]),
+        'GET /v1/finance/quotes/Q1': quote({ order_id: 'O1' }),
+        'GET /v1/finance/customers/C1': party(),
+      });
+      render('/app/finance/quotes?panel=quote&id=Q1', [
+        ...TREASURER,
+        ...(reader ? [Permissions.salesOrderRead] : []),
+      ]);
+      const panel = await screen.findByRole('dialog', { name: /Devis/ });
+      await within(panel).findByText('EPITA');
+      const link = within(panel).queryByRole('link', { name: 'Voir la commande' });
+      if (reader) {
+        expect(link?.getAttribute('href')).toContain('/app/sales/orders');
+        expect(link?.getAttribute('href')).toContain('id=O1');
+      } else expect(link).not.toBeInTheDocument();
+    },
+  );
 });

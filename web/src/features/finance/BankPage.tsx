@@ -6,11 +6,13 @@ import { useSession } from '../../app/SessionContext';
 import { FilterBar } from '../../components/FilterBar';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
+import { SensitiveNotice } from '../../components/SensitiveNotice';
 import { Permissions } from '../../lib/permissions';
+import { SiteField } from '../common/SiteField';
 import { BankConnectionModal } from './BankConnectionModal';
 import { BankConnections } from './BankConnections';
 import { BankAccounts, BankTransactions } from './BankTransactions';
-import { Callout, PanelSection, SensitiveNotice, SiteField } from './ui';
+import { Callout, PanelSection } from './ui';
 
 export interface BankPageProps {
   /** Outcome of a consent flow (`/app/finance/bank/callback`). */
@@ -57,7 +59,7 @@ export function BankPage({ consent, reason }: BankPageProps = {}) {
       )}
       {manage && <SensitiveNotice />}
       <FilterBar className="mb-0">
-        <SiteField value={site} onChange={setSite} withAll />
+        <SiteField value={site} onChange={setSite} allowAll={t('ui.filters.allSites')} />
       </FilterBar>
       <PanelSection level="h2" title={t('finance.bank.connections')}>
         <BankConnections site={site} manage={manage} />

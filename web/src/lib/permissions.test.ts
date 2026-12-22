@@ -1,32 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { NAV_ITEMS, visibleNavItems } from '../app/nav';
-import { can, createCan, Permissions } from './permissions';
+import { createCan, Permissions } from './permissions';
 
-describe('can', () => {
+describe('createCan', () => {
   it('denies by default', () => {
-    expect(can(undefined, Permissions.membersRead)).toBe(false);
-    expect(can(null, Permissions.membersRead)).toBe(false);
-    expect(can([], Permissions.membersRead)).toBe(false);
-    expect(can(['members.member.write'], Permissions.membersRead)).toBe(false);
+    for (const granted of [undefined, null, [], ['members.member.write']]) {
+      expect(createCan(granted)(Permissions.membersRead)).toBe(false);
+    }
   });
 
   it('allows granted permissions and unrestricted actions', () => {
-    expect(can([Permissions.membersRead], Permissions.membersRead)).toBe(true);
-    expect(can([], undefined)).toBe(true);
+    expect(createCan([Permissions.membersRead])(Permissions.membersRead)).toBe(true);
+    expect(createCan([])()).toBe(true);
   });
 
   it('does not treat prefixes as wildcards', () => {
-    expect(can(['members'], Permissions.membersRead)).toBe(false);
-  });
-});
-
-describe('createCan', () => {
-  it('binds a permission list', () => {
-    const check = createCan([Permissions.financeRead]);
-    expect(check(Permissions.financeRead)).toBe(true);
-    expect(check(Permissions.rolesRead)).toBe(false);
-    expect(check()).toBe(true);
-    expect(createCan(undefined)(Permissions.financeRead)).toBe(false);
+    expect(createCan(['members'])(Permissions.membersRead)).toBe(false);
   });
 });
 
@@ -44,6 +33,11 @@ describe('visibleNavItems', () => {
       createCan([Permissions.inventoryRead, Permissions.borrowingRead]),
     ).map((i) => i.key);
     expect(keys).toEqual(['dashboard', 'inventory', 'borrowing']);
+  });
+
+  it('shows sales to production staff without catalogue access', () => {
+    const keys = visibleNavItems(createCan([Permissions.salesItemRead])).map((i) => i.key);
+    expect(keys).toEqual(['dashboard', 'sales']);
   });
 
   it('shows borrowing to sheet creators and approvers without read', () => {

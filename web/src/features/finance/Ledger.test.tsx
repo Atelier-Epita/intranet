@@ -1,21 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem } from '../../test/app';
-import { chooseOption } from '../../test/fields';
 import { budget, financeBase, journalEntry } from '../../test/financeFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
+import { chooseOption } from '../../test/ui';
 import { AccountingPage } from './AccountingPage';
 import { BudgetsPage } from './BudgetsPage';
 import { SettingsPage } from './SettingsPage';
-
-vi.setConfig({ testTimeout: 90_000 });
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 describe('BudgetsPage', () => {
   it('lists budgets with consumption, creates, edits and deletes them', async () => {

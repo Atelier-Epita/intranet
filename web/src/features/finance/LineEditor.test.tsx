@@ -1,21 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, renderApp } from '../../test/app';
-import { chooseOption } from '../../test/fields';
 import { budget, financeBase } from '../../test/financeFixtures';
 import { renderWithRouter } from '../../test/router';
+import { chooseOption } from '../../test/ui';
 import { DashboardPage } from './DashboardPage';
 import { FinanceLayout } from './FinanceLayout';
 import { LineEditor } from './LineEditor';
 import { emptyRow, type LineRow } from './lineRows';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.clearAllMocks();
-});
 
 const nbsp = (s: string | null) => (s ?? '').replace(/[\u00a0\u202f]/g, ' ');
 

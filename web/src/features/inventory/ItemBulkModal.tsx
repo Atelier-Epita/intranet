@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { bulkItems } from '../../api/inventory';
@@ -8,10 +7,12 @@ import {
   type ItemBulkInput,
   type ItemBulkResult,
   type ItemPatch,
+  type ItemStatus,
 } from '../../api/inventoryTypes';
 import { useAdminMode } from '../../app/useAdminMode';
 import { FormModal } from '../../components/form/FormModal';
 import { CheckboxField, SelectField, TextInput } from '../../components/form/fields';
+import { useFormSave } from '../../components/form/useFormSave';
 import { Notice } from '../../components/Notice';
 import { toast } from '../../components/toast';
 import { ProjectField } from '../common/ProjectField';
@@ -19,9 +20,8 @@ import { SiteField } from '../common/SiteField';
 import { LocationSelect } from './LocationSelect';
 import { inventoryKeys, splitList } from './queries';
 
-export interface ItemBulkModalProps {
-  /** Action to apply; the modal is open while set. */
-  action: BulkAction | null;
+interface ItemBulkModalProps {
+  action: BulkAction;
   ids: string[];
   onClose: () => void;
   /** Every item succeeded (the selection can be cleared). */
@@ -34,72 +34,68 @@ const EMPTY = { category: '', project_id: '', tags: '', site: '', location: '', 
 export function ItemBulkModal({ action, ids, onClose, onDone }: ItemBulkModalProps) {
   const { t } = useTranslation();
   const [adminMode] = useAdminMode();
-  const client = useQueryClient();
   const [v, setV] = useState(EMPTY);
   const [reason, setReason] = useState('');
   const [force, setForce] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
   const [result, setResult] = useState<ItemBulkResult | null>(null);
   const set = (key: keyof typeof EMPTY) => (value: string) =>
     setV((cur) => ({ ...cur, [key]: value }));
 
-  const mutation = useMutation({
-    mutationFn: (input: ItemBulkInput) => bulkItems(input),
-    onSuccess: (res) => {
-      void client.invalidateQueries({ queryKey: inventoryKeys.all });
-      const ok = res.results.filter((r) => r.ok).length;
-      if (ok === res.results.length) {
-        toast.success(t('inventory.bulk.done', { ok }));
-        close();
-        onDone();
-      } else setResult(res);
+  function input(): ItemBulkInput {
+    switch (action) {
+      case 'update': {
+        const patch: ItemPatch = {};
+        if (v.category.trim()) patch.category = v.category.trim();
+        if (v.project_id) patch.project_id = v.project_id;
+        if (v.tags.trim()) patch.tags = splitList(v.tags);
+        return { ids, action, patch };
+      }
+      case 'move':
+        return { ids, action, site_id: v.site, location_id: v.location };
+      case 'status':
+        return {
+          ids,
+          action,
+          status: v.status as ItemStatus,
+          reason: reason.trim() || undefined,
+        };
+      default:
+        return { ids, action, force: (action === 'delete' && force) || undefined };
+    }
+  }
+
+  const { errors, modal } = useFormSave({
+    validate: () => ({
+      input: input(),
+      errors: {
+        site: action === 'move' && !v.site ? 'required' : undefined,
+        status: action === 'status' && !v.status ? 'required' : undefined,
+      },
+    }),
+    save: (body) => {
+      setResult(null);
+      return bulkItems(body);
+    },
+    invalidate: [inventoryKeys.all],
+    success: null,
+    onSaved: (res) => {
+      if (res.results.some((r) => !r.ok)) {
+        setResult(res);
+        return;
+      }
+      toast.success(t('inventory.bulk.done', { ok: res.results.length }));
+      onClose();
+      onDone();
     },
   });
-
-  function close() {
-    setV(EMPTY);
-    setReason('');
-    setForce(false);
-    setErrors({});
-    setResult(null);
-    mutation.reset();
-    onClose();
-  }
-
-  function submit() {
-    if (!action) return;
-    const found: Record<string, string> = {};
-    if (action === 'move' && !v.site) found.site = 'required';
-    if (action === 'status' && !v.status) found.status = 'required';
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
-    setResult(null);
-    const input: ItemBulkInput = { ids, action };
-    if (action === 'update') {
-      const patch: ItemPatch = {};
-      if (v.category.trim()) patch.category = v.category.trim();
-      if (v.project_id) patch.project_id = v.project_id;
-      if (v.tags.trim()) patch.tags = splitList(v.tags);
-      input.patch = patch;
-    }
-    if (action === 'move') Object.assign(input, { site_id: v.site, location_id: v.location });
-    if (action === 'status') {
-      Object.assign(input, { status: v.status, reason: reason.trim() || undefined });
-    }
-    if (action === 'delete' && force) input.force = true;
-    mutation.mutate(input);
-  }
 
   const failures = result?.results.filter((r) => !r.ok) ?? [];
   return (
     <FormModal
-      isOpen={action !== null}
-      onOpenChange={(open) => !open && close()}
-      title={action ? t(`inventory.bulk.actions.${action}`) : ''}
+      {...modal}
+      onClose={onClose}
+      title={t(`inventory.bulk.actions.${action}`)}
       description={t('inventory.bulk.selected', { count: ids.length })}
-      onSubmit={submit}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
       submitLabel={t('inventory.bulk.apply')}
       destructive={action === 'delete'}
     >
@@ -125,7 +121,6 @@ export function ItemBulkModal({ action, ids, onClose, onDone }: ItemBulkModalPro
       {action === 'move' && (
         <>
           <SiteField
-            label={t('inventory.fields.site')}
             isRequired
             value={v.site}
             error={errors.site}

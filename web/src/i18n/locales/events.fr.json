@@ -5,12 +5,10 @@
   "editTitle": "Modifier l'événement",
   "myFeed": "Mon agenda (ICS)",
   "filters": {
-    "allSites": "Tous les sites",
     "project": "Projet",
     "mine": "Mes événements"
   },
   "private": "Privé",
-  "recurring": "Récurrent",
   "yes": "Oui",
   "no": "Non",
   "occurrenceOf": "occurrence du {{date}}",
@@ -61,9 +59,7 @@
   "items": {
     "search": "Rechercher un objet",
     "searchPlaceholder": "Nom ou code de l'objet",
-    "results": "Objets trouvés",
     "selected": "Objets sélectionnés",
-    "add": "Ajouter",
     "none": "Aucun objet réservé.",
     "remove": "Retirer l'objet"
   },

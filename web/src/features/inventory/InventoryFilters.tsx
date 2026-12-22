@@ -14,14 +14,6 @@ import { LocationSelect } from './LocationSelect';
 
 export type Filters = Omit<ItemFilters, 'q'>;
 
-export interface InventoryFiltersProps {
-  search: string;
-  onSearch: (value: string) => void;
-  filters: Filters;
-  onFilters: (filters: Filters) => void;
-  count?: number;
-}
-
 const MORE: (keyof Filters)[] = [
   'category',
   'tag',
@@ -32,13 +24,14 @@ const MORE: (keyof Filters)[] = [
 ];
 
 /** Narrowed search and site / kind / status filters, then more filters behind a toggle. */
-export function InventoryFilters({
-  search,
-  onSearch,
-  filters,
-  onFilters,
-  count,
-}: InventoryFiltersProps) {
+export function InventoryFilters(props: {
+  search: string;
+  onSearch: (value: string) => void;
+  filters: Filters;
+  onFilters: (filters: Filters) => void;
+  count?: number;
+}) {
+  const { search, onSearch, filters, onFilters, count } = props;
   const { t } = useTranslation();
   const { can } = useSession();
   const [more, setMore] = useState(() => MORE.some((k) => filters[k] !== undefined));
@@ -78,7 +71,6 @@ export function InventoryFilters({
       >
         <SiteField
           allowAll
-          label={t('inventory.fields.site')}
           value={filters.site ?? ''}
           onChange={(site) =>
             onFilters({ ...filters, site: site || undefined, location: undefined })

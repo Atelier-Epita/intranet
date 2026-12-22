@@ -40,14 +40,14 @@ export function GrantsEditor({
   const message = useErrorMessage();
   const [adding, setAdding] = useState(false);
   const flags = new Map(permissions.map((p) => [p.name, p]));
-  const indexed = value.map((grant, index) => ({ grant, index }));
-  const services = [...new Set(value.map((g) => permissionParts(g.permission).service))].sort();
   const key = (g: Grant) => `${g.permission}|${g.resource}`;
+  const serviceOf = (g: Grant) => permissionParts(g.permission).service;
+  const services = [...new Set(value.map(serviceOf))].sort();
   const { selected, toggle, clear, rangeProps } = useRangeSelect(
-    services.flatMap((s) =>
-      value.filter((g) => permissionParts(g.permission).service === s).map(key),
-    ),
+    services.flatMap((s) => value.filter((g) => serviceOf(g) === s).map(key)),
   );
+  const serviceLabel = (service: string) =>
+    t(`grants.services.${service}` as 'grants.services.members', { defaultValue: service });
   const siteName = (id?: string) => sites.find((s) => s.id === id)?.name ?? id;
 
   function scopeText(resource: string) {
@@ -64,60 +64,55 @@ export function GrantsEditor({
         {services.map((service) => (
           <section
             key={service}
-            aria-label={t(`grants.services.${service}` as 'grants.services.members', {
-              defaultValue: service,
-            })}
+            aria-label={serviceLabel(service)}
             className="rounded-xl ring-1 ring-secondary"
           >
             <h4 className="border-secondary border-b px-4 py-2 font-semibold text-primary text-sm">
-              {t(`grants.services.${service}` as 'grants.services.members', {
-                defaultValue: service,
-              })}
+              {serviceLabel(service)}
             </h4>
             <ul className="divide-y divide-secondary">
-              {indexed
-                .filter(({ grant }) => permissionParts(grant.permission).service === service)
-                .map(({ grant, index }) => {
-                  const error =
-                    errors[`grants.${index}`] ??
-                    errors[`grants.${index}.resource`] ??
-                    errors[`grants.${index}.permission`];
-                  const flag = flags.get(grant.permission);
-                  return (
-                    <li
-                      key={key(grant)}
-                      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5"
-                    >
-                      {!readOnly && (
-                        <Checkbox
-                          aria-label={grant.permission}
-                          isSelected={selected.has(key(grant))}
-                          onChange={(on) => toggle(key(grant), on)}
-                        />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <code className="break-all text-primary text-sm">{grant.permission}</code>
-                        <p className="text-tertiary text-xs">{scopeText(grant.resource)}</p>
-                        {error && <p className="text-error-primary text-xs">{message(error)}</p>}
-                      </div>
-                      {flag?.elevated && (
-                        <StatusBadge tone="warning">{t('grants.elevated')}</StatusBadge>
-                      )}
-                      {flag?.sensitive && (
-                        <StatusBadge tone="error">{t('grants.sensitive')}</StatusBadge>
-                      )}
-                      {!readOnly && (
-                        <ButtonUtility
-                          size="xs"
-                          color="tertiary"
-                          icon={Trash01}
-                          tooltip={`${t('common.remove')} ${grant.permission}`}
-                          onPress={() => onChange(value.filter((_, i) => i !== index))}
-                        />
-                      )}
-                    </li>
-                  );
-                })}
+              {value.map((grant, index) => {
+                if (serviceOf(grant) !== service) return null;
+                const error =
+                  errors[`grants.${index}`] ??
+                  errors[`grants.${index}.resource`] ??
+                  errors[`grants.${index}.permission`];
+                const flag = flags.get(grant.permission);
+                return (
+                  <li
+                    key={key(grant)}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5"
+                  >
+                    {!readOnly && (
+                      <Checkbox
+                        aria-label={grant.permission}
+                        isSelected={selected.has(key(grant))}
+                        onChange={(on) => toggle(key(grant), on)}
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <code className="break-all text-primary text-sm">{grant.permission}</code>
+                      <p className="text-tertiary text-xs">{scopeText(grant.resource)}</p>
+                      {error && <p className="text-error-primary text-xs">{message(error)}</p>}
+                    </div>
+                    {flag?.elevated && (
+                      <StatusBadge tone="warning">{t('grants.elevated')}</StatusBadge>
+                    )}
+                    {flag?.sensitive && (
+                      <StatusBadge tone="error">{t('grants.sensitive')}</StatusBadge>
+                    )}
+                    {!readOnly && (
+                      <ButtonUtility
+                        size="xs"
+                        color="tertiary"
+                        icon={Trash01}
+                        tooltip={`${t('common.remove')} ${grant.permission}`}
+                        onPress={() => onChange(value.filter((_, i) => i !== index))}
+                      />
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))}

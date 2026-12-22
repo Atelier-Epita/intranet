@@ -12,17 +12,17 @@ import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
 import { DateRangeField } from '../../components/form/DateField';
-import { SelectField } from '../../components/form/fields';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDate, formatDateTime } from '../../lib/dates';
+import { usePagedList } from '../../lib/usePagedList';
+import { FilterSelect } from '../common/FilterSelect';
 import { bankKeys } from './queries';
-import { ALL, Money } from './ui';
-import { usePagedList } from './usePagedList';
+import { Money } from './ui';
 
 function useAccounts(site: string) {
   return useQuery({
     queryKey: [...bankKeys.list('accounts'), site],
-    queryFn: ({ signal }) => listAccounts({ site: site || undefined, limit: 100 }, signal),
+    queryFn: ({ signal }) => listAccounts({ site, limit: 100 }, signal),
   });
 }
 
@@ -74,11 +74,8 @@ export function BankAccounts({ site }: { site: string }) {
     <DataTable
       label={t('finance.bank.accounts')}
       columns={columns}
-      rows={query.data?.items}
+      query={query}
       getRowId={(a) => a.id}
-      isLoading={query.isPending}
-      error={query.error}
-      onRetry={() => query.refetch()}
       empty={<EmptyState compact title={t('finance.bank.noAccount')} />}
     />
   );
@@ -90,11 +87,7 @@ export function BankTransactions({ site }: { site: string }) {
   const accounts = useAccounts(site);
   const [filters, setFilters] = useState<TransactionFilters>({});
   const set = (patch: TransactionFilters) => setFilters({ ...filters, ...patch });
-  const { query, pagination } = usePagedList(
-    bankKeys.list('transactions'),
-    { ...filters, site: site || undefined },
-    listTransactions,
-  );
+  const list = usePagedList(bankKeys.list('transactions'), { ...filters, site }, listTransactions);
   const columns: Column<BankTransaction>[] = [
     {
       id: 'date',
@@ -128,31 +121,25 @@ export function BankTransactions({ site }: { site: string }) {
   return (
     <>
       <FilterBar onReset={Object.values(filters).some(Boolean) ? () => setFilters({}) : undefined}>
-        <SelectField
+        <FilterSelect
           label={t('finance.bank.account')}
-          value={filters.account ?? ALL}
-          onChange={(a) => set({ account: a === ALL ? undefined : a })}
-          options={[
-            { id: ALL, label: t('finance.all') },
-            ...(accounts.data?.items ?? []).map((a) => ({
-              id: a.id,
-              label: `${a.name} ${a.iban_masked ?? ''}`.trim(),
-            })),
-          ]}
+          value={filters.account ?? ''}
+          onChange={(account) => set({ account })}
+          options={(accounts.data?.items ?? []).map((a) => ({
+            id: a.id,
+            label: `${a.name} ${a.iban_masked ?? ''}`.trim(),
+          }))}
         />
         <DateRangeField
           label={t('finance.bank.period')}
           value={range}
           onChange={(r) => set({ from: r?.start, to: r?.end })}
         />
-        <SelectField
+        <FilterSelect
           label={t('finance.payments.direction')}
-          value={filters.direction ?? ALL}
-          onChange={(d) =>
-            set({ direction: d === ALL ? undefined : (d as TransactionFilters['direction']) })
-          }
+          value={filters.direction ?? ''}
+          onChange={(d) => set({ direction: (d || undefined) as TransactionFilters['direction'] })}
           options={[
-            { id: ALL, label: t('finance.all') },
             { id: 'credit', label: t('finance.bank.credit') },
             { id: 'debit', label: t('finance.bank.debit') },
           ]}
@@ -161,13 +148,9 @@ export function BankTransactions({ site }: { site: string }) {
       <DataTable
         label={t('finance.bank.transactions')}
         columns={columns}
-        rows={query.data?.items}
+        {...list}
         getRowId={(tx) => tx.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('finance.payments.noTransactions')} />}
-        pagination={pagination}
       />
     </>
   );

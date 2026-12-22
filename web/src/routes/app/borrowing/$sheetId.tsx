@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { guardAny } from '../../../app/guard';
 import { Permissions } from '../../../lib/permissions';
+import { searchText } from '../../../lib/searchText';
 
 /** Retired sheet page: the sheet now opens in a slide-out of the borrowing list. */
 export const Route = createFileRoute('/app/borrowing/$sheetId')({
@@ -16,7 +17,7 @@ export const Route = createFileRoute('/app/borrowing/$sheetId')({
       search: {
         panel: 'sheet',
         id: ctx.params.sheetId,
-        add: typeof add === 'string' ? add : undefined,
+        add: searchText(add),
       },
       replace: true,
     });

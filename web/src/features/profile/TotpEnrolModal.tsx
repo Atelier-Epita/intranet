@@ -52,8 +52,7 @@ export function TotpEnrolModal({ onAdded, onClose }: EnrolModalProps) {
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
       title={t('profile.mfa.totp.title')}
       description={t('profile.mfa.totp.lead')}
       onSubmit={submit}

@@ -1,15 +1,14 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { receivePurchase } from '../../api/financeOps';
-import type { Purchase, ReceiveLine } from '../../api/financeOpsTypes';
+import type { Purchase } from '../../api/financeOpsTypes';
 import { FormModal } from '../../components/form/FormModal';
 import { TextInput } from '../../components/form/fields';
+import { useFormSave } from '../../components/form/useFormSave';
 import { StatusBadge } from '../../components/StatusBadge';
-import { toast } from '../../components/toast';
 import { formatQuantity, quantityToInput } from '../../lib/money';
 import { receiptLines, remainingMilli } from './purchaseForm';
-import { financeKeys } from './queries';
+import { useStoreDoc } from './useStoreDoc';
 
 /** Records a (partial) delivery: one quantity per awaited line, prefilled with the remainder. */
 export function PurchaseReceiveModal({
@@ -21,43 +20,39 @@ export function PurchaseReceiveModal({
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const client = useQueryClient();
+  const store = useStoreDoc('purchases');
   const awaited = purchase.lines.filter((l) => l.id && remainingMilli(l) > 0);
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(awaited.map((l) => [l.id, quantityToInput(remainingMilli(l), lang)])),
   );
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const save = useMutation({
-    mutationFn: (lines: ReceiveLine[]) => receivePurchase(purchase.id, lines),
-    onSuccess: (p) => {
-      client.setQueryData(financeKeys.detail('purchases', p.id), p);
-      void client.invalidateQueries({ queryKey: financeKeys.list('purchases') });
-      toast.success(t('finance.purchases.receiptRecorded'));
+  const { errors, modal } = useFormSave({
+    validate: () => {
+      const { lines, errors } = receiptLines(purchase.lines, values);
+      return { input: lines, errors };
+    },
+    save: (lines) => receivePurchase(purchase.id, lines),
+    success: t('finance.purchases.receiptRecorded'),
+    onSaved: (saved) => {
+      void store(saved);
       onClose();
     },
   });
 
-  function submit() {
-    const r = receiptLines(purchase.lines, values);
-    setErrors(r.errors);
-    if (Object.keys(r.errors).length === 0) save.mutate(r.lines);
-  }
-
   return (
     <FormModal
-      isOpen
-      onOpenChange={(o) => !o && onClose()}
+      {...modal}
+      onClose={onClose}
       title={t('finance.purchases.receive')}
       description={t('finance.purchases.receiveHelp')}
       size="lg"
-      onSubmit={submit}
-      isSubmitting={save.isPending}
-      error={save.error}
       submitLabel={t('finance.purchases.confirmReceipt')}
     >
       <ul className="flex flex-col gap-3">
         {awaited.map((l) => {
           const lid = l.id ?? '';
+          const range = t('finance.purchases.receiveRange', {
+            max: formatQuantity(remainingMilli(l), lang),
+          });
           return (
             <li
               key={lid}
@@ -82,15 +77,11 @@ export function PurchaseReceiveModal({
                 value={values[lid] ?? ''}
                 onChange={(q) => setValues({ ...values, [lid]: q })}
                 error={errors[lid] ? 'invalid' : undefined}
-                hint={t('finance.purchases.receiveRange', {
-                  max: formatQuantity(remainingMilli(l), lang),
-                })}
+                hint={range}
               />
               {errors[lid] && (
                 <p role="alert" className="text-error-primary text-sm sm:col-span-2">
-                  {t('finance.purchases.receiveRange', {
-                    max: formatQuantity(remainingMilli(l), lang),
-                  })}
+                  {range}
                 </p>
               )}
             </li>

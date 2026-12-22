@@ -1,119 +1,45 @@
-import { useQuery } from '@tanstack/react-query';
-import { ButtonUtility } from '@ui/base/buttons/button-utility';
-import { XClose } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getItem, listItems } from '../../api/inventory';
 import type { Item } from '../../api/inventoryTypes';
-import { listDirectory } from '../../api/members';
 import type { DirectoryEntry } from '../../api/memberTypes';
-import { AsyncPicker } from '../../components/form/AsyncPicker';
-import { SelectField } from '../../components/form/fields';
+import { ClearablePicker, type PickerProps } from '../../components/form/ClearablePicker';
+import { FilterSelect } from '../common/FilterSelect';
 import { useLocationChildren } from '../inventory/queries';
-import { memberKeys } from '../members/queries';
+import { directoryPicker } from '../members/queries';
 
-interface PickerProps {
-  label: string;
-  /** Selected id ('' when none). */
-  value: string;
-  onChange: (id: string) => void;
-  hint?: string;
-  error?: string;
-}
-
-/** Clear button next to a picker. */
-function Clear({ label, onPress }: { label: string; onPress: () => void }) {
+/** Inventory consumable of a site, searched as you type. */
+export function ItemPicker({ site, ...props }: PickerProps<Item> & { site: string }) {
+  const { t } = useTranslation();
   return (
-    <ButtonUtility
-      className="mb-1.5"
-      color="tertiary"
-      size="xs"
-      icon={XClose}
-      tooltip={label}
-      aria-label={label}
-      onPress={onPress}
+    <ClearablePicker<Item>
+      {...props}
+      className="flex-1"
+      placeholder={t('devices.pickers.item')}
+      clearLabel={t('devices.pickers.clear')}
+      resolve={getItem}
+      resolveKey={['inventory', 'detail', props.value]}
+      search={async (q, signal) =>
+        (await listItems({ q, site, kind: 'consumable', sort: 'recent_usage', limit: 8 }, signal))
+          .items
+      }
+      queryKey={['inventory', 'list', 'devices-picker', site]}
+      getLabel={(i) => i.name}
+      getDescription={(i) => i.short_code}
     />
   );
 }
 
-/** Inventory consumable of a site, searched as you type. */
-export function ItemPicker({
-  label,
-  value,
-  onChange,
-  hint,
-  error,
-  site,
-}: PickerProps & { site: string }) {
-  const { t } = useTranslation();
-  const [picked, setPicked] = useState<Item | null>(null);
-  const known = picked?.id === value ? picked : null;
-  const resolved = useQuery({
-    queryKey: ['inventory', 'detail', value],
-    queryFn: ({ signal }) => getItem(value, signal),
-    enabled: Boolean(value) && !known,
-    retry: false,
-    staleTime: 5 * 60_000,
-  });
-  return (
-    <div className="flex min-w-0 flex-1 items-end gap-1">
-      <AsyncPicker<Item>
-        className="min-w-0 flex-1"
-        label={label}
-        hint={hint}
-        error={error}
-        placeholder={t('devices.pickers.item')}
-        value={value}
-        selectedLabel={value ? (known?.name ?? resolved.data?.name ?? value) : undefined}
-        onChange={(id, item) => {
-          if (item) setPicked(item);
-          onChange(id);
-        }}
-        search={async (q, signal) =>
-          (await listItems({ q, site, kind: 'consumable', sort: 'recent_usage', limit: 8 }, signal))
-            .items
-        }
-        queryKey={['inventory', 'list', 'devices-picker', site]}
-        getId={(i) => i.id}
-        getLabel={(i) => i.name}
-        getDescription={(i) => i.short_code}
-      />
-      {value && <Clear label={t('devices.pickers.clear')} onPress={() => onChange('')} />}
-    </div>
-  );
-}
-
 /** Member searched in the members directory (display names only). */
-export function MemberPicker({ label, value, onChange }: PickerProps) {
+export function MemberPicker(props: PickerProps<DirectoryEntry>) {
   const { t } = useTranslation();
-  const [picked, setPicked] = useState<DirectoryEntry | null>(null);
-  const known = picked?.id === value ? picked : null;
-  const resolved = useQuery({
-    queryKey: [...memberKeys.lists(), 'directory', 'ids', value],
-    queryFn: ({ signal }) => listDirectory({ ids: [value] }, signal),
-    enabled: Boolean(value) && !known,
-    staleTime: 5 * 60_000,
-  });
-  const name = known?.display_name ?? resolved.data?.items[0]?.display_name ?? value;
   return (
-    <div className="flex min-w-0 items-end gap-1">
-      <AsyncPicker<DirectoryEntry>
-        className="min-w-0 flex-1"
-        label={label}
-        placeholder={t('devices.pickers.member')}
-        value={value}
-        selectedLabel={value ? name : undefined}
-        onChange={(id, entry) => {
-          if (entry) setPicked(entry);
-          onChange(id);
-        }}
-        search={async (q, signal) => (await listDirectory({ q, limit: 10 }, signal)).items}
-        queryKey={[...memberKeys.lists(), 'directory', 'picker']}
-        getId={(m) => m.id}
-        getLabel={(m) => m.display_name}
-      />
-      {value && <Clear label={t('devices.pickers.clear')} onPress={() => onChange('')} />}
-    </div>
+    <ClearablePicker<DirectoryEntry>
+      {...directoryPicker(props.value)}
+      {...props}
+      placeholder={t('devices.pickers.member')}
+      clearLabel={t('devices.pickers.clear')}
+    />
   );
 }
 
@@ -166,16 +92,13 @@ function LocationLevel({ site, parent, level, value, onChange }: LevelProps) {
   const children = useLocationChildren(site, parent);
   const options = children.data ?? [];
   if (children.isSuccess && options.length === 0) return null;
-  const none = '__none';
   return (
-    <SelectField
+    <FilterSelect
       label={t('devices.location.level', { level: level + 1 })}
-      value={value || none}
-      onChange={(id) => onChange(id === none ? '' : id)}
-      options={[
-        { id: none, label: level === 0 ? t('devices.location.none') : t('devices.location.here') },
-        ...options.map((l) => ({ id: l.id, label: l.name })),
-      ]}
+      value={value}
+      onChange={onChange}
+      allLabel={level === 0 ? t('devices.location.none') : t('devices.location.here')}
+      options={options.map((l) => ({ id: l.id, label: l.name }))}
     />
   );
 }

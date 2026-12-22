@@ -1,5 +1,3 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BANK_PROVIDERS,
@@ -7,13 +5,15 @@ import {
   type ConnectionInput,
   createConnection,
 } from '../../api/bank';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextInput } from '../../components/form/fields';
+import { bindFields, useFormValues } from '../../components/form/formValues';
+import { useFormSave } from '../../components/form/useFormSave';
+import { SensitiveNotice } from '../../components/SensitiveNotice';
 import { toast } from '../../components/toast';
+import { SiteField } from '../common/SiteField';
 import { consentRedirect } from './BankConnections';
 import { bankKeys } from './queries';
-import { SensitiveNotice, SiteField } from './ui';
 
 export interface ConnectionValues {
   site_id: string;
@@ -58,8 +58,7 @@ export function connectionInput(v: ConnectionValues): {
 /** New bank connection: token providers are active at once, redirect providers open the bank. */
 export function BankConnectionModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
-  const client = useQueryClient();
-  const [v, setV] = useState<ConnectionValues>({
+  const [v, set] = useFormValues<ConnectionValues>({
     site_id: '',
     provider: 'mock',
     name: '',
@@ -67,45 +66,32 @@ export function BankConnectionModal({ onClose }: { onClose: () => void }) {
     institution: '',
     country: 'FR',
   });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (patch: Partial<ConnectionValues>) => setV((cur) => ({ ...cur, ...patch }));
-  const create = useMutation({
-    mutationFn: createConnection,
-    onSuccess: (c) => {
-      void client.invalidateQueries({ queryKey: bankKeys.all });
-      if (c.status === 'pending' && c.auth_url) {
-        consentRedirect.go(c.auth_url);
+  const { errors, modal } = useFormSave({
+    validate: () => connectionInput(v),
+    save: createConnection,
+    invalidate: [bankKeys.all],
+    success: null,
+    onSaved: (created) => {
+      if (created.status === 'pending' && created.auth_url) {
+        consentRedirect.go(created.auth_url);
         return;
       }
       toast.success(t('finance.bank.consentOk'));
       onClose();
     },
   });
-  const all = mergeFieldErrors(errors, create.error);
+  const field = bindFields(v, set, errors);
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(o) => !o && onClose()}
+      {...modal}
+      onClose={onClose}
       title={t('finance.bank.newConnection')}
-      onSubmit={() => {
-        const { input, errors: found } = connectionInput(v);
-        setErrors(found);
-        if (input) create.mutate(input);
-      }}
-      isSubmitting={create.isPending}
-      error={create.error}
       submitLabel={t('finance.bank.connect')}
     >
       <SensitiveNotice />
       <div className="grid gap-4 sm:grid-cols-2">
-        <SiteField
-          defaultToMember
-          value={v.site_id}
-          onChange={(s) => set({ site_id: s })}
-          isRequired
-          error={all.site_id}
-        />
+        <SiteField defaultToMember {...field('site_id')} isRequired />
         <SelectField
           label={t('finance.bank.fields.provider')}
           value={v.provider}
@@ -116,9 +102,7 @@ export function BankConnectionModal({ onClose }: { onClose: () => void }) {
           label={t('finance.bank.fields.name')}
           isRequired
           maxLength={100}
-          value={v.name}
-          onChange={(name) => set({ name })}
-          error={all.name}
+          {...field('name')}
         />
         {v.provider === 'wise' ? (
           <TextInput
@@ -127,25 +111,19 @@ export function BankConnectionModal({ onClose }: { onClose: () => void }) {
             type="password"
             autoComplete="off"
             isRequired
-            value={v.token}
-            onChange={(token) => set({ token })}
-            error={all.token}
+            {...field('token')}
           />
         ) : (
           <>
             <TextInput
               label={t('finance.bank.fields.institution')}
               placeholder="LCL"
-              value={v.institution}
-              onChange={(institution) => set({ institution })}
-              error={all.institution}
+              {...field('institution')}
             />
             <TextInput
               label={t('finance.bank.fields.country')}
               maxLength={2}
-              value={v.country}
-              onChange={(country) => set({ country })}
-              error={all.country}
+              {...field('country')}
             />
           </>
         )}

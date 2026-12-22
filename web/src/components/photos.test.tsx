@@ -1,15 +1,10 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mockApi, problem, renderApp } from '../test/app';
 import { imageFile, removeCamera } from '../test/camera';
 import { PhotoGallery } from './PhotoGallery';
 import { PhotoUpload } from './PhotoUpload';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 describe('PhotoGallery', () => {
   it('shows presigned thumbnails, opens originals and removes photos', async () => {

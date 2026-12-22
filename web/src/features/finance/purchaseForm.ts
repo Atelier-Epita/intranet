@@ -1,20 +1,9 @@
 import type { Purchase, PurchaseInput, PurchaseLine, ReceiveLine } from '../../api/financeOpsTypes';
 import { parseQuantity } from '../../lib/money';
-import { emptyRow, type LineRow, rowsFromLines, rowsToLines } from './lineRows';
-
-export interface PurchaseValues {
-  site_id: string;
-  project_id: string;
-  budget_id: string;
-  supplier_id: string;
-  title: string;
-  justification: string;
-  account: string;
-  rows: LineRow[];
-}
+import { emptyRow, opt, rowsFromLines, rowsToLines } from './lineRows';
 
 /** Form values of a purchase request (empty request when undefined). */
-export function purchaseValues(p?: Purchase, lang = 'fr'): PurchaseValues {
+export function purchaseValues(p?: Purchase, lang = 'fr') {
   return {
     site_id: p?.site_id ?? '',
     project_id: p?.project_id ?? '',
@@ -26,6 +15,8 @@ export function purchaseValues(p?: Purchase, lang = 'fr'): PurchaseValues {
     rows: p?.lines?.length ? rowsFromLines(p.lines, lang) : [emptyRow(lang)],
   };
 }
+
+export type PurchaseValues = ReturnType<typeof purchaseValues>;
 
 /** Validates a purchase request and builds the input. */
 export function purchaseInput(v: PurchaseValues): {
@@ -39,7 +30,6 @@ export function purchaseInput(v: PurchaseValues): {
   if (lines.length === 0) errors.lines = 'count';
   if (v.account.trim() && !/^6\d{2,7}$/.test(v.account.trim())) errors.account = 'account';
   if (Object.keys(errors).length > 0) return { errors };
-  const opt = (s: string) => s.trim() || undefined;
   return {
     errors,
     input: {

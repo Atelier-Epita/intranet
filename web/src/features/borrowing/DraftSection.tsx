@@ -1,25 +1,23 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cancelSheet } from '../../api/borrowing';
 import type { Sheet } from '../../api/borrowingTypes';
 import { getItem } from '../../api/inventory';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { TextInput } from '../../components/form/fields';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
 import { toast } from '../../components/toast';
 import { clearBorrowingContext, setBorrowingContext } from '../../lib/borrowingContext';
 import { CheckoutPhotos, useCheckoutFlow } from './CheckoutPhotos';
 import { DueChips } from './DueChips';
 import { ItemPicker } from './ItemPicker';
 import { PanelSection } from './PanelSection';
-import { borrowingKeys, isoToLocal, localToIso, type PickedItem, sheetHref } from './queries';
+import { isoToLocal, localToIso, type PickedItem, sheetHref } from './queries';
 import { SignSubmit } from './SignSubmit';
 import { useAddedItem } from './useAddedItem';
+import { useCancelSheet } from './useSheetAction';
 import { useSheetPatch } from './useSheetPatch';
 
-export interface DraftSectionProps {
+interface DraftSectionProps {
   sheet: Sheet;
   added?: string;
   onAdded?: () => void;
@@ -28,20 +26,11 @@ export interface DraftSectionProps {
 /** Draft completion: items, due date, checkout photos, signature, submission and cancel. */
 export function DraftSection({ sheet, added, onAdded }: DraftSectionProps) {
   const { t } = useTranslation();
-  const client = useQueryClient();
-  const confirm = useConfirm();
   const patch = useSheetPatch(sheet);
   const flow = useCheckoutFlow(sheet);
   const [addError, setAddError] = useState<unknown>(null);
   const [itemsMissing, setItemsMissing] = useState(false);
-  const cancel = useMutation({
-    mutationFn: () => cancelSheet(sheet.id),
-    onSuccess: (next) => {
-      clearBorrowingContext();
-      client.setQueryData(borrowingKeys.sheet(sheet.id), next);
-      void client.invalidateQueries({ queryKey: borrowingKeys.lists() });
-    },
-  });
+  const cancel = useCancelSheet(sheet, clearBorrowingContext);
 
   useEffect(() => {
     setBorrowingContext(sheetHref(sheet.id));
@@ -102,15 +91,7 @@ export function DraftSection({ sheet, added, onAdded }: DraftSectionProps) {
           color="secondary-destructive"
           className="self-start"
           isLoading={cancel.isPending}
-          onPress={async () => {
-            const ok = await confirm({
-              title: t('borrowing.cancel'),
-              description: t('borrowing.cancelConfirm'),
-              confirmLabel: t('borrowing.cancel'),
-              destructive: true,
-            });
-            if (ok) cancel.mutate();
-          }}
+          onPress={cancel.ask}
         >
           {t('borrowing.cancel')}
         </Button>

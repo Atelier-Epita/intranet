@@ -1,8 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { Button } from '@ui/base/buttons/button';
 import { Download01, Edit01 } from '@untitledui/icons';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { exportMyData, getMyMember } from '../../api/members';
 import type { Member } from '../../api/memberTypes';
@@ -15,21 +14,19 @@ import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { Spoiler } from '../../components/Spoiler';
 import { Tabs, tabPanelProps } from '../../components/Tabs';
-import { formatDate } from '../../lib/dates';
 import { saveDownload } from '../../lib/download';
 import { Permissions } from '../../lib/permissions';
 import { LinkedAccountsCard } from '../discord/LinkedAccountsCard';
 import { CalendarTokenSection } from '../events/CalendarTokenSection';
 import { MemberAvatar } from '../members/MemberAvatar';
 import { MemberEditForm } from '../members/MemberEditModal';
+import { PrivateDetails } from '../members/PrivateDetails';
 import { memberKeys } from '../members/queries';
 import { NotificationSettings, SETTINGS_ANCHOR } from '../notifications/NotificationSettings';
 import { ApiKeysSection } from './ApiKeysSection';
 import { LoginHistory } from './LoginHistory';
 import { PROFILE_TABS, type ProfileTab } from './search';
 import { TwoFactorSection } from './TwoFactorSection';
-
-export { PROFILE_TABS, type ProfileTab, parseProfileSearch } from './search';
 
 /** Active tab from `?tab=` (or the legacy `#notifications` anchor) and its setter. */
 function useProfileTab(): [ProfileTab, (tab: ProfileTab) => void] {
@@ -103,7 +100,7 @@ export function ProfilePage() {
 }
 
 function MyProfile({ member }: { member: Member }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const edit = useRouteOverlay('profile-edit');
   return (
     <div className="flex flex-col gap-5">
@@ -126,19 +123,7 @@ function MyProfile({ member }: { member: Member }) {
         </h3>
         <Spoiler label={t('members.private.title')}>
           <div className="font-sans">
-            <DetailList
-              items={[
-                {
-                  label: t('members.fields.personal_email'),
-                  value: member.private?.personal_email,
-                },
-                { label: t('members.fields.phone'), value: member.private?.phone },
-                {
-                  label: t('members.fields.birth_date'),
-                  value: formatDate(member.private?.birth_date, i18n.language),
-                },
-              ]}
-            />
+            <PrivateDetails value={member.private} />
           </div>
         </Spoiler>
       </section>
@@ -156,20 +141,7 @@ function MyProfile({ member }: { member: Member }) {
 
 function ExportCard() {
   const { t } = useTranslation();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-
-  async function onExport() {
-    setPending(true);
-    setError(null);
-    try {
-      saveDownload(await exportMyData());
-    } catch (err) {
-      setError(err);
-    } finally {
-      setPending(false);
-    }
-  }
+  const download = useMutation({ mutationFn: exportMyData, onSuccess: saveDownload });
 
   return (
     <Card title={t('profile.export.title')} description={t('profile.export.lead')}>
@@ -179,14 +151,14 @@ function ExportCard() {
             color="secondary"
             size="sm"
             iconLeading={Download01}
-            onPress={onExport}
-            isLoading={pending}
+            onPress={() => download.mutate()}
+            isLoading={download.isPending}
             showTextWhileLoading
           >
             {t('profile.export.button')}
           </Button>
         </div>
-        {error ? <ProblemAlert error={error} /> : null}
+        {download.isError && <ProblemAlert error={download.error} />}
       </div>
     </Card>
   );

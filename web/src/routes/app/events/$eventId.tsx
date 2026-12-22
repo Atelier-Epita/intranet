@@ -1,4 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
+import { searchText } from '../../../lib/searchText';
 
 /** Legacy event page: redirects to the event modal of the planning. */
 export const Route = createFileRoute('/app/events/$eventId')({
@@ -6,7 +7,7 @@ export const Route = createFileRoute('/app/events/$eventId')({
     const at = (search as { at?: unknown }).at;
     throw redirect({
       to: '/app/events',
-      search: { modal: 'event', id: params.eventId, at: typeof at === 'string' ? at : undefined },
+      search: { modal: 'event', id: params.eventId, at: searchText(at) },
       replace: true,
     });
   },

@@ -1,10 +1,6 @@
 {
   "navLabel": "Sections des finances",
-  "sensitiveHint": "Action sensible : une validation par second facteur (clé d'accès ou application TOTP) peut être demandée.",
-  "all": "Tous",
   "none": "Aucun",
-  "create": "Créer",
-  "backToList": "← Retour à la liste",
   "open": "Ouvrir",
   "saveDraft": "Enregistrer le brouillon",
   "comment": "Commentaire",
@@ -93,8 +89,6 @@
     "unpaidCount_other": "{{count}} factures",
     "overdueCount_one": "{{count}} en retard",
     "overdueCount_other": "{{count}} en retard",
-    "seeInvoices": "Voir les factures",
-    "approvals": "Validations en attente",
     "budgets": "Consommation des budgets {{year}}",
     "seeBudgets": "Voir les budgets",
     "pickSection": "Choisissez une section dans le menu ci-dessus.",
@@ -138,16 +132,10 @@
     "address": "Adresse de facturation",
     "deleteConfirm": "Supprimer « {{name}} » ? Les factures émises conservent leur copie.",
     "userLink": "Lien avec un membre (facultatif)",
-    "linkedTo": "Lié à {{name}}",
-    "notLinked": "Aucun membre lié.",
     "unlink": "Retirer le lien",
-    "link": "Lier",
     "searchMember": "Rechercher un membre",
-    "memberResults": "Membres trouvés",
-    "noMember": "Aucun membre trouvé.",
     "picker": {
       "placeholder": "Tapez au moins 2 caractères",
-      "none": "Aucun résultat.",
       "clear": "Retirer la sélection"
     },
     "kinds": {
@@ -275,7 +263,6 @@
   "payments": {
     "tabs": {
       "list": "Historique",
-      "record": "Saisie manuelle",
       "match": "Rapprochement bancaire",
       "sumup": "Versements SumUp"
     },
@@ -409,7 +396,6 @@
     "pickerPlaceholder": "Rechercher un achat…",
     "pickerClear": "Retirer l'achat",
     "itemPlaceholder": "Consommable…",
-    "itemResults": "Consommables trouvés",
     "unlinkItem": "Retirer l'article de la ligne {{n}}",
     "requestedBy": "Demandé par",
     "decidedBy": "décision de",
@@ -432,7 +418,6 @@
     "receiveHelp": "Saisissez les quantités livrées ; le reste pourra être reçu plus tard. Les articles liés au stock sont ajoutés à l'inventaire.",
     "ordered": "Commandé",
     "alreadyReceived": "Déjà reçu",
-    "receivedNow": "Reçu maintenant",
     "receivedFor": "Quantité reçue : {{name}}",
     "receiveRange": "Entre 0 et {{max}}.",
     "receiveNothing": "Saisissez au moins une quantité reçue.",
@@ -466,7 +451,6 @@
     "vat": "Dont TVA (facultatif)",
     "vatOf": "dont TVA",
     "receipt": "Photo du justificatif (facultative)",
-    "receiptReady": "Justificatif prêt : {{name}}",
     "receipts": "Justificatifs",
     "noReceipt": "Aucun justificatif.",
     "openReceipt": "Ouvrir le justificatif {{n}}",
@@ -491,7 +475,6 @@
       "OD": "Opérations diverses"
     },
     "empty": "Aucune écriture.",
-    "account": "Compte",
     "label": "Libellé",
     "debit": "Débit",
     "credit": "Crédit",
@@ -559,9 +542,8 @@
     },
     "tokenHint": "Le jeton est chiffré et ne sera plus jamais affiché.",
     "consentExpiring": "Le consentement bancaire expire le {{date}} : pensez à reconnecter la banque.",
-    "consentExpired": "Le consentement bancaire a expiré : supprimez puis recréez la connexion.",
+    "consentExpired": "Le consentement bancaire a expiré : utilisez « Renouveler le consentement » dans les actions de la connexion, les comptes sont conservés.",
     "connectionError": "La banque a refusé les identifiants de cette connexion.",
-    "lastSync": "Dernière synchronisation : {{date}}",
     "neverSynced": "Jamais synchronisée",
     "syncErrors": {
       "consent": "consentement refusé",
@@ -569,7 +551,6 @@
       "unavailable": "banque indisponible"
     },
     "sync": "Synchroniser",
-    "syncing": "Synchronisation…",
     "backfill": "Récupérer l'historique",
     "backfillTitle": "Récupérer l'historique de « {{name}} »",
     "backfillHelp": "Importe les opérations depuis cette date ; celles déjà connues sont ignorées. La banque limite parfois la profondeur de l'historique accessible.",
@@ -591,8 +572,6 @@
     "balance": "Solde",
     "lastSyncCol": "Synchronisé",
     "disconnected": "Déconnecté",
-    "from": "Du",
-    "to": "Au",
     "credit": "Crédits",
     "debit": "Débits",
     "counterparty": "Contrepartie",
@@ -603,10 +582,8 @@
     "syncTitle": "Synchroniser « {{name}} » ?"
   },
   "search": "Rechercher",
-  "allSites": "Tous les sites",
   "approved": "Demande approuvée.",
   "refused": "Demande refusée.",
-  "deleted": "Supprimé.",
   "yes": "Oui",
   "no": "Non",
   "searchDocuments": "Numéro, objet, client…",

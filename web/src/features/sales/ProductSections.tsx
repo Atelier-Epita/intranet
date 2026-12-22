@@ -1,52 +1,27 @@
-import { Button } from '@ui/base/buttons/button';
-import { ButtonUtility } from '@ui/base/buttons/button-utility';
-import { Plus, Trash01 } from '@untitledui/icons';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Attribute, TASK_MODES, type TaskMode } from '../../api/salesTypes';
 import type { FieldErrors } from '../../components/form/errors';
 import { CheckboxField, SelectField, TextAreaField, TextInput } from '../../components/form/fields';
-import type { ProductValues, TaskValues } from './productForm';
+import { toggle } from '../../lib/toggle';
+import type { ProductValues } from './productForm';
+import { AddButton, RemoveButton, rowEditor, Section } from './rows';
 
-type Set = (patch: Partial<ProductValues>) => void;
-
-interface SectionProps {
+export interface ProductSectionProps {
   v: ProductValues;
-  set: Set;
+  set: (patch: Partial<ProductValues>) => void;
   errors: FieldErrors;
 }
 
-/** Titled fieldset of the product form. */
-export function Section({
-  title,
-  hint,
-  children,
-}: {
-  title: string;
-  hint?: string;
-  children: ReactNode;
-}) {
-  return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 border-secondary border-t p-0 pt-4">
-      <legend className="float-left mb-1 w-full font-semibold text-md text-primary">{title}</legend>
-      {hint && <p className="-mt-2 text-sm text-tertiary">{hint}</p>}
-      {children}
-    </fieldset>
-  );
-}
-
-export function RemoveButton({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <ButtonUtility
-      className="mb-1.5 self-end"
-      color="tertiary"
-      size="xs"
-      icon={Trash01}
-      tooltip={label}
-      aria-label={label}
-      onPress={onPress}
-    />
-  );
+/** Choices of an enum or yes/no attribute; undefined for the attributes typed as text. */
+export function useAttributeOptions(a: Attribute) {
+  const { t } = useTranslation();
+  if (a.type === 'bool') {
+    return [
+      { id: 'true', label: t('sales.yes') },
+      { id: 'false', label: t('sales.no') },
+    ];
+  }
+  return a.type === 'enum' ? (a.options ?? []).map((o) => ({ id: o, label: o })) : undefined;
 }
 
 /** Input of one attribute value, by type (enum and bool as selects). */
@@ -63,16 +38,9 @@ export function AttributeInput({
   error?: string;
   label?: string;
 }) {
-  const { t } = useTranslation();
   const name = label ?? a.label;
-  if (a.type === 'enum' || a.type === 'bool') {
-    const options =
-      a.type === 'bool'
-        ? [
-            { id: 'true', label: t('sales.yes') },
-            { id: 'false', label: t('sales.no') },
-          ]
-        : (a.options ?? []).map((o) => ({ id: o, label: o }));
+  const options = useAttributeOptions(a);
+  if (options) {
     return (
       <SelectField
         label={name}
@@ -101,7 +69,7 @@ export function AttributesSection({
   set,
   errors,
   schema,
-}: SectionProps & { schema: readonly Attribute[] }) {
+}: ProductSectionProps & { schema: readonly Attribute[] }) {
   const { t } = useTranslation();
   if (schema.length === 0) return null;
   const axisCandidates = schema.filter(
@@ -134,13 +102,7 @@ export function AttributesSection({
                 checked={v.variant_axes.includes(a.key)}
                 isDisabled={!v.variant_axes.includes(a.key) && v.variant_axes.length >= 3}
                 error={errors[`variant_axes[${v.variant_axes.indexOf(a.key)}]`]}
-                onChange={(on) =>
-                  set({
-                    variant_axes: on
-                      ? [...v.variant_axes, a.key]
-                      : v.variant_axes.filter((k) => k !== a.key),
-                  })
-                }
+                onChange={(on) => set({ variant_axes: toggle(v.variant_axes, a.key, on) })}
               />
             ))}
           </div>
@@ -151,10 +113,9 @@ export function AttributesSection({
 }
 
 /** Production task templates copied into the project created from an order. */
-export function TasksSection({ v, set, errors }: SectionProps) {
+export function TasksSection({ v, set, errors }: ProductSectionProps) {
   const { t } = useTranslation();
-  const update = (i: number, patch: Partial<TaskValues>) =>
-    set({ tasks: v.tasks.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+  const rows = rowEditor(v.tasks, (tasks) => set({ tasks }));
   return (
     <Section title={t('sales.products.tasks')} hint={t('sales.products.tasksHint')}>
       {v.tasks.map((task, i) => {
@@ -170,41 +131,34 @@ export function TasksSection({ v, set, errors }: SectionProps) {
                 value={task.name}
                 maxLength={200}
                 error={errors[`${at}name`]}
-                onChange={(name) => update(i, { name })}
+                onChange={(name) => rows.update(i, { name })}
               />
               <SelectField
                 className="min-w-40 flex-1"
                 label={t('sales.products.taskMode')}
                 value={task.mode}
-                onChange={(mode) => update(i, { mode: mode as TaskMode })}
+                onChange={(mode) => rows.update(i, { mode: mode as TaskMode })}
                 options={TASK_MODES.map((m) => ({ id: m, label: t(`sales.taskModes.${m}`) }))}
               />
               <RemoveButton
                 label={t('sales.products.removeTask', { n })}
-                onPress={() => set({ tasks: v.tasks.filter((_, j) => j !== i) })}
+                onPress={() => rows.remove(i)}
               />
             </div>
             <TextAreaField
               label={t('sales.products.taskDescription')}
               rows={2}
               value={task.description}
-              onChange={(description) => update(i, { description })}
+              onChange={(description) => rows.update(i, { description })}
             />
           </div>
         );
       })}
-      <Button
-        className="self-start"
-        color="secondary"
-        size="sm"
-        iconLeading={Plus}
+      <AddButton
+        label={t('sales.products.addTask')}
         isDisabled={v.tasks.length >= 20}
-        onPress={() =>
-          set({ tasks: [...v.tasks, { name: '', mode: 'per_order', description: '' }] })
-        }
-      >
-        {t('sales.products.addTask')}
-      </Button>
+        onPress={() => rows.add({ name: '', mode: 'per_order', description: '' })}
+      />
     </Section>
   );
 }

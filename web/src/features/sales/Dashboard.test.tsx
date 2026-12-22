@@ -1,12 +1,9 @@
 import { screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi } from '../../test/app';
 import { renderWithRouter } from '../../test/router';
 import { DashboardPage } from './DashboardPage';
-
-vi.setConfig({ testTimeout: 60_000 });
-afterEach(() => vi.unstubAllGlobals());
 
 const row = {
   order_id: 'O1',

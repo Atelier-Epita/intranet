@@ -15,7 +15,6 @@
     "cancel": "Annuler"
   },
   "confirm": {
-    "title": "Confirmer l'action",
     "confirm": "Confirmer",
     "cancel": "Annuler"
   },
@@ -23,30 +22,24 @@
     "save": "Enregistrer",
     "saving": "Enregistrement…",
     "cancel": "Annuler",
-    "optional": "facultatif",
     "fixErrors": "Corrigez les champs signalés puis réessayez.",
     "choose": "Choisir…"
   },
   "table": {
     "loading": "Chargement…",
     "empty": "Aucun élément à afficher.",
-    "selectAll": "Tout sélectionner",
-    "selectRow": "Sélectionner la ligne",
     "selected_one": "{{count}} élément sélectionné",
     "selected_many": "{{count}} éléments sélectionnés",
     "selected_other": "{{count}} éléments sélectionnés",
     "clearSelection": "Désélectionner",
-    "rowActions": "Actions",
-    "loadMore": "Afficher plus",
-    "previous": "Page précédente",
-    "next": "Page suivante",
-    "pagination": "Pagination"
+    "rowActions": "Actions"
   },
   "filters": {
     "label": "Filtres",
     "reset": "Réinitialiser les filtres",
     "all": "Tous",
-    "toggle": "Filtres"
+    "toggle": "Filtres",
+    "allSites": "Tous les sites"
   },
   "picker": {
     "noResults": "Aucun résultat",
@@ -61,14 +54,7 @@
     "remove": "Retirer le fichier"
   },
   "date": {
-    "apply": "Appliquer",
-    "cancel": "Annuler",
-    "today": "Aujourd'hui",
     "open": "Ouvrir le calendrier"
-  },
-  "status": {
-    "error": "Le chargement a échoué.",
-    "empty": "Rien à afficher pour le moment."
   },
   "calendar": {
     "fullDay": "00:00 – 24:00 · Heure de Paris",
@@ -77,15 +63,6 @@
     "fiveDays": "5 jours",
     "label": "Calendrier des événements",
     "busy": "Réservé",
-    "views": {
-      "month": "Mois",
-      "week": "Semaine",
-      "day": "Jour",
-      "list": "Liste"
-    },
-    "newEvent": "Nouvel événement",
-    "loadError": "Impossible de charger les événements.",
-    "openEvent": "Ouvrir la fiche de l'événement",
     "eventTitle": "Événement",
     "hint": "Cliquez sur un créneau libre pour créer un événement."
   },
@@ -102,5 +79,8 @@
     "open": "Ouvrir",
     "codeError": "Ce code n’est pas reconnu.",
     "noLiveScan": "Scanne l’étiquette avec l’appareil photo du téléphone, ou tape son code."
+  },
+  "fields": {
+    "site": "Site"
   }
 }

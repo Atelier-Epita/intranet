@@ -1,27 +1,17 @@
 // Copied from Untitled UI React (MIT, (c) 2025 Untitled UI): https://github.com/untitleduico/react, see LICENSE.
 
-import { Badge } from '@ui/base/badges/badges';
 import { Checkbox } from '@ui/base/checkbox/checkbox';
-import { Dropdown } from '@ui/base/dropdown/dropdown';
 import { Tooltip, TooltipTrigger } from '@ui/base/tooltip/tooltip';
 import { cx } from '@ui/utils/cx';
-import {
-  ArrowDown,
-  ChevronSelectorVertical,
-  Copy01,
-  Edit01,
-  HelpCircle,
-  Trash01,
-} from '@untitledui/icons';
+import { ArrowDown, ChevronSelectorVertical, HelpCircle } from '@untitledui/icons';
 import type {
   ComponentPropsWithRef,
   HTMLAttributes,
-  ReactNode,
   Ref,
   TdHTMLAttributes,
   ThHTMLAttributes,
 } from 'react';
-import { createContext, isValidElement, useContext } from 'react';
+import { createContext, useContext } from 'react';
 import type {
   CellProps as AriaCellProps,
   ColumnProps as AriaColumnProps,
@@ -40,26 +30,6 @@ import {
   TableHeader as AriaTableHeader,
   useTableOptions,
 } from 'react-aria-components';
-
-export const TableRowActionsDropdown = () => (
-  <Dropdown.Root>
-    <Dropdown.DotsButton />
-
-    <Dropdown.Popover className="w-min">
-      <Dropdown.Menu>
-        <Dropdown.Item icon={Edit01}>
-          <span className="pr-4">Edit</span>
-        </Dropdown.Item>
-        <Dropdown.Item icon={Copy01}>
-          <span className="pr-4">Copy link</span>
-        </Dropdown.Item>
-        <Dropdown.Item icon={Trash01}>
-          <span className="pr-4">Delete</span>
-        </Dropdown.Item>
-      </Dropdown.Menu>
-    </Dropdown.Popover>
-  </Dropdown.Root>
-);
 
 const TableContext = createContext<{ size: 'sm' | 'md' }>({ size: 'md' });
 
@@ -81,56 +51,6 @@ const TableCardRoot = ({
         {children}
       </div>
     </TableContext.Provider>
-  );
-};
-
-interface TableCardHeaderProps {
-  /** The title of the table card header. */
-  title: string;
-  /** The badge displayed next to the title. */
-  badge?: ReactNode;
-  /** The description of the table card header. */
-  description?: string;
-  /** The content displayed after the title and badge. */
-  contentTrailing?: ReactNode;
-  /** The class name of the table card header. */
-  className?: string;
-}
-
-const TableCardHeader = ({
-  title,
-  badge,
-  description,
-  contentTrailing,
-  className,
-}: TableCardHeaderProps) => {
-  const { size } = useContext(TableContext);
-
-  return (
-    <div
-      className={cx(
-        'relative flex flex-col items-start gap-4 border-b border-secondary bg-primary px-4 md:flex-row',
-        size === 'sm' ? 'py-4 md:px-5' : 'py-5 md:px-6',
-        className,
-      )}
-    >
-      <div className="flex flex-1 flex-col gap-0.5">
-        <div className="flex items-center gap-2">
-          <h2 className="text-md font-semibold text-primary">{title}</h2>
-          {badge ? (
-            isValidElement(badge) ? (
-              badge
-            ) : (
-              <Badge color="gray" size="sm" type="modern">
-                {badge}
-              </Badge>
-            )
-          ) : null}
-        </div>
-        {description && <p className="text-sm text-tertiary">{description}</p>}
-      </div>
-      {contentTrailing}
-    </div>
   );
 };
 
@@ -363,7 +283,6 @@ TableCell.displayName = 'TableCell';
 
 const TableCard = {
   Root: TableCardRoot,
-  Header: TableCardHeader,
 };
 
 const Table = TableRoot as typeof TableRoot & {

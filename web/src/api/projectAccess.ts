@@ -6,14 +6,10 @@ import type {
   Grant,
   Role,
   RoleInput,
-  RolePatch,
   Subject,
 } from './authzTypes';
-import { pageQuery, request } from './client';
-import type { Page, PageParams } from './types';
-
-const enc = encodeURIComponent;
-type Signal = AbortSignal | undefined;
+import { enc, http, listPage, type Signal } from './client';
+import type { PageParams } from './types';
 
 /** Project of the authz project endpoints (the site lets site-level grants apply). */
 export interface ProjectRef {
@@ -24,80 +20,52 @@ export interface ProjectRef {
 const base = (p: ProjectRef) => `/v1/authz/projects/${enc(p.id)}`;
 const site = (p: ProjectRef) => ({ site: p.site_id });
 
-export function listProjectRoles(p: ProjectRef, page: PageParams = {}, signal?: Signal) {
-  return request<Page<Role>>(`${base(p)}/roles`, {
-    query: { ...site(p), ...pageQuery(page) },
-    signal,
-  });
-}
+export const listProjectRoles = (p: ProjectRef, page: PageParams = {}, signal?: Signal) =>
+  listPage<Role>(`${base(p)}/roles`, { ...site(p), ...page }, signal);
 
-export function createProjectRole(p: ProjectRef, input: RoleInput): Promise<Role> {
-  return request(`${base(p)}/roles`, { method: 'POST', query: site(p), body: input });
-}
+export const createProjectRole = (p: ProjectRef, input: RoleInput) =>
+  http.post<Role>(`${base(p)}/roles`, input, site(p));
 
-export function updateProjectRole(p: ProjectRef, role: string, patch: RolePatch): Promise<Role> {
-  return request(`${base(p)}/roles/${enc(role)}`, {
-    method: 'PATCH',
-    query: site(p),
-    body: patch,
-  });
-}
+export const deleteProjectRole = (p: ProjectRef, role: string) =>
+  http.delete(`${base(p)}/roles/${enc(role)}`, site(p));
 
-export function deleteProjectRole(p: ProjectRef, role: string): Promise<void> {
-  return request(`${base(p)}/roles/${enc(role)}`, { method: 'DELETE', query: site(p) });
-}
+export const replaceProjectRoleGrants = (p: ProjectRef, role: string, grants: Grant[]) =>
+  http.put<Role>(`${base(p)}/roles/${enc(role)}/grants`, { grants }, site(p));
 
-export function replaceProjectRoleGrants(p: ProjectRef, role: string, grants: Grant[]) {
-  return request<Role>(`${base(p)}/roles/${enc(role)}/grants`, {
-    method: 'PUT',
-    query: site(p),
-    body: { grants },
-  });
-}
-
-export function listProjectRoleAssignments(
+export const listProjectRoleAssignments = (
   p: ProjectRef,
   role: string,
   page: PageParams = {},
   signal?: Signal,
-) {
-  return request<Page<Assignment>>(`${base(p)}/roles/${enc(role)}/assignments`, {
-    query: { ...site(p), ...pageQuery(page) },
+) =>
+  listPage<Assignment>(
+    `${base(p)}/roles/${enc(role)}/assignments`,
+    { ...site(p), ...page },
     signal,
-  });
-}
+  );
 
-export function assignProjectRole(p: ProjectRef, role: string, subjects: Subject[]) {
-  return request<{ items: Assignment[] }>(`${base(p)}/roles/${enc(role)}/assignments`, {
-    method: 'POST',
-    query: site(p),
-    body: { subjects },
-  });
-}
+export const assignProjectRole = (p: ProjectRef, role: string, subjects: Subject[]) =>
+  http.post<{ items: Assignment[] }>(
+    `${base(p)}/roles/${enc(role)}/assignments`,
+    { subjects },
+    site(p),
+  );
 
-export function unassignProjectRole(p: ProjectRef, role: string, subjects: Subject[]) {
-  return request<{ removed: number }>(`${base(p)}/roles/${enc(role)}/assignments/remove`, {
-    method: 'POST',
-    query: site(p),
-    body: { subjects },
-  });
-}
+export const unassignProjectRole = (p: ProjectRef, role: string, subjects: Subject[]) =>
+  http.post<{ removed: number }>(
+    `${base(p)}/roles/${enc(role)}/assignments/remove`,
+    { subjects },
+    site(p),
+  );
 
-export function listProjectApiKeys(p: ProjectRef, page: PageParams = {}, signal?: Signal) {
-  return request<Page<ApiKey>>(`${base(p)}/api-keys`, {
-    query: { ...site(p), ...pageQuery(page) },
-    signal,
-  });
-}
+export const listProjectApiKeys = (p: ProjectRef, page: PageParams = {}, signal?: Signal) =>
+  listPage<ApiKey>(`${base(p)}/api-keys`, { ...site(p), ...page }, signal);
 
-export function createProjectApiKey(p: ProjectRef, input: ApiKeyInput): Promise<CreatedApiKey> {
-  return request(`${base(p)}/api-keys`, { method: 'POST', query: site(p), body: input });
-}
+export const createProjectApiKey = (p: ProjectRef, input: ApiKeyInput) =>
+  http.post<CreatedApiKey>(`${base(p)}/api-keys`, input, site(p));
 
-export function rotateProjectApiKey(p: ProjectRef, key: string): Promise<CreatedApiKey> {
-  return request(`${base(p)}/api-keys/${enc(key)}/rotate`, { method: 'POST', query: site(p) });
-}
+export const rotateProjectApiKey = (p: ProjectRef, key: string) =>
+  http.post<CreatedApiKey>(`${base(p)}/api-keys/${enc(key)}/rotate`, undefined, site(p));
 
-export function revokeProjectApiKey(p: ProjectRef, key: string): Promise<void> {
-  return request(`${base(p)}/api-keys/${enc(key)}`, { method: 'DELETE', query: site(p) });
-}
+export const revokeProjectApiKey = (p: ProjectRef, key: string) =>
+  http.delete(`${base(p)}/api-keys/${enc(key)}`, site(p));

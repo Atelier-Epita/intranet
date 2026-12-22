@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
 import { useState } from 'react';
@@ -9,31 +8,29 @@ import { useSession } from '../../app/SessionContext';
 import { type Column, DataTable, type RowAction } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
-import { SelectField } from '../../components/form/fields';
+import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
-import { useDebouncedValue } from '../../lib/useDebouncedValue';
+import { usePagedList } from '../../lib/usePagedList';
+import { useSearchText } from '../../lib/useSearchText';
+import { FilterSelect } from '../common/FilterSelect';
 import { PARTY_PERMS } from './access';
 import { NEW } from './overlays';
 import { PartyFormModal } from './PartyFormModal';
 import { financeKeys } from './queries';
-import { ALL } from './ui';
-import { useActionDialog } from './useActionDialog';
-import { usePagedList } from './usePagedList';
 
 /** Customers or suppliers: search (name, SIREN, SIRET, account code), kind filter, pagination. */
 export function PartiesPage({ party: role }: { party: PartyRole }) {
   const { t } = useTranslation();
   const { can } = useSession();
-  const client = useQueryClient();
   const dialog = useActionDialog();
   const modal = useRouteOverlay('party');
-  const [search, setSearch] = useState('');
-  const [kind, setKind] = useState<PartyKind | ''>('');
-  const q = useDebouncedValue(search.trim(), 300);
-  const filters = { q: q.length >= 2 ? q : undefined, kind: kind || undefined };
-  const { query, pagination } = usePagedList(financeKeys.list(role), filters, (f, signal) =>
-    listParties(role, f, signal),
+  const search = useSearchText();
+  const [kind, setKind] = useState('');
+  const { query, pagination } = usePagedList(
+    financeKeys.list(role),
+    { q: search.q, kind: kind as PartyKind },
+    (f, signal) => listParties(role, f, signal),
   );
   const perms = PARTY_PERMS[role];
 
@@ -82,15 +79,10 @@ export function PartiesPage({ party: role }: { party: PartyRole }) {
             label: t('common.delete'),
             destructive: true,
             onAction: () =>
-              dialog.ask({
+              dialog.askDelete({
                 title: t('finance.parties.deleteConfirm', { name: p.name }),
-                confirmLabel: t('common.delete'),
-                destructive: true,
-                success: t('finance.deleted'),
-                run: async () => {
-                  await deleteParty(role, p.id);
-                  await client.invalidateQueries({ queryKey: ['finance', role] });
-                },
+                run: () => deleteParty(role, p.id),
+                invalidate: ['finance', role],
               }),
           },
         ]
@@ -112,39 +104,33 @@ export function PartiesPage({ party: role }: { party: PartyRole }) {
       />
       <FilterBar
         search={{
-          value: search,
-          onChange: setSearch,
+          value: search.text,
+          onChange: search.setText,
           label: t('finance.parties.search'),
           placeholder: t('finance.parties.searchPlaceholder'),
           count: query.data?.items.length,
         }}
         onReset={
-          search || kind
+          search.text || kind
             ? () => {
-                setSearch('');
+                search.setText('');
                 setKind('');
               }
             : undefined
         }
       >
-        <SelectField
+        <FilterSelect
           label={t('finance.parties.fields.kind')}
-          value={kind || ALL}
-          onChange={(k) => setKind(k === ALL ? '' : (k as PartyKind))}
-          options={[
-            { id: ALL, label: t('finance.all') },
-            ...PARTY_KINDS.map((k) => ({ id: k, label: t(`finance.parties.kinds.${k}`) })),
-          ]}
+          value={kind}
+          onChange={setKind}
+          options={PARTY_KINDS.map((k) => ({ id: k, label: t(`finance.parties.kinds.${k}`) }))}
         />
       </FilterBar>
       <DataTable
         label={t(`finance.sections.${role}`)}
         columns={columns}
-        rows={query.data?.items}
+        query={query}
         getRowId={(p) => p.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('finance.parties.empty')} />}
         onRowAction={(p) => modal.open({ id: p.id })}
         rowActions={actions}

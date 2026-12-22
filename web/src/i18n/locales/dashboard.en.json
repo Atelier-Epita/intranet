@@ -1,5 +1,4 @@
 {
-  "title": "Dashboard",
   "greeting": "Hello {{name}}",
   "lead": "Here is what is coming up today, {{date}}.",
   "seeAll": "See all",

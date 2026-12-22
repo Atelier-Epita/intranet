@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isAdminMode, setAdminMode } from '../api/adminMode';
+import { isAdminMode } from '../api/adminMode';
 import type { Me } from '../api/types';
 import { PrefsProvider } from '../components/PrefsProvider';
 import { createCan, Permissions } from '../lib/permissions';
@@ -32,10 +32,6 @@ beforeEach(() => {
 
 afterEach(() => {
   fetchMock.mockReset();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-  routerMock.navigate.mockClear();
-  setAdminMode(false);
 });
 
 describe('SearchBar', () => {

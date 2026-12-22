@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
 import { useState } from 'react';
@@ -10,16 +10,16 @@ import { useSession } from '../../app/SessionContext';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { DateField } from '../../components/form/DateField';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { SelectField } from '../../components/form/fields';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { useFormSave } from '../../components/form/useFormSave';
+import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { formatDate, isoDay } from '../../lib/dates';
 import { pastDate } from '../../lib/forms';
 import { Permissions } from '../../lib/permissions';
-import { useCursorPagination } from '../../lib/useCursorPagination';
+import { usePagedList } from '../../lib/usePagedList';
 import { useMemberSubForm } from './overlays';
 import { memberKeys, useTrainingTypes } from './queries';
 
@@ -28,15 +28,15 @@ export function TrainingsTab({ memberId }: { memberId: string }) {
   const { t, i18n } = useTranslation();
   const { can } = useSession();
   const client = useQueryClient();
-  const confirm = useConfirm();
+  const confirmDelete = useConfirmDelete();
   const form = useMemberSubForm('member-training');
-  const pager = useCursorPagination(memberId);
   const key = memberKeys.sub(memberId, 'trainings');
-  const query = useQuery({
-    queryKey: [...key, pager.cursor],
-    queryFn: ({ signal }) => listMemberTrainings(memberId, { cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const list = usePagedList(
+    key,
+    {},
+    (page, signal) => listMemberTrainings(memberId, page, signal),
+    { limit: null },
+  );
   const revoke = useMutation({
     mutationFn: (id: string) => revokeTraining(memberId, id),
     onSuccess: () => {
@@ -72,12 +72,11 @@ export function TrainingsTab({ memberId }: { memberId: string }) {
   ];
 
   async function onRevoke(v: Validation) {
-    const ok = await confirm({
-      title: t('members.trainings.revoke'),
-      description: t('members.trainings.revokeConfirm', { name: v.training_name }),
-      confirmLabel: t('members.trainings.revoke'),
-      destructive: true,
-    });
+    const ok = await confirmDelete(
+      t('members.trainings.revoke'),
+      t('members.trainings.revokeConfirm', { name: v.training_name }),
+      t('members.trainings.revoke'),
+    );
     if (ok) revoke.mutate(v.id);
   }
 
@@ -95,11 +94,8 @@ export function TrainingsTab({ memberId }: { memberId: string }) {
       <DataTable
         label={t('members.tabs.trainings')}
         columns={columns}
-        rows={query.data?.items}
+        {...list}
         getRowId={(v) => v.id}
-        isLoading={query.isPending}
-        error={query.error}
-        onRetry={() => query.refetch()}
         empty={<EmptyState compact title={t('members.trainings.empty')} />}
         rowActions={
           canValidate
@@ -116,7 +112,6 @@ export function TrainingsTab({ memberId }: { memberId: string }) {
                   : []
             : undefined
         }
-        pagination={pager.props(query.data?.next_cursor)}
       />
       {canValidate && form.isOpen && <ValidateModal memberId={memberId} onClose={form.close} />}
     </div>
@@ -125,50 +120,33 @@ export function TrainingsTab({ memberId }: { memberId: string }) {
 
 /** Validation date error: optional, never in the future. */
 export function validationDateError(date: string): string | undefined {
-  if (!date) return undefined;
-  if (date > isoDay(new Date())) return 'past';
-  return pastDate(date) ? 'past' : undefined;
+  return date && (date > isoDay(new Date()) || pastDate(date)) ? 'past' : undefined;
 }
 
 function ValidateModal({ memberId, onClose }: { memberId: string; onClose: () => void }) {
   const { t } = useTranslation();
-  const client = useQueryClient();
   const types = useTrainingTypes();
   const [training, setTraining] = useState('');
   const [date, setDate] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const mutation = useMutation({
-    mutationFn: () =>
-      validateTraining(
-        memberId,
-        training,
-        date ? new Date(`${date}T12:00:00Z`).toISOString() : undefined,
-      ),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: memberKeys.sub(memberId, 'trainings') });
-      toast.success(t('members.trainings.validated'));
-      onClose();
-    },
+  const { errors, modal } = useFormSave({
+    validate: () => ({
+      input: date ? new Date(`${date}T12:00:00Z`).toISOString() : '',
+      errors: {
+        training_id: training ? undefined : 'required',
+        validated_at: validationDateError(date),
+      },
+    }),
+    save: (validatedAt) => validateTraining(memberId, training, validatedAt || undefined),
+    invalidate: [memberKeys.sub(memberId, 'trainings')],
+    success: t('members.trainings.validated'),
+    onSaved: onClose,
   });
-  const fieldErrors = mergeFieldErrors(errors, mutation.error);
-
-  function submit() {
-    const found: Record<string, string> = {};
-    if (!training) found.training_id = 'required';
-    const dateError = validationDateError(date);
-    if (dateError) found.validated_at = dateError;
-    setErrors(found);
-    if (Object.keys(found).length === 0) mutation.mutate();
-  }
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
       title={t('members.trainings.validate')}
-      onSubmit={submit}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
+      {...modal}
       submitLabel={t('members.trainings.validate')}
     >
       <SelectField
@@ -176,7 +154,7 @@ function ValidateModal({ memberId, onClose }: { memberId: string; onClose: () =>
         value={training}
         onChange={setTraining}
         options={(types.data ?? []).map((tt) => ({ id: tt.id, label: tt.name }))}
-        error={fieldErrors.training_id}
+        error={errors.training_id}
         isRequired
       />
       <DateField
@@ -185,7 +163,7 @@ function ValidateModal({ memberId, onClose }: { memberId: string; onClose: () =>
         value={date}
         onChange={setDate}
         max={isoDay(new Date())}
-        error={fieldErrors.validated_at}
+        error={errors.validated_at}
       />
     </FormModal>
   );

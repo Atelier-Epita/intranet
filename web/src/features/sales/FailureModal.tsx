@@ -1,84 +1,76 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { linkPurchase, reportItemFailure } from '../../api/salesFollow';
 import type { ProductionItem } from '../../api/salesProductionTypes';
 import { useSession } from '../../app/SessionContext';
 import { FormModal } from '../../components/form/FormModal';
-import { CheckboxField, SelectField, TextAreaField } from '../../components/form/fields';
+import { CheckboxField, TextAreaField } from '../../components/form/fields';
+import { useFormSave } from '../../components/form/useFormSave';
 import { toast } from '../../components/toast';
 import { Permissions as P } from '../../lib/permissions';
+import { FilterSelect } from '../common/FilterSelect';
 import { salesKeys } from './access';
 import { itemTitle } from './productionUi';
-
-const NONE = 'none';
 
 /** Failure report of a unit: reason, failed task, replacement and re-purchase of the blank. */
 export function FailureModal({ item, onClose }: { item: ProductionItem; onClose: () => void }) {
   const { t } = useTranslation();
   const { can } = useSession();
-  const client = useQueryClient();
   const [reason, setReason] = useState('');
-  const [task, setTask] = useState(NONE);
+  const [task, setTask] = useState('');
   const [replace, setReplace] = useState(true);
   const [rebuy, setRebuy] = useState(false);
-  const [error, setError] = useState('');
-  const report = useMutation({
-    mutationFn: async () => {
-      const f = await reportItemFailure(item.id, {
+  const form = useFormSave({
+    validate: () => ({
+      input: {
         reason: reason.trim(),
-        task_id: task === NONE ? undefined : task,
+        task_id: task || undefined,
         replace,
         rebuy: rebuy && replace,
-      });
+      },
+      errors: { reason: reason.trim() ? undefined : 'required' },
+    }),
+    save: async (input) => {
+      const failure = await reportItemFailure(item.id, input);
       // Follow the need created for the blank in the purchasing trace (best effort).
-      if (f.need_id && can(P.salesOrderUpdate)) {
+      if (failure.need_id && can(P.salesOrderUpdate)) {
         await linkPurchase(item.order_id, {
           kind: 'need',
-          ref_id: f.need_id,
-          item_id: f.replacement?.id,
+          ref_id: failure.need_id,
+          item_id: failure.replacement?.id,
         }).catch(() => undefined);
       }
-      return f;
+      return failure;
     },
-    onSuccess: (f) => {
-      void client.invalidateQueries({ queryKey: salesKeys.items() });
-      toast.success(t('sales.failure.reported'));
-      if (f.need_failed) toast.error(t('sales.failure.needFailed'));
+    invalidate: [salesKeys.items()],
+    success: t('sales.failure.reported'),
+    onSaved: (failure) => {
+      if (failure.need_failed) toast.error(t('sales.failure.needFailed'));
       onClose();
     },
   });
   return (
     <FormModal
-      isOpen
-      onOpenChange={(o) => !o && onClose()}
+      onClose={onClose}
       title={t('sales.failure.title', { name: itemTitle(item) })}
       submitLabel={t('sales.failure.report')}
-      isSubmitting={report.isPending}
-      error={report.error}
-      onSubmit={() => {
-        if (!reason.trim()) return setError('required');
-        setError('');
-        report.mutate();
-      }}
+      {...form.modal}
     >
       <TextAreaField
         label={t('sales.failure.reason')}
         value={reason}
         onChange={setReason}
-        error={error || undefined}
+        error={form.errors.reason}
         isRequired
         maxLength={500}
       />
       {item.tasks.length > 0 && (
-        <SelectField
+        <FilterSelect
           label={t('sales.failure.task')}
           value={task}
           onChange={setTask}
-          options={[
-            { id: NONE, label: t('sales.failure.noTask') },
-            ...item.tasks.map((x) => ({ id: x.id, label: x.name })),
-          ]}
+          allLabel={t('sales.failure.noTask')}
+          options={item.tasks.map((x) => ({ id: x.id, label: x.name }))}
         />
       )}
       <CheckboxField label={t('sales.failure.replace')} checked={replace} onChange={setReplace} />

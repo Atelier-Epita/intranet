@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getOrder } from '../../api/sales';
 import {
   getOrderMargin,
   getOrderTrace,
@@ -11,21 +10,21 @@ import {
   refreshPurchaseLink,
   unlinkPurchase,
 } from '../../api/salesFollow';
-import type { OrderMargin, PurchaseLink } from '../../api/salesProductionTypes';
+import type { OrderMargin } from '../../api/salesProductionTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { DetailList } from '../../components/DetailList';
-import { SelectField, TextInput } from '../../components/form/fields';
+import { TextInput } from '../../components/form/fields';
 import { AppSlideout } from '../../components/overlay/AppSlideout';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { ActionRow, PanelSection } from '../../components/PanelSection';
 import { formatMoney, formatRate } from '../../lib/money';
 import { Permissions as P } from '../../lib/permissions';
+import { FilterSelect } from '../common/FilterSelect';
 import { PurchasePicker } from '../finance/pickers';
 import { salesKeys } from './access';
-
-const WHOLE = 'order';
+import { useOrder } from './queries';
 
 /** Purchases, trace and margin of an order (`?panel=purchases`), for `sales.dashboard.read`. */
 export function PurchasesPanel({ order }: { order: string }) {
@@ -34,7 +33,7 @@ export function PurchasesPanel({ order }: { order: string }) {
   return (
     <AppSlideout
       isOpen={panel.isOpen}
-      onOpenChange={panel.onOpenChange}
+      onClose={panel.close}
       size="lg"
       title={t('sales.purchases.title')}
       description={t('sales.purchases.description')}
@@ -93,12 +92,8 @@ function PurchasesBody({ order }: { order: string }) {
       void client.invalidateQueries({ queryKey: key });
     }
   };
-  const reload = useMutation({
-    mutationFn: (l: PurchaseLink) => refreshPurchaseLink(order, l.id),
-    onSuccess: refresh,
-  });
-  const unlink = useMutation({
-    mutationFn: (l: PurchaseLink) => unlinkPurchase(order, l.id),
+  const action = useMutation({
+    mutationFn: (run: () => Promise<unknown>) => run(),
     onSuccess: refresh,
   });
   return (
@@ -172,14 +167,18 @@ function PurchasesBody({ order }: { order: string }) {
                     {canLink && (
                       <ActionRow>
                         {l.kind === 'purchase' && (
-                          <Button size="sm" color="secondary" onPress={() => reload.mutate(l)}>
+                          <Button
+                            size="sm"
+                            color="secondary"
+                            onPress={() => action.mutate(() => refreshPurchaseLink(order, l.id))}
+                          >
                             {t('sales.purchases.refresh')}
                           </Button>
                         )}
                         <Button
                           size="sm"
                           color="tertiary-destructive"
-                          onPress={() => unlink.mutate(l)}
+                          onPress={() => action.mutate(() => unlinkPurchase(order, l.id))}
                         >
                           {t('sales.purchases.unlink')}
                         </Button>
@@ -191,8 +190,7 @@ function PurchasesBody({ order }: { order: string }) {
             )
           }
         </QueryState>
-        {reload.isError && <ProblemAlert error={reload.error} />}
-        {unlink.isError && <ProblemAlert error={unlink.error} />}
+        {action.isError && <ProblemAlert error={action.error} />}
       </PanelSection>
       {canLink && <LinkForm order={order} onDone={refresh} />}
     </div>
@@ -202,18 +200,15 @@ function PurchasesBody({ order }: { order: string }) {
 function LinkForm({ order, onDone }: { order: string; onDone: () => void }) {
   const { t } = useTranslation();
   const [purchase, setPurchase] = useState('');
-  const [target, setTarget] = useState(WHOLE);
+  const [target, setTarget] = useState('');
   const [note, setNote] = useState('');
-  const orderQuery = useQuery({
-    queryKey: salesKeys.order(order),
-    queryFn: ({ signal }) => getOrder(order, signal),
-  });
+  const lines = useOrder(order)?.lines ?? [];
   const link = useMutation({
     mutationFn: () =>
       linkPurchase(order, {
         kind: 'purchase',
         ref_id: purchase,
-        line_id: target === WHOLE ? undefined : target,
+        line_id: target || undefined,
         note: note.trim() || undefined,
       }),
     onSuccess: () => {
@@ -230,14 +225,12 @@ function LinkForm({ order, onDone }: { order: string; onDone: () => void }) {
           value={purchase}
           onChange={setPurchase}
         />
-        <SelectField
+        <FilterSelect
           label={t('sales.purchases.target')}
           value={target}
           onChange={setTarget}
-          options={[
-            { id: WHOLE, label: t('sales.purchases.wholeOrder') },
-            ...(orderQuery.data?.lines ?? []).map((l) => ({ id: l.id, label: l.description })),
-          ]}
+          allLabel={t('sales.purchases.wholeOrder')}
+          options={lines.map((l) => ({ id: l.id, label: l.description }))}
         />
         <TextInput
           label={t('sales.purchases.note')}

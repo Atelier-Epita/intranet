@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mockApi } from '../test/app';
 import { jsonResponse } from '../test/render';
 import { setAdminMode } from './adminMode';
 import {
   ApiError,
   buildUrl,
+  download,
   isAbortError,
-  pageQuery,
   request,
   setUnauthorizedHandler,
 } from './client';
@@ -18,9 +19,6 @@ beforeEach(() => {
 
 afterEach(() => {
   fetchMock.mockReset();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-  setAdminMode(false);
 });
 
 function lastInit(): RequestInit {
@@ -38,11 +36,6 @@ describe('buildUrl', () => {
     vi.stubEnv('VITE_API_URL', 'https://api.example.org/');
     expect(buildUrl('/v1/x')).toBe('https://api.example.org/v1/x');
   });
-
-  it('maps pagination params', () => {
-    expect(pageQuery({ limit: 10, cursor: 'abc' })).toEqual({ limit: 10, cursor: 'abc' });
-    expect(pageQuery()).toEqual({ limit: undefined, cursor: undefined });
-  });
 });
 
 describe('request', () => {
@@ -59,6 +52,14 @@ describe('request', () => {
     await expect(request('/v1/a', { method: 'POST', body: { x: 1 } })).resolves.toBeUndefined();
     expect(lastInit().body).toBe('{"x":1}');
     expect((lastInit().headers as Record<string, string>)['Content-Type']).toBe('application/json');
+  });
+
+  it('sends FormData bodies without a JSON content type', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({}));
+    const body = new FormData();
+    await request('/up', { method: 'POST', body });
+    expect(lastInit().body).toBe(body);
+    expect((lastInit().headers as Record<string, string>)['Content-Type']).toBeUndefined();
   });
 
   it('returns undefined on an empty 200 body', async () => {
@@ -129,5 +130,26 @@ describe('unauthorized handler', () => {
     fetchMock.mockResolvedValue(jsonResponse({ title: 'Forbidden', status: 403 }, { status: 403 }));
     await expect(request('/v1/x')).rejects.toBeInstanceOf(ApiError);
     expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe('download', () => {
+  it('parses encoded file names and falls back', async () => {
+    mockApi({
+      'GET /a': () =>
+        new Response('x', {
+          headers: { 'Content-Disposition': "attachment; filename*=UTF-8''r%C3%A9sum%C3%A9.csv" },
+        }),
+      'GET /b': () => new Response('y'),
+    });
+    expect((await download('/a', 'fallback')).filename).toBe('résumé.csv');
+    const res = await download('/b', 'fallback.json');
+    expect(res.filename).toBe('fallback.json');
+    expect(await res.blob.text()).toBe('y');
+  });
+
+  it('throws problems on failure', async () => {
+    mockApi({});
+    await expect(download('/missing', 'f')).rejects.toMatchObject({ status: 404 });
   });
 });

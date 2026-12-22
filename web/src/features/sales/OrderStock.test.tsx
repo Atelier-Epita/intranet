@@ -1,13 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { mockApi } from '../../test/app';
 import { renderWithRouter } from '../../test/router';
 import { order, orderLine } from '../../test/salesFixtures';
 import { OrderStock } from './OrderStock';
-
-vi.setConfig({ testTimeout: 60_000 });
-afterEach(() => vi.unstubAllGlobals());
 
 const B = '/v1/sales/orders/O1/stock';
 const reservation = {

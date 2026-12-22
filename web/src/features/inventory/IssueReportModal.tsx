@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Trash01 } from '@untitledui/icons';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,14 +8,14 @@ import type { Issue, Item } from '../../api/inventoryTypes';
 import { CameraCapture } from '../../components/CameraCapture';
 import { FormModal } from '../../components/form/FormModal';
 import { TextAreaField, TextInput } from '../../components/form/fields';
-import { toast } from '../../components/toast';
+import { useFormSave } from '../../components/form/useFormSave';
 import { useObjectUrl } from '../../lib/useObjectUrl';
 import { inventoryKeys, itemParents } from './queries';
 
 const MAX_PHOTOS = 20;
 
 /** Owner ARN of an issue's photos. */
-export function issueArn(issue: Pick<Issue, 'id' | 'site_id'>): string {
+function issueArn(issue: Pick<Issue, 'id' | 'site_id'>): string {
   return `atl:inventory:${issue.site_id}:issue/${issue.id}`;
 }
 
@@ -23,7 +23,7 @@ export function issueArn(issue: Pick<Issue, 'id' | 'site_id'>): string {
  * Reports an issue: the issue is created first, then each photo is uploaded with the issue
  * as owner and attached with a patch.
  */
-export async function submitIssue(
+async function submitIssue(
   item: Item,
   input: { title: string; description?: string },
   photos: File[],
@@ -48,39 +48,29 @@ export function IssueReportModal({ item, onClose }: { item: Item; onClose: () =>
   const client = useQueryClient();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [titleError, setTitleError] = useState<string>();
   const [pending, setPending] = useState<{ key: number; file: File }[]>([]);
   const nextKey = useRef(0);
   const photos = pending.map((p) => p.file);
-  const mutation = useMutation({
-    mutationFn: () =>
-      submitIssue(
-        item,
-        { title: title.trim(), description: description.trim() || undefined },
-        photos,
-      ),
-    onSuccess: () => {
-      toast.success(t('inventory.issues.reported'));
-      onClose();
-    },
+  const { errors, modal } = useFormSave({
+    validate: () => ({
+      input: { title: title.trim(), description: description.trim() || undefined },
+      errors: { title: title.trim() ? undefined : 'required' },
+    }),
     // The issue may exist even when a photo upload failed: always refresh the list.
-    onSettled: () => client.invalidateQueries({ queryKey: inventoryKeys.sub(item.id, 'issues') }),
+    save: (input) =>
+      submitIssue(item, input, photos).finally(() =>
+        client.invalidateQueries({ queryKey: inventoryKeys.sub(item.id, 'issues') }),
+      ),
+    success: t('inventory.issues.reported'),
+    onSaved: onClose,
   });
-
-  function submit() {
-    setTitleError(title.trim() ? undefined : 'required');
-    if (title.trim()) mutation.mutate();
-  }
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      {...modal}
+      onClose={onClose}
       title={t('inventory.issues.report')}
       description={item.name}
-      onSubmit={submit}
-      isSubmitting={mutation.isPending}
-      error={mutation.error}
       submitLabel={t('inventory.issues.submit')}
     >
       <TextInput
@@ -88,7 +78,7 @@ export function IssueReportModal({ item, onClose }: { item: Item; onClose: () =>
         isRequired
         maxLength={200}
         value={title}
-        error={titleError}
+        error={errors.title}
         onChange={setTitle}
       />
       <TextAreaField
@@ -113,12 +103,12 @@ export function IssueReportModal({ item, onClose }: { item: Item; onClose: () =>
       <CameraCapture
         label={t('inventory.issues.addPhoto')}
         multiple
-        disabled={photos.length >= MAX_PHOTOS || mutation.isPending}
+        disabled={photos.length >= MAX_PHOTOS || modal.isSubmitting}
         onCapture={(file) =>
           setPending((list) => [...list, { key: nextKey.current++, file }].slice(0, MAX_PHOTOS))
         }
       />
-      {mutation.isPending && photos.length > 0 && (
+      {modal.isSubmitting && photos.length > 0 && (
         <p role="status" className="text-sm text-tertiary">
           {t('photos.uploading')}
         </p>

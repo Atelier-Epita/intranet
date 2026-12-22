@@ -1,13 +1,12 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Lock01 } from '@untitledui/icons';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { putMoonraker } from '../../api/devices';
 import type { Device, MoonrakerInput } from '../../api/deviceTypes';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { CheckboxField, TextInput, ToggleField } from '../../components/form/fields';
-import { toast } from '../../components/toast';
+import { bindFields, useFormValues } from '../../components/form/formValues';
+import { useFormSave } from '../../components/form/useFormSave';
 import { ItemPicker } from './pickers';
 import { deviceKeys, validMoonrakerUrl } from './queries';
 
@@ -44,7 +43,7 @@ export function MoonrakerModal({ device, onClose }: { device: Device; onClose: (
   const { t } = useTranslation();
   const client = useQueryClient();
   const m = device.moonraker ?? {};
-  const [v, setV] = useState<MoonrakerValues>({
+  const [v, set] = useFormValues<MoonrakerValues>({
     url: m.url ?? '',
     enabled: m.enabled ?? true,
     apiKey: '',
@@ -52,33 +51,19 @@ export function MoonrakerModal({ device, onClose }: { device: Device; onClose: (
     itemId: m.filament_item_id ?? '',
     gramsPerMeter: m.grams_per_meter ? String(m.grams_per_meter) : '',
   });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (patch: Partial<MoonrakerValues>) => setV((cur) => ({ ...cur, ...patch }));
-  const save = useMutation({
-    mutationFn: (input: MoonrakerInput) => putMoonraker(device.id, input),
-    onSuccess: (next) => {
-      toast.success(t('devices.moonraker.saved'));
+  const { errors, modal } = useFormSave({
+    validate: () => moonrakerInput(v),
+    save: (input) => putMoonraker(device.id, input),
+    success: t('devices.moonraker.saved'),
+    onSaved: (next) => {
       client.setQueryData(deviceKeys.detail(device.id), next);
       onClose();
     },
   });
+  const field = bindFields(v, set, errors);
 
-  function submit() {
-    const { input, errors: found } = moonrakerInput(v);
-    setErrors(found);
-    if (input) save.mutate(input);
-  }
-
-  const fieldErrors = mergeFieldErrors(errors, save.error);
   return (
-    <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
-      title={t('devices.moonraker.title')}
-      onSubmit={submit}
-      isSubmitting={save.isPending}
-      error={save.error}
-    >
+    <FormModal {...modal} onClose={onClose} title={t('devices.moonraker.title')}>
       <p
         role="note"
         className="flex items-start gap-2 rounded-lg bg-warning-primary px-3 py-2 text-sm text-warning-primary ring-1 ring-warning-secondary"
@@ -90,10 +75,8 @@ export function MoonrakerModal({ device, onClose }: { device: Device; onClose: (
         label={t('devices.moonraker.url')}
         type="url"
         isRequired
-        value={v.url}
-        onChange={(url) => set({ url })}
+        {...field('url')}
         hint="http://imprimante.local:7125"
-        error={fieldErrors.url}
       />
       <ToggleField
         label={t('devices.moonraker.enabled')}
@@ -108,7 +91,7 @@ export function MoonrakerModal({ device, onClose }: { device: Device; onClose: (
         isDisabled={v.clearKey}
         onChange={(apiKey) => set({ apiKey })}
         hint={m.has_api_key ? t('devices.moonraker.keyStored') : t('devices.moonraker.noKey')}
-        error={fieldErrors.api_key}
+        error={errors.api_key}
       />
       {m.has_api_key && (
         <CheckboxField
@@ -121,16 +104,14 @@ export function MoonrakerModal({ device, onClose }: { device: Device; onClose: (
         label={t('devices.moonraker.filament')}
         hint={t('devices.moonraker.filamentHint')}
         site={device.site_id}
-        value={v.itemId}
-        onChange={(itemId) => set({ itemId })}
+        {...field('itemId')}
       />
       <TextInput
         label={t('devices.moonraker.gramsPerMeter')}
         inputMode="decimal"
-        value={v.gramsPerMeter}
-        onChange={(gramsPerMeter) => set({ gramsPerMeter })}
+        {...field('gramsPerMeter')}
         hint="2.98"
-        error={fieldErrors.grams_per_meter}
+        error={errors.grams_per_meter}
       />
     </FormModal>
   );

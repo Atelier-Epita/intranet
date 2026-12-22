@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { listTerms } from '../../api/members';
 import type { Term } from '../../api/memberTypes';
@@ -6,19 +5,19 @@ import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDate } from '../../lib/dates';
-import { useCursorPagination } from '../../lib/useCursorPagination';
-import { memberKeys, statusLabel, useStatuses } from './queries';
+import { usePagedList } from '../../lib/usePagedList';
+import { memberKeys, useStatusLabel } from './queries';
 
 /** Yearly membership terms (adhésions), renewed automatically. */
 export function TermsTab({ memberId }: { memberId: string }) {
   const { t, i18n } = useTranslation();
-  const statuses = useStatuses();
-  const pager = useCursorPagination(memberId);
-  const query = useQuery({
-    queryKey: [...memberKeys.sub(memberId, 'terms'), pager.cursor],
-    queryFn: ({ signal }) => listTerms(memberId, { cursor: pager.cursor }, signal),
-    placeholderData: keepPreviousData,
-  });
+  const statusLabel = useStatusLabel();
+  const list = usePagedList(
+    memberKeys.sub(memberId, 'terms'),
+    {},
+    (page, signal) => listTerms(memberId, page, signal),
+    { limit: null },
+  );
   const columns: Column<Term>[] = [
     {
       id: 'year',
@@ -39,11 +38,7 @@ export function TermsTab({ memberId }: { memberId: string }) {
     {
       id: 'status',
       header: t('members.fields.status'),
-      cell: (term) => (
-        <StatusBadge tone="brand">
-          {statusLabel(statuses.data, term.status, i18n.language)}
-        </StatusBadge>
-      ),
+      cell: (term) => <StatusBadge tone="brand">{statusLabel(term.status)}</StatusBadge>,
     },
     {
       id: 'source',
@@ -55,13 +50,9 @@ export function TermsTab({ memberId }: { memberId: string }) {
     <DataTable
       label={t('members.tabs.memberships')}
       columns={columns}
-      rows={query.data?.items}
+      {...list}
       getRowId={(term) => term.id}
-      isLoading={query.isPending}
-      error={query.error}
-      onRetry={() => query.refetch()}
       empty={<EmptyState compact title={t('members.terms.empty')} />}
-      pagination={pager.props(query.data?.next_cursor)}
     />
   );
 }

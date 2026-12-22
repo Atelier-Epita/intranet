@@ -40,7 +40,6 @@ export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => vo
   const [site, setSite] = useState('');
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const siteId = site;
 
   const extract = useMutation({
     mutationFn: (file: File) => extractIdentity(file, docType === 'other' ? 'auto' : docType),
@@ -62,7 +61,7 @@ export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => vo
           email: values.email.trim() || undefined,
           phone: values.phone.trim() || undefined,
           document_type: docType,
-          site_id: siteId,
+          site_id: site,
         },
         photo ?? undefined,
       ),
@@ -84,7 +83,7 @@ export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => vo
     const found = validate(values);
     if (!photo) found.photo = 'required';
     setErrors(found);
-    if (Object.keys(found).length === 0 && consent && siteId) create.mutate();
+    if (Object.keys(found).length === 0 && consent && site) create.mutate();
   }
 
   const set = (key: keyof Values) => (value: string) => setValues((v) => ({ ...v, [key]: value }));
@@ -163,12 +162,7 @@ export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => vo
           error={fieldErrors.birth_date}
           onChange={set('birth_date')}
         />
-        <SiteField
-          defaultToMember
-          label={t('inventory.fields.site')}
-          value={siteId}
-          onChange={setSite}
-        />
+        <SiteField defaultToMember value={site} onChange={setSite} />
         <TextInput
           label={t('borrowing.person.fields.email')}
           type="email"

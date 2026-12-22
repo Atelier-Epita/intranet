@@ -1,16 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createParty, getParty, updateParty } from '../../api/finance';
 import { PARTY_KINDS, type Party, type PartyRole } from '../../api/financeTypes';
-import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { AddressField } from '../../components/form/AddressField';
-import { mergeFieldErrors } from '../../components/form/errors';
 import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextAreaField, TextInput } from '../../components/form/fields';
+import { bindFields, useFormValues } from '../../components/form/formValues';
+import { LoadedForm } from '../../components/form/LoadedForm';
+import { useFormSave } from '../../components/form/useFormSave';
 import { AppModal } from '../../components/overlay/AppModal';
-import { toast } from '../../components/toast';
 import { PARTY_PERMS } from './access';
 import { type PartyValues, partyInput, partyValues } from './partyForm';
 import { UserLinkPicker } from './pickers';
@@ -27,19 +25,18 @@ interface PartyFormModalProps {
 /** Creation or edition of a customer / supplier (read-only details without the update right). */
 export function PartyFormModal({ role, id, onClose }: PartyFormModalProps) {
   const { t } = useTranslation();
-  const query = useQuery({
-    queryKey: financeKeys.detail(role, id ?? ''),
-    queryFn: ({ signal }) => getParty(role, id ?? '', signal),
-    enabled: Boolean(id),
-  });
-  if (!id) return <PartyForm role={role} onClose={onClose} />;
-  if (query.data) return <PartyForm role={role} party={query.data} onClose={onClose} />;
   return (
-    <AppModal isOpen onOpenChange={(o) => !o && onClose()} title={t('finance.open')} size="lg">
-      <QueryState query={query} lines={6}>
-        {() => null}
-      </QueryState>
-    </AppModal>
+    <LoadedForm
+      id={id}
+      queryKey={(partyId) => financeKeys.detail(role, partyId)}
+      load={(partyId, signal) => getParty(role, partyId, signal)}
+      onClose={onClose}
+      title={t('finance.open')}
+      size="lg"
+      lines={6}
+    >
+      {(party) => <PartyForm role={role} party={party} onClose={onClose} />}
+    </LoadedForm>
   );
 }
 
@@ -54,18 +51,12 @@ function PartyForm({
 }) {
   const { t } = useTranslation();
   const { can } = useSession();
-  const client = useQueryClient();
-  const [v, setV] = useState<PartyValues>(() => partyValues(party));
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (key: keyof PartyValues, value: string) => setV((cur) => ({ ...cur, [key]: value }));
-  const save = useMutation({
-    mutationFn: (input: NonNullable<ReturnType<typeof partyInput>['input']>) =>
-      party ? updateParty(role, party.id, input) : createParty(role, input),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['finance', role] });
-      toast.success(t('common.saved'));
-      onClose();
-    },
+  const [v, set] = useFormValues(() => partyValues(party));
+  const { errors, modal } = useFormSave({
+    validate: () => partyInput(v),
+    save: (input) => (party ? updateParty(role, party.id, input) : createParty(role, input)),
+    invalidate: [['finance', role]],
+    onSaved: onClose,
   });
   const title = party
     ? `${party.name}${party.account_code ? ` · ${party.account_code}` : ''}`
@@ -73,43 +64,25 @@ function PartyForm({
 
   if (party && !can(PARTY_PERMS[role].update)) {
     return (
-      <AppModal isOpen onOpenChange={(o) => !o && onClose()} title={title} size="lg">
+      <AppModal onClose={onClose} title={title} size="lg">
         <PartyDetails party={party} />
       </AppModal>
     );
   }
 
-  const all = mergeFieldErrors(errors, save.error);
-  const text = (key: keyof PartyValues, extra: Partial<Parameters<typeof TextInput>[0]> = {}) => (
-    <TextInput
-      label={t(`finance.parties.fields.${key}` as 'finance.parties.fields.name')}
-      value={v[key]}
-      onChange={(value) => set(key, value)}
-      error={all[key]}
-      {...extra}
-    />
-  );
+  const field = bindFields(v, set, errors);
+  const text = (
+    key: Exclude<keyof PartyValues, 'kind'>,
+    extra: Partial<Parameters<typeof TextInput>[0]> = {},
+  ) => <TextInput label={t(`finance.parties.fields.${key}`)} {...field(key)} {...extra} />;
 
   return (
-    <FormModal
-      isOpen
-      onOpenChange={(o) => !o && onClose()}
-      title={title}
-      size="lg"
-      onSubmit={() => {
-        const { input, errors: found } = partyInput(v);
-        setErrors(found);
-        if (input) save.mutate(input);
-      }}
-      isSubmitting={save.isPending}
-      error={save.error}
-    >
+    <FormModal {...modal} onClose={onClose} title={title} size="lg">
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField
           label={t('finance.parties.fields.kind')}
           isRequired
-          value={v.kind}
-          onChange={(k) => set('kind', k)}
+          {...field('kind')}
           options={PARTY_KINDS.map((k) => ({ id: k, label: t(`finance.parties.kinds.${k}`) }))}
         />
         {text('name', { isRequired: true, maxLength: 200 })}
@@ -126,19 +99,16 @@ function PartyForm({
         </legend>
         <AddressField
           label={t('finance.parties.fields.line1')}
-          value={v.line1}
-          onChange={(value) => set('line1', value)}
-          error={all.line1}
+          {...field('line1')}
           addressHints={{ postalCode: v.postal_code, city: v.city }}
           suggestionsEnabled={!v.country.trim() || v.country.trim().toUpperCase() === 'FR'}
           onSelect={(address) =>
-            setV((current) => ({
-              ...current,
+            set({
               line1: address.line1,
               postal_code: address.postalCode,
               city: address.city,
               country: 'FR',
-            }))
+            })
           }
         />
         {text('line2')}
@@ -146,15 +116,8 @@ function PartyForm({
         {text('city')}
         {text('country', { maxLength: 2 })}
       </fieldset>
-      <TextAreaField
-        label={t('finance.parties.fields.notes')}
-        rows={3}
-        value={v.notes}
-        onChange={(value) => set('notes', value)}
-      />
-      {role === 'customers' && (
-        <UserLinkPicker value={v.user_id} onChange={(uid) => set('user_id', uid)} />
-      )}
+      <TextAreaField label={t('finance.parties.fields.notes')} rows={3} {...field('notes')} />
+      {role === 'customers' && <UserLinkPicker {...field('user_id')} />}
     </FormModal>
   );
 }

@@ -1,4 +1,4 @@
-import { pageQuery, type QueryValue, request } from './client';
+import { enc, http, listPage, type QueryValue, type Signal } from './client';
 import type {
   CostEntry,
   CostEntryInput,
@@ -13,63 +13,39 @@ import type {
   ProjectPatch,
   ProjectStatus,
 } from './projectTypes';
-import type { Page, PageParams } from './types';
+import type { PageParams } from './types';
 
 const BASE = '/v1/projects';
-const enc = encodeURIComponent;
 
-type Signal = AbortSignal | undefined;
-
-export function listProjects(filters: ProjectFilters & PageParams, signal?: Signal) {
-  const { limit, cursor, ...rest } = filters;
-  return request<Page<Project>>(BASE, {
-    query: { ...rest, mine: rest.mine || undefined, ...pageQuery({ limit, cursor }) },
-    signal,
-  });
-}
+export const listProjects = (filters: ProjectFilters & PageParams, signal?: Signal) =>
+  listPage<Project>(BASE, { ...filters, mine: filters.mine || undefined }, signal);
 
 /** A project with the caller's capabilities on it. */
-export function getProject(id: string, signal?: Signal): Promise<Project> {
-  return request(`${BASE}/${enc(id)}`, { signal });
-}
+export const getProject = (id: string, signal?: Signal) =>
+  http.get<Project>(`${BASE}/${enc(id)}`, signal);
 
-export function createProject(input: ProjectInput): Promise<Project> {
-  return request(BASE, { method: 'POST', body: input });
-}
+export const createProject = (input: ProjectInput) => http.post<Project>(BASE, input);
 
-export function updateProject(id: string, patch: ProjectPatch): Promise<Project> {
-  return request(`${BASE}/${enc(id)}`, { method: 'PATCH', body: patch });
-}
+export const updateProject = (id: string, patch: ProjectPatch) =>
+  http.patch<Project>(`${BASE}/${enc(id)}`, patch);
 
-export function deleteProject(id: string): Promise<void> {
-  return request(`${BASE}/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteProject = (id: string) => http.delete(`${BASE}/${enc(id)}`);
 
-export function changeProjectStatus(id: string, status: ProjectStatus): Promise<Project> {
-  return request(`${BASE}/${enc(id)}/status`, { method: 'POST', body: { status } });
-}
+export const changeProjectStatus = (id: string, status: ProjectStatus) =>
+  http.post<Project>(`${BASE}/${enc(id)}/status`, { status });
 
 /** Retries the creation of the default project roles (idempotent). */
-export function provisionProject(id: string): Promise<Project> {
-  return request(`${BASE}/${enc(id)}/provision`, { method: 'POST' });
-}
+export const provisionProject = (id: string) => http.post<Project>(`${BASE}/${enc(id)}/provision`);
 
 /** CRUD helpers of a project sub-collection (`needs`, `products`, `costs/entries`). */
 function subResource<T, I>(path: string) {
   const base = (id: string) => `${BASE}/${enc(id)}/${path}`;
   return {
-    list: (id: string, filters: Record<string, QueryValue> & PageParams = {}, signal?: Signal) => {
-      const { limit, cursor, ...rest } = filters;
-      return request<Page<T>>(base(id), {
-        query: { ...rest, ...pageQuery({ limit, cursor }) },
-        signal,
-      });
-    },
-    create: (id: string, input: I) => request<T>(base(id), { method: 'POST', body: input }),
-    update: (id: string, sub: string, input: I) =>
-      request<T>(`${base(id)}/${enc(sub)}`, { method: 'PATCH', body: input }),
-    remove: (id: string, sub: string) =>
-      request<void>(`${base(id)}/${enc(sub)}`, { method: 'DELETE' }),
+    list: (id: string, filters: Record<string, QueryValue> & PageParams = {}, signal?: Signal) =>
+      listPage<T>(base(id), filters, signal),
+    create: (id: string, input: I) => http.post<T>(base(id), input),
+    update: (id: string, sub: string, input: I) => http.patch<T>(`${base(id)}/${enc(sub)}`, input),
+    remove: (id: string, sub: string) => http.delete(`${base(id)}/${enc(sub)}`),
   };
 }
 
@@ -77,9 +53,8 @@ export const needsApi = subResource<Need, NeedInput>('needs');
 export const productsApi = subResource<Product, ProductInput>('products');
 export const costEntriesApi = subResource<CostEntry, CostEntryInput>('costs/entries');
 
-export function projectCosts(id: string, signal?: Signal): Promise<ProjectCosts> {
-  return request(`${BASE}/${enc(id)}/costs`, { signal });
-}
+export const projectCosts = (id: string, signal?: Signal) =>
+  http.get<ProjectCosts>(`${BASE}/${enc(id)}/costs`, signal);
 
 /** ARN of a project (files owner, authz parent). */
 export function projectArn(project: Pick<Project, 'id' | 'site_id'>): string {

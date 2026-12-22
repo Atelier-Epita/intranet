@@ -1,14 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createI18n } from '../../i18n';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem } from '../../test/app';
+import { config, guild, pendingGuild } from '../../test/discordFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import { DiscordAdminPage } from './DiscordAdminPage';
-import { config, guild, pendingGuild } from './fixtures';
-
-afterEach(() => vi.unstubAllGlobals());
 
 const fr = createI18n('fr');
 const D = '/v1/discord';

@@ -1,19 +1,14 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { type AppRenderOptions, mockApi, page, problem } from '../../test/app';
-import { chooseOption } from '../../test/fields';
 import { member, sites, statuses } from '../../test/fixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
+import { chooseOption } from '../../test/ui';
 import { MembersPage } from './MembersPage';
 import { parseMembersSearch } from './overlays';
 import { memberName, siteNames, statusLabel } from './queries';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 const base = {
   'GET /v1/members/statuses': page(statuses),

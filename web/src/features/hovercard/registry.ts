@@ -20,7 +20,7 @@ const party = (role: 'customers' | 'suppliers'): HoverDef => ({
   target: (id) => ({ to: `/app/finance/${role}`, search: { modal: 'party', id } }),
 });
 
-/** Money document (quote / invoice / purchase) definition. */
+/** Quote or invoice definition. */
 const doc = (kind: 'quote' | 'invoice'): HoverDef => ({
   load: async (id, signal, ctx) => {
     const api = await import('../../api/finance');
@@ -95,7 +95,7 @@ export const HOVER_REGISTRY: Record<HoverKind, HoverDef> = {
   location: {
     load: async (id, signal) => {
       const l = await (await import('../../api/inventoryOps')).getLocation(id, signal);
-      return { title: l.name, subtitle: l.path, facts: undefined };
+      return { title: l.name, subtitle: l.path };
     },
     target: (id) => ({ to: '/app/inventory', search: { location: id } }),
   },

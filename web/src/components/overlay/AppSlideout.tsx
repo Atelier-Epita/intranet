@@ -14,8 +14,10 @@ const SIZES: Record<SlideoutSize, string> = {
 };
 
 export interface AppSlideoutProps {
-  isOpen: boolean;
-  onOpenChange: (open: boolean) => void;
+  /** Default true, for overlays rendered only while open. */
+  isOpen?: boolean;
+  /** Escape, close button, backdrop click or the `close` of the footer. */
+  onClose: () => void;
   title: ReactNode;
   description?: ReactNode;
   size?: SlideoutSize;
@@ -30,8 +32,8 @@ export interface AppSlideoutProps {
  * Takes the whole screen on phones.
  */
 export function AppSlideout({
-  isOpen,
-  onOpenChange,
+  isOpen = true,
+  onClose,
   title,
   description,
   size = 'md',
@@ -44,7 +46,7 @@ export function AppSlideout({
   return (
     <ModalOverlay
       isOpen={isOpen}
-      onOpenChange={onOpenChange}
+      onOpenChange={(open) => !open && onClose()}
       isDismissable={isDismissable}
       className="z-50 max-sm:pl-0"
     >

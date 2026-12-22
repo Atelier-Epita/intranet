@@ -9,17 +9,17 @@ import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { formatDate } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
+import { usePagedList } from '../../lib/usePagedList';
 import { capable, paymentAccess } from './access';
 import { CreditNoteModal } from './CreditNoteModal';
 import { DocHeader } from './DocHeader';
 import { LinesTable } from './LinesTable';
-import { useActionModal } from './overlays';
+import { useDocModal } from './overlays';
 import { PaymentFormModal } from './PaymentFormModal';
 import { PaymentTable } from './PaymentTable';
 import { amountDue, financeKeys } from './queries';
 import { TotalsView } from './TotalsView';
 import { ActionRow, Callout, DownloadButton, Money, PanelSection } from './ui';
-import { usePagedList } from './usePagedList';
 
 /** Issued invoice or credit note: read-only document, files, credit notes and payments. */
 export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
@@ -27,8 +27,8 @@ export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
   const { can } = useSession();
   const client = useQueryClient();
   const payments = paymentAccess(can);
-  const creditModal = useActionModal('credit-note');
-  const payModal = useActionModal('invoice-payment');
+  const creditModal = useDocModal('credit-note');
+  const payModal = useDocModal('invoice-payment');
   const archive = useMutation({
     mutationFn: () => archiveInvoice(invoice.id),
     onSuccess: (inv) => client.setQueryData(financeKeys.detail('invoices', inv.id), inv),
@@ -157,12 +157,10 @@ export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
 
 function InvoicePayments({ invoice }: { invoice: Invoice }) {
   const { t } = useTranslation();
-  const { query, pagination } = usePagedList(
+  const list = usePagedList(
     [...financeKeys.list('payments'), 'document'],
     { site: invoice.site_id, document: invoice.id },
     listPayments,
   );
-  return (
-    <PaymentTable query={query} pagination={pagination} empty={t('finance.invoices.noPayments')} />
-  );
+  return <PaymentTable {...list} empty={t('finance.invoices.noPayments')} />;
 }

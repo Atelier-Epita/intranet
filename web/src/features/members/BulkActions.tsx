@@ -3,7 +3,7 @@ import { Button } from '@ui/base/buttons/button';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { bulkMembers } from '../../api/members';
-import { type BulkInput, type BulkResult, POLES, type Pole } from '../../api/memberTypes';
+import type { BulkInput, BulkResult, Pole } from '../../api/memberTypes';
 import { useSession } from '../../app/SessionContext';
 import { CheckboxGroup } from '../../components/form/CheckboxGroup';
 import { FormModal } from '../../components/form/FormModal';
@@ -11,9 +11,10 @@ import { SelectField } from '../../components/form/fields';
 import { useConfirm } from '../../components/overlay/ConfirmDialog';
 import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
-import { memberKeys, statusLabel, useSites, useStatuses } from './queries';
+import { memberKeys, usePoleOptions, useSiteOptions, useStatusOptions } from './queries';
 
-type Choice = 'status' | 'poles' | 'sites' | 'delete' | 'restore';
+type Field = 'status' | 'poles' | 'sites';
+type Choice = Field | 'delete' | 'restore';
 
 export interface BulkActionsProps {
   ids: string[];
@@ -29,7 +30,7 @@ export function BulkActions({ ids, onDone, onError }: BulkActionsProps) {
   const { can } = useSession();
   const client = useQueryClient();
   const confirm = useConfirm();
-  const [editing, setEditing] = useState<'status' | 'poles' | 'sites' | null>(null);
+  const [editing, setEditing] = useState<Field | null>(null);
   const mutation = useMutation({
     mutationFn: (input: BulkInput) => bulkMembers(input),
     onSuccess: (res) => {
@@ -90,7 +91,7 @@ export function BulkActions({ ids, onDone, onError }: BulkActionsProps) {
 }
 
 interface BulkUpdateModalProps {
-  choice: 'status' | 'poles' | 'sites';
+  choice: Field;
   count: number;
   isSubmitting: boolean;
   onClose: () => void;
@@ -98,9 +99,10 @@ interface BulkUpdateModalProps {
 }
 
 function BulkUpdateModal({ choice, count, isSubmitting, onClose, onSubmit }: BulkUpdateModalProps) {
-  const { t, i18n } = useTranslation();
-  const statuses = useStatuses();
-  const sites = useSites();
+  const { t } = useTranslation();
+  const statuses = useStatusOptions();
+  const poleOptions = usePoleOptions();
+  const siteOptions = useSiteOptions();
   const [status, setStatus] = useState('');
   const [poles, setPoles] = useState<Pole[]>([]);
   const [siteIds, setSiteIds] = useState<string[]>([]);
@@ -116,8 +118,7 @@ function BulkUpdateModal({ choice, count, isSubmitting, onClose, onSubmit }: Bul
 
   return (
     <FormModal
-      isOpen
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
       title={t(`members.bulk.actions.${choice}`)}
       description={t('members.bulk.selected', { count })}
       onSubmit={submit}
@@ -129,10 +130,7 @@ function BulkUpdateModal({ choice, count, isSubmitting, onClose, onSubmit }: Bul
           label={t('members.fields.status')}
           value={status}
           onChange={setStatus}
-          options={(statuses.data ?? []).map((s) => ({
-            id: s.key,
-            label: statusLabel(statuses.data, s.key, i18n.language),
-          }))}
+          options={statuses}
           error={error}
           isRequired
         />
@@ -140,7 +138,7 @@ function BulkUpdateModal({ choice, count, isSubmitting, onClose, onSubmit }: Bul
       {choice === 'poles' && (
         <CheckboxGroup
           legend={t('members.fields.poles')}
-          options={POLES.map((p) => ({ id: p, label: t(`members.poles.${p}`) }))}
+          options={poleOptions}
           value={poles}
           onChange={(v) => setPoles(v as Pole[])}
         />
@@ -148,7 +146,7 @@ function BulkUpdateModal({ choice, count, isSubmitting, onClose, onSubmit }: Bul
       {choice === 'sites' && (
         <CheckboxGroup
           legend={t('members.fields.sites')}
-          options={(sites.data ?? []).map((s) => ({ id: s.id, label: s.name }))}
+          options={siteOptions}
           value={siteIds}
           onChange={setSiteIds}
         />

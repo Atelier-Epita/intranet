@@ -1,4 +1,3 @@
-import { BadgeWithButton } from '@ui/base/badges/badges';
 import { useTranslation } from 'react-i18next';
 import { listItems } from '../../api/inventory';
 import type { Item } from '../../api/inventoryTypes';
@@ -6,6 +5,7 @@ import { useSession } from '../../app/SessionContext';
 import { AsyncPicker } from '../../components/form/AsyncPicker';
 import { Permissions } from '../../lib/permissions';
 import { ItemName } from './labels';
+import { RemovableBadges } from './RemovableBadges';
 
 const MAX_ITEMS = 50;
 
@@ -51,20 +51,14 @@ export function EventItemsPicker({ value, onChange, site }: EventItemsPickerProp
       {value.length === 0 ? (
         <p className="text-sm text-tertiary">{t('eventsApp.items.none')}</p>
       ) : (
-        <ul aria-label={t('eventsApp.items.selected')} className="flex flex-wrap gap-2">
-          {value.map((id) => (
-            <li key={id}>
-              <BadgeWithButton
-                color="gray"
-                size="md"
-                buttonLabel={t('eventsApp.items.remove')}
-                onButtonClick={() => onChange(value.filter((x) => x !== id))}
-              >
-                <ItemName id={id} />
-              </BadgeWithButton>
-            </li>
-          ))}
-        </ul>
+        <RemovableBadges
+          label={t('eventsApp.items.selected')}
+          values={value}
+          onChange={onChange}
+          removeLabel={() => t('eventsApp.items.remove')}
+        >
+          {(id) => <ItemName id={id} />}
+        </RemovableBadges>
       )}
     </fieldset>
   );

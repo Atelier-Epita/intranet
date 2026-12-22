@@ -11,12 +11,12 @@ import { useAdminMode } from '../../app/useAdminMode';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { Permissions } from '../../lib/permissions';
-import { useSites } from '../members/queries';
 import { EventCalendar } from './calendar/EventCalendar';
-import { type EventModalName, EventModals } from './calendar/EventModals';
+import { EventModals } from './calendar/EventModals';
 import type { IsoRange } from './calendar/sxEvents';
 import { PlanningFilters } from './PlanningFilters';
-import { eventKeys, type PlanningView } from './queries';
+import { eventKeys } from './queries';
+import type { EventModalName, PlanningView } from './search';
 
 /** Planning state, kept in the URL. */
 export interface PlanningSearch {
@@ -46,7 +46,6 @@ export function PlanningPage({ search, onSearch }: PlanningPageProps) {
   const { t, i18n } = useTranslation();
   const { can } = useSession();
   const [adminMode] = useAdminMode();
-  const sites = useSites();
   const canCreate = can(Permissions.eventsCreate);
   const eventModal = useRouteOverlay('event', { keys: ['at'] });
   const createModal = useRouteOverlay('event-new', { keys: ['start', 'end'] });
@@ -97,7 +96,7 @@ export function PlanningPage({ search, onSearch }: PlanningPageProps) {
           </>
         }
       />
-      <PlanningFilters search={search} onChange={go} sites={sites.data} />
+      <PlanningFilters search={search} onChange={go} />
       {query.isError && (
         <div className="mb-4">
           <ProblemAlert error={query.error} onRetry={() => query.refetch()} />

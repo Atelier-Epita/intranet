@@ -1,16 +1,7 @@
-/** The association's six poles, in display order (names in `home.poles`, copy in `site.poles`). */
-export const POLES = [
-  'tech',
-  'bike',
-  'textile',
-  'mechanics',
-  'printing_3d',
-  'communication',
-] as const;
-export type Pole = (typeof POLES)[number];
+export { POLES, type Pole } from '../../api/memberTypes';
 
-/** Node centres on the orbit, in percent of the ring, clockwise from the top. */
-export const SEATS = [
+/** Node centres on the orbit, in percent of the ring, clockwise from the top (`POLES` order). */
+const SEATS = [
   [50, 18.5],
   [77.28, 34.25],
   [77.28, 65.75],
@@ -18,3 +9,8 @@ export const SEATS = [
   [22.72, 65.75],
   [22.72, 34.25],
 ] as const;
+
+/** Inline position of the pole at `index` on the orbit. */
+export function seatStyle(index: number) {
+  return { left: `${SEATS[index]?.[0]}%`, top: `${SEATS[index]?.[1]}%` };
+}

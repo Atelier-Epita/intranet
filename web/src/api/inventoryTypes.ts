@@ -238,16 +238,6 @@ export interface Plan extends PlanInput {
   open_task?: { id: string; due_at?: string; reason?: string; created_at?: string };
 }
 
-export interface Task {
-  id: string;
-  plan_id: string;
-  item_id: string;
-  title: string;
-  assignee_id?: string;
-  due_at?: string;
-  reason?: 'days' | 'uses';
-}
-
 export interface IssueInput {
   item_id: string;
   title: string;

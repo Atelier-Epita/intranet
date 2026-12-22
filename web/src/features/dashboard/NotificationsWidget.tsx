@@ -6,7 +6,7 @@ import { listNotifications } from '../../api/notifications';
 import { formatDateTime } from '../../lib/dates';
 import { notificationKeys } from '../notifications/queries';
 import { useReadActions } from '../notifications/useNotifications';
-import { rowLink, Widget, WidgetList, WidgetRow } from './Widget';
+import { ListWidget, rowLink, WidgetRow } from './Widget';
 
 /** Latest unread notifications; opening one marks it read. */
 export function NotificationsWidget() {
@@ -18,37 +18,27 @@ export function NotificationsWidget() {
   });
   const { markRead } = useReadActions();
   return (
-    <Widget
+    <ListWidget
       title={t('dashboard.notifications.title')}
       icon={Bell01}
       more={{ to: '/app/notifications' }}
       query={query}
       empty={t('dashboard.notifications.empty')}
-      isEmpty={(page) => page.items.length === 0}
-    >
-      {(page) => (
-        <WidgetList>
-          {page.items.map((n) => (
-            <WidgetRow
-              key={n.id}
-              title={
-                n.link ? (
-                  <Link
-                    to={n.link as '/'}
-                    className={rowLink}
-                    onClick={() => markRead.mutate(n.id)}
-                  >
-                    {n.title}
-                  </Link>
-                ) : (
-                  n.title
-                )
-              }
-              meta={formatDateTime(n.created_at, i18n.language)}
-            />
-          ))}
-        </WidgetList>
+      row={(n) => (
+        <WidgetRow
+          key={n.id}
+          title={
+            n.link ? (
+              <Link to={n.link as '/'} className={rowLink} onClick={() => markRead.mutate(n.id)}>
+                {n.title}
+              </Link>
+            ) : (
+              n.title
+            )
+          }
+          meta={formatDateTime(n.created_at, i18n.language)}
+        />
       )}
-    </Widget>
+    />
   );
 }

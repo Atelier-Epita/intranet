@@ -30,8 +30,6 @@ export interface RouteOverlay {
   open: (params?: Record<string, string | undefined>, options?: { replace?: boolean }) => void;
   /** Closes the overlay: goes back when opened in-app, otherwise removes the parameters. */
   close: () => void;
-  /** Convenience for React Aria `onOpenChange`. */
-  onOpenChange: (open: boolean) => void;
 }
 
 /** History index of the entry each overlay param was pushed at (in-app openings only). */
@@ -95,9 +93,6 @@ export function useRouteOverlay(name: string, options: RouteOverlayOptions = {})
       get: (key: string) => asString(search[key]),
       open,
       close,
-      onOpenChange: (next: boolean) => {
-        if (!next && isOpen) close();
-      },
     }),
     [isOpen, search, idKey, open, close],
   );

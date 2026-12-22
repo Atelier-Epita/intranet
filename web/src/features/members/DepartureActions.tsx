@@ -5,7 +5,7 @@ import { deleteMember, restoreMember } from '../../api/members';
 import type { Member } from '../../api/memberTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
-import { useConfirm } from '../../components/overlay/ConfirmDialog';
+import { useConfirm, useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
 import { useMemberPanel } from './overlays';
@@ -17,25 +17,20 @@ export function DepartureActions({ member }: { member: Member }) {
   const { can } = useSession();
   const client = useQueryClient();
   const confirm = useConfirm();
+  const confirmDelete = useConfirmDelete();
   const panel = useMemberPanel();
-  const update = (m: Member) => {
-    client.setQueryData(memberKeys.detail(member.id), m);
-    void client.invalidateQueries({ queryKey: memberKeys.lists() });
-  };
-  const depart = useMutation({
-    mutationFn: () => deleteMember(member.id),
-    onSuccess: (m) => {
-      update(m);
-      toast.success(t('members.departure.started'));
+  const change = (save: () => Promise<Member>, message: string) => ({
+    mutationFn: save,
+    onSuccess: (m: Member) => {
+      client.setQueryData(memberKeys.detail(member.id), m);
+      void client.invalidateQueries({ queryKey: memberKeys.lists() });
+      toast.success(message);
     },
   });
-  const restore = useMutation({
-    mutationFn: () => restoreMember(member.id),
-    onSuccess: (m) => {
-      update(m);
-      toast.success(t('members.departure.restored'));
-    },
-  });
+  const depart = useMutation(change(() => deleteMember(member.id), t('members.departure.started')));
+  const restore = useMutation(
+    change(() => restoreMember(member.id), t('members.departure.restored')),
+  );
   const erase = useMutation({
     mutationFn: () => deleteMember(member.id, true),
     onSuccess: async () => {
@@ -49,15 +44,13 @@ export function DepartureActions({ member }: { member: Member }) {
   const canForce = can(Permissions.membersForceDelete);
   if (member.erased || (!canDelete && !canForce)) return null;
   const error = depart.error ?? restore.error ?? erase.error;
-  const name = memberName(member);
 
   async function onDepart() {
-    const ok = await confirm({
-      title: t('members.departure.start'),
-      description: t('members.departure.startMessage'),
-      confirmLabel: t('members.departure.start'),
-      destructive: true,
-    });
+    const ok = await confirmDelete(
+      t('members.departure.start'),
+      t('members.departure.startMessage'),
+      t('members.departure.start'),
+    );
     if (ok) depart.mutate();
   }
 
@@ -67,7 +60,7 @@ export function DepartureActions({ member }: { member: Member }) {
       description: t('members.departure.forceMessage'),
       confirmLabel: t('members.departure.force'),
       destructive: true,
-      typeToConfirm: name,
+      typeToConfirm: memberName(member),
     });
     if (ok) erase.mutate();
   }

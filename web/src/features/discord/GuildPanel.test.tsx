@@ -1,17 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { DiscordRole } from '../../api/discordTypes';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page } from '../../test/app';
+import { channels, config, guild, mappings, members, roles } from '../../test/discordFixtures';
 import { renderWithRouter } from '../../test/router';
 import { ChannelsTab, groupChannels } from './ChannelsTab';
 import { DiscordAdminPage } from './DiscordAdminPage';
-import { channels, config, guild, mappings, members, roles } from './fixtures';
 import { roleColor } from './queries';
 import { blockedReason } from './RoleMappingModal';
-
-afterEach(() => vi.unstubAllGlobals());
 
 const D = '/v1/discord/guilds/g1';
 const EDIT = [Permissions.discordGuildRead, Permissions.discordGuildUpdate];

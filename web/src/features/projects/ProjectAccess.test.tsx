@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { CatalogPermission } from '../../api/authzTypes';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page } from '../../test/app';
@@ -11,10 +11,6 @@ import { pickAsync } from '../../test/ui';
 import { ApiKeysTab } from './ApiKeysTab';
 import { MembersTab } from './MembersTab';
 import { grantNames, projectGrants } from './ProjectPermissions';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 const A = `/v1/authz/projects/${PROJECT_ID}`;
 const RES = `atl:projects:paris:project/${PROJECT_ID}/*`;

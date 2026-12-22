@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../app/SessionContext';
 import { Permissions } from '../../lib/permissions';
+import { useSiteName } from '../common/SiteField';
 import { ResourceLink } from '../hovercard/HoverCard';
-import { type DetailItem, DetailList, useSiteName } from './ui';
+import { type DetailItem, DetailList } from './ui';
 
 interface DocLike {
   site_id: string;

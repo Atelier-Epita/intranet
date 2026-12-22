@@ -1,4 +1,4 @@
-import { pageQuery, request } from './client';
+import { enc, http, listPage, type Signal } from './client';
 import type {
   AttributionInput,
   Device,
@@ -14,107 +14,72 @@ import type {
   Print,
   PrintFilters,
 } from './deviceTypes';
-import type { Page, PageParams } from './types';
+import type { PageParams } from './types';
 
 const BASE = '/v1/devices';
-const enc = encodeURIComponent;
-
-type Signal = AbortSignal | undefined;
 
 /** Owner ARN of a device's design files (files service). */
 export function deviceArn(device: Pick<Device, 'id' | 'site_id'>): string {
   return `atl:devices:${device.site_id}:device/${device.id}`;
 }
 
-export function listDevices(filters: DeviceFilters & PageParams = {}, signal?: Signal) {
-  const { limit, cursor, ...rest } = filters;
-  return request<Page<Device>>(BASE, {
-    query: { ...rest, ...pageQuery({ limit, cursor }) },
-    signal,
-  });
-}
+export const listDevices = (filters: DeviceFilters & PageParams = {}, signal?: Signal) =>
+  listPage<Device>(BASE, filters, signal);
 
-export function getDevice(id: string, signal?: Signal): Promise<Device> {
-  return request(`${BASE}/${enc(id)}`, { signal });
-}
+export const getDevice = (id: string, signal?: Signal) =>
+  http.get<Device>(`${BASE}/${enc(id)}`, signal);
 
 /** Registers a device; the answer holds its API key, shown once. */
-export function registerDevice(input: DeviceInput): Promise<DeviceCredentials> {
-  return request(BASE, { method: 'POST', body: input });
-}
+export const registerDevice = (input: DeviceInput) => http.post<DeviceCredentials>(BASE, input);
 
-export function updateDevice(id: string, patch: DevicePatch): Promise<Device> {
-  return request(`${BASE}/${enc(id)}`, { method: 'PATCH', body: patch });
-}
+export const updateDevice = (id: string, patch: DevicePatch) =>
+  http.patch<Device>(`${BASE}/${enc(id)}`, patch);
 
-export function deleteDevice(id: string): Promise<void> {
-  return request(`${BASE}/${enc(id)}`, { method: 'DELETE' });
-}
+export const deleteDevice = (id: string) => http.delete(`${BASE}/${enc(id)}`);
 
 /** Replaces the device API key; the new key is shown once. */
-export function rotateCredentials(id: string): Promise<DeviceCredentials> {
-  return request(`${BASE}/${enc(id)}/credentials/rotate`, { method: 'POST' });
-}
+export const rotateCredentials = (id: string) =>
+  http.post<DeviceCredentials>(`${BASE}/${enc(id)}/credentials/rotate`);
 
-export function putMoonraker(id: string, input: MoonrakerInput): Promise<Device> {
-  return request(`${BASE}/${enc(id)}/moonraker`, { method: 'PUT', body: input });
-}
+export const putMoonraker = (id: string, input: MoonrakerInput) =>
+  http.put<Device>(`${BASE}/${enc(id)}/moonraker`, input);
 
-export function syncMoonraker(id: string): Promise<{ prints: number }> {
-  return request(`${BASE}/${enc(id)}/sync`, { method: 'POST' });
-}
+export const syncMoonraker = (id: string) =>
+  http.post<{ prints: number }>(`${BASE}/${enc(id)}/sync`);
 
-export function submitJob(id: string, input: JobInput): Promise<Job> {
-  return request(`${BASE}/${enc(id)}/jobs`, { method: 'POST', body: input });
-}
+export const submitJob = (id: string, input: JobInput) =>
+  http.post<Job>(`${BASE}/${enc(id)}/jobs`, input);
 
-export function logJob(id: string, input: LogInput): Promise<Job> {
-  return request(`${BASE}/${enc(id)}/logs`, { method: 'POST', body: input });
-}
+export const logJob = (id: string, input: LogInput) =>
+  http.post<Job>(`${BASE}/${enc(id)}/logs`, input);
 
-export function listPrints(id: string, filters: PrintFilters & PageParams = {}, signal?: Signal) {
-  const { limit, cursor, status, unattributed } = filters;
-  return request<Page<Print>>(`${BASE}/${enc(id)}/prints`, {
-    query: { status, unattributed: unattributed || undefined, ...pageQuery({ limit, cursor }) },
+export const listPrints = (
+  id: string,
+  { unattributed, ...filters }: PrintFilters & PageParams = {},
+  signal?: Signal,
+) =>
+  listPage<Print>(
+    `${BASE}/${enc(id)}/prints`,
+    { ...filters, unattributed: unattributed || undefined },
     signal,
-  });
-}
+  );
 
 /** Jobs of the readable devices, newest first. */
-export function listJobs(filters: JobFilters & PageParams = {}, signal?: Signal) {
-  const { limit, cursor, ...rest } = filters;
-  return request<Page<Job>>(`${BASE}/jobs`, {
-    query: { ...rest, ...pageQuery({ limit, cursor }) },
-    signal,
-  });
-}
+export const listJobs = (filters: JobFilters & PageParams = {}, signal?: Signal) =>
+  listPage<Job>(`${BASE}/jobs`, filters, signal);
 
-export function getJob(id: string, signal?: Signal): Promise<Job> {
-  return request(`${BASE}/jobs/${enc(id)}`, { signal });
-}
+export const cancelJob = (id: string) => http.post<Job>(`${BASE}/jobs/${enc(id)}/cancel`);
 
-export function cancelJob(id: string): Promise<Job> {
-  return request(`${BASE}/jobs/${enc(id)}/cancel`, { method: 'POST' });
-}
-
-export function retryJob(id: string): Promise<Job> {
-  return request(`${BASE}/jobs/${enc(id)}/retry`, { method: 'POST' });
-}
+export const retryJob = (id: string) => http.post<Job>(`${BASE}/jobs/${enc(id)}/retry`);
 
 /** Retries the failed stock movements of a manual job. */
-export function consumeJob(id: string): Promise<Job> {
-  return request(`${BASE}/jobs/${enc(id)}/consume`, { method: 'POST' });
-}
+export const consumeJob = (id: string) => http.post<Job>(`${BASE}/jobs/${enc(id)}/consume`);
 
-export function getPrint(id: string, signal?: Signal): Promise<Print> {
-  return request(`${BASE}/prints/${enc(id)}`, { signal });
-}
+export const getPrint = (id: string, signal?: Signal) =>
+  http.get<Print>(`${BASE}/prints/${enc(id)}`, signal);
 
-export function attributePrint(id: string, input: AttributionInput): Promise<Print> {
-  return request(`${BASE}/prints/${enc(id)}/attribution`, { method: 'PUT', body: input });
-}
+export const attributePrint = (id: string, input: AttributionInput) =>
+  http.put<Print>(`${BASE}/prints/${enc(id)}/attribution`, input);
 
 /** Retries a failed filament stock movement. */
-export function consumePrint(id: string): Promise<Print> {
-  return request(`${BASE}/prints/${enc(id)}/consume`, { method: 'POST' });
-}
+export const consumePrint = (id: string) => http.post<Print>(`${BASE}/prints/${enc(id)}/consume`);
