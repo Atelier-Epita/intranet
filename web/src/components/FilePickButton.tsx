@@ -1,14 +1,14 @@
 import { styles } from '@ui/base/buttons/button';
 import { cx } from '@ui/utils/cx';
 import type { FC } from 'react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 export interface FilePickButtonProps {
   /** Visible label, also the accessible name of the file input. */
   label: string;
   onFiles: (files: File[]) => void;
   accept?: string;
-  /** Opens the camera on phones. */
+  /** Opens the camera app of phones, when their browser follows it; else a file picker. */
   capture?: 'user' | 'environment';
   multiple?: boolean;
   disabled?: boolean;
@@ -33,9 +33,19 @@ export function FilePickButton({
   className,
 }: FilePickButtonProps) {
   const id = useId();
+  // Some phones leave an input stuck once its picker was closed without a file: the next press
+  // gets a new one.
+  const [generation, setGeneration] = useState(0);
+  const [asked, setAsked] = useState(false);
+  const renew = () => {
+    if (!asked) return;
+    setAsked(false);
+    setGeneration(generation + 1);
+  };
   return (
     <span className={cx('relative inline-flex min-w-0', className)}>
       <input
+        key={generation}
         id={id}
         type="file"
         accept={accept}
@@ -43,13 +53,16 @@ export function FilePickButton({
         multiple={multiple}
         disabled={disabled}
         className="peer sr-only"
+        onClick={() => setAsked(true)}
         onChange={(e) => {
+          setAsked(false);
           onFiles([...(e.target.files ?? [])]);
           e.target.value = '';
         }}
       />
       <label
         htmlFor={id}
+        onPointerDown={renew}
         className={cx(
           styles.common.root,
           styles.sizes.sm.root,

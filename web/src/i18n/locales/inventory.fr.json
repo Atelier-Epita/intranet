@@ -144,7 +144,7 @@
   "photos": {
     "title": "Photos",
     "alt": "Photo de {{name}}",
-    "add": "Ajouter une photo"
+    "add": "Choisir une photo"
   },
   "status": {
     "title": "Changer le statut",
@@ -240,7 +240,7 @@
     "empty": "Aucun incident signalé.",
     "report": "Signaler un incident",
     "issueTitle": "Résumé du problème",
-    "addPhoto": "Ajouter une photo",
+    "addPhoto": "Choisir une photo",
     "submit": "Signaler l'incident",
     "photoAlt": "Photo d'incident",
     "resolution": "Résolution",

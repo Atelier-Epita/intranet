@@ -7,14 +7,16 @@ const REPEAT_DELAY_MS = 2500;
 
 /**
  * Streams the camera into `videoRef` while `active` and hands over each QR text it sees; a text
- * staying in view is repeated only after a pause. Returns the state of the camera.
+ * staying in view is repeated only after a pause. Returns the state of the camera; a new
+ * `attempt` asks for it again.
  */
 export function useQrScan(
   videoRef: RefObject<HTMLVideoElement | null>,
   active: boolean,
   onText: (text: string) => void,
+  attempt = 0,
 ) {
-  const state = useCamera(videoRef, active);
+  const state = useCamera(videoRef, active, attempt);
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
   const [detect] = useState(createQrDetector);

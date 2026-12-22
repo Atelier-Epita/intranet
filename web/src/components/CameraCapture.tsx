@@ -7,7 +7,7 @@ import { useCamera } from '../lib/useCamera';
 import { FilePickButton } from './FilePickButton';
 
 export interface CameraCaptureProps {
-  /** Label of the file input (e.g. "Photo de la pièce d'identité"). */
+  /** Label of the file input (e.g. "Choisir une photo de la pièce"). */
   label: string;
   onCapture: (file: File) => void;
   disabled?: boolean;
@@ -52,15 +52,16 @@ export function CameraViewer({
 }
 
 /**
- * Photo capture: live camera when the browser allows it, and always a file input with
- * `capture="environment"` so a refused permission never blocks the flow.
+ * Photo capture: taken with the camera in the page, or chosen among the files. The camera app of the
+ * phone is only used when the page has no camera or was refused it, so nobody is ever blocked.
  */
 export function CameraCapture({ label, onCapture, disabled, multiple }: CameraCaptureProps) {
   const { t } = useTranslation();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [open, setOpen] = useState(false);
-  const state = useCamera(videoRef, open);
-  const live = hasLiveCamera();
+  const [attempt, setAttempt] = useState(0);
+  const state = useCamera(videoRef, open, attempt);
+  const [live] = useState(hasLiveCamera);
 
   async function shoot() {
     const video = videoRef.current;
@@ -74,6 +75,11 @@ export function CameraCapture({ label, onCapture, disabled, multiple }: CameraCa
     }
   }
 
+  function onFiles(files: File[]) {
+    setOpen(false);
+    for (const file of files) onCapture(file);
+  }
+
   const failed = state === 'denied' || state === 'unavailable';
   let message: string | undefined;
   if (state === 'starting') message = t('camera.starting');
@@ -83,36 +89,50 @@ export function CameraCapture({ label, onCapture, disabled, multiple }: CameraCa
     <div className="flex min-w-0 flex-col gap-3" data-ui>
       {open && (
         <CameraViewer videoRef={videoRef} message={message} tone={failed ? 'warning' : 'info'}>
-          <Button size="sm" isDisabled={state !== 'live'} onPress={shoot}>
-            {t('camera.shoot')}
-          </Button>
+          {failed ? (
+            <Button size="sm" onPress={() => setAttempt(attempt + 1)}>
+              {t('camera.retry')}
+            </Button>
+          ) : (
+            <Button size="sm" isDisabled={state !== 'live'} onPress={shoot}>
+              {t('camera.shoot')}
+            </Button>
+          )}
           <Button size="sm" color="secondary" onPress={() => setOpen(false)}>
             {t('camera.close')}
           </Button>
         </CameraViewer>
       )}
-      <div className="action-grid photo-actions flex flex-wrap items-center gap-2">
-        {live && !open && (
-          <Button
-            size="sm"
-            iconLeading={Camera01}
-            isDisabled={disabled}
-            onPress={() => setOpen(true)}
-          >
-            {t('camera.open')}
-          </Button>
-        )}
-        <FilePickButton
-          label={label}
-          icon={ImagePlus}
-          capture="environment"
-          multiple={multiple}
-          disabled={disabled}
-          onFiles={(files) => {
-            for (const file of files) onCapture(file);
-          }}
-        />
-      </div>
+      {(!open || failed) && (
+        <div className="action-grid photo-actions flex flex-wrap items-center gap-2">
+          {live && !open ? (
+            <Button
+              size="sm"
+              iconLeading={Camera01}
+              isDisabled={disabled}
+              onPress={() => setOpen(true)}
+            >
+              {t('camera.open')}
+            </Button>
+          ) : (
+            <FilePickButton
+              label={t('camera.open')}
+              icon={Camera01}
+              capture="environment"
+              color={live ? 'secondary' : 'primary'}
+              disabled={disabled}
+              onFiles={onFiles}
+            />
+          )}
+          <FilePickButton
+            label={label}
+            icon={ImagePlus}
+            multiple={multiple}
+            disabled={disabled}
+            onFiles={onFiles}
+          />
+        </div>
+      )}
     </div>
   );
 }

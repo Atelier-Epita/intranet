@@ -35,7 +35,7 @@ describe('SheetModal draft', () => {
     const panel = await screen.findByRole('dialog', { name: 'Emprunt de Ada Lovelace' });
     const photos = await within(panel).findByRole('region', { name: 'Photos de sortie' });
     expect(getBorrowingContext()).toBe('/app/borrowing?panel=sheet&id=s1');
-    await user.upload(within(photos).getByLabelText('Ajouter une photo'), imageFile());
+    await user.upload(within(photos).getByLabelText('Choisir une photo'), imageFile());
     expect(await within(photos).findByText('Codes inconnus : ZZ-0000')).toBeInTheDocument();
     const upload = api.find('POST /v1/files')[0]?.body as FormData;
     expect(upload.get('owner')).toBe('atl:borrowing:paris:sheet/s1');

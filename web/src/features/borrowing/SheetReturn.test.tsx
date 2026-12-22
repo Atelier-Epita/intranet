@@ -69,7 +69,7 @@ describe('SheetModal return', () => {
       expect(within(form).getByRole('checkbox', { name: /Perceuse/ })).toBeChecked(),
     );
     expect(within(form).queryByRole('checkbox', { name: /Rabot/ })).not.toBeInTheDocument();
-    await user.upload(within(form).getByLabelText('Ajouter une photo'), imageFile());
+    await user.upload(within(form).getByLabelText('Choisir une photo'), imageFile());
     await user.click(await within(form).findByRole('button', { name: 'Cocher' }));
     expect(within(form).getByRole('checkbox', { name: /Ponceuse/ })).toBeChecked();
     await user.type(within(form).getByRole('textbox', { name: /État des objets/ }), 'Rayure');

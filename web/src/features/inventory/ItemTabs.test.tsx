@@ -129,8 +129,8 @@ describe('IssuesTab', () => {
     await user.click(within(dialog).getByRole('button', { name: "Signaler l'incident" }));
     expect(await within(dialog).findByText('Ce champ est obligatoire.')).toBeInTheDocument();
     await user.type(within(dialog).getByRole('textbox', { name: /Résumé du problème/ }), 'Cassé');
-    await user.upload(within(dialog).getByLabelText('Ajouter une photo'), imageFile());
-    await user.upload(within(dialog).getByLabelText('Ajouter une photo'), imageFile());
+    await user.upload(within(dialog).getByLabelText('Choisir une photo'), imageFile());
+    await user.upload(within(dialog).getByLabelText('Choisir une photo'), imageFile());
     expect(within(dialog).getByRole('img', { name: "Photo d'incident n° 2" })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: "Retirer Photo d'incident n° 2" }));
     expect(api.find('POST /v1/files')).toHaveLength(0);

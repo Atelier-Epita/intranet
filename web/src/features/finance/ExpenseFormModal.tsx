@@ -150,7 +150,6 @@ function ExpenseForm({
           value={photo}
           onChange={setPhoto}
           accept={['image/*', 'application/pdf']}
-          capture="environment"
           hint={t('finance.expenses.receiptHint')}
         />
         {hasLiveCamera() && (

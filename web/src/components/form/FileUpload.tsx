@@ -18,8 +18,6 @@ export interface FileUploadProps {
   hint?: ReactNode;
   error?: string;
   isDisabled?: boolean;
-  /** Opens the camera on phones (`capture` attribute). */
-  capture?: 'user' | 'environment';
 }
 
 /** Drag-and-drop or click file picker (React Aria DropZone + FileTrigger, Untitled look). */
@@ -31,7 +29,6 @@ export function FileUpload({
   hint,
   error,
   isDisabled,
-  capture,
 }: FileUploadProps) {
   const { t } = useTranslation();
   const message = useErrorMessage()(error);
@@ -65,7 +62,6 @@ export function FileUpload({
         <div className="text-sm">
           <AriaFileTrigger
             acceptedFileTypes={accept}
-            defaultCamera={capture}
             onSelect={(files) => onChange(files?.[0] ?? null)}
           >
             <button

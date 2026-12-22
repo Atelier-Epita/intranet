@@ -105,7 +105,7 @@ describe('ExpensesPage', () => {
     await user.click(await screen.findByRole('option', { name: 'Paris' }));
     await user.type(within(dialog).getByRole('textbox', { name: /^Titre/ }), 'Repas');
     await user.type(within(dialog).getByRole('textbox', { name: /Montant TTC/ }), '12');
-    await user.click(within(dialog).getByRole('button', { name: 'Ouvrir la caméra' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Prendre une photo' }));
     const camera = await screen.findByRole('dialog', { name: 'Photographier le justificatif' });
     const shoot = within(camera).getByRole('button', { name: /Prendre/ });
     await waitFor(() => expect(shoot).not.toBeDisabled());

@@ -10,6 +10,7 @@ import {
 } from '../test/camera';
 import { renderWithI18n } from '../test/render';
 import { CameraCapture } from './CameraCapture';
+import { FilePickButton } from './FilePickButton';
 import { QrScanner } from './QrScanner';
 
 afterEach(() => {
@@ -21,11 +22,14 @@ describe('CameraCapture', () => {
     removeCamera();
     const onCapture = vi.fn();
     renderWithI18n(<CameraCapture label="Photo de la pièce" onCapture={onCapture} />);
-    expect(screen.queryByRole('button', { name: 'Ouvrir la caméra' })).not.toBeInTheDocument();
-    const input = screen.getByLabelText('Photo de la pièce');
-    expect(input).toHaveAttribute('capture', 'environment');
-    await userEvent.upload(input, imageFile());
-    expect(onCapture).toHaveBeenCalledWith(expect.any(File));
+    expect(screen.queryByRole('button', { name: 'Prendre une photo' })).not.toBeInTheDocument();
+    const camera = screen.getByLabelText('Prendre une photo');
+    expect(camera).toHaveAttribute('capture', 'environment');
+    await userEvent.upload(camera, imageFile());
+    const files = screen.getByLabelText('Photo de la pièce');
+    expect(files).not.toHaveAttribute('capture');
+    await userEvent.upload(files, imageFile());
+    expect(onCapture).toHaveBeenCalledTimes(2);
   });
 
   it('captures a frame from the live camera and releases it', async () => {
@@ -33,7 +37,7 @@ describe('CameraCapture', () => {
     mockCanvas();
     const onCapture = vi.fn();
     renderWithI18n(<CameraCapture label="Photo" onCapture={onCapture} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir la caméra' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Prendre une photo' }));
     const shoot = screen.getByRole('button', { name: 'Prendre la photo' });
     await waitFor(() => expect(shoot).toBeEnabled());
     await userEvent.click(shoot);
@@ -44,9 +48,14 @@ describe('CameraCapture', () => {
   it('keeps the flow usable when the permission is refused', async () => {
     mockCamera('denied');
     renderWithI18n(<CameraCapture label="Photo" onCapture={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir la caméra' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Prendre une photo' }));
     expect(await screen.findByText(/Accès à la caméra refusé/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Prendre la photo' })).toBeDisabled();
+    expect(screen.getByLabelText('Prendre une photo')).toHaveAttribute('capture', 'environment');
+    mockCamera();
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer la caméra' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Prendre la photo' })).toBeEnabled(),
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Fermer la caméra' }));
     expect(screen.getByLabelText('Photo')).toBeInTheDocument();
   });
@@ -54,8 +63,23 @@ describe('CameraCapture', () => {
   it('reports a missing device', async () => {
     mockCamera('missing');
     renderWithI18n(<CameraCapture label="Photo" onCapture={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir la caméra' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Prendre une photo' }));
     expect(await screen.findByText(/Caméra indisponible/)).toBeInTheDocument();
+  });
+});
+
+describe('FilePickButton', () => {
+  it('uses a new input after a picker closed without a file', async () => {
+    const onFiles = vi.fn();
+    renderWithI18n(<FilePickButton label="Choisir" onFiles={onFiles} />);
+    const first = screen.getByLabelText('Choisir');
+    await userEvent.click(screen.getByText('Choisir'));
+    expect(screen.getByLabelText('Choisir')).toBe(first);
+    await userEvent.click(screen.getByText('Choisir'));
+    const second = screen.getByLabelText('Choisir');
+    expect(second).not.toBe(first);
+    await userEvent.upload(second, imageFile());
+    expect(onFiles).toHaveBeenCalledTimes(1);
   });
 });
 

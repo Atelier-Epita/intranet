@@ -28,7 +28,8 @@ export function QrReader({ onDone }: { onDone: () => void }) {
   const [live] = useState(hasLiveCamera);
   const [typed, setTyped] = useState('');
   const [status, setStatus] = useState<Status>();
-  const camera = useQrScan(videoRef, live, (text) => void open(text));
+  const [attempt, setAttempt] = useState(0);
+  const camera = useQrScan(videoRef, live, (text) => void open(text), attempt);
   const failed = camera === 'denied' || camera === 'unavailable';
 
   useEffect(() => () => opening.current?.abort(), []);
@@ -85,8 +86,8 @@ export function QrReader({ onDone }: { onDone: () => void }) {
 
   return (
     <section aria-label={t('ui.scan.title')} className="flex flex-col gap-3" data-ui>
-      {live && !failed && (
-        <div className="relative overflow-hidden rounded-xl bg-black">
+      {live && (
+        <div className={cx('relative overflow-hidden rounded-xl bg-black', failed && 'hidden')}>
           <video
             ref={videoRef}
             className="aspect-[4/3] w-full object-cover"
@@ -106,12 +107,24 @@ export function QrReader({ onDone }: { onDone: () => void }) {
       >
         {status?.text ?? hint}
       </p>
+      {failed && (
+        <Button
+          size="md"
+          className="w-full"
+          onPress={() => {
+            setStatus(undefined);
+            setAttempt(attempt + 1);
+          }}
+        >
+          {t('camera.retry')}
+        </Button>
+      )}
       {(!live || failed) && (
         <FilePickButton
           label={t('ui.scan.photo')}
           icon={Camera01}
           capture="environment"
-          color="primary"
+          color={live ? 'secondary' : 'primary'}
           className="w-full *:w-full"
           onFiles={(files) => void onPhoto(files[0])}
         />

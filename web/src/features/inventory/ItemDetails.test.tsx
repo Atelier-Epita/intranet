@@ -121,7 +121,7 @@ describe('ItemDetails', () => {
     );
     open(update);
     const panel = await screen.findByRole('dialog', { name: 'Perceuse' });
-    await user.upload(await within(panel).findByLabelText('Ajouter une photo'), imageFile());
+    await user.upload(await within(panel).findByLabelText('Choisir une photo'), imageFile());
     await waitFor(() =>
       expect(api.find(`PATCH ${B}/items/i1`)[0]?.body).toEqual({
         photos: ['f1', 'f2'],

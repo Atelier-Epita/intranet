@@ -69,6 +69,17 @@ describe('QrReader', () => {
     await waitFor(() => expect(router.state.location.search).toMatchObject({ panel: 'item' }));
   });
 
+  it('asks for the camera again after a refusal', async () => {
+    mockCamera('denied');
+    mockBarcodeDetector(['A-7K3QZ0MD']);
+    mockApi({ 'GET /v1/inventory/resolve/A-7K3QZ0MD': item() });
+    const { router } = open();
+    const retry = await screen.findByRole('button', { name: 'Réessayer la caméra' });
+    mockCamera();
+    await userEvent.click(retry);
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ id: 'i1' }));
+  });
+
   it('reads a photo when the camera is refused', async () => {
     mockCamera('denied');
     const detect = mockBarcodeDetector([]);

@@ -330,19 +330,20 @@
     "discord_forbidden": "Discord a refusé l'action : vérifiez les permissions du bot et la position de son rôle."
   },
   "camera": {
-    "open": "Ouvrir la caméra",
+    "open": "Prendre une photo",
     "shoot": "Prendre la photo",
     "close": "Fermer la caméra",
     "done": "Terminer le scan",
     "preview": "Aperçu de la caméra",
     "starting": "Ouverture de la caméra…",
-    "denied": "Accès à la caméra refusé : utilisez le bouton de sélection de photo.",
-    "unavailable": "Caméra indisponible : utilisez le bouton de sélection de photo.",
+    "denied": "Accès à la caméra refusé. Autorisez-la dans les réglages du site, puis réessayez.",
+    "unavailable": "Caméra indisponible. Fermez les autres applications qui l'utilisent, puis réessayez.",
     "scan": "Scanner des étiquettes",
     "scanHint": "Visez le QR code d'une étiquette.",
     "scanned": "Étiquette {{code}} lue.",
     "noLiveScan": "Ce navigateur ne lit pas les QR codes en direct : prenez une photo de l'étiquette, ou scannez-la avec l'appareil photo du téléphone.",
-    "scanPhoto": "Photographier une étiquette"
+    "scanPhoto": "Photographier une étiquette",
+    "retry": "Réessayer la caméra"
   },
   "photos": {
     "none": "Aucune photo.",

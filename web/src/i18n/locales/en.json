@@ -329,19 +329,20 @@
     "discord_forbidden": "Discord refused the action: check the bot's permissions and the position of its role."
   },
   "camera": {
-    "open": "Open the camera",
+    "open": "Take a photo",
     "shoot": "Take the photo",
     "close": "Close the camera",
     "done": "Stop scanning",
     "preview": "Camera preview",
     "starting": "Opening the camera…",
-    "denied": "Camera access denied: use the photo picker button instead.",
-    "unavailable": "Camera unavailable: use the photo picker button instead.",
+    "denied": "Camera access refused. Allow it in the site settings, then retry.",
+    "unavailable": "Camera unavailable. Close the other apps using it, then retry.",
     "scan": "Scan labels",
     "scanHint": "Point the camera at a label QR code.",
     "scanned": "Label {{code}} read.",
     "noLiveScan": "This browser cannot read QR codes live: take a photo of the label, or scan it with the phone camera app.",
-    "scanPhoto": "Photograph a label"
+    "scanPhoto": "Photograph a label",
+    "retry": "Retry the camera"
   },
   "photos": {
     "none": "No photo.",
