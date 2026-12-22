@@ -464,7 +464,7 @@
     "deleteConfirm": "Delete this expense claim?",
     "noSelfApproval": "You cannot approve your own expense claim.",
     "cameraTitle": "Photograph the receipt",
-    "receiptHint": "Photo or PDF; on phones the camera opens directly.",
+    "receiptHint": "Photo or PDF.",
     "submitted": "Expense claim submitted to the treasurers."
   },
   "accounting": {

@@ -13,6 +13,7 @@ import { SelectField, TextInput } from '../../components/form/fields';
 import { bindFields, useFormValues } from '../../components/form/formValues';
 import { LoadedForm } from '../../components/form/LoadedForm';
 import { AppModal } from '../../components/overlay/AppModal';
+import { PhotoCamera } from '../../components/PhotoCamera';
 import { toast } from '../../components/toast';
 import { hasLiveCamera } from '../../lib/camera';
 import { SiteField } from '../common/SiteField';
@@ -20,7 +21,6 @@ import { ProjectPicker } from '../projects/ProjectPicker';
 import type { EditorProps } from './DocumentListPage';
 import { expenseInput, expenseValues, saveExpense } from './expenseForm';
 import { financeKeys, today } from './queries';
-import { ReceiptCameraModal } from './ReceiptCameraModal';
 import { Callout } from './ui';
 import { useStoreDoc } from './useStoreDoc';
 
@@ -166,7 +166,15 @@ function ExpenseForm({
         )}
         {save.isError && <ProblemAlert error={save.error} />}
       </form>
-      {camera && <ReceiptCameraModal onCapture={setPhoto} onClose={() => setCamera(false)} />}
+      {camera && (
+        <PhotoCamera
+          title={t('finance.expenses.cameraTitle')}
+          fileName="receipt.jpg"
+          pickLabel={t('camera.pick')}
+          onFiles={([file]) => file && setPhoto(file)}
+          onClose={() => setCamera(false)}
+        />
+      )}
     </AppModal>
   );
 }

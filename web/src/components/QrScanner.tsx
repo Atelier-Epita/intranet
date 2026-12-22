@@ -1,11 +1,46 @@
 import { Button } from '@ui/base/buttons/button';
 import { Camera01, QrCode01 } from '@untitledui/icons';
-import { useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { codeFromQr, hasLiveCamera } from '../lib/camera';
 import { useQrScan } from '../lib/useQrScan';
-import { CameraViewer } from './CameraCapture';
 import { FilePickButton } from './FilePickButton';
+
+/** Live camera viewer: `<video>` preview, state messages and the given actions. */
+function CameraViewer({
+  videoRef,
+  message,
+  tone = 'info',
+  children,
+}: {
+  videoRef: RefObject<HTMLVideoElement | null>;
+  message?: string;
+  tone?: 'info' | 'warning';
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-3 rounded-xl bg-secondary p-3 ring-1 ring-secondary" data-ui>
+      <video
+        ref={videoRef}
+        className="aspect-video max-h-[60vh] w-full rounded-lg bg-black object-contain"
+        playsInline
+        muted
+        aria-label={t('camera.preview')}
+      />
+      {message && (
+        <p
+          role="status"
+          aria-live="polite"
+          className={tone === 'warning' ? 'text-sm text-warning-primary' : 'text-sm text-tertiary'}
+        >
+          {message}
+        </p>
+      )}
+      <div className="action-grid flex flex-wrap gap-2">{children}</div>
+    </div>
+  );
+}
 
 export interface QrScannerProps {
   /** Called with each new label short code read by the live scanner. */

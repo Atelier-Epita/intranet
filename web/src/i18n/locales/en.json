@@ -330,6 +330,7 @@
   },
   "camera": {
     "open": "Take a photo",
+    "pick": "Choose a photo",
     "shoot": "Take the photo",
     "close": "Close the camera",
     "done": "Stop scanning",

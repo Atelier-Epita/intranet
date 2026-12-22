@@ -464,7 +464,7 @@
     "deleteConfirm": "Supprimer cette note de frais ?",
     "noSelfApproval": "Vous ne pouvez pas approuver votre propre note de frais.",
     "cameraTitle": "Photographier le justificatif",
-    "receiptHint": "Photo ou PDF ; sur téléphone, l'appareil photo s'ouvre directement.",
+    "receiptHint": "Photo ou PDF.",
     "submitted": "Note de frais soumise aux trésoriers."
   },
   "accounting": {

@@ -40,7 +40,7 @@
   use recent borrowing/consumption activity, retain site and permission filters, and remain searchable.
 - Hide every button / action the user has no permission to use
 - Supported browsers: Chrome, Edge, Firefox, Brave (desktop and mobile)
-- Camera integration for borrowing photos and QR scanning (`getUserMedia` / file input with `capture`)
+- Camera integration for borrowing photos and QR scanning (`getUserMedia` / file input with `capture`); photos are taken in a full-screen camera
 - The QR button of the bottom bar starts the reader at once, with the creation shortcuts below it. It opens what a
   label identifies (`A-` item, `L-` location, `P-` production item) and the pages and short links of the same site;
   any other QR code is refused, never followed. A code found freezes the picture and is outlined; the user opens it, or

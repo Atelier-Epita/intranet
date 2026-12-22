@@ -331,6 +331,7 @@
   },
   "camera": {
     "open": "Prendre une photo",
+    "pick": "Choisir une photo",
     "shoot": "Prendre la photo",
     "close": "Fermer la caméra",
     "done": "Terminer le scan",

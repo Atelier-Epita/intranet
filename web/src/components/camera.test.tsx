@@ -50,7 +50,10 @@ describe('CameraCapture', () => {
     renderWithI18n(<CameraCapture label="Photo" onCapture={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Prendre une photo' }));
     expect(await screen.findByText(/Accès à la caméra refusé/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Prendre une photo')).toHaveAttribute('capture', 'environment');
+    expect(screen.getByLabelText('Prendre une photo', { selector: 'input' })).toHaveAttribute(
+      'capture',
+      'environment',
+    );
     mockCamera();
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer la caméra' }));
     await waitFor(() =>

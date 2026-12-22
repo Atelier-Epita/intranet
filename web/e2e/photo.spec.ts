@@ -42,6 +42,9 @@ test('the photo button takes a photo and works again after closing it', async ({
   for (let i = 0; i < 3; i++) {
     await take.tap();
     await expect(shoot).toBeEnabled();
+    // The camera fills the screen, once its opening animation is over.
+    const camera = page.getByLabel('Aperçu de la caméra');
+    await expect.poll(() => camera.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
     await page.getByRole('button', { name: 'Fermer la caméra' }).tap();
     await expect(shoot).toHaveCount(0);
   }
