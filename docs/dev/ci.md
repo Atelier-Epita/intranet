@@ -13,6 +13,8 @@ Three Forgejo Actions workflows live in `.forgejo/workflows/` (runs on <https://
 
 | Job | Fast | Long |
 | --- | --- | --- |
+| `cfg` | Selects the modules that changed | everything |
+| `deps` | Go module checks | same |
 | `meta` | buf lint, actionlint, hadolint | same |
 | `golint` | golangci-lint per Go module | same |
 | `gotest` | `go test` (unit + testcontainers integration) + coverage gate | same with `-race` |
@@ -57,15 +59,7 @@ Manual only (Actions > sec > Run workflow). SARIF reports are kept as artifacts;
 
 ## Self-hosted SonarQube
 
-1. Run SonarQube Community Build on your infrastructure and create a project with key `intranet`.
-2. Set the repository variable `SONAR_HOST_URL` and the secret `SONAR_TOKEN` (Settings > Actions).
+Create a project with key `intranet`, then set the repository variable `SONAR_HOST_URL` and the secret `SONAR_TOKEN`.
+The `sonar` job imports the coverage of the test jobs (`sonar-project.properties`).
 
-The `sonar` job then imports Go, web and Python coverage from the test jobs (`sonar-project.properties`).
-
-## Reproduce locally
-
-```sh
-make lint
-make test
-make security
-```
+Locally, `make lint`, `make test` and `make security` run the same checks.

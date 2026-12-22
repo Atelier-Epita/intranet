@@ -1,21 +1,17 @@
 # Git usage
 
-This project uses git as its version manager.
+## Commits
 
-## Commit guideline
+- Conventional commits, every commit signed.
+- No co-author trailer (no `Co-Authored-By`).
 
-- No co-author trailer (no `Co-Authored-By`) on commits.
-- Commit messages follow conventional commits.
-- Every commit must be signed.
+## Hooks
 
-## Pre-commit
+lefthook runs before each commit (`make hooks` installs it):
 
-lefthook runs before each commit:
-- linters (golangci-lint, eslint/biome, ruff) on staged files
-- commitlint on the commit message
+- golangci-lint, Biome and ruff on the staged files;
+- `tools/commit-msg.sh` on the commit message.
 
-## Branch
+## Branches
 
-Branch prefixes are the conventional commit types:
-
-`feat/xxx`, `fix/xxx`, `docs/xxx`, `refactor/xxx`, `chore/xxx`, `ci/xxx`, `test/xxx`, `perf/xxx`
+The prefix is the commit type: `feat/`, `fix/`, `docs/`, `refactor/`, `chore/`, `ci/`, `test/`, `perf/`.

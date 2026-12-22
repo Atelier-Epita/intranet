@@ -1,62 +1,55 @@
 ---
 title: CQRS, event sourcing and outbox
 sidebar_label: CQRS and outbox
-description: Write path with lightweight event sourcing, transactional outbox and relay, read path.
+description: How a write is saved and published, and where reads come from.
 ---
 
 # CQRS, lightweight event sourcing and outbox
 
-## Write side
+## Writes
 
-A command handler loads the aggregate current state, validates, produces domain events, then commits through
-`eventstore.Store.Save` in **one MongoDB transaction**:
+A command loads the current state, validates, then commits **one MongoDB transaction** with:
 
-1. append the events to the `events` collection (`aggregate_type`, `aggregate_id`, `version`, `type`, `data`,
-   `meta`, `occurred_at`); a unique index on (`aggregate_id`, `version`) gives optimistic concurrency
-   (`ErrConcurrency` → HTTP 409 `concurrent_modification`);
-2. replace the current-state document (it acts as snapshot and is what queries read);
-3. insert the events and the audit records into the `outbox` collection.
+1. the new events in the `events` collection. The unique index on (`aggregate_id`, `version`) detects concurrent
+   writes: 409 `concurrent_modification`;
+2. the new state document, which queries read;
+3. the events and the audit records in the `outbox` collection.
 
 ```mermaid
 sequenceDiagram
-  participant H as Command handler
-  participant DB as MongoDB (transaction)
-  participant R as Outbox relay (leader)
+  participant H as Command
+  participant DB as MongoDB
+  participant R as Relay (one replica)
   participant K as Kafka
-  H->>DB: insert events (aggregate_id, version)
-  H->>DB: replace current-state document
-  H->>DB: insert outbox messages (events + audit records)
-  loop every 250 ms while holding the lease
-    R->>DB: read next batch in insertion order
-    R->>K: publish (acks from all ISR)
-    R->>DB: delete published batch
+  H->>DB: transaction: events, state, outbox
+  loop every 250 ms, under a lease
+    R->>DB: read the next messages in order
+    R->>K: publish, wait for every in-sync replica
+    R->>DB: delete the published messages
   end
 ```
 
-Configuration-like data (statuses, training types, mandates, terms, settings, login history) uses plain CRUD
-in a transaction that also writes audit records to the outbox (`store.Tx` / `store.Audited`).
+| Kind of data | Library |
+|---|---|
+| Event-sourced aggregates (members, items, events, projects…) | `pkg/eventstore` |
+| Versioned documents without event log (finance, sales, settings…) | `pkg/docstore`: state, events and audit record in one transaction |
 
-## Outbox relay
+The topic comes from the event type: `members.member.created` goes to `members.member.v1`. Audit records go to
+`audit.records.v1`.
 
-`outbox.NewRelay` runs in every writing service. Only the replica holding the relay **lease** publishes, so
-order is preserved; it polls the `outbox` collection every 250 ms, publishes with `kafkax.Producer` and deletes
-what was acknowledged. The topic of an event is derived from its type (`outbox.TopicOf`: `members.member.created`
-→ `members.member.v1`); audit records go to `audit.records.v1`.
+## Reads
 
-:::note
-`docs/specs/architecture.md` describes the relay as a change stream with resume token; the implementation
-polls the outbox collection under a lease.
-:::
+- Queries use the state documents, with an index for every path. They read from secondaries, except right after a
+  write.
+- Views that need another service are projections built from Kafka events, such as the role history of members.
 
-## Read side
+## Background jobs
 
-- Simple reads use current-state documents with an index for every query path, read preference
-  `secondaryPreferred` (`mongox.Connect`) except read-after-write paths (`mongox.Primary`).
-- Cross-aggregate or cross-service views are projections built from Kafka events (e.g. the role history in
-  members, login history in authz), rebuildable by replay.
+Every service with a database runs its relay and its periodic jobs on all replicas, and `pkg/lease` lets one of
+them work at a time. A few user actions use a lease too:
 
-## Soft delete and background jobs
-
-- Soft delete uses `deleted_at` / `purge_at` fields; queries use `mongox.NotDeleted`.
-- Periodic jobs that must run once (member purge, membership renewal) use `pkg/lease` so that a single replica
-  runs them.
+| Lease | Protects |
+|---|---|
+| `borrowing-checkout` | Approval of a sheet: two sheets never take the same item |
+| `devices-stock-<id>` | Stock consumption of one job or print, posted once |
+| `bank-sync-connection-<id>` | Synchronisation of one bank connection |

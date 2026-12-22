@@ -19,7 +19,7 @@ Other hostnames (given through env vars):
 
 - List of technologies to use [HERE](./techno.md)
 - Coding Style instruction [HERE](./codingstyle.md)
-- Methdologie to follow [HERE](./methodology.md)
+- Methodology to follow [HERE](./methodology.md)
 - Context of the application [HERE](./context.md)
 - The features to build [HERE](./features.md)
 - Architecture and services [HERE](./architecture.md)
@@ -27,19 +27,9 @@ Other hostnames (given through env vars):
 - Deployment indications [HERE](./deployment.md)
 - Frontend guidelines [HERE](./frontend.md)
 - Git guidelines [HERE](./git.md)
+- Sales (catalogue, orders, production) [HERE](./sales.md)
 - Discord integration (bot, role sync, events, link previews) [HERE](./discord.md)
 - Decision records [HERE](./decisions/)
-
-## Delivery order
-
-1. Gateway, authz, members, audit (+ shared libs, local stack, web shell)
-2. Inventory, borrowing (+ vision)
-3. Events
-4. Projects
-5. Finance, bank-sync
-6. Devices
-7. Search, notifications enrichment
-8. Sales (catalogue first, then orders and production; see [sales](./sales.md#delivery-order))
 
 ## Volumes (sizing reference)
 

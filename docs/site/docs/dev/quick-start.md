@@ -1,128 +1,135 @@
 ---
 title: Quick start
-description: Requirements, make targets, compose profiles, running services locally, dev login and env vars.
+description: Requirements, first run, compose profiles, ports, make targets and common env vars.
 ---
 
 # Quick start
 
 ## Requirements
 
-- Go 1.27 (Go workspace `go.work`: one module per service plus `pkg` and `tools`)
-- Node 22 + pnpm 11 (web app and this documentation site)
+- Go 1.27 (workspace `go.work`: one module per service, plus `pkg` and `tools`)
+- Node 22 and pnpm 11 (web app and this site)
 - Docker with compose
-- Python 3.14 + [uv](https://docs.astral.sh/uv/) only to work on `services/vision`
+- Python 3.14 and [uv](https://docs.astral.sh/uv/), only for `services/vision`
 
 ## First run
 
 ```bash
-make hooks   # install lefthook git hooks (lint + conventional commits)
-make up      # MongoDB, Kafka, Valkey, Permify, immudb, Garage (S3)
+make hooks                                      # git hooks (lint, commit message)
+docker compose --profile apps up -d --build     # infrastructure, services and web app
 ```
 
-Then either run the Go services from the repository root (each reads its config from env vars):
+Open http://localhost:3000 and log in with `admin` / `admin`.
+
+To work on one part only, start the infrastructure with `make up`, then run what you need from the repository
+root. The local values of every variable are in `docker-compose.yml`:
 
 ```bash
-export PRINCIPAL_PUBLIC_KEY=Y4UZIWZQa9/4q4wnuiWStDqLvrpaKIr8hZPgNyzq2uE= APP_ENV=development
+export APP_ENV=development PRINCIPAL_PUBLIC_KEY=Y4UZIWZQa9/4q4wnuiWStDqLvrpaKIr8hZPgNyzq2uE=
 go run ./services/authz/cmd/authz
 PRINCIPAL_SIGNING_KEY=ZGV2LW9ubHktZWQyNTUxOS1zZWVkLTMyLWJ5dGVzISE= AUTH_DEV_LOGIN=true \
   go run ./services/gateway/cmd/gateway
+cd web && pnpm install && pnpm dev
 ```
 
-or start every application service in containers with the `apps` profile:
+The **dev login** exists only with `APP_ENV=development` and `AUTH_DEV_LOGIN=true`; the gateway refuses to
+start with it in production. Its user has the ID `00000000-0000-4000-8000-000000000001` and the seeded
+**Bureau** role. Its session starts stepped up, so sensitive actions work for 15 minutes; then
+`GET /v1/auth/step-up` renews it without a second factor.
 
-```bash
-docker compose --profile apps up -d --build
-```
+To use the stack from another machine, copy `.env.example` to `.env`, set `PUBLIC_HOST` to the host name or
+IP of the machine and rebuild the web image.
 
-Finally start the web app:
-
-```bash
-cd web && pnpm install && pnpm dev   # http://localhost:3000
-```
-
-Log in with the **dev login** `admin` / `admin`. It exists only when `APP_ENV=development` and
-`AUTH_DEV_LOGIN=true`; the gateway refuses to start with dev login and `APP_ENV=production`. The dev user has
-the fixed ID `00000000-0000-4000-8000-000000000001` and authz assigns it the seeded **Bureau** role in
-development. Dev sessions are created already "stepped up" (ACR `passkey`), so sensitive endpoints work for
-15 minutes after login; `GET /v1/auth/step-up` refreshes it without second factor (dev sessions only). Outside
-dev login, step-up uses a TOTP app or WebAuthn key registered under `/v1/authz/me/mfa` (WebAuthn needs
-`WEBAUTHN_RP_ID` / `WEBAUTHN_ORIGINS` to match the web host, `localhost` / `http://localhost:3000` by default).
-
-:::note Ports
-The default `HTTP_ADDR` of the shared config is `:8080`, and `METRICS_ADDR` defaults to `:9090` for every Go
-service. When running several services with `go run`, set `HTTP_ADDR` (and `METRICS_ADDR`) per service:
-gateway 8080, authz 8081, members 8082, audit 8083 (set it: audit keeps `:8080`). files, inventory, events
-and borrowing have their own defaults (HTTP 8084–8087, metrics 9184–9187). The gateway's built-in
-`GATEWAY_ROUTES` only routes authz, members and audit; copy the compose value to reach the other services.
+:::caution Resetting local data
+Old local data is not migrated when a stored value changes. Wipe the volumes with `docker compose down -v`.
 :::
 
 ## Compose profiles
 
-| Profile | Started | Command |
+| Profile | Starts | Command |
 |---|---|---|
-| *(default)* | mongo (single-node replica set `rs0`), kafka (KRaft), valkey, permify (memory engine), immudb, garage + garage-init (buckets `atelier-files`, `atelier-identity`, `atelier-public`) | `make up` |
-| `keycloak` | Keycloak 26.8 on `127.0.0.1:8180`, realm `atelier` imported from `dev/keycloak` | `make up-full` |
-| `search` | OpenSearch on `127.0.0.1:9200` (also started by the `apps` profile for the search service) | `make up-full` |
-| `apps` | authz, members, audit, files, inventory, events, vision, gateway, web (built from source; borrowing not yet) | `docker compose --profile apps up -d` |
+| *(default)* | MongoDB (replica set `rs0`), Kafka, Valkey, PostgreSQL, Permify, immudb, Garage and its buckets | `make up` |
+| `apps` | gateway, web, mcp and every service except `signatures`, plus OpenSearch and Mailpit | `docker compose --profile apps up -d --build` |
+| `keycloak` | Keycloak, realm `atelier` imported from `dev/keycloak` | `make up-full` |
+| `search` | OpenSearch alone | `make up-full` |
+| `signing` | Documenso, `signatures`, Mailpit | `docker compose --profile signing up -d` |
+| `monitoring` | Alloy, Loki, Tempo, Prometheus, Alertmanager, Grafana | `make up-monitoring` |
 
-Every port is bound to `127.0.0.1`. Kafka is reachable from the host on `127.0.0.1:19092`.
-Development secrets (Ed25519 principal key pair, KEK) are defaults in `docker-compose.yml`; never reuse them.
+Development secrets are defaults in `docker-compose.yml`. Never reuse them.
 
-:::caution Resetting local data
-Enum values and identifiers are English (`draft`, `available`, `fr_id_card`…). Data created before that change
-still holds French values and is not migrated: wipe the volumes with `docker compose down -v` and start again.
-:::
+## Ports
+
+| Component | Port | Component | Port |
+|---|---|---|---|
+| web | 3000 | MongoDB | 27017 |
+| gateway | 8080 | Kafka (from the host) | 19092 |
+| mcp | 8096 | Valkey | 6379 |
+| Keycloak | 8180 | Permify | 3476 (HTTP), 3478 (gRPC) |
+| Garage (S3) | 3900 | immudb | 3322 |
+| Documenso | 3005 | OpenSearch | 9200 |
+| Grafana (`admin` / `admin`) | 3001 | Prometheus | 9091 |
+| Mailpit | 8025 | | |
+
+The left column is published on every interface, the right one on `127.0.0.1` only. The ports of the services
+are in the [service list](./services/index.md).
 
 ## Make targets
 
 | Target | Purpose |
 |---|---|
-| `make help` | List targets |
-| `make hooks` | Install git hooks (lefthook) |
-| `make up` / `make up-full` / `make down` | Start infrastructure / + Keycloak and OpenSearch / stop |
-| `make generate` | `buf lint` + `buf generate` (proto → `pkg/gen`) |
-| `make lint` | golangci-lint on every Go module, Biome + typecheck on the web app |
-| `make test` | All tests including integration tests (needs Docker), web unit tests |
-| `make test-short` | Unit tests only (`go test -short`) |
-| `make cover` | Total Go coverage per module |
-| `make build` | Build every Go service into `bin/` |
-| `make images` | Build Docker images locally (`atelier/<service>:dev`, not pushed) |
-| `make security` | govulncheck, gosec, trivy, semgrep (release time, heavy) |
+| `make help` | List the targets |
+| `make hooks` | Install the git hooks |
+| `make up`, `up-full`, `up-monitoring`, `down` | Start or stop the stack (`down` leaves the `signing` profile running) |
+| `make generate` | Lint the proto files and regenerate `pkg/gen` |
+| `make lint` | golangci-lint, Biome and the web type check |
+| `make test` / `make test-short` | Every test (needs Docker) / Go unit tests only |
+| `make cover` | Go coverage per module |
+| `make build` / `make images` | Service binaries in `bin/` / local Docker images |
+| `make validate-facturx` | Check sample invoices with veraPDF and Mustang |
+| `make security` | govulncheck, gosec, trivy, semgrep (release time, slow) |
 
 ## Environment variables
 
-Configuration is through env vars only. Variables shared by every Go service (`pkg/config`, `pkg/cryptox`,
-`pkg/s3x`):
+Configuration comes from env vars only. These are common to the Go services; each
+[service page](./services/index.md) lists the variables of its own.
 
 | Variable | Default | Description |
 |---|---|---|
 | `APP_ENV` | `production` | `development`, `test` or `production` |
-| `HTTP_ADDR` | `:8080` | Listen address (own defaults: authz `:8081`, members `:8082`, files `:8084`, inventory `:8085`, events `:8086`, borrowing `:8087`) |
-| `METRICS_ADDR` | `:9090` | Prometheus `/metrics` listener (private; files, inventory, events, borrowing default to `:9184`–`:9187`) |
+| `HTTP_ADDR` | port of the service (audit: `:8080`) | API listener |
+| `METRICS_ADDR` | see the [service list](./services/index.md) | Private `/metrics` listener |
 | `LOG_LEVEL` | `info` | slog level |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | empty | Enables OTLP trace export |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | empty | Enables trace export |
+| `PRINCIPAL_PUBLIC_KEY` | required | Base64 Ed25519 key that verifies principal tokens |
 | `KAFKA_BROKERS` | `localhost:19092` | Comma-separated brokers |
-| `MONGO_URI`, `MONGO_DATABASE` | `mongodb://localhost:27017/?directConnection=true`, service name | MongoDB |
-| `PRINCIPAL_PUBLIC_KEY` | required | Base64 Ed25519 public key verifying `X-Atl-Principal` |
-| `PRINCIPAL_SIGNING_KEY` | required (gateway) | Base64 Ed25519 seed signing principal tokens |
-| `AUTHZ_URL` | `http://localhost:8081` | authz ConnectRPC endpoint |
-| `CRYPTO_KEK_SOURCE` | `env` | `env` (`CRYPTO_KEK`, base64 32 bytes) or `barbican` (`OS_AUTH_URL`, `OS_APPLICATION_CREDENTIAL_ID`, `OS_APPLICATION_CREDENTIAL_SECRET`, `OS_REGION_NAME`, `CRYPTO_KEK_BARBICAN_SECRET_ID`) |
-| `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_PUBLIC_ENDPOINT` | —, `garage`, —, —, endpoint | S3 (services that store files) |
+| `AUTHZ_URL` | `http://localhost:8081` | authz RPC |
+| `MONGO_URI` | `mongodb://localhost:27017/?directConnection=true` | MongoDB |
+| `MONGO_DATABASE` | service name (`bank` for bank-sync) | Database of the service |
 
-Service-specific variables are listed on each [service page](./services/index.md).
+Some services also need these groups:
+
+| Variable | Default | Description |
+|---|---|---|
+| `PRINCIPAL_SIGNING_KEY` | required where used | Base64 Ed25519 seed: gateway, and services that act on their own |
+| `CRYPTO_KEK_SOURCE` | `env` | `env` or `barbican` |
+| `CRYPTO_KEK` | required with `env` | Base64 32-byte key |
+| `OS_AUTH_URL`, `OS_APPLICATION_CREDENTIAL_ID`, `OS_APPLICATION_CREDENTIAL_SECRET`, `CRYPTO_KEK_BARBICAN_SECRET_ID` | required with `barbican` | Barbican access; `OS_REGION_NAME` is optional |
+| `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | required where used | S3 access |
+| `S3_REGION` | `garage` | S3 region |
+| `S3_PUBLIC_ENDPOINT` | `S3_ENDPOINT` | Host of the URLs given to browsers |
+
+With `go run`, give audit its own port (`HTTP_ADDR=:8083`), and set `METRICS_ADDR` for gateway, authz, members
+and audit, which all default to `:9090`.
 
 ## Tests
 
-- `go test -short ./...` in a module: unit tests with fakes.
-- `go test ./...`: integration tests with testcontainers (`ghcr.io/hadkaz/psmdb-no-avx:8.0.38-16` single-node replica set shared per test
-  binary, `apache/kafka:4.3.1`), or existing instances through `MONGO_TEST_URI` / `KAFKA_TEST_BROKERS`.
-- Coverage target 85–90 %.
+Integration tests start MongoDB and Kafka containers, or use `MONGO_TEST_URI` and `KAFKA_TEST_BROKERS`.
+`go test -short ./...` skips them. The coverage target is 85–90 %; the CI fails under 85 %.
 
-## This documentation
+## This site
 
 ```bash
-cd docs/site
-pnpm install
-pnpm start        # http://localhost:3000 (French); pnpm start:en for English
-pnpm build        # generates the API pages from services/*/openapi.yaml, then builds
+cd docs/site && pnpm install
+pnpm start      # French; pnpm start:en for English
+pnpm build      # generates the API pages, then builds both languages
 ```

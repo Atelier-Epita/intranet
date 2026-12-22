@@ -1,135 +1,91 @@
 ---
 title: notifications
-description: In-app notification centre, e-mail, Discord and signed webhooks, preferences, broadcasts and monitoring alerts.
+description: Notification centre, e-mail, Discord and signed webhooks, broadcasts and monitoring alerts.
 ---
 
 # notifications
 
-**Status**: implemented (`services/notifications`, contract: `docs/dev/phase4-contracts.md`, Notifications
-service; specs: `features.md` "Notifications"). Runs in the `apps` profile of `docker-compose.yml` on port 8089
-(metrics 9189) and is reached through the gateway route `/v1/notifications`. `/internal/v1/alerts` is never routed.
+Turns platform events, monitoring alerts and broadcasts into notifications, and sends them on the channels each user
+chose: `in_app`, `email`, `discord` and `webhook`. There is no browser push, and external borrowers are not
+notified.
 
-**Role**: turns platform events (Kafka), monitoring alerts and broadcasts into notifications and delivers them on
-the channels chosen by each user: `in_app` (notification centre), `email` (SMTP), `discord` (webhook) and
-`webhook` (signed CloudEvent). Users manage their preferences and personal webhooks; organisation webhooks and
-broadcasts are permission-gated.
+OpenAPI: [notifications](/dev/api/notifications).
 
-**Limits**: no browser push (refusing browser notifications never matters). External borrowers (non-members) are
-not notified (their contact stays encrypted in borrowing). Recipients granted a permission only through the
-default user role are not enumerated (see `LookupSubjects`).
+## Permissions
 
-## Flow
+| Action | Permission |
+|---|---|
+| Own notifications, preferences, webhooks and deliveries | User session |
+| Webhooks of the organization, with their deliveries | `notifications.webhook.manage` |
+| Broadcasts: list, send | `notifications.broadcast.send` |
+| `POST /internal/v1/alerts` (Alertmanager, not routed) | Bearer `ALERT_WEBHOOK_TOKEN` |
 
-```mermaid
-flowchart LR
-  kafka[(Kafka topics)] --> src[sources: event → type + recipients]
-  am[Alertmanager] -->|POST /internal/v1/alerts| src
-  poll[trainings job] --> src
-  src -->|LookupSubjects| authz
-  src --> disp[dispatcher: preferences]
-  disp --> inbox[(notifications)]
-  disp --> q[(deliveries)]
-  q --> worker[delivery job: lease, backoff]
-  worker --> smtp[SMTP] & discord[Discord] & hook[signed webhook]
-  worker -->|members GET /v1/members/:id| members
-```
+## Types
 
-## Sources and recipients
+The person who caused an event is not notified. Holders of a permission are read from authz; those who only have it
+through the default role are not found.
 
-| Type | Source | Recipients | Default channels |
-|---|---|---|---|
-| `borrowing.due_soon`, `borrowing.overdue` | `borrowing.reminder.due_soon` / `overdue` | member borrower | in_app, email |
-| `borrowing.approval_requested` | `borrowing.sheet.submitted` | holders of `borrowing.sheet.approve` on the sheet | in_app |
-| `inventory.stock_low` | `inventory.stock.low` | holders of `inventory.issue.handle` on the site | in_app |
-| `inventory.issue_reported` | `inventory.issue.reported` | holders of `inventory.issue.handle` on the issue | in_app |
-| `inventory.maintenance_due` | `inventory.maintenance.task_due` | assignee + holders of `inventory.maintenance.manage` on the plan | in_app |
-| `finance.purchase_requested` | `finance.purchase.requested` | holders of `finance.purchase.approve` on the purchase (site, project) | in_app, email |
-| `finance.purchase_decided` | `finance.purchase.approved` / `refused` | requester | in_app, email |
-| `finance.expense_submitted` | `finance.expense.submitted` | holders of `finance.expense.approve` on the claim | in_app, email |
-| `finance.expense_decided` | `finance.expense.approved` / `refused` | requester | in_app, email |
-| `finance.invoice_paid` | `finance.invoice.payment_applied` (status paid) | invoice creator (actor of `finance.invoice.created`, remembered) | in_app |
-| `bank.consent_expiring`, `bank.consent_expired` | `bank.connection.consent_expiring` / `expired` | holders of `finance.account.manage` on the site | in_app, email |
-| `members.training_expiring` | polled `GET /v1/members/trainings/expiring` (daily, `TRAINING_NOTICE`) | member | in_app, email |
-| `projects.member_added` | `projects.project.member_added` | added member | in_app |
-| `events.public_event_created` | `events.event.created` (visibility `public`) | users who opted in | none (opt-in) |
-| `monitoring.alert` | Alertmanager webhook | holders of `notifications.broadcast.send` + `ALERT_EMAIL` | in_app, email |
-| `notifications.broadcast` | `notifications.broadcast.created` (own topic) | every active member (directory) | in_app |
+| Type | Recipients | E-mail by default |
+|---|---|---|
+| `borrowing.due_soon`, `borrowing.overdue` | Member who borrowed | yes |
+| `borrowing.approval_requested` | `borrowing.sheet.approve` | no |
+| `inventory.stock_low`, `inventory.issue_reported` | `inventory.issue.handle` | no |
+| `inventory.maintenance_due` | Assignee, `inventory.maintenance.manage` | no |
+| `finance.purchase_requested`, `finance.expense_submitted` | `finance.purchase.approve`, `finance.expense.approve` | yes |
+| `finance.purchase_decided`, `finance.expense_decided` | Requester | yes |
+| `finance.invoice_paid` | Creator of the invoice | no |
+| `bank.consent_expiring`, `bank.consent_expired` | `finance.account.manage` | yes |
+| `members.training_expiring` | Member | yes |
+| `projects.member_added` | Added member | no |
+| `events.public_event_created` | Users who asked for it | off by default |
+| `monitoring.alert` | `notifications.broadcast.send`, and `ALERT_EMAIL` | yes |
+| `notifications.broadcast` | Every active member | no |
 
-The user who caused an event is never notified of it. Consumers ignore unknown fields and unknown event types,
-validate identifiers and accept the French status values still emitted by finance (`payee`, `facture`).
-Organisation webhooks only receive the types flagged `organization` (no personal data).
+All types except `events.public_event_created` are in the notification centre by default. Webhooks of the
+organization only receive types without personal data.
 
 ## Delivery
 
-- **Idempotency**: in-app notifications are unique per (event, user); deliveries per
-  `<event>|<recipient>|<channel>` (recipient = user, webhook or `alert_list`).
-- **Queue**: the `deliveries` collection. A lease job (`notifications-deliveries`, every `DELIVERY_INTERVAL`) claims
-  due deliveries atomically, sends them, retries failures after `DELIVERY_BACKOFF × 2^(attempt-1)` (capped by
-  `DELIVERY_MAX_BACKOFF`) and marks them `failed` after `DELIVERY_MAX_ATTEMPTS` or on permanent errors (4xx,
-  no address, webhook gone), publishing `notifications.delivery.failed`. E-mails are spaced by
-  `EMAIL_RATE_INTERVAL`.
-- **E-mail**: address (`workspace_email`) and locale read from members at send time with the service principal
-  (memory cache `CONTACT_CACHE_TTL`, never stored). Multipart text + HTML (`html/template`), FR/EN. Port 465 uses
-  implicit TLS, other ports STARTTLS when offered; PLAIN auth when `SMTP_USER` is set.
-- **Discord**: embed with title, body and link, mentions disabled.
-- **Webhook**: CloudEvent JSON (`application/cloudevents+json`, type `atl.notification.<type>`, id = delivery ID),
-  `X-Atl-Signature: sha256=<hex HMAC-SHA256(secret, body)>`, `X-Atl-Delivery`. Verify the signature on the raw
-  body before parsing.
-- **SSRF**: webhook calls refuse loopback, private, link-local and CGNAT destinations and never follow redirects
-  (`WEBHOOK_ALLOW_PRIVATE` / `WEBHOOK_ALLOW_HTTP` for development only, refused in production).
-- **Secrets**: webhook URLs and signing secrets are sealed with the keyring (subject = webhook ID); deleting a
-  webhook shreds its key. The secret is shown once (creation, rotation).
+- One delivery per event, recipient and channel. A failure is retried with a growing delay up to
+  `DELIVERY_MAX_ATTEMPTS`; a permanent error stops at once.
+- **E-mail**: address and language are read from members when sending and never stored. French or English, text and
+  HTML.
+- **Webhook**: a CloudEvent `atl.notification.<type>`. Check
+  `X-Atl-Signature: sha256=<HMAC-SHA256 of the raw body>` with the secret, shown once at creation or rotation.
+- Webhook calls refuse private addresses and redirects. URLs and secrets are sealed.
+- Personal webhooks are silent while their member is deleted, and removed on erasure.
 
-## API
+## Events and audit
 
-See the [API reference](../api/notifications). Lists are cursor-paginated, newest first. Texts are rendered in
-`?locale=`, then `Accept-Language`, then French.
-
-| Endpoint | Purpose |
+| Topic | Content |
 |---|---|
-| `GET /v1/notifications`, `GET /unread-count`, `POST /{id}/read`, `POST /read-all` | Notification centre |
-| `GET`/`PUT /v1/notifications/preferences` | Channels per type (`null` resets a type) |
-| `/v1/notifications/webhooks` CRUD, `POST /{id}/test` | Personal (owner) and organisation (`notifications.webhook.manage`) webhooks |
-| `GET /v1/notifications/deliveries` | Delivery log (own, or one manageable webhook) |
-| `GET`/`POST /v1/notifications/broadcasts` | Broadcasts (`notifications.broadcast.send`) |
-| `POST /internal/v1/alerts` | Alertmanager receiver (bearer `ALERT_WEBHOOK_TOKEN` when set) |
+| in | The [sources](../architecture/kafka.md#topics), and `members.member.v1` |
+| out `notifications.broadcast.v1`, `notifications.delivery.v1` | Broadcast to send; `failed` |
+| out `audit.records.v1` | `notifications.preference.*`, `webhook.*`, `broadcast.send`, `notification.*`, `member.erase` |
 
-Writes are audited (`notifications.preference.update`, `notifications.webhook.*`, `notifications.broadcast.send`,
-`notifications.notification.read*`, one `notifications.notification.create` per dispatched event,
-`notifications.member.erase`).
+## Data
 
-## Kafka
+Database `notifications`: `notifications`, `deliveries`, `webhooks`, `preferences`, `broadcasts`,
+`invoice_creators`, `data_keys`, `outbox`, `locks`.
 
-Consumer group `notifications-sources` on `borrowing.reminder.v1`, `borrowing.sheet.v1`, `inventory.stock.v1`,
-`inventory.issue.v1`, `inventory.maintenance.v1`, `finance.purchase.v1`, `finance.expense.v1`, `finance.invoice.v1`,
-`bank.connection.v1`, `projects.project.v1`, `events.event.v1`, `members.member.v1`, `notifications.broadcast.v1`.
-Produces `notifications.broadcast.v1` and `notifications.delivery.v1` (`failed`).
+## Configuration
 
-**Erasure**: `members.member.erased` deletes the member's notifications, preferences, deliveries, invoice-creator
-links and personal webhooks (keys shredded).
-
-## Data (MongoDB `notifications`)
-
-`notifications`, `deliveries`, `webhooks`, `preferences` (one document per user × type), `broadcasts`,
-`invoice_creators`, plus `outbox`, `leases` and the keyring collection.
-
-## Environment
-
-| Variable | Default | Purpose |
+| Variable | Default | Description |
 |---|---|---|
-| `HTTP_ADDR` / `METRICS_ADDR` | `:8089` / `:9189` | Listeners |
-| `MONGO_URI`, `MONGO_DATABASE` | `notifications` | Database |
-| `AUTHZ_URL`, `MEMBERS_URL` | localhost | Holders (`LookupSubjects`), contacts, directory, trainings |
-| `PRINCIPAL_PUBLIC_KEY`, `PRINCIPAL_SIGNING_KEY` | required | Verify callers, sign the service principal |
-| `CRYPTO_KEK_SOURCE`, `CRYPTO_KEK` | | Keyring |
-| `WEB_URL` | `http://localhost:3000` | Absolute links in e-mails and webhooks |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TIMEOUT` | e-mail disabled without host; 587 | SMTP relay (Mailpit locally, Google Workspace in production) |
-| `EMAIL_RATE_INTERVAL` | `200ms` | Minimum gap between e-mails |
-| `ALERT_EMAIL` | empty | Alert mailing list (comma-separated) |
-| `ALERT_WEBHOOK_TOKEN` | empty (required in production) | Bearer token expected from Alertmanager |
-| `DELIVERY_INTERVAL`, `DELIVERY_MAX_ATTEMPTS`, `DELIVERY_BACKOFF`, `DELIVERY_MAX_BACKOFF`, `DELIVERY_BATCH` | 5s, 8, 30s, 1h, 100 | Delivery queue |
-| `WEBHOOK_TIMEOUT`, `WEBHOOK_ALLOW_PRIVATE`, `WEBHOOK_ALLOW_HTTP` | 10s, false, false | Webhook client |
-| `TRAINING_NOTICE`, `TRAINING_CHECK_INTERVAL` | 720h, 24h | Training expiry job |
-| `BROADCAST_MAX_RECIPIENTS`, `CONTACT_CACHE_TTL` | 5000, 10m | Limits |
+| `PRINCIPAL_SIGNING_KEY` | required | Reads members and permission holders |
+| `MEMBERS_URL` | `http://localhost:8082` | Contacts, trainings |
+| `WEB_URL` | `http://localhost:3000` | Links in messages |
+| `SMTP_HOST`, `SMTP_PORT` | empty, `587` | No e-mail without a host. Port 465 uses TLS, others STARTTLS |
+| `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TIMEOUT` | empty, empty, `15s` | SMTP account |
+| `SMTP_FROM` | `Atelier <noreply@localhost>` | Sender |
+| `EMAIL_RATE_INTERVAL` | `200ms` | Time between two e-mails |
+| `ALERT_EMAIL` | empty | Addresses that receive the alerts |
+| `ALERT_WEBHOOK_TOKEN` | empty | Required in production |
+| `DELIVERY_INTERVAL`, `DELIVERY_BATCH` | `5s`, `100` | Delivery job |
+| `DELIVERY_MAX_ATTEMPTS`, `DELIVERY_BACKOFF`, `DELIVERY_MAX_BACKOFF` | `8`, `30s`, `1h` | Retries |
+| `WEBHOOK_TIMEOUT` | `10s` | Webhook calls |
+| `WEBHOOK_ALLOW_PRIVATE`, `WEBHOOK_ALLOW_HTTP` | `false` | Development only |
+| `TRAINING_NOTICE`, `TRAINING_CHECK_INTERVAL` | `720h`, `24h` | Expiring trainings |
+| `BROADCAST_MAX_RECIPIENTS`, `CONTACT_CACHE_TTL` | `5000`, `10m` | Limits |
 
-Locally, e-mails go to **Mailpit** (`mailpit` service, UI `http://localhost:8025`).
+It also needs the KEK variables. In the local stack, e-mails arrive in Mailpit (`http://localhost:8025`).

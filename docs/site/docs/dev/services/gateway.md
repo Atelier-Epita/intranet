@@ -1,106 +1,87 @@
 ---
 title: gateway
-description: Public entry point — sessions, API keys, principal signing, edge protection and routing.
+description: Public entry point — browser sessions, API keys, bearer tokens, rate limits, public cache and routing.
 ---
 
 # gateway
 
-**Role**: the only public entry point (`api.atelier-maker.fr`). It handles browser sessions with the BFF
-pattern (OIDC Authorization Code + PKCE against Keycloak), authenticates API keys, signs the
-[principal token](../architecture/identity.md) forwarded to services, applies edge protections and proxies
-`/v1/*` to the services.
+The only public entry point (`api.atelier-maker.fr`). It authenticates the caller, signs the
+[principal token](../architecture/identity.md#principal-token) and proxies `/v1/*` to the services. It takes no
+authorization decision and has no database other than Valkey.
 
-**Limits**: no business logic and no database other than Valkey. It does not take authorization decisions
-(services ask authz); it only checks authentication, API key IP allow-lists and expiry.
+OpenAPI: [gateway](/dev/api/gateway). Routes: [communication](../architecture/communication.md#gateway-routes).
 
 ## Request pipeline
 
-Security headers (HSTS in production) → CORS (allowed `WEB_ORIGINS`) → path canonicalisation → body limit →
-CSRF origin check for unsafe methods (API keys exempt) → identity (strip `X-Atl-*`, authenticate, sign
-principal) → rate limit → API key audit → `/v1/auth/*` handlers, or route check → public cache → proxy.
+Security headers, CORS, path cleaning, body limit, origin check, identity, rate limit, audit of API key calls, then
+the `/v1/auth/*` handlers or the public cache and the proxy.
 
-- **Rate limiting** (fixed windows in Valkey, fail open): authenticated callers per user/key
-  (`RATE_LIMIT_AUTHENTICATED`), anonymous callers per IP on `/v1/auth/*` (`RATE_LIMIT_AUTH`), `/v1/public/*`
-  (`RATE_LIMIT_PUBLIC`) and elsewhere (`RATE_LIMIT_ANONYMOUS`), plus failed logins / API keys per IP
-  (`RATE_LIMIT_AUTH_FAILURES`). 429 responses carry `Retry-After`.
-- **Public cache**: `GET /v1/public/*` responses cached in Valkey for `PUBLIC_CACHE_TTL`, keyed by path, query
-  and `Accept-Language`; never stored with `Set-Cookie`, non-200, `private`/`no-store` or oversized bodies.
-- **API key cache**: validation results cached `APIKEY_CACHE_TTL`, invalidated by `authz.apikey.v1` events.
-- **Bearer credentials**: `Authorization: Bearer` carries an API key (`atl_…`), a Keycloak access token whose
-  `aud` is listed in `OAUTH_AUDIENCES` (the [MCP server](./mcp.md) forwards its callers' tokens; signature,
-  issuer and expiry are checked against the realm JWKS) or, when dev login is enabled, a dev session ID.
-  These principals never carry a step-up ACR, so sensitive operations answer 403 `step_up_required`.
-  Rejected tokens are audited (`gateway.oauth.authenticate`, `gateway.session.bearer`) and counted in
-  `RATE_LIMIT_AUTH_FAILURES`.
-- **Session refresh**: OIDC sessions renew their Keycloak tokens on the first request less than 30 s before
-  expiry. A refresh refused with `invalid_grant` ends the session (401), so the realm's **SSO Session Idle**
-  and **SSO Session Max** must be at least `SESSION_IDLE_TIMEOUT` and `SESSION_ABSOLUTE_LIFETIME` (`2h` /
-  `12h`; the dev realm sets them). With Keycloak's defaults (30 min / 10 h) users are signed out after
-  30 minutes of inactivity. On a 401 the web app sends the browser back to the login page.
-
-## Dependencies
-
-- Services: **authz** (ConnectRPC `AuthenticateAPIKey`, `EffectivePermissions`, `StepUpChallenge`,
-  `StepUpVerify`), every routed upstream.
-- Infrastructure: Valkey, Kafka, Keycloak (OIDC, optional in development).
-- Libraries: `authzclient`, `httpx`, `kafkax`, `principal`, `audit`, `cloudevent`, `outbox`, `problem`, `config`,
-  `logging`, `telemetry`.
-
-## Inputs and outputs
-
-| Kind | Name | Notes |
-|---|---|---|
-| HTTP | `/v1/auth/config`, `login`, `callback`, `step-up/challenge`, `step-up/verify`, `step-up` (dev only), `me`, `logout`, `dev-login` | [API reference](/dev/api/gateway) |
-| HTTP | every other `/v1/*` path | proxied according to `GATEWAY_ROUTES` |
-| RPC out | `authz.v1.AuthzService/AuthenticateAPIKey`, `EffectivePermissions`, `StepUpChallenge`, `StepUpVerify` | step-up RPCs signed as the `gateway` service principal |
-| Kafka out | `gateway.session.v1` | `created`, `failed`, `ended` (user ID, IP, user agent ≤ 256 chars, method, reason); `step_up=true` on step-ups and step-up failures (`step_up_failed`, `step_up_locked`) |
-| Kafka out | `audit.records.v1` | `gateway.session.create/login/end`, `gateway.apikey.authenticate` (denied), `gateway.apikey.request` (every API key call), `gateway.oauth.authenticate` and `gateway.session.bearer` (denied bearer tokens) |
-| Kafka in | `authz.apikey.v1` | `revoked`, `rotated`, `deleted` → drop cached validations |
-
-Kafka publishing is asynchronous through a bounded buffer (`EVENT_BUFFER`); overflow is dropped and logged.
-
-## Data (Valkey, prefix `gw:`)
-
-| Keys | Content |
+| Step | Rule |
 |---|---|
-| sessions | user ID, display name, e-mail, avatar, locale, method (`oidc`/`dev`), ACR, auth time, OAuth tokens; key = SHA-256 of the session ID |
-| flows | pending logins (state, nonce, PKCE verifier), single use, `AUTH_FLOW_TTL` |
-| `gw:ak:`, `gw:akid:` | API key validation cache and key ID index |
-| `gw:rl:` | rate limit counters |
-| `gw:pc:` | public response cache |
+| Origin check | Unsafe methods must come from `WEB_ORIGINS`; API keys are exempt |
+| Rate limit | Fixed windows in Valkey: per user or key, or per IP for anonymous callers. Let through when Valkey is down |
+| Public cache | `GET /v1/public/*`, by path, query and language; never a `private` or `no-store` answer |
+| API key | Validated by authz, cached for `APIKEY_CACHE_TTL`, dropped when the key changes. Networks and expiry are checked here |
+| Device key | Only accepted under `/v1/devices/agent/` |
+
+## Credentials
+
+| Credential | Accepted when |
+|---|---|
+| `atl_session` cookie | The session exists in Valkey |
+| `Bearer atl_…` | API key valid for authz |
+| `Bearer` Keycloak access token | Its audience is in `OAUTH_AUDIENCES`; used by [mcp](./mcp.md) |
+| `Bearer` session ID | Development login only |
+
+A bearer credential never carries a step-up. A refused one is audited and counts in `RATE_LIMIT_AUTH_FAILURES`.
+
+- **Login**: the state, nonce and PKCE verifier are kept in Valkey, once, for `AUTH_FLOW_TTL`. The `atl_login`
+  cookie (path `/v1/auth`) ties them to the browser that started the login.
+- **Refresh**: Keycloak tokens are renewed 30 s before they expire. If Keycloak refuses, the session ends.
+
+:::caution Realm timeouts
+The realm's *SSO Session Idle* and *SSO Session Max* must be at least `SESSION_IDLE_TIMEOUT` and
+`SESSION_ABSOLUTE_LIFETIME`. With Keycloak's defaults, users are signed out after 30 minutes without activity.
+:::
+
+## Events and audit
+
+| Topic | Content |
+|---|---|
+| out `gateway.session.v1` | `created`, `failed`, `ended`: user ID, IP, user agent, method, reason; also step-ups |
+| out `audit.records.v1` | `gateway.session.create`, `login`, `end`, `bearer`; `gateway.apikey.authenticate`, `request`; `gateway.oauth.authenticate` |
+| in `authz.apikey.v1` | Drops the cached key |
+
+They go through a memory buffer, dropped with a log line when it is full.
 
 ## Configuration
 
 | Variable | Default | Description |
 |---|---|---|
-| `HTTP_ADDR` | `:8080` | Listen address |
-| `PRINCIPAL_SIGNING_KEY` | required | Base64 Ed25519 seed signing `X-Atl-Principal` |
-| `VALKEY_ADDR`, `VALKEY_PASSWORD` | `localhost:6379`, empty | Sessions, flows, rate limits, caches |
-| `KAFKA_BROKERS` | `localhost:19092` | Audit records, session events, API key invalidation |
-| `AUTHZ_URL` | `http://localhost:8081` | authz ConnectRPC endpoint |
-| `GATEWAY_ROUTES` | phase 1 table | `prefix=url,...`; longest prefix wins; `/v1/auth` is reserved |
-| `UPSTREAM_TIMEOUT` | `30s` | Wait for upstream response headers |
-| `WEB_ORIGINS` | `http://localhost:3000` | Allowed browser origins (CORS, CSRF) |
-| `WEB_URL` | first origin | Web app URL for post-login redirects |
-| `TRUSTED_PROXIES` | none | CIDRs allowed to set `X-Forwarded-For` |
-| `MAX_BODY_BYTES` | `10485760` | Request body limit |
-| `AUTH_DEV_LOGIN` | `false` | Dev login (development only; refused in production) |
-| `AUTH_DEV_USERNAME`, `AUTH_DEV_PASSWORD` | `admin`, `admin` | Dev login credentials |
-| `OIDC_ISSUER_URL` | empty | Enables OIDC; required in production (with `OIDC_CLIENT_SECRET`) |
+| `PRINCIPAL_SIGNING_KEY` | required | Signs principal tokens |
+| `VALKEY_ADDR`, `VALKEY_PASSWORD` | `localhost:6379`, empty | Sessions, limits, caches |
+| `GATEWAY_ROUTES` | every service on localhost | `prefix=url,…` |
+| `UPSTREAM_TIMEOUT` | `30s` | Wait for the headers of a service |
+| `WEB_ORIGINS` | `http://localhost:3000` | Allowed browser origins |
+| `WEB_URL` | first origin | Where the browser returns after login |
+| `TRUSTED_PROXIES` | none | Networks allowed to set `X-Forwarded-For` |
+| `MAX_BODY_BYTES` | `10485760` | Largest request body |
+| `AUTH_DEV_LOGIN` | `false` | Development login; refused in production |
+| `AUTH_DEV_USERNAME`, `AUTH_DEV_PASSWORD` | `admin`, `admin` | Its credentials |
+| `OIDC_ISSUER_URL` | empty | Keycloak realm; required in production |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | `intranet`, empty | Confidential client |
-| `OIDC_REDIRECT_URL` | `http://localhost:8080/v1/auth/callback` | Callback URL |
-| `OIDC_POST_LOGOUT_REDIRECT_URL` | `WEB_URL/` | After IdP logout |
+| `OIDC_REDIRECT_URL` | `http://localhost:8080/v1/auth/callback` | Callback |
+| `OIDC_POST_LOGOUT_REDIRECT_URL` | `WEB_URL/` | After the Keycloak logout |
 | `OIDC_SCOPES` | `openid,profile,email` | Requested scopes |
-| `OIDC_STEP_UP_ACR` | `passkey` | Session ACR set by a second factor step-up (must match authz `STEP_UP_ACR`) |
-| `SESSION_IDLE_TIMEOUT`, `SESSION_ABSOLUTE_LIFETIME` | `2h`, `12h` | Session lifetimes; must not exceed the realm's SSO Session Idle / Max (see below) |
-| `SESSION_COOKIE_SECURE` | `true` except development | Must stay `true` in production |
-| `AUTH_FLOW_TTL` | `10m` | Pending login lifetime |
-| `APIKEY_CACHE_TTL` | `1m` | API key validation cache |
-| `RATE_LIMIT_ENABLED`, `RATE_LIMIT_WINDOW` | `true`, `1m` | Rate limiting |
-| `RATE_LIMIT_AUTH`, `RATE_LIMIT_PUBLIC`, `RATE_LIMIT_ANONYMOUS` | `30`, `300`, `120` | Per IP, anonymous callers |
-| `RATE_LIMIT_AUTHENTICATED` | `1200` | Per user or API key |
-| `RATE_LIMIT_AUTH_FAILURES` | `10` | Failed logins / API keys per IP |
-| `PUBLIC_CACHE_TTL`, `PUBLIC_CACHE_MAX_BYTES` | `30s`, `1048576` | Public cache (`0s` disables) |
-| `EVENT_BUFFER` | `1024` | Async Kafka buffer |
-
-Plus the common `APP_ENV`, `LOG_LEVEL`, `METRICS_ADDR`, `OTEL_EXPORTER_OTLP_ENDPOINT`.
+| `OIDC_STEP_UP_ACR` | `passkey` | Must match `STEP_UP_ACR` of authz |
+| `OAUTH_AUDIENCES` | empty | Audiences of accepted access tokens; needs `OIDC_ISSUER_URL` |
+| `SESSION_IDLE_TIMEOUT`, `SESSION_ABSOLUTE_LIFETIME` | `2h`, `12h` | Session lifetime |
+| `SESSION_COOKIE_SECURE` | `true` except in development | Must stay `true` in production |
+| `AUTH_FLOW_TTL` | `10m` | Time to complete a login |
+| `APIKEY_CACHE_TTL` | `1m` | API key cache |
+| `RATE_LIMIT_ENABLED`, `RATE_LIMIT_WINDOW` | `true`, `1m` | Rate limit |
+| `RATE_LIMIT_AUTH`, `RATE_LIMIT_PUBLIC`, `RATE_LIMIT_ANONYMOUS` | `30`, `300`, `120` | Anonymous requests per IP |
+| `RATE_LIMIT_AUTHENTICATED` | `1200` | Requests per user or key |
+| `RATE_LIMIT_AUTH_FAILURES` | `10` | Failed logins and keys per IP |
+| `PUBLIC_CACHE_TTL`, `PUBLIC_CACHE_MAX_BYTES` | `30s`, `1048576` | Public cache; `0s` disables it |
+| `EVENT_BUFFER` | `1024` | Size of the Kafka buffer |

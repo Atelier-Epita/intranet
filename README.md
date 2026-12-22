@@ -1,44 +1,31 @@
 # Atelier Intranet
 
-ERP / intranet of L'Atelier, the EPITA makerspace association. Specs live in [`docs/specs`](docs/specs/project.md).
-
-## Requirements
-
-Go 1.27, Node 22 + pnpm 11, Docker with compose.
+ERP and intranet of L'Atelier, the EPITA makerspace association.
 
 ## Quick start
 
-```sh
-make hooks          # git hooks (lint + conventional commits)
-make up             # MongoDB, Kafka, Valkey, Permify, immudb, Garage (S3)
-cd web && pnpm install && pnpm dev   # http://localhost:3000
-```
-
-Run the Go services from the repository root (each reads its config from env vars, see `docker-compose.yml`
-for local values and `docs/dev/phase1-contracts.md` for ports):
+Needs Go 1.27, Node 22, pnpm 11 and Docker with compose.
 
 ```sh
-go run ./services/authz/cmd/authz
-go run ./services/gateway/cmd/gateway
+make hooks                                      # git hooks
+docker compose --profile apps up -d --build     # whole stack
 ```
 
-Whole stack in Docker: `docker compose --profile apps up -d --build`, web UI on http://localhost:3000.
-On a remote VM, copy `.env.example` to `.env`, set `PUBLIC_HOST` to the VM host name or IP and rebuild the web
-image; web (3000), gateway (8080), MCP server (8096), S3 (3900) and Keycloak (8180) are then reachable from
-other machines.
+Open http://localhost:3000 and log in with `admin` / `admin` (development only). To run the services from source or
+from a remote machine, read the [developer quick start](docs/site/docs/dev/quick-start.md).
 
-Local login: `admin` / `admin` (dev login, development only). Keycloak and OpenSearch: `make up-full`.
-Monitoring (Grafana on http://localhost:3001, `admin` / `admin`): `make up-monitoring`.
+`make help` lists the other tasks: lint, tests, coverage, images, code generation, security scans.
 
-API identifiers (enum values, routes) are English since the
-[English identifiers](docs/dev/english-identifiers.md) change; data stored with the old French values is not
-migrated: reset the local stack with `docker compose down -v` after upgrading.
+## Documentation
 
-## Common tasks
-
-`make help` lists every target: `lint`, `test`, `test-short`, `cover`, `build`, `images`, `generate`, `security`.
+| Where | Content |
+|---|---|
+| [`docs/specs`](docs/specs/project.md) | Specifications and decisions |
+| [`docs/site`](docs/site/README.md) | User guide, developer guide, API reference |
+| [`docs/dev/ci.md`](docs/dev/ci.md) | CI/CD |
+| [`deploy/helm/intranet`](deploy/helm/intranet/README.md) | Production chart |
 
 ## Layout
 
-`pkg/` shared Go libraries · `services/` microservices · `proto/` internal RPC · `web/` frontend ·
-`docs/` specs and documentation · `tools/` dev tooling · `dev/` local stack configuration.
+`pkg/` shared Go libraries · `services/` microservices · `proto/` internal RPC · `web/` frontend · `docs/`
+documentation · `deploy/` Helm chart · `tools/` scripts · `dev/` local stack configuration.

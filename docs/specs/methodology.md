@@ -16,7 +16,7 @@ The following document describes the methodology to use and follow when building
 
 - The Keycloak generated ID is the primary key of a user. Every user info can change without creating inconsistencies (except its ID).
 - Keycloak is the source of truth for users; use as many Keycloak features as possible.
-- Non-members (borrowers) are `ExternalPerson` entities with their own UUID, linkable later to a user.
+- Non-members (borrowers) are `ExternalPerson` entities with their own ULID.
 
 ## Data management
 

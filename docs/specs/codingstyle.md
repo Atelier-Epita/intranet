@@ -1,45 +1,44 @@
-# Coding Style
+# Coding style
 
-This project follows Google coding style guidelines (Go, TypeScript, Python).
+The project follows the Google style guides (Go, TypeScript, Python). Code, its comments and the technical
+documentation are in English; the user guide is in French.
 
-Documentation is located in the "docs/" folder (will be moved to its own repository later).
+## Documentation
 
-Code and its documentation must be in english.
+All documentation lives in `docs/`. Rules for every page:
 
-## User documentation
+- Short: say each thing once, in the page that owns it, and link to it from elsewhere.
+- Simple words, short sentences, tables for reference data. No history, no delivery status.
+- No example sections. Keep a command or a file only when the reader has to copy it.
 
-You must generate a documentation that explains how to use each module with multiple
-levels of depth, all the functionalities and their links with each other must be documented.
+### User guide (French)
 
-Also include a quick start guide, examples and a lower depth documentation that can be
-more easily understood by the final user and help them understand the structure and how-tos of the app.
+- One quick start.
+- One short page per module: what it is for, how to do each task, who can do it.
+- Reference tables: permissions, CSV formats, glossary.
 
-The README should be kept short, mostly used as a quickstart guide to run the app.
+### Developer guide (English)
 
-## Development documentation
+- Quick start, technologies, project structure, architecture, import formats.
+- API pages generated from OpenAPI, with the difference between public, authenticated and admin endpoints.
+- One page per service, with the same sections: role and limits, permissions, rules, events, data, configuration.
 
-The Docusaurus site must contain a developer guide, including but not limited to:
-- Quick start development guide
-- Technologies list
-- API (distinction between unsecured / authenticated / admin APIs), generated from OpenAPI
-- Project structure (services and dependencies between services)
-- Per service
-  - Service role and limits within the project
-  - Dependencies with libs and other services
-  - Service IO (Kafka messages or API)
-  - Database structure
-- Import formats (CSV)
+| Fact | Its page |
+|---|---|
+| Routes and payloads | `services/<name>/openapi.yaml` |
+| Permissions and their flags | `pkg/catalog/permissions.go` |
+| Permission needed by an action, env vars, collections | `docs/site/docs/dev/services/<name>.md` |
+| List of services, ports, dependencies | `docs/site/docs/dev/services/index.md` |
+| Topics and consumers | `docs/site/docs/dev/architecture/kafka.md` |
+| Versions | [techno](./techno.md) |
+
+A README only says how to run the project or the package.
 
 ## Code documentation
 
-Keep in-code documentation to the strict necessary, concise.
+Strictly what is needed: godoc (Go), TSDoc (TypeScript), Google docstrings (Python).
 
-- Go: godoc comments
-- TypeScript: TSDoc
-- Python: Google style docstrings
+## Size
 
-## Bloating
-
-Code must not be bloated and kept short.
-Files must be under 600 lines and should be kept under 300 lines.
-Generated files (protobuf, mocks, OpenAPI clients) and configuration files are excluded.
+No bloat. Files stay under 300 lines when possible and never exceed 600. Generated files (protobuf, mocks, OpenAPI
+clients) and configuration files are excluded.

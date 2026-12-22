@@ -1,9 +1,7 @@
 {
   "version.label": {"message": "Next", "description": "The label for version current"},
-  "sidebar.guide.category.Membres": {"message": "Members", "description": "The label for category 'Membres' in sidebar 'guide'"},
   "sidebar.guide.category.Mon profil": {"message": "My profile", "description": "The label for category 'Mon profil' in sidebar 'guide'"},
   "sidebar.guide.category.Rôles et permissions": {"message": "Roles and permissions", "description": "The label for category 'Rôles et permissions' in sidebar 'guide'"},
-  "sidebar.guide.category.Bientôt disponible": {"message": "Coming soon", "description": "The label for category 'Bientôt disponible' in sidebar 'guide'"},
   "sidebar.dev.category.Architecture": {"message": "Architecture", "description": "The label for category 'Architecture' in sidebar 'dev'"},
   "sidebar.dev.category.Services": {"message": "Services", "description": "The label for category 'Services' in sidebar 'dev'"},
   "sidebar.dev.category.API reference": {"message": "API reference", "description": "The label for category 'API reference' in sidebar 'dev'"}

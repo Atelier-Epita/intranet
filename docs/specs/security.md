@@ -7,13 +7,16 @@
 - Second factors are intranet-native: users register TOTP apps and WebAuthn security keys / passkeys in the
   intranet (`authz`, `/v1/authz/me/mfa`). TOTP secrets are encrypted with the user's data key (crypto-shredded
   at erasure). The first factor needs a session; adding more or deleting one needs a fresh step-up.
-- Step-up authentication: only destructive or privilege-changing writes (bank accounts, organisation and site
-  settings, role create/update/delete/assign, member create/delete/force-delete, member PII export) require a
-  second factor validation. Reads never do. The set is the `Sensitive` flag in `pkg/catalog/permissions.go`.
-  The factor must be less than 15 minutes old. The gateway verifies the factor through authz
+- Step-up authentication: only the writes flagged `Sensitive` in `pkg/catalog/permissions.go` require a second factor:
+  bank connections, organisation and site settings, role create/update/delete/assign, member
+  create/delete/force-delete, member PII export, Discord server authorization.
+- One read requires it too: the identity data and ID photo of a borrower. No other read does.
+- API keys and OAuth tokens never carry a step-up, and cannot enrol a second factor.
+- The factor must be less than 15 minutes old. The gateway verifies the factor through authz
   (`/v1/auth/step-up/challenge` and `/verify`), then sets the session `acr` (`passkey`) and `auth_time` that
   services check. Five failed verifications in 5 minutes lock step-up for the user (persisted). TOTP codes
   cannot be replayed.
+- The login is tied to the browser that started it (`atl_login` cookie).
 - Login history is ingested from Keycloak events and stored.
 - Local development: Keycloak is optional, a dev login (`admin` / `admin`) issues locally signed tokens.
   The gateway refuses to start if dev login is enabled with `APP_ENV=production`.
@@ -31,6 +34,9 @@ Permify is the single source of authorization. Allow only, deny by default.
   A grant on a node applies to every descendant.
 - **Global vs project**: project roles can only receive `project` permissions on their own project.
   Projects can never get global permissions (treasury, members, roles, ...).
+- **Site of a project**: `authz` reads it from the creation of the project, never from the caller. A project only
+  grants rights on resources of its own site. Moving a resource to another project needs the permission there too.
+- **Files** follow their owner resource: the service that owns it decides, with its real project.
 - **Keycloak role mapping**: a global role may be mapped to a Keycloak role; assignments are synced from Keycloak.
 - **Admin mode**: grants of `elevated` permissions only apply when the request carries `admin_mode=true`
   (Permify contextual attribute). Admin menus use non-elevated permissions.
@@ -56,6 +62,8 @@ Wildcards are only allowed as a trailing segment or for the site, so every patte
 - Optional expiry, rotation, IP/CIDR allow-list (enforced at the gateway), last-used tracking.
 - Stored hashed (only a prefix kept in clear), shown once at creation.
 - Every call made with an API key is audited like a user action.
+- When a member is deleted, their API keys, calendar link and personal webhooks are suspended until they are restored;
+  erasure removes them.
 
 ## AI assistants (MCP)
 
@@ -73,7 +81,8 @@ Wildcards are only allowed as a trailing segment or for the site, so every patte
 ## Audit
 
 - immudb, written by the `audit` service from Kafka.
-- Logged: all writes, sensitive reads (ID documents, finance, exports), all API key calls, login events.
+- Logged: all writes, sensitive reads (ID documents, bank data, payments, journal, exports), all API key calls, login
+  events.
 - Entries contain only identifiers (actor ID, resource ARN, action, timestamp, IP, request ID, outcome),
   never names, e-mails or free text containing PII.
 - Audit logs are kept after account erasure.
@@ -105,4 +114,6 @@ Wildcards are only allowed as a trailing segment or for the site, so every patte
 
 - Gateway rate limiting per IP and per user (Valkey), stricter on public endpoints.
 - Public data cached (Valkey + HTTP cache headers).
-- Security headers (CSP, HSTS, frame-ancestors, referrer policy).
+- Security headers on the gateway and the web server (`frame-ancestors`, `nosniff`, referrer policy, HSTS over HTTPS).
+- Outgoing calls to addresses given by users never follow redirects. Webhooks refuse private addresses; 3D printers may
+  be on the local network, but never on loopback or link-local addresses.

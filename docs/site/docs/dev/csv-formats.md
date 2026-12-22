@@ -1,278 +1,135 @@
 ---
 title: CSV formats
-description: Every CSV import and export of the services, with columns, value formats, limits and error reporting.
+description: Columns, value formats, limits and errors of every CSV import and export.
 ---
 
 # CSV formats
 
-CSV imports and exports are built on `pkg/csvx` (see [libraries](./libraries.md)): columns are declared once per
-type and drive parsing and writing. Implemented today: **members** (import, export) and **inventory** (items,
-consumables, locations). Other services have no CSV yet.
+Members, inventory and sales import and export CSV; borrowing only exports. Everything goes through `pkg/csvx` and
+`pkg/csvimport`.
 
-## Common rules
-
-### Reading (imports)
+## Reading a file
 
 | Rule | Behaviour |
 |---|---|
-| Upload | `multipart/form-data`, field `file`; body size capped by the service (see each format) |
-| Encoding | UTF-8; a leading BOM is skipped |
-| Separator | `,` or `;`, detected on the first line (more `;` than `,` means `;`) |
-| Quoting | standard CSV double quotes; rows may have a variable number of fields; leading spaces trimmed |
-| Header | required (line 1); names trimmed and lower-cased, so matching is case-insensitive; order free; unknown columns ignored |
-| Cells | trimmed; an empty cell is treated as absent (default value, or `required` error) |
-| Lists | multiple values in one cell are separated by `\|`; empty items dropped |
-| Row limit | above the limit the whole file is rejected (`400 invalid_csv`) |
-| Dry run | `dry_run=true` as query parameter or form field: validate only, write nothing |
+| Request | `multipart/form-data`, field `file`; `dry_run=true` validates without writing |
+| Encoding, separator | UTF-8, BOM accepted; `,` or `;`, detected on the first line |
+| Header | Required; order and case do not matter; unknown columns are ignored |
+| Cells | Trimmed; an empty cell means "not given" |
+| Lists | Values separated by `\|` |
 
-**Validation is all-or-nothing**: every row is parsed and validated first. If any error exists, the response is
-`422` with every error, `valid: 0`, and nothing is written. Otherwise the rows are written one by one (unless dry
-run) and each line gets its own outcome; a failure while writing one line (e.g. an unavailable provider) does
-not stop the others and is not rolled back.
+A file is checked completely first. If one line is wrong, nothing is written and the answer is 422 with every
+error. Otherwise the lines are written one by one, and a failure on one line does not undo the others.
 
-Errors use `csvx.LineError`; line numbers are 1-based physical lines of the file (header = line 1):
+The answer holds `dry_run`, `valid` (number of valid lines), `errors` and, after a real import, `lines` with the
+result of each line. An error holds `line` (the header is line 1), `column` and `message`:
 
-```json
-{"line": 3, "column": "personal_email", "message": "email"}
-```
-
-| Source | `column` | `message` |
+| Cause | `column` | `message` |
 |---|---|---|
-| Missing required header | column name (line 1) | `missing column`; no row is parsed |
-| Empty required cell | column name | `required` |
-| Cell parser | column name | parser message (e.g. `unknown status`, `invalid number`) |
-| Domain validation | **domain field name** (may differ from the CSV column, e.g. `site_ids`, `site_id`, `purchase.price`) | validation tag (`required`, `email`, `max`, `oneof`…) |
-| Other failures (inventory) | empty | problem code (e.g. `forbidden`) |
-| Malformed CSV (bad quoting) | empty | `encoding/csv` error text |
+| Missing column | its name | `missing column` |
+| Empty required cell | its name | `required` |
+| Unreadable value | its name | text such as `invalid number` |
+| Refused by the domain | field name, for example `site_ids` | code such as `email`, `max`, `not_found` |
+| Broken CSV | empty | parser message |
 
-Import response (`200` or `422`):
+## Writing a file
 
-```json
-{"dry_run": false, "valid": 2, "errors": [], "lines": [{"line": 2, "...": "per format"}]}
-```
+UTF-8 with BOM, separator `,`, lists joined with `|`, numbers with a dot. A cell starting with `=`, `+`, `-`, `@`,
+tab or CR gets a leading `'` so that a spreadsheet never runs it. Exports follow the filters of the list and the
+rights of the caller, and are audited.
 
-`lines` is only present after a real (non dry run) import with no errors.
-
-### Writing (exports)
-
-| Rule | Behaviour |
-|---|---|
-| Response | `200`, `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment` |
-| Encoding | UTF-8 with BOM (spreadsheet compatibility) |
-| Separator | `,`, LF line endings, standard quoting |
-| Lists | joined with `\|` |
-| Formula injection | a cell starting with `=`, `+`, `-`, `@`, tab or CR is prefixed with `'` (so `+33 6…` is exported as `'+33 6…`) |
-| Audit | every export is an audited read |
-| Filters | the list filters of the resource apply; results are limited to the caller's authz scope |
+| Export | Permission | Notes |
+|---|---|---|
+| `GET /v1/members/export.csv` | `members.member.export` (step-up) | Contains private fields |
+| `GET /v1/inventory/items/export.csv`, `consumables/export.csv` | `inventory.item.read` | Can be imported again to create copies |
+| `GET /v1/inventory/locations/export.csv` | `inventory.location.read` | Parents first: can be imported as is |
+| `GET /v1/sales/products/export.csv` | `sales.product.read` | Can be imported as is |
+| `GET /v1/borrowing/sheets/export.csv` | `borrowing.sheet.read_all` (admin mode) | At most 50 000 lines |
 
 ## Members
 
-### Import
-
-`POST /v1/members/import` — permission `members.member.create` on the whole member collection (a site-scoped
-grant is not enough). Limits: **1 MiB** request body (`400 invalid_file` above), **500** data rows.
+`POST /v1/members/import`: `members.member.create` on every member, 1 MiB, 500 lines.
 
 | Column | Required | Format |
 |---|---|---|
-| `first_name` | yes | text, 1–64 characters |
-| `last_name` | yes | text, 1–64 characters |
-| `personal_email` | no | bare e-mail address (no display name), ≤ 254 characters |
-| `phone` | no | optional `+`, then 6–24 characters among digits, space, `( ) . -` |
-| `poles` | no | `\|` list among `tech`, `bike`, `textile`, `mechanics`, `printing_3d`, `communication` |
-| `site` | no | **one** site ID matching `^[a-z0-9][a-z0-9_-]{0,63}$` |
-| `status` | no | key of an existing status; default `MEMBER_DEFAULT_STATUS` (`active`) |
+| `first_name`, `last_name` | yes | 1–64 characters |
+| `personal_email` | no | Address without display name, up to 254 characters |
+| `phone` | no | Optional `+`, then 6–24 digits, spaces or `( ) . -` |
+| `poles` | no | List of `tech`, `bike`, `textile`, `mechanics`, `printing_3d`, `communication` |
+| `site` | no | One site ID |
+| `status` | no | Key of a status; default `active` |
 
-Not importable: display name (defaults to `first_name last_name`), birth date, pronouns, locale (`fr`).
-Parser messages: `unknown pole (allowed: …)`, `invalid site identifier`, `unknown status`.
+Each line creates the accounts like the [normal creation](./services/members.md#provisioning). Its result holds
+`member_id`, or `provisioning_id` and `error` when a step failed and can be retried. Initial passwords are not
+returned.
 
-Each valid line is then created like `POST /v1/members` (Workspace + Keycloak provisioning, see
-[members](./services/members.md#provisioning)), sequentially. Line outcome:
-
-| Field | Meaning |
-|---|---|
-| `line` | line number |
-| `member_id` | member created |
-| `provisioning_id` + `error` | provisioning failed at a step (`workspace_failed`, `keycloak_failed`, `keycloak_link_failed`, `store_failed`); retry through `POST /v1/members/provisionings/:id/retry` |
-| `error` alone | problem code (e.g. `workspace_email_unavailable`, `unavailable`) |
-
-Initial Workspace passwords are **not** returned by the import (only by the single create).
-
-:::caution Line numbers
-The members handler recomputes the line of each valid row assuming one record per line from line 2. After a
-blank line or a quoted cell spanning several lines, validation errors and outcomes may point to the wrong line
-(errors raised by `csvx` itself are exact). The inventory imports keep exact line numbers.
-:::
-
-```csv
-first_name;last_name;personal_email;phone;poles;site;status
-Ada;Lovelace;ada@example.org;+33 6 12 34 56 78;tech|printing_3d;paris;active
-Jean;Dupont;;;bike;strasbourg;
-```
-
-### Export
-
-`GET /v1/members/export.csv` → `members.csv`. Permission `members.member.export` on the whole collection;
-audited as `members.member.export`. Filters: `q`, `status`, `pole`, `site`, `include_deleted` (also needs
-`members.member.delete`). Deleted and erased members are excluded by default. The file is built in memory
-(no pagination). Private fields are included.
-
-| Column | Content |
-|---|---|
-| `id` | member ID (Keycloak ID) |
-| `first_name`, `last_name`, `display_name` | names |
-| `workspace_email` | Workspace address |
-| `personal_email`, `phone` | private fields (decrypted) |
-| `poles` | `\|` list |
-| `site` | site IDs, `\|` list |
-| `status` | status key |
-
-```csv
-id,first_name,last_name,display_name,workspace_email,personal_email,phone,poles,site,status
-6f1c…,Ada,Lovelace,Ada Lovelace,ada.lovelace@atelier-maker.fr,ada@example.org,'+33 6 12 34 56 78,tech|printing_3d,paris,active
-```
+The export has the columns `id`, `first_name`, `last_name`, `display_name`, `workspace_email`, `personal_email`,
+`phone`, `poles`, `site`, `status`.
 
 ## Inventory
 
-Common to the three imports: **5 MiB** request body, **5000** data rows, errors sorted by line. Line outcome:
-`line`, `id`, `short_code` (items), `status` (`created`, or `exists` for locations), `error` (problem code).
-Exports are streamed row by row (common writing rules above). Upload errors: missing or unreadable `file`
-field (or body over 5 MiB) → `400 invalid_file`; unparsable file or more than 5000 rows → `400 invalid_csv`.
-Formats are also described in the [API reference](/dev/api/inventory).
+Each import accepts 5 MiB and 5000 lines. A line returns `id`, `short_code` (items), `status` (`created`, or `exists`
+for a location) and `error`.
 
-### Items and consumables import
+### Items and consumables
 
-`POST /v1/inventory/items/import` (tools and machines) and `POST /v1/inventory/consumables/import`.
-Each row is checked with `inventory.item.create` on the new item (site parent). Common columns:
+`POST /v1/inventory/items/import` takes tools and machines, `POST /v1/inventory/consumables/import` consumables.
+Both need `inventory.item.create` on every line.
 
 | Column | Required | Format |
 |---|---|---|
-| `name` | yes | text, ≤ 200 characters |
-| `description` | no | ≤ 4000 characters |
-| `category`, `brand`, `model`, `serial` | no | ≤ 64, 100, 100, 100 characters |
-| `site` | yes | site ID `^[a-z0-9][a-z0-9_-]{0,63}$` |
-| `location` | no | location ID, or name path in the site (`Salle A/Armoire 1`, case and accent insensitive); unresolved → `location` / `not_found` |
-| `project_id` | no | `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$` |
-| `tags` | no | `\|` list, ≤ 30 tags of ≤ 40 characters (normalised: lower case, no accents, words joined by `-`) |
-| `supplier` | no | ≤ 200 characters |
-| `purchase_price` | no | decimal ≥ 0, `.` or `,` as decimal mark |
-| `purchase_date` | no | `YYYY-MM-DD` |
-| `custom_fields` | no | `key=value\|key=value`, ≤ 30 pairs, key ≤ 64, value ≤ 500 characters |
+| `name` | yes | Up to 200 characters |
+| `site` | yes | Site ID |
+| `description` | no | Up to 4000 characters |
+| `category`, `brand`, `model`, `serial` | no | Up to 64, 100, 100 and 100 characters |
+| `location` | no | Location ID, or path of names: `Salle A/Armoire 1` |
+| `project_id` | no | Project ID |
+| `tags` | no | List, up to 30 |
+| `supplier` | no | Up to 200 characters |
+| `purchase_price`, `purchase_date` | no | Decimal with `.` or `,`; `YYYY-MM-DD` |
+| `custom_fields` | no | `key=value\|key=value`, up to 30 |
+| **Items** `kind` | no | `tool` (default) or `machine` |
+| **Items** `status` | no | `available` (default), `borrowed`, `in_maintenance`, `out_of_service`, `lost` |
+| **Items** `required_training_type_ids` | no | List of up to 20 training IDs |
+| **Consumables** `unit` | yes | `piece`, `m`, `g`, `kg`, `ml`, `l`, `sheet` |
+| **Consumables** `quantity`, `low_stock_threshold`, `unit_cost` | no | Decimal, 0 or more |
 
-Items only:
+Exports add `id`, `short_code` and `location_id`, which imports ignore.
 
-| Column | Required | Format |
-|---|---|---|
-| `kind` | no | `tool` (default) or `machine` |
-| `status` | no | `available` (default), `borrowed`, `in_maintenance`, `out_of_service`, `lost` |
-| `required_training_type_ids` | no | `\|` list of up to 20 training type IDs |
+### Locations
 
-Consumables only (`kind` is always `consumable`, status `available`):
-
-| Column | Required | Format |
-|---|---|---|
-| `unit` | yes | `piece`, `m`, `g`, `kg`, `ml`, `l`, `sheet` |
-| `quantity` | no | decimal ≥ 0, default 0 |
-| `low_stock_threshold` | no | decimal ≥ 0 |
-| `unit_cost` | no | decimal ≥ 0 |
-
-```csv
-name;site;location;kind;category;tags;purchase_price;purchase_date;custom_fields
-Perceuse Bosch;paris;Salle A/Armoire 1;tool;perçage;sans fil|18V;89,90;2025-10-02;voltage=18V
-Laser Epilog;paris;Salle B;machine;découpe;;12000;2024-01-15;
-```
-
-```csv
-name,site,unit,quantity,low_stock_threshold,unit_cost
-Contreplaqué 3 mm,paris,sheet,40,10,"4,50"
-Filament PLA noir,paris,kg,12,2,22
-```
-
-### Items and consumables export
-
-`GET /v1/inventory/items/export.csv` (`items.csv`, tools and machines) and
-`GET /v1/inventory/consumables/export.csv` (`consumables.csv`). Results are limited to the
-`inventory.item.read` scope; both audited as `inventory.item.export`. Filters: `q`, `site`, `location`, `kind`
-(must match the export, otherwise `422`), `status`, `category`, `tag`, `project`, `low_stock`,
-`include_deleted` (needs `inventory.item.read_all`).
-
-Columns: `id`, `short_code`, `kind`, `name`, `description`, `category`, `brand`, `model`, `serial`, `site`,
-`location` (name path), `location_id`, `status`, `project_id`, `tags`, `supplier`, `purchase_price`,
-`purchase_date`, `custom_fields` (keys sorted), then `required_training_type_ids` (items) or `unit`,
-`quantity`, `low_stock_threshold`, `unit_cost` (consumables). Numbers use `.`. The import ignores the extra
-columns (`id`, `short_code`, `location_id`…), so an export can be re-imported to create copies.
-
-### Locations import
-
-`POST /v1/inventory/locations/import`. Permission `inventory.location.create` per site.
+`POST /v1/inventory/locations/import` needs `inventory.location.create` on every site of the file.
 
 | Column | Required | Format |
 |---|---|---|
-| `site` | yes | site ID |
-| `path` | yes | names from the site root separated by `/` (`Salle A/Armoire 1`); each name 1–100 characters |
-| `type` | yes | key of a location type of the site (defaults: `room`, `furniture`, `shelf`, `bin`); else `type` / `unknown` |
-| `description` | no | ≤ 1000 characters |
+| `site` | yes | Site ID |
+| `path` | yes | Names from the root, separated by `/` |
+| `type` | yes | Key of a location type of the site (default ones: `room`, `furniture`, `shelf`, `bin`) |
+| `description` | no | Up to 1000 characters |
 
-Lines are processed in order: the parent of a path must exist or be created by an earlier line (otherwise
-`path` / `parent_not_found`). An existing path (compared case and accent insensitive) is reported `exists` and
-left unchanged.
-
-```csv
-site,path,type,description
-paris,Salle A,room,Atelier bois
-paris,Salle A/Armoire 1,furniture,
-paris,Salle A/Armoire 1/Étagère haute,shelf,Visserie
-```
-
-### Locations export
-
-`GET /v1/inventory/locations/export.csv` → `locations.csv`, limited to the `inventory.location.read` scope,
-audited as `inventory.location.export`. Filters: `site`, `parent`, `under`, `q`. Parents come before children,
-so the file can be re-imported as is. Columns: `id`, `site`, `path`, `type`, `description`, `parent_id`.
-
-```csv
-id,site,path,type,description,parent_id
-01J…A,paris,Salle A,room,Atelier bois,
-01J…B,paris,Salle A/Armoire 1,furniture,,01J…A
-```
+A parent must exist or come earlier in the file. A path that exists is left unchanged. The export adds `id` and
+`parent_id`.
 
 ## Sales products
 
-### Import
-
-`POST /v1/sales/products/import` (multipart field `file`, `dry_run=true` to validate only). Needs
-`sales.product.create` and `sales.product.update`. Same limits and upload errors as the inventory imports
-(5 MiB, 5000 rows). Each line **creates** a product, or **updates** the live product whose SKU matches (a variant
-SKU is refused: `sku` / `variant_sku`). Nothing is written when a line is invalid. Line outcome: `line`, `id`,
-`status` (`created` or `updated`), `error`.
+`POST /v1/sales/products/import` needs `sales.product.create` and `sales.product.update`: 5 MiB, 5000 lines. A line
+creates a product, or updates the one with the same SKU; the SKU of a variant is refused.
 
 | Column | Required | Format |
 |---|---|---|
-| `sku` | yes | `[A-Za-z0-9][A-Za-z0-9._-]{0,39}`, upper-cased; once per file (`duplicate_in_file`) |
-| `name` | yes | ≤ 200 characters |
-| `price` | yes | euros, ≥ 0, at most two decimals, `.` or `,` (`15,50`, `12.05 €`) |
+| `sku` | yes | Up to 40 letters, digits, `.`, `_`, `-`; stored in upper case; once per file |
+| `name` | yes | Up to 200 characters |
+| `price` | yes | Euros, two decimals, `.` or `,` |
 | `kind` | no | `good` (default), `service`, `design` |
-| `unit` | no | ≤ 16 characters |
-| `vat_rate` | no | percent: `20` (default), `10`, `5.5`, `2.1`, `0` |
-| `cost_price` | no | euros, like `price` |
-| `category` | no | category name (case and accent insensitive); unknown → `category` / `not_found` |
-| `active` | no | `true` / `false` (also `1`/`0`, `oui`/`non`, `yes`/`no`); default `true` |
-| `description` | no | ≤ 5000 characters |
-| `supplier_id`, `supplier_ref` | no | finance supplier ULID and its catalogue reference |
-| `inventory_item_id` | no | inventory item ULID |
-| `attributes` | no | default values `key=value\|key=value`, checked against the category schema |
+| `unit` | no | Up to 16 characters |
+| `vat_rate` | no | `20` (default), `10`, `5.5`, `2.1`, `0` |
+| `cost_price` | no | Euros |
+| `category` | no | Name of an existing category |
+| `active` | no | `true` (default) or `false`; `oui`, `non`, `yes`, `no`, `1`, `0` accepted |
+| `description` | no | Up to 5000 characters |
+| `supplier_id`, `supplier_ref` | no | Supplier ID in finance, its reference |
+| `inventory_item_id` | no | Inventory item ID |
+| `attributes` | no | `key=value\|key=value`, checked against the category |
 
-On update, empty cells keep the current value, and variants, bundle components and task templates are kept (they
-are edited in the web app).
-
-```csv
-sku;name;price;vat_rate;category;attributes;kind
-POLO-NAVY;Polo navy;15,50;20;Vêtements;colour=navy;
-DIGIT;Digitalisation d'un motif;30;20;;;service
-```
-
-### Export
-
-`GET /v1/sales/products/export.csv` → `produits.csv`, live products, audited as `sales.product.export`. Columns:
-`id`, `sku`, `name`, `kind`, `unit`, `price`, `vat_rate`, `cost_price`, `category`, `active`, `description`,
-`supplier_id`, `supplier_ref`, `inventory_item_id`, `attributes` (keys sorted). Amounts use `.` and two decimals.
-The file can be re-imported as is (`id` is ignored).
+On an update, an empty cell keeps the current value; variants, bundles and task templates do not change. The export
+adds `id`.

@@ -1,49 +1,86 @@
 ---
-title: Membres — aperçu
-sidebar_label: Aperçu
-description: Ce qu'est un membre dans l'intranet, ses comptes, son statut, son adhésion et son historique.
+title: Membres
+sidebar_label: Membres
+description: Créer, modifier, importer, exporter et faire partir des membres ; adhésions, mandats et formations.
 ---
 
-# Membres : aperçu
+# Membres
 
-Le module **Membres** (menu **Membres**, `/app/members`) est le point d'entrée pour les comptes de
-l'association. Il est géré par les administrateurs (bureau, coordinateurs) ; chaque membre peut consulter et
-compléter son propre profil (voir [mon profil](../profil/index.md)).
+Menu **Membres**. Chaque membre a un compte Google Workspace (`prenom.nom@…`), un compte de connexion, un profil, un
+statut, une adhésion par année scolaire et, éventuellement, des mandats et des formations. Votre propre fiche se gère
+dans [Mon profil](../profil/index.md).
 
-## Un membre, c'est…
+## Trouver un membre
 
-- **Deux comptes créés automatiquement** : un compte Google Workspace `prenom.nom@<domaine>` (tout membre en
-  reçoit un) puis un compte sur le serveur d'authentification (Keycloak), relié à ce compte Google.
-  L'identifiant Keycloak devient l'identifiant définitif du membre.
-- **Un profil** : prénom, nom, nom d'usage, pronoms, langue, avatar, coordonnées personnelles
-  (e-mail personnel, téléphone, date de naissance), pôles et sites.
-- **Un statut** (actif, bureau, alumni…, [personnalisable](../organisation.md#statuts-de-membre)).
-- **Des adhésions** : une par année scolaire (de septembre à août par défaut), renouvelée automatiquement
-  pour les statuts qui le prévoient. Il n'y a pas de cotisation.
-- **Des mandats** : les postes au bureau (président·e, trésorier·e…) avec dates de début et de fin.
-- **Des formations validées** : indicatives uniquement, elles n'empêchent jamais d'utiliser une machine.
-- **Un historique** : adhésions, changements de statut, mandats, formations, rôles attribués.
+La recherche porte sur le nom et l'adresse Workspace. Filtres : **Statut**, **Pôle**, **Site** et **Inclure les
+départs** (permission de suppression). La fiche a cinq onglets : **Profil**, **Historique**, **Mandats**,
+**Formations**, **Adhésions**.
 
-Sur la fiche d'un membre, ces informations sont réparties en onglets : **Profil**, **Historique**,
-**Mandats**, **Formations** et **Adhésions**, suivis de la section **Départ**.
+**Informations privées** (e-mail personnel, téléphone, date de naissance) : **Afficher** demande la permission
+`members.member.read_private` ; chaque consultation est auditée.
 
-## Ce qui est privé
+## Créer un membre
 
-L'e-mail personnel, le téléphone et la date de naissance ne sont visibles que par le membre lui-même et par
-les personnes ayant la permission sensible `members.member.read_private` (après
-[validation par second facteur](../roles/mode-admin.md#validation-par-second-facteur)). À l'écran, elles sont masquées
-sous **Informations privées** jusqu'à ce que vous cliquiez sur **Afficher**. Chaque consultation de ces
-données par un tiers est enregistrée dans le [journal d'audit](../audit.md).
-Ces données sont chiffrées avec une clé propre à chaque membre.
+1. **Nouveau membre**, puis au minimum **Prénom** et **Nom**. Validez avec votre second facteur si demandé.
+2. L'intranet crée le compte Google, le compte de connexion et l'adhésion de l'année.
+3. Transmettez le **Mot de passe Workspace initial**, affiché **une seule fois**, puis cliquez sur
+   **J'ai noté le mot de passe**. Le membre le changera à sa première connexion.
 
-## Départ d'un membre
+En cas de panne de Google ou de Keycloak, l'écran indique l'étape en échec et propose **Relancer la création**.
 
-Un départ n'efface pas tout de suite : les comptes sont suspendus et la suppression définitive a lieu
-**15 jours** plus tard (délai par défaut), ce qui laisse le temps d'annuler. L'historique d'adhésion est conservé
-sous un pseudonyme (« Ancien membre #xxxxxxxx »). Voir [départ et effacement](./details.md#départ-et-effacement).
+## Modifier un membre
 
-## Pour aller plus loin
+Onglet **Profil** :
 
-- [Tâches courantes](./taches.md) : créer, rechercher, modifier, importer, faire partir un membre.
-- [Détails](./details.md) : permissions, règles de validation, création des comptes, historique.
-- [Format d'import CSV](../import-csv.md).
+- **Modifier** : identité, pôles, sites. Affichez d'abord les informations privées pour pouvoir les changer.
+- **Changer le statut** : choisissez le statut, puis **Appliquer**.
+- **Redemander le formulaire d'accueil** : il s'affichera à la prochaine visite du membre.
+
+Onglets **Mandats** (poste, début, fin) et **Formations** (valider, révoquer). L'échéance d'une formation dépend de son
+type. Les formations sont indicatives : elles ne bloquent aucune machine.
+
+## Actions groupées
+
+Cochez des membres (200 au maximum), puis **Changer le statut**, **Définir les pôles**, **Définir les sites**,
+**Lancer le départ** ou **Restaurer**. Pôles et sites **remplacent** les valeurs existantes. Les échecs sont listés
+membre par membre.
+
+## Importer et exporter
+
+- **Importer (CSV)** : choisissez le fichier, **Vérifier le fichier**, puis **Importer N membres**. Rien n'est créé
+  tant qu'une ligne est en erreur. Voir le [format](../import-csv.md#membres).
+- **Exporter (CSV)** : reprend la recherche et les filtres en cours.
+
+## Adhésions
+
+Une adhésion couvre une année scolaire, de septembre à août. Elle est renouvelée automatiquement pour les
+[statuts](../administration.md#statuts) qui le prévoient. Il n'y a pas de cotisation.
+
+## Départ et effacement
+
+La section **Départ** est en bas de l'onglet **Profil**.
+
+| Étape | Effet |
+|---|---|
+| **Lancer le départ** | comptes suspendus, effacement programmé dans 15 jours |
+| **Annuler le départ** | avant l'échéance : comptes réactivés |
+| **Effacer immédiatement** | irréversible ; il faut saisir le nom du membre |
+
+À l'effacement, les données d'identité et les accès (rôles, clés d'API) sont supprimés. Les adhésions et les
+documents partagés restent, sous le nom « Ancien membre #… ». Le compte Google suspendu se supprime à la main dans la
+console Google.
+
+## Permissions
+
+| Permission | Permet | Second facteur |
+|---|---|---|
+| `members.member.read` | voir les membres, hors données privées | |
+| `members.member.read_private` | voir les informations privées | |
+| `members.member.create` | créer, importer, relancer une création | oui |
+| `members.member.update` | modifier profil, statut et mandats | |
+| `members.member.delete` | lancer ou annuler un départ, voir les départs | oui, pour agir |
+| `members.member.export` | exporter en CSV | oui |
+| `members.member.force_delete` | effacer immédiatement | oui |
+| `members.training.validate` | valider ou révoquer une formation | |
+
+Ces permissions peuvent être limitées à un site.

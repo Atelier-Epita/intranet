@@ -1,63 +1,97 @@
 ---
-title: Rôles et permissions — aperçu
+title: Rôles et permissions
 sidebar_label: Aperçu
-description: Comment l'intranet décide qui peut faire quoi, sur quelles ressources.
+description: Comprendre les permissions, gérer les rôles, le mode administrateur et le second facteur.
 ---
 
-# Rôles et permissions : aperçu
+# Rôles et permissions
 
-L'intranet suit un modèle proche de celui des grands fournisseurs cloud (« IAM ») : **tout est interdit par
-défaut**, et chaque droit est donné explicitement.
+Tout est interdit par défaut. Un droit s'obtient par un **rôle** :
 
-## Les quatre notions
+1. une **permission** est une action précise, comme `inventory.item.update` ;
+2. un rôle associe des permissions à des **ressources** : toute l'association, un site, un projet ou un seul objet ;
+3. le rôle est **attribué** à des personnes, dont les droits s'additionnent.
 
-```mermaid
-flowchart LR
-  P[Permission<br/>ex. inventory.item.update] --> G[Autorisation<br/>permission + ressources]
-  R[Ressources<br/>ex. tout l'inventaire de Paris] --> G
-  G --> Ro[Rôle<br/>ex. Lab Manager]
-  Ro --> U[Personnes et clés d'API]
-```
+Un droit donné sur un site ou un projet vaut pour tout ce qu'il contient. Les rôles par défaut et la liste des
+permissions sont dans les [détails](./details.md).
 
-1. **Permission** : une action précise, nommée `<module>.<objet>.<action>`, par exemple
-   `inventory.item.update` (modifier un objet de l'inventaire). La liste est fixe : c'est le
-   [catalogue des permissions](./details.md#catalogue-des-permissions).
-2. **Ressources** : *sur quoi* s'applique la permission, décrit par un identifiant de ressource
-   ([ARN](./arn.md)) : toute l'association, un site, un projet ou un seul objet.
-3. **Rôle** : un ensemble nommé d'autorisations (permission + ressources). Les rôles sont créés librement.
-4. **Attribution** : un rôle est attribué à des personnes ou à des [clés d'API](../profil/cles-api.md).
+## Gérer les rôles
 
-Une personne peut avoir plusieurs rôles : ses droits sont la **somme** de ses rôles. Il n'existe pas
-d'interdiction explicite (« deny ») : pour retirer un droit, on retire l'autorisation ou le rôle.
+**Administration** → **Rôles** (`authz.role.read`). Toute modification demande le [second facteur](#second-facteur).
 
-## Hiérarchie : un droit « descend »
+### Créer un rôle
 
-```mermaid
-flowchart TD
-  O[Association] --> S1[Site Paris]
-  O --> S2[Site Strasbourg]
-  S1 --> C1[Inventaire de Paris]
-  C1 --> I1[Perceuse 01J…]
-  S1 --> PR[Projet 01J…]
-  PR --> PRR[Ressources du projet]
-```
+1. **Nouveau rôle** : **Nom**, **Description** et, si besoin, **Rôle Keycloak associé** ; puis **Créer le rôle**.
+2. Onglet **Permissions** → **Ajouter une permission** : cochez les permissions (**Maj** + clic pour une plage),
+   choisissez leur **Portée**, puis **Ajouter**.
+3. **Enregistrer les permissions**. **Annuler les changements** revient à la version enregistrée.
 
-Un droit donné sur un nœud vaut pour tout ce qui est en dessous : un droit sur le site Paris couvre tous les
-objets de Paris ; un droit sur un projet couvre les ressources de ce projet.
+Pour retirer des permissions : cochez-les, **Retirer la sélection (N)**, puis enregistrez. L'onglet **Général** permet de
+modifier ou de supprimer le rôle (saisissez son nom). Un rôle marqué **Système** ne peut pas être supprimé.
 
-## Rôles globaux et rôles de projet
+### Attribuer ou retirer un rôle
 
-- **Rôles globaux** : définis pour l'association (ou un site). Ils peuvent être reliés à un rôle Keycloak.
-- **Rôles de projet** : créés par les responsables d'un projet, ils ne peuvent contenir que des permissions
-  « de projet » et uniquement sur **ce** projet. Un projet ne peut jamais obtenir de droit global
-  (trésorerie, membres, rôles…).
+Onglet **Titulaires** du rôle, ou **Administration** → **Attributions** (`authz.role.assign`).
 
-## Deux protections supplémentaires
+- **Attribuer le rôle** : cherchez les membres, cochez-les, puis **Attribuer à N membres**.
+- Pour retirer : cochez les titulaires, puis **Retirer à N titulaires**.
 
-- Certaines permissions sont **élevées** : elles ne s'appliquent qu'en [mode administrateur](./mode-admin.md).
-- Certaines permissions sont **sensibles** : elles exigent une [validation récente par second facteur](./mode-admin.md#validation-par-second-facteur).
+Avec un **Rôle Keycloak associé**, les personnes qui ont ce rôle dans Keycloak reçoivent automatiquement celui de
+l'intranet. Ces attributions, marquées « Via Keycloak », se retirent dans Keycloak.
 
-## Pour aller plus loin
+## Rôles de projet
 
-- [Tâches courantes](./taches.md) · [Les ARN expliqués simplement](./arn.md) ·
-  [Mode administrateur et second facteur](./mode-admin.md) · [Détails et rôles par défaut](./details.md)
+Les responsables d'un projet gèrent ses rôles dans l'onglet **Membres et rôles** du [projet](../projets.md#membres-et-rôles).
+Un rôle de projet ne contient que des permissions de projet, sur ce projet uniquement.
+
+## Ressources (ARN)
+
+Un ARN est l'adresse d'une ressource : `atl:<module>:<site>:<type>/<identifiant>`. `*` signifie « tous ».
+L'éditeur de permissions l'écrit pour vous à partir de la **Portée** :
+
+| Portée | ARN |
+|---|---|
+| **Toute l'organisation** | `atl:<module>:*:<type>/*` |
+| **Un site** | `atl:<module>:<site>:<type>/*` |
+| **Une ressource** | `atl:<module>:<site ou *>:<type>/<id>` |
+| Un projet (rôles de projet) | `atl:projects:<site>:project/<id>/*` |
+
+## Mode administrateur
+
+Certaines permissions sont **élevées** : elles donnent accès à tout, même à ce qui ne vous concerne pas. Elles ne
+comptent que si le **Mode administrateur** est activé dans le menu utilisateur.
+
+- Il n'ajoute aucun droit : il active ceux que vos rôles vous donnent déjà.
+- Un bandeau reste affiché tant qu'il est actif. Fermer l'onglet ou se déconnecter le désactive.
+- Laissez-le désactivé au quotidien : vos listes restent courtes.
+
+| Permission élevée | Permet |
+|---|---|
+| `authz.apikey.read`, `authz.apikey.revoke` | voir et révoquer toutes les clés d'API |
+| `inventory.item.read_all` | voir tous les objets, supprimés compris |
+| `borrowing.sheet.read_all` | voir et exporter toutes les fiches d'emprunt |
+| `events.event.manage_all` | gérer tous les événements |
+| `projects.project.read_all` | voir tous les projets |
+| `finance.invoice.import`, `finance.payment.import` | importer des factures et des paiements |
+
+## Second facteur
+
+Certaines permissions sont **sensibles** : elles demandent de confirmer votre identité avec un
+[second facteur](../profil/index.md#authentification-à-deux-facteurs).
+
+1. La fenêtre **Valider votre identité** s'ouvre au moment de l'action.
+2. Utilisez votre clé d'accès, ou saisissez le code de votre application TOTP.
+3. La validation reste valable **15 minutes**. Après 5 échecs en 5 minutes, elle est bloquée temporairement.
+
+| Domaine | Actions concernées |
+|---|---|
+| Rôles | créer, modifier, supprimer, attribuer |
+| Membres | créer, importer, exporter, lancer ou annuler un départ, effacer |
+| Organisation | modifier les mentions légales, les paramètres financiers, les sites |
+| Banque | gérer les connexions bancaires |
+| Discord | autoriser ou révoquer un serveur |
+| Emprunts | lire l'identité et la pièce d'identité d'un emprunteur externe |
+| Profil | ajouter un facteur supplémentaire, supprimer un facteur |
+
+À part la pièce d'identité, **consulter** ne demande pas de second facteur : ni les finances, ni le journal d'audit, ni les
+informations privées d'un membre. Les clés d'API ne peuvent jamais utiliser une permission sensible.

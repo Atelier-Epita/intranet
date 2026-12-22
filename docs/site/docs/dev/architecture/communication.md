@@ -1,66 +1,66 @@
 ---
 title: Communication
-description: External REST API, internal ConnectRPC calls, Kafka events and conventions.
+description: REST conventions, internal calls, gateway routes and the CloudEvents envelope.
 ---
 
 # Communication
 
 | Channel | Use | Conventions |
 |---|---|---|
-| REST/JSON via the gateway | Public API (browsers, scripts, devices) | `/v1/` URL versioning, one OpenAPI 3.1 spec per service, cursor pagination, RFC 9457 errors |
-| ConnectRPC | Internal synchronous queries (permission checks, lookups) | `proto/`, generated into `pkg/gen`; gRPC compatible, served over HTTP on the service port |
-| Kafka | Internal asynchronous events | Topics `<service>.<aggregate>.v1`, CloudEvents 1.0 JSON, key = aggregate ID |
+| REST through the gateway | Public API | `/v1/`, one OpenAPI file per service |
+| ConnectRPC | Questions to [authz](../api/rpc-authz.md) | `proto/`, generated into `pkg/gen` |
+| Internal REST | Calls between services | `pkg/svcclient`, with the caller's principal or a service principal |
+| Kafka | Events | See [Kafka topics](./kafka.md) |
 
-Devices and external integrations only use the HTTP API; Kafka is internal.
+Devices and integrations only use the REST API; Kafka is internal.
 
 ## REST conventions
 
-- **Errors**: `application/problem+json` with `type`, `title`, `status`, a machine-readable `code`, optional
-  `detail`, `instance` and per-field `fields` for validation errors (`pkg/problem`).
-- **Pagination**: `limit` (default 25, max 200) and an opaque `cursor`; responses are
-  `{"items": [...], "next_cursor": "..."}` (`pkg/pagination`). Lists are ordered by ascending ULID unless stated.
-- **Request ID**: a well-formed incoming request ID is reused, otherwise generated (`pkg/httpx`), and propagated
-  to audit records and logs.
-- **Health**: `/healthz` (liveness), `/readyz` (readiness: dependencies registered with `AddCheck`).
-  Prometheus metrics are served on a separate private listener (`METRICS_ADDR`).
+| Topic | Rule |
+|---|---|
+| Errors | `application/problem+json` (RFC 9457): `type`, `title`, `status`, stable `code`, optional `detail`, `instance`, and `fields` for validation errors |
+| Lists | `limit` (default 25, at most 200) and an opaque `cursor`; the answer holds `items` and `next_cursor` (absent on the last page) |
+| Request ID | `X-Request-Id`, reused when well formed, copied to logs and audit records |
+| Health | `/healthz` and `/readyz`; metrics are on their own private port |
 
-## Gateway routing
+## Gateway routes
 
-| Prefix | Upstream | Access |
-|---|---|---|
-| `/v1/auth/*` | gateway itself | see [gateway](../services/gateway.md) |
-| `/v1/public/settings` | authz | anonymous, cached |
-| `/v1/authz/*` | authz | authenticated |
-| `/v1/members/*` | members | authenticated |
-| `/v1/audit/*` | audit | authenticated |
-| `/v1/files`, `/v1/inventory`, `/v1/events`, `/v1/public/events`, `/v1/public/calendar`, `/v1/borrowing` | phase 2–3 services | planned |
-| `/v1/search` | [search](../services/search.md) | authenticated |
-| `/v1/devices` | [devices](../services/devices.md) | authenticated (device API keys: `/v1/devices/agent/*` only) |
+`GATEWAY_ROUTES` lists `prefix=url` pairs; the longest prefix wins, and a prefix matches whole path segments. The
+default covers every service below. An unrouted `/v1/*` path answers 503, a path outside `/v1/` 404.
 
-Upstreams come from `GATEWAY_ROUTES` (`prefix=url,...`, longest prefix wins). An unrouted `/v1/*` path answers
-503; paths outside `/v1/` answer 404; `/v1/public/*` is the only anonymous area.
+| Prefix | Service |
+|---|---|
+| `/v1/auth` | gateway itself |
+| `/v1/authz`, `/v1/public/settings` | authz |
+| `/v1/members` | members |
+| `/v1/audit` | audit |
+| `/v1/files` | files |
+| `/v1/inventory` | inventory |
+| `/v1/events`, `/v1/public/events`, `/v1/public/calendar`, `/v1/public/calendar.ics` | events |
+| `/v1/borrowing` | borrowing |
+| `/v1/projects` | projects |
+| `/v1/finance` | finance |
+| `/v1/bank` | bank-sync |
+| `/v1/notifications` | notifications |
+| `/v1/search` | search |
+| `/v1/devices` | devices |
+| `/v1/sales` | sales |
+| `/v1/discord` | discord |
+| `/v1/shortlinks` | shortlinks |
 
-## CloudEvents envelope
+`signatures` and `vision` are never routed; `mcp` has its own host. The anonymous routes are listed in
+[access levels](../api/access-levels.md#public-endpoints).
 
-`pkg/cloudevent` builds CloudEvents 1.0 structured-mode JSON:
+## Event envelope
 
-```json
-{
-  "specversion": "1.0",
-  "id": "01J…",
-  "source": "members",
-  "type": "members.member.created",
-  "subject": "<aggregate ID, also the Kafka key>",
-  "time": "2026-10-06T10:00:00Z",
-  "datacontenttype": "application/json",
-  "data": {},
-  "traceparent": "00-…",
-  "atlactorkind": "user",
-  "atlactorid": "<Keycloak ID>",
-  "atlsite": "paris",
-  "atlversion": 3
-}
-```
+Events are CloudEvents 1.0 in structured JSON (`pkg/cloudevent`):
 
-`type` follows `<service>.<aggregate>.<event>`. Extensions carry the actor, the site and the aggregate version;
-`traceparent` lets consumers continue the trace.
+| Attribute | Content |
+|---|---|
+| `id`, `time`, `source` | ULID, date and producing service |
+| `type` | `<service>.<aggregate>.<event>`, for example `members.member.created` |
+| `subject` | Aggregate ID, also the Kafka key |
+| `data` | JSON payload |
+| `traceparent` | W3C trace, so that consumers continue it |
+| `atlactorkind`, `atlactorid` | Who caused the event |
+| `atlsite`, `atlversion` | Site and version of the aggregate |

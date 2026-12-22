@@ -1,72 +1,71 @@
 ---
 title: Access levels
-description: Public, authenticated, permission-gated, admin-mode (elevated) and passkey (sensitive) endpoints.
+description: Public, authenticated, permission, admin mode and step-up endpoints, with the elevated and sensitive permissions.
 ---
 
 # Access levels
 
-Each endpoint falls into one of the levels below. Authentication is done by the gateway; every permission
-decision is taken by authz (deny by default) — see [authorization](../architecture/authorization.md).
+| Level | Who | Refusal |
+|---|---|---|
+| **Public** | Anyone, rate limited per IP | – |
+| **Authenticated** | A signed-in user or an API key; some personal routes refuse keys | 401 `unauthenticated` |
+| **Permission** | Holders of the permission on the resource, its project or its site | 403 `forbidden` |
+| **Elevated** | The same, in admin mode (`X-Atl-Admin-Mode: 1`) | 403 `admin_mode_required` |
+| **Sensitive** | The same, with a second factor validated less than 15 minutes ago; never an API key | 403 `step_up_required` |
 
-| Level | Who | How it is enforced | Marker in the reference |
-|---|---|---|---|
-| **Public** | anyone, no credentials | `security: []` in the OpenAPI file; still rate limited per IP | no lock |
-| **Authenticated** | any signed-in user or API key | the service (`pkg/principal` middleware or `authzclient`) refuses anonymous calls with `401 unauthenticated`; self-service endpoints (`/me`) need no permission | `session` / `apiKey` |
-| **Permission** | callers holding a permission on the resource (or a parent: site, project) | authz `Check` → `403 forbidden` | permission named in the summary |
-| **Elevated** (admin) | callers holding an *elevated* permission **and** in admin mode | header `X-Atl-Admin-Mode: 1` → principal claim `adm`; otherwise `403 admin_mode_required` | "elevated" in the summary |
-| **Sensitive** | callers holding a *sensitive* permission **and** a second factor step-up (TOTP or WebAuthn key registered in the intranet) less than 15 minutes old | principal ACR `passkey` + auth time; otherwise `403 step_up_required` (the web app then calls `POST /v1/auth/step-up/challenge` and `/verify`). API keys never get sensitive permissions | "sensitive" in the summary |
-
-Elevated and sensitive flags are declared in the permission catalogue (`pkg/catalog/permissions.go`).
+The permission of each action is in the *Permissions* table of its [service page](../services/index.md). The flags
+are declared in `pkg/catalog/permissions.go`.
 
 ## Public endpoints
 
-| Method | Path | Purpose |
+| Path | Purpose |
+|---|---|
+| `GET /v1/auth/config`, `/v1/auth/login`, `/v1/auth/callback` | Login |
+| `POST /v1/auth/dev-login` | Development only |
+| `GET /v1/public/settings`, `/v1/public/settings/contact-email.svg` | Organization, sites, contact address as an image |
+| `GET /v1/public/events`, `/v1/public/events/{id}` | Public events |
+| `GET /v1/public/calendar.ics` | Public calendar |
+| `GET /v1/public/calendar/{token}.ics` | Calendar of the owner of the token |
+
+## Personal endpoints
+
+These need no permission.
+
+| Path | Purpose | API keys |
 |---|---|---|
-| GET | `/v1/auth/config` | Available login methods |
-| GET | `/v1/auth/login`, `/v1/auth/callback` | OIDC Authorization Code + PKCE flow |
-| POST | `/v1/auth/dev-login` | Dev login (`APP_ENV=development` and `AUTH_DEV_LOGIN=true` only) |
-| GET | `/v1/public/settings` | Organization name, sites and public settings (cached by the gateway) |
+| `/v1/auth/me`, `/v1/authz/me/permissions` | Identity and permissions of the caller | yes |
+| `/v1/auth/logout`, `/v1/auth/step-up/*` | Session and step-up | no |
+| `/v1/authz/me/*` | Assignments, logins, API keys, second factors | no |
+| `/v1/members/me` | Own profile | public profile of the owner only |
+| `/v1/members/me/export`, `/v1/members/me/onboarding` | Data export, onboarding form | no |
+| `/v1/events/me/calendar-token` | Calendar link | no |
+| `/v1/discord/me/link` | Discord account | no |
+| `/v1/notifications` | Inbox, preferences, own webhooks | no |
+| `/v1/shortlinks` | Short links | no |
 
-## Authenticated, no permission (self-service)
+## Elevated permissions
 
-`GET /v1/auth/me`, `POST /v1/auth/logout`, `POST /v1/auth/step-up/challenge`, `POST /v1/auth/step-up/verify`,
-`GET /v1/auth/step-up` (dev login only), `GET /v1/authz/me/permissions`, `GET /v1/authz/me/assignments`,
-`GET /v1/authz/me/logins`, `/v1/authz/me/api-keys` (users only), `/v1/authz/me/mfa` (users only; once a factor
-exists, adding or deleting one needs a step-up),
-`GET /v1/members/me`, `GET /v1/members/me/export` (GDPR export of the caller's own data),
-`PUT /v1/members/me/onboarding` (only while the onboarding form is requested). Members can also
-read and partly update their own profile (`GET`/`PATCH /v1/members/{id}` on themselves). API keys only get their
-owner's public profile from `GET /v1/members/me`; they need
-the matching scopes to read or update them otherwise, and cannot use the export or the onboarding form.
-
-## Elevated permissions (admin mode)
-
-| Permission | Endpoints |
+| Permission | Gives |
 |---|---|
-| `authz.apikey.read` | `GET /v1/authz/api-keys` |
-| `authz.apikey.revoke` | `DELETE /v1/authz/api-keys/{key}` |
-| `inventory.item.read_all` | `GET /v1/inventory/items?include_deleted=true` (soft-deleted items) |
-| `events.event.manage_all` | read, update and delete any event, private ones included (`/v1/events/*`) |
-| `borrowing.sheet.read_all` | borrowing (in progress) |
-| `projects.project.read_all` | projects (not started) |
+| `authz.apikey.read`, `authz.apikey.revoke` | Every API key |
+| `inventory.item.read_all` | Deleted items |
+| `borrowing.sheet.read_all` | Every sheet, CSV export |
+| `events.event.manage_all` | Every event, private ones included |
+| `projects.project.read_all` | Every project |
+| `finance.invoice.import`, `finance.payment.import` | Migration from another tool |
 
-## Sensitive permissions (second factor step-up)
+## Sensitive permissions
 
-| Permission | Endpoints |
+Step-up covers writes that destroy something or change privileges:
+
+| Permission | Action |
 |---|---|
-| `audit.record.read` | `GET /v1/audit/records`, `GET /v1/audit/records/{id}` |
-| `authz.login.read` | `GET /v1/authz/logins` |
-| `members.member.read_private` | `GET /v1/members/{id}?private=true` (someone else's private fields; audited) |
-| `members.member.export` | `GET /v1/members/export.csv` (audited) |
-| `members.member.force_delete` | `DELETE /v1/members/{id}?force=true` (immediate erasure) |
-| `borrowing.identity.read` | borrowing (in progress): reading ID documents of external persons |
-| `finance.*` (issue, approve, budget, accounts, export) | finance (not started) |
+| `authz.role.create`, `update`, `delete`, `assign` | Roles, grants and assignments |
+| `members.member.create`, `delete`, `force_delete`, `export` | Accounts and export of personal data |
+| `settings.organization.update`, `settings.site.manage` | Settings |
+| `finance.account.manage` | Bank connections |
+| `discord.guild.authorize` | Discord servers |
 
-## Resource-scoped endpoints
-
-- **files**: reading needs `<service>.<type>.read` on the owner resource ARN, uploading and deleting
-  `<service>.<type>.update` (project resources: `projects.file.read` / `projects.file.write`); permissions
-  missing from the catalogue are denied.
-- **project roles and keys** (`/v1/authz/projects/{id}/…`): `projects.project.manage_roles` or
-  `projects.apikey.manage` on that project.
-- **members list**: filtered by the caller's read scope (global, per site).
+**One read needs it too**: the identity data and ID photo of a borrower (`borrowing.identity.read`). The rule is in
+the borrowing service, not in the catalogue. Adding or removing a second factor also needs a step-up once the user
+has one.

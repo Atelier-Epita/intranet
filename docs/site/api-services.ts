@@ -8,7 +8,7 @@ export interface ApiService {
   specPath: string;
 }
 
-/** Specs that do not exist yet (services in progress) are skipped automatically. */
+/** Services without a specification are skipped. */
 export const apiServices: ApiService[] = [
   'gateway',
   'authz',

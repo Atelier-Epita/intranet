@@ -1,51 +1,80 @@
 ---
 title: Kafka topics
-description: Topics, producers, consumers, event types and delivery guarantees.
+description: Topics with their producers, event types and consumers, and the delivery guarantees.
 ---
 
 # Kafka topics
 
-Topics are named `<service>.<aggregate>.v1`, carry CloudEvents JSON keyed by aggregate ID (audit records are
-plain JSON keyed by actor). Topics are auto-created locally.
+A topic is named `<service>.<aggregate>.v1` and carries [CloudEvents](./communication.md#event-envelope) keyed by
+aggregate ID. `audit.records.v1` is the exception: plain `audit.Record` JSON keyed by actor.
 
-## Implemented
+## Topics
 
-| Topic | Producer | Event types | Consumers |
-|---|---|---|---|
-| `audit.records.v1` | gateway, authz, members, files, inventory, events (borrowing in progress) | `audit.Record` JSON (not a CloudEvent) | audit (→ immudb) |
-| `authz.role.v1` | authz | `authz.role.created`, `updated`, `grants_replaced`, `deleted` | none yet |
-| `authz.assignment.v1` | authz | `authz.assignment.created`, `removed` | members (role history) |
-| `authz.apikey.v1` | authz | `authz.apikey.created`, `rotated`, `revoked` | gateway (API key cache invalidation) |
-| `members.member.v1` | members | `members.member.created`, `updated`, `status_changed`, `deleted`, `restored`, `erased` | authz (`erased`: revoke keys, remove assignments, delete login history), files (`erased`: delete the member's files), borrowing (in progress, group `borrowing-erasure`), events (`erased`: revoke the calendar token, remove from invitations, group `events-erasure`) |
-| `files.file.v1` | files | `files.file.uploaded`, `deleted` (identifiers only) | none yet |
-| `gateway.session.v1` | gateway | `gateway.session.created`, `failed`, `ended` | authz (`created` and `failed` → login history), members (`created` → missing profile, group `members-login`) |
-| `inventory.item.v1` | inventory | `inventory.item.created`, `updated`, `moved`, `status_changed`, `deleted`, `restored`, `purged` | none yet |
-| `inventory.stock.v1` | inventory | `inventory.stock.moved`, `low` | none yet (notifications later) |
-| `inventory.maintenance.v1` | inventory | `inventory.maintenance.plan_created`, `plan_updated`, `plan_deleted`, `task_due`, `task_completed` | none yet |
-| `inventory.issue.v1` | inventory | `inventory.issue.reported`, `updated`, `status_changed` | none yet |
-| `inventory.label.v1` | inventory | `inventory.label.print_requested` | none yet (devices later) |
-| `events.event.v1` | events | `events.event.created`, `updated`, `deleted` | events (Google Calendar worker, group `events-gcal`) |
+| Topic | Events | Consumers |
+|---|---|---|
+| `audit.records.v1` | Audit records of every service | audit |
+| `gateway.session.v1` | `created`, `failed`, `ended` | authz, members |
+| `authz.role.v1` | `created`, `updated`, `grants_replaced`, `deleted` | projects, discord |
+| `authz.assignment.v1` | `created`, `removed` | members, projects, discord |
+| `authz.apikey.v1` | `created`, `rotated`, `revoked` | gateway |
+| `members.member.v1` | `created`, `updated`, `status_changed`, `deleted`, `restored`, `erased` | authz, files, events, borrowing, projects, notifications, search, devices, discord |
+| `members.training.v1` | `type_created`, `type_updated`, `type_deleted`, `validated`, `revoked` | none |
+| `files.file.v1` | `uploaded`, `deleted` | none |
+| `inventory.item.v1` | `created`, `updated`, `moved`, `status_changed`, `deleted`, `restored`, `purged` | search |
+| `inventory.location.v1` | `created`, `updated`, `moved`, `deleted` | search |
+| `inventory.stock.v1` | `moved`, `low`, `reserved`, `released` | notifications |
+| `inventory.maintenance.v1` | `plan_created`, `plan_updated`, `plan_deleted`, `task_due`, `task_completed` | notifications |
+| `inventory.issue.v1` | `reported`, `updated`, `status_changed` | notifications |
+| `inventory.label.v1` | `print_requested` | devices |
+| `events.event.v1` | `created`, `updated`, `deleted` | events (Google Calendar), notifications, search, discord |
+| `borrowing.sheet.v1` | `created`, `updated`, `signature_requested`, `signature_declined`, `submitted`, `approved`, `checked_out`, `items_returned`, `returned`, `cancelled` | inventory, notifications, search |
+| `borrowing.person.v1` | `created`, `updated`, `photo_replaced`, `reactivated`, `archived`, `shredded` | none |
+| `borrowing.reminder.v1` | `due_soon`, `overdue` | notifications |
+| `projects.project.v1` | `created`, `updated`, `status_changed`, `member_added`, `member_removed`, `deleted` | notifications, search |
+| `finance.customer.v1`, `finance.supplier.v1` | `created`, `updated`, `deleted` | search |
+| `finance.quote.v1` | `created`, `updated`, `status_changed`, `converted`, `deleted` | sales, search |
+| `finance.invoice.v1` | `created`, `updated`, `deleted`, `issued`, `credited`, `payment_applied`, `archived` | sales, notifications, search |
+| `finance.payment.v1` | `recorded` | none |
+| `finance.purchase.v1` | `requested`, `updated`, `approved`, `refused`, `ordered`, `received`, `invoiced`, `paid`, `cancelled` | inventory, notifications, search |
+| `finance.expense.v1` | `created`, `updated`, `deleted`, `submitted`, `approved`, `refused`, `reimbursed` | notifications |
+| `finance.budget.v1` | `created`, `updated`, `deleted` | none |
+| `bank.connection.v1` | `created`, `authorized`, `consent_expiring`, `consent_expired`, `deleted` | notifications |
+| `bank.transaction.v1` | `imported` | finance |
+| `sales.label.v1` | `print_requested` | devices |
+| `sales.<type>.v1` (`category`, `product`, `asset`, `promotion`, `order`, `item`, `task`, `design`, `stock`) | See [sales](../services/sales.md#events) | none |
+| `signatures.envelope.v1` | `created`, `signed`, `completed`, `rejected`, `cancelled` | borrowing |
+| `devices.device.v1` | `registered`, `updated`, `status_changed`, `credentials_rotated`, `deleted` | none |
+| `devices.job.v1` | `queued`, `done`, `failed`, `cancelled` | none |
+| `devices.print.v1` | `recorded`, `attributed` | none |
+| `notifications.broadcast.v1` | `created` | notifications |
+| `notifications.delivery.v1` | `failed` | none |
 
-PII inside `members.member.v1` payloads (names, e-mails, phone, birth date, pronouns) is sealed with the
-member's data key; `gateway.session.v1` carries only the user ID, IP, user agent and method.
+## Consumer groups
 
-## In progress
-
-| Topic | Producer | Event types | Consumers | Status |
-|---|---|---|---|---|
-| `borrowing.sheet.v1` | borrowing | `borrowing.sheet.updated`, `submitted`, `approved`, `checked_out`, `items_returned`, `returned`, `cancelled` (see the [borrowing page](../services/borrowing.md)) | inventory (group `inventory-custody`, topic `INVENTORY_CUSTODY_TOPIC`: `checked_out` → `borrowed`, `items_returned` → `available`) | Producer in progress; the inventory consumer runs already |
-| `borrowing.person.v1` | borrowing | `borrowing.person.created`, `updated`, `photo_replaced`, `reactivated`, `archived`, `shredded` | none yet | In progress |
-| `borrowing.reminder.v1` | borrowing | `borrowing.reminder.due_soon`, `overdue` | none yet (notifications later) | In progress |
-
-Topics of later phases (projects, finance, devices, notifications, search) are listed in `docs/specs/architecture.md`.
+| Service | Group | Use |
+|---|---|---|
+| gateway | `gateway` | Drop cached API keys |
+| authz | `authz` | Login history; suspend, resume or revoke the access of a member |
+| members | `members`, `members-login` | Role history; profile at first login |
+| audit | `audit` | Write to immudb |
+| files | `files` | Delete the files of an erased member |
+| inventory | `inventory-custody`, `inventory-purchases` | Item status from sheets; stock from purchase receipts |
+| events | `events-gcal`, `events-erasure` | Google Calendar; calendar token and invitations of a member |
+| borrowing | `borrowing-erasure`, `borrowing-signing` | Member erasure; signature result |
+| projects | `projects-sync` | Members of a project |
+| sales | `sales-finance` | State of the quotes and invoices of an order |
+| finance | `finance-bank` | Match bank transactions |
+| notifications | `notifications-sources` | Turn events into notifications |
+| search | `search-indexer` | Refresh the index |
+| devices | `devices` | Label jobs; member erasure |
+| discord | `discord-events`, `discord-roles`, `discord-members` | Scheduled events, roles, unlinking |
 
 ## Delivery
 
-- **Producer** (`kafkax.Producer`): acknowledgement from all in-sync replicas; services publish through the
-  [outbox](./cqrs.md), except the gateway which publishes asynchronously through a bounded buffer (messages
-  are dropped and logged when the buffer is full or Kafka is down, so requests are never blocked).
-- **Consumer** (`kafkax.Consumer`): consumer group per service, offsets committed after successful handling.
-  A failing record is retried 5 times (500 ms backoff) then sent to `<topic>.dlq`. Handlers skip malformed
-  events instead of failing.
-- Consumers must be idempotent (at-least-once delivery): e.g. login history uses a unique `event_id`, role
-  history ignores duplicates.
+- Producers wait for every in-sync replica. Services publish through the [outbox](./cqrs.md), so an event is never
+  lost. The gateway publishes from a bounded memory buffer and drops with a log line when it is full.
+- Delivery is at least once: consumers are idempotent. A failing record is retried 5 times, then goes to
+  `<topic>.dlq`. A malformed event is logged and skipped.
+- Personal data in `members.member.v1`, `borrowing.person.v1`, `finance.customer.v1` and `finance.supplier.v1` is
+  sealed.
+- Topics are created automatically in the local stack.

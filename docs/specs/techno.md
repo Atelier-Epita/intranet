@@ -40,7 +40,7 @@ Only lightweight self-hosted models (old hardware, no GPU).
 
 ## Storage
 
-- PostgreSQL (18.6) — Permify datastore only (production deployed with CloudNativePG)
+- PostgreSQL (18.6) — Permify and Documenso only (production deployed with CloudNativePG)
 - Valkey (9.1.2)
 - Kafka (4.3.1, KRaft)
 - MongoDB (9.0.8)
@@ -67,7 +67,7 @@ Only lightweight self-hosted models (old hardware, no GPU).
 ## Tooling
 
 - lefthook (git hooks)
-- golangci-lint, eslint / biome, ruff, commitlint
+- golangci-lint, Biome, ruff, `tools/commit-msg.sh` (commit messages)
 - Security scanners on release only: gosec, govulncheck, trivy, semgrep, OWASP ZAP
 - oasdiff (API backward compatibility)
 - testcontainers-go (integration tests)

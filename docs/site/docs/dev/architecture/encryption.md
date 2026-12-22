@@ -1,39 +1,30 @@
 ---
 title: Encryption and crypto-shredding
 sidebar_label: Encryption
-description: Envelope encryption of personal data, KEK sources and crypto-shredding on erasure.
+description: Per-person data keys, the key that wraps them, and what each service seals.
 ---
 
 # Encryption and crypto-shredding
 
-Personal data (PII) is encrypted at field level with **envelope encryption** (`pkg/cryptox`):
+Personal data is encrypted field by field with `pkg/cryptox`. Each **subject** has its own data key (DEK, AES-GCM),
+stored in the `data_keys` collection of the service and wrapped by a key encryption key (KEK). The KEK comes from
+OpenStack Barbican in production and from `CRYPTO_KEK` locally.
 
-- each **subject** (Keycloak user ID, later external person ID) gets its own random **data encryption key**
-  (DEK), AES-GCM;
-- the DEK is stored **wrapped** by the **key encryption key** (KEK) in the `data_keys` collection of the
-  service database, together with the KEK fingerprint (rotation);
-- the KEK comes from OpenStack **Barbican** in production (`CRYPTO_KEK_SOURCE=barbican`) or from the
-  `CRYPTO_KEK` env var locally (`CRYPTO_KEK_SOURCE=env`, base64 32 bytes).
+**Crypto-shredding** is deleting the data key: every copy of the sealed data (state, events, Kafka, backups)
+becomes unreadable.
 
-```mermaid
-flowchart LR
-  KEK[KEK<br/>Barbican or env] -- wraps --> DEK[(data_keys:<br/>wrapped DEK per subject)]
-  DEK -- encrypts --> F[sealed fields<br/>state documents and event payloads]
-  E[Erasure] -- Keyring.Shred --> DEK
-```
+| Service | Subject | Sealed |
+|---|---|---|
+| members | member | Personal e-mail, phone, birth date; every personal field in events. Names stay clear in the state for search |
+| members | provisioning | Identity and initial password until the account is created |
+| borrowing | external person, or member | Names, birth date, contact, ID photo |
+| finance | customer or supplier | Name, address, e-mails and phone of individuals |
+| authz | user | TOTP secret |
+| bank-sync | connection | Bank token or session |
+| devices | device | Moonraker API key |
+| notifications | webhook | URL and signing secret |
 
-`Keyring.Seal` / `SealString` create the subject key on first use; `Open` returns `ErrShredded` once the key was
-destroyed. **Crypto-shredding** = deleting the DEK: every copy of the subject's sealed data (current-state
-documents, events, Kafka messages, backups) becomes unreadable without touching it.
+Sealed names are searched through a **blind index** (`pkg/blindindex`): keyed hashes of the words and of their
+prefixes. Its key is as sensitive as the KEK.
 
-## In members
-
-| Data | Storage |
-|---|---|
-| Member events (`members.member.*`) | every PII field sealed (first/last/display name, e-mails, phone, birth date, pronouns) |
-| `members` current state | `personal_email`, `phone`, `birth_date` sealed; names and Workspace e-mail in clear for search, replaced by a pseudonymous stub on erasure |
-| `provisionings` | PII and the initial password sealed with a per-provisioning subject |
-| Terms, mandates, trainings, role history | no PII (identifiers only) |
-
-Audit records never contain PII, so they are not encrypted and survive erasure.
-Erasure flow: see [main flows](./flows.md#member-erasure).
+Audit records hold no personal data, so they are kept after an [erasure](./flows.md#member-erasure).

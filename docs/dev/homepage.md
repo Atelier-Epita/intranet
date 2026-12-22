@@ -1,36 +1,22 @@
-# Homepage design
+# Public pages
 
-The **Graph paper** design is the production design of the whole site: public pages in `web/src/pages/` and
-`web/src/features/site/`, member area through `.paper` (grain only, no grid).
+The **graph paper** design covers the whole site: public pages in `web/src/pages/` and `web/src/features/site/`, and
+the member area through `.paper` (grain only, no grid). Textures are repeated SVG tiles, never gradients.
 
-Textures use repeated SVG grain/lines/dots, never gradients.
+## Home page
 
-## Main page
+- From 1024 × 640 it fits one screen. Smaller screens scroll, and the poles have their own screen (`?view=poles`).
+- The poles turn around the logo like gears. Picking one opens its sheet (`PoleSheet`); below 1024 px they are a grid.
+  Motion pauses on keyboard focus and is off with reduced motion. To replace a drawing, fill `POLE_IMAGES` in
+  `web/src/features/site/PoleSheet.tsx`.
+- The current public event, or the next one, is under the introduction. The full calendar is in the agenda.
+- A filled yellow button means "join"; a yellow outline or dot means now or selected.
+- Contact is a modal (`?modal=contact`). Each destination is linked once per page.
+- "Join" opens `/recruitment`, which works without the backend.
 
-It follows the visitor journey: who we are, what is on, "join", and the six poles. On
-viewports at least 1024 x 640 it fits one screen; smaller ones scroll rather than clip content. Below
-1024 px wide, the home page scrolls and the poles are their own screen (`?view=poles`).
-
-- The poles are the planets of a gear train around the logo: the ring is fixed, the poles orbit and
-  roll, labels stay upright. Picking one fills it in yellow and opens its sheet beside the train (`PoleSheet`: animated drawing from
-  `PoleScene`, text, previous / next; below 1024px the poles are a still grid of tiles, which the sheet replaces until closed). Motion
-  pauses on keyboard focus (phones have a button on the sheet), and is off with reduced motion. Replace drawings by
-  filling `POLE_IMAGES` in `web/src/features/site/PoleSheet.tsx`.
-- The running public event, otherwise the next one, sits under the introduction and leads to the agenda
-  (on the agenda page, the same card opens the event details).
-- No list of upcoming days: the full calendar is one step away in the navigation.
-- Meaning of the marks: filled yellow button = join; yellow outline or dot = now or selected.
-- Contact is a modal opened from the lower bar (`?modal=contact`).
-- Each destination is linked once per page; the header lists only what the page does not offer.
-
-Pole copy lives in `web/src/i18n/locales/site.fr.json` (English: `site.en.json`).
-
-Recruitment CTAs open the `/recruitment` public page rather than a first-visit modal. Its copy lives in
-`web/src/i18n/locales/recruitment.fr.json` and `recruitment.en.json`. It uses the public header and footer,
-works without the backend and links to the public events page.
+Texts are in `web/src/i18n/locales/`: `site.fr.json`, `recruitment.fr.json` and their `en` versions.
 
 ## Navigation
 
-`PublicNav` offers the same destinations on every public page: Home, Workshops (`/?view=poles`),
-Agenda and Join. From 1024px it is a top menu without Workshops, which the home page already shows;
-below, a bottom tab bar. The current destination carries `aria-current="page"`.
+`PublicNav` offers Home, Workshops (`/?view=poles`), Agenda and Join on every public page: a top menu from 1024 px
+(without Workshops), a bottom bar below. The current page has `aria-current="page"`.
