@@ -91,7 +91,7 @@ export function CameraCapture({ label, onCapture, disabled, multiple }: CameraCa
           </Button>
         </CameraViewer>
       )}
-      <div className="action-grid flex flex-wrap items-center gap-2">
+      <div className="action-grid photo-actions flex flex-wrap items-center gap-2">
         {live && !open && (
           <Button
             size="sm"

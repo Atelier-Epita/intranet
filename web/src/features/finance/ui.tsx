@@ -104,7 +104,9 @@ export function DetailList({ items }: { items: readonly DetailItem[] }) {
           item ? (
             <div key={item.label} className="min-w-0">
               <dt className="text-sm text-tertiary">{item.label}</dt>
-              <dd className="mt-0.5 break-words text-primary text-sm">{item.value}</dd>
+              <dd className="mt-0.5 break-words text-primary text-sm max-sm:text-md">
+                {item.value}
+              </dd>
             </div>
           ) : null,
         )}

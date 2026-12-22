@@ -36,15 +36,21 @@ export function DetailList(props: Props) {
 
 function ItemGrid({ items, className }: { items: DetailItem[]; className?: string }) {
   return (
-    <dl className={cx('grid @2xl:grid-cols-3 @sm:grid-cols-2 gap-x-6 gap-y-4', className)} data-ui>
+    <dl
+      className={cx(
+        'grid @2xl:grid-cols-3 @xs:grid-cols-2 gap-x-6 gap-y-4 max-sm:gap-y-5',
+        className,
+      )}
+      data-ui
+    >
       {items.map((item, i) => (
         <div
           // biome-ignore lint/suspicious/noArrayIndexKey: static list built by the caller.
           key={i}
-          className={cx('min-w-0', item.wide && '@sm:col-span-2')}
+          className={cx('min-w-0', item.wide && '@xs:col-span-2')}
         >
           <dt className="font-medium text-sm text-tertiary">{item.label}</dt>
-          <dd className="mt-0.5 break-words text-primary text-sm">
+          <dd className="mt-0.5 break-words text-primary text-sm max-sm:text-md">
             {item.value === undefined || item.value === null || item.value === ''
               ? '—'
               : item.value}
@@ -61,7 +67,7 @@ function RowList({ rows, className }: { rows: DetailRow[]; className?: string })
   return (
     <dl
       className={cx(
-        'grid @2xl:grid-cols-[repeat(2,minmax(8rem,max-content)_minmax(0,1fr))] @xs:grid-cols-[minmax(8rem,max-content)_minmax(0,1fr)] grid-cols-1 gap-x-6 @xs:gap-y-3 gap-y-1 text-sm',
+        'grid @2xl:grid-cols-[repeat(2,minmax(8rem,max-content)_minmax(0,1fr))] @xs:grid-cols-[minmax(8rem,max-content)_minmax(0,1fr)] grid-cols-1 gap-x-6 @xs:gap-y-3 gap-y-1 text-sm max-sm:@xs:gap-y-4 max-sm:text-md',
         className,
       )}
       data-ui

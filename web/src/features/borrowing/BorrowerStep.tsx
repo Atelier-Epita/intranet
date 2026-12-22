@@ -8,6 +8,7 @@ import type { BorrowerInput, Person } from '../../api/borrowingTypes';
 import { listMembers } from '../../api/members';
 import type { Member } from '../../api/memberTypes';
 import { useSession } from '../../app/SessionContext';
+import { ActionBar } from '../../components/ActionBar';
 import { AsyncPicker } from '../../components/form/AsyncPicker';
 import { Permissions } from '../../lib/permissions';
 import { ExternalPersonForm } from './ExternalPersonForm';
@@ -41,19 +42,27 @@ export function BorrowerStep({ onChoose }: { onChoose: (b: Borrower) => void }) 
       >
         <p className="font-semibold text-primary text-sm">{t('borrowing.borrower.who')}</p>
         {choices.map((c) => (
-          <RadioButton key={c} value={c} label={t(`borrowing.borrower.choices.${c}`)} />
+          <RadioButton
+            key={c}
+            value={c}
+            label={t(`borrowing.borrower.choices.${c}`)}
+            // Phones: one large card per choice.
+            className="max-sm:rounded-xl max-sm:selected:bg-brand-primary max-sm:p-4 max-sm:ring-1 max-sm:ring-secondary max-sm:selected:ring-2 max-sm:selected:ring-brand"
+          />
         ))}
       </RadioGroup>
       {choice === 'me' && (
-        <Button
-          size="lg"
-          className="max-w-full whitespace-normal max-sm:w-full sm:self-start"
-          onPress={() =>
-            onChoose({ kind: 'member', member_id: me.id, display_name: me.display_name })
-          }
-        >
-          {t('borrowing.borrower.chooseMe', { name: me.display_name })}
-        </Button>
+        <ActionBar row={(action) => <>{action}</>}>
+          <Button
+            size="lg"
+            className="max-w-full whitespace-normal max-sm:w-full sm:self-start"
+            onPress={() =>
+              onChoose({ kind: 'member', member_id: me.id, display_name: me.display_name })
+            }
+          >
+            {t('borrowing.borrower.chooseMe', { name: me.display_name })}
+          </Button>
+        </ActionBar>
       )}
       {choice === 'member' && (
         <AsyncPicker<Member>

@@ -202,6 +202,9 @@ Sidebar items are rectangular, 44px minimum, bold label, 4px transparent left bo
 ### Modals
 The only overlay: details, forms and confirmations share `AppModal`; there are no side panels. Hung from the top of the screen (8vh), so the header and tabs stay put while the height follows the content up to the screen height; never a fixed height, so short tasks leave no blank area. Widths: sm 31rem (confirmations), md 46rem (short forms, multi-step tasks), lg 62rem (long forms), xl 57 to 66rem with the screen (details). Content is drawn 10% larger than on the pages (`modal-scale`: text, icons, controls and gaps together), so body text is 15.4px. Inside, `Columns` and `DetailList` add columns from the width of the modal, not of the screen. 16px radius, blurred backdrop. On phones, a sheet rises from the bottom, as tall as its content. Backdrop click, Escape and close button dismiss. State lives in the URL.
 
+### Windows on phones
+Details, steps and long forms (`fill`, by default `lg` and `xl`) take the whole height; confirmations and short forms stay as tall as their content. The room is used, not left blank: values at 17.6px, choices as cards, photo buttons as tiles.
+
 ### Actions on phones
 One rule for every window: a single line pinned to the bottom, never a stack. Details use `ActionBar`: the main action fills the line, "Plus" opens the others as a list of 52px rows, destructive ones last and red. Forms and steps use the footer of the modal: back or cancel, then the main button filling the rest; a third button hides the one that only closes. Buttons inside the content (`ActionRow`) form two even columns, an odd last one across both.
 

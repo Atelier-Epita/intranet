@@ -24,6 +24,8 @@ export interface ModalShellProps {
   /** Escape, close button, backdrop click or the `close` of the content. */
   onClose: () => void;
   size?: ModalSize;
+  /** Phones: the whole screen height, for details, steps and long forms (default: `lg` and `xl`). */
+  fill?: boolean;
   /** Clicking the backdrop closes the modal (default true). */
   isDismissable?: boolean;
   children: Content;
@@ -52,13 +54,14 @@ const render = (content: Content | undefined, close: () => void) =>
 /**
  * Centred window of every overlay of the app (details, forms, confirmations), as tall as its
  * content and drawn 10% larger than the pages (`modal-scale`); a sheet rising from the bottom on
- * phones. Focus trap, Escape closes, focus restored to the trigger. Holds one `ModalFrame`; a flow
+ * phones, up to the top with `fill`. Focus trap, Escape closes, focus restored to the trigger. Holds one `ModalFrame`; a flow
  * made of several screens swaps frames inside a single shell, so the window never closes between.
  */
 export function ModalShell({
   isOpen = true,
   onClose,
   size = 'md',
+  fill = size === 'lg' || size === 'xl',
   isDismissable = true,
   children,
 }: ModalShellProps) {
@@ -68,16 +71,19 @@ export function ModalShell({
       onOpenChange={(open) => !open && onClose()}
       isDismissable={isDismissable}
       // Hung from the top: the header and the tabs stay put when the content changes height.
-      className="app-overlay max-sm:h-(--visual-viewport-height) max-sm:min-h-0 max-sm:px-0 sm:items-start max-sm:[--modal-pb:0px] max-sm:[--modal-pt:1.5rem] sm:[--modal-pb:1rem] sm:[--modal-pt:clamp(1rem,8vh,7rem)] [.app-overlay~&]:bg-overlay/40 [.app-overlay~&]:backdrop-blur-none"
+      className="app-overlay max-sm:h-(--visual-viewport-height) max-sm:min-h-0 max-sm:px-0 sm:items-start max-sm:[--modal-pb:0px] max-sm:[--modal-pt:0.5rem] sm:[--modal-pb:1rem] sm:[--modal-pt:clamp(1rem,8vh,7rem)] [.app-overlay~&]:bg-overlay/40 [.app-overlay~&]:backdrop-blur-none"
     >
       <Modal
         className={cx(
           'modal-scale flex overflow-hidden rounded-t-2xl max-sm:rounded-b-none',
+          fill && 'max-sm:h-full',
           'max-sm:zoom-in-100 max-sm:zoom-out-100 max-sm:slide-in-from-bottom max-sm:slide-out-to-bottom',
           SIZES[size],
         )}
       >
-        <Dialog className="flex overflow-hidden">{({ close }) => render(children, close)}</Dialog>
+        <Dialog className="flex overflow-hidden max-sm:h-full">
+          {({ close }) => render(children, close)}
+        </Dialog>
       </Modal>
     </ModalOverlay>
   );

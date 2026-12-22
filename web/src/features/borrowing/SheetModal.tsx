@@ -21,7 +21,7 @@ export function SheetModal({ canCreate = true }: { canCreate?: boolean }) {
   const created = useRef<string>(undefined);
 
   return (
-    <ModalShell isOpen={isOpen} onClose={creating ? create.close : sheet.close} size="md">
+    <ModalShell isOpen={isOpen} onClose={creating ? create.close : sheet.close} size="md" fill>
       {id ? (
         <SheetContent key={id} id={id} continued={created.current === id} />
       ) : (
