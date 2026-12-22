@@ -44,7 +44,7 @@ export function RecurrenceEditor(props: RecurrenceEditorProps) {
       <legend className="px-1 font-semibold text-primary text-sm">
         {t('eventsApp.recurrence.title')}
       </legend>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         <SelectField
           label={t('eventsApp.recurrence.freq')}
           value={v.freq}
@@ -91,7 +91,7 @@ export function RecurrenceEditor(props: RecurrenceEditorProps) {
         </fieldset>
       )}
       {simple && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid @md:grid-cols-2 gap-4">
           <SelectField
             label={t('eventsApp.recurrence.end')}
             value={v.end}

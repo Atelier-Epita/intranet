@@ -90,7 +90,7 @@ export function BankConnectionModal({ onClose }: { onClose: () => void }) {
       submitLabel={t('finance.bank.connect')}
     >
       <SensitiveNotice />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         <SiteField defaultToMember {...field('site_id')} isRequired />
         <SelectField
           label={t('finance.bank.fields.provider')}

@@ -113,6 +113,12 @@
 .pole-switcher button[aria-pressed="true"] .gear-planet {
   fill: var(--color-brand-500);
 }
+/* Unlayered rules win over `lg:hidden`: the desktop page keeps the big gears only. */
+@media (min-width: 1024px) {
+  .pole-switcher {
+    display: none;
+  }
+}
 @media (max-width: 1023px) {
   .sheet-bar .sheet-step {
     display: none;

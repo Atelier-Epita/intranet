@@ -91,7 +91,7 @@ function Summary({ d, lang }: { d: Dashboard; lang: string }) {
     ['tasksFailed', String(failed)],
   ] as const;
   return (
-    <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="mb-6 grid @3xl:grid-cols-4 @md:grid-cols-2 gap-3">
       {tiles.map(([key, value, tone]) => (
         <StatCard key={key} label={t(`sales.dashboard.${key}`)} value={value} tone={tone} />
       ))}
@@ -114,7 +114,7 @@ function Body({ d, lang }: { d: Dashboard; lang: string }) {
           empty={<EmptyState title={t('sales.dashboard.empty')} compact />}
         />
       </PanelSection>
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid @2xl:grid-cols-2 gap-6">
         <PanelSection title={t('sales.dashboard.workload')}>
           {d.workload.length === 0 ? (
             <p className="text-sm text-tertiary">{t('sales.dashboard.noWorkload')}</p>

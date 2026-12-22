@@ -56,7 +56,7 @@ export function PlanModal({ itemId, onClose }: { itemId: string; onClose: () => 
         error={errors.title}
         onChange={set('title')}
       />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         {(['every_days', 'every_uses'] as const).map((key) => (
           <TextInput
             key={key}

@@ -70,7 +70,7 @@ function OrderForm({ order, onClose }: { order?: Order; onClose: (created?: stri
       size="xl"
       {...form.modal}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         {order ? (
           <TextInput
             label={t('sales.orders.fields.site')}

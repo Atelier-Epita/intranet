@@ -13,14 +13,14 @@ import { type RowAction, RowActionsMenu } from './RowActionsMenu';
 
 export type { RowAction } from './RowActionsMenu';
 
-/** Breakpoint under which a column is hidden (secondary information on phones). */
+/** Table width under which a column is hidden (secondary information when room is short). */
 export type HideBelow = 'sm' | 'md' | 'lg' | 'xl';
 
 const HIDE: Record<HideBelow, string> = {
-  sm: 'max-sm:hidden',
-  md: 'max-md:hidden',
-  lg: 'max-lg:hidden',
-  xl: 'max-xl:hidden',
+  sm: '@max-lg:hidden',
+  md: '@max-[38rem]:hidden',
+  lg: '@max-2xl:hidden',
+  xl: '@max-[52rem]:hidden',
 };
 
 export interface Column<T> {
@@ -111,7 +111,7 @@ export function DataTable<T>({
   }
 
   return (
-    <TableCard.Root size={size} data-ui>
+    <TableCard.Root size={size} className="@container" data-ui>
       {header}
       {selectable && selectedIds.size > 0 && (
         <BulkBar count={selectedIds.size} onClear={() => onSelectionChange(new Set())}>

@@ -131,7 +131,7 @@ export function LineEditor({ rows, onChange, errors = {}, extra }: LineEditorPro
                 />
               </div>
               {extra?.(row, set, i)}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="grid @3xl:grid-cols-6 @lg:grid-cols-3 grid-cols-2 gap-3">
                 {input('quantity', 'quantity', { inputMode: 'decimal' })}
                 {input('unit', 'unit', { maxLength: 16 })}
                 {input('unitPrice', 'unit_price_cents', { inputMode: 'decimal' })}

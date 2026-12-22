@@ -76,7 +76,7 @@ function ProductForm({ product, onClose }: { product?: Product; onClose: () => v
 
   return (
     <FormModal onClose={onClose} title={title} size="xl" {...form.modal}>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         <TextInput
           label={t('sales.products.fields.name')}
           isRequired
@@ -151,7 +151,7 @@ function ProductForm({ product, onClose }: { product?: Product; onClose: () => v
       />
       {(can(P.supplierRead) || can(P.inventoryRead)) && (
         <Section title={t('sales.products.sourcing')}>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid @md:grid-cols-2 gap-4">
             {can(P.supplierRead) && (
               <PartyPicker
                 party="suppliers"

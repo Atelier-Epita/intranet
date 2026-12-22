@@ -8,7 +8,9 @@ import { amountDue, isOverdue } from './queries';
 import { FinanceStatus, InvoiceStatus, Money } from './ui';
 
 const AMOUNT = 'text-right whitespace-nowrap';
-const name = (text: string) => <span className="block max-w-36 truncate sm:max-w-64">{text}</span>;
+const name = (text: string) => (
+  <span className="block max-w-[max(9rem,30cqi)] truncate">{text}</span>
+);
 
 /** Columns of a quote table (list page and project treasury). */
 export function quoteColumns(t: TFunction, lang: string): Column<Quote>[] {

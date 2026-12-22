@@ -21,6 +21,9 @@
   }
   .bg-gears svg {
     position: absolute;
+    /* One drawing unit is 1/16 rem: the gears follow the scale of the page. */
+    width: 0.0625rem;
+    height: 0.0625rem;
     overflow: visible;
   }
   .bg-gears [data-corner="top"] {

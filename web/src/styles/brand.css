@@ -82,7 +82,7 @@
   --color-utility-brand-700: var(--color-brand-900);
 
   /* Layout sizes shared by the shell. */
-  --spacing-sidebar: 16rem;
+  --spacing-sidebar: 12rem;
   --spacing-topbar: 4.5rem;
 }
 

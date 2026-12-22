@@ -124,7 +124,7 @@ function CostSummary({ costs }: { costs: ProjectCosts }) {
   const na = t('projects.costs.unavailable');
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 grid-cols-1 gap-3">
         <StatCard label={t('projects.costs.manual')} value={money(costs.manual.total_cents)} />
         <StatCard
           label={t('projects.costs.inventory')}

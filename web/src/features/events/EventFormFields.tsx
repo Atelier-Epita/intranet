@@ -62,7 +62,7 @@ export function EventFormFields({
         checked={v.all_day}
         onChange={(allDay) => onChange(withAllDay(v, allDay))}
       />
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid @lg:grid-cols-2 gap-4">
         <DateTimeField
           label={t('eventsApp.fields.start')}
           value={v.start}
@@ -80,7 +80,7 @@ export function EventFormFields({
           isRequired
         />
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid @lg:grid-cols-2 gap-4">
         <SiteField
           defaultToMember={isNew}
           label={t('eventsApp.fields.site')}

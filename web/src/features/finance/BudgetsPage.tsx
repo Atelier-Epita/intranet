@@ -49,7 +49,7 @@ export function BudgetsPage() {
       isRowHeader: true,
       cell: (b) => (
         <span className="flex min-w-0 flex-col">
-          <span className="block max-w-48 truncate">{b.name}</span>
+          <span className="block max-w-[max(12rem,30cqi)] truncate">{b.name}</span>
           <span className="text-tertiary text-xs">
             {siteName(b.site_id)} · {b.fiscal_year}
           </span>

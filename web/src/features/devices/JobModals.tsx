@@ -107,7 +107,7 @@ export function ManualLogModal({ device, onClose }: ModalProps) {
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity of their own.
             key={i}
-            className="flex flex-col gap-2 sm:flex-row sm:items-end"
+            className="flex @md:flex-row flex-col @md:items-end gap-2"
           >
             <ItemPicker
               label={t('devices.log.item', { n: i + 1 })}

@@ -24,7 +24,7 @@ function Group({ legend, children }: { legend: string; children: ReactNode }) {
   return (
     <fieldset className="flex flex-col gap-4 border-secondary border-t pt-4">
       <legend className="pr-2 font-semibold text-primary text-sm">{legend}</legend>
-      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+      <div className="grid @md:grid-cols-2 gap-4">{children}</div>
     </fieldset>
   );
 }
@@ -65,7 +65,7 @@ export function ItemFormFields({ values, onChange, errors, create }: ItemFormFie
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         {create && (
           <SelectField
             label={t('inventory.fields.kind')}

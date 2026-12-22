@@ -8,6 +8,7 @@ import { usePrefsTheme } from '../../../components/PrefsProvider';
 import type { Lang } from '../../../lib/cookies';
 import { APP_TIME_ZONE } from '../../../lib/dates';
 import { ariaLocale } from '../../../lib/locale';
+import { rootFontSize } from '../../../lib/rootFontSize';
 import {
   type CalendarEntry,
   type IsoRange,
@@ -91,7 +92,12 @@ export function EventCalendar({
     firstDayOfWeek: preview ? selectedDate.dayOfWeek : 1,
     isDark: theme === 'dark',
     isResponsive: true,
-    weekOptions: { gridHeight: 720, nDays: preview ? 5 : 7, eventOverlap: false, gridStep: 60 },
+    weekOptions: {
+      gridHeight: 45 * rootFontSize(),
+      nDays: preview ? 5 : 7,
+      eventOverlap: false,
+      gridStep: 60,
+    },
     dayBoundaries: { start: '00:00', end: '24:00' },
     calendars: {
       [SX_CALENDARS.event]: palette(SX_CALENDARS.event, 'blue'),

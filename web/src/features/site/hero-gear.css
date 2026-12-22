@@ -3,6 +3,8 @@
   --orbit-period: 60s;
   display: grid;
   justify-items: center;
+  /* The corners of the turning square must not widen the page while it arrives. */
+  overflow-x: clip;
   margin-block: 0.5rem 1rem;
 }
 .hero-gear-train {

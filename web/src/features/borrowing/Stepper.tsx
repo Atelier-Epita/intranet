@@ -46,7 +46,7 @@ export function Stepper<K extends string>({
       className="outline-hidden"
       data-ui
     >
-      <p className="mb-1 font-medium text-sm text-tertiary sm:hidden">
+      <p className="mb-1 @md:hidden font-medium text-sm text-tertiary">
         {t('borrowing.create.stepOf', { n: index + 1, total: steps.length })} ·{' '}
         <span className="text-primary">{labelOf(current)}</span>
       </p>
@@ -93,7 +93,7 @@ function StepMark({ n, label, done, active }: StepMarkProps) {
       />
       <span
         className={cx(
-          'flex min-w-0 items-center gap-1.5 text-sm max-sm:sr-only',
+          '@max-md:sr-only flex min-w-0 items-center gap-1.5 text-sm',
           active ? 'font-semibold text-primary' : 'text-tertiary',
         )}
       >

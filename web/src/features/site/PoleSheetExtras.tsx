@@ -30,7 +30,7 @@ export function PoleActions({ pole }: { pole: Pole }) {
 export function PoleSwitcher({ pole, onSelect }: { pole: Pole; onSelect: (pole: Pole) => void }) {
   const { t } = useTranslation();
   return (
-    <fieldset className="pole-switcher lg:hidden">
+    <fieldset className="pole-switcher">
       <legend className="sr-only">{t('site.switchPole')}</legend>
       {POLES.map((name) => (
         <button

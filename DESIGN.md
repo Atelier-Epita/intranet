@@ -62,7 +62,7 @@ spacing:
   md: "16px"
   lg: "24px"
   xl: "32px"
-  sidebar: "16rem"
+  sidebar: "12rem"
   topbar: "4.5rem"
 components:
   button-primary:
@@ -163,7 +163,7 @@ A cool paper-and-ink palette with a single warm accent.
 
 ## Layout
 
-Member area: fixed 16rem sidebar, 4.5rem topbar, content up to 1280px. Module list pages are the only full pages; details,
+Member area: 12rem sidebar resizable from 11.25 to 17rem (icons only at 4.5rem), its text fitted to the longest label, 4.5rem topbar, content over the whole width. The root size grows with the screen (`styles/global.css`). Module list pages are the only full pages; details,
 forms and confirmations open in centred modals driven by URL search params. Below `lg` the shell becomes a one-hand
 mobile layout: bottom bar, panels rising from the bottom, folded filters, pinned actions. Breakpoints: 320, 600, then Tailwind
 defaults; no overlap from 360px upward. Spacing follows the 4px Tailwind scale (cards use 16px mobile, 20px from `sm`).
@@ -200,7 +200,7 @@ Rounded 12px, 3px left border and a 35% wash by tone (blue default, teal success
 Sidebar items are rectangular, 44px minimum, bold label, 4px transparent left border turning yellow when current, hover on `bg-primary_hover`. Mobile uses a bottom bar with home, two modules, a QR reader button and menu. The button opens a sheet with the camera already running, the label code field, then the creation shortcuts.
 
 ### Modals
-The only overlay: details, forms and confirmations share `AppModal`; there are no side panels. Hung from the top of the screen (8vh), so the header and tabs stay put while the height follows the content up to the screen height; never a fixed height, so short tasks leave no blank area. Widths: sm 31rem (confirmations), md 46rem (short forms, multi-step tasks), lg 62rem (long forms), xl 57 to 66rem with the screen (details). Content is drawn 10% larger than on the pages (`modal-scale`: text, icons, controls and gaps together), so body text is 15.4px. Inside, `Columns` and `DetailList` add columns from the width of the modal, not of the screen. 16px radius, blurred backdrop. On phones, a sheet rises from the bottom, as tall as its content. Backdrop click, Escape and close button dismiss. State lives in the URL.
+The only overlay: details, forms and confirmations share `AppModal`; there are no side panels. Hung from the top of the screen (8vh), so the header and tabs stay put while the height follows the content up to the screen height; never a fixed height, so short tasks leave no blank area. Widths: sm 31rem (confirmations), md 46rem (short forms, multi-step tasks), lg 62rem (long forms), xl 57 to 66rem with the screen (details). All but sm are resized from their right edge. Content is drawn 10% larger than on the pages (`modal-scale`: text, icons, controls and gaps together), so body text is 15.4px. Inside, `Columns` and `DetailList` add columns from the width of the modal, not of the screen. 16px radius, blurred backdrop. On phones, a sheet rises from the bottom, as tall as its content. Backdrop click, Escape and close button dismiss. State lives in the URL.
 
 ### Windows on phones
 Details, steps and long forms (`fill`, by default `lg` and `xl`) take the whole height; confirmations and short forms stay as tall as their content. The room is used, not left blank: values at 17.6px, choices as cards, photo buttons as tiles.

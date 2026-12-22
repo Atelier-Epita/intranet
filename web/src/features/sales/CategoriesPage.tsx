@@ -25,7 +25,7 @@ export function CategoriesPage() {
       header: t('sales.categories.fields.name'),
       isRowHeader: true,
       cell: (c) => (
-        <span className="block max-w-48 truncate font-medium sm:max-w-80">{c.name}</span>
+        <span className="block max-w-[max(12rem,30cqi)] truncate font-medium">{c.name}</span>
       ),
     },
     {
@@ -33,7 +33,7 @@ export function CategoriesPage() {
       header: t('sales.categories.attributes'),
       cell: (c) =>
         c.attributes.length > 0 ? (
-          <span className="block max-w-56 truncate text-tertiary sm:max-w-96">
+          <span className="block max-w-[max(14rem,30cqi)] truncate text-tertiary">
             {c.attributes.map((a) => a.label).join(', ')}
           </span>
         ) : (

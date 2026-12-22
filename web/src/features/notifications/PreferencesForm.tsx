@@ -140,7 +140,7 @@ function MatrixModal({ prefs, onClose }: { prefs: Preferences; onClose: () => vo
         {prefs.types.map((entry) => (
           <fieldset
             key={entry.type}
-            className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center"
+            className="flex @md:flex-row flex-col @md:items-center gap-2 py-3"
           >
             <legend className="float-left mb-1 w-full font-medium text-primary text-sm sm:mb-0 sm:w-56 sm:shrink-0">
               {label(entry.type)}

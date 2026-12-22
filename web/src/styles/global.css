@@ -72,8 +72,14 @@
     touch-action: manipulation;
   }
 
+  /*
+   * Fluid scale: every size is in rem, so the whole interface grows with the screen, from 100% up
+   * to a 1440x900 window to 125% at 2560x1440 and 154% at 3840x2160. The smaller of both axes
+   * wins, which keeps ultra-wide screens readable. Percentages keep the reader's own font size.
+   */
   html {
     -webkit-text-size-adjust: 100%;
+    font-size: clamp(100%, min(67.9% + 0.357vw, 58.3% + 0.741vh), 200%);
   }
 
   html,

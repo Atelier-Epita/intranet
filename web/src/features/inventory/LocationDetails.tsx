@@ -218,7 +218,7 @@ function StoredItem({ item, place }: { item: Item; place: string | undefined }) 
         <span className="break-words font-medium text-primary">{item.name}</span>
         <span className="break-words text-sm text-tertiary">{details.join(' · ')}</span>
       </span>
-      <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row">
+      <span className="flex shrink-0 @md:flex-row flex-col items-end gap-1">
         {item.low_stock && <StatusBadge tone="warning">{t('inventory.lowStock')}</StatusBadge>}
         <ItemStatusBadge status={item.status} />
       </span>

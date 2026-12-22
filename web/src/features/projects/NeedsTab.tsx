@@ -131,7 +131,7 @@ export function NeedsTab({ project }: { project: Project }) {
               error={errors.description}
               isRequired
             />
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid @md:grid-cols-2 gap-4">
               <TextInput
                 label={t('projects.needs.quantity')}
                 inputMode="decimal"

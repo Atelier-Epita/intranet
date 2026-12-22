@@ -141,7 +141,7 @@ export function ExternalPersonForm({ onCreated }: { onCreated: (p: Person) => vo
           )}
         </Notice>
       )}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         {(['first_name', 'last_name'] as const).map((key) => (
           <TextInput
             key={key}

@@ -1,13 +1,15 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { RouterProvider as AriaRouterProvider } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../api/types';
 import { Logo } from '../components/Logo';
 import { ConfirmProvider } from '../components/overlay/ConfirmDialog';
+import { ResizeHandle } from '../components/ResizeHandle';
 import { Toaster } from '../components/toast';
 import { OnboardingGate } from '../features/onboarding/OnboardingGate';
+import { useStoredWidth } from '../lib/useStoredWidth';
 import { BottomSheet } from './BottomSheet';
 import { MobileBar } from './MobileBar';
 import { NotificationBell } from './NotificationBell';
@@ -22,8 +24,11 @@ import { useAdminMode } from './useAdminMode';
 
 const NAV_ID = 'app-sidenav';
 
+/** Sidebar widths in rem. Under `labels` there is no room for them: it folds to the icons. */
+const SIDEBAR = { icons: 4.5, labels: 11.25, initial: 12, max: 17 };
+
 /**
- * Private application layout. Wide screens: fixed rectangular sidebar + sticky top bar.
+ * Private application layout. Wide screens: fixed, resizable rectangular sidebar + sticky top bar.
  * Below `lg`: a bottom bar for the thumb; the full menu rises from the bottom.
  */
 export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) {
@@ -31,6 +36,10 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
   const [navOpen, setNavOpen] = useState(false);
   const [adminMode] = useAdminMode();
   const navigate = useNavigate();
+  const [chosen, setChosen] = useStoredWidth('sidebar');
+  const wanted = chosen ?? SIDEBAR.initial;
+  const compact = wanted < SIDEBAR.labels;
+  const sidebar = compact ? SIDEBAR.icons : Math.min(wanted, SIDEBAR.max);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -40,9 +49,21 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
           <ConfirmProvider>
             <StepUpProvider>
               <OnboardingGate>
-                <div className="min-h-dvh bg-primary" data-admin={adminMode}>
+                <div
+                  className="min-h-dvh bg-primary"
+                  data-admin={adminMode}
+                  style={{ '--spacing-sidebar': `${sidebar}rem` } as CSSProperties}
+                >
                   <aside className="fixed inset-y-0 left-0 z-30 hidden w-sidebar lg:block">
-                    <SideNav can={can} id={NAV_ID} />
+                    <SideNav can={can} id={NAV_ID} compact={compact} />
+                    <ResizeHandle
+                      label={t('ui.shell.resizeMenu')}
+                      value={sidebar}
+                      min={SIDEBAR.icons}
+                      max={SIDEBAR.max}
+                      unfoldAt={SIDEBAR.labels}
+                      onResize={setChosen}
+                    />
                   </aside>
                   <BottomSheet
                     title={t('app.navLabel')}
@@ -92,7 +113,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
                       <main
                         id="main"
                         tabIndex={-1}
-                        className="legacy-flow mx-auto w-full min-w-0 max-w-[90rem] flex-1 px-4 py-6 outline-hidden max-lg:pb-28 sm:px-6 lg:px-8 lg:py-8"
+                        className="legacy-flow @container w-full min-w-0 flex-1 px-4 py-6 outline-hidden max-lg:pb-28 sm:px-6 lg:px-8 lg:py-8"
                       >
                         <Outlet />
                       </main>

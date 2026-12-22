@@ -68,7 +68,7 @@ export function PaymentFormModal(props: PaymentFormModalProps) {
       size={allocation ? 'md' : 'lg'}
       submitLabel={t('finance.payments.record')}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         <DateField label={t('finance.fields.date')} isRequired {...field('date')} />
         <SelectField
           label={t('finance.payments.method')}
@@ -117,7 +117,7 @@ export function PaymentFormModal(props: PaymentFormModalProps) {
             {v.allocations.map((a, i) => (
               <div
                 key={a.key}
-                className="grid gap-3 rounded-xl bg-secondary p-3 ring-1 ring-secondary sm:grid-cols-[10rem_1fr_9rem_auto] sm:items-end"
+                className="grid @xl:grid-cols-[10rem_1fr_9rem_auto] @md:items-end gap-3 rounded-xl bg-secondary p-3 ring-1 ring-secondary"
               >
                 <SelectField
                   label={t('finance.payments.docKind')}

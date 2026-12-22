@@ -84,7 +84,7 @@ export function OnboardingPage({ member }: { member: Member }) {
   return (
     <section
       aria-labelledby="onboarding-title"
-      className="mx-auto flex w-full max-w-3xl flex-col gap-6"
+      className="@container mx-auto flex w-full max-w-3xl flex-col gap-6"
       data-ui
     >
       <PageHeader titleId="onboarding-title" title={t('onboarding.title')} />
@@ -160,7 +160,7 @@ function OnboardingForm({ member, needsLink, onDraft }: OnboardingFormProps) {
   return (
     <>
       <Card title={t('onboarding.identity')} description={t('onboarding.privacy')}>
-        <form id={FORM_ID} onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+        <form id={FORM_ID} onSubmit={submit} noValidate className="grid @md:grid-cols-2 gap-4">
           {input('first_name', { autoComplete: 'given-name', maxLength: 64 })}
           {input('last_name', { autoComplete: 'family-name', maxLength: 64 })}
           {input('personal_email', { type: 'email', autoComplete: 'email' })}

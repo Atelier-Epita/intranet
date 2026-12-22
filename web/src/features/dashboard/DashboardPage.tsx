@@ -24,7 +24,7 @@ const SUMMARY_PERMISSIONS = [
 
 /**
  * Tableau de bord (`/app`): permission-aware widgets aggregating what matters for the user.
- * Each widget loads independently; the grid goes from one column (phones) to three.
+ * Each widget loads independently; the grid goes from one column (phones) to four.
  */
 export function DashboardPage() {
   const { t, i18n } = useTranslation();
@@ -41,7 +41,7 @@ export function DashboardPage() {
         description={t('dashboard.lead', { date: formatDay(isoDay(new Date()), i18n.language) })}
       />
       <QuickActions />
-      <div className="atelier-widgets grid items-start gap-4 sm:gap-6 md:grid-cols-2 2xl:grid-cols-3">
+      <div className="atelier-widgets grid @6xl:grid-cols-3 @lg:grid-cols-2 @min-[104rem]:grid-cols-4 items-start @md:gap-6 gap-4">
         {borrowing && <BorrowingsWidget />}
         <ApprovalsWidget />
         {can(Permissions.eventsRead) && <EventsWidget />}

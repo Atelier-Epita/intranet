@@ -19,7 +19,7 @@ export function useOrderColumns(): Column<Order>[] {
         <span className="flex flex-col">
           <code className="font-medium text-sm">{o.number}</code>
           {o.subject && (
-            <span className="block max-w-48 truncate text-tertiary text-xs sm:max-w-72">
+            <span className="block max-w-[max(12rem,30cqi)] truncate text-tertiary text-xs">
               {o.subject}
             </span>
           )}

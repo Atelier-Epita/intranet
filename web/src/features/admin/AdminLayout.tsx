@@ -46,7 +46,7 @@ export function AdminHome() {
         description={t('admin.lead')}
       />
       <nav aria-label={t('admin.navLabel')}>
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid @4xl:grid-cols-3 @md:grid-cols-2 gap-4">
           {visibleSections(can).map((s) => (
             <li key={s.key}>
               <Link

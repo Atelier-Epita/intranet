@@ -104,7 +104,9 @@ export function BankTransactions({ site }: { site: string }) {
       id: 'remittance',
       header: t('finance.bank.remittance'),
       hideBelow: 'md',
-      cell: (tx) => <span className="block max-w-72 truncate">{tx.remittance || '—'}</span>,
+      cell: (tx) => (
+        <span className="block max-w-[max(18rem,35cqi)] truncate">{tx.remittance || '—'}</span>
+      ),
     },
     {
       id: 'amount',

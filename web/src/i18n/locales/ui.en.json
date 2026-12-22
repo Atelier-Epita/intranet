@@ -4,7 +4,8 @@
     "source": "Addresses: IGN · Géoplateforme"
   },
   "shell": {
-    "closeMenu": "Close menu"
+    "closeMenu": "Close menu",
+    "resizeMenu": "Resize the menu"
   },
   "actions": {
     "more": "More",
@@ -16,7 +17,8 @@
   },
   "modal": {
     "close": "Close",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "resize": "Resize the window"
   },
   "confirm": {
     "confirm": "Confirm",

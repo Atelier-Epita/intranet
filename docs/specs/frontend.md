@@ -21,6 +21,13 @@
 
 - Modern design with rounded components (cards, inputs, buttons, modals); the **sidebar keeps rectangular items**.
 - Fully responsive, no overlapping elements at any width from 360 px phones to wide screens.
+- Everything scales with the screen: sizes are in `rem` and the root size is fluid (`styles/global.css`: 100% up to
+  1440x900, 125% at 2560x1440). No page, top bar or lower bar has a maximum width; only running text keeps a readable measure.
+- Content of the member area follows the room it has, not the screen: `main`, the windows and the tables are
+  containers, so use `@md:` / `@2xl:` variants there. `sm:` / `lg:` are for the shell and the phone layout.
+- The sidebar and the windows (except the small confirmations) are resized from their right edge with `ResizeHandle`:
+  pointer, arrows, Home / End; double click or Enter restores the default. Widths are kept in `rem` per device
+  (`useStoredWidth`). A narrow sidebar folds to its icons.
 - Member area below `lg` is built for one hand: a bottom bar (home, two modules, QR reader, menu),
   panels rising from the bottom, list filters folded, and the actions of a panel pinned under the thumb.
 - Module list pages are the only full pages; details, create / edit forms and confirmations open in

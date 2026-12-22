@@ -104,12 +104,12 @@ function OrganizationFormModal({ org, onClose }: { org: Organization; onClose: (
 
   return (
     <FormModal {...modal} onClose={onClose} title={t('organization.legal')} size="lg">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         {FIELDS.map((f) =>
           f.multiline ? (
             <AddressField
               key={f.key}
-              className="sm:col-span-2"
+              className="@md:col-span-2"
               label={t(`organization.${f.key}`)}
               value={values[f.key] ?? ''}
               onChange={(v) => setValues({ ...values, [f.key]: v })}

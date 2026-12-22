@@ -139,7 +139,7 @@ function MandateModal({ memberId, onClose }: { memberId: string; onClose: () => 
         error={errors.position}
         isRequired
       />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         <DateField
           label={t('members.mandates.starts_on')}
           value={values.starts_on}

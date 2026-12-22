@@ -66,7 +66,7 @@ export function PrintsTab({ device }: { device: Device }) {
       isRowHeader: true,
       cell: (p) => (
         <span className="flex min-w-0 flex-col gap-1">
-          <span className="block max-w-44 truncate sm:max-w-72">{p.filename}</span>
+          <span className="block max-w-[max(11rem,30cqi)] truncate">{p.filename}</span>
           {p.filament_used_mm !== undefined && (
             <span className="font-normal text-tertiary">
               {t('devices.prints.filament', { m: (p.filament_used_mm / 1000).toFixed(2) })}

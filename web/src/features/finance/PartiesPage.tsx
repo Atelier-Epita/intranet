@@ -39,7 +39,7 @@ export function PartiesPage({ party: role }: { party: PartyRole }) {
       id: 'name',
       header: t('finance.parties.fields.name'),
       isRowHeader: true,
-      cell: (p) => <span className="block max-w-40 truncate sm:max-w-72">{p.name}</span>,
+      cell: (p) => <span className="block max-w-[max(10rem,30cqi)] truncate">{p.name}</span>,
     },
     {
       id: 'kind',

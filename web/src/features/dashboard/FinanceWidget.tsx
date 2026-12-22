@@ -23,7 +23,7 @@ export function FinanceWidget() {
       isEmpty={(s) => !s.unpaid && !s.approvals}
     >
       {(s) => (
-        <dl className="grid gap-4 sm:grid-cols-2">
+        <dl className="grid @md:grid-cols-2 gap-4">
           {s.unpaid && (
             <div>
               <dt className="text-sm text-tertiary">{t('dashboard.finance.unpaid')}</dt>

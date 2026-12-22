@@ -87,7 +87,7 @@ export function OrderPromotions({ promotions, lines, error, onChange }: Promotio
           );
         })}
       </ul>
-      <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto]">
+      <div className="grid @md:grid-cols-[1fr_auto] items-end gap-3">
         {canList && (
           <SelectField
             label={t('sales.orders.addPromotion')}

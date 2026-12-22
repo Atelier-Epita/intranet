@@ -78,7 +78,7 @@ function PartyForm({
 
   return (
     <FormModal {...modal} onClose={onClose} title={title} size="lg">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         <SelectField
           label={t('finance.parties.fields.kind')}
           isRequired
@@ -93,7 +93,7 @@ function PartyForm({
         {text('phone', { type: 'tel' })}
         {text('payment_terms_days', { inputMode: 'numeric' })}
       </div>
-      <fieldset className="m-0 grid min-w-0 gap-4 border-0 p-0 sm:grid-cols-2">
+      <fieldset className="m-0 grid min-w-0 @md:grid-cols-2 gap-4 border-0 p-0">
         <legend className="mb-3 font-semibold text-md text-primary">
           {t('finance.parties.address')}
         </legend>

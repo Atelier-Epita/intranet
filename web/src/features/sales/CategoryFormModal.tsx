@@ -67,7 +67,7 @@ export function CategoryFormModal({
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity before saving
             <div key={i} className="flex flex-col gap-3 rounded-lg bg-secondary p-3">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid @md:grid-cols-2 gap-3">
                 <TextInput
                   label={t('sales.categories.fields.label', { n })}
                   value={a.label}

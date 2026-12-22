@@ -16,9 +16,9 @@ export function CheckboxGroup({ legend, options, value, onChange, error }: Check
   const toggle = (id: string, on: boolean) =>
     onChange(on ? [...value, id] : value.filter((v) => v !== id));
   return (
-    <fieldset className="flex flex-col gap-2" data-ui>
+    <fieldset className="@container flex min-w-0 flex-col gap-2" data-ui>
       <legend className="mb-2 font-medium text-secondary text-sm">{legend}</legend>
-      <div className="grid grid-cols-1 gap-x-4 gap-y-2 md:grid-cols-3 min-[400px]:grid-cols-2">
+      <div className="grid @2xs:grid-cols-2 @lg:grid-cols-3 grid-cols-1 gap-x-4 gap-y-2">
         {options.map((o) => (
           <CheckboxField
             key={o.id}

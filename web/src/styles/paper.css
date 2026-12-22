@@ -27,6 +27,9 @@
   }
   .paper[data-grid]::before {
     background-image: var(--texture-grid), var(--texture-grain);
+    background-size:
+      2rem 2rem,
+      auto;
   }
 
   /* Small yellow drafting mark before an eyebrow label. */

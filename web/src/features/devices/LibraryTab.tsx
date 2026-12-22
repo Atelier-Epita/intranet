@@ -22,7 +22,7 @@ function DesignFiles(props: { owner: string; writable: boolean; title: string })
         writable={writable}
         label={title}
         texts="devices.library"
-        nameClassName="block max-w-44 truncate sm:max-w-72"
+        nameClassName="block max-w-[max(11rem,30cqi)] truncate"
       />
     </section>
   );

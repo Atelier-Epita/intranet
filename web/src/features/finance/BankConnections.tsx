@@ -79,7 +79,7 @@ export function BankConnections({ site, manage }: { site: string; manage: boolea
       isRowHeader: true,
       cell: (c) => (
         <span className="flex min-w-0 flex-col">
-          <span className="block max-w-48 truncate">{c.name}</span>
+          <span className="block max-w-[max(12rem,30cqi)] truncate">{c.name}</span>
           <span className="text-tertiary text-xs">
             {t(`finance.bank.providers.${c.provider}` as 'finance.bank.providers.mock', {
               defaultValue: c.provider,

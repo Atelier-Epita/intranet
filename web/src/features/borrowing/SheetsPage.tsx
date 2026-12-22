@@ -154,11 +154,11 @@ export function SheetsPage() {
               cell: (s) => (
                 <div className="flex min-w-0 flex-col">
                   <span className="break-words">{s.borrower.display_name}</span>
-                  <span className="font-normal text-tertiary text-xs sm:hidden">
+                  <span className="@lg:hidden font-normal text-tertiary text-xs">
                     {t('borrowing.list.items', { count: s.lines.length })} ·{' '}
                     {formatDateTime(s.due_at, i18n.language)}
                   </span>
-                  <span className="mt-1 sm:hidden">
+                  <span className="mt-1 @lg:hidden">
                     <SheetStatusBadge sheet={s} />
                   </span>
                 </div>

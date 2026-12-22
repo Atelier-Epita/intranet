@@ -1,11 +1,13 @@
 import { Dialog, Modal, ModalOverlay } from '@ui/application/modals/modal';
 import { CloseButton } from '@ui/base/buttons/close-button';
 import { cx } from '@ui/utils/cx';
-import { type ReactNode, useState } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Heading as AriaHeading } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { useStoredWidth } from '../../lib/useStoredWidth';
 import { useSwipeDown } from '../../lib/useSwipeDown';
 import { ActionBarSlot } from '../ActionBar';
+import { ResizeHandle } from '../ResizeHandle';
 import { SwipeHandle } from './SwipeHandle';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
@@ -17,6 +19,11 @@ const SIZES: Record<ModalSize, string> = {
   lg: 'sm:max-w-[62rem]',
   xl: 'sm:max-w-[clamp(57rem,50vw,66rem)]',
 };
+
+/** Usual widths in rem of the windows that can be resized; the choice is kept per size. */
+const RESIZABLE: Partial<Record<ModalSize, number>> = { md: 46, lg: 62, xl: 62 };
+const MIN_WIDTH = 28;
+const MAX_WIDTH = 120;
 
 type Content = ReactNode | ((close: () => void) => ReactNode);
 
@@ -67,7 +74,11 @@ export function ModalShell({
   isDismissable = true,
   children,
 }: ModalShellProps) {
+  const { t } = useTranslation();
   const swipe = useSwipeDown<HTMLDivElement>(onClose, isDismissable);
+  const usual = RESIZABLE[size];
+  const [stored, setWidth] = useStoredWidth(`window.${size}`);
+  const width = usual && stored;
   return (
     <ModalOverlay
       isOpen={isOpen}
@@ -79,15 +90,27 @@ export function ModalShell({
       <Modal
         ref={swipe}
         className={cx(
-          'modal-scale flex overflow-hidden rounded-t-2xl max-sm:rounded-b-none',
+          'modal-scale relative flex rounded-t-2xl max-sm:overflow-hidden max-sm:rounded-b-none',
           fill && 'max-sm:h-full',
           'max-sm:zoom-in-100 max-sm:zoom-out-100 max-sm:slide-in-from-bottom max-sm:slide-out-to-bottom',
-          SIZES[size],
+          width ? 'sm:max-w-(--window-width)' : SIZES[size],
         )}
+        style={width ? ({ '--window-width': `${width}rem` } as CSSProperties) : undefined}
       >
-        <Dialog className="flex overflow-hidden max-sm:h-full">
+        <Dialog className="flex overflow-hidden rounded-[inherit] max-sm:h-full">
           {({ close }) => render(children, close)}
         </Dialog>
+        {usual && (
+          <ResizeHandle
+            label={t('ui.modal.resize')}
+            value={width ?? usual}
+            min={MIN_WIDTH}
+            max={MAX_WIDTH}
+            onResize={setWidth}
+            centred
+            className="-right-3 max-sm:hidden"
+          />
+        )}
       </Modal>
     </ModalOverlay>
   );
@@ -113,7 +136,7 @@ export function ModalFrame({ title, description, footer, bodyKey, children }: Mo
         <div
           key={bodyKey}
           className={cx(
-            'min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 pb-5 text-secondary sm:px-6',
+            '@container min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 pb-5 text-secondary sm:px-6',
           )}
         >
           {children}

@@ -53,7 +53,7 @@ export function SupplierInvoiceModal({
       title={t('finance.purchases.attachInvoice')}
       submitLabel={t('finance.purchases.attachInvoice')}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         <TextInput
           label={t('finance.purchases.invoiceRef')}
           isRequired

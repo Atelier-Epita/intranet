@@ -71,7 +71,7 @@ export function SettingsFormModal({
     },
   });
 
-  const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3';
+  const grid = 'grid gap-4 @md:grid-cols-2 @2xl:grid-cols-3';
   const legend = 'mb-3 font-semibold text-md text-primary';
   return (
     <FormModal {...modal} onClose={onClose} title={t('finance.sections.settings')} size="xl">

@@ -92,7 +92,7 @@ function LineRow({
       className="flex flex-col gap-3 rounded-xl bg-primary p-3 ring-1 ring-secondary"
       aria-label={t('sales.orders.lineN', { n: index + 1 })}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-3">
         <ProductPicker
           bundles
           activeOnly
@@ -134,7 +134,7 @@ function LineRow({
         />
       )}
       {schema.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid @md:grid-cols-2 gap-3">
           {schema.map((a) => (
             <AttributeInput
               key={a.key}
@@ -146,7 +146,7 @@ function LineRow({
           ))}
         </div>
       )}
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid @3xl:grid-cols-6 @lg:grid-cols-3 gap-3">
         <TextInput
           label={t('sales.orders.fields.quantity')}
           isRequired

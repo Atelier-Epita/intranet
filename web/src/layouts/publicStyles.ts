@@ -1,16 +1,16 @@
-/** Centered content column of the public pages (same width as the header and footer). */
-export const PUBLIC_WRAP =
-  'mx-auto w-[min(100%-2.5rem,80rem)] sm:w-[min(100%-3rem,80rem)] lg:w-[min(100%-6rem,80rem)]';
+/** Gutters of the public pages: header, content and footer use the whole width. */
+export const PUBLIC_WRAP = 'w-full px-5 sm:px-6 lg:px-[clamp(3rem,4vw,8rem)]';
 
 /** Small label above a title; add `paper-mark` for the yellow drafting mark. */
 export const EYEBROW = 'font-bold text-ink text-sm leading-normal';
 
 /** Page title of the public pages. */
 export const PUBLIC_H1 =
-  'max-w-[14ch] text-balance font-bold text-[clamp(2rem,12vw,3rem)] text-ink leading-none [overflow-wrap:anywhere] tracking-[-0.055em] lg:text-[clamp(3rem,5vw,4.5rem)]';
+  'max-w-[14ch] text-balance font-bold text-[clamp(2rem,12vw,3rem)] text-ink leading-none [overflow-wrap:anywhere] tracking-[-0.055em] lg:text-[clamp(3rem,5vw,6rem)]';
 
 /** Lead paragraph under a public title. */
-export const LEAD = 'max-w-[38ch] text-pretty text-[1rem] text-ink-muted sm:text-[1.125rem]';
+export const LEAD =
+  'max-w-[38ch] text-pretty text-[1rem] text-ink-muted sm:text-[1.125rem] lg:text-[clamp(1.125rem,1.25vw,1.5rem)]';
 
 /** Long-form text (legal pages): readable measure and spaced paragraphs. */
 export const PROSE =

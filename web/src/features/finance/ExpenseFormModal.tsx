@@ -111,7 +111,7 @@ function ExpenseForm({
         }}
       >
         {expense?.status === 'submitted' && <Callout>{t('finance.expenses.editWarning')}</Callout>}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid @md:grid-cols-2 gap-4">
           {!expense && <SiteField defaultToMember {...field('site_id')} isRequired />}
           <TextInput
             label={t('finance.fields.title')}

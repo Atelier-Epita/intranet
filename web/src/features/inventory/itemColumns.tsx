@@ -17,11 +17,11 @@ export function useItemColumns(): Column<Item>[] {
       cell: (item) => (
         <div className="flex min-w-0 flex-col gap-1">
           <span className="break-words">{item.name}</span>
-          <span className="font-mono font-normal text-tertiary text-xs md:hidden">
+          <span className="@min-[38rem]:hidden font-mono font-normal text-tertiary text-xs">
             {item.short_code}
           </span>
           <span className="flex flex-wrap gap-1 empty:hidden">
-            <span className="sm:hidden">
+            <span className="@lg:hidden">
               <ItemStatusBadge status={item.status} />
             </span>
             {(item.deleted_at || item.low_stock) && (

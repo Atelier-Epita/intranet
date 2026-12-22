@@ -17,7 +17,9 @@ export function LinesTable({ lines }: { lines: readonly Line[] | undefined }) {
       id: 'description',
       header: t('finance.lines.description'),
       isRowHeader: true,
-      cell: (l) => <span className="block max-w-64 whitespace-normal">{l.description}</span>,
+      cell: (l) => (
+        <span className="block max-w-[max(16rem,40cqi)] whitespace-normal">{l.description}</span>
+      ),
     },
     {
       id: 'quantity',

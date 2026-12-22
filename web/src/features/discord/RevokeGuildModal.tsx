@@ -66,7 +66,7 @@ function RevokeForm({ id, onCancel }: { id: string; onCancel: () => void }) {
       />
       <Notice role="note">{t('discord.sensitive')}</Notice>
       {revoke.isError && <ProblemAlert error={revoke.error} />}
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+      <div className="flex @md:flex-row flex-col-reverse @md:justify-end gap-3">
         <Button color="secondary" size="md" onPress={onCancel} isDisabled={revoke.isPending}>
           {t('ui.form.cancel')}
         </Button>

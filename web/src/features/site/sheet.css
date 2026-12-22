@@ -16,7 +16,7 @@
   padding: 0.5rem;
   border-bottom: 1px solid var(--color-ink);
   background-image: var(--texture-grid);
-  background-size: 20px 20px;
+  background-size: 1.25rem 1.25rem;
 }
 .sheet-art > * {
   display: block;
@@ -248,6 +248,12 @@
   }
 }
 @media (min-width: 1024px) {
+  .pole-sheet {
+    width: min(100%, 32rem);
+  }
+  .sheet-art {
+    flex-basis: 20rem;
+  }
   .orbit-hint,
   .sheet-pause,
   .sheet-close {

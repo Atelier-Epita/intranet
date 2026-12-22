@@ -69,7 +69,7 @@ function Figures({ summary: s }: { summary: FinanceSummary }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid @4xl:grid-cols-4 @md:grid-cols-2 gap-4">
         {s.unpaid && (
           <>
             <StatCard
@@ -131,7 +131,7 @@ function Figures({ summary: s }: { summary: FinanceSummary }) {
           {s.budgets.items.length === 0 ? (
             <EmptyState compact icon={CheckDone01} title={t('finance.budgets.empty')} />
           ) : (
-            <ul className="grid gap-5 lg:grid-cols-2">
+            <ul className="grid @2xl:grid-cols-2 gap-5">
               {s.budgets.items.map((b) => (
                 <li key={b.id} className="flex min-w-0 flex-col gap-2">
                   <strong className="truncate text-primary text-sm">{b.name}</strong>

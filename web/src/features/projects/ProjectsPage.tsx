@@ -62,7 +62,7 @@ export function ProjectsPage() {
       id: 'name',
       header: t('projects.fields.name'),
       isRowHeader: true,
-      cell: (p) => <span className="block max-w-36 truncate sm:max-w-72">{p.name}</span>,
+      cell: (p) => <span className="block max-w-[max(9rem,30cqi)] truncate">{p.name}</span>,
     },
     {
       id: 'status',

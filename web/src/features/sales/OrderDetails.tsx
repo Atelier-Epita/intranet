@@ -29,7 +29,7 @@ export function OrderLinesTable({
       isRowHeader: true,
       cell: (l) => (
         <span
-          className={`flex max-w-64 flex-col whitespace-normal ${l.parent_line_id ? 'pl-4' : ''}`}
+          className={`flex max-w-[max(16rem,40cqi)] flex-col whitespace-normal ${l.parent_line_id ? 'pl-4' : ''}`}
         >
           <span>{l.description}</span>
           {l.details && <span className="text-tertiary text-xs">{l.details}</span>}

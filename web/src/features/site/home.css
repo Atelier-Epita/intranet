@@ -13,19 +13,7 @@
     justify-content: center;
   }
   .home-stage {
-    height: clamp(18.25rem, calc(100dvh - 12rem), 42rem);
-  }
-}
-
-/* Very large screens: scale the whole public page instead of leaving it tiny in the middle. */
-@media (min-width: 2200px) and (min-height: 1200px) {
-  :root:has(.public-shell) {
-    font-size: 125%;
-  }
-}
-@media (min-width: 3200px) and (min-height: 1800px) {
-  :root:has(.public-shell) {
-    font-size: 175%;
+    height: clamp(18.25rem, calc(100dvh - 12rem), 60rem);
   }
 }
 
@@ -156,7 +144,7 @@
   align-items: center;
   justify-content: center;
   color: var(--color-ink);
-  font-size: clamp(0.5rem, 2.7cqw, 0.8rem);
+  font-size: clamp(0.5rem, 2.7cqw, 1.25rem);
   font-weight: 700;
   line-height: 1.1;
 }
@@ -189,7 +177,7 @@
     container-type: size;
   }
   .orbit-ring {
-    width: min(100cqw, 100cqh, 32rem);
+    width: min(100cqw, 100cqh);
   }
   .orbit-detail {
     /* The sheet adapts to the stage, never the other way round. */

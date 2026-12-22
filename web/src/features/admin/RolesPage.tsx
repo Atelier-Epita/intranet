@@ -39,7 +39,9 @@ export function RolesPage() {
       id: 'description',
       header: t('roles.description'),
       hideBelow: 'md',
-      cell: (r) => <span className="line-clamp-2 max-w-96">{r.description || '—'}</span>,
+      cell: (r) => (
+        <span className="line-clamp-2 max-w-[max(24rem,40cqi)]">{r.description || '—'}</span>
+      ),
     },
     {
       id: 'keycloak',

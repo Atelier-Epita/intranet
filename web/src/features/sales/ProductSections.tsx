@@ -77,7 +77,7 @@ export function AttributesSection({
   );
   return (
     <Section title={t('sales.products.attributes')} hint={t('sales.products.attributesHint')}>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         {schema
           .filter((a) => !v.variant_axes.includes(a.key))
           .map((a) => (

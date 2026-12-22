@@ -40,7 +40,7 @@ export function VariantsSection({
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity before saving
           <div key={i} className="flex flex-col gap-3 rounded-lg bg-secondary p-3">
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid @lg:grid-cols-3 gap-3">
               <TextInput
                 label={t('sales.products.variantSku', { n })}
                 value={x.sku}

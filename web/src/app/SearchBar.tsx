@@ -83,7 +83,7 @@ export function SearchBar() {
   const optionId = (i: number) => `${listId}-${i}`;
 
   return (
-    <search className="w-full max-w-xl sm:relative">
+    <search className="w-full max-w-3xl sm:relative">
       <label htmlFor={id} className="sr-only">
         {t('search.label')}
       </label>

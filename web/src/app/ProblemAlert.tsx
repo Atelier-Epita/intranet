@@ -57,7 +57,7 @@ export function ProblemAlert({ error, onRetry }: ProblemAlertProps) {
   return (
     <div
       role="alert"
-      className="flex flex-col gap-3 rounded-xl bg-error-primary p-4 text-sm ring-1 ring-error_subtle sm:flex-row sm:items-start"
+      className="flex @md:flex-row flex-col @md:items-start gap-3 rounded-xl bg-error-primary p-4 text-sm ring-1 ring-error_subtle"
       data-ui
     >
       <AlertCircle className="size-5 shrink-0 text-fg-error-primary" aria-hidden="true" />
@@ -107,7 +107,7 @@ function StepUpDone({ onRetry }: { onRetry?: () => void }) {
   return (
     <div
       role="status"
-      className="flex flex-col gap-3 rounded-xl bg-success-primary p-4 text-sm ring-1 ring-success_subtle sm:flex-row sm:items-start"
+      className="flex @md:flex-row flex-col @md:items-start gap-3 rounded-xl bg-success-primary p-4 text-sm ring-1 ring-success_subtle"
       data-ui
     >
       <CheckCircle className="size-5 shrink-0 text-fg-success-primary" aria-hidden="true" />

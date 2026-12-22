@@ -110,7 +110,7 @@ export function CategoryFormModal({
       title={t('finance.payments.categories.newTitle')}
       submitLabel={t('finance.payments.categories.create')}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         <TextInput
           label={t('finance.payments.categories.name')}
           isRequired

@@ -123,7 +123,7 @@ export function ProductAssets({ productId }: { productId: string }) {
       </h3>
       {canUpload && (
         <div className="flex flex-col gap-3 rounded-lg bg-secondary p-3">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid @md:grid-cols-2 gap-3">
             <TargetFields value={target} onChange={setTarget} />
           </div>
           <FileUpload
@@ -155,7 +155,7 @@ export function ProductAssets({ productId }: { productId: string }) {
             id: 'name',
             header: t('sales.assets.fields.name'),
             isRowHeader: true,
-            cell: (a) => <span className="block max-w-56 truncate">{a.name}</span>,
+            cell: (a) => <span className="block max-w-[max(14rem,30cqi)] truncate">{a.name}</span>,
           },
           {
             id: 'role',

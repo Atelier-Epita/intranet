@@ -14,7 +14,7 @@ export function useProductColumns(categoryName: (id?: string) => string): Column
       isRowHeader: true,
       cell: (p) => (
         <span className="flex flex-col">
-          <span className="block max-w-48 truncate font-medium sm:max-w-80">{p.name}</span>
+          <span className="block max-w-[max(12rem,30cqi)] truncate font-medium">{p.name}</span>
           {p.sku && <code className="text-tertiary text-xs">{p.sku}</code>}
         </span>
       ),

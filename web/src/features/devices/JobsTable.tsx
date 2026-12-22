@@ -99,7 +99,7 @@ export function JobsTable({ filters, label, showDevice }: JobsTableProps) {
       cell: (j) => (
         <span className="flex min-w-0 flex-col gap-1">
           <span className="font-medium text-primary">{t(`devices.jobTypes.${j.type}`)}</span>
-          <span className="block max-w-48 truncate text-tertiary sm:max-w-80">
+          <span className="block max-w-[max(12rem,30cqi)] truncate text-tertiary">
             {jobSummary(j, t)}
           </span>
           {(j.consumables ?? []).map((c) => (

@@ -58,7 +58,7 @@ export function DevicesPage() {
       isRowHeader: true,
       cell: (d) => (
         <span className="flex min-w-0 flex-col">
-          <span className="block max-w-40 truncate sm:max-w-72">{d.name}</span>
+          <span className="block max-w-[max(10rem,30cqi)] truncate">{d.name}</span>
           {d.model && <span className="font-normal text-tertiary">{d.model}</span>}
         </span>
       ),

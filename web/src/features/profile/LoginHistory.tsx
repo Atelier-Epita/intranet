@@ -33,7 +33,11 @@ export function LoginHistory() {
       id: 'device',
       header: t('profile.logins.device'),
       hideBelow: 'md',
-      cell: (l) => <span className="line-clamp-2 max-w-96 break-all">{l.user_agent || '—'}</span>,
+      cell: (l) => (
+        <span className="line-clamp-2 max-w-[max(24rem,40cqi)] break-all">
+          {l.user_agent || '—'}
+        </span>
+      ),
     },
   ];
   return (

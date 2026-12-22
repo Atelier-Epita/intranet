@@ -38,8 +38,7 @@ export function BackgroundGears() {
           <svg
             key={corner}
             data-corner={corner}
-            width="1"
-            height="1"
+            viewBox="0 0 1 1"
             aria-hidden="true"
             focusable="false"
           >

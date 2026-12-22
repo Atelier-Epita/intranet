@@ -90,7 +90,7 @@ function EditorForm({
       size="xl"
       submitLabel={t('finance.saveDraft')}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         {!doc && <SiteField defaultToMember {...field('site_id')} isRequired />}
         <PartyPicker
           party="customers"

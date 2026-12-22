@@ -83,7 +83,7 @@ export function MembersPage() {
       isRowHeader: true,
       cell: (m) => (
         <span className="flex flex-wrap items-center gap-2">
-          <span className="max-w-40 truncate sm:max-w-64">{memberName(m)}</span>
+          <span className="max-w-[max(10rem,30cqi)] truncate">{memberName(m)}</span>
           {m.deleted_at && <StatusBadge tone="error">{t('members.departed')}</StatusBadge>}
         </span>
       ),
@@ -247,7 +247,7 @@ function BulkFailures({
   return (
     <div
       role="alert"
-      className="mb-4 flex flex-col gap-2 rounded-xl bg-warning-primary p-4 text-sm ring-1 ring-warning_subtle sm:flex-row sm:items-start"
+      className="mb-4 flex @md:flex-row flex-col @md:items-start gap-2 rounded-xl bg-warning-primary p-4 text-sm ring-1 ring-warning_subtle"
     >
       <div className="min-w-0 flex-1">
         <p className="font-semibold text-primary">

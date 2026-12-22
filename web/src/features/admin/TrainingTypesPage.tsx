@@ -61,7 +61,9 @@ export function TrainingTypesPage() {
       id: 'description',
       header: t('trainingTypes.description'),
       hideBelow: 'lg',
-      cell: (tt) => <span className="line-clamp-2 max-w-96">{tt.description || '—'}</span>,
+      cell: (tt) => (
+        <span className="line-clamp-2 max-w-[max(24rem,40cqi)]">{tt.description || '—'}</span>
+      ),
     },
   ];
 
@@ -133,7 +135,7 @@ function TrainingTypeFormModal({ type, onClose }: { type?: TrainingType; onClose
       title={type ? t('trainingTypes.edit') : t('trainingTypes.add')}
     >
       <TextInput label={t('trainingTypes.name')} {...field('name')} maxLength={96} isRequired />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         <TextInput
           label={t('trainingTypes.validityDays')}
           hint={t('trainingTypes.validityHint')}

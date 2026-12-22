@@ -72,7 +72,7 @@ function PromotionForm({ promotion, onClose }: { promotion?: Promotion; onClose:
   const title = promotion ? promotion.name : t('sales.promotions.new');
   const fields = (
     <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid @md:grid-cols-2 gap-4">
         <TextInput
           label={t('sales.promotions.fields.name')}
           isRequired
