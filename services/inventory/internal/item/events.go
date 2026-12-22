@@ -88,7 +88,11 @@ type StockLowData struct {
 	Unit      string  `bson:"unit" json:"unit"`
 }
 
-// LabelPrintData is the payload of inventory.label.print_requested.
+// SourceLocation is the LabelPrintData.Source of location labels.
+const SourceLocation = "location"
+
+// LabelPrintData is the payload of inventory.label.print_requested. ItemID is the ID of the labelled
+// resource: an item, or a location when Source says so.
 type LabelPrintData struct {
 	Template  string `json:"template"`
 	ItemID    string `json:"item_id"`
@@ -97,6 +101,7 @@ type LabelPrintData struct {
 	QRURL     string `json:"qr_url"`
 	Copies    int    `json:"copies"`
 	PrinterID string `json:"printer_id,omitempty"`
+	Source    string `json:"source,omitempty"`
 }
 
 // StockReservedData is the payload of inventory.stock.reserved: a reservation was set or changed.

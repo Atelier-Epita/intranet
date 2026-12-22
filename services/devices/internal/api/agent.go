@@ -144,8 +144,11 @@ func (h *Handler) agentLabel(c *gin.Context) {
 	}
 	template, _ := j.Payload["template"].(string)
 	labels := h.Labels
-	if src, _ := j.Payload["source"].(string); src == "sales" {
+	switch src, _ := j.Payload["source"].(string); src {
+	case "sales":
 		labels = h.SalesLabels
+	case "location":
+		labels = h.LocationLabels
 	}
 	svg, err := labels.LabelSVG(c.Request.Context(), item, template)
 	switch {

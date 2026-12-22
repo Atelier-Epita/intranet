@@ -93,17 +93,19 @@ func TestAgentRoutes(t *testing.T) {
 	x.Expect(x.agent(http.MethodPost, "/v1/devices/agent/heartbeat", pr, nil), http.StatusForbidden, nil)
 }
 
-func TestAgentRendersSalesLabels(t *testing.T) {
+func TestAgentRendersLabelsOfTheirSource(t *testing.T) {
 	x := newHarness(t)
 	pr := x.env.Register(t, model.KindLabelPrinter, "paris")
 	x.Expect(x.agent(http.MethodPost, "/v1/devices/agent/heartbeat", pr, nil), http.StatusOK, nil)
-	lj, err := x.env.Jobs.LabelRequested(testenv.Service(), "ev-sales", job.LabelRequest{ItemID: itemID, SiteID: "paris", PrinterID: pr.ID,
-		Template: "large", Source: "sales"})
-	if err != nil || lj.Payload["source"] != "sales" {
-		t.Fatalf("sales label job %+v %v", lj, err)
-	}
-	w := x.agent(http.MethodGet, "/v1/devices/agent/jobs/"+lj.ID+"/label.svg", pr, nil)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `data-source="sales"`) || !strings.Contains(w.Body.String(), `data-template="large"`) {
-		t.Fatalf("sales label: %d %s", w.Code, w.Body)
+	for _, source := range []string{"sales", "location"} {
+		lj, err := x.env.Jobs.LabelRequested(testenv.Service(), "ev-"+source, job.LabelRequest{ItemID: itemID, SiteID: "paris", PrinterID: pr.ID,
+			Template: "large", Source: source})
+		if err != nil || lj.Payload["source"] != source {
+			t.Fatalf("%s label job %+v %v", source, lj, err)
+		}
+		w := x.agent(http.MethodGet, "/v1/devices/agent/jobs/"+lj.ID+"/label.svg", pr, nil)
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `data-source="`+source+`"`) || !strings.Contains(w.Body.String(), `data-template="large"`) {
+			t.Fatalf("%s label: %d %s", source, w.Code, w.Body)
+		}
 	}
 }

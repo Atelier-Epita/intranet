@@ -3,42 +3,17 @@ package item
 import (
 	"cmp"
 	"context"
-	"crypto/rand"
 	"strings"
 
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
+	"github.com/Atelier-Epita/intranet/services/inventory/internal/shortcode"
 )
 
-// crockford is the Crockford base32 alphabet (no I, L, O, U: unambiguous on labels).
-const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-
-// ShortCodePrefix starts every item short code.
-const ShortCodePrefix = "A-"
-
-// codeLen is the number of base32 symbols of a short code (40 random bits).
-const codeLen = 8
-
 // NewCode returns a random short code ("A-7K3QZ0MD").
-func NewCode() string {
-	var b [codeLen]byte
-	_, _ = rand.Read(b[:])
-	for i := range b {
-		b[i] = crockford[b[i]%32]
-	}
-	return ShortCodePrefix + string(b[:])
-}
+func NewCode() string { return shortcode.New(shortcode.Item) }
 
 // NormalizeCode canonicalises a scanned or typed short code ("a-7k3qz0md", "A7K3QZOMD" → "A-7K3QZ0MD").
-func NormalizeCode(s string) string {
-	s = strings.ToUpper(strings.TrimSpace(s))
-	switch {
-	case strings.HasPrefix(s, ShortCodePrefix):
-		s = s[len(ShortCodePrefix):]
-	case strings.HasPrefix(s, "A") && len(s) == codeLen+1:
-		s = s[1:]
-	}
-	return ShortCodePrefix + strings.NewReplacer("O", "0", "I", "1", "L", "1").Replace(s)
-}
+func NormalizeCode(s string) string { return shortcode.Normalize(shortcode.Item, s) }
 
 // Prepare validates an input and builds the new item state without saving it (dry runs).
 func (s *Service) Prepare(ctx context.Context, in Input) (Item, error) {

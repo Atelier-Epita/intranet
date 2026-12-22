@@ -23,6 +23,7 @@ type Location struct {
 	Description string    `bson:"description,omitempty" json:"description,omitempty"`
 	Path        string    `bson:"path" json:"path"`
 	Depth       int       `bson:"depth" json:"depth"`
+	ShortCode   string    `bson:"short_code,omitempty" json:"short_code"`
 	SearchTerms []string  `bson:"search_terms" json:"-"`
 	CreatedAt   time.Time `bson:"created_at" json:"created_at"`
 	UpdatedAt   time.Time `bson:"updated_at" json:"updated_at"`

@@ -519,7 +519,7 @@ components:
         payload:
           type: object
           description: |
-            Label jobs: `item_id`, `short_code`, `qr_url`, `copies`, `template` (mini, small, medium or large; medium for legacy jobs), `label_url` (agent endpoint serving the SVG).
+            Label jobs: `item_id`, `short_code`, `qr_url`, `copies`, `template` (mini, small, medium or large; medium for legacy jobs), `label_url` (agent endpoint serving the SVG), `source` (`sales`: production item, `location`: inventory location whose ID is `item_id`; absent: inventory item).
         project_id: {type: string}
         file_id: {type: string}
         notes: {type: string}

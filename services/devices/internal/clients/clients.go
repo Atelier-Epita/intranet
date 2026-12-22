@@ -153,6 +153,14 @@ func (i *Inventory) LabelSVG(ctx context.Context, itemID, template string) ([]by
 	return i.service.labelSVG(ctx, itemPath(itemID), template)
 }
 
+// LocationLabels renders the labels of locations.
+type LocationLabels struct{ *Inventory }
+
+// LabelSVG renders the label of a location.
+func (l LocationLabels) LabelSVG(ctx context.Context, locationID, template string) ([]byte, error) {
+	return l.service.labelSVG(ctx, "/v1/inventory/locations/"+url.PathEscape(locationID), template)
+}
+
 // Sales renders the labels of production items as the devices service principal.
 type Sales struct{ service api }
 

@@ -22,7 +22,8 @@ type LabelRequest struct {
 	QRURL     string `json:"qr_url"`
 	Copies    int    `json:"copies"`
 	PrinterID string `json:"printer_id"`
-	// Source is "sales" for production labels; empty for inventory items.
+	// Source is "sales" for production labels and "location" for inventory locations, whose ID is then
+	// ItemID; empty for inventory items.
 	Source string `json:"source"`
 }
 

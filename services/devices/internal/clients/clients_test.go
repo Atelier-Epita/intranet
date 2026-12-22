@@ -82,12 +82,16 @@ func TestInventory(t *testing.T) {
 	if svg, err := inv.LabelSVG(user, "i1", "large"); err != nil || len(svg) == 0 {
 		t.Fatalf("label: %v", err)
 	}
+	if svg, err := (LocationLabels{inv}).LabelSVG(user, "l1", "small"); err != nil || len(svg) == 0 {
+		t.Fatalf("location label: %v", err)
+	}
 	cs := *calls
 	var m Movement
 	_ = json.Unmarshal([]byte(cs[1].body), &m)
 	if cs[0].token != serviceToken || cs[1].token != "user-token" || cs[2].token != serviceToken || cs[3].token != serviceToken ||
 		cs[1].path != "/v1/inventory/items/i1/movements" || m.Reference != "r1" || cs[3].path != "/v1/inventory/items/i1/movements?limit=200" ||
-		cs[5].path != "/v1/inventory/items/i1/label.svg?template=large" {
+		cs[5].path != "/v1/inventory/items/i1/label.svg?template=large" ||
+		cs[6].path != "/v1/inventory/locations/l1/label.svg?template=small" || cs[6].token != serviceToken {
 		t.Fatalf("calls %+v", cs)
 	}
 }

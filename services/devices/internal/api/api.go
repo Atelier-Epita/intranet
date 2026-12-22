@@ -43,7 +43,9 @@ type Handler struct {
 	Labels  Labels
 	// SalesLabels renders the labels of production items (jobs whose source is "sales").
 	SalesLabels Labels
-	Authz       authzclient.Authorizer
+	// LocationLabels renders the labels of inventory locations (jobs whose source is "location").
+	LocationLabels Labels
+	Authz          authzclient.Authorizer
 }
 
 // Register mounts the routes.

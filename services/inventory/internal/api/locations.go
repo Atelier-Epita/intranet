@@ -16,7 +16,10 @@ func (h *Handler) registerLocations(g *gin.RouterGroup) {
 	g.POST("/locations", h.createLocation)
 	g.GET("/locations/export.csv", h.exportLocations)
 	g.POST("/locations/import", h.importLocations)
+	g.GET("/locations/by-code/:code", h.locationByCode)
 	g.GET("/locations/:id", h.getLocation)
+	g.GET("/locations/:id/label.svg", h.locationLabelSVG)
+	g.POST("/locations/:id/print-label", h.printLocationLabel)
 	g.PATCH("/locations/:id", h.updateLocation)
 	g.DELETE("/locations/:id", h.deleteLocation)
 	g.POST("/locations/:id/move", h.moveLocation)
@@ -83,6 +86,18 @@ func (h *Handler) createLocation(c *gin.Context) {
 
 func (h *Handler) getLocation(c *gin.Context) {
 	if l, ok := h.loadLocation(c, PermLocationRead); ok {
+		reply[location.View](c, http.StatusOK)(h.Locations.View(c.Request.Context(), l))
+	}
+}
+
+// locationByCode resolves the short code of a location label.
+func (h *Handler) locationByCode(c *gin.Context) {
+	l, err := h.Locations.ByCode(c.Request.Context(), c.Param("code"))
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	if h.check(c, PermLocationRead, location.ARN(l.SiteID, l.ID), arn.Site(l.SiteID)) {
 		reply[location.View](c, http.StatusOK)(h.Locations.View(c.Request.Context(), l))
 	}
 }

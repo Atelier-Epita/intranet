@@ -107,8 +107,8 @@ Exports add `id`, `short_code` and `location_id`, which imports ignore.
 | `type` | yes | Key of a location type of the site (default ones: `room`, `furniture`, `shelf`, `bin`) |
 | `description` | no | Up to 1000 characters |
 
-A parent must exist or come earlier in the file. A path that exists is left unchanged. The export adds `id` and
-`parent_id`.
+A parent must exist or come earlier in the file. A path that exists is left unchanged. The export adds `id`,
+`parent_id` and `short_code`.
 
 ## Sales products
 

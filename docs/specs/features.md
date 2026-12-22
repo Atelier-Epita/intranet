@@ -107,6 +107,9 @@ External devices only talk to the HTTP API (with API keys). Kafka is internal on
 - Tools and consumables, with usage and training indications.
 - Locations: customisable tree. Default node types: site → room → furniture → shelf → bin.
   Items may be attached to any node (not necessarily a bin).
+  - Every location has a short code (`L-7K3QZ0MD`) that never changes, and a QR label in the same formats as the items.
+  - Scanning it opens the location: the items stored there and in its sub-locations, with their status, so that the
+    ones currently out show too.
 - QR labels (label maker integration).
   - Mini (20×20 mm), small (40×20 mm), medium (62×29 mm) and large (90×50 mm) SVG sticker templates.
   - Every format keeps a QR and the complete short code. Names wrap; larger formats add the makerspace

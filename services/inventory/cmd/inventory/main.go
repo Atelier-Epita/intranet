@@ -39,6 +39,11 @@ func run(ctx context.Context) error {
 	if err := locs.Seed(ctx, cfg.Sites); err != nil {
 		return err
 	}
+	if n, err := locs.AssignCodes(ctx); err != nil {
+		return err
+	} else if n > 0 {
+		app.Log.Info("location codes assigned", "count", n)
+	}
 	settings := &sites.Service{Store: st}
 	items := &item.Service{Store: st, Locations: locs, Sites: settings, PurgeDelay: cfg.PurgeDelay,
 		PublicURL: cfg.PublicURL, Log: app.Log}

@@ -25,6 +25,8 @@ import (
 type Service struct {
 	Store *store.Store
 	Clock clock.Func
+	// Codes generates short codes (tests); nil uses random ones.
+	Codes func() string
 }
 
 func (s *Service) record(ctx context.Context, action string, l Location) audit.Record {
@@ -62,7 +64,7 @@ func (s *Service) View(ctx context.Context, l Location) (View, error) {
 
 func terms(l *Location) {
 	l.NameKey = NameKey(l.Name)
-	l.SearchTerms = text.Terms(l.Name, l.Type)
+	l.SearchTerms = text.Terms(l.Name, l.Type, l.ShortCode)
 }
 
 // Create adds a node under its parent (or at the site root).
@@ -84,15 +86,20 @@ func (s *Service) Create(ctx context.Context, in Input) (Location, error) {
 		return l, errTooDeep
 	}
 	l.Path = p.Path + l.ID + "/"
-	terms(&l)
+	return s.insert(ctx, l)
+}
+
+// insert stores a new node with a fresh short code.
+func (s *Service) insert(ctx context.Context, l Location) (Location, error) {
 	eff := docstore.Effects{Audit: []audit.Record{s.record(ctx, "create", l)}, Events: events(EventCreated, []Location{l}, func(l Location) any {
 		return CreatedData{ID: l.ID, SiteID: l.SiteID, ParentID: l.ParentID, Type: l.Type, Name: l.Name, Depth: l.Depth}
 	})}
-	err = s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
-		_, err := s.Store.Locations.InsertOne(ctx, l)
-		return eff, err
-	})
-	return l, writeErr(err)
+	return l, writeErr(s.withCode(&l, func() error {
+		return s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
+			_, err := s.Store.Locations.InsertOne(ctx, l)
+			return eff, err
+		})
+	}))
 }
 
 // parent returns the parent node named by id in a site; "" is the site root.

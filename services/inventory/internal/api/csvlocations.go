@@ -36,8 +36,9 @@ var locationColumns = func() []csvx.Column[locationRow] {
 		locCol("type", func(r *locationRow) *string { return &r.Type }),
 		locCol("description", func(r *locationRow) *string { return &r.Description }),
 		locCol("parent_id", func(r *locationRow) *string { return &r.ParentID }),
+		locCol("short_code", func(r *locationRow) *string { return &r.ShortCode }),
 	}
-	cols[0].Set, cols[5].Set = nil, nil // set by the server
+	cols[0].Set, cols[5].Set, cols[6].Set = nil, nil, nil // set by the server
 	cols[1].Required, cols[2].Required, cols[3].Required = true, true, true
 	return cols
 }()

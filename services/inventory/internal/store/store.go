@@ -68,7 +68,7 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 		},
 		s.Locations: {
 			mongox.Unique("site_id", "parent_id", "name_key"), idx("path"), idx("site_id", "_id"),
-			idx("parent_id", "_id"), idx("search_terms", "_id"),
+			idx("parent_id", "_id"), idx("search_terms", "_id"), uniqueWhenSet("short_code"),
 		},
 		s.LocationTypes: {mongox.Unique("site_id", "key"), idx("site_id", "order")},
 		s.Plans: {

@@ -566,7 +566,7 @@ paths:
       tags: [csv]
       operationId: exportLocations
       summary: Export locations parents first (re-importable); list filters apply
-      description: 'Columns: `id`, `site`, `path`, `type`, `description`, `parent_id`.'
+      description: 'Columns: `id`, `site`, `path`, `type`, `description`, `parent_id`, `short_code`.'
       x-permission: inventory.location.read (scope)
       responses:
         '200': {$ref: '#/components/responses/CSV'}
@@ -614,6 +614,74 @@ paths:
                 description: {type: string}
       responses:
         '201': {$ref: '#/components/responses/Location'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/locations/by-code/{code}:
+    get:
+      tags: [locations]
+      operationId: getLocationByCode
+      summary: Location of a label short code, with its ancestors (case-insensitive, O/I/L read as 0/1/1, dash optional)
+      x-permission: inventory.location.read
+      parameters:
+        - {name: code, in: path, required: true, schema: {type: string, examples: [L-7K3QZ0MD]}}
+      responses:
+        '200':
+          description: The location
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Location'
+                  - type: object
+                    properties:
+                      ancestors:
+                        type: array
+                        items: {type: object, properties: {id: {type: string}, name: {type: string}, type: {type: string}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/locations/{id}/label.svg:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [locations]
+      operationId: locationLabel
+      summary: Printable sticker of a location (QR, complete code, name and parent)
+      description: Same formats and rules as the item labels.
+      x-permission: inventory.location.read
+      parameters:
+        - {name: template, in: query, schema: {$ref: '#/components/schemas/LabelTemplateID'}}
+      responses:
+        '200': {description: SVG label, content: {image/svg+xml: {schema: {type: string}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/inventory/locations/{id}/print-label:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [locations]
+      operationId: printLocationLabel
+      summary: Queue the print job of a location label (event inventory.label.print_requested, source `location`)
+      x-permission: inventory.label.print on atl:inventory:<site>:label/<location id>
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                copies: {type: integer, minimum: 1, maximum: 50, default: 1}
+                template: {$ref: '#/components/schemas/LabelTemplateID'}
+                printer_id: {type: string, maxLength: 64}
+      responses:
+        '202':
+          description: Job queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item_id: {type: string, description: ID of the location}
+                  site_id: {type: string}
+                  short_code: {type: string}
+                  qr_url: {type: string}
+                  copies: {type: integer}
+                  template: {$ref: '#/components/schemas/LabelTemplateID'}
+                  printer_id: {type: string}
+                  source: {type: string, const: location}
         default: {$ref: '#/components/responses/Problem'}
   /v1/inventory/locations/{id}:
     parameters: [$ref: '#/components/parameters/id']
@@ -1138,6 +1206,7 @@ components:
         type: {type: string}
         name: {type: string}
         description: {type: string}
+        short_code: {type: string, description: 'Code printed on the label, never changes', examples: [L-7K3QZ0MD]}
         path: {type: string, description: 'Materialised ID path, e.g. /01J…/01J…/'}
         depth: {type: integer}
         created_at: {type: string, format: date-time}
