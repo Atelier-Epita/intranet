@@ -98,17 +98,13 @@ func respond(c *gin.Context, status int, v any, err error) {
 	c.JSON(status, v)
 }
 
-// uid returns the user behind the caller, API keys included: it attributes documents and forbids
-// self-approval. It never grants access alone, see owns.
-func uid(ctx context.Context) string { return principal.FromContext(ctx).UserID() }
-
 // session returns the signed-in user, "" for API keys.
 func session(ctx context.Context) string { return principal.FromContext(ctx).SessionUserID() }
 
 // owns reports whether the caller may act as the requester of a document: the signed-in requester,
 // or one of their API keys holding perm (the permission to make such requests) on it.
 func (h *Handler) owns(ctx context.Context, requester, perm string, target arn.ARN, parents ...arn.ARN) bool {
-	if requester == "" || requester != uid(ctx) {
+	if requester == "" || requester != principal.FromContext(ctx).UserID() { //nolint:forbidigo // keys also need perm, below
 		return false
 	}
 	return requester == session(ctx) || h.authz(ctx).Check(ctx, perm, target, parents...) == nil

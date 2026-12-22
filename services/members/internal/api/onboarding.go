@@ -47,7 +47,7 @@ func (h *Handler) authorizeAttachment(c *gin.Context) {
 		fail(c, problem.NotFound("owner_not_found", "unknown attachment owner"))
 		return
 	}
-	uid := principal.FromContext(c.Request.Context()).UserID()
+	uid := principal.FromContext(c.Request.Context()).UserID() //nolint:forbidigo // photos are readable by anyone signed in, writes check isSelf
 	if uid == "" || (in.Action == "write" && !isSelf(c, o.Leaf().ID)) {
 		fail(c, problem.Forbidden("permission denied"))
 		return

@@ -77,7 +77,7 @@ func TestRun(t *testing.T) {
 	go func() { done <- run(ctx) }()
 
 	waitListening(t, done, "http://"+addr+"/healthz")
-	res, err := http.Get("http://" + addr + "/v1/auth/config") //nolint:noctx // test probe
+	res, err := http.Get("http://" + addr + "/v1/auth/config")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func waitListening(t *testing.T, done <-chan error, url string) {
 		case <-deadline:
 			t.Fatal("server not listening")
 		case <-tick.C:
-			res, err := http.Get(url) //nolint:noctx // test probe
+			res, err := http.Get(url)
 			if err != nil {
 				continue
 			}

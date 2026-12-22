@@ -7,6 +7,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/events/internal/event"
 )
@@ -25,11 +26,11 @@ func filter(c *gin.Context) (event.Filter, bool) {
 	}
 	f := event.Filter{Site: q.Site, Project: q.Project}
 	if q.Mine {
-		uid, ok := userID(c)
-		if !ok {
+		f.CreatedBy = principal.FromContext(c.Request.Context()).UserID() //nolint:forbidigo // narrows a list filtered by visibility
+		if f.CreatedBy == "" {
+			httpx.Fail(c, problem.Forbidden("a user account is required"))
 			return f, false
 		}
-		f.CreatedBy = uid
 	}
 	return f, true
 }

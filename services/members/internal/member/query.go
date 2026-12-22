@@ -73,7 +73,7 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 	return out, nil
 }
 
-// Each calls fn for every matching member with private fields (exports).
+// Each calls fn for every matching member with private fields (exports: check members.member.export).
 func (s *Service) Each(ctx context.Context, f Filter, fn func(View) error) error {
 	cur, err := s.Store.Members.Find(ctx, f.bson(), options.Find().SetSort(bson.D{{Key: "_id", Value: 1}}))
 	if err != nil {
@@ -85,7 +85,7 @@ func (s *Service) Each(ctx context.Context, f Filter, fn func(View) error) error
 		if err := cur.Decode(&m); err != nil {
 			return problem.Internal(err)
 		}
-		v, err := s.PrivateView(ctx, m)
+		v, err := s.PrivateView(ctx, m) //nolint:forbidigo // exports, see Each
 		if err != nil {
 			return err
 		}

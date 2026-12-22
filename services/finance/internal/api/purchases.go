@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/purchase"
@@ -91,7 +92,7 @@ func (h *Handler) approver(ctx context.Context, p purchase.Purchase) error {
 // requesterOrApprover lets the requester (still allowed to request) or an approver act.
 func (h *Handler) requesterOrApprover(ctx context.Context, p purchase.Purchase) error {
 	return either(func() error {
-		if p.RequestedBy != "" && p.RequestedBy == uid(ctx) {
+		if p.RequestedBy != "" && p.RequestedBy == principal.FromContext(ctx).UserID() { //nolint:forbidigo // the permission is checked below
 			return h.authz(ctx).Check(ctx, access.PurchaseRequest, p.ARN(), p.Parents()...)
 		}
 		return problem.Forbidden("not the requester")

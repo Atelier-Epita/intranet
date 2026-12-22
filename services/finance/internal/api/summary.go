@@ -7,6 +7,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/summary"
@@ -77,7 +78,8 @@ func (h *Handler) summary(c *gin.Context) {
 		ap.Purchases = &n
 	}
 	if s := scopes[access.ExpenseApprove]; !s.Empty() {
-		n, err := sum.PendingExpenses(ctx, s, q.Site, uid(ctx))
+		own := principal.FromContext(ctx).UserID() //nolint:forbidigo // excludes own claims
+		n, err := sum.PendingExpenses(ctx, s, q.Site, own)
 		if err != nil {
 			httpx.Fail(c, err)
 			return

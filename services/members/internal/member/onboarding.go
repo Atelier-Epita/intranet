@@ -49,5 +49,5 @@ func (s *Service) CompleteOnboarding(ctx context.Context, id string, in Onboardi
 			p.DisplayName = &name
 		}
 	}
-	return s.UpdateOwn(ctx, id, p)
+	return s.UpdateOwn(ctx, id, p) //nolint:forbidigo // own profile
 }

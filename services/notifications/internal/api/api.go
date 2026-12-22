@@ -97,13 +97,13 @@ func sessionUser(c *gin.Context) (string, bool) {
 	return id, id != ""
 }
 
-// user returns the human user behind the request, or fails with 403.
-func user(c *gin.Context) (string, bool) {
-	id := principal.FromContext(c.Request.Context()).UserID()
-	if id == "" {
+// requireUser fails with 403 for project keys and services; it does not grant anything.
+func requireUser(c *gin.Context) bool {
+	ok := principal.FromContext(c.Request.Context()).UserID() != "" //nolint:forbidigo // refuses other principals
+	if !ok {
 		httpx.Fail(c, problem.Forbidden("a user principal is required"))
 	}
-	return id, id != ""
+	return ok
 }
 
 // params parses the pagination query parameters; before is the last ID seen (newest first).

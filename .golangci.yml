@@ -5,14 +5,28 @@ linters:
   enable:
     - bodyclose
     - errorlint
+    - forbidigo
     - gocritic
     - gosec
     - misspell
     - noctx
+    - nolintlint
     - revive
     - unconvert
     - unparam
   settings:
+    # Access control guard rails. Each allowed use carries `//nolint:forbidigo // <reason>`.
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^principal\.Principal\.UserID$
+          msg: "it returns the owner of an API key: grant access with SessionUserID; keep UserID to attribute or refuse an action"
+        - pattern: ^member\.Service\.(PrivateView|UpdateOwn|Each)$
+          msg: "it reveals private member data: only for the member, or after an audited read_private or export check"
+    nolintlint:
+      require-specific: true
+      require-explanation: true
+      allow-no-explanation: [errcheck]
     revive:
       rules:
         - name: exported
@@ -23,7 +37,7 @@ linters:
     generated: strict
     rules:
       - path: _test\.go
-        linters: [gosec, noctx, unparam]
+        linters: [forbidigo, gosec, noctx, unparam]
       - path: services/finance/internal/(category/defaults|payment/review_test)\.go
         linters: [misspell]
 formatters:

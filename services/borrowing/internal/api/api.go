@@ -157,6 +157,3 @@ func (h *Handler) scope(ctx context.Context, perms ...string) (authzclient.Scope
 	}
 	return out, nil
 }
-
-// userID returns the human user of the request ("" for services and project keys).
-func userID(c *gin.Context) string { return principal.FromContext(c.Request.Context()).UserID() }

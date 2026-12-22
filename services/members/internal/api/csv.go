@@ -95,7 +95,8 @@ func (h *Handler) exportCSV(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	var rows []member.View
-	if err := h.Members.Each(ctx, f, func(v member.View) error { rows = append(rows, v); return nil }); err != nil {
+	collect := func(v member.View) error { rows = append(rows, v); return nil }
+	if err := h.Members.Each(ctx, f, collect); err != nil { //nolint:forbidigo // members.member.export, audited
 		httpx.Fail(c, err)
 		return
 	}

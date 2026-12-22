@@ -72,7 +72,7 @@ func (h *Handler) approve(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	if userID(c) == "" {
+	if principal.FromContext(ctx).UserID() == "" { //nolint:forbidigo // refuses project keys and services
 		httpx.Fail(c, problem.Forbidden("sheets are approved by a member"))
 		return
 	}

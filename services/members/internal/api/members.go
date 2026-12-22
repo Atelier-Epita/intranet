@@ -77,7 +77,7 @@ func (h *Handler) create(c *gin.Context) {
 // me returns the caller's profile; API keys get their owner's, without private fields.
 func (h *Handler) me(c *gin.Context) {
 	ctx := c.Request.Context()
-	uid := principal.FromContext(ctx).UserID()
+	uid := principal.FromContext(ctx).UserID() //nolint:forbidigo // keys only get the public profile
 	if uid == "" {
 		fail(c, problem.Forbidden("only users have a member profile"))
 		return
@@ -91,7 +91,7 @@ func (h *Handler) me(c *gin.Context) {
 		c.JSON(http.StatusOK, member.ViewOf(m))
 		return
 	}
-	reply(c, http.StatusOK)(h.Members.PrivateView(ctx, m))
+	reply(c, http.StatusOK)(h.Members.PrivateView(ctx, m)) //nolint:forbidigo // self, checked above
 }
 
 func (h *Handler) get(c *gin.Context) {
@@ -112,7 +112,7 @@ func (h *Handler) get(c *gin.Context) {
 			return
 		}
 	}
-	reply(c, http.StatusOK)(h.Members.PrivateView(c.Request.Context(), m))
+	reply(c, http.StatusOK)(h.Members.PrivateView(c.Request.Context(), m)) //nolint:forbidigo // self or audited read_private
 }
 
 func (h *Handler) update(c *gin.Context) {
@@ -126,7 +126,7 @@ func (h *Handler) update(c *gin.Context) {
 	}
 	update := h.Members.Update
 	if isSelf(c, m.ID) {
-		update = h.Members.UpdateOwn
+		update = h.Members.UpdateOwn //nolint:forbidigo // self, checked above
 	}
 	reply(c, http.StatusOK)(update(c.Request.Context(), m.ID, p))
 }

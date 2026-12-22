@@ -75,7 +75,7 @@ func (h *Handler) attribute(c *gin.Context) {
 	if !ok || !h.check(c, PermSubmit, model.JobARN(d.SiteID, p.ID), submitParents(d.SiteID, in.ProjectID)...) {
 		return
 	}
-	if in.UserID != "" && in.UserID != principal.FromContext(c.Request.Context()).UserID() &&
+	if in.UserID != "" && in.UserID != principal.FromContext(c.Request.Context()).UserID() && //nolint:forbidigo // devices.job.submit is checked above
 		!h.check(c, PermUpdate, d.ARN(), model.SiteARN(d.SiteID)) {
 		return
 	}

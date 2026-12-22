@@ -70,7 +70,7 @@ func (s *Service) Validate(ctx context.Context, memberID, trainingID string, val
 	if v.ID == "" {
 		v = Validation{ID: ids.New(), MemberID: memberID, TrainingID: trainingID}
 	}
-	v.ValidatedBy, v.ValidatedAt, v.ExpiresAt, v.RevokedAt, v.RevokedBy = principal.FromContext(ctx).UserID(), validatedAt.UTC(), nil, nil, ""
+	v.ValidatedBy, v.ValidatedAt, v.ExpiresAt, v.RevokedAt, v.RevokedBy = principal.FromContext(ctx).UserID(), validatedAt.UTC(), nil, nil, "" //nolint:forbidigo // attribution
 	if t.ValidityDays > 0 {
 		exp := v.ValidatedAt.AddDate(0, 0, t.ValidityDays)
 		v.ExpiresAt = &exp
@@ -92,7 +92,7 @@ func (s *Service) Revoke(ctx context.Context, memberID, id string) error {
 		return err
 	}
 	now := s.now()
-	v.RevokedAt, v.RevokedBy = &now, principal.FromContext(ctx).UserID()
+	v.RevokedAt, v.RevokedBy = &now, principal.FromContext(ctx).UserID() //nolint:forbidigo // attribution
 	_, err = s.commit(ctx, "training_validation", id, "members.training.revoke", validationARN(memberID, id), v.Version, &v,
 		s.Store.Validations, eventstore.Change{Type: EventRevoked, Data: ValidationData{MemberID: memberID,
 			TrainingID: v.TrainingID, ActorID: v.RevokedBy, ValidatedAt: v.ValidatedAt, ExpiresAt: v.ExpiresAt}})

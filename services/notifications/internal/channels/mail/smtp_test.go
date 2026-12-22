@@ -50,7 +50,7 @@ func TestSMTPMailpit(t *testing.T) {
 	if err := s.Send(context.Background(), "noreply@atelier.test", []string{"alice@atelier.test"}, msg); err != nil {
 		t.Fatal(err)
 	}
-	res, err := http.Get(api + "/api/v1/messages") //nolint:noctx // test helper
+	res, err := http.Get(api + "/api/v1/messages")
 	if err != nil {
 		t.Fatal(err)
 	}

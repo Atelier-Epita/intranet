@@ -7,6 +7,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/broadcasts"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
 )
@@ -29,15 +30,15 @@ func (h *Handler) listBroadcasts(c *gin.Context) {
 }
 
 func (h *Handler) createBroadcast(c *gin.Context) {
-	uid, ok := user(c)
-	if !ok || !h.canBroadcast(c) {
+	if !requireUser(c) || !h.canBroadcast(c) {
 		return
 	}
 	var in broadcasts.Input
 	if !httpx.BindJSON(c, &in) {
 		return
 	}
-	b, err := h.Broadcasts.Create(c.Request.Context(), in, uid)
+	ctx := c.Request.Context()
+	b, err := h.Broadcasts.Create(ctx, in, principal.FromContext(ctx).UserID()) //nolint:forbidigo // attribution
 	if err != nil {
 		httpx.Fail(c, err)
 		return

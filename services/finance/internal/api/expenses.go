@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
@@ -89,7 +90,7 @@ func (h *Handler) submitter(ctx context.Context, e expense.Expense) error {
 
 // expenseApprover holds finance.expense.approve and is not the requester (no self-approval).
 func (h *Handler) expenseApprover(ctx context.Context, e expense.Expense) error {
-	if e.RequesterID == uid(ctx) {
+	if e.RequesterID == principal.FromContext(ctx).UserID() { //nolint:forbidigo // refuses self-approval, keys included
 		return problem.Forbidden("an expense claim cannot be approved by its requester").WithCode("self_approval")
 	}
 	return h.authz(ctx).Check(ctx, access.ExpenseApprove, e.ARN(), e.Parents()...)

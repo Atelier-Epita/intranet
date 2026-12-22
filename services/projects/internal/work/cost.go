@@ -83,7 +83,7 @@ func validateCost(c CostEntry) error {
 func (s *Service) CreateCost(ctx context.Context, p project.Project, in CostPatch) (CostEntry, error) {
 	now := s.now()
 	pr := principal.FromContext(ctx)
-	by := pr.UserID()
+	by := pr.UserID() //nolint:forbidigo // attribution
 	if by == "" {
 		by = pr.ID
 	}

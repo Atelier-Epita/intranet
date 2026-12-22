@@ -91,7 +91,7 @@ func (s *Service) Prepare(ctx context.Context, d Details) (Event, error) {
 		return e, err
 	}
 	p := principal.FromContext(ctx)
-	e.CreatedBy = p.UserID()
+	e.CreatedBy = p.UserID() //nolint:forbidigo // attribution
 	if e.CreatedBy == "" {
 		e.CreatedBy = p.ID
 	}

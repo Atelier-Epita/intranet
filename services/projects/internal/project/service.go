@@ -71,7 +71,7 @@ func (s *Service) Load(ctx context.Context, id string) (Project, error) {
 
 // Prepare validates in and returns a new, unsaved project owned by the user in ctx.
 func (s *Service) Prepare(ctx context.Context, in Input) (Project, error) {
-	uid := principal.FromContext(ctx).UserID()
+	uid := principal.FromContext(ctx).UserID() //nolint:forbidigo // attribution
 	if uid == "" {
 		return Project{}, problem.Forbidden("a user account is required")
 	}

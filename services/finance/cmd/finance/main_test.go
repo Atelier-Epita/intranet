@@ -87,7 +87,7 @@ func TestRun(t *testing.T) {
 		case <-deadline:
 			t.Fatal("server not listening")
 		case <-time.After(50 * time.Millisecond):
-			if res, err := http.Get("http://" + addr + "/healthz"); err == nil { //nolint:noctx // test probe
+			if res, err := http.Get("http://" + addr + "/healthz"); err == nil {
 				_ = res.Body.Close()
 				ready = res.StatusCode == http.StatusOK
 			}

@@ -37,7 +37,7 @@ func (h *Handler) canManage(ctx context.Context, w model.Webhook) error {
 
 // loadWebhook returns the manageable webhook of the path.
 func (h *Handler) loadWebhook(c *gin.Context) (model.Webhook, bool) {
-	if _, ok := user(c); !ok {
+	if !requireUser(c) {
 		return model.Webhook{}, false
 	}
 	ctx := c.Request.Context()
@@ -53,7 +53,7 @@ func (h *Handler) loadWebhook(c *gin.Context) (model.Webhook, bool) {
 }
 
 func (h *Handler) listWebhooks(c *gin.Context) {
-	if _, ok := user(c); !ok {
+	if !requireUser(c) {
 		return
 	}
 	p, before, ok := params(c)
@@ -75,7 +75,7 @@ func (h *Handler) listWebhooks(c *gin.Context) {
 }
 
 func (h *Handler) createWebhook(c *gin.Context) {
-	if _, ok := user(c); !ok {
+	if !requireUser(c) {
 		return
 	}
 	var in webhooks.Input
@@ -166,7 +166,7 @@ func (h *Handler) testWebhook(c *gin.Context) {
 // listDeliveries returns the delivery log: the caller's deliveries, or those of one webhook the
 // caller manages (?webhook=).
 func (h *Handler) listDeliveries(c *gin.Context) {
-	if _, ok := user(c); !ok {
+	if !requireUser(c) {
 		return
 	}
 	p, before, ok := params(c)

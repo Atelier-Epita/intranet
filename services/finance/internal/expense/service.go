@@ -76,7 +76,7 @@ func (s *Service) Load(ctx context.Context, id string) (Expense, error) {
 
 // Prepare validates in and returns a new, unsaved draft of the user in ctx.
 func (s *Service) Prepare(ctx context.Context, in Input) (Expense, error) {
-	uid := principal.FromContext(ctx).UserID()
+	uid := principal.FromContext(ctx).UserID() //nolint:forbidigo // attribution
 	if uid == "" {
 		return Expense{}, problem.Forbidden("a user account is required")
 	}

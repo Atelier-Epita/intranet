@@ -26,7 +26,7 @@ func (s *Service) UpdateOwn(ctx context.Context, id string, p Patch) (View, erro
 	if err != nil {
 		return View{}, err
 	}
-	return s.PrivateView(ctx, m)
+	return s.PrivateView(ctx, m) //nolint:forbidigo // own profile
 }
 
 func (s *Service) update(ctx context.Context, id string, p Patch) (Member, error) {

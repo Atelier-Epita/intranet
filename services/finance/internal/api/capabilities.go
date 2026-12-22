@@ -8,6 +8,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 )
 
 // planner collects the checks needed to compute capabilities, deduplicated, so that a whole page
@@ -40,7 +41,8 @@ type planFunc[T any] func(p *planner, doc *T) func([]bool)
 
 // withCaps computes the capabilities of docs for the caller; authz failures count as denied.
 func withCaps[T any](h *Handler, ctx context.Context, docs []T, plan planFunc[T]) {
-	p := &planner{uid: uid(ctx), session: session(ctx) != "", index: map[string]int{}}
+	uid := principal.FromContext(ctx).UserID() //nolint:forbidigo // keys also need the submit scope, see planner.session
+	p := &planner{uid: uid, session: session(ctx) != "", index: map[string]int{}}
 	apply := make([]func([]bool), len(docs))
 	for i := range docs {
 		apply[i] = plan(p, &docs[i])

@@ -216,13 +216,3 @@ func sessionUser(c *gin.Context) (string, bool) {
 	}
 	return uid, true
 }
-
-// userID returns the human user of the request or fails.
-func userID(c *gin.Context) (string, bool) {
-	uid := principal.FromContext(c.Request.Context()).UserID()
-	if uid == "" {
-		httpx.Fail(c, problem.Forbidden("a user account is required"))
-		return "", false
-	}
-	return uid, true
-}

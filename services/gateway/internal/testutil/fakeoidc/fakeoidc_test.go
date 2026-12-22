@@ -57,7 +57,7 @@ func authQuery(extra map[string]string) url.Values {
 // token posts form to the token endpoint and returns the status and decoded body.
 func token(t *testing.T, p *fakeoidc.Provider, form url.Values, basic bool) (int, map[string]any) {
 	t.Helper()
-	req, _ := http.NewRequest(http.MethodPost, p.URL+"/token", strings.NewReader(form.Encode())) //nolint:noctx // test
+	req, _ := http.NewRequest(http.MethodPost, p.URL+"/token", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if basic {
 		req.SetBasicAuth("intranet", "secret")
@@ -75,7 +75,7 @@ func token(t *testing.T, p *fakeoidc.Provider, form url.Values, basic bool) (int
 func TestDiscoveryAndKeys(t *testing.T) {
 	p := start(t)
 	var d map[string]any
-	res, err := http.Get(p.URL + "/.well-known/openid-configuration") //nolint:noctx // test
+	res, err := http.Get(p.URL + "/.well-known/openid-configuration")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestDiscoveryAndKeys(t *testing.T) {
 	var jwks struct {
 		Keys []map[string]string `json:"keys"`
 	}
-	res, err = http.Get(p.URL + "/jwks") //nolint:noctx // test
+	res, err = http.Get(p.URL + "/jwks")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestRejections(t *testing.T) {
 		"plain challenge": authQuery(map[string]string{"code_challenge_method": "plain"}),
 		"unknown client":  authQuery(map[string]string{"client_id": "other"}),
 	} {
-		res, err := http.Get(p.URL + "/auth?" + q.Encode()) //nolint:noctx // test
+		res, err := http.Get(p.URL + "/auth?" + q.Encode())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -162,7 +162,7 @@ func TestRefreshAndRevoke(t *testing.T) {
 	if st, out := token(t, p, form, false); st != http.StatusBadRequest || out["error"] != "invalid_grant" {
 		t.Fatalf("failed refresh: %d %v", st, out)
 	}
-	res, err := http.PostForm(p.URL+"/revoke", url.Values{"token": {"rt"}}) //nolint:noctx // test
+	res, err := http.PostForm(p.URL+"/revoke", url.Values{"token": {"rt"}})
 	if err != nil {
 		t.Fatal(err)
 	}

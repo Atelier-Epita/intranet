@@ -20,6 +20,9 @@ Answered design questions: `docs/specs/decisions/`.
 - Every list endpoint paginated (cursor). Every write audited. No PII in audit records.
 - IDs: Keycloak ID for users; ULID elsewhere.
 - Permissions: declare them in the catalogue, check through `authz`, deny by default.
+- Writes never return data that needs a separate read permission (a member's private fields).
+- "Own data" access uses `principal.SessionUserID()`; `UserID()` also returns the owner of an API key, so keep it to
+  attribute or refuse an action. Lint enforces it: `//nolint:forbidigo // <reason>` only on a reviewed exception.
 - Tests: target 85–90% coverage, integration tests with testcontainers.
 
 ## Layout

@@ -101,8 +101,9 @@ func (s *Service) Create(ctx context.Context, in Input, owner string) (View, err
 		return View{}, problem.Validation(fields)
 	}
 	now := s.Now()
+	by := principal.FromContext(ctx).UserID() //nolint:forbidigo // attribution
 	w := model.Webhook{ID: ids.NewAt(now), Scope: in.Scope, OwnerID: owner, Kind: in.Kind, Name: in.Name, URLHint: hint,
-		Types: uniq(in.Types), Locale: in.Locale, Active: true, Version: 1, CreatedBy: principal.FromContext(ctx).UserID(), CreatedAt: now, UpdatedAt: now}
+		Types: uniq(in.Types), Locale: in.Locale, Active: true, Version: 1, CreatedBy: by, CreatedAt: now, UpdatedAt: now}
 	if w.Locale == "" {
 		w.Locale = "fr"
 	}
