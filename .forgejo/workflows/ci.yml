@@ -215,6 +215,7 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.forgejo/actions/go
       - uses: ./.forgejo/actions/node
         with:
           dir: web
