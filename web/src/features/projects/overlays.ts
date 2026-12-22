@@ -3,11 +3,11 @@ import { searchText } from '../../lib/searchText';
 
 /** Search parameters of the projects page (list filters live in the page state). */
 export interface ProjectsSearch {
-  /** Project slide-out (`project`), with its `id` and active `tab`. */
+  /** Project details (`project`), with its `id` and active `tab`. */
   panel?: 'project';
   id?: string;
   tab?: string;
-  /** Modal on top of the list or of the slide-out, see PROJECT_MODALS. */
+  /** Modal on top of the list or of the details, see PROJECT_MODALS. */
   modal?: ProjectModal;
   /** Project of the `project-edit` modal. */
   project?: string;
@@ -27,10 +27,10 @@ export const PROJECT_MODALS = [
 ] as const;
 export type ProjectModal = (typeof PROJECT_MODALS)[number];
 
-/** Sub-form modals use `sub` so closing them keeps the `id` of the project slide-out. */
+/** Sub-form modals use `sub` so closing them keeps the `id` of the project details. */
 export type SubFormModal = Exclude<ProjectModal, 'project-new' | 'project-edit'>;
 
-/** Project slide-out: `?panel=project&id=<project>&tab=<tab>`. */
+/** Project details: `?panel=project&id=<project>&tab=<tab>`. */
 export function useProjectPanel() {
   return useRouteOverlay('project', { param: 'panel', keys: ['tab'] });
 }
@@ -40,7 +40,7 @@ export function useProjectEditModal() {
   return useRouteOverlay('project-edit', { idKey: 'project' });
 }
 
-/** Sub-form modal of the project slide-out: `?modal=<name>&sub=<id|new>`. */
+/** Sub-form modal of the project details: `?modal=<name>&sub=<id|new>`. */
 export function useSubForm(name: SubFormModal) {
   return useRouteOverlay(name, { idKey: 'sub' });
 }

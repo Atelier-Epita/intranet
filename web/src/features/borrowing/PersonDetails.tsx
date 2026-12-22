@@ -9,7 +9,7 @@ import { DetailList } from '../../components/DetailList';
 import { DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { Notice } from '../../components/Notice';
-import { RouteSlideout } from '../../components/overlay/RouteModal';
+import { RouteModal } from '../../components/overlay/RouteModal';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { Spoiler } from '../../components/Spoiler';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -34,12 +34,12 @@ function PanelTitle() {
   return <>{usePerson(id).data?.display_name ?? t('borrowing.persons.title')}</>;
 }
 
-/** External person slide-out (`?panel=person&id=…`). */
-export function PersonSlideout() {
+/** External person details (`?panel=person&id=…`). */
+export function PersonDetails() {
   return (
-    <RouteSlideout name={BorrowingOverlays.person} size="md" title={<PanelTitle />}>
+    <RouteModal name={BorrowingOverlays.person} param="panel" tall size="lg" title={<PanelTitle />}>
       {({ id }) => (id ? <PersonPanel id={id} /> : null)}
-    </RouteSlideout>
+    </RouteModal>
   );
 }
 

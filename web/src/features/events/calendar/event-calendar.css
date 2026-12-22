@@ -164,7 +164,7 @@
   border-radius: 0.5rem;
 }
 
-/* Keep Schedule-X sticky headers (z-index) inside the calendar, below modals and slide-outs. */
+/* Keep Schedule-X sticky headers (z-index) inside the calendar, below overlays. */
 .event-calendar {
   isolation: isolate;
 }

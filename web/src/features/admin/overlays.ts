@@ -26,14 +26,14 @@ export function parseAdminSearch(search: Record<string, unknown>): AdminSearch {
   };
 }
 
-/** Role slide-out: `?panel=role&id=<role>&tab=<tab>`. */
+/** Role details: `?panel=role&id=<role>&tab=<tab>`. */
 export function useRolePanel() {
   return useRouteOverlay('role', { param: 'panel', keys: ['tab'] });
 }
 
 /**
  * Form modal of an administration item: `?modal=<name>&item=<id|new>`; `item` keeps the `id`
- * of a slide-out underneath when closed.
+ * of the details underneath when closed.
  */
 export function useItemModal(name: string) {
   return useRouteOverlay(name, { idKey: 'item' });

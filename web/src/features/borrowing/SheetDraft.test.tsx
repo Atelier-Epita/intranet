@@ -8,7 +8,7 @@ import { imageFile, removeCamera } from '../../test/camera';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import { sheetApi } from '../../test/sheetApi';
 import { item, sheet } from '../../test/stockFixtures';
-import { SheetSlideout } from './SheetSlideout';
+import { SheetModal } from './SheetModal';
 
 beforeEach(() => {
   removeCamera();
@@ -18,13 +18,16 @@ beforeEach(() => {
 const B = '/v1/borrowing';
 
 function open(permissions: string[] = [Permissions.borrowingRead], extra = '') {
-  return renderWithRouter(<SheetSlideout />, {
+  return renderWithRouter(<SheetModal />, {
     url: `/app/borrowing?panel=sheet&id=s1${extra}`,
     permissions,
   });
 }
 
-describe('SheetSlideout draft', () => {
+const goTo = (user: ReturnType<typeof userEvent.setup>, name: RegExp) =>
+  user.click(within(screen.getByRole('navigation')).getByRole('button', { name }));
+
+describe('SheetModal draft', () => {
   it('adds checkout photos, accepts detected items and has the sheet signed', async () => {
     const user = userEvent.setup();
     const api = sheetApi(sheet());
@@ -45,7 +48,6 @@ describe('SheetSlideout draft', () => {
     await waitFor(() =>
       expect(api.find(`PATCH ${B}/sheets/s1`)[1]?.body).toEqual({ item_ids: ['i1', 'i2'] }),
     );
-    expect(await within(panel).findByRole('region', { name: '2 objets' })).toBeInTheDocument();
     await user.click(
       await within(photos).findByRole('button', { name: 'Retirer Photo de sortie n° 1' }),
     );
@@ -53,13 +55,13 @@ describe('SheetSlideout draft', () => {
       expect(api.find(`PATCH ${B}/sheets/s1`)[2]?.body).toEqual({ checkout_photo_ids: [] }),
     );
 
-    const sign = within(panel).getByRole('region', { name: 'Signature' });
-    await user.click(within(sign).getByRole('button', { name: 'Faire signer la fiche' }));
+    await user.click(within(panel).getByRole('button', { name: 'Continuer' }));
+    expect(within(panel).getByRole('region', { name: '2 objets' })).toBeInTheDocument();
+    await user.click(within(panel).getByRole('button', { name: 'Faire signer la fiche' }));
     await waitFor(() => expect(api.find(`POST ${B}/sheets/s1/submit`)).toHaveLength(1));
     const signing = await within(panel).findByRole('region', { name: "Signature de l'emprunteur" });
     const frame = await within(signing).findByTitle("Signature de la fiche d'emprunt");
     expect(frame.getAttribute('src')).toMatch(/^https:\/\/sign\.test\/embed\/sign\/tok#/);
-    expect(within(panel).getByText("Envoyée à l'emprunteur pour signature")).toBeInTheDocument();
 
     await user.click(within(signing).getByRole('tab', { name: 'Sur son téléphone' }));
     expect(
@@ -104,26 +106,31 @@ describe('SheetSlideout draft', () => {
     await user.click(within(signing).getByRole('button', { name: 'Modifier la fiche' }));
     const confirm = await screen.findByRole('dialog', { name: 'Modifier la fiche' });
     await user.click(within(confirm).getByRole('button', { name: 'Modifier la fiche' }));
-    expect(await screen.findByRole('region', { name: 'Objets' })).toBeInTheDocument();
+    expect(await screen.findByRole('navigation', { name: 'Étapes, Objets' })).toBeInTheDocument();
     expect(api.find(`DELETE ${B}/sheets/s1/signing`)).toHaveLength(1);
   });
 
-  it('shows the missing items error returned on submit next to the items', async () => {
+  it('comes back to the items when the sheet has none to sign', async () => {
     const user = userEvent.setup();
-    const api = sheetApi(sheet({ lines: [] }), {
-      'GET /v1/inventory/items': page([]),
-      [`POST ${B}/sheets/s1/submit`]: problem(422, 'validation_failed', {
-        fields: { item_ids: 'required' },
-      }),
-    });
+    const api = sheetApi(sheet({ lines: [] }), { 'GET /v1/inventory/items': page([]) });
     open();
-    const items = await screen.findByRole('region', { name: 'Objets' });
-    expect(within(items).getByText(/au moins un objet/)).not.toHaveAttribute('role');
-    const sign = screen.getByRole('region', { name: 'Signature' });
-    await user.click(within(sign).getByRole('button', { name: 'Faire signer la fiche' }));
-    await waitFor(() => expect(api.find(`POST ${B}/sheets/s1/submit`)).toHaveLength(1));
-    expect(await within(items).findByRole('alert')).toHaveTextContent(/au moins un objet/);
-    expect(within(sign).getByRole('alert')).toHaveTextContent(/au moins un objet/);
+    expect(await screen.findByRole('navigation', { name: 'Étapes, Objets' })).toBeInTheDocument();
+    expect(screen.queryByText(/au moins un objet/)).not.toBeInTheDocument();
+    await goTo(user, /Signature/);
+    await user.click(screen.getByRole('button', { name: 'Faire signer la fiche' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/au moins un objet/);
+    expect(screen.getByRole('navigation', { name: 'Étapes, Objets' })).toBeInTheDocument();
+    expect(api.find(`POST ${B}/sheets/s1/submit`)).toHaveLength(0);
+  });
+
+  it('shows the reason when the signature request fails', async () => {
+    const user = userEvent.setup();
+    sheetApi(sheet(), { [`POST ${B}/sheets/s1/submit`]: problem(409, 'items_unavailable') });
+    open();
+    await screen.findByRole('dialog', { name: 'Emprunt de Ada Lovelace' });
+    await goTo(user, /Signature/);
+    await user.click(screen.getByRole('button', { name: 'Faire signer la fiche' }));
+    expect(await screen.findByText(/ne sont pas disponibles/)).toBeInTheDocument();
   });
 
   it('edits items and due date, adds scanned items and cancels', async () => {
@@ -136,7 +143,7 @@ describe('SheetSlideout draft', () => {
       expect(api.find(`PATCH ${B}/sheets/s1`)[0]?.body).toEqual({ item_ids: ['i1', 'i2'] }),
     );
     await waitFor(() => expect(currentSearch(router)).toBe('?panel=sheet&id=s1'));
-    const items = screen.getByRole('region', { name: 'Objets' });
+    const items = screen.getByRole('dialog');
     await user.click(await within(items).findByRole('button', { name: 'Retirer Scie' }));
     await waitFor(() =>
       expect(api.find(`PATCH ${B}/sheets/s1`)[1]?.body).toEqual({ item_ids: ['i1'] }),
@@ -146,12 +153,14 @@ describe('SheetSlideout draft', () => {
       expect(api.find(`PATCH ${B}/sheets/s1`)[2]?.body).toEqual({ item_ids: [] }),
     );
 
-    const due = screen.getByRole('region', { name: 'Retour prévu' });
-    fireEvent.change(within(due).getByLabelText(/^Date de retour prévue/), {
-      target: { value: '2099-02-01T10:00' },
-    });
-    await user.type(within(due).getByRole('textbox', { name: 'Motif (facultatif)' }), 'Expo');
-    await user.click(within(due).getByRole('button', { name: 'Enregistrer' }));
+    await user.click(within(items).getByRole('button', { name: 'Continuer' }));
+    const due = within(items).getByLabelText(/^Date de retour prévue/);
+    fireEvent.change(due, { target: { value: '2000-01-01T10:00' } });
+    expect(within(items).getByRole('button', { name: 'Continuer' })).toBeDisabled();
+    fireEvent.change(due, { target: { value: '2099-02-01T10:00' } });
+    await user.type(within(items).getByRole('textbox', { name: 'Motif (facultatif)' }), 'Expo');
+    // Changes are saved when the step is left.
+    await user.click(within(items).getByRole('button', { name: 'Continuer' }));
     await waitFor(() =>
       expect(api.find(`PATCH ${B}/sheets/s1`)[3]?.body).toEqual({
         due_at: new Date('2099-02-01T10:00').toISOString(),
@@ -165,7 +174,7 @@ describe('SheetSlideout draft', () => {
   });
 });
 
-describe('SheetSlideout approval', () => {
+describe('SheetModal approval', () => {
   it('lets a member approve their own sheet', async () => {
     const user = userEvent.setup();
     sheetApi(sheet({ status: 'pending_approval', checkout_photo_ids: ['f1'] }));

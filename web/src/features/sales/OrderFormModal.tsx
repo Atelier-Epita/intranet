@@ -64,7 +64,6 @@ function OrderForm({ order, onClose }: { order?: Order; onClose: (created?: stri
 
   return (
     <FormModal
-      variant="slideout"
       onClose={onClose}
       title={order ? order.number : t('sales.orders.new')}
       description={amend ? t('sales.orders.amendHint') : undefined}

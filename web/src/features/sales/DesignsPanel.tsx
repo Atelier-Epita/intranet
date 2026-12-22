@@ -7,7 +7,7 @@ import type { DesignScope } from '../../api/salesProductionTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { SelectField, TextAreaField } from '../../components/form/fields';
-import { AppSlideout } from '../../components/overlay/AppSlideout';
+import { AppModal } from '../../components/overlay/AppModal';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { ActionRow, PanelSection } from '../../components/PanelSection';
 import { toast } from '../../components/toast';
@@ -27,15 +27,16 @@ export function DesignsPanel({ order, selected }: Props) {
   const { t } = useTranslation();
   const panel = useRouteOverlay('designs', { param: 'panel' });
   return (
-    <AppSlideout
+    <AppModal
+      tall
       isOpen={panel.isOpen}
       onClose={panel.close}
-      size="lg"
+      size="xl"
       title={t('sales.designs.title')}
       description={t('sales.designs.description')}
     >
       {panel.isOpen && <DesignsBody order={order} selected={selected} />}
-    </AppSlideout>
+    </AppModal>
   );
 }
 

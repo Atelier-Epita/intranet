@@ -10,7 +10,7 @@ import { QrResolvePage } from './QrResolvePage';
 const perms = [Permissions.inventoryRead];
 
 describe('QrResolvePage', () => {
-  it('opens the item slide-out of the inventory', async () => {
+  it('opens the item details of the inventory', async () => {
     mockApi({ 'GET /v1/inventory/resolve/A-7K3QZ0MD': item() });
     const { router } = renderWithRouter(<QrResolvePage code="A-7K3QZ0MD" />, {
       url: '/app/q/A-7K3QZ0MD',

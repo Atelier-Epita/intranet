@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { getMember } from '../../api/members';
 import type { Member } from '../../api/memberTypes';
-import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { DocModal } from '../../components/overlay/DocModal';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Tabs, tabPanelProps } from '../../components/Tabs';
 import { formatDateTime } from '../../lib/dates';
@@ -13,13 +13,13 @@ import { memberKeys, memberName, useStatusLabel } from './queries';
 import { TermsTab } from './TermsTab';
 import { TrainingsTab } from './TrainingsTab';
 
-/** Member slide-out (`?panel=member&id=…&tab=…`): header and one tab per aspect. */
+/** Member details (`?panel=member&id=…&tab=…`): header and one tab per aspect. */
 export function MemberPanel() {
   const { t, i18n } = useTranslation();
   const panel = useMemberPanel();
   const statusLabel = useStatusLabel();
   return (
-    <DocSlideout
+    <DocModal
       panel={panel}
       queryKey={memberKeys.detail}
       load={(id, signal) => getMember(id, false, signal)}
@@ -44,7 +44,7 @@ export function MemberPanel() {
           onTab={(tab) => panel.open({ id: m.id, tab }, { replace: true })}
         />
       )}
-    </DocSlideout>
+    </DocModal>
   );
 }
 

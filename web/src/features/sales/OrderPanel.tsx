@@ -8,7 +8,7 @@ import { changeOrderStatus, createOrderQuote, deleteOrder, getOrder } from '../.
 import { createOrderProject, syncOrderProduction } from '../../api/salesProduction';
 import type { Order, OrderStatus } from '../../api/salesTypes';
 import { DetailList } from '../../components/DetailList';
-import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { DocModal } from '../../components/overlay/DocModal';
 import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { ActionRow, PanelSection } from '../../components/PanelSection';
@@ -28,12 +28,12 @@ import { InvoiceDialog, ReceiptDialog } from './OrderDialogs';
 import { OrderStock } from './OrderStock';
 import { CustomerName, OrderStatusBadge } from './orderUi';
 
-/** Order slide-out (`?panel=order&id=…`): details, workflow actions, documents and revisions. */
+/** Order details (`?panel=order&id=…`): details, workflow actions, documents and revisions. */
 export function OrderPanel() {
   const { t } = useTranslation();
   const panel = useRouteOverlay('order', { param: 'panel', keys: ['tab'] });
   return (
-    <DocSlideout<Order>
+    <DocModal<Order>
       panel={panel}
       queryKey={salesKeys.order}
       load={getOrder}
@@ -43,7 +43,7 @@ export function OrderPanel() {
       status={(o) => <OrderStatusBadge status={o.status} />}
     >
       {(order) => <OrderDetails order={order} onDeleted={panel.close} />}
-    </DocSlideout>
+    </DocModal>
   );
 }
 

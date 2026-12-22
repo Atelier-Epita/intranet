@@ -1,7 +1,7 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { useCallback, useMemo } from 'react';
 
-/** Search parameter holding the open overlay: `modal` (centered dialog) or `panel` (slide-out). */
+/** Search parameter holding the open overlay: `modal` (centered dialog) or `panel` (details). */
 export type OverlayParam = 'modal' | 'panel';
 
 export interface RouteOverlayOptions {
@@ -11,7 +11,7 @@ export interface RouteOverlayOptions {
   keys?: readonly string[];
   /**
    * Search key holding the id (default `id`). Nested overlays use another key so closing them
-   * keeps the `id` of the overlay underneath (e.g. a form modal over a slide-out).
+   * keeps the `id` of the overlay underneath (e.g. a form modal over the details).
    */
   idKey?: string;
 }

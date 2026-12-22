@@ -13,7 +13,7 @@ import {
 import type { Quote, QuoteStatus } from '../../api/financeTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
-import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { DocModal } from '../../components/overlay/DocModal';
 import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { toast } from '../../components/toast';
 import { formatDate } from '../../lib/dates';
@@ -27,12 +27,12 @@ import { TotalsView } from './TotalsView';
 import { ActionRow, DownloadButton, FinanceStatus } from './ui';
 import { useStoreDoc } from './useStoreDoc';
 
-/** Quote slide-out (`?panel=quote&id=…`): details, status transitions, PDF, conversion. */
+/** Quote details (`?panel=quote&id=…`): details, status transitions, PDF, conversion. */
 export function QuotePanel() {
   const { t } = useTranslation();
   const panel = useFinancePanel('quote');
   return (
-    <DocSlideout
+    <DocModal
       panel={panel}
       queryKey={(id) => financeKeys.detail('quotes', id)}
       load={getQuote}
@@ -44,7 +44,7 @@ export function QuotePanel() {
       status={(q) => <FinanceStatus kind="quote" status={q.status} />}
     >
       {(quote) => <QuoteDetails quote={quote} onDeleted={panel.close} />}
-    </DocSlideout>
+    </DocModal>
   );
 }
 

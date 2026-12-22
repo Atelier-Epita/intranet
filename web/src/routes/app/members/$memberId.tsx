@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { MEMBER_TABS } from '../../../features/members/overlays';
 
-/** Legacy member page: redirects to the member slide-out of the list (search results link here). */
+/** Legacy member page: redirects to the member details of the list (search results link here). */
 export const Route = createFileRoute('/app/members/$memberId')({
   beforeLoad: ({ params, search }) => {
     const tab = MEMBER_TABS.find((t) => t === (search as { tab?: unknown }).tab);

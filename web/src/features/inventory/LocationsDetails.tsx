@@ -10,7 +10,7 @@ import { ProblemAlert, useProblemMessage } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { ToggleField } from '../../components/form/fields';
 import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
-import { RouteSlideout } from '../../components/overlay/RouteModal';
+import { RouteModal } from '../../components/overlay/RouteModal';
 import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
 import { SiteField } from '../common/SiteField';
@@ -20,18 +20,20 @@ import { LocationTree, type NodeCommand } from './LocationTree';
 import { LocationTypesEditor } from './LocationTypesEditor';
 import { InventoryOverlays, inventoryKeys } from './queries';
 
-/** Locations management slide-out (`?panel=locations`): tree, node types, low-stock alerts. */
-export function LocationsSlideout() {
+/** Locations management details (`?panel=locations`): tree, node types, low-stock alerts. */
+export function LocationsDetails() {
   const { t } = useTranslation();
   return (
-    <RouteSlideout
+    <RouteModal
       name={InventoryOverlays.locations}
-      size="lg"
+      param="panel"
+      tall
+      size="xl"
       title={t('inventory.locations.title')}
       description={t('inventory.locations.lead')}
     >
       <LocationsManager />
-    </RouteSlideout>
+    </RouteModal>
   );
 }
 

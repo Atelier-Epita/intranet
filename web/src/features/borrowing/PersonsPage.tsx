@@ -18,7 +18,7 @@ import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { usePagedList } from '../../lib/usePagedList';
 import { FilterSelect } from '../common/FilterSelect';
 import { ExternalPersonForm } from './ExternalPersonForm';
-import { PersonSlideout } from './PersonSlideout';
+import { PersonDetails } from './PersonDetails';
 import { BorrowingOverlays, borrowingKeys } from './queries';
 
 /** External borrowers (display names only; identity behind the audited endpoints). */
@@ -105,7 +105,7 @@ export function PersonsPage() {
           },
         ]}
       />
-      <PersonSlideout />
+      <PersonDetails />
       <RouteModal name={BorrowingOverlays.personCreate} title={t('borrowing.person.new')} size="lg">
         {({ close }) => (
           <ExternalPersonForm

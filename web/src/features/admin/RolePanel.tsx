@@ -8,7 +8,7 @@ import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { DetailList } from '../../components/DetailList';
 import { useConfirm } from '../../components/overlay/ConfirmDialog';
-import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { DocModal } from '../../components/overlay/DocModal';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Tabs, tabPanelProps } from '../../components/Tabs';
 import { toast } from '../../components/toast';
@@ -18,12 +18,12 @@ import { ROLE_TABS, type RoleTab, useItemModal, useRolePanel } from './overlays'
 import { RoleAssignments } from './RoleAssignments';
 import { RoleGrants } from './RoleGrants';
 
-/** Role slide-out (`?panel=role&id=…&tab=…`): details, grants editor and holders. */
+/** Role details (`?panel=role&id=…&tab=…`): details, grants editor and holders. */
 export function RolePanel() {
   const { t } = useTranslation();
   const panel = useRolePanel();
   return (
-    <DocSlideout
+    <DocModal
       panel={panel}
       queryKey={authzKeys.role}
       load={getRole}
@@ -38,7 +38,7 @@ export function RolePanel() {
           onDeleted={panel.close}
         />
       )}
-    </DocSlideout>
+    </DocModal>
   );
 }
 

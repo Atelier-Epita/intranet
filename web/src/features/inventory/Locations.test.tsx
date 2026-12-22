@@ -7,7 +7,7 @@ import { sites } from '../../test/fixtures';
 import { renderWithRouter } from '../../test/router';
 import { location } from '../../test/stockFixtures';
 import { chooseOption } from '../../test/ui';
-import { LocationsSlideout } from './LocationsSlideout';
+import { LocationsDetails } from './LocationsDetails';
 
 const B = '/v1/inventory';
 const types = [
@@ -41,13 +41,13 @@ const manage = [
 ];
 
 function open(permissions: string[]) {
-  return renderWithRouter(<LocationsSlideout />, {
+  return renderWithRouter(<LocationsDetails />, {
     url: '/app/inventory?panel=locations',
     permissions,
   });
 }
 
-describe('LocationsSlideout', () => {
+describe('LocationsDetails', () => {
   it('browses the tree read-only without management permissions', async () => {
     const user = userEvent.setup();
     api();

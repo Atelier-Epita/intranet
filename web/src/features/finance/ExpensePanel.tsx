@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { deleteExpense, getExpense, moveExpense } from '../../api/financeOps';
 import type { Expense } from '../../api/financeOpsTypes';
 import { useSession } from '../../app/SessionContext';
-import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { DocModal } from '../../components/overlay/DocModal';
 import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { formatDate } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
@@ -26,22 +26,22 @@ import {
 } from './ui';
 import { useStoreDoc } from './useStoreDoc';
 
-/** Expense claim slide-out (`?panel=expense&id=…`). */
+/** Expense claim details (`?panel=expense&id=…`). */
 export function ExpensePanel() {
   const { t } = useTranslation();
   const panel = useFinancePanel('expense');
   return (
-    <DocSlideout
+    <DocModal
       panel={panel}
       queryKey={(id) => financeKeys.detail('expenses', id)}
       load={getExpense}
       title={(e) => e?.title ?? t('finance.sections.expenses')}
       status={(e) => <FinanceStatus kind="expense" status={e.status} />}
-      size="md"
+      size="lg"
       lines={6}
     >
       {(expense) => <ExpenseDetails expense={expense} onDeleted={panel.close} />}
-    </DocSlideout>
+    </DocModal>
   );
 }
 

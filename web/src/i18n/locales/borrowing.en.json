@@ -48,20 +48,21 @@
     "step": {
       "borrower": "Borrower",
       "items": "Items",
-      "due": "Return date"
+      "due": "Return date",
+      "photos": "Photos",
+      "sign": "Signature"
     },
     "borrowerIs": "Borrower: {{name}}.",
-    "photoLater": "Checkout photos and the signature come next, on the sheet.",
     "multiSite": "Every item must be on the same site.",
     "next": "Continue",
     "back": "Back",
     "summary_one": "{{count}} item, site {{site}}.",
     "summary_other": "{{count}} items, site {{site}}.",
     "dueHint": "In the future, within one year.",
-    "submit": "Create the sheet",
+    "submit": "Save and continue",
     "abandon": "Abandon this borrowing",
     "site": "Site",
-    "noItemsHint": "No items yet: choose the site, then add the items on the sheet (scan or photo).",
+    "noItemsHint": "No items yet: choose the site, you will add the items later, or at the Photos step.",
     "changeBorrower": "Change",
     "stepOf": "Step {{n}} of {{total}}"
   },
@@ -142,8 +143,6 @@
     "unresolved": "Unknown codes: {{codes}}"
   },
   "draft": {
-    "items": "Items",
-    "due": "Due date",
     "itemsRequired": "Add at least one item before having the sheet signed."
   },
   "photos": {

@@ -9,7 +9,7 @@ import { member, sites } from '../../test/fixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import { item, person, sheet } from '../../test/stockFixtures';
 import { chooseOption, pickAsync } from '../../test/ui';
-import { SheetCreateModal } from './SheetCreateModal';
+import { SheetModal } from './SheetModal';
 
 beforeEach(() => {
   removeCamera();
@@ -25,7 +25,7 @@ const perms = [
 ];
 
 function open(url = '/app/borrowing?modal=sheet-new') {
-  return renderWithRouter(<SheetCreateModal />, { url, permissions: perms });
+  return renderWithRouter(<SheetModal />, { url, permissions: perms });
 }
 
 const due = () => screen.getByLabelText(/^Date de retour prévue/);
@@ -38,7 +38,7 @@ async function searchItems(api: ReturnType<typeof mockApi>, dialog: HTMLElement,
   );
 }
 
-describe('SheetCreateModal', () => {
+describe('Loan creation', () => {
   it('creates a draft without items on a chosen site', async () => {
     const user = userEvent.setup();
     const api = mockApi({
@@ -56,10 +56,11 @@ describe('SheetCreateModal', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Continuer' }));
     expect(within(dialog).getByText('0 objet, site lyon.')).toBeInTheDocument();
     fireEvent.change(due(), { target: { value: '2099-01-01T18:00' } });
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la fiche' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer et continuer' }));
     await waitFor(() => expect(currentSearch(router)).toBe('?panel=sheet&id=s8'));
     expect(api.find(`POST ${B}/sheets`)[0]?.body).toMatchObject({ site_id: 'lyon', item_ids: [] });
-    expect(getBorrowingContext()).toBeUndefined();
+    // Labels scanned from now on go to the saved sheet.
+    expect(getBorrowingContext()).toBe('/app/borrowing?panel=sheet&id=s8');
   });
 
   it('creates a sheet for myself with searched and scanned items', async () => {
@@ -97,7 +98,7 @@ describe('SheetCreateModal', () => {
       within(dialog).getByRole('textbox', { name: 'Motif (facultatif)' }),
       'Projet robot',
     );
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la fiche' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer et continuer' }));
     await waitFor(() => expect(api.find(`POST ${B}/sheets`)).toHaveLength(1));
     expect(api.find(`POST ${B}/sheets`)[0]?.body).toEqual({
       site_id: 'paris',
@@ -143,6 +144,35 @@ describe('SheetCreateModal', () => {
     expect(sessionStorage.getItem('atl-borrowing-draft')).toBeNull();
   });
 
+  it('goes on to the photos and the signature in the same window', async () => {
+    const user = userEvent.setup();
+    const draft = sheet({ id: 's9' });
+    mockApi({
+      [`GET ${I}/items`]: page([item()]),
+      [`GET ${I}/items/i1`]: item(),
+      [`POST ${B}/sheets`]: draft,
+      [`GET ${B}/sheets/s9`]: draft,
+    });
+    const { router } = open('/app/borrowing?modal=sheet-new&add=i1');
+    const dialog = await screen.findByRole('dialog', { name: 'Nouvel emprunt' });
+    await user.click(within(dialog).getByRole('button', { name: /^Emprunter en mon nom/ }));
+    await user.click(await within(dialog).findByRole('button', { name: 'Continuer' }));
+    // A completed step can be opened again from the progress bar.
+    await user.click(within(dialog).getByRole('button', { name: /Objets/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Continuer' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer et continuer' }));
+
+    expect(await within(dialog).findByRole('region', { name: 'Photos de sortie' })).toBeVisible();
+    expect(currentSearch(router)).toBe('?panel=sheet&id=s9');
+    expect(screen.getByRole('dialog', { name: 'Nouvel emprunt' })).toBe(dialog);
+    expect(within(dialog).getByRole('navigation', { name: 'Étapes, Photos' })).toHaveFocus();
+    await user.click(within(dialog).getByRole('button', { name: 'Continuer' }));
+    expect(within(dialog).getByRole('button', { name: 'Faire signer la fiche' })).toBeEnabled();
+    await user.click(within(dialog).getByRole('button', { name: 'Fermer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(currentSearch(router)).toBe('');
+  });
+
   it('picks an existing external person and reports creation errors', async () => {
     const user = userEvent.setup();
     const api = mockApi({
@@ -162,9 +192,9 @@ describe('SheetCreateModal', () => {
     await user.click(await within(dialog).findByRole('button', { name: 'Ajouter' }));
     await user.click(within(dialog).getByRole('button', { name: 'Continuer' }));
     fireEvent.change(due(), { target: { value: '2000-01-01T18:00' } });
-    expect(within(dialog).getByRole('button', { name: 'Créer la fiche' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Enregistrer et continuer' })).toBeDisabled();
     fireEvent.change(due(), { target: { value: '2099-01-01T18:00' } });
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la fiche' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer et continuer' }));
     expect(await within(dialog).findByText(/ne sont pas disponibles/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Retour' }));
     expect(within(dialog).getByRole('button', { name: 'Continuer' })).toBeEnabled();

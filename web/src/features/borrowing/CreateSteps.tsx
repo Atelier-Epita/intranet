@@ -1,11 +1,10 @@
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextAreaField, TextInput } from '../../components/form/fields';
 import { Notice } from '../../components/Notice';
 import { ProjectField } from '../common/ProjectField';
 import { SiteField } from '../common/SiteField';
-import { DueChips } from './DueChips';
 import type { Draft } from './draftStore';
+import { DueFields } from './FlowParts';
 import { ItemPicker } from './ItemPicker';
 
 interface StepProps {
@@ -32,7 +31,6 @@ export function CreateItemsStep({ draft, setDraft, sites }: StepProps & { sites:
         site={sites[0] || draft.site}
         onChange={(items) => setDraft((d) => ({ ...d, items }))}
       />
-      <p className="text-sm text-tertiary">{t('borrowing.create.photoLater')}</p>
       {draft.items.length === 0 && (
         <p className="text-sm text-tertiary">{t('borrowing.create.noItemsHint')}</p>
       )}
@@ -45,7 +43,7 @@ export function CreateItemsStep({ draft, setDraft, sites }: StepProps & { sites:
   );
 }
 
-/** Due date step: return date, purpose and project, then creation. */
+/** Due date step: return date, purpose and project, then the sheet is saved. */
 export function CreateDueStep({
   formId,
   draft,
@@ -64,22 +62,12 @@ export function CreateDueStep({
       <p className="font-medium text-primary">
         {t('borrowing.create.summary', { count: draft.items.length, site })}
       </p>
-      <DueChips value={draft.due} onChange={(due) => setDraft((d) => ({ ...d, due }))} />
-      <TextInput
-        label={t('borrowing.fields.due')}
-        type="datetime-local"
-        isRequired
-        value={draft.due}
-        error={dueInvalid ? 'future' : undefined}
-        hint={t('borrowing.create.dueHint')}
-        onChange={(due) => setDraft((d) => ({ ...d, due }))}
-      />
-      <TextAreaField
-        label={t('borrowing.fields.purpose')}
-        maxLength={500}
-        rows={3}
-        value={draft.purpose}
-        onChange={(purpose) => setDraft((d) => ({ ...d, purpose }))}
+      <DueFields
+        due={draft.due}
+        purpose={draft.purpose}
+        invalid={dueInvalid}
+        onDue={(due) => setDraft((d) => ({ ...d, due }))}
+        onPurpose={(purpose) => setDraft((d) => ({ ...d, purpose }))}
       />
       <ProjectField
         label={t('borrowing.fields.project')}

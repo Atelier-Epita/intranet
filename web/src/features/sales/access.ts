@@ -52,7 +52,7 @@ export interface SalesSearch {
   id?: string;
   /** Production page: order whose items are listed. */
   order?: string;
-  /** Order of an editor or action modal (`new` to create one), so closing keeps the slide-out `id`. */
+  /** Order of an editor or action modal (`new` to create one), so closing keeps the details `id`. */
   doc?: string;
   tab?: string;
 }

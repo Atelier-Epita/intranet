@@ -228,7 +228,7 @@ describe('InventoryPage', () => {
     );
   });
 
-  it('opens the item slide-out from a row and deletes from the row menu', async () => {
+  it('opens the item details from a row and deletes from the row menu', async () => {
     const user = userEvent.setup();
     const api = mockApi({
       ...base,

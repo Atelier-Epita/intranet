@@ -16,7 +16,7 @@ export type MemberModal = (typeof MEMBER_MODALS)[number];
 
 /** Search parameters of the members page (list filters live in the page state). */
 export interface MembersSearch {
-  /** Member slide-out with its `id` and active `tab`. */
+  /** Member details with its `id` and active `tab`. */
   panel?: 'member';
   id?: string;
   tab?: MemberTab;
@@ -27,17 +27,17 @@ export interface MembersSearch {
   sub?: string;
 }
 
-/** Member slide-out: `?panel=member&id=<member>&tab=<tab>`. */
+/** Member details: `?panel=member&id=<member>&tab=<tab>`. */
 export function useMemberPanel() {
   return useRouteOverlay('member', { param: 'panel', keys: ['tab'] });
 }
 
-/** Edition modal: `?modal=member-edit&member=<id>` (over the list or the slide-out). */
+/** Edition modal: `?modal=member-edit&member=<id>` (over the list or the details). */
 export function useMemberEditModal() {
   return useRouteOverlay('member-edit', { idKey: 'member' });
 }
 
-/** Sub-form modal of the slide-out; `sub` keeps the `id` of the slide-out on close. */
+/** Sub-form modal of the details; `sub` keeps the `id` of the details on close. */
 export function useMemberSubForm(name: 'member-mandate' | 'member-training') {
   return useRouteOverlay(name, { idKey: 'sub' });
 }

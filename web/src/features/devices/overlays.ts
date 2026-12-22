@@ -14,23 +14,23 @@ export type DeviceModal = (typeof DEVICE_MODALS)[number];
 
 /** Search parameters of the devices list (filters live in the page state). */
 export interface DevicesSearch {
-  /** Device slide-out with its `id` and active `tab`. */
+  /** Device details with its `id` and active `tab`. */
   panel?: 'device';
   id?: string;
   tab?: string;
   modal?: DeviceModal;
-  /** Target of a modal over the slide-out (e.g. the attributed print). */
+  /** Target of a modal over the details (e.g. the attributed print). */
   sub?: string;
 }
 
-/** Device slide-out: `?panel=device&id=<device>&tab=<tab>`. */
+/** Device details: `?panel=device&id=<device>&tab=<tab>`. */
 export function useDevicePanel() {
   return useRouteOverlay('device', { param: 'panel', keys: ['tab'] });
 }
 
 /**
- * Modal over the device slide-out: `?modal=<name>&sub=<target>`. It uses `sub` so that closing
- * it keeps the `id` of the slide-out.
+ * Modal over the device details: `?modal=<name>&sub=<target>`. It uses `sub` so that closing
+ * it keeps the `id` of the details.
  */
 export function useDeviceModal(name: Exclude<DeviceModal, 'device-new'>) {
   return useRouteOverlay(name, { idKey: 'sub' });

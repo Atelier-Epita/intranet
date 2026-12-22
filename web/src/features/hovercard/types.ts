@@ -35,7 +35,7 @@ export interface HoverContext {
   lang: string;
 }
 
-/** Router target of a resource (the list page opens its slide-out or modal from the search). */
+/** Router target of a resource (the list page opens its details or modal from the search). */
 export interface HoverTarget {
   to: string;
   search: Record<string, string>;

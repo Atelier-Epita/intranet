@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-/** Titled block of a slide-out or a detail page. */
+/** Titled block of an overlay or a page. */
 export function PanelSection({
   title,
   actions,

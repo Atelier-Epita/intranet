@@ -14,76 +14,140 @@ const SIZES: Record<ModalSize, string> = {
   xl: 'sm:max-w-5xl',
 };
 
-export interface AppModalProps {
+type Content = ReactNode | ((close: () => void) => ReactNode);
+
+export interface ModalShellProps {
   /** Default true, for overlays rendered only while open. */
   isOpen?: boolean;
-  /** Escape, close button, backdrop click or the `close` of the footer. */
+  /** Escape, close button, backdrop click or the `close` of the content. */
   onClose: () => void;
+  size?: ModalSize;
+  /** Keeps the same height whatever the content (details with tabs, multi-step forms). */
+  tall?: boolean;
+  /** Clicking the backdrop closes the modal (default true). */
+  isDismissable?: boolean;
+  children: Content;
+}
+
+export interface ModalFrameProps {
   /** Visible title, also the accessible name of the dialog. */
   title: ReactNode;
   description?: ReactNode;
-  size?: ModalSize;
   /** Action buttons, right-aligned (stacked full-width on phones). */
-  footer?: ReactNode | ((close: () => void) => ReactNode);
-  /** Clicking the backdrop closes the modal (default true). */
-  isDismissable?: boolean;
+  footer?: ReactNode;
+  /** Changing it scrolls the body back to the top (steps of a form). */
+  bodyKey?: string;
   bodyClassName?: string;
-  children: ReactNode | ((close: () => void) => ReactNode);
+  children: ReactNode;
 }
 
+export interface AppModalProps
+  extends ModalShellProps,
+    Omit<ModalFrameProps, 'footer' | 'children'> {
+  footer?: Content;
+}
+
+const render = (content: Content | undefined, close: () => void) =>
+  typeof content === 'function' ? content(close) : content;
+
 /**
- * Centered modal (Untitled UI on React Aria): focus trap, Escape closes, focus restored to the
- * trigger. Full-screen sheet on phones; the body scrolls while header and footer stay visible.
+ * Window of every overlay of the app (details, forms, confirmations): focus trap, Escape closes,
+ * focus restored to the trigger, whole screen on phones. Holds one `ModalFrame`; a flow made of
+ * several screens swaps frames inside a single shell, so the window never closes in between.
  */
-export function AppModal({
+export function ModalShell({
   isOpen = true,
   onClose,
-  title,
-  description,
   size = 'md',
-  footer,
+  tall,
   isDismissable = true,
-  bodyClassName,
   children,
-}: AppModalProps) {
-  const { t } = useTranslation();
+}: ModalShellProps) {
   return (
     <ModalOverlay
       isOpen={isOpen}
       onOpenChange={(open) => !open && onClose()}
       isDismissable={isDismissable}
-      className="max-sm:items-stretch max-sm:px-0 max-sm:[--modal-pb:0px] max-sm:[--modal-pt:0px]"
+      className="app-overlay max-sm:items-stretch max-sm:px-0 max-sm:[--modal-pb:0px] max-sm:[--modal-pt:0px] [.app-overlay~&]:bg-overlay/40 [.app-overlay~&]:backdrop-blur-none"
     >
-      <Modal className={cx('max-sm:h-dvh max-sm:max-h-dvh max-sm:rounded-none', SIZES[size])}>
+      <Modal
+        className={cx(
+          'max-sm:h-dvh max-sm:max-h-dvh max-sm:rounded-none',
+          tall && 'sm:h-[min(46rem,100dvh)]',
+          SIZES[size],
+        )}
+      >
         <Dialog className="h-full max-sm:max-h-dvh">
-          {({ close }) => (
-            <div className="flex h-full max-h-[inherit] flex-col" data-ui>
-              <header className="flex items-start gap-4 px-4 pt-5 pb-4 sm:px-6 sm:pt-6">
-                <div className="min-w-0 flex-1">
-                  <AriaHeading slot="title" className="font-semibold text-lg text-primary">
-                    {title}
-                  </AriaHeading>
-                  {description && <p className="mt-1 text-sm text-tertiary">{description}</p>}
-                </div>
-                <CloseButton size="md" label={t('ui.modal.close')} className="-mt-2 -mr-2" />
-              </header>
-              <div
-                className={cx(
-                  'min-h-0 flex-1 overflow-y-auto px-4 pb-5 text-secondary sm:px-6',
-                  bodyClassName,
-                )}
-              >
-                {typeof children === 'function' ? children(close) : children}
-              </div>
-              {footer && (
-                <footer className="flex flex-col-reverse gap-3 border-secondary border-t px-4 py-4 sm:flex-row sm:justify-end sm:px-6">
-                  {typeof footer === 'function' ? footer(close) : footer}
-                </footer>
-              )}
-            </div>
-          )}
+          {({ close }) => render(children, close)}
         </Dialog>
       </Modal>
     </ModalOverlay>
+  );
+}
+
+/** Header, scrolling body and footer of a `ModalShell`. */
+export function ModalFrame({
+  title,
+  description,
+  footer,
+  bodyKey,
+  bodyClassName,
+  children,
+}: ModalFrameProps) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex h-full max-h-[inherit] flex-col" data-ui>
+      <header className="flex items-start gap-4 px-4 pt-5 pb-4 sm:px-6 sm:pt-6">
+        <div className="min-w-0 flex-1">
+          <AriaHeading slot="title" className="font-semibold text-lg text-primary">
+            {title}
+          </AriaHeading>
+          {description && <div className="mt-1 text-sm text-tertiary">{description}</div>}
+        </div>
+        <CloseButton size="md" label={t('ui.modal.close')} className="-mt-2 -mr-2" />
+      </header>
+      <div
+        key={bodyKey}
+        className={cx(
+          'min-h-0 flex-1 overflow-y-auto px-4 pb-5 text-secondary sm:px-6',
+          bodyClassName,
+        )}
+      >
+        {children}
+      </div>
+      {footer && (
+        <footer className="flex flex-col-reverse gap-3 border-secondary border-t px-4 py-4 sm:flex-row sm:justify-end sm:px-6">
+          {footer}
+        </footer>
+      )}
+    </div>
+  );
+}
+
+/** The overlay of the app: a `ModalShell` holding one `ModalFrame`. */
+export function AppModal({
+  isOpen,
+  onClose,
+  size,
+  tall,
+  isDismissable,
+  footer,
+  children,
+  ...frame
+}: AppModalProps) {
+  return (
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      size={size}
+      tall={tall}
+      isDismissable={isDismissable}
+    >
+      {(close) => (
+        <ModalFrame {...frame} footer={render(footer, close)}>
+          {render(children, close)}
+        </ModalFrame>
+      )}
+    </ModalShell>
   );
 }

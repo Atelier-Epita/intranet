@@ -8,7 +8,7 @@ import { imageFile, removeCamera } from '../../test/camera';
 import { renderWithRouter } from '../../test/router';
 import { detection, sheetApi } from '../../test/sheetApi';
 import { sheet } from '../../test/stockFixtures';
-import { SheetSlideout } from './SheetSlideout';
+import { SheetModal } from './SheetModal';
 
 beforeEach(() => {
   removeCamera();
@@ -38,13 +38,13 @@ const checkedOut = sheet({
 });
 
 function open(extra = '') {
-  return renderWithRouter(<SheetSlideout />, {
+  return renderWithRouter(<SheetModal />, {
     url: `/app/borrowing?panel=sheet&id=s1${extra}`,
     permissions: [Permissions.borrowingRead],
   });
 }
 
-describe('SheetSlideout return', () => {
+describe('SheetModal return', () => {
   it('records a partial return with photos, detection and a note', async () => {
     const user = userEvent.setup();
     const api = sheetApi(checkedOut, {

@@ -82,7 +82,7 @@ describe('ProductionPage', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
-  it('starts a task from the item slide-out', async () => {
+  it('starts a task from the item details', async () => {
     const user = userEvent.setup();
     const api = mockApi({
       [`GET ${B}/items`]: page([productionItem()]),
@@ -133,7 +133,7 @@ describe('ProductionPage', () => {
   });
 });
 
-describe('Order slide-out production actions', () => {
+describe('Order details production actions', () => {
   it('creates the project of a confirmed order', async () => {
     const user = userEvent.setup();
     const o = order({ status: 'confirmed' });

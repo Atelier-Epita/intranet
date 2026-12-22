@@ -266,16 +266,9 @@ describe('FormModal', () => {
     expect(screen.getByRole('alert')).not.toHaveTextContent('Corrigez');
   });
 
-  it('renders as a slide-out with a pending submit', () => {
+  it('shows a pending submit', () => {
     renderApp(
-      <FormModal
-        onClose={vi.fn()}
-        title="Modifier"
-        onSubmit={vi.fn()}
-        isSubmitting
-        variant="slideout"
-        size="xl"
-      >
+      <FormModal onClose={vi.fn()} title="Modifier" onSubmit={vi.fn()} isSubmitting size="xl">
         <p>Champs</p>
       </FormModal>,
     );

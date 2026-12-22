@@ -21,7 +21,7 @@ import { OrderFormModal } from './OrderFormModal';
 import { OrderPanel } from './OrderPanel';
 import { useOrderColumns } from './orderColumns';
 
-/** Customer orders: filters, list, slide-out details and editor. */
+/** Customer orders: filters, list, details and editor. */
 export function OrdersPage() {
   const { t } = useTranslation();
   const { can } = useSession();

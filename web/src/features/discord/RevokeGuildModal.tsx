@@ -51,7 +51,7 @@ function RevokeForm({ id, onCancel }: { id: string; onCancel: () => void }) {
       toast.success(t('discord.revoked'));
       client.removeQueries({ queryKey: discordKeys.guild(id) });
       await client.invalidateQueries({ queryKey: discordKeys.guilds });
-      // Closes this modal and the guild slide-out underneath.
+      // Closes this modal and the guild details underneath.
       void navigate({ to: '/app/admin/discord', search: {}, replace: true });
     },
   });

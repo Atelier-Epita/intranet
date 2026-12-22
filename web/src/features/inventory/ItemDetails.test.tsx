@@ -9,7 +9,7 @@ import { sites } from '../../test/fixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import { item, location, stubObjectUrls } from '../../test/stockFixtures';
 import { chooseOption } from '../../test/ui';
-import { ItemSlideout } from './ItemSlideout';
+import { ItemDetails } from './ItemDetails';
 
 const B = '/v1/inventory';
 const full = item({
@@ -49,12 +49,12 @@ function base(extra: Record<string, unknown> = {}) {
 
 function open(permissions: string[], tab?: string) {
   const url = `/app/inventory?panel=item&id=i1${tab ? `&tab=${tab}` : ''}`;
-  return renderWithRouter(<ItemSlideout />, { url, permissions });
+  return renderWithRouter(<ItemDetails />, { url, permissions });
 }
 
 const update = [Permissions.inventoryRead, Permissions.inventoryUpdate];
 
-describe('ItemSlideout', () => {
+describe('ItemDetails', () => {
   it('offers to borrow an available item (label QR scanned without a borrowing in progress)', async () => {
     mockApi(base({ [`GET ${B}/items/i1`]: item({ status: 'available' }) }));
     open([Permissions.inventoryRead, Permissions.borrowingCreate]);

@@ -48,12 +48,12 @@ export async function fetchAll<T>(
 export const GUILD_TABS = ['settings', 'roles', 'channels', 'members', 'events'] as const;
 export type GuildTab = (typeof GUILD_TABS)[number];
 
-/** Guild slide-out: `?panel=guild&id=<guild>&tab=<tab>`. */
+/** Guild details: `?panel=guild&id=<guild>&tab=<tab>`. */
 export function useGuildPanel() {
   return useRouteOverlay('guild', { param: 'panel', keys: ['tab'] });
 }
 
-/** Revoke confirmation over the list or the slide-out: `?modal=guild-revoke&item=<guild>`. */
+/** Revoke confirmation over the list or the details: `?modal=guild-revoke&item=<guild>`. */
 export function useRevokeModal() {
   return useRouteOverlay('guild-revoke', { idKey: 'item' });
 }

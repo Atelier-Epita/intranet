@@ -63,7 +63,7 @@ describe('helpers', () => {
 });
 
 describe('DevicesPage', () => {
-  it('lists devices, filters, searches and opens the slide-out', async () => {
+  it('lists devices, filters, searches and opens the details', async () => {
     const user = userEvent.setup();
     const api = mockApi({
       ...deviceBase,

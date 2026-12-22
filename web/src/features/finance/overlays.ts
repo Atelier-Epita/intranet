@@ -3,8 +3,8 @@ import { searchText } from '../../lib/searchText';
 
 /**
  * Search parameters of the finance list pages (filters live in the page state):
- * `panel` + `id` open a document slide-out, `modal` a form or action modal; `doc` names the
- * document of an editor modal (`new` to create one) so closing it keeps the slide-out `id`.
+ * `panel` + `id` open the details of a document, `modal` a form or action modal; `doc` names the
+ * document of an editor modal (`new` to create one) so closing it keeps the details `id`.
  */
 export interface FinanceSearch {
   panel?: string;
@@ -30,12 +30,12 @@ export const NEW = 'new';
 
 export type FinancePanel = 'quote' | 'invoice' | 'purchase' | 'expense';
 
-/** Document slide-out: `?panel=<kind>&id=<id>`. */
+/** Document details: `?panel=<kind>&id=<id>`. */
 export function useFinancePanel(kind: FinancePanel) {
   return useRouteOverlay(kind, { param: 'panel', keys: ['tab'] });
 }
 
-/** Editor or action modal: `?modal=<name>&doc=<id|new>`, over the list or a slide-out. */
+/** Editor or action modal: `?modal=<name>&doc=<id|new>`, over the list or the details. */
 export function useDocModal(name: string) {
   return useRouteOverlay(name, { idKey: 'doc' });
 }

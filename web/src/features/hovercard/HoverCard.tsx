@@ -106,7 +106,7 @@ export interface ResourceLinkProps {
   className?: string;
 }
 
-/** Link opening a resource (slide-out or modal of its list page) with its hovercard. */
+/** Link opening a resource (details or modal of its list page) with its hovercard. */
 export function ResourceLink({ kind, id, children, className }: ResourceLinkProps) {
   const name = useHoverSummary(kind, id, children === undefined);
   if (!id) return <>{children}</>;

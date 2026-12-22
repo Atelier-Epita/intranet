@@ -75,7 +75,7 @@ function ProductForm({ product, onClose }: { product?: Product; onClose: () => v
   const field = bindFields(v, set, all);
 
   return (
-    <FormModal variant="slideout" onClose={onClose} title={title} size="xl" {...form.modal}>
+    <FormModal onClose={onClose} title={title} size="xl" {...form.modal}>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextInput
           label={t('sales.products.fields.name')}

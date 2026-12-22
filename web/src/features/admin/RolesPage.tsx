@@ -15,7 +15,7 @@ import { useItemModal, useRolePanel } from './overlays';
 import { RoleFormModal } from './RoleFormModal';
 import { RolePanel } from './RolePanel';
 
-/** Global roles: list, creation, and the role slide-out. */
+/** Global roles: list, creation, and the role details. */
 export function RolesPage() {
   const { t } = useTranslation();
   const { can } = useSession();

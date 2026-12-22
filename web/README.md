@@ -66,12 +66,12 @@ inside `<main class="legacy-flow">`, which restores element margins for legacy m
 components set `data-ui` on their root to opt out.
 
 List pages are the only full pages. Details, create / edit forms and confirmations open in a
-**modal or slide-out driven by the URL** (deep-linkable, Back closes).
+**overlay driven by the URL** (deep-linkable, Back closes).
 
 Use `useRouteOverlay('member')` with `<RouteModal name="member">` (`?modal=member&id=…`), and `DataTable` for the list
 (`onRowAction`, `rowActions`, `pagination={cursor.props(next_cursor)}`).
 
-Forms: `FormModal` (or `variant="slideout"`) + fields from `components/form` (`TextInput`,
+Forms: `FormModal` + fields from `components/form` (`TextInput`,
 `TextAreaField`, `SelectField`, `CheckboxField`, `ToggleField`, `DateField`, `DateRangeField`,
 `FileUpload`, `AsyncPicker`). Fields take a validation code in `error`; merge client and server
 codes with `mergeFieldErrors(clientErrors, mutation.error)`. Feedback after a mutation:

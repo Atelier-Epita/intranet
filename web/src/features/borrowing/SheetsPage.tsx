@@ -24,13 +24,12 @@ import { useSearchText } from '../../lib/useSearchText';
 import { FilterSelect } from '../common/FilterSelect';
 import { SiteField } from '../common/SiteField';
 import { BorrowingOverlays, borrowingKeys } from './queries';
-import { SheetCreateModal } from './SheetCreateModal';
-import { SheetSlideout } from './SheetSlideout';
+import { SheetModal } from './SheetModal';
 import { SheetStatusBadge } from './SheetStatusBadge';
 
 type Scope = 'mine' | 'all' | 'approval';
 
-/** Borrowing sheets: mine / all / to approve, filters, search, the create stepper and slide-out. */
+/** Borrowing sheets: mine / all / to approve, filters, search, the create stepper and details. */
 export function SheetsPage() {
   const { t, i18n } = useTranslation();
   const { can } = useSession();
@@ -193,8 +192,7 @@ export function SheetsPage() {
           ]}
         />
       </div>
-      <SheetSlideout />
-      {can(Permissions.borrowingCreate) && <SheetCreateModal />}
+      <SheetModal canCreate={can(Permissions.borrowingCreate)} />
     </section>
   );
 }

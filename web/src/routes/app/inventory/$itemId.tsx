@@ -3,7 +3,7 @@ import { guard } from '../../../app/guard';
 import { Permissions } from '../../../lib/permissions';
 import { searchText } from '../../../lib/searchText';
 
-/** Retired item page: the item now opens in a slide-out of the inventory list. */
+/** Retired item page: the item now opens in the details of the inventory list. */
 export const Route = createFileRoute('/app/inventory/$itemId')({
   beforeLoad: (ctx) => {
     guard(Permissions.inventoryRead)(ctx);

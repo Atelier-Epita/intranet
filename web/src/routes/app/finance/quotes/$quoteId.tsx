@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
-/** Legacy page: redirects to the slide-out of the list. */
+/** Legacy page: redirects to the details of the list. */
 export const Route = createFileRoute('/app/finance/quotes/$quoteId')({
   beforeLoad: ({ params }) => {
     throw redirect({

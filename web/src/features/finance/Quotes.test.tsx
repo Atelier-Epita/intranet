@@ -20,7 +20,7 @@ function render(url = '/app/finance/quotes', permissions: string[] = Q) {
 }
 
 describe('QuotesPage', () => {
-  it('lists quotes, filters by status and opens the slide-out', async () => {
+  it('lists quotes, filters by status and opens the details', async () => {
     const user = userEvent.setup();
     const api = mockApi({
       ...financeBase,

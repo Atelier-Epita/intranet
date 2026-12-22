@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { deleteInvoice, getInvoice, invoicePdf, issueInvoice } from '../../api/finance';
 import type { Invoice } from '../../api/financeTypes';
 import { useSession } from '../../app/SessionContext';
-import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { DocModal } from '../../components/overlay/DocModal';
 import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { Permissions } from '../../lib/permissions';
 import { ResourceLink } from '../hovercard/HoverCard';
@@ -20,12 +20,12 @@ import { useStoreDoc } from './useStoreDoc';
 
 const LINK = 'font-medium text-brand-secondary text-sm hover:underline';
 
-/** Invoice / credit note slide-out (`?panel=invoice&id=…`). */
+/** Invoice / credit note details (`?panel=invoice&id=…`). */
 export function InvoicePanel() {
   const { t } = useTranslation();
   const panel = useFinancePanel('invoice');
   return (
-    <DocSlideout
+    <DocModal
       panel={panel}
       queryKey={(id) => financeKeys.detail('invoices', id)}
       load={getInvoice}
@@ -39,7 +39,7 @@ export function InvoicePanel() {
       status={(inv) => <InvoiceStatus invoice={inv} />}
     >
       {(invoice) => <InvoiceDetails invoice={invoice} onDeleted={panel.close} />}
-    </DocSlideout>
+    </DocModal>
   );
 }
 

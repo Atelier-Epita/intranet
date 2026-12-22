@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { Button } from '@ui/base/buttons/button';
 import { ArrowLeft, ArrowRight } from '@untitledui/icons';
 import { useEffect, useId, useState } from 'react';
@@ -7,33 +6,29 @@ import { useTranslation } from 'react-i18next';
 import { createSheet } from '../../api/borrowing';
 import { getItem } from '../../api/inventory';
 import { ProblemAlert } from '../../app/ProblemAlert';
-import { AppModal } from '../../components/overlay/AppModal';
-import { type RouteOverlay, useRouteOverlay } from '../../components/overlay/useRouteOverlay';
+import { ModalFrame } from '../../components/overlay/AppModal';
 import { clearBorrowingContext, setBorrowingContext } from '../../lib/borrowingContext';
 import { useSearchParam } from '../../lib/useSearchParam';
 import { BorrowerStep } from './BorrowerStep';
 import { CreateDueStep, CreateItemsStep } from './CreateSteps';
 import { clearDraft, type Step, useDraft } from './draftStore';
-import { BorrowingOverlays, borrowingKeys, CREATE_HREF, localToIso, pickedOf } from './queries';
-import { Stepper } from './Stepper';
+import { FlowStepper } from './FlowParts';
+import { borrowingKeys, CREATE_HREF, isFuture, localToIso, pickedOf } from './queries';
 import { useAddedItem } from './useAddedItem';
 
-const STEPS: Step[] = ['borrower', 'items', 'due'];
-
-/**
- * Phone-first creation stepper (`?modal=sheet-new`, full screen on phones): borrower, items
- * (search or live QR scan), due date. The draft survives reloads and label scans; the sheet
- * is then completed in its slide-out (checkout photos, signature).
- */
-export function SheetCreateModal() {
-  const overlay = useRouteOverlay(BorrowingOverlays.create, { keys: ['add'] });
-  return overlay.isOpen ? <CreateFlow overlay={overlay} /> : null;
+interface CreateFlowProps {
+  onClose: () => void;
+  /** The sheet is saved: its remaining steps (photos, signature) follow. */
+  onCreated: (id: string) => void;
 }
 
-function CreateFlow({ overlay }: { overlay: RouteOverlay }) {
+/**
+ * First steps of a loan (`?modal=sheet-new`): borrower, items (search or live QR scan), return
+ * date. The draft survives reloads and label scans; the last of them saves the sheet.
+ */
+export function CreateFlow({ onClose, onCreated }: CreateFlowProps) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const navigate = useNavigate();
   const formId = useId();
   const [draft, setDraft] = useDraft();
   const [added, setAdded] = useSearchParam('add');
@@ -67,7 +62,7 @@ function CreateFlow({ overlay }: { overlay: RouteOverlay }) {
   // Without items yet (photos detected later on the draft), the site is chosen explicitly.
   const site = sites[0] ?? draft.site ?? '';
   const dueIso = localToIso(draft.due);
-  const dueInvalid = !dueIso || new Date(dueIso).getTime() <= Date.now();
+  const dueInvalid = !isFuture(draft.due);
   const create = useMutation({
     mutationFn: () => {
       const { borrower } = draft;
@@ -89,11 +84,8 @@ function CreateFlow({ overlay }: { overlay: RouteOverlay }) {
       clearDraft();
       clearBorrowingContext();
       void client.invalidateQueries({ queryKey: borrowingKeys.lists() });
-      void navigate({
-        to: '/app/borrowing',
-        search: { panel: BorrowingOverlays.sheet, id: sheet.id },
-        replace: true,
-      });
+      client.setQueryData(borrowingKeys.sheet(sheet.id), sheet);
+      onCreated(sheet.id);
     },
   });
 
@@ -104,10 +96,9 @@ function CreateFlow({ overlay }: { overlay: RouteOverlay }) {
   }
 
   return (
-    <AppModal
-      onClose={overlay.close}
+    <ModalFrame
+      bodyKey={draft.step}
       title={t('borrowing.create.title')}
-      size="lg"
       footer={
         draft.step === 'borrower' ? undefined : (
           <>
@@ -135,6 +126,7 @@ function CreateFlow({ overlay }: { overlay: RouteOverlay }) {
                 type="submit"
                 form={formId}
                 size="lg"
+                iconTrailing={ArrowRight}
                 isDisabled={dueInvalid}
                 isLoading={create.isPending}
                 showTextWhileLoading
@@ -147,11 +139,10 @@ function CreateFlow({ overlay }: { overlay: RouteOverlay }) {
       }
     >
       <div className="flex flex-col gap-5">
-        <Stepper
-          steps={STEPS}
+        <FlowStepper
           current={draft.step}
-          label={t('borrowing.create.steps')}
-          labelOf={(s) => t(`borrowing.create.step.${s}`)}
+          reachable={(s) => s === 'borrower' || (s === 'items' && draft.step === 'due')}
+          onSelect={(s) => go(s as Step)}
         />
         {addError ? <ProblemAlert error={addError} /> : null}
         {draft.borrower && draft.step !== 'borrower' && (
@@ -190,12 +181,12 @@ function CreateFlow({ overlay }: { overlay: RouteOverlay }) {
           onPress={() => {
             clearDraft();
             clearBorrowingContext();
-            overlay.close();
+            onClose();
           }}
         >
           {t('borrowing.create.abandon')}
         </Button>
       </div>
-    </AppModal>
+    </ModalFrame>
   );
 }

@@ -48,20 +48,21 @@
     "step": {
       "borrower": "Emprunteur",
       "items": "Objets",
-      "due": "Retour"
+      "due": "Retour",
+      "photos": "Photos",
+      "sign": "Signature"
     },
     "borrowerIs": "Emprunteur : {{name}}.",
-    "photoLater": "Les photos de sortie et la signature se font à l'étape suivante, sur la fiche.",
     "multiSite": "Les objets doivent tous être sur le même site.",
     "next": "Continuer",
     "back": "Retour",
     "summary_one": "{{count}} objet, site {{site}}.",
     "summary_other": "{{count}} objets, site {{site}}.",
     "dueHint": "Dans le futur, au plus tard dans un an.",
-    "submit": "Créer la fiche",
+    "submit": "Enregistrer et continuer",
     "abandon": "Abandonner cet emprunt",
     "site": "Site",
-    "noItemsHint": "Sans objet pour l'instant : choisissez le site, puis ajoutez les objets sur la fiche (scan ou photo).",
+    "noItemsHint": "Sans objet pour l'instant : choisissez le site, vous ajouterez les objets plus tard, ou à l'étape Photos.",
     "changeBorrower": "Changer",
     "stepOf": "Étape {{n}} sur {{total}}"
   },
@@ -142,8 +143,6 @@
     "unresolved": "Codes inconnus : {{codes}}"
   },
   "draft": {
-    "items": "Objets",
-    "due": "Retour prévu",
     "itemsRequired": "Ajoutez au moins un objet avant de faire signer la fiche."
   },
   "photos": {

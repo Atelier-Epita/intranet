@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { getPurchase, movePurchase } from '../../api/financeOps';
 import type { Purchase } from '../../api/financeOpsTypes';
-import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { DocModal } from '../../components/overlay/DocModal';
 import { MemberName } from '../projects/MemberName';
 import { DecisionModal } from './DecisionModal';
 import { DocHeader } from './DocHeader';
@@ -17,12 +17,12 @@ import { TotalsView } from './TotalsView';
 import { FileButton, FinanceStatus, PanelSection } from './ui';
 import { useStoreDoc } from './useStoreDoc';
 
-/** Purchase slide-out (`?panel=purchase&id=…`): timeline, lines, totals and workflow actions. */
+/** Purchase details (`?panel=purchase&id=…`): timeline, lines, totals and workflow actions. */
 export function PurchasePanel() {
   const { t } = useTranslation();
   const panel = useFinancePanel('purchase');
   return (
-    <DocSlideout
+    <DocModal
       panel={panel}
       queryKey={(id) => financeKeys.detail('purchases', id)}
       load={getPurchase}
@@ -30,7 +30,7 @@ export function PurchasePanel() {
       status={(p) => <FinanceStatus kind="purchase" status={p.status} />}
     >
       {(purchase) => <PurchaseDetails purchase={purchase} />}
-    </DocSlideout>
+    </DocModal>
   );
 }
 

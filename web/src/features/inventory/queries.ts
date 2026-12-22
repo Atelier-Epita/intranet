@@ -25,12 +25,12 @@ export const InventoryOverlays = {
   locations: 'locations',
 } as const;
 
-/** Search params opening the slide-out of an item on the inventory page. */
+/** Search params opening the details of an item on the inventory page. */
 export function itemPanelSearch(id: string, tab?: string) {
   return { panel: InventoryOverlays.item, id, tab };
 }
 
-/** An item (detail cache shared by the slide-out, the forms and the actions). */
+/** An item (detail cache shared by the details, the forms and the actions). */
 export function useItem(id: string | undefined) {
   return useQuery({
     queryKey: inventoryKeys.item(id ?? ''),

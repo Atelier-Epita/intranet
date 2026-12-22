@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { getDevice } from '../../api/devices';
 import type { Device, JobFilters } from '../../api/deviceTypes';
 import { useSession } from '../../app/SessionContext';
-import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { DocModal } from '../../components/overlay/DocModal';
 import { SectionHeader } from '../../components/SectionHeader';
 import { type TabItem, Tabs, tabPanelProps } from '../../components/Tabs';
 import { Permissions } from '../../lib/permissions';
@@ -30,12 +30,12 @@ export function deviceTabs(device: Pick<Device, 'kind'>): DeviceTab[] {
   ];
 }
 
-/** Device slide-out (`?panel=device&id=…&tab=…`), refreshed every 30 s. */
+/** Device details (`?panel=device&id=…&tab=…`), refreshed every 30 s. */
 export function DevicePanel() {
   const { t } = useTranslation();
   const panel = useDevicePanel();
   return (
-    <DocSlideout
+    <DocModal
       panel={panel}
       queryKey={deviceKeys.detail}
       load={getDevice}
@@ -51,7 +51,7 @@ export function DevicePanel() {
           onDeleted={panel.close}
         />
       )}
-    </DocSlideout>
+    </DocModal>
   );
 }
 

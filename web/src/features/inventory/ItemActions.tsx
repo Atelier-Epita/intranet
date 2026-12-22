@@ -19,7 +19,7 @@ import { inventoryKeys } from './queries';
 import { useItemLifecycle } from './useItemLifecycle';
 
 /**
- * Actions of the item slide-out: edit, status, move, then delete / restore / force delete in
+ * Actions of the item details: edit, status, move, then delete / restore / force delete in
  * a menu. Each is hidden without its permission; `onPurged` runs after a force delete.
  */
 export function ItemActions({ item, onPurged }: { item: Item; onPurged: () => void }) {

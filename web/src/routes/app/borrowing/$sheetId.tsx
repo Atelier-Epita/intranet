@@ -3,7 +3,7 @@ import { guardAny } from '../../../app/guard';
 import { Permissions } from '../../../lib/permissions';
 import { searchText } from '../../../lib/searchText';
 
-/** Retired sheet page: the sheet now opens in a slide-out of the borrowing list. */
+/** Retired sheet page: the sheet now opens over the borrowing list. */
 export const Route = createFileRoute('/app/borrowing/$sheetId')({
   beforeLoad: (ctx) => {
     guardAny([

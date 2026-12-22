@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { Item } from '../../api/inventoryTypes';
 import { QueryState } from '../../app/QueryState';
 import { Notice } from '../../components/Notice';
-import { RouteSlideout } from '../../components/overlay/RouteModal';
+import { RouteModal } from '../../components/overlay/RouteModal';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { Tabs, tabPanelProps } from '../../components/Tabs';
 import { formatDateTime } from '../../lib/dates';
@@ -51,21 +51,23 @@ function PanelMeta() {
 }
 
 /**
- * Item slide-out (`?panel=item&id=…&tab=…`): actions, then overview, stock (consumables),
+ * Item details (`?panel=item&id=…&tab=…`): actions, then overview, stock (consumables),
  * maintenance, issues, history and label tabs.
  */
-export function ItemSlideout() {
+export function ItemDetails() {
   return (
-    <RouteSlideout
+    <RouteModal
       name={InventoryOverlays.item}
+      param="panel"
+      tall
       keys={['tab']}
-      size="lg"
+      size="xl"
       bodyClassName="max-sm:pb-24"
       title={<PanelTitle />}
       description={<PanelMeta />}
     >
       {({ id, close }) => (id ? <ItemPanel id={id} onPurged={close} /> : null)}
-    </RouteSlideout>
+    </RouteModal>
   );
 }
 

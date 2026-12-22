@@ -11,7 +11,7 @@ import { GuildSection } from './GuildSection';
 import { useDiscordConfig } from './queries';
 import { RevokeGuildModal } from './RevokeGuildModal';
 
-/** Discord administration: authorized and pending guilds, invite link, guild slide-out. */
+/** Discord administration: authorized and pending guilds, invite link, guild details. */
 export function DiscordAdminPage() {
   const { t } = useTranslation();
   const { can } = useSession();

@@ -5,7 +5,7 @@ import { memberHead } from '../../../lib/head';
 import { Permissions } from '../../../lib/permissions';
 import { searchText } from '../../../lib/searchText';
 
-/** Inventory list state in the URL: initial filters and the open modal / slide-out. */
+/** Inventory list state in the URL: initial filters and the open overlay. */
 export interface InventorySearch {
   site?: string;
   location?: string;

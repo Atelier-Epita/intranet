@@ -6,7 +6,7 @@ import { renderApp } from '../../test/app';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import { Toaster, toast } from '../toast';
 import { useConfirm } from './ConfirmDialog';
-import { RouteModal, RouteSlideout } from './RouteModal';
+import { RouteModal } from './RouteModal';
 import { useRouteOverlay } from './useRouteOverlay';
 
 function MemberScreen() {
@@ -32,9 +32,9 @@ function MemberScreen() {
           </p>
         )}
       </RouteModal>
-      <RouteSlideout name="edit" title="Modifier" keys={['step']}>
+      <RouteModal param="panel" name="edit" title="Modifier" keys={['step']}>
         <p>Edit panel</p>
-      </RouteSlideout>
+      </RouteModal>
     </>
   );
 }
@@ -80,8 +80,8 @@ describe('RouteModal', () => {
   });
 });
 
-describe('RouteSlideout', () => {
-  it('renders the panel named by ?panel= and drops its keys on close', async () => {
+describe('RouteModal details', () => {
+  it('renders the overlay named by ?panel= and drops its keys on close', async () => {
     const user = userEvent.setup();
     const { router } = renderWithRouter(<MemberScreen />, { url: '/?panel=edit&step=2&q=x' });
     const panel = await screen.findByRole('dialog', { name: 'Modifier' });

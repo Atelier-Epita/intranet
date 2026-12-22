@@ -241,7 +241,7 @@ function openPanel(
   return api;
 }
 
-describe('Order slide-out actions', () => {
+describe('Order details actions', () => {
   it('confirms a draft order after a confirmation', async () => {
     const user = userEvent.setup();
     const api = openPanel(order(), {

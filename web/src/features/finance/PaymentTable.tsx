@@ -10,7 +10,7 @@ export interface PaymentTableProps extends Pick<DataTableProps<Payment>, 'query'
   empty?: string;
 }
 
-/** Recorded payments (history page and document slide-outs). */
+/** Recorded payments (history page and document details). */
 export function PaymentTable({ empty, ...list }: PaymentTableProps) {
   const { t, i18n } = useTranslation();
   const columns: Column<Payment>[] = [

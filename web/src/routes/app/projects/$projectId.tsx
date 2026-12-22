@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
-/** Legacy project page: redirects to the project slide-out of the list. */
+/** Legacy project page: redirects to the project details of the list. */
 export const Route = createFileRoute('/app/projects/$projectId')({
   beforeLoad: ({ params }) => {
     throw redirect({

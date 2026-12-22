@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { getGuild } from '../../api/discord';
 import type { Guild } from '../../api/discordTypes';
-import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { DocModal } from '../../components/overlay/DocModal';
 import { Tabs, tabPanelProps } from '../../components/Tabs';
 import { ChannelsTab } from './ChannelsTab';
 import { EventsTab } from './EventsTab';
@@ -11,12 +11,12 @@ import { RoleMappingsTab } from './RoleMappingsTab';
 import { SettingsTab } from './SettingsTab';
 import { GuildIcon } from './ui';
 
-/** Guild slide-out (`?panel=guild&id=…&tab=…`): settings, role mappings and live browsing. */
+/** Guild details (`?panel=guild&id=…&tab=…`): settings, role mappings and live browsing. */
 export function GuildPanel() {
   const { t } = useTranslation();
   const panel = useGuildPanel();
   return (
-    <DocSlideout
+    <DocModal
       panel={panel}
       queryKey={discordKeys.guild}
       load={getGuild}
@@ -38,7 +38,7 @@ export function GuildPanel() {
           onTab={(tab) => panel.open({ id: guild.id, tab }, { replace: true })}
         />
       )}
-    </DocSlideout>
+    </DocModal>
   );
 }
 

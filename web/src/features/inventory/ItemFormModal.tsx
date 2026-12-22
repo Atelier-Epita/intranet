@@ -49,7 +49,7 @@ export function ItemFormDialog({ onClose, item, onSaved }: ItemFormDialogProps) 
   );
 }
 
-/** Creation modal (`?modal=item-new`); the new item then opens in its slide-out. */
+/** Creation modal (`?modal=item-new`); the new item then opens in its details. */
 export function ItemCreateModal() {
   const overlay = useRouteOverlay(InventoryOverlays.create);
   const navigate = useNavigate();

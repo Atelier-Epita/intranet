@@ -11,7 +11,7 @@ export interface EditorProps {
   /** Document to edit; undefined to create one. */
   id?: string;
   onClose: () => void;
-  /** Called with the created document (opens its slide-out). */
+  /** Called with the created document (opens its details). */
   onCreated: (doc: { id: string }) => void;
 }
 
@@ -28,7 +28,7 @@ export interface DocumentListPageProps<T> {
   editor: (props: EditorProps) => ReactNode;
 }
 
-/** List of documents with their slide-out (`?panel=`) and their editor modal (`?modal=`). */
+/** List of documents with their details (`?panel=`) and their editor modal (`?modal=`). */
 export function DocumentListPage<T extends { id: string }>(props: DocumentListPageProps<T>) {
   const { kind, canCreate, scopes, filters, columns, list, editor } = props;
   const { t } = useTranslation();

@@ -94,7 +94,7 @@ describe('SheetsPage', () => {
     expect(currentSearch(router)).toBe('?modal=sheet-new');
   });
 
-  it('opens a sheet in the slide-out from its row', async () => {
+  it('opens a sheet in the details from its row', async () => {
     const user = userEvent.setup();
     mockApi({
       'GET /v1/authz/settings/sites': page(sites),

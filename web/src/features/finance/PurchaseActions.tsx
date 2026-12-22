@@ -39,7 +39,7 @@ export interface PurchaseActionsProps {
   rights: ReturnType<typeof usePurchaseRights>;
 }
 
-/** Buttons of the purchase slide-out; forms open in modals, simple moves are confirmed. */
+/** Buttons of the purchase details; forms open in modals, simple moves are confirmed. */
 export function PurchaseActions({ purchase, rights }: PurchaseActionsProps) {
   const { t } = useTranslation();
   const store = useStoreDoc('purchases');

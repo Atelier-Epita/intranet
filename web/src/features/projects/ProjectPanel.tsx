@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { getProject } from '../../api/projects';
 import type { Project } from '../../api/projectTypes';
 import { useSession } from '../../app/SessionContext';
-import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { DocModal } from '../../components/overlay/DocModal';
 import { StatusBadge } from '../../components/StatusBadge';
 import { type TabItem, Tabs, tabPanelProps } from '../../components/Tabs';
 import { canSeeTreasury } from '../finance/access';
@@ -52,12 +52,12 @@ export function projectTabs(project: Project, can: Can = () => false): ProjectTa
   ];
 }
 
-/** Project slide-out (`?panel=project&id=…&tab=…`): header and one tab per aspect. */
+/** Project details (`?panel=project&id=…&tab=…`): header and one tab per aspect. */
 export function ProjectPanel() {
   const { t } = useTranslation();
   const panel = useProjectPanel();
   return (
-    <DocSlideout
+    <DocModal
       panel={panel}
       queryKey={projectKeys.detail}
       load={getProject}
@@ -76,7 +76,7 @@ export function ProjectPanel() {
           onDeleted={panel.close}
         />
       )}
-    </DocSlideout>
+    </DocModal>
   );
 }
 

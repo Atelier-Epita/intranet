@@ -16,7 +16,7 @@ import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { DetailList } from '../../components/DetailList';
 import { TextInput } from '../../components/form/fields';
-import { AppSlideout } from '../../components/overlay/AppSlideout';
+import { AppModal } from '../../components/overlay/AppModal';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { ActionRow, PanelSection } from '../../components/PanelSection';
 import { formatMoney, formatRate } from '../../lib/money';
@@ -31,15 +31,16 @@ export function PurchasesPanel({ order }: { order: string }) {
   const { t } = useTranslation();
   const panel = useRouteOverlay('purchases', { param: 'panel' });
   return (
-    <AppSlideout
+    <AppModal
+      tall
       isOpen={panel.isOpen}
       onClose={panel.close}
-      size="lg"
+      size="xl"
       title={t('sales.purchases.title')}
       description={t('sales.purchases.description')}
     >
       {panel.isOpen && <PurchasesBody order={order} />}
-    </AppSlideout>
+    </AppModal>
   );
 }
 

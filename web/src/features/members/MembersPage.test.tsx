@@ -140,7 +140,7 @@ describe('MembersPage', () => {
     expect(await screen.findByRole('button', { name: 'Valider mon identité' })).toBeInTheDocument();
   });
 
-  it('opens the slide-out from a row and the edit modal from the row menu', async () => {
+  it('opens the details from a row and the edit modal from the row menu', async () => {
     const user = userEvent.setup();
     mockApi({ ...base, 'GET /v1/members': page([member()]), 'GET /v1/members/m1': member() });
     const { router } = renderPage();

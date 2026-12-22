@@ -19,7 +19,7 @@ export const BorrowingOverlays = {
   personCreate: 'person-new',
 } as const;
 
-/** URL of the sheet slide-out (also the borrowing context of drafts and returns). */
+/** URL of the sheet details (also the borrowing context of drafts and returns). */
 export function sheetHref(id: string): string {
   return `/app/borrowing?panel=${BorrowingOverlays.sheet}&id=${encodeURIComponent(id)}`;
 }
@@ -27,7 +27,7 @@ export function sheetHref(id: string): string {
 /** URL of the creation stepper (borrowing context while it is open). */
 export const CREATE_HREF = `/app/borrowing?modal=${BorrowingOverlays.create}`;
 
-/** A sheet (detail cache shared by the slide-out sections). */
+/** A sheet (detail cache shared by the details sections). */
 export function useSheet(id: string | undefined) {
   return useQuery({
     queryKey: borrowingKeys.sheet(id ?? ''),
@@ -66,6 +66,12 @@ export function defaultDue(now = new Date()): string {
 export function localToIso(value: string): string | undefined {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
+/** True when a `datetime-local` value is a valid date in the future. */
+export function isFuture(value: string): boolean {
+  const iso = localToIso(value);
+  return iso !== undefined && new Date(iso).getTime() > Date.now();
 }
 
 /** `datetime-local` value of an ISO instant in the browser time zone. */

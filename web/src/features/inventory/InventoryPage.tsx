@@ -19,10 +19,10 @@ import { useSearchText } from '../../lib/useSearchText';
 import { ImportModal } from './ImportModal';
 import { type Filters, InventoryFilters } from './InventoryFilters';
 import { ItemBulkModal } from './ItemBulkModal';
+import { ItemDetails } from './ItemDetails';
 import { ItemCreateModal, ItemEditRouteModal } from './ItemFormModal';
-import { ItemSlideout } from './ItemSlideout';
 import { useItemColumns } from './itemColumns';
-import { LocationsSlideout } from './LocationsSlideout';
+import { LocationsDetails } from './LocationsDetails';
 import { InventoryOverlays, inventoryKeys } from './queries';
 import { useItemLifecycle } from './useItemLifecycle';
 
@@ -201,11 +201,11 @@ export function InventoryPage({ initial = {} }: { initial?: Filters }) {
           onDone={() => setSelected(new Set())}
         />
       )}
-      <ItemSlideout />
+      <ItemDetails />
       {can(Permissions.inventoryCreate) && <ItemCreateModal />}
       {canUpdate && <ItemEditRouteModal />}
       {can(Permissions.inventoryCreate) && <ImportModal />}
-      {can(Permissions.locationRead) && <LocationsSlideout />}
+      {can(Permissions.locationRead) && <LocationsDetails />}
     </section>
   );
 }

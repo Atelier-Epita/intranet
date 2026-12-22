@@ -11,7 +11,7 @@ import { itemPanelSearch } from './queries';
 
 /**
  * Target of the label QR codes (`/q/<code>`): resolves the short code, then opens the ongoing
- * borrowing action of this tab with the item, or the item slide-out of the inventory.
+ * borrowing action of this tab with the item, or the item details of the inventory.
  */
 export function QrResolvePage({ code }: { code: string }) {
   const { t } = useTranslation();

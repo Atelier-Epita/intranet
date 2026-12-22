@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
-/** Legacy role page: redirects to the role slide-out of the roles list. */
+/** Legacy role page: redirects to the role details of the roles list. */
 export const Route = createFileRoute('/app/admin/roles/$roleId')({
   beforeLoad: ({ params }) => {
     throw redirect({

@@ -18,7 +18,7 @@ import { usePagedList } from '../../lib/usePagedList';
 import { discordKeys, useGuildPanel, useRevokeModal } from './queries';
 import { GuildIcon } from './ui';
 
-/** One list of guilds: authorized ones open the slide-out, pending ones can be authorized. */
+/** One list of guilds: authorized ones open the details, pending ones can be authorized. */
 export function GuildSection({ status }: { status: GuildStatus }) {
   const { t, i18n } = useTranslation();
   const { can } = useSession();

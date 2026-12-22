@@ -55,7 +55,7 @@ describe('itemForm', () => {
 });
 
 describe('ItemCreateModal', () => {
-  it('validates, creates a consumable and opens it in the slide-out', async () => {
+  it('validates, creates a consumable and opens it in the details', async () => {
     const user = userEvent.setup();
     const api = mockApi({
       ...base,

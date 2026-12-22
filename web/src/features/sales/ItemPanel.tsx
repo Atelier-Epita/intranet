@@ -15,7 +15,7 @@ import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { DetailList } from '../../components/DetailList';
-import { DocSlideout } from '../../components/overlay/DocSlideout';
+import { DocModal } from '../../components/overlay/DocModal';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { ActionRow, PanelSection } from '../../components/PanelSection';
 import { formatDateTime } from '../../lib/dates';
@@ -23,12 +23,12 @@ import { salesKeys } from './access';
 import { FailureModal } from './FailureModal';
 import { ItemStatusBadge, itemTitle, TaskStatusBadge } from './productionUi';
 
-/** Item slide-out (`?panel=item&id=…`): tasks with status actions, group members and history. */
+/** Item details (`?panel=item&id=…`): tasks with status actions, group members and history. */
 export function ItemPanel() {
   const { t } = useTranslation();
   const panel = useRouteOverlay('item', { param: 'panel' });
   return (
-    <DocSlideout<ProductionItem>
+    <DocModal<ProductionItem>
       panel={panel}
       queryKey={salesKeys.item}
       load={getItem}
@@ -37,7 +37,7 @@ export function ItemPanel() {
       lines={6}
     >
       {(item) => <ItemDetails item={item} onOpen={(id) => panel.open({ id })} />}
-    </DocSlideout>
+    </DocModal>
   );
 }
 

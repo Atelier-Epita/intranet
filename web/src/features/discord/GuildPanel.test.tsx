@@ -38,7 +38,7 @@ function open(tab: string, permissions: string[] = EDIT) {
   });
 }
 
-describe('guild slide-out', () => {
+describe('guild details', () => {
   it('toggles event sync and queues a resync', async () => {
     const user = userEvent.setup();
     const api = routes({

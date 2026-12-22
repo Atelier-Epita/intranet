@@ -102,7 +102,7 @@ describe('ProjectsPage', () => {
     expect(screen.queryByRole('button', { name: 'Nouveau projet' })).not.toBeInTheDocument();
   });
 
-  it('opens a project in the slide-out from its row', async () => {
+  it('opens a project in the details from its row', async () => {
     const user = userEvent.setup();
     mockApi({
       'GET /v1/authz/settings/sites': page(sites),

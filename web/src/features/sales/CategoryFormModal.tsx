@@ -38,7 +38,6 @@ export function CategoryFormModal({
 
   return (
     <FormModal
-      variant="slideout"
       size="lg"
       onClose={onClose}
       title={category ? category.name : t('sales.categories.new')}

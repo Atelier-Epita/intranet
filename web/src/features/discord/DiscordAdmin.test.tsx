@@ -86,7 +86,7 @@ describe('DiscordAdminPage', () => {
     await waitFor(() => expect(api.find(`GET ${D}/guilds`).length).toBeGreaterThan(2));
   });
 
-  it('revokes a guild from its slide-out, making the bot leave', async () => {
+  it('revokes a guild from its details, making the bot leave', async () => {
     const user = userEvent.setup();
     const api = mockApi({ ...guildRoutes, [`POST ${D}/guilds/g1/revoke`]: noContent });
     const { router } = renderWithRouter(<DiscordAdminPage />, {

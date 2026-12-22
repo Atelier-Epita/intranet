@@ -67,7 +67,7 @@ describe('validateRole', () => {
 });
 
 describe('RolesPage', () => {
-  it('lists global roles and opens the slide-out', async () => {
+  it('lists global roles and opens the details', async () => {
     const user = userEvent.setup();
     mockApi(base);
     const { router } = renderRoles();
@@ -103,7 +103,7 @@ describe('RolesPage', () => {
     expect(api.find('POST /v1/authz/roles')[1]?.body).toEqual({ name: 'Coordinateur' });
   });
 
-  it('edits the role from the slide-out and deletes it after typing its name', async () => {
+  it('edits the role from the details and deletes it after typing its name', async () => {
     const user = userEvent.setup();
     const api = mockApi({
       ...base,

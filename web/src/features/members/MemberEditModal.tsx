@@ -55,7 +55,7 @@ export function MemberEditForm({ member, privateLoaded, mode, onClose }: MemberE
 }
 
 /**
- * Edition modal of a member opened from the list or the slide-out: uses the private fields
+ * Edition modal of a member opened from the list or the details: uses the private fields
  * when they were already revealed (never fetches them on its own).
  */
 export function MemberEditModal({ memberId, onClose }: { memberId: string; onClose: () => void }) {
