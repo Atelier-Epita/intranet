@@ -98,16 +98,18 @@ export type DetailItem = { label: string; value: ReactNode } | false | null | un
 /** Label / value rows of a details section. */
 export function DetailList({ items }: { items: readonly DetailItem[] }) {
   return (
-    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2" data-ui>
-      {items.map((item) =>
-        item ? (
-          <div key={item.label} className="min-w-0">
-            <dt className="text-sm text-tertiary">{item.label}</dt>
-            <dd className="mt-0.5 break-words text-primary text-sm">{item.value}</dd>
-          </div>
-        ) : null,
-      )}
-    </dl>
+    <div className="@container" data-ui>
+      <dl className="grid @4xl:grid-cols-4 @xl:grid-cols-3 @xs:grid-cols-2 gap-x-6 gap-y-3">
+        {items.map((item) =>
+          item ? (
+            <div key={item.label} className="min-w-0">
+              <dt className="text-sm text-tertiary">{item.label}</dt>
+              <dd className="mt-0.5 break-words text-primary text-sm">{item.value}</dd>
+            </div>
+          ) : null,
+        )}
+      </dl>
+    </div>
   );
 }
 

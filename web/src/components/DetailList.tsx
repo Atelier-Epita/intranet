@@ -19,24 +19,29 @@ type Props = { className?: string } & (
 
 /**
  * Label / value pairs of a detail view. `items` renders a two-column grid with em dashes for
- * empty values; `rows` renders label and value side by side and skips empty values.
+ * empty values; `rows` renders label and value side by side and skips empty values. Both add
+ * columns with the width of their container.
  */
 export function DetailList(props: Props) {
-  return props.rows ? (
-    <RowList rows={props.rows} className={props.className} />
-  ) : (
-    <ItemGrid {...props} />
+  return (
+    <div className="@container">
+      {props.rows ? (
+        <RowList rows={props.rows} className={props.className} />
+      ) : (
+        <ItemGrid {...props} />
+      )}
+    </div>
   );
 }
 
 function ItemGrid({ items, className }: { items: DetailItem[]; className?: string }) {
   return (
-    <dl className={cx('grid gap-x-6 gap-y-4 sm:grid-cols-2', className)} data-ui>
+    <dl className={cx('grid @2xl:grid-cols-3 @sm:grid-cols-2 gap-x-6 gap-y-4', className)} data-ui>
       {items.map((item, i) => (
         <div
           // biome-ignore lint/suspicious/noArrayIndexKey: static list built by the caller.
           key={i}
-          className={cx('min-w-0', item.wide && 'sm:col-span-2')}
+          className={cx('min-w-0', item.wide && '@sm:col-span-2')}
         >
           <dt className="font-medium text-sm text-tertiary">{item.label}</dt>
           <dd className="mt-0.5 break-words text-primary text-sm">
@@ -56,14 +61,14 @@ function RowList({ rows, className }: { rows: DetailRow[]; className?: string })
   return (
     <dl
       className={cx(
-        'grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-[minmax(8rem,max-content)_minmax(0,1fr)] sm:gap-y-3',
+        'grid @2xl:grid-cols-[repeat(2,minmax(8rem,max-content)_minmax(0,1fr))] @xs:grid-cols-[minmax(8rem,max-content)_minmax(0,1fr)] grid-cols-1 gap-x-6 @xs:gap-y-3 gap-y-1 text-sm',
         className,
       )}
       data-ui
     >
       {shown.map(([label, value]) => (
         <div key={label} className="contents">
-          <dt className="text-tertiary max-sm:mt-2">{label}</dt>
+          <dt className="@max-xs:mt-2 text-tertiary">{label}</dt>
           <dd className="min-w-0 break-words font-medium text-primary">{value}</dd>
         </div>
       ))}

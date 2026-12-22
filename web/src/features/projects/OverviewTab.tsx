@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { changeProjectStatus, deleteProject, provisionProject } from '../../api/projects';
 import type { Project, ProjectStatus } from '../../api/projectTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
+import { Columns } from '../../components/Columns';
 import { DetailRow as Row } from '../../components/DetailRow';
 import { useConfirm, useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -27,39 +28,48 @@ export function OverviewTab({ project, onDeleted }: { project: Project; onDelete
         <p className="whitespace-pre-wrap text-secondary text-sm">{project.description}</p>
       )}
       <Provisioning project={project} />
-      <dl className="divide-y divide-secondary">
-        <Row label={t('projects.fields.site')}>{siteName(project.site_id)}</Row>
-        <Row label={t('projects.fields.owner')}>
-          <MemberName id={project.owner_id} erased={project.owner_erased} />
-        </Row>
-        <Row label={t('projects.fields.members')}>
-          {t('projects.membersCount', { count: project.member_ids.length })}
-        </Row>
-        {project.tags.length > 0 && (
-          <Row label={t('projects.fields.tags')}>
-            <span className="flex flex-wrap gap-1.5">
-              {project.tags.map((tag) => (
-                <StatusBadge key={tag} dot={false}>
-                  {tag}
-                </StatusBadge>
-              ))}
-            </span>
+      <Columns
+        side={
+          <>
+            <StatusActions project={project} />
+            <Admin project={project} onDeleted={onDeleted} />
+          </>
+        }
+      >
+        <dl className="divide-y divide-secondary">
+          <Row label={t('projects.fields.site')}>{siteName(project.site_id)}</Row>
+          <Row label={t('projects.fields.owner')}>
+            <MemberName id={project.owner_id} erased={project.owner_erased} />
           </Row>
-        )}
-        {project.customer_id && (
-          <Row label={t('projects.fields.customer')}>
-            <ResourceLink kind="customer" id={project.customer_id} />
+          <Row label={t('projects.fields.members')}>
+            {t('projects.membersCount', { count: project.member_ids.length })}
           </Row>
-        )}
-        <Row label={t('projects.fields.createdAt')}>{formatDateTime(project.created_at, lang)}</Row>
-        {project.status_changed_at && (
-          <Row label={t('projects.fields.statusChangedAt')}>
-            {formatDateTime(project.status_changed_at, lang)}
+          {project.tags.length > 0 && (
+            <Row label={t('projects.fields.tags')}>
+              <span className="flex flex-wrap gap-1.5">
+                {project.tags.map((tag) => (
+                  <StatusBadge key={tag} dot={false}>
+                    {tag}
+                  </StatusBadge>
+                ))}
+              </span>
+            </Row>
+          )}
+          {project.customer_id && (
+            <Row label={t('projects.fields.customer')}>
+              <ResourceLink kind="customer" id={project.customer_id} />
+            </Row>
+          )}
+          <Row label={t('projects.fields.createdAt')}>
+            {formatDateTime(project.created_at, lang)}
           </Row>
-        )}
-      </dl>
-      <StatusActions project={project} />
-      <Admin project={project} onDeleted={onDeleted} />
+          {project.status_changed_at && (
+            <Row label={t('projects.fields.statusChangedAt')}>
+              {formatDateTime(project.status_changed_at, lang)}
+            </Row>
+          )}
+        </dl>
+      </Columns>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import type { Member } from '../../api/memberTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
+import { Columns } from '../../components/Columns';
 import { DetailList } from '../../components/DetailList';
 import { SelectField } from '../../components/form/fields';
 import { Spoiler } from '../../components/Spoiler';
@@ -30,7 +31,24 @@ export function ProfileTab({ member }: { member: Member }) {
   const canPrivate = self || can(Permissions.membersReadPrivate);
 
   return (
-    <div className="flex flex-col gap-6">
+    <Columns
+      side={
+        <>
+          {canPrivate && (
+            <section aria-labelledby="member-private-title" className="flex flex-col gap-2">
+              <h3 id="member-private-title" className="font-semibold text-md text-primary">
+                {t('members.private.title')}
+              </h3>
+              <Spoiler label={t('members.private.title')}>
+                <PrivateFields memberId={member.id} />
+              </Spoiler>
+            </section>
+          )}
+          {canUpdate && !member.erased && <StatusForm key={member.status} member={member} />}
+          <DepartureActions member={member} />
+        </>
+      }
+    >
       <MemberAvatar member={member} />
       <DetailList
         items={[
@@ -58,19 +76,7 @@ export function ProfileTab({ member }: { member: Member }) {
           {canUpdate && !member.deleted_at && <OnboardingButton member={member} />}
         </div>
       )}
-      {canPrivate && (
-        <section aria-labelledby="member-private-title" className="flex flex-col gap-2">
-          <h3 id="member-private-title" className="font-semibold text-md text-primary">
-            {t('members.private.title')}
-          </h3>
-          <Spoiler label={t('members.private.title')}>
-            <PrivateFields memberId={member.id} />
-          </Spoiler>
-        </section>
-      )}
-      {canUpdate && !member.erased && <StatusForm key={member.status} member={member} />}
-      <DepartureActions member={member} />
-    </div>
+    </Columns>
   );
 }
 

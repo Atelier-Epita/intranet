@@ -8,6 +8,7 @@ import type { Item } from '../../api/inventoryTypes';
 import { listMemberTrainings } from '../../api/members';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
+import { Columns } from '../../components/Columns';
 import { DetailList, type DetailRow } from '../../components/DetailList';
 import { Notice } from '../../components/Notice';
 import { PhotoGallery } from '../../components/PhotoGallery';
@@ -71,7 +72,7 @@ export function ItemOverview({ item }: { item: Item }) {
   for (const [key, value] of Object.entries(item.custom_fields ?? {})) rows.push([key, value]);
 
   return (
-    <div className="flex flex-col gap-6">
+    <Columns side={<ItemPhotos item={item} />}>
       {item.description && <p className="whitespace-pre-line text-secondary">{item.description}</p>}
       {item.custody?.sheet_id && (
         <Notice tone="warning" role="status">
@@ -99,8 +100,7 @@ export function ItemOverview({ item }: { item: Item }) {
         )}
       <DetailList rows={rows} />
       <RequiredTrainings ids={item.required_training_type_ids ?? []} />
-      <ItemPhotos item={item} />
-    </div>
+    </Columns>
   );
 }
 
