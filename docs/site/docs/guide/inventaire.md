@@ -29,12 +29,14 @@ Consommables, onglet **Stock** → **Nouveau mouvement** : **Entrée**, **Sortie
 ## Emplacements
 
 **Emplacements** affiche l'arbre d'un site : salle, meuble, étagère, bac, ou vos propres **Types de nœuds**. Seul un
-emplacement vide peut être supprimé. **Alertes de stock bas sur ce site** est désactivé par défaut.
+emplacement vide peut être supprimé. Menu **⋮** → **Contenu et étiquette** : les objets à ranger à cet endroit, même
+ceux qui sont sortis, et l'étiquette QR à coller dessus. **Alertes de stock bas sur ce site** est désactivé par défaut.
 
 ## Étiquettes
 
 Onglet **Étiquette** : choisissez le format, puis **Imprimer l'étiquette** ou **Télécharger le SVG** (à imprimer à
-100 %). Scanner le QR code ouvre la fiche.
+100 %). Scanner le QR code ouvre la fiche. Les emplacements ont aussi leur étiquette
+(code `L-…`) : la scanner affiche ce qui doit y être rangé.
 
 | Format | Taille |
 |---|---|

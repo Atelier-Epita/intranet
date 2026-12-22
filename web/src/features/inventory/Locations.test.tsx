@@ -55,7 +55,11 @@ describe('LocationsDetails', () => {
     const tree = await screen.findByRole('treegrid', { name: 'Arborescence' });
     expect(within(tree).getByText('Salle A')).toBeInTheDocument();
     expect(await within(tree).findByText('Salle')).toBeInTheDocument();
-    expect(within(tree).queryByRole('button', { name: /Actions de/ })).not.toBeInTheDocument();
+    await user.click(within(tree).getByRole('button', { name: 'Actions de « Salle A »' }));
+    expect((await screen.findAllByRole('menuitem')).map((entry) => entry.textContent)).toEqual([
+      'Contenu et étiquette',
+    ]);
+    await user.keyboard('{Escape}');
     await user.click(within(tree).getByRole('button', { name: /^Déplier Salle A/ }));
     expect(await within(tree).findByText('Armoire 1')).toBeInTheDocument();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
@@ -142,6 +146,18 @@ describe('LocationsDetails', () => {
     const confirm = await screen.findByRole('dialog', { name: /Supprimer « Salle A »/ });
     await user.click(within(confirm).getByRole('button', { name: 'Supprimer' }));
     await waitFor(() => expect(calls.find(`DELETE ${B}/locations/l1`)).toHaveLength(1));
+  });
+
+  it('opens the contents and the label of a node', async () => {
+    const user = userEvent.setup();
+    api();
+    const { router } = open([Permissions.inventoryRead, Permissions.locationRead]);
+    const tree = await screen.findByRole('treegrid', { name: 'Arborescence' });
+    await user.click(within(tree).getByRole('button', { name: 'Actions de « Salle A »' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Contenu et étiquette' }));
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ panel: 'location', id: 'l1' }),
+    );
   });
 
   it('manages node types', async () => {

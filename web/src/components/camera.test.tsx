@@ -73,8 +73,8 @@ describe('QrScanner', () => {
     expect(screen.getByRole('button', { name: 'Scanner des étiquettes' })).toBeInTheDocument();
   });
 
-  it('falls back to a photo without the detection API', async () => {
-    mockCamera();
+  it('falls back to a photo without a camera', async () => {
+    removeCamera();
     const onPhoto = vi.fn();
     renderWithI18n(<QrScanner onCode={vi.fn()} onPhoto={onPhoto} />);
     expect(

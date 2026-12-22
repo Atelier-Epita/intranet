@@ -182,6 +182,8 @@ export interface Location {
   type: string;
   name: string;
   description?: string;
+  /** Code printed on the label (`L-…`). */
+  short_code?: string;
   path?: string;
   depth?: number;
 }

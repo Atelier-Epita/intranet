@@ -41,6 +41,16 @@ describe('QrResolvePage', () => {
     expect(router.state.location.search).toMatchObject({ panel: 'item', id: 'I1' });
   });
 
+  it('opens the location of an L- code', async () => {
+    mockApi({ 'GET /v1/inventory/locations/by-code/L-7K3QZ0MD': { id: 'l1' } });
+    const { router } = renderWithRouter(<QrResolvePage code="L-7K3QZ0MD" />, {
+      url: '/app/q/L-7K3QZ0MD',
+      permissions: perms,
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/inventory'));
+    expect(router.state.location.search).toMatchObject({ panel: 'location', id: 'l1' });
+  });
+
   it('reports unknown codes', async () => {
     mockApi({ 'GET /v1/inventory/resolve/ZZ-0000': problem(404, 'item_not_found') });
     renderWithRouter(<QrResolvePage code="ZZ-0000" />, {

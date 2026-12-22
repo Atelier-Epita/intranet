@@ -20,7 +20,7 @@ import { Permissions } from '../../lib/permissions';
 import { useLocationChildren, useLocationTypes } from './queries';
 
 /** Command chosen in the menu of a node. */
-export type NodeCommand = 'add' | 'edit' | 'move' | 'delete';
+export type NodeCommand = 'open' | 'add' | 'edit' | 'move' | 'delete';
 
 interface TreeCtx {
   expanded: Set<Key>;
@@ -130,7 +130,9 @@ function NodeRow(props: {
   const { onCommand } = useContext(Ctx);
   const types = useLocationTypes(node.site_id);
   const typeName = types.data?.find((ty) => ty.key === node.type)?.name ?? node.type;
-  const actions: RowAction[] = [];
+  const actions: RowAction[] = [
+    { id: 'open', label: t('inventory.locations.open'), onAction: () => onCommand('open', node) },
+  ];
   if (can(Permissions.locationCreate)) {
     actions.push({
       id: 'add',

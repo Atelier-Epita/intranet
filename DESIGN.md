@@ -197,7 +197,7 @@ White surface, 12px radius, 1px ring, 3px coloured top rule tinted by wash colou
 Rounded 12px, 3px left border and a 35% wash by tone (blue default, teal success, warm/brand, error), featured icon, tabular figure in display-xs.
 
 ### Navigation
-Sidebar items are rectangular, 44px minimum, bold label, 4px transparent left border turning yellow when current, hover on `bg-primary_hover`. Mobile uses a bottom bar with home, two modules, a scan/create hub and menu.
+Sidebar items are rectangular, 44px minimum, bold label, 4px transparent left border turning yellow when current, hover on `bg-primary_hover`. Mobile uses a bottom bar with home, two modules, a QR reader button and menu. The button opens a sheet with the camera already running, the label code field, then the creation shortcuts.
 
 ### Modals
 The only overlay: details, forms and confirmations share `AppModal`; there are no side panels. Hung from the top of the screen (8vh), so the header and tabs stay put while the height follows the content up to the screen height; never a fixed height, so short tasks leave no blank area. Widths: sm 31rem (confirmations), md 46rem (short forms, multi-step tasks), lg 62rem (long forms), xl 57 to 66rem with the screen (details). Content is drawn 10% larger than on the pages (`modal-scale`: text, icons, controls and gaps together), so body text is 15.4px. Inside, `Columns` and `DetailList` add columns from the width of the modal, not of the screen. 16px radius, blurred backdrop. On phones, a sheet rises from the bottom, as tall as its content. Backdrop click, Escape and close button dismiss. State lives in the URL.

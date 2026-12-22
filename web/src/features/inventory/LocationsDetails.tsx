@@ -11,6 +11,7 @@ import { useSession } from '../../app/SessionContext';
 import { ToggleField } from '../../components/form/fields';
 import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { RouteModal } from '../../components/overlay/RouteModal';
+import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
 import { SiteField } from '../common/SiteField';
@@ -36,7 +37,7 @@ export function LocationsDetails() {
   );
 }
 
-type Dialog = { command: Exclude<NodeCommand, 'delete'> | 'root'; node?: Location } | null;
+type Dialog = { command: Exclude<NodeCommand, 'delete' | 'open'> | 'root'; node?: Location } | null;
 
 function LocationsManager() {
   const { t } = useTranslation();
@@ -45,6 +46,7 @@ function LocationsManager() {
   const client = useQueryClient();
   const confirmDelete = useConfirmDelete();
   const problem = useProblemMessage();
+  const details = useRouteOverlay(InventoryOverlays.location, { param: 'panel' });
   const [chosen, setChosen] = useState('');
   const [dialog, setDialog] = useState<Dialog>(null);
   const site = chosen || sites.data?.[0]?.id || '';
@@ -58,6 +60,10 @@ function LocationsManager() {
   });
 
   async function onCommand(command: NodeCommand, node: Location) {
+    if (command === 'open') {
+      details.open({ id: node.id });
+      return;
+    }
     if (command !== 'delete') {
       setDialog({ command, node });
       return;

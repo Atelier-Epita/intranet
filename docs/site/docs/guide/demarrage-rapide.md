@@ -20,10 +20,10 @@ La session se ferme après **2 heures sans activité** et au plus tard après **
 - **Tableau de bord** : actions rapides, événements à venir, vos emprunts et projets, demandes à valider.
 - **Barre du haut** : [recherche](./recherche.md), **Partager cette page**,
   [notifications](./profil/notifications.md) (cloche) et menu utilisateur.
-- **Sur téléphone** : la barre du bas donne l'accueil, deux modules, un bouton central (scanner un QR code,
-  actions rapides) et le menu complet.
+- **Sur téléphone** : la barre du bas donne l'accueil, deux modules, un bouton central qui lit les QR codes
+  des objets et des emplacements (et propose les actions rapides), et le menu complet.
 
-Dans les listes, un clic sur une ligne ouvre une fiche dans un panneau latéral.
+Dans les listes, un clic sur une ligne ouvre une fiche dans une fenêtre.
 
 ## Partager une page
 

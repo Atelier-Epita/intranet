@@ -1,10 +1,11 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { type QueryKey, useMutation, useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { Download01, Printer } from '@untitledui/icons';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { itemLabel, listLabelTemplates, printLabel } from '../../api/inventory';
-import type { Item, LabelTemplateID } from '../../api/inventoryTypes';
+import { locationLabel, printLocationLabel } from '../../api/inventoryOps';
+import type { Item, LabelTemplateID, Location } from '../../api/inventoryTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { SelectField, TextInput } from '../../components/form/fields';
@@ -15,8 +16,42 @@ import { Permissions } from '../../lib/permissions';
 import { useObjectUrl } from '../../lib/useObjectUrl';
 import { inventoryKeys } from './queries';
 
-/** Label tab: SVG preview (fetched with the session) and print request. */
+/** Label of an item. */
 export function LabelTab({ item }: { item: Item }) {
+  return (
+    <LabelEditor
+      queryKey={[...inventoryKeys.sub(item.id, 'label'), item.version]}
+      code={item.short_code}
+      name={item.name}
+      load={(template, signal) => itemLabel(item.id, template, signal)}
+      print={(copies, template) => printLabel(item.id, copies, template)}
+    />
+  );
+}
+
+/** Label of a location. */
+export function LocationLabelTab({ location }: { location: Location }) {
+  return (
+    <LabelEditor
+      queryKey={[...inventoryKeys.location(location.id), 'label', location.name]}
+      code={location.short_code ?? ''}
+      name={location.name}
+      load={(template, signal) => locationLabel(location.id, template, signal)}
+      print={(copies, template) => printLocationLabel(location.id, copies, template)}
+    />
+  );
+}
+
+interface LabelEditorProps {
+  queryKey: QueryKey;
+  code: string;
+  name: string;
+  load: (template: LabelTemplateID, signal: AbortSignal) => ReturnType<typeof itemLabel>;
+  print: (copies: number, template: LabelTemplateID) => ReturnType<typeof printLabel>;
+}
+
+/** Format choice, SVG preview (fetched with the session), download and print request. */
+function LabelEditor({ queryKey, code, name, load, print: request }: LabelEditorProps) {
   const { t } = useTranslation();
   const { can } = useSession();
   const [copies, setCopies] = useState('1');
@@ -27,15 +62,15 @@ export function LabelTab({ item }: { item: Item }) {
     staleTime: 60 * 60_000,
   });
   const label = useQuery({
-    queryKey: [...inventoryKeys.sub(item.id, 'label'), template, item.version],
-    queryFn: ({ signal }) => itemLabel(item.id, template, signal),
+    queryKey: [...queryKey, template],
+    queryFn: ({ signal }) => load(template, signal),
     staleTime: 5 * 60_000,
   });
   const url = useObjectUrl(label.data?.blob);
   const count = Math.min(50, Math.max(1, Math.trunc(Number(copies)) || 1));
   const print = useMutation({
     mutationFn: (input: { template: LabelTemplateID; copies: number }) =>
-      printLabel(item.id, input.copies, input.template),
+      request(input.copies, input.template),
     onSuccess: (job, input) =>
       toast.success(t('inventory.label.queued', { count: job.copies ?? input.copies })),
   });
@@ -66,7 +101,7 @@ export function LabelTab({ item }: { item: Item }) {
           <img
             className="max-h-64 w-full max-w-sm object-contain"
             src={url}
-            alt={t('inventory.label.alt', { code: item.short_code, name: item.name })}
+            alt={t('inventory.label.alt', { code, name })}
           />
         ) : label.isPending ? (
           <Skeleton lines={4} />
@@ -81,8 +116,7 @@ export function LabelTab({ item }: { item: Item }) {
           iconLeading={Download01}
           isDisabled={!label.data || label.isFetching}
           onPress={() =>
-            label.data &&
-            saveDownload({ ...label.data, filename: `${item.short_code}-${template}.svg` })
+            label.data && saveDownload({ ...label.data, filename: `${code}-${template}.svg` })
           }
         >
           {t('inventory.label.download')}

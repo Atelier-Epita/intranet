@@ -30,6 +30,7 @@
     "@tanstack/react-start": "~1.168.60",
     "@untitledui/icons": "0.0.23",
     "i18next": "26.4.2",
+    "jsqr": "1.4.0",
     "react": "19.3.0",
     "react-aria": "3.53.0",
     "react-aria-components": "1.22.0",

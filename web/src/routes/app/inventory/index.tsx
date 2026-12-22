@@ -11,7 +11,7 @@ export interface InventorySearch {
   location?: string;
   /** `item-new`, `item-edit` (with `id`) or `import`. */
   modal?: string;
-  /** `item` (with `id` and `tab`) or `locations`. */
+  /** `item` or `location` (with `id` and `tab`), or `locations`. */
   panel?: string;
   id?: string;
   tab?: string;

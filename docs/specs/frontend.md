@@ -21,7 +21,7 @@
 
 - Modern design with rounded components (cards, inputs, buttons, modals); the **sidebar keeps rectangular items**.
 - Fully responsive, no overlapping elements at any width from 360 px phones to wide screens.
-- Member area below `lg` is built for one hand: a bottom bar (home, two modules, scan / create hub, menu),
+- Member area below `lg` is built for one hand: a bottom bar (home, two modules, QR reader, menu),
   panels rising from the bottom, list filters folded, and the actions of a panel pinned under the thumb.
 - Module list pages are the only full pages; details, create / edit forms and confirmations open in
   **centred modals**, never side panels, whose state lives in the URL (search params) so they can be linked and closed with Back.
@@ -41,6 +41,11 @@
 - Hide every button / action the user has no permission to use
 - Supported browsers: Chrome, Edge, Firefox, Brave (desktop and mobile)
 - Camera integration for borrowing photos and QR scanning (`getUserMedia` / file input with `capture`)
+- The QR button of the bottom bar starts the reader at once, with the creation shortcuts below it. It opens what a
+  label identifies (`A-` item, `L-` location, `P-` production item) and the pages and short links of the same site;
+  any other QR code is refused, never followed.
+- QR codes are decoded on the device: Barcode Detection API when it works, else `jsqr`, loaded on demand. The live
+  camera needs HTTPS (or localhost); without it, a photo of the label is read instead, and the code can be typed.
 
 ## Linked resources
 

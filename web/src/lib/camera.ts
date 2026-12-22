@@ -1,35 +1,12 @@
-/** Minimal typing of the Barcode Detection API (Chromium; absent from Firefox). */
-interface DetectedBarcode {
-  rawValue: string;
-  format?: string;
-}
-
-interface BarcodeDetectorLike {
-  detect(source: CanvasImageSource | ImageBitmapSource): Promise<DetectedBarcode[]>;
-}
-
-type BarcodeDetectorCtor = new (options?: { formats?: string[] }) => BarcodeDetectorLike;
-
 /** True when the browser can open a live camera stream. */
 export function hasLiveCamera(): boolean {
   return typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 }
 
-/** Returns a QR code detector when the Barcode Detection API exists, else undefined. */
-export function createQrDetector(): BarcodeDetectorLike | undefined {
-  const ctor = (globalThis as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
-  if (!ctor) return undefined;
-  try {
-    return new ctor({ formats: ['qr_code'] });
-  } catch {
-    return undefined;
-  }
-}
-
 const CODE = /^[A-Za-z0-9]{1,4}-?[A-Za-z0-9]{4,16}$/;
 
 /**
- * Extracts an item short code from a scanned QR text: either a label URL
+ * Extracts a label short code (item, location, production) from a scanned QR text: either a label URL
  * (`https://<host>/q/<code>`) or a bare code. Returns undefined for anything else.
  */
 export function codeFromQr(text: string): string | undefined {
@@ -39,10 +16,25 @@ export function codeFromQr(text: string): string | undefined {
   return CODE.test(candidate) ? candidate.toUpperCase() : undefined;
 }
 
-/** Opens the rear camera (front camera when unavailable). */
+/**
+ * Intranet address of a scanned QR text: a label (`/q/<code>` or a bare code), or a short link or
+ * page of this site. Undefined for the codes of anything else, never followed.
+ */
+export function scannedPath(text: string, host = window.location.host): string | undefined {
+  const code = codeFromQr(text);
+  if (code) return `/app/q/${encodeURIComponent(code)}`;
+  if (!URL.canParse(text.trim())) return undefined;
+  const url = new URL(text.trim());
+  if (url.host !== host || !/^https?:$/.test(url.protocol)) return undefined;
+  const path = `${url.pathname}${url.search}${url.hash}`;
+  if (/^\/s\/[\w-]+\/?$/.test(url.pathname)) return `/app${url.pathname}`;
+  return /^\/app(\/|\?|#|$)/.test(path) ? path : undefined;
+}
+
+/** Opens the rear camera (front camera when unavailable), sharp enough to read small labels. */
 export async function openCamera(facing: 'environment' | 'user' = 'environment') {
   return navigator.mediaDevices.getUserMedia({
-    video: { facingMode: { ideal: facing } },
+    video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
     audio: false,
   });
 }

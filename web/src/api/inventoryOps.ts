@@ -1,9 +1,10 @@
-import { enc, http, listPage, type Signal } from './client';
+import { download, enc, http, listPage, type Signal } from './client';
 import { INVENTORY_BASE as BASE } from './inventory';
 import type {
   Issue,
   IssueInput,
   IssueStatus,
+  LabelTemplateID,
   Location,
   LocationDetail,
   LocationInput,
@@ -11,6 +12,7 @@ import type {
   LocationTypeInput,
   Plan,
   PlanInput,
+  PrintJob,
 } from './inventoryTypes';
 import type { Page, PageParams } from './types';
 
@@ -28,6 +30,21 @@ export const listLocations = (query: LocationQuery, signal?: Signal) =>
 
 export const getLocation = (id: string, signal?: Signal) =>
   http.get<LocationDetail>(`${BASE}/locations/${enc(id)}`, signal);
+
+/** Location of a label short code (QR scans). */
+export const getLocationByCode = (code: string, signal?: Signal) =>
+  http.get<LocationDetail>(`${BASE}/locations/by-code/${enc(code)}`, signal);
+
+/** Printable SVG label of a location, fetched with the session. */
+export const locationLabel = (id: string, template?: LabelTemplateID, signal?: Signal) =>
+  download(
+    `${BASE}/locations/${enc(id)}/label.svg`,
+    template ? `label-${template}.svg` : 'label.svg',
+    { query: { template }, signal },
+  );
+
+export const printLocationLabel = (id: string, copies: number, template?: LabelTemplateID) =>
+  http.post<PrintJob>(`${BASE}/locations/${enc(id)}/print-label`, { copies, template });
 
 export const createLocation = (input: LocationInput) =>
   http.post<Location>(`${BASE}/locations`, input);

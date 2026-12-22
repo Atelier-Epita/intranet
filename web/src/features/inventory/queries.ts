@@ -23,11 +23,17 @@ export const InventoryOverlays = {
   edit: 'item-edit',
   import: 'import',
   locations: 'locations',
+  location: 'location',
 } as const;
 
 /** Search params opening the details of an item on the inventory page. */
 export function itemPanelSearch(id: string, tab?: string) {
   return { panel: InventoryOverlays.item, id, tab };
+}
+
+/** Search params opening a location and what belongs there on the inventory page. */
+export function locationPanelSearch(id: string, tab?: string) {
+  return { panel: InventoryOverlays.location, id, tab };
 }
 
 /** An item (detail cache shared by the details, the forms and the actions). */
@@ -57,6 +63,16 @@ export function useLocationChildren(site: string | undefined, parent: string, en
     queryFn: ({ signal }) => listLocations({ site, parent, limit: 200 }, signal),
     select: (page) => page.items,
     enabled: Boolean(site) && enabled,
+  });
+}
+
+/** Every location inside a node, first 200 (names shown next to its items). */
+export function useLocationsUnder(id: string) {
+  return useQuery({
+    queryKey: [...inventoryKeys.location(id), 'under'],
+    queryFn: ({ signal }) => listLocations({ under: id, limit: 200 }, signal),
+    select: (page) => page.items,
+    staleTime: 60_000,
   });
 }
 

@@ -321,7 +321,19 @@
     "moveTitle": "Déplacer « {{name}} »",
     "created": "Emplacement ajouté.",
     "moved": "« {{name}} » déplacé.",
-    "deleted": "Emplacement supprimé."
+    "deleted": "Emplacement supprimé.",
+    "one": "Emplacement",
+    "open": "Contenu et étiquette",
+    "showList": "Voir dans la liste",
+    "tabs": {
+      "list": "Sections de l'emplacement",
+      "content": "Contenu",
+      "label": "Étiquette"
+    },
+    "stored": "À ranger ici",
+    "storedHint": "Tous les objets dont c'est la place, y compris ceux qui sont sortis en ce moment.",
+    "storedNone": "Aucun objet n'est rangé ici.",
+    "inside": "Emplacements à l'intérieur"
   },
   "locationTypes": {
     "title": "Types de nœuds",

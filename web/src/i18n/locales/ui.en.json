@@ -74,14 +74,26 @@
   },
   "mobile": {
     "bar": "Quick access",
-    "act": "Scan / Create",
+    "act": "Scan a QR code or create",
     "menu": "Menu",
     "title": "What do you want to do?",
-    "scanTitle": "Got an item in hand?",
+    "create": "Create"
+  },
+  "scan": {
+    "title": "Scan a QR code",
+    "aim": "Point at the QR code of an item or a location.",
+    "opening": "Opening {{code}}…",
+    "unknown": "Label {{code}} matches nothing in the intranet.",
+    "foreign": "This QR code is not from the intranet.",
+    "invalid": "This code is not recognised.",
+    "noCamera": "The camera is not available here: take a photo of the label, or type its code.",
+    "denied": "Camera access refused: allow it in the browser, take a photo of the label or type its code.",
+    "unavailable": "Camera unavailable: take a photo of the label, or type its code.",
+    "photo": "Take a photo of the label",
+    "reading": "Reading the photo…",
+    "photoNone": "No readable QR code in the photo. Move closer to the label.",
     "code": "Label code",
-    "open": "Open",
-    "codeError": "This code is not recognised.",
-    "noLiveScan": "Scan the label with the phone camera, or type its code."
+    "open": "Open"
   },
   "fields": {
     "site": "Site"

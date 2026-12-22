@@ -6,7 +6,7 @@ import {
   getBorrowingContext,
   setBorrowingContext,
 } from './borrowingContext';
-import { captureFrame, codeFromQr, createQrDetector, hasLiveCamera, stopStream } from './camera';
+import { captureFrame, codeFromQr, hasLiveCamera, scannedPath, stopStream } from './camera';
 import { useObjectUrl } from './useObjectUrl';
 
 describe('camera helpers', () => {
@@ -18,28 +18,25 @@ describe('camera helpers', () => {
     expect(codeFromQr('hello world')).toBeUndefined();
   });
 
-  it('detects the camera and barcode APIs', () => {
+  it('detects the camera API', () => {
     vi.stubGlobal('navigator', { mediaDevices: undefined });
     expect(hasLiveCamera()).toBe(false);
     vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: vi.fn() } });
     expect(hasLiveCamera()).toBe(true);
-    expect(createQrDetector()).toBeUndefined();
-    vi.stubGlobal(
-      'BarcodeDetector',
-      class {
-        detect = vi.fn();
-      },
+  });
+
+  it('only follows the QR codes of this site', () => {
+    const path = (text: string) => scannedPath(text, 'intra.example');
+    expect(path('https://intra.example/q/l-7k3qz0md')).toBe('/app/q/L-7K3QZ0MD');
+    expect(path('https://intra.example/s/aB3_-x')).toBe('/app/s/aB3_-x');
+    expect(path('https://intra.example/app/events?panel=event&id=e1')).toBe(
+      '/app/events?panel=event&id=e1',
     );
-    expect(createQrDetector()).toBeDefined();
-    vi.stubGlobal(
-      'BarcodeDetector',
-      class {
-        constructor() {
-          throw new Error('unsupported');
-        }
-      },
-    );
-    expect(createQrDetector()).toBeUndefined();
+    expect(path('https://evil.example/s/aB3_-x')).toBeUndefined();
+    expect(path('https://evil.example/app/events')).toBeUndefined();
+    expect(path('https://intra.example/apple')).toBeUndefined();
+    expect(path('javascript:alert(1)')).toBeUndefined();
+    expect(path('WIFI:S:atelier;P:secret;;')).toBeUndefined();
   });
 
   it('stops every track and captures frames as JPEG files', async () => {

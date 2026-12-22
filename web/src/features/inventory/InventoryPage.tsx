@@ -22,6 +22,7 @@ import { ItemBulkModal } from './ItemBulkModal';
 import { ItemDetails } from './ItemDetails';
 import { ItemCreateModal, ItemEditRouteModal } from './ItemFormModal';
 import { useItemColumns } from './itemColumns';
+import { LocationDetails } from './LocationDetails';
 import { LocationsDetails } from './LocationsDetails';
 import { InventoryOverlays, inventoryKeys } from './queries';
 import { useItemLifecycle } from './useItemLifecycle';
@@ -205,7 +206,12 @@ export function InventoryPage({ initial = {} }: { initial?: Filters }) {
       {can(Permissions.inventoryCreate) && <ItemCreateModal />}
       {canUpdate && <ItemEditRouteModal />}
       {can(Permissions.inventoryCreate) && <ImportModal />}
-      {can(Permissions.locationRead) && <LocationsDetails />}
+      {can(Permissions.locationRead) && (
+        <>
+          <LocationsDetails />
+          <LocationDetails />
+        </>
+      )}
     </section>
   );
 }

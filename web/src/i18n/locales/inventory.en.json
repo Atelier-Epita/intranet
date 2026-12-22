@@ -321,7 +321,19 @@
     "moveTitle": "Move “{{name}}”",
     "created": "Location added.",
     "moved": "“{{name}}” moved.",
-    "deleted": "Location deleted."
+    "deleted": "Location deleted.",
+    "one": "Location",
+    "open": "Contents and label",
+    "showList": "Show in the list",
+    "tabs": {
+      "list": "Location sections",
+      "content": "Contents",
+      "label": "Label"
+    },
+    "stored": "Belongs here",
+    "storedHint": "Every item whose place is here, including the ones currently out.",
+    "storedNone": "No item belongs here.",
+    "inside": "Locations inside"
   },
   "locationTypes": {
     "title": "Node types",

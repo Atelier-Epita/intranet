@@ -5,10 +5,8 @@ import { createCan, Permissions } from '../lib/permissions';
 import { renderWithI18n } from '../test/render';
 import { MobileBar } from './MobileBar';
 
-const navigate = vi.hoisted(() => vi.fn());
 vi.mock('@tanstack/react-router', async () => ({
   ...(await import('../test/routerMock')).mockRouterModule(),
-  useNavigate: () => navigate,
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
     select({ location: { pathname: '/app/borrowing' } }),
 }));
@@ -31,20 +29,19 @@ describe('MobileBar', () => {
     expect(onMenu).toHaveBeenCalled();
   });
 
-  it('opens an item from its label code and rejects anything else', async () => {
+  it('offers the shortcuts next to the reader', async () => {
     const user = userEvent.setup();
     renderBar([Permissions.inventoryRead, Permissions.borrowingCreate]);
-    await user.click(screen.getByRole('button', { name: 'Scanner / Créer' }));
-    const field = await screen.findByRole('textbox', { name: 'Code de l’étiquette' });
-    expect(screen.getByRole('link', { name: 'Nouvel emprunt' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Scanner un QR code ou créer' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Scanner un QR code' });
+    expect(within(sheet).getByRole('link', { name: 'Nouvel emprunt' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('textbox', { name: 'Code de l’étiquette' })).toBeInTheDocument();
+  });
 
-    await user.type(field, '??{Enter}');
-    expect(screen.getByRole('alert')).toHaveTextContent('Ce code n’est pas reconnu.');
-    expect(navigate).not.toHaveBeenCalled();
-
-    await user.clear(field);
-    await user.type(field, 'a-7k3qz0md{Enter}');
-    expect(navigate).toHaveBeenCalledWith({ href: '/app/q/A-7K3QZ0MD' });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  it('only offers the shortcuts to members who cannot read the inventory', async () => {
+    renderBar([Permissions.borrowingCreate]);
+    await userEvent.click(screen.getByRole('button', { name: 'Scanner un QR code ou créer' }));
+    expect(await screen.findByRole('link', { name: 'Nouvel emprunt' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 });
