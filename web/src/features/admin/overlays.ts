@@ -6,7 +6,7 @@ export type RoleTab = (typeof ROLE_TABS)[number];
 
 /** Search parameters shared by the administration pages (overlays only). */
 export interface AdminSearch {
-  /** Slide-out (`role`) with its `id` and active `tab`. */
+  /** Details modal (`role`) with its `id` and active `tab`. */
   panel?: string;
   id?: string;
   tab?: string;

@@ -6,6 +6,7 @@ import { deleteDevice, rotateCredentials } from '../../api/devices';
 import type { Device } from '../../api/deviceTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
+import { Columns } from '../../components/Columns';
 import { DetailRow } from '../../components/DetailRow';
 import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { SectionHeader } from '../../components/SectionHeader';
@@ -25,7 +26,7 @@ export function StatusTab({ device, onDeleted }: { device: Device; onDeleted: ()
   const siteName = useSiteName();
   const metadata = Object.entries(device.metadata ?? {});
   return (
-    <div className="flex flex-col gap-6">
+    <Columns side={<Admin device={device} onDeleted={onDeleted} />}>
       <dl className="divide-y divide-secondary">
         <DetailRow label={t('devices.fields.kind')}>
           <KindLabel kind={device.kind} />
@@ -44,8 +45,7 @@ export function StatusTab({ device, onDeleted }: { device: Device; onDeleted: ()
         ))}
       </dl>
       {device.kind === 'printer_3d' && <PrinterCard device={device} />}
-      <Admin device={device} onDeleted={onDeleted} />
-    </div>
+    </Columns>
   );
 }
 

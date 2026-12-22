@@ -77,7 +77,7 @@ test('clicking outside an edited form closes it and clears its URL state', async
   expect(new URL(page.url()).searchParams.has('modal')).toBe(false);
 });
 
-test('clicking outside a slide-out closes it and clears its URL state', async ({ page }) => {
+test('clicking outside the details closes it and clears its URL state', async ({ page }) => {
   await page.goto('/app/members?panel=member&id=m1');
   const panel = page.getByRole('dialog', { name: 'Camille Martin' });
   await expect(panel).toBeVisible();

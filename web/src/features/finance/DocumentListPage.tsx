@@ -23,7 +23,7 @@ export interface DocumentListPageProps<T> {
   filters: ReactNode;
   columns: Column<T>[];
   list: Pick<DataTableProps<T>, 'query' | 'pagination'>;
-  /** Slide-out of the kind. */
+  /** Details modal of the kind. */
   panel: ReactNode;
   editor: (props: EditorProps) => ReactNode;
 }

@@ -202,3 +202,27 @@
     animation: calm-pulse 1.6s ease-in-out infinite !important;
   }
 }
+
+/*
+ * Content of the modals, 10% larger than the pages: text, icons, controls and gaps together. Every
+ * size is a multiple of `--spacing`; the text sizes are declared again because the ones of the
+ * theme are already computed on the root.
+ */
+@utility modal-scale {
+  --spacing: 0.275rem;
+  --text-xs: calc(var(--spacing) * 3);
+  --text-xs--line-height: calc(var(--spacing) * 4.5);
+  --text-sm: calc(var(--spacing) * 3.5);
+  --text-sm--line-height: calc(var(--spacing) * 5);
+  --text-md: calc(var(--spacing) * 4);
+  --text-md--line-height: calc(var(--spacing) * 6);
+  --text-lg: calc(var(--spacing) * 4.5);
+  --text-lg--line-height: calc(var(--spacing) * 7);
+  --text-xl: calc(var(--spacing) * 5);
+  --text-xl--line-height: calc(var(--spacing) * 7.5);
+  --text-display-xs: calc(var(--spacing) * 6);
+  --text-display-xs--line-height: calc(var(--spacing) * 8);
+  --text-display-sm: calc(var(--spacing) * 7.5);
+  --text-display-sm--line-height: calc(var(--spacing) * 9.5);
+  font-size: var(--text-md);
+}

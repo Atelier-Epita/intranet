@@ -47,7 +47,7 @@ export const SALES_PERMISSIONS: readonly Permission[] = [
 /** Search parameters of the sales pages: `modal` + `id` open a form (`new` to create). */
 export interface SalesSearch {
   modal?: string;
-  /** Slide-out of the orders page (`order`). */
+  /** Details modal of the orders page (`order`). */
   panel?: string;
   id?: string;
   /** Production page: order whose items are listed. */

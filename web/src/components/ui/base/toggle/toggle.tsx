@@ -52,7 +52,7 @@ export const ToggleBase = ({
   return (
     <div
       className={cx(
-        'cursor-pointer rounded-full bg-tertiary ring-[0.5px] ring-secondary outline-focus-ring transition duration-150 ease-linear ring-inset',
+        'shrink-0 cursor-pointer rounded-full bg-tertiary ring-[0.5px] ring-secondary outline-focus-ring transition duration-150 ease-linear ring-inset',
         isSelected && 'bg-brand-solid',
         isSelected && isHovered && 'bg-brand-solid_hover',
         isDisabled && 'cursor-not-allowed opacity-50',
@@ -119,7 +119,8 @@ export const Toggle = ({
       {...ariaSwitchProps}
       className={(state) =>
         cx(
-          'relative flex w-max items-start',
+          // Atelier: a long hint wraps instead of leaving the window.
+          'relative flex w-max max-w-full items-start',
           state.isDisabled && 'cursor-not-allowed',
           styles[size].root,
           typeof className === 'function' ? className(state) : className,
@@ -139,7 +140,7 @@ export const Toggle = ({
           />
 
           {(label || hint) && (
-            <div className={cx('flex flex-col', styles[size].textWrapper)}>
+            <div className={cx('flex min-w-0 flex-col', styles[size].textWrapper)}>
               {label && (
                 <p className={cx('text-secondary select-none', styles[size].label)}>{label}</p>
               )}

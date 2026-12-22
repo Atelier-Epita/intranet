@@ -9,10 +9,10 @@ export type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
 
 /** Widths by kind of content; the height always follows the content. */
 const SIZES: Record<ModalSize, string> = {
-  sm: 'sm:max-w-md',
-  md: 'sm:max-w-2xl',
-  lg: 'sm:max-w-4xl',
-  xl: 'sm:max-w-[clamp(52rem,45vw,60rem)]',
+  sm: 'sm:max-w-[31rem]',
+  md: 'sm:max-w-[46rem]',
+  lg: 'sm:max-w-[62rem]',
+  xl: 'sm:max-w-[clamp(57rem,50vw,66rem)]',
 };
 
 type Content = ReactNode | ((close: () => void) => ReactNode);
@@ -51,9 +51,9 @@ const render = (content: Content | undefined, close: () => void) =>
 
 /**
  * Centred window of every overlay of the app (details, forms, confirmations), as tall as its
- * content; a sheet rising from the bottom on phones. Focus trap, Escape closes,
- * focus restored to the trigger. Holds one `ModalFrame`; a flow made of
- * several screens swaps frames inside a single shell, so the window never closes in between.
+ * content and drawn 10% larger than the pages (`modal-scale`); a sheet rising from the bottom on
+ * phones. Focus trap, Escape closes, focus restored to the trigger. Holds one `ModalFrame`; a flow
+ * made of several screens swaps frames inside a single shell, so the window never closes between.
  */
 export function ModalShell({
   isOpen = true,
@@ -72,7 +72,7 @@ export function ModalShell({
     >
       <Modal
         className={cx(
-          'flex overflow-hidden rounded-t-2xl max-sm:rounded-b-none',
+          'modal-scale flex overflow-hidden rounded-t-2xl max-sm:rounded-b-none',
           'max-sm:zoom-in-100 max-sm:zoom-out-100 max-sm:slide-in-from-bottom max-sm:slide-out-to-bottom',
           SIZES[size],
         )}

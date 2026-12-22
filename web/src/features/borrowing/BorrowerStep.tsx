@@ -47,7 +47,7 @@ export function BorrowerStep({ onChoose }: { onChoose: (b: Borrower) => void }) 
       {choice === 'me' && (
         <Button
           size="lg"
-          className="max-sm:w-full sm:self-start"
+          className="max-w-full whitespace-normal max-sm:w-full sm:self-start"
           onPress={() =>
             onChoose({ kind: 'member', member_id: me.id, display_name: me.display_name })
           }
