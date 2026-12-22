@@ -207,7 +207,7 @@ paths:
       tags: [events]
       operationId: issueCalendarToken
       summary: Issue (or rotate) the caller's calendar token; the previous one is revoked
-      description: Users only (API keys owned by a project are rejected).
+      description: Signed-in users only (API keys are rejected, the token acts as the user).
       responses:
         '201':
           description: New token, shown once

@@ -76,7 +76,8 @@ func page[T any](c *gin.Context, items []T, limit int, id func(T) string) {
 	c.JSON(http.StatusOK, pagination.NewPage(items, limit, func(v T) pagination.Cursor { return pagination.Cursor{ID: id(v)} }))
 }
 
-func uid(ctx context.Context) string { return principal.FromContext(ctx).UserID() }
+// uid returns the signed-in user, whose own projects need no permission ("" for API keys).
+func uid(ctx context.Context) string { return principal.FromContext(ctx).SessionUserID() }
 
 func denied(err error) bool {
 	s := problem.From(err).Status

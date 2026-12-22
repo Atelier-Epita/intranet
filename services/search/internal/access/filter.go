@@ -46,7 +46,7 @@ func typed(t string, conds []any) map[string]any {
 
 // filter returns the filter of type t for the request, nil when nothing is readable.
 func (r *request) filter(t string) map[string]any {
-	uid := r.p.UserID()
+	uid := r.p.SessionUserID()
 	switch t {
 	case model.TypeMember:
 		// Any authenticated user sees the display names; API keys and services need the scope.

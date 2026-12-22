@@ -78,7 +78,10 @@ flowchart TD
 
 - **Service principals are always allowed** (background jobs).
 - **API keys**: effective permissions = key grants ∩ owner permissions for user-owned keys; project-owned keys
-  are checked alone and only hold project permissions. Revoked or expired keys hold nothing.
+  are checked alone and only hold project permissions. Revoked or expired keys hold nothing. "Own data" rights
+  (creator, borrower, invitee, project owner or member, inbox) are for signed-in users: a user key needs the scope.
+  Finance lets a key act on the claims and purchases of its owner with `finance.expense.submit` and
+  `finance.purchase.request`; a key never approves its owner's claims.
 - Admin mode and step-up are enforced by authz after the Permify check (not as Permify attributes).
 - `LookupResources` and `EffectivePermissions` are computed from the MongoDB grants; elevated or sensitive
   permissions without admin mode / step-up yield an empty scope.

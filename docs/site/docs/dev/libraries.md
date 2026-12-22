@@ -132,7 +132,8 @@ See [identity](./architecture/identity.md).
 | --- | --- |
 | `Principal` | `ID`, `Kind`, `OwnerKind`, `OwnerID`, `AdminMode`, `ACR`, `AuthTime`, `IP`, `RequestID`. |
 | `Kind` | `anonymous`, `user`, `api_key`, `service`. `OwnerKind`: `user`, `project`. |
-| `(Principal).UserID() string` | Human user behind the principal (owner for user API keys). |
+| `(Principal).UserID() string` | Human user behind the principal (owner for user API keys). To attribute or forbid an action, never to grant access. |
+| `(Principal).SessionUserID() string` | Signed-in user, empty for API keys and services. The only identity that grants "own data" rights. |
 | `(Principal).SteppedUp(acr, maxAge, now) bool` | Session validated with that ACR within `maxAge`. |
 | `NewSigner(b64)`, `(*Signer).Sign(p)` | Gateway side; base64 Ed25519 seed or private key. |
 | `NewVerifier(b64)`, `(*Verifier).Verify(token)` | Service side; base64 Ed25519 public key. |

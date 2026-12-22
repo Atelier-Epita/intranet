@@ -124,7 +124,7 @@ func TestToken(t *testing.T) {
 func TestHelpers(t *testing.T) {
 	ctx := WithContext(context.Background(), Principal{ID: "k", Kind: KindAPIKey, OwnerKind: OwnerUser, OwnerID: "u"})
 	p := FromContext(ctx)
-	if !p.Authenticated() || p.UserID() != "u" {
+	if !p.Authenticated() || p.UserID() != "u" || p.SessionUserID() != "" {
 		t.Fatalf("api key principal %+v", p)
 	}
 	if FromContext(context.Background()).Authenticated() {
@@ -135,7 +135,7 @@ func TestHelpers(t *testing.T) {
 	if !u.SteppedUp("passkey", 5*time.Minute, now) || u.SteppedUp("passkey", time.Second, now) {
 		t.Fatal("step-up check")
 	}
-	if u.UserID() != "u" {
+	if u.UserID() != "u" || u.SessionUserID() != "u" {
 		t.Fatal("user principal is its own user")
 	}
 	if (Principal{ID: "p", Kind: KindAPIKey, OwnerKind: OwnerProject}).UserID() != "" {

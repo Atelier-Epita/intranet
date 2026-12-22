@@ -64,6 +64,8 @@ func newHarness(t *testing.T) *harness {
 	s.Engine.Use(func(c *gin.Context) {
 		p := principal.Anonymous("", "")
 		switch u := c.GetHeader("X-Test-User"); {
+		case strings.HasPrefix(u, "ukey:"):
+			p = principal.Principal{ID: u, Kind: principal.KindAPIKey, OwnerKind: principal.OwnerUser, OwnerID: strings.TrimPrefix(u, "ukey:")}
 		case strings.HasPrefix(u, "key:"):
 			p = principal.Principal{ID: u, Kind: principal.KindAPIKey, OwnerKind: principal.OwnerProject, OwnerID: "P"}
 		case u != "":

@@ -98,9 +98,13 @@ func (h *Handler) requesterOrApprover(ctx context.Context, p purchase.Purchase) 
 	}, func() error { return h.approver(ctx, p) })
 }
 
+func (h *Handler) ownsPurchase(ctx context.Context, p purchase.Purchase) bool {
+	return h.owns(ctx, p.RequestedBy, access.PurchaseRequest, p.ARN(), p.Parents()...)
+}
+
 // canReadPurchase allows the requester and finance.purchase.read holders (project scoped).
 func (h *Handler) canReadPurchase(ctx context.Context, p purchase.Purchase) error {
-	if p.RequestedBy == uid(ctx) && p.RequestedBy != "" {
+	if h.ownsPurchase(ctx, p) {
 		return nil
 	}
 	return hidden(h.authz(ctx).Check(ctx, access.PurchaseRead, p.ARN(), p.Parents()...), errPurchaseNotFound)
@@ -130,7 +134,11 @@ func (h *Handler) listPurchases(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	f := purchase.Filter{UserID: uid(ctx), Mine: q.Mine, Site: q.Site, Project: q.Project, Statuses: statuses(q.Status), Budget: q.Budget, Query: q.Q}
+	f := purchase.Filter{UserID: session(ctx), Mine: q.Mine, Site: q.Site, Project: q.Project, Statuses: statuses(q.Status), Budget: q.Budget, Query: q.Q}
+	if q.Mine && f.UserID == "" {
+		httpx.Fail(c, errNoSession)
+		return
+	}
 	if !q.Mine {
 		scope, err := h.Authz.Lookup(ctx, access.PurchaseRead)
 		if err != nil {

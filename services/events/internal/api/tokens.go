@@ -11,7 +11,7 @@ import (
 )
 
 func (h *Handler) getToken(c *gin.Context) {
-	uid, ok := userID(c)
+	uid, ok := sessionUser(c)
 	if !ok {
 		return
 	}
@@ -25,7 +25,7 @@ func (h *Handler) getToken(c *gin.Context) {
 
 // issueToken creates (or rotates) the caller's feed token; the token is only shown here.
 func (h *Handler) issueToken(c *gin.Context) {
-	uid, ok := userID(c)
+	uid, ok := sessionUser(c)
 	if !ok {
 		return
 	}
@@ -39,7 +39,7 @@ func (h *Handler) issueToken(c *gin.Context) {
 }
 
 func (h *Handler) revokeToken(c *gin.Context) {
-	uid, ok := userID(c)
+	uid, ok := sessionUser(c)
 	if !ok {
 		return
 	}

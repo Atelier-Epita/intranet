@@ -18,7 +18,7 @@ import (
 )
 
 func (h *Handler) list(c *gin.Context) {
-	uid, ok := user(c)
+	uid, ok := sessionUser(c)
 	if !ok {
 		return
 	}
@@ -36,7 +36,7 @@ func (h *Handler) list(c *gin.Context) {
 }
 
 func (h *Handler) unreadCount(c *gin.Context) {
-	uid, ok := user(c)
+	uid, ok := sessionUser(c)
 	if !ok {
 		return
 	}
@@ -49,13 +49,13 @@ func (h *Handler) unreadCount(c *gin.Context) {
 }
 
 func (h *Handler) read(c *gin.Context) {
-	if uid, ok := user(c); ok {
+	if uid, ok := sessionUser(c); ok {
 		noContent(c, h.Inbox.MarkRead(c.Request.Context(), uid, c.Param("id")))
 	}
 }
 
 func (h *Handler) readAll(c *gin.Context) {
-	uid, ok := user(c)
+	uid, ok := sessionUser(c)
 	if !ok {
 		return
 	}
@@ -68,7 +68,7 @@ func (h *Handler) readAll(c *gin.Context) {
 }
 
 func (h *Handler) getPrefs(c *gin.Context) {
-	uid, ok := user(c)
+	uid, ok := sessionUser(c)
 	if !ok {
 		return
 	}
@@ -86,7 +86,7 @@ type prefsInput struct {
 }
 
 func (h *Handler) putPrefs(c *gin.Context) {
-	uid, ok := user(c)
+	uid, ok := sessionUser(c)
 	if !ok {
 		return
 	}

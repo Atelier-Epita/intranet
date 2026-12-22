@@ -9,6 +9,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/csvx"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
 )
@@ -71,12 +72,11 @@ func (h *Handler) approve(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	uid := userID(c)
-	if uid == "" {
+	if userID(c) == "" {
 		httpx.Fail(c, problem.Forbidden("sheets are approved by a member"))
 		return
 	}
-	self := sh.Borrower.Kind == sheet.KindMember && sh.Borrower.MemberID == uid
+	self := sh.Borrower.Kind == sheet.KindMember && sh.Borrower.MemberID == principal.FromContext(ctx).SessionUserID()
 	if !self && !h.check(c, PermApprove, sh.ARN(), sh.Parents()...) {
 		return
 	}

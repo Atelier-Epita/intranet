@@ -52,7 +52,7 @@ func (h *Handler) list(c *gin.Context) {
 	ctx := c.Request.Context()
 	f := project.Filter{UserID: uid(ctx), Mine: q.Mine, Site: q.Site, Status: q.Status, Tag: q.Tag, Customer: q.Customer, Query: q.Query}
 	if f.Mine && f.UserID == "" {
-		httpx.Fail(c, problem.Forbidden("a user account is required"))
+		httpx.Fail(c, problem.Forbidden("a user session is required"))
 		return
 	}
 	if !f.Mine {

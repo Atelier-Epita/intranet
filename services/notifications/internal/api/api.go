@@ -87,6 +87,16 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/internal/v1/alerts", h.alerts)
 }
 
+// sessionUser returns the signed-in user, or fails with 403. The inbox, the preferences and the
+// personal webhooks have no permission, so API keys cannot hold a scope for them.
+func sessionUser(c *gin.Context) (string, bool) {
+	id := principal.FromContext(c.Request.Context()).SessionUserID()
+	if id == "" {
+		httpx.Fail(c, problem.Forbidden("a user session is required"))
+	}
+	return id, id != ""
+}
+
 // user returns the human user behind the request, or fails with 403.
 func user(c *gin.Context) (string, bool) {
 	id := principal.FromContext(c.Request.Context()).UserID()

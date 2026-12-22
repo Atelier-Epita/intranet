@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -60,6 +61,9 @@ func newHarness(t *testing.T) *harness {
 		p := principal.Anonymous("", "")
 		if u := c.GetHeader("X-Test-User"); u != "" {
 			p = principal.Principal{ID: u, Kind: principal.KindUser}
+			if owner, ok := strings.CutPrefix(u, "ukey:"); ok {
+				p = principal.Principal{ID: u, Kind: principal.KindAPIKey, OwnerKind: principal.OwnerUser, OwnerID: owner}
+			}
 		}
 		c.Request = c.Request.WithContext(principal.WithToken(principal.WithContext(c.Request.Context(), p), "token"))
 	})

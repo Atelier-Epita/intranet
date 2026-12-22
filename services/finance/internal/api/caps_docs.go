@@ -93,9 +93,10 @@ func expenseCaps(p *planner, e *expense.Expense) func([]bool) {
 		pay = paymentRecord(p, e.SiteID)
 	}
 	return func(r []bool) {
+		own := mine && (p.session || submit(r)) // API keys act as the requester with the submit scope only
 		decide := e.Status == expense.StatusSubmitted && approve(r)
 		e.Capabilities = access.Capabilities{
-			"edit": mine && e.Editable(), "delete": mine && (e.Status == expense.StatusDraft || e.Status == expense.StatusRefused),
+			"edit": own && e.Editable(), "delete": own && (e.Status == expense.StatusDraft || e.Status == expense.StatusRefused),
 			"submit": mine && e.Status == expense.StatusDraft && submit(r), "approve": decide, "refuse": decide,
 			"record_payment": pay(r),
 		}

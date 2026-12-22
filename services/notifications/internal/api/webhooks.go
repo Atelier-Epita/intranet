@@ -11,6 +11,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/delivery"
@@ -22,11 +23,11 @@ import (
 
 var errWebhookNotFound = problem.NotFound("webhook_not_found", "webhook not found")
 
-// canManage allows the owner of a user webhook, and holders of notifications.webhook.manage on
+// canManage allows the signed-in owner of a user webhook, and holders of notifications.webhook.manage on
 // organisation webhooks. Other users' webhooks are reported as not found.
-func (h *Handler) canManage(ctx context.Context, uid string, w model.Webhook) error {
+func (h *Handler) canManage(ctx context.Context, w model.Webhook) error {
 	if w.Scope == model.ScopeUser {
-		if w.OwnerID == uid {
+		if uid := principal.FromContext(ctx).SessionUserID(); uid != "" && w.OwnerID == uid {
 			return nil
 		}
 		return errWebhookNotFound
@@ -36,14 +37,13 @@ func (h *Handler) canManage(ctx context.Context, uid string, w model.Webhook) er
 
 // loadWebhook returns the manageable webhook of the path.
 func (h *Handler) loadWebhook(c *gin.Context) (model.Webhook, bool) {
-	uid, ok := user(c)
-	if !ok {
+	if _, ok := user(c); !ok {
 		return model.Webhook{}, false
 	}
 	ctx := c.Request.Context()
 	w, err := h.Webhooks.Get(ctx, c.Param("id"))
 	if err == nil {
-		err = h.canManage(ctx, uid, w)
+		err = h.canManage(ctx, w)
 	}
 	if err != nil {
 		httpx.Fail(c, err)
@@ -53,29 +53,29 @@ func (h *Handler) loadWebhook(c *gin.Context) (model.Webhook, bool) {
 }
 
 func (h *Handler) listWebhooks(c *gin.Context) {
-	uid, ok := user(c)
-	if !ok {
+	if _, ok := user(c); !ok {
 		return
 	}
 	p, before, ok := params(c)
 	if !ok {
 		return
 	}
-	scope, owner := model.ScopeUser, uid
+	scope, owner := model.ScopeUser, ""
 	if c.Query("scope") == model.ScopeOrganization {
 		if err := h.Authz.Check(c.Request.Context(), PermWebhookManage, model.WebhookARN(arn.Wildcard)); err != nil {
 			httpx.Fail(c, err)
 			return
 		}
-		scope, owner = model.ScopeOrganization, ""
+		scope = model.ScopeOrganization
+	} else if owner, ok = sessionUser(c); !ok {
+		return
 	}
 	vs, err := h.Webhooks.List(c.Request.Context(), scope, owner, before, p.Limit+1)
 	page(c, vs, err, p.Limit, func(v webhooks.View) string { return v.ID })
 }
 
 func (h *Handler) createWebhook(c *gin.Context) {
-	uid, ok := user(c)
-	if !ok {
+	if _, ok := user(c); !ok {
 		return
 	}
 	var in webhooks.Input
@@ -83,7 +83,7 @@ func (h *Handler) createWebhook(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	owner := uid
+	owner := ""
 	if in.Scope == "" {
 		in.Scope = model.ScopeUser
 	}
@@ -92,7 +92,11 @@ func (h *Handler) createWebhook(c *gin.Context) {
 			httpx.Fail(c, err)
 			return
 		}
-		owner = ""
+	} else {
+		var ok bool
+		if owner, ok = sessionUser(c); !ok {
+			return
+		}
 	}
 	v, err := h.Webhooks.Create(ctx, in, owner)
 	if err != nil {
@@ -162,8 +166,7 @@ func (h *Handler) testWebhook(c *gin.Context) {
 // listDeliveries returns the delivery log: the caller's deliveries, or those of one webhook the
 // caller manages (?webhook=).
 func (h *Handler) listDeliveries(c *gin.Context) {
-	uid, ok := user(c)
-	if !ok {
+	if _, ok := user(c); !ok {
 		return
 	}
 	p, before, ok := params(c)
@@ -171,17 +174,23 @@ func (h *Handler) listDeliveries(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	f := bson.D{{Key: "user_id", Value: uid}}
+	var f bson.D
 	if id := c.Query("webhook"); id != "" {
 		w, err := h.Webhooks.Get(ctx, id)
 		if err == nil {
-			err = h.canManage(ctx, uid, w)
+			err = h.canManage(ctx, w)
 		}
 		if err != nil {
 			httpx.Fail(c, err)
 			return
 		}
 		f = bson.D{{Key: "webhook_id", Value: id}}
+	} else {
+		uid, ok := sessionUser(c)
+		if !ok {
+			return
+		}
+		f = bson.D{{Key: "user_id", Value: uid}}
 	}
 	if s := c.Query("status"); s != "" {
 		f = append(f, bson.E{Key: "status", Value: s})

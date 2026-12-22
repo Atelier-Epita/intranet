@@ -13,9 +13,11 @@ import (
 // planner collects the checks needed to compute capabilities, deduplicated, so that a whole page
 // is decided with one CheckMany call.
 type planner struct {
-	uid   string
-	items []authzclient.Item
-	index map[string]int
+	uid string
+	// session tells the signed-in user from their API keys.
+	session bool
+	items   []authzclient.Item
+	index   map[string]int
 }
 
 // want registers a check and returns its result getter.
@@ -38,7 +40,7 @@ type planFunc[T any] func(p *planner, doc *T) func([]bool)
 
 // withCaps computes the capabilities of docs for the caller; authz failures count as denied.
 func withCaps[T any](h *Handler, ctx context.Context, docs []T, plan planFunc[T]) {
-	p := &planner{uid: uid(ctx), index: map[string]int{}}
+	p := &planner{uid: uid(ctx), session: session(ctx) != "", index: map[string]int{}}
 	apply := make([]func([]bool), len(docs))
 	for i := range docs {
 		apply[i] = plan(p, &docs[i])

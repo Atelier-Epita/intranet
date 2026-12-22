@@ -102,7 +102,7 @@ OpenAPI: [API reference](/dev/api/events) (`services/events/openapi.yaml`).
 | GET | `/v1/events/occurrences?from&to&site&project&mine` | authenticated; filtered by visibility rules |
 | GET | `/v1/events/:id` | visibility rules |
 | PATCH, DELETE | `/v1/events/:id` | creator, or `events.event.update` / `delete`, or `events.event.manage_all` |
-| GET, POST, DELETE | `/v1/events/me/calendar-token` | a user, or a user-owned API key (403 otherwise) |
+| GET, POST, DELETE | `/v1/events/me/calendar-token` | a signed-in user (403 for API keys: the token acts as the user) |
 | POST | `/v1/events/calendar/resync` | `events.calendar.manage` (synchronous Google reconciliation) |
 
 | Kind | Name | Notes |

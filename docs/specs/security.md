@@ -51,6 +51,8 @@ Wildcards are only allowed as a trailing segment or for the site, so every patte
 - Owned by a user or a project; multiple keys per owner.
 - Effective permissions = key scopes ∩ owner permissions (key scopes stored in Permify as grants to the key,
   both checks performed by `authz`).
+- A key is not its owner: rights a user holds without a permission (own profile, inbox, documents they created or
+  are invited to) are for signed-in users only (`Principal.SessionUserID`). A key needs the matching scope.
 - Optional expiry, rotation, IP/CIDR allow-list (enforced at the gateway), last-used tracking.
 - Stored hashed (only a prefix kept in clear), shown once at creation.
 - Every call made with an API key is audited like a user action.

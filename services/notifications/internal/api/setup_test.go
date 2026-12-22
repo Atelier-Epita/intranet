@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -35,7 +36,7 @@ type fakeAuthz struct {
 
 func (f *fakeAuthz) Check(ctx context.Context, perm string, target arn.ARN, _ ...arn.ARN) error {
 	f.targets = append(f.targets, target.String())
-	if f.grants[principal.FromContext(ctx).UserID()][perm] {
+	if f.grants[principal.FromContext(ctx).ID][perm] {
 		return nil
 	}
 	return problem.Forbidden("permission denied")
@@ -90,6 +91,9 @@ func newHarness(t *testing.T) *harness {
 			p = principal.Principal{ID: "svc", Kind: principal.KindService}
 		default:
 			p = principal.Principal{ID: u, Kind: principal.KindUser}
+			if owner, ok := strings.CutPrefix(u, "ukey:"); ok {
+				p = principal.Principal{ID: u, Kind: principal.KindAPIKey, OwnerKind: principal.OwnerUser, OwnerID: owner}
+			}
 		}
 		c.Request = c.Request.WithContext(principal.WithContext(c.Request.Context(), p))
 	})

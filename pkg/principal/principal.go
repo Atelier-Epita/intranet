@@ -56,13 +56,23 @@ func Anonymous(ip, requestID string) Principal {
 // Authenticated reports whether the principal is not anonymous.
 func (p Principal) Authenticated() bool { return p.Kind != KindAnonymous && p.ID != "" }
 
-// UserID returns the human user behind the principal (the owner for user API keys).
+// UserID returns the human user behind the principal (the owner for user API keys). Use it to
+// attribute an action or to forbid one (self-approval), never to grant access: see SessionUserID.
 func (p Principal) UserID() string {
 	switch {
 	case p.Kind == KindUser:
 		return p.ID
 	case p.Kind == KindAPIKey && p.OwnerKind == OwnerUser:
 		return p.OwnerID
+	}
+	return ""
+}
+
+// SessionUserID returns the signed-in user, "" for any other principal. Rights a user holds without a
+// permission (own profile, own documents) are granted on it: an API key is limited to its scopes.
+func (p Principal) SessionUserID() string {
+	if p.Kind == KindUser {
+		return p.ID
 	}
 	return ""
 }

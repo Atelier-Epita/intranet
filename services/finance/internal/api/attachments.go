@@ -56,7 +56,7 @@ func (h *Handler) authorizeExpenseFiles(ctx context.Context, o arn.ARN, write bo
 	if err != nil || e.SiteID != o.Site {
 		return errNoAttachment
 	}
-	if e.RequesterID == uid(ctx) && (!write || e.Editable()) {
+	if (!write || e.Editable()) && h.ownsExpense(ctx, e) {
 		return nil
 	}
 	return h.expenseApprover(ctx, e)
@@ -70,7 +70,7 @@ func (h *Handler) authorizePurchaseFiles(ctx context.Context, o arn.ARN, write b
 	if !write {
 		return h.canReadPurchase(ctx, p)
 	}
-	if p.RequestedBy == uid(ctx) && p.Status != purchase.StatusPaid && p.Status != purchase.StatusCancelled {
+	if p.Status != purchase.StatusPaid && p.Status != purchase.StatusCancelled && h.ownsPurchase(ctx, p) {
 		return nil
 	}
 	return h.approver(ctx, p)

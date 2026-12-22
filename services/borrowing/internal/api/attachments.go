@@ -73,7 +73,7 @@ func (h *Handler) attachmentSheet(ctx context.Context, owner string) (sheet.Shee
 // authorizeFiles lets the member borrower and the creator attach files while the sheet accepts
 // them (see sheet.AcceptsFiles); otherwise borrowing.sheet.update is required.
 func (h *Handler) authorizeFiles(ctx context.Context, sh sheet.Sheet) error {
-	if sh.AcceptsFiles() && own(principal.FromContext(ctx).UserID(), sh) {
+	if sh.AcceptsFiles() && own(principal.FromContext(ctx).SessionUserID(), sh) {
 		return nil
 	}
 	return h.Authz.Check(ctx, PermUpdate, sh.ARN(), sh.Parents()...)

@@ -20,8 +20,8 @@ info:
     (keyring, subject = webhook ID); the secret is only returned at creation and rotation. Destinations
     resolving to private, loopback or link-local addresses are refused and redirects are not followed.
 
-    Authorization: users manage their own notifications, preferences and personal webhooks (user
-    principals or user API keys). Organisation webhooks need `notifications.webhook.manage` on
+    Authorization: users manage their own notifications, preferences and personal webhooks (signed-in
+    users only, API keys are rejected). Organisation webhooks need `notifications.webhook.manage` on
     `atl:notifications:*:webhook/<id|*>`; broadcasts need `notifications.broadcast.send` on
     `atl:notifications:*:broadcast/*`. Writes are audited.
 servers:

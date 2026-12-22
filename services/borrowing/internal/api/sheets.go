@@ -26,9 +26,9 @@ func own(uid string, sh sheet.Sheet) bool {
 }
 
 // authorizeSheet returns nil when the caller may act on sh with perm; its member borrower and
-// its creator always pass. Reads fall back to read_all (elevated) and approve (approvers).
+// its creator always pass when signed in (not through an API key). Reads fall back to read_all (elevated) and approve (approvers).
 func (h *Handler) authorizeSheet(ctx context.Context, sh sheet.Sheet, perm string) error {
-	if own(principal.FromContext(ctx).UserID(), sh) {
+	if own(principal.FromContext(ctx).SessionUserID(), sh) {
 		return nil
 	}
 	err := h.Authz.Check(ctx, perm, sh.ARN(), sh.Parents()...)
@@ -60,7 +60,7 @@ func (h *Handler) loadSheet(c *gin.Context, perm string) (sheet.Sheet, bool) {
 func (h *Handler) sheetFilter(c *gin.Context) (sheet.Filter, bool) {
 	ctx := c.Request.Context()
 	f := sheet.Filter{
-		UserID: userID(c), Status: c.Query("status"), Site: c.Query("site"), ProjectID: c.Query("project_id"),
+		UserID: principal.FromContext(ctx).SessionUserID(), Status: c.Query("status"), Site: c.Query("site"), ProjectID: c.Query("project_id"),
 		BorrowerKind: c.Query("borrower_kind"), MemberID: c.Query("member_id"), PersonID: c.Query("person_id"),
 		ItemID: c.Query("item_id"), Query: c.Query("q"), Overdue: c.Query("overdue") == "true",
 	}

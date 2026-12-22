@@ -12,6 +12,9 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 )
 
+// errNoSession rejects ?mine=true for API keys and services.
+var errNoSession = problem.Forbidden("a user session is required")
+
 var errNotRequester = problem.Forbidden("only the requester can change an expense claim")
 
 func (h *Handler) registerExpenses(g *gin.RouterGroup) {
@@ -27,13 +30,13 @@ func (h *Handler) registerExpenses(g *gin.RouterGroup) {
 		if !httpx.BindJSON(c, &in) {
 			return
 		}
-		if e, ok := h.expense(c, requester); ok {
+		if e, ok := h.expense(c, h.requester); ok {
 			e, err := h.Expenses.Update(c.Request.Context(), e, in)
 			sendDoc(h, c, http.StatusOK, e, err, expenseCaps)
 		}
 	})
 	g.DELETE("/:id", func(c *gin.Context) {
-		if e, ok := h.expense(c, requester); ok {
+		if e, ok := h.expense(c, h.requester); ok {
 			if err := h.Expenses.Delete(c.Request.Context(), e); err != nil {
 				httpx.Fail(c, err)
 				return
@@ -65,8 +68,12 @@ func (h *Handler) registerExpenses(g *gin.RouterGroup) {
 	g.POST("/:id/refuse", decide(false))
 }
 
-func requester(ctx context.Context, e expense.Expense) error {
-	if e.RequesterID != uid(ctx) {
+func (h *Handler) ownsExpense(ctx context.Context, e expense.Expense) bool {
+	return h.owns(ctx, e.RequesterID, access.ExpenseSubmit, e.ARN(), e.Parents()...)
+}
+
+func (h *Handler) requester(ctx context.Context, e expense.Expense) error {
+	if !h.ownsExpense(ctx, e) {
 		return errNotRequester
 	}
 	return nil
@@ -74,7 +81,7 @@ func requester(ctx context.Context, e expense.Expense) error {
 
 // submitter is the requester holding finance.expense.submit on the claim site.
 func (h *Handler) submitter(ctx context.Context, e expense.Expense) error {
-	if err := requester(ctx, e); err != nil {
+	if err := h.requester(ctx, e); err != nil {
 		return err
 	}
 	return h.authz(ctx).Check(ctx, access.ExpenseSubmit, e.ARN(), e.Parents()...)
@@ -92,7 +99,7 @@ func (h *Handler) expenseApprover(ctx context.Context, e expense.Expense) error 
 func (h *Handler) expense(c *gin.Context, check func(context.Context, expense.Expense) error) (expense.Expense, bool) {
 	ctx := c.Request.Context()
 	e, err := h.Expenses.Load(ctx, c.Param("id"))
-	if err == nil && e.RequesterID != uid(ctx) {
+	if err == nil && !h.ownsExpense(ctx, e) {
 		err = hidden(h.authz(ctx).Check(ctx, access.ExpenseApprove, e.ARN(), e.Parents()...), errExpenseNotFound)
 	}
 	if err == nil && check != nil {
@@ -112,7 +119,11 @@ func (h *Handler) listExpenses(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	f := expense.Filter{UserID: uid(ctx), Mine: q.Mine, Site: q.Site, Project: q.Project, Status: q.Status, Budget: q.Budget}
+	f := expense.Filter{UserID: session(ctx), Mine: q.Mine, Site: q.Site, Project: q.Project, Status: q.Status, Budget: q.Budget}
+	if q.Mine && f.UserID == "" {
+		httpx.Fail(c, errNoSession)
+		return
+	}
 	if !q.Mine {
 		scope, err := h.Authz.Lookup(ctx, access.ExpenseApprove)
 		if err != nil {

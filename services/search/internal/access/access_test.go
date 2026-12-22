@@ -96,14 +96,15 @@ func TestFiltersUser(t *testing.T) {
 }
 
 func TestFiltersAPIKey(t *testing.T) {
-	ctx := principal.WithContext(context.Background(), principal.Principal{ID: "k1", Kind: principal.KindAPIKey})
+	ctx := principal.WithContext(context.Background(), principal.Principal{ID: "k1", Kind: principal.KindAPIKey,
+		OwnerKind: principal.OwnerUser, OwnerID: "u1"})
 	az := &fakeAuthz{scopes: map[string]authzclient.Scope{PermMemberRead: {IDs: []string{"u9"}}}}
 	fs, err := Filters(ctx, az, []string{model.TypeMember, model.TypeEvent, model.TypeSheet})
 	if err != nil {
 		t.Fatal(err)
 	}
 	m := byType(t, fs)
-	if !strings.Contains(m[model.TypeMember], `"id":["u9"]`) || strings.Contains(m[model.TypeEvent], "creator_id") {
+	if !strings.Contains(m[model.TypeMember], `"id":["u9"]`) || strings.Contains(m[model.TypeEvent], "u1") {
 		t.Fatalf("api key filters: %v", m)
 	}
 	if _, ok := m[model.TypeSheet]; ok {

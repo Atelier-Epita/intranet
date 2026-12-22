@@ -150,7 +150,7 @@ func (h *Handler) window(c *gin.Context, maxSpan time.Duration) (time.Time, time
 // its read_private scope, and the events it manages (update, plus manage_all in admin mode).
 func (h *Handler) access(ctx context.Context) (event.Access, error) {
 	p := principal.FromContext(ctx)
-	a := event.Access{UserID: p.UserID()}
+	a := event.Access{UserID: p.SessionUserID()}
 	if !p.Authenticated() {
 		return a, nil
 	}
@@ -188,7 +188,7 @@ func (h *Handler) scope(ctx context.Context, perms ...string) (event.Scope, erro
 // (elevated) is the fallback. The most helpful denial is reported.
 func (h *Handler) authorize(c *gin.Context, perm string, e event.Event, allowCreator bool) bool {
 	ctx := c.Request.Context()
-	if uid := principal.FromContext(ctx).UserID(); allowCreator && uid != "" && uid == e.CreatedBy {
+	if uid := principal.FromContext(ctx).SessionUserID(); allowCreator && uid != "" && uid == e.CreatedBy {
 		return true
 	}
 	err := h.Authz.Check(ctx, perm, e.ARN(), e.Parents()...)
@@ -204,6 +204,17 @@ func (h *Handler) authorize(c *gin.Context, perm string, e event.Event, allowCre
 	}
 	httpx.Fail(c, err)
 	return false
+}
+
+// sessionUser returns the signed-in user or fails: a calendar token acts as the user, so an API key
+// (limited to its scopes) must not get one.
+func sessionUser(c *gin.Context) (string, bool) {
+	uid := principal.FromContext(c.Request.Context()).SessionUserID()
+	if uid == "" {
+		httpx.Fail(c, problem.Forbidden("a user session is required"))
+		return "", false
+	}
+	return uid, true
 }
 
 // userID returns the human user of the request or fails.
