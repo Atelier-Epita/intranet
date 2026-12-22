@@ -73,7 +73,7 @@ func (h *Handler) buildExport(ctx context.Context, id string) (Export, error) {
 		return Export{}, err
 	}
 	e := Export{GeneratedAt: time.Now().UTC()}
-	if e.Profile, err = h.Members.View(ctx, m, true); err != nil {
+	if e.Profile, err = h.Members.PrivateView(ctx, m); err != nil {
 		return e, err
 	}
 	if e.Terms, err = h.Membership.ListTerms(ctx, id, "", gdprExportLimit); err != nil {

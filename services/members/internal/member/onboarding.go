@@ -21,9 +21,7 @@ type Onboarding struct {
 // RequestOnboarding makes the member fill the onboarding form the next time they open the intranet.
 func (s *Service) RequestOnboarding(ctx context.Context, id string) (View, error) {
 	required := true
-	v, err := s.Update(ctx, id, Patch{onboarding: &required})
-	v.Private = nil
-	return v, err
+	return s.Update(ctx, id, Patch{onboarding: &required})
 }
 
 // CompleteOnboarding saves the form of a member asked to fill it; names are only editable then.
@@ -51,5 +49,5 @@ func (s *Service) CompleteOnboarding(ctx context.Context, id string, in Onboardi
 			p.DisplayName = &name
 		}
 	}
-	return s.Update(ctx, id, p)
+	return s.UpdateOwn(ctx, id, p)
 }

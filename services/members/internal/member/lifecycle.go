@@ -43,7 +43,7 @@ func (s *Service) Delete(ctx context.Context, id string) (View, error) {
 	if err := s.save(ctx, &m, expected, "delete", eventstore.Change{Type: EventDeleted, Data: DeletedData{PurgeAt: purge}}); err != nil {
 		return View{}, err
 	}
-	return s.View(ctx, m, false)
+	return ViewOf(m), nil
 }
 
 // Restore cancels a departure before the purge.
@@ -66,7 +66,7 @@ func (s *Service) Restore(ctx context.Context, id string) (View, error) {
 	if err := s.save(ctx, &m, expected, "restore", eventstore.Change{Type: EventRestored, Data: RestoredData{}}); err != nil {
 		return View{}, err
 	}
-	return s.View(ctx, m, false)
+	return ViewOf(m), nil
 }
 
 // setAccounts suspends or reactivates the Workspace and Keycloak accounts.
@@ -115,7 +115,7 @@ func (s *Service) Erase(ctx context.Context, id string, forced bool) (View, erro
 	if err := s.save(ctx, &stub, m.Version, "erase", eventstore.Change{Type: EventErased, Data: ErasedData{ErasedAt: now, Forced: forced}}); err != nil {
 		return View{}, err
 	}
-	return s.View(ctx, stub, false)
+	return ViewOf(stub), nil
 }
 
 // PurgeDue erases members whose purge delay has elapsed; it returns the number erased.

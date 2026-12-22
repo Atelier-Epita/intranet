@@ -86,16 +86,7 @@ func (h *Handler) me(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	h.view(c, m, true)
-}
-
-func (h *Handler) view(c *gin.Context, m member.Member, private bool) {
-	v, err := h.Members.View(c.Request.Context(), m, private)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, v)
+	reply(c, http.StatusOK)(h.Members.PrivateView(ctx, m))
 }
 
 func (h *Handler) get(c *gin.Context) {
@@ -103,8 +94,11 @@ func (h *Handler) get(c *gin.Context) {
 	if !ok {
 		return
 	}
-	private := isSelf(c, m.ID)
-	if !private && c.Query("private") == "true" {
+	if !isSelf(c, m.ID) {
+		if c.Query("private") != "true" {
+			c.JSON(http.StatusOK, member.ViewOf(m))
+			return
+		}
 		if !h.check(c, PermReadPrivate, member.ARN(m.ID), member.SiteParents(m.SiteIDs)...) {
 			return
 		}
@@ -112,9 +106,8 @@ func (h *Handler) get(c *gin.Context) {
 			httpx.Fail(c, err)
 			return
 		}
-		private = true
 	}
-	h.view(c, m, private)
+	reply(c, http.StatusOK)(h.Members.PrivateView(c.Request.Context(), m))
 }
 
 func (h *Handler) update(c *gin.Context) {
@@ -126,7 +119,11 @@ func (h *Handler) update(c *gin.Context) {
 	if !ok {
 		return
 	}
-	reply(c, http.StatusOK)(h.Members.Update(c.Request.Context(), m.ID, p))
+	update := h.Members.Update
+	if isSelf(c, m.ID) {
+		update = h.Members.UpdateOwn
+	}
+	reply(c, http.StatusOK)(update(c.Request.Context(), m.ID, p))
 }
 
 // reply returns a function writing (value, error) results.

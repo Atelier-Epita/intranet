@@ -370,6 +370,7 @@ paths:
     patch:
       operationId: updateMember
       summary: Update a profile; first_name, last_name, poles and site_ids require members.member.update
+      description: Private fields are only returned to the member; others read them with `getMember` and `private=true`.
       requestBody:
         required: true
         content:
@@ -699,7 +700,7 @@ components:
         onboarding_required: {type: boolean, description: The member must fill the onboarding form}
         private:
           type: object
-          description: Only for the member themself or with members.member.read_private
+          description: Only for the member themself, or from getMember with private=true (members.member.read_private). Never returned by writes on other members.
           properties:
             personal_email: {type: string}
             phone: {type: string}

@@ -60,7 +60,9 @@ attach a confidential file to this owner.
   `YYYY-MM-DD` birth date after 1900 and in the past, poles among `tech`, `bike`, `textile`, `mechanics`,
   `printing_3d`, `communication`, at most 20 site IDs matching `^[a-z0-9][a-z0-9_-]{0,63}$`.
 - Private fields (`personal_email`, `phone`, `birth_date`) are sealed at rest and returned only to the member
-  or with `members.member.read_private` (`?private=true`, audited). Names, pronouns and the Workspace address
+  or with `members.member.read_private` (`?private=true`, audited). Writes on another member (create, patch,
+  retry, sync...) never return them: in code, commands return `ViewOf`, and `PrivateView` is kept for those reads
+  and the exports. Names, pronouns and the Workspace address
   are stored in clear in the state document (search index) but sealed in events. See
   [encryption](../architecture/encryption.md).
 - A member may patch their own profile except `first_name`, `last_name`, `poles`, `site_ids` (needs

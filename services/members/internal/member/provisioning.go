@@ -226,10 +226,7 @@ func (s *Service) advance(ctx context.Context, p Provisioning) (Result, error) {
 	} else if err := s.Keys.Shred(ctx, provSubject(p.ID)); err != nil {
 		s.Log.WarnContext(ctx, "provisioning key not shredded", "provisioning", p.ID, "err", err)
 	}
-	v, err := s.View(ctx, m, true)
-	if err != nil {
-		return Result{}, err
-	}
+	v := ViewOf(m)
 	return Result{Member: &v, InitialPassword: password}, nil
 }
 

@@ -68,8 +68,7 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 	}
 	out := make([]View, 0, len(ms))
 	for _, m := range ms {
-		v, _ := s.View(ctx, m, false)
-		out = append(out, v)
+		out = append(out, ViewOf(m))
 	}
 	return out, nil
 }
@@ -86,7 +85,7 @@ func (s *Service) Each(ctx context.Context, f Filter, fn func(View) error) error
 		if err := cur.Decode(&m); err != nil {
 			return problem.Internal(err)
 		}
-		v, err := s.View(ctx, m, true)
+		v, err := s.PrivateView(ctx, m)
 		if err != nil {
 			return err
 		}

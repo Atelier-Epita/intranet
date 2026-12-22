@@ -40,7 +40,7 @@ func TestCreate(t *testing.T) {
 	v := create(t, e, member.Input{FirstName: "Élodie", LastName: "Dupont-Martin", PersonalEmail: "elo@perso.fr",
 		Phone: "+33 6 12 34 56 78", BirthDate: "2001-02-03", Poles: []string{"tech"}, SiteIDs: []string{"paris"}})
 	if v.WorkspaceEmail != "elodie.dupont-martin@"+testenv.Domain || v.Status != "active" || v.Locale != "fr" ||
-		v.DisplayName != "Élodie Dupont-Martin" || v.Private == nil || v.Private.Phone != "+33 6 12 34 56 78" {
+		v.DisplayName != "Élodie Dupont-Martin" || v.Private != nil {
 		t.Fatalf("view: %+v %+v", v, v.Private)
 	}
 	if e.Directory.Links[v.ID] == "" || e.Workspace.Users[v.WorkspaceEmail] == "" {
@@ -130,12 +130,12 @@ func TestUpdateAndStatus(t *testing.T) {
 	v := create(t, e, member.Input{FirstName: "Ana", LastName: "Lopez", Phone: "0612345678"})
 	s := func(x string) *string { return &x }
 	poles := []string{"bike", "textile"}
-	u, err := e.Members.Update(ctx, v.ID, member.Patch{DisplayName: s("Ana L."), Phone: s("0700000000"),
+	u, err := e.Members.UpdateOwn(ctx, v.ID, member.Patch{DisplayName: s("Ana L."), Phone: s("0700000000"),
 		Pronouns: s("elle"), Locale: s("en"), AvatarKey: s("avatars/a.webp"), Poles: &poles, FirstName: s("Anna")})
 	if err != nil || u.DisplayName != "Ana L." || u.Private.Phone != "0700000000" || u.FirstName != "Anna" || len(u.Poles) != 2 {
 		t.Fatalf("update: %v %+v", err, u)
 	}
-	if same, err := e.Members.Update(ctx, v.ID, member.Patch{DisplayName: s("Ana L.")}); err != nil || same.DisplayName != "Ana L." {
+	if same, err := e.Members.Update(ctx, v.ID, member.Patch{DisplayName: s("Ana L.")}); err != nil || same.DisplayName != "Ana L." || same.Private != nil {
 		t.Fatalf("noop: %v", err)
 	}
 	if _, err := e.Members.Update(ctx, v.ID, member.Patch{PersonalEmail: s("bad")}); code(err) != "validation_failed" {

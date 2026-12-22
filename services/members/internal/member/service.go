@@ -86,16 +86,23 @@ func (s *Service) save(ctx context.Context, m *Member, expected int64, action st
 	return nil
 }
 
-// View converts a state document; private fields are decrypted when withPrivate is set.
-func (s *Service) View(ctx context.Context, m Member, withPrivate bool) (View, error) {
-	v := View{
+// ViewOf converts a state document, without its private fields. Commands always return it: a write
+// permission does not allow reading private data.
+func ViewOf(m Member) View {
+	return View{
 		ID: m.ID, FirstName: m.FirstName, LastName: m.LastName, DisplayName: m.DisplayName,
 		WorkspaceEmail: m.WorkspaceEmail, Pronouns: m.Pronouns, Locale: m.Locale, Poles: nonNil(m.Poles),
 		SiteIDs: nonNil(m.SiteIDs), Status: m.Status, AvatarKey: m.AvatarKey, CreatedAt: m.CreatedAt,
 		UpdatedAt: m.UpdatedAt, DeletedAt: m.DeletedAt, PurgeAt: m.PurgeAt, Erased: m.ErasedAt != nil,
 		OnboardingRequired: m.OnboardingRequired,
 	}
-	if !withPrivate || m.ErasedAt != nil {
+}
+
+// PrivateView is ViewOf with the decrypted private fields. Callers must have checked that the reader
+// is the member, or holds (audited) members.member.read_private or members.member.export.
+func (s *Service) PrivateView(ctx context.Context, m Member) (View, error) {
+	v := ViewOf(m)
+	if m.ErasedAt != nil {
 		return v, nil
 	}
 	p, err := s.open(ctx, m.ID, PII{PersonalEmail: m.PersonalEmail, Phone: m.Phone, BirthDate: m.BirthDate})

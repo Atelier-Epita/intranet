@@ -11,17 +11,34 @@ import (
 	"github.com/Atelier-Epita/intranet/services/members/internal/provision"
 )
 
-// Update applies a profile patch.
+// Update applies a profile patch. The result has no private field, see UpdateOwn.
 func (s *Service) Update(ctx context.Context, id string, p Patch) (View, error) {
-	if err := p.Validate(); err != nil {
-		return View{}, err
-	}
-	m, err := s.Load(ctx, id)
+	m, err := s.update(ctx, id, p)
 	if err != nil {
 		return View{}, err
 	}
+	return ViewOf(m), nil
+}
+
+// UpdateOwn is Update for members patching their own profile: the result has their private fields.
+func (s *Service) UpdateOwn(ctx context.Context, id string, p Patch) (View, error) {
+	m, err := s.update(ctx, id, p)
+	if err != nil {
+		return View{}, err
+	}
+	return s.PrivateView(ctx, m)
+}
+
+func (s *Service) update(ctx context.Context, id string, p Patch) (Member, error) {
+	if err := p.Validate(); err != nil {
+		return Member{}, err
+	}
+	m, err := s.Load(ctx, id)
+	if err != nil {
+		return Member{}, err
+	}
 	if m.DeletedAt != nil {
-		return View{}, errDeleted
+		return Member{}, errDeleted
 	}
 	d := UpdatedData{}
 	var clear PII
@@ -43,7 +60,7 @@ func (s *Service) Update(ctx context.Context, id string, p Patch) (View, error) 
 	str("avatar_key", p.AvatarKey, &m.AvatarKey, &d.AvatarKey)
 	private, err := s.open(ctx, m.ID, PII{PersonalEmail: m.PersonalEmail, Phone: m.Phone, BirthDate: m.BirthDate})
 	if err != nil {
-		return View{}, problem.Internal(err)
+		return Member{}, problem.Internal(err)
 	}
 	str("personal_email", p.PersonalEmail, &private.PersonalEmail, &clear.PersonalEmail)
 	str("phone", p.Phone, &private.Phone, &clear.Phone)
@@ -58,20 +75,20 @@ func (s *Service) Update(ctx context.Context, id string, p Patch) (View, error) 
 		d.Fields, m.OnboardingRequired = append(d.Fields, "onboarding_required"), *p.onboarding
 	}
 	if len(d.Fields) == 0 {
-		return s.View(ctx, m, true)
+		return m, nil
 	}
 	if d.PII, err = s.seal(ctx, m.ID, clear); err != nil {
-		return View{}, problem.Internal(err)
+		return Member{}, problem.Internal(err)
 	}
 	sealed, err := s.seal(ctx, m.ID, private)
 	if err != nil {
-		return View{}, problem.Internal(err)
+		return Member{}, problem.Internal(err)
 	}
 	m.PersonalEmail, m.Phone, m.BirthDate = sealed.PersonalEmail, sealed.Phone, sealed.BirthDate
 	if err := s.save(ctx, &m, m.Version, "update", eventstore.Change{Type: EventUpdated, Data: d}); err != nil {
-		return View{}, err
+		return Member{}, err
 	}
-	return s.View(ctx, m, true)
+	return m, nil
 }
 
 // ChangeStatus sets the membership status of a member.
@@ -94,7 +111,7 @@ func (s *Service) ChangeStatus(ctx context.Context, id, status string) (View, er
 			return View{}, err
 		}
 	}
-	return s.View(ctx, m, false)
+	return ViewOf(m), nil
 }
 
 // EnsureSelf returns the member of the given user, creating a minimal profile at first login.
@@ -153,7 +170,7 @@ func (s *Service) Sync(ctx context.Context, id string) (View, error) {
 		if err != nil {
 			return View{}, err
 		}
-		return s.View(ctx, m, false)
+		return ViewOf(m), nil
 	}
 	if err != nil {
 		return View{}, err
