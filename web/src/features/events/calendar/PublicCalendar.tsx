@@ -33,7 +33,8 @@ export function PublicCalendar(props: PublicCalendarProps) {
         <Link
           to="/events/$eventId"
           params={{ eventId: eventIdOf(event.id) }}
-          className="underline-offset-4 hover:underline"
+          // Stretched over the event, so that all of it can be pressed.
+          className="underline-offset-4 after:absolute after:inset-0 hover:underline"
         >
           {event.title}
         </Link>

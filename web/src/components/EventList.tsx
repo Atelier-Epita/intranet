@@ -85,7 +85,7 @@ export function EventList<T extends PlanningEntry>(props: EventListProps<T>) {
                   <li
                     key={e.id}
                     className={cx(
-                      'min-w-0 border-l-2 pl-3 text-sm',
+                      'relative min-w-0 border-l-2 pl-3 text-sm',
                       e.busy ? 'border-secondary border-dashed text-tertiary' : 'border-brand-500',
                     )}
                   >

@@ -108,6 +108,7 @@ export function WidgetList({ children }: { children: ReactNode }) {
   return <ul className="-my-2 divide-y divide-secondary">{children}</ul>;
 }
 
+/** Row of a widget. With a `rowLink` as title, the whole row opens it. */
 export function WidgetRow({
   title,
   meta,
@@ -120,7 +121,7 @@ export function WidgetRow({
   muted?: boolean;
 }) {
   return (
-    <li className="flex items-start justify-between gap-3 py-2.5">
+    <li className="relative -mx-2 flex items-start justify-between gap-3 px-2 py-2.5 has-[a]:hover:bg-primary_hover">
       <div className="min-w-0">
         <p
           className={cx('truncate font-medium text-sm', muted ? 'text-quaternary' : 'text-primary')}
@@ -134,5 +135,6 @@ export function WidgetRow({
   );
 }
 
+/** Link in the title of a `WidgetRow`, stretched over the row so that all of it can be pressed. */
 export const rowLink =
-  'rounded-sm outline-focus-ring hover:underline focus-visible:outline-2 focus-visible:outline-offset-2';
+  'outline-none after:absolute after:inset-0 after:outline-focus-ring focus-visible:after:outline-2 focus-visible:after:outline-offset-[-2px]';
