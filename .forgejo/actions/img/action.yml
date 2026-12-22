@@ -27,7 +27,21 @@ runs:
   steps:
     - if: inputs.push == 'true'
       uses: https://github.com/docker/setup-qemu-action@v4
+    # One builder per runner, kept between jobs: its Go, pnpm and uv cache mounts are shared by every image.
     - uses: https://github.com/docker/setup-buildx-action@v4
+      with:
+        name: intranet-ci
+        cleanup: false
+        # Otherwise the event of the job that created the builder ends up in the provenance of every later image.
+        driver-opts: provenance-add-gha=false
+        buildkitd-config-inline: |
+          [worker.oci]
+            gc = true
+            [[worker.oci.gcpolicy]]
+              all = true
+              reservedSpace = "5GB"
+              maxUsedSpace = "20GB"
+              minFreeSpace = "10GB"
     - if: inputs.push == 'true'
       uses: https://github.com/docker/login-action@v4
       with:
