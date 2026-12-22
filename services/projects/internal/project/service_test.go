@@ -91,6 +91,11 @@ func TestUpdateStatusDelete(t *testing.T) {
 	if err != nil || p.Name != name || !slices.Contains(p.SearchTerms, "longue") {
 		t.Fatalf("update %+v %v", p, err)
 	}
+	description, customer := "En lin", "01JCQSTM0R0000000000000002"
+	p, err = e.Projects.Update(ctx, p, project.Patch{Description: &description, CustomerID: &customer})
+	if got := e.Reload(t, p.ID); err != nil || got.Description != description || got.CustomerID != customer || got.Name != name {
+		t.Fatalf("update of the other fields %+v %v", got, err)
+	}
 	same, err := e.Projects.Update(ctx, p, project.Patch{Name: &name})
 	if err != nil || same.Version != p.Version {
 		t.Fatal("no-op update saved")
