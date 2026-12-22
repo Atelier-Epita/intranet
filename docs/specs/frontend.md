@@ -43,7 +43,8 @@
 - Camera integration for borrowing photos and QR scanning (`getUserMedia` / file input with `capture`)
 - The QR button of the bottom bar starts the reader at once, with the creation shortcuts below it. It opens what a
   label identifies (`A-` item, `L-` location, `P-` production item) and the pages and short links of the same site;
-  any other QR code is refused, never followed.
+  any other QR code is refused, never followed. A code found freezes the picture and is outlined; the user opens it, or
+  presses the picture to scan again.
 - QR codes are decoded on the device: Barcode Detection API when it works, else `jsqr`, loaded on demand. The live
   camera needs HTTPS (or localhost); without it, a photo of the label is read instead, and the code can be typed.
 

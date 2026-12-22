@@ -82,7 +82,6 @@
   "scan": {
     "title": "Scan a QR code",
     "aim": "Point at the QR code of an item or a location.",
-    "opening": "Opening {{code}}…",
     "unknown": "Label {{code}} matches nothing in the intranet.",
     "foreign": "This QR code is not from the intranet.",
     "invalid": "This code is not recognised.",
@@ -93,7 +92,18 @@
     "reading": "Reading the photo…",
     "photoNone": "No readable QR code in the photo. Move closer to the label.",
     "code": "Label code",
-    "open": "Open"
+    "open": "Open",
+    "searching": "Looking up {{code}}…",
+    "again": "Tap to scan again",
+    "page": "Intranet page",
+    "addToLoan": "Add to the loan",
+    "openCode": "Find",
+    "kinds": {
+      "item": "Item",
+      "loan": "Item",
+      "location": "Location",
+      "production": "Production item"
+    }
   },
   "fields": {
     "site": "Site"

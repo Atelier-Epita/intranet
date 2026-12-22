@@ -25,7 +25,7 @@ export function QrScanner({ onCode, onPhoto, disabled }: QrScannerProps) {
   const [open, setOpen] = useState(false);
   const [last, setLast] = useState<string>();
   const [live] = useState(hasLiveCamera);
-  const state = useQrScan(videoRef, open, (text) => {
+  const state = useQrScan(videoRef, open, ({ text }) => {
     const code = codeFromQr(text);
     if (!code) return;
     setLast(code);

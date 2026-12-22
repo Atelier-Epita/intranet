@@ -83,7 +83,6 @@
   "scan": {
     "title": "Scanner un QR code",
     "aim": "Vise le QR code d’un objet ou d’un emplacement.",
-    "opening": "Ouverture de {{code}}…",
     "unknown": "L’étiquette {{code}} ne correspond à rien dans l’intranet.",
     "foreign": "Ce QR code ne vient pas de l’intranet.",
     "invalid": "Ce code n’est pas reconnu.",
@@ -94,7 +93,18 @@
     "reading": "Lecture de la photo…",
     "photoNone": "Aucun QR code lisible sur la photo. Rapproche-toi de l’étiquette.",
     "code": "Code de l’étiquette",
-    "open": "Ouvrir"
+    "open": "Ouvrir",
+    "searching": "Recherche de {{code}}…",
+    "again": "Toucher pour scanner à nouveau",
+    "page": "Page de l’intranet",
+    "addToLoan": "Ajouter à l’emprunt",
+    "openCode": "Chercher",
+    "kinds": {
+      "item": "Objet",
+      "loan": "Objet",
+      "location": "Emplacement",
+      "production": "Pièce à produire"
+    }
   },
   "fields": {
     "site": "Site"

@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { clearBorrowingContext, setBorrowingContext } from '../lib/borrowingContext';
 import { mockApi, problem } from '../test/app';
 import { imageFile, mockBarcodeDetector, mockCamera, removeCamera } from '../test/camera';
 import { renderWithRouter } from '../test/router';
@@ -16,11 +17,15 @@ function open() {
 }
 
 describe('QrReader', () => {
-  it('starts the camera at once and opens the scanned location', async () => {
+  it('starts the camera at once, freezes on a location and opens it', async () => {
     const { getUserMedia } = mockCamera();
     mockBarcodeDetector(['https://atelier.test/q/L-7K3QZ0MD']);
     mockApi({ 'GET /v1/inventory/locations/by-code/L-7K3QZ0MD': location() });
     const { onDone, router } = open();
+    expect(await screen.findByText('Salle A')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Toucher pour scanner à nouveau' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/app');
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/app/inventory'));
     expect(router.state.location.search).toMatchObject({ panel: 'location', id: 'l1' });
     expect(getUserMedia).toHaveBeenCalledTimes(1);
@@ -38,10 +43,12 @@ describe('QrReader', () => {
     detect.mockResolvedValue([
       { rawValue: `${window.location.origin}/s/aB3_-x`, format: 'qr_code' },
     ]);
+    expect(await screen.findByText('Page de l’intranet')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/app/s/aB3_-x'));
   });
 
-  it('keeps reading after an unknown label', async () => {
+  it('scans again when the frozen picture is pressed', async () => {
     mockCamera();
     const detect = mockBarcodeDetector(['A-00000000']);
     mockApi({
@@ -53,7 +60,25 @@ describe('QrReader', () => {
       'L’étiquette A-00000000 ne correspond à rien dans l’intranet.',
     );
     detect.mockResolvedValue([{ rawValue: 'A-7K3QZ0MD', format: 'qr_code' }]);
+    const reads = detect.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(detect).toHaveBeenCalledTimes(reads);
+    await userEvent.click(screen.getByRole('button', { name: 'Toucher pour scanner à nouveau' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(await screen.findByText('Perceuse')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir' }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ id: 'i1' }));
+  });
+
+  it('hands a scanned item to the ongoing loan', async () => {
+    setBorrowingContext('/app/borrowing?panel=sheet&id=s1');
+    mockCamera();
+    mockBarcodeDetector(['A-7K3QZ0MD']);
+    mockApi({ 'GET /v1/inventory/resolve/A-7K3QZ0MD': item() });
+    const { router } = open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajouter à l’emprunt' }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ add: 'i1' }));
+    clearBorrowingContext();
   });
 
   it('opens a typed code and rejects anything else', async () => {
@@ -77,6 +102,7 @@ describe('QrReader', () => {
     const retry = await screen.findByRole('button', { name: 'Réessayer la caméra' });
     mockCamera();
     await userEvent.click(retry);
+    await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir' }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ id: 'i1' }));
   });
 

@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '../../app/QueryState';
 import { PageHeader } from '../../components/PageHeader';
-import { labelHref } from './labelHref';
+import { labelTarget } from './labelTarget';
 
 /**
  * Target of the label QR codes (`/q/<code>`), e.g. read by the camera app of a phone: opens what
@@ -15,11 +15,11 @@ export function QrResolvePage({ code }: { code: string }) {
   const navigate = useNavigate();
   const query = useQuery({
     queryKey: ['label', code],
-    queryFn: ({ signal }) => labelHref(code, signal),
+    queryFn: ({ signal }) => labelTarget(code, signal),
     retry: false,
     gcTime: 0,
   });
-  const href = query.data;
+  const href = query.data?.href;
 
   useEffect(() => {
     if (href) void navigate({ href, replace: true });

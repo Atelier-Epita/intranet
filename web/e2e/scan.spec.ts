@@ -83,8 +83,25 @@ test('the QR button reads a location label and lists what belongs there', async 
   await page.goto('/app');
   await page.getByRole('button', { name: 'Scanner un QR code ou créer' }).click();
 
+  const reader = page.getByRole('dialog', { name: 'Scanner un QR code' });
+  await expect(reader.getByText('Étagère 2')).toBeVisible({ timeout: 15_000 });
+  // The QR code fills the left half of the label, filmed at the centre of the picture.
+  const picture = await reader.getByRole('button', { name: /scanner à nouveau/ }).boundingBox();
+  const outline = await reader.getByTestId('qr-outline').boundingBox();
+  if (!picture || !outline) throw new Error('nothing outlined');
+  expect(outline.x).toBeGreaterThan(picture.x);
+  expect(outline.x + outline.width).toBeLessThan(picture.x + picture.width / 2 + 12);
+  expect(outline.width / outline.height).toBeGreaterThan(0.9);
+  expect(outline.width / outline.height).toBeLessThan(1.1);
+
+  // Pressing the picture scans again, and finds the label again.
+  await reader.getByRole('button', { name: /scanner à nouveau/ }).tap();
+  await expect(reader.getByTestId('qr-outline')).toHaveCount(0);
+  await expect(reader.getByTestId('qr-outline')).toBeVisible({ timeout: 15_000 });
+  await reader.getByRole('button', { name: 'Ouvrir' }).tap();
+
   const details = page.getByRole('dialog', { name: 'Étagère 2' });
-  await expect(details).toBeVisible({ timeout: 15_000 });
+  await expect(details).toBeVisible();
   const stored = details.getByRole('list', { name: 'À ranger ici' });
   await expect(stored.getByRole('link')).toHaveCount(2);
   await expect(stored.getByRole('link', { name: /Scie sauteuse/ })).toContainText('Emprunté');

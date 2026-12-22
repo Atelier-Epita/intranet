@@ -5,6 +5,17 @@ import { createQrDetector, readQrPhoto } from './qrDetector';
 const jsQR = vi.hoisted(() => vi.fn());
 vi.mock('jsqr', () => ({ default: jsQR }));
 
+/** What jsQR returns, its corners a 10 px square. */
+const decoded = (data: string) => ({
+  data,
+  location: {
+    topLeftCorner: { x: 10, y: 10 },
+    topRightCorner: { x: 20, y: 10 },
+    bottomRightCorner: { x: 20, y: 20 },
+    bottomLeftCorner: { x: 10, y: 20 },
+  },
+});
+
 const LABEL = 'https://intra.example/q/A-7K3QZ0MD';
 
 /** A frame of the given size, drawn on a fake canvas (jsdom has none). */
@@ -28,15 +39,22 @@ afterEach(() => {
 describe('QR detector', () => {
   it('uses the detector of the browser', async () => {
     mockBarcodeDetector([LABEL]);
-    await expect(createQrDetector()(frame())).resolves.toEqual([LABEL]);
+    await expect(createQrDetector()(frame())).resolves.toEqual([{ text: LABEL, corners: [] }]);
     expect(jsQR).not.toHaveBeenCalled();
   });
 
   it('decodes reduced frames in JavaScript without one', async () => {
-    jsQR.mockReturnValueOnce({ data: LABEL }).mockReturnValueOnce(null);
+    jsQR.mockReturnValueOnce(decoded(LABEL)).mockReturnValueOnce(null);
     const detect = createQrDetector();
     const source = frame();
-    await expect(detect(source)).resolves.toEqual([LABEL]);
+    // Corners are given in the pixels of the source, twice as large as the frame decoded.
+    const corners = [
+      { x: 20, y: 20 },
+      { x: 40, y: 20 },
+      { x: 40, y: 40 },
+      { x: 20, y: 40 },
+    ];
+    await expect(detect(source)).resolves.toEqual([{ text: LABEL, corners }]);
     expect(jsQR).toHaveBeenCalledWith(expect.anything(), 800, 600, expect.anything());
     await expect(detect(source)).resolves.toEqual([]);
     await expect(detect(document.createElement('video'))).resolves.toEqual([]);
@@ -46,11 +64,11 @@ describe('QR detector', () => {
     const detect = mockBarcodeDetector([]);
     detect.mockRejectedValueOnce(new DOMException('no frame', 'InvalidStateError'));
     detect.mockRejectedValueOnce(new DOMException('no service', 'NotSupportedError'));
-    jsQR.mockReturnValue({ data: LABEL });
+    jsQR.mockReturnValue(decoded(LABEL));
     const read = createQrDetector();
     await expect(read(frame())).resolves.toEqual([]);
-    await expect(read(frame())).resolves.toEqual([LABEL]);
-    await expect(read(frame())).resolves.toEqual([LABEL]);
+    await expect(read(frame())).resolves.toMatchObject([{ text: LABEL }]);
+    await expect(read(frame())).resolves.toMatchObject([{ text: LABEL }]);
     expect(detect).toHaveBeenCalledTimes(2);
   });
 
@@ -60,7 +78,7 @@ describe('QR detector', () => {
       'createImageBitmap',
       vi.fn(async () => image),
     );
-    jsQR.mockReturnValueOnce(null).mockReturnValueOnce({ data: LABEL });
+    jsQR.mockReturnValueOnce(null).mockReturnValueOnce(decoded(LABEL));
     await expect(readQrPhoto(imageFile())).resolves.toEqual([LABEL]);
     expect(jsQR.mock.calls.map((call) => call[1])).toEqual([800, 1600]);
     expect(image.close).toHaveBeenCalled();
