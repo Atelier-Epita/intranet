@@ -7,6 +7,7 @@ Secrets are not created by the chart. Expected Secrets (names can be changed und
   {{ include "intranet.fullname" . }}-principal signing-key, public-key
   {{ include "intranet.fullname" . }}-crypto    kek
   {{ include "intranet.fullname" . }}-apikey    pepper
+  {{ include "intranet.fullname" . }}-alerts    token   (Alertmanager webhook of notifications)
   {{ include "intranet.fullname" . }}-s3        access-key, secret-key
   {{ include "intranet.fullname" . }}-oidc      client-secret
   {{ include "intranet.fullname" . }}-immudb    username, password

@@ -23,6 +23,9 @@ helm install intranet deploy/helm/intranet -n intranet -f my-values.yaml
   described in the [mcp service docs](../../../docs/site/docs/dev/services/mcp.md#keycloak-realm).
   Set the realm's SSO Session Idle / Max to at least the gateway session lifetimes (`2h` / `12h`, see the
   [gateway docs](../../../docs/site/docs/dev/services/gateway.md)).
+- Secrets of the application itself are under `secrets`: `principal`, `kek`, `apikeyPepper` and `alertWebhook`
+  (Secret `<fullname>-alerts`, key `token`: bearer token Alertmanager sends to the notifications webhook, which
+  does not start in production without it).
 - MongoDB URI: built from `hosts`, `replicaSet`, `authSource`, `options` and the credentials Secret
   (the password must be URL-safe); `connections.mongodb.uriSecret` takes a complete URI instead. Per-service
   database and user: `services.<name>.mongo`.

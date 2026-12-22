@@ -21,7 +21,7 @@ up-monitoring: ## Start Grafana, Prometheus, Loki, Tempo, Alertmanager, Alloy (G
 	docker compose --profile monitoring up -d
 
 down: ## Stop local infrastructure
-	docker compose --profile apps --profile monitoring --profile keycloak --profile search down
+	docker compose --profile apps --profile monitoring --profile keycloak --profile search --profile signing down
 
 generate: ## Generate code from proto definitions
 	go tool buf lint && go tool buf generate

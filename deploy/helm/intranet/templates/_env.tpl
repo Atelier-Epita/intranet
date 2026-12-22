@@ -133,6 +133,10 @@ connection group listed in the service's "uses". Context: (dict "root" $ "name" 
 {{- include "intranet.secretEntry" (dict "root" .root "env" "AUTHZ_APIKEY_PEPPER" "ref" $p "suffix" "apikey") -}}
 {{- end -}}
 
+{{- define "intranet.env.alertWebhook" -}}
+{{- include "intranet.secretEntry" (dict "root" .root "env" "ALERT_WEBHOOK_TOKEN" "ref" .root.Values.secrets.alertWebhook "suffix" "alerts") -}}
+{{- end -}}
+
 {{/* Permify server: Postgres credentials (or a full URI secret) and the optional preshared key. */}}
 {{- define "intranet.env.permifyServer" -}}
 {{- $p := .root.Values.connections.postgres -}}

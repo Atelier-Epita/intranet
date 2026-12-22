@@ -22,7 +22,7 @@ scrape_configs:
           - sales:9090
           - finance:9090
           - bank-sync:9090
-          - notifications:9189
+          - notifications:9090
           - search:9090
           - devices:9090
           - signatures:9090
