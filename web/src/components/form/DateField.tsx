@@ -70,7 +70,7 @@ function CalendarButton() {
   return (
     <AriaButton
       aria-label={t('ui.date.open')}
-      className="mr-1 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-quaternary outline-focus-ring hover:bg-primary_hover focus-visible:outline-2"
+      className="touch-target relative mr-1 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-quaternary outline-focus-ring hover:bg-primary_hover focus-visible:outline-2"
     >
       <CalendarIcon className="size-4" aria-hidden="true" />
     </AriaButton>

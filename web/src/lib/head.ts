@@ -1,4 +1,4 @@
-import type { i18n } from 'i18next';
+import type { i18n, ParseKeys } from 'i18next';
 import { publicWebUrl } from '../api/config';
 
 type MetaKey = 'home' | 'events' | 'legal' | 'privacy' | 'login' | 'recruitment' | 'signed';
@@ -117,6 +117,16 @@ export function siteHead({ match }: { match: { context: { i18n: i18n } } }) {
       lang: language,
     }),
   };
+}
+
+/**
+ * Builds the `head` of a member page: its translated title only. Never pass record names, which
+ * are private data.
+ */
+export function memberHead(titleKey: ParseKeys) {
+  return ({ match }: { match: { context: { i18n: i18n } } }) => ({
+    meta: [{ title: `${match.context.i18n.t(titleKey)} — ${SITE_NAME}` }],
+  });
 }
 
 /** Builds a route `head`: translated title, description and link preview of a public page. */

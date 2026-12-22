@@ -19,7 +19,7 @@ export interface LineEditorProps {
 }
 
 const CONTROL =
-  'h-10 w-full min-w-0 rounded-lg bg-primary px-3 text-md text-primary shadow-xs outline-hidden ring-1 ring-primary ring-inset focus:ring-2 focus:ring-brand aria-invalid:ring-error_subtle sm:text-sm';
+  'h-10 pointer-coarse:h-11 w-full min-w-0 rounded-lg bg-primary px-3 text-md text-primary shadow-xs outline-hidden ring-1 ring-primary ring-inset focus:ring-2 focus:ring-brand aria-invalid:ring-error_subtle sm:text-sm';
 
 interface CellProps {
   /** Text of the label (`finance.lines.<field>`). */

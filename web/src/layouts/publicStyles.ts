@@ -18,7 +18,7 @@ export const PROSE =
 
 /** Primary call to action (yellow, dark text in both themes). */
 export const CTA_PRIMARY =
-  'inline-flex min-h-12 items-center justify-between gap-6 rounded border border-[#222838] bg-brand-500 px-5 py-3.5 text-left font-bold text-[#211e16] text-md outline-focus-ring outline-offset-4 transition-transform hover:-translate-y-0.5 focus-visible:outline-3 motion-reduce:transition-none [&_svg]:size-5 [&_svg]:shrink-0';
+  'inline-flex min-h-12 items-center justify-between gap-6 rounded border border-neutral-950 bg-brand-500 px-5 py-3.5 text-left font-bold text-neutral-950 text-md outline-focus-ring outline-offset-4 transition-transform hover:-translate-y-0.5 focus-visible:outline-3 motion-reduce:transition-none [&_svg]:size-5 [&_svg]:shrink-0';
 
 /** Secondary call to action: square outline in ink. */
 export const CTA_SECONDARY =

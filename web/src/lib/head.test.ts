@@ -3,6 +3,7 @@ import { createI18n } from '../i18n';
 import {
   MAX_DESCRIPTION_BYTES,
   MAX_TITLE_BYTES,
+  memberHead,
   pageHead,
   plainText,
   siteHead,
@@ -81,6 +82,13 @@ describe('route heads', () => {
   it('site card is generic', () => {
     const { meta } = siteHead({ match: { context: { i18n: createI18n('fr') } } });
     expect(content(meta, 'og:title')).toBe("L'Atelier");
+  });
+
+  it('member head only sets a title', () => {
+    const match = { context: { i18n: createI18n('fr') } };
+    expect(memberHead('app.modules.borrowing')({ match })).toEqual({
+      meta: [{ title: "Emprunts — L'Atelier" }],
+    });
   });
 
   it('page head uses the page title, path and description', () => {

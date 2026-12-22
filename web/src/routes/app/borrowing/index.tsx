@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { guardAny } from '../../../app/guard';
 import { SheetsPage } from '../../../features/borrowing/SheetsPage';
+import { memberHead } from '../../../lib/head';
 import { Permissions } from '../../../lib/permissions';
 import { searchText } from '../../../lib/searchText';
 
@@ -13,6 +14,7 @@ export interface BorrowingSearch {
 }
 
 export const Route = createFileRoute('/app/borrowing/')({
+  head: memberHead('borrowing.title'),
   beforeLoad: guardAny([
     Permissions.borrowingRead,
     Permissions.borrowingCreate,

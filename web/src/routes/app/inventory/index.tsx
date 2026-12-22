@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { guard } from '../../../app/guard';
 import { InventoryPage } from '../../../features/inventory/InventoryPage';
+import { memberHead } from '../../../lib/head';
 import { Permissions } from '../../../lib/permissions';
 import { searchText } from '../../../lib/searchText';
 
@@ -17,6 +18,7 @@ export interface InventorySearch {
 }
 
 export const Route = createFileRoute('/app/inventory/')({
+  head: memberHead('inventory.title'),
   beforeLoad: guard(Permissions.inventoryRead),
   validateSearch: (search: Record<string, unknown>): InventorySearch => ({
     site: searchText(search.site),

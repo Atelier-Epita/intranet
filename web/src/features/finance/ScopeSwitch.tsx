@@ -27,7 +27,7 @@ export function ScopeSwitch({ kind, scopes, value, onChange }: ScopeSwitchProps)
           aria-pressed={value === scope}
           onClick={() => onChange(scope)}
           className={cx(
-            'min-h-9 cursor-pointer rounded-md px-3 font-semibold text-sm outline-focus-ring focus-visible:outline-2',
+            'touch-target relative min-h-9 cursor-pointer rounded-md px-3 font-semibold text-sm outline-focus-ring focus-visible:outline-2',
             value === scope
               ? 'bg-brand-solid text-black shadow-xs'
               : 'text-quaternary hover:text-secondary',

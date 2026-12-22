@@ -97,6 +97,8 @@
     "purchaseApprovals": "Purchases to approve",
     "expenseApprovals": "Expense claims to approve",
     "charts": {
+      "month": "Month",
+      "showData": "Show the data",
       "income": "Received",
       "outgo": "Paid out",
       "cashflow": "Revenue and expenses",

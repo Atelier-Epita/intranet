@@ -31,6 +31,10 @@ import {
   useTableOptions,
 } from 'react-aria-components';
 
+// Atelier: the whole cell (and the gap after it) toggles the checkbox, so that a near miss does
+// not open the row.
+const CELL_TARGET = 'static after:absolute after:inset-0 after:-right-3 after:z-1';
+
 const TableContext = createContext<{ size: 'sm' | 'md' }>({ size: 'md' });
 
 const TableCardRoot = ({
@@ -123,7 +127,7 @@ const TableHeader = <T extends object>({
         >
           {selectionMode === 'multiple' && (
             <div className="flex items-start">
-              <Checkbox slot="selection" size="md" />
+              <Checkbox slot="selection" size="md" className={CELL_TARGET} />
             </div>
           )}
         </AriaColumn>
@@ -236,7 +240,7 @@ const TableRow = <T extends object>({
       {selectionBehavior === 'toggle' && (
         <AriaCell className={cx('relative py-2 pr-0 pl-4', size === 'sm' ? 'md:pl-5' : 'md:pl-6')}>
           <div className="flex items-end">
-            <Checkbox slot="selection" size="md" />
+            <Checkbox slot="selection" size="md" className={CELL_TARGET} />
           </div>
         </AriaCell>
       )}

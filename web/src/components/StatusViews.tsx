@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 const WRAP = 'mx-auto flex max-w-lg flex-col items-center gap-4 px-4 py-16 text-center';
 const ACTION =
-  'inline-flex min-h-10 cursor-pointer items-center rounded-lg bg-primary px-4 py-2 font-semibold text-secondary text-sm shadow-xs outline-focus-ring ring-1 ring-primary ring-inset hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2';
+  'touch-target relative inline-flex min-h-10 cursor-pointer items-center rounded-lg bg-primary px-4 py-2 font-semibold text-secondary text-sm shadow-xs outline-focus-ring ring-1 ring-primary ring-inset hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2';
 
 /** 404 view. */
 export function NotFound() {

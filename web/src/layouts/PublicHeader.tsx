@@ -26,7 +26,7 @@ export function PublicHeader() {
           {t('site.association')}
         </span>
         <PublicNav />
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <LanguageSwitcher />
           <ThemeToggle />
           <a href={loginUrl()} className={`${CTA_SECONDARY} rounded max-sm:px-2`}>

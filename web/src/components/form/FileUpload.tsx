@@ -87,7 +87,7 @@ export function FileUpload({
           </p>
           <button
             type="button"
-            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-fg-quaternary hover:bg-primary_hover"
+            className="touch-target relative inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-fg-quaternary hover:bg-primary_hover"
             onClick={() => onChange(null)}
           >
             <XClose className="size-4" aria-hidden="true" />

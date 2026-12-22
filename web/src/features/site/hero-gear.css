@@ -20,8 +20,8 @@
 .hero-gear .orbit-hub {
   /* public-mobile.css hides the hub of the still tile grid. */
   display: grid;
-  --color-ink: #222838;
-  color: #222838;
+  --color-ink: var(--color-neutral-950);
+  color: var(--color-neutral-950);
 }
 .hero-gear .orbit-node,
 .hero-gear .orbit-bubble {

@@ -15,10 +15,7 @@
   min-height: 4rem;
   padding: 0.5rem;
   border-bottom: 1px solid var(--color-ink);
-  --sheet-line: color-mix(in srgb, var(--color-paper-line) 45%, transparent);
-  background-image:
-    linear-gradient(var(--sheet-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--sheet-line) 1px, transparent 1px);
+  background-image: var(--texture-grid);
   background-size: 20px 20px;
 }
 .sheet-art > * {

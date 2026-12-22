@@ -77,7 +77,7 @@ export function SheetsPage() {
             {can(Permissions.personManage) && (
               <Link
                 to="/app/borrowing/people"
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 font-semibold text-secondary text-sm shadow-xs ring-1 ring-primary ring-inset hover:bg-primary_hover"
+                className="touch-target relative inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 font-semibold text-secondary text-sm shadow-xs ring-1 ring-primary ring-inset hover:bg-primary_hover"
               >
                 <Users01 className="size-5 text-fg-quaternary" aria-hidden="true" />
                 {t('borrowing.persons.title')}

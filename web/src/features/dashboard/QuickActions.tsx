@@ -69,7 +69,7 @@ export function QuickActions() {
           <li key={key}>
             <Link
               {...link}
-              className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3.5 py-2 font-semibold text-secondary text-sm shadow-xs outline-focus-ring ring-1 ring-primary ring-inset hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="touch-target relative inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3.5 py-2 font-semibold text-secondary text-sm shadow-xs outline-focus-ring ring-1 ring-primary ring-inset hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <Icon className="size-5 text-fg-quaternary" aria-hidden="true" />
               {t(`dashboard.quick.${key}`)}

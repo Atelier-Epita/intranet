@@ -22,7 +22,11 @@ describe('chart helpers', () => {
 describe('charts', () => {
   it('CashflowChart exposes the data in a table', () => {
     render(<CashflowChart points={points} />);
-    expect(screen.getAllByRole('row')).toHaveLength(3);
+    // Visible to everyone, not only to screen readers: the hover tooltip needs a mouse.
+    expect(screen.getByText('Afficher les données').closest('details')).toContainElement(
+      screen.getByRole('table', { hidden: true }),
+    );
+    expect(screen.getAllByRole('row', { hidden: true })).toHaveLength(3);
   });
   it('NetChart sums the months', () => {
     render(<NetChart points={points} />);

@@ -9,10 +9,11 @@ import { createCan } from '../lib/permissions';
 export const Route = createFileRoute('/app')({
   ssr: false,
   beforeLoad: async ({ location, context }) => {
-    await ensureI18n(context.i18n, context.i18n.language as Lang, 'core', 'app');
-    // Dynamic import keeps TanStack Query out of the public pages bundle.
-    const { loadSession } = await import('../app/session');
-    const me = await loadSession(location.href);
+    const [me] = await Promise.all([
+      // Dynamic import keeps TanStack Query out of the public pages bundle.
+      import('../app/session').then(({ loadSession }) => loadSession(location.href)),
+      ensureI18n(context.i18n, context.i18n.language as Lang, 'core', 'app'),
+    ]);
     return { me, can: createCan(me.permissions) };
   },
   head: () => ({ meta: [{ name: 'robots', content: 'noindex' }] }),

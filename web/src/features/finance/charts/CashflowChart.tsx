@@ -36,7 +36,7 @@ function Legend({ items }: { items: { color: string; label: string }[] }) {
   );
 }
 
-/** Grouped bars of money received and paid per month, with hover tooltip and a table fallback. */
+/** Grouped bars of money received and paid per month, with a hover tooltip and the data in a table. */
 export function CashflowChart({ points }: { points: MonthPoint[] }) {
   const { t, i18n } = useTranslation();
   const [active, setActive] = useState<number | null>(null);
@@ -85,7 +85,7 @@ export function CashflowChart({ points }: { points: MonthPoint[] }) {
                 <AxisText x={cx} y={H - 8}>
                   {monthLabel(p.month, i18n.language)}
                 </AxisText>
-                {/* biome-ignore lint/a11y/noStaticElementInteractions: hover-only helper; the sr-only table carries the data */}
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: hover-only helper; the table below carries the data */}
                 <rect
                   x={cx - slot / 2}
                   y={PAD.top}
@@ -118,25 +118,38 @@ export function CashflowChart({ points }: { points: MonthPoint[] }) {
           </div>
         )}
       </div>
-      <table className="sr-only">
-        <caption>{t('finance.dashboard.charts.cashflow')}</caption>
-        <thead>
-          <tr>
-            <th>{t('finance.fields.date')}</th>
-            <th>{t('finance.dashboard.charts.income')}</th>
-            <th>{t('finance.dashboard.charts.outgo')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {points.map((p) => (
-            <tr key={p.month}>
-              <td>{monthLabel(p.month, i18n.language, true)}</td>
-              <td>{money(p.in_cents)}</td>
-              <td>{money(p.out_cents)}</td>
+      <details className="text-sm">
+        <summary className="flex min-h-11 w-fit cursor-pointer items-center rounded-md font-semibold text-brand-secondary underline-offset-4 outline-focus-ring hover:underline focus-visible:outline-2">
+          {t('finance.dashboard.charts.showData')}
+        </summary>
+        <table className="w-full text-tertiary tabular-nums">
+          <caption className="sr-only">{t('finance.dashboard.charts.cashflow')}</caption>
+          <thead>
+            <tr className="border-secondary border-b text-secondary">
+              <th scope="col" className="py-2 text-left font-semibold">
+                {t('finance.dashboard.charts.month')}
+              </th>
+              <th scope="col" className="py-2 text-right font-semibold">
+                {t('finance.dashboard.charts.income')}
+              </th>
+              <th scope="col" className="py-2 text-right font-semibold">
+                {t('finance.dashboard.charts.outgo')}
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {points.map((p) => (
+              <tr key={p.month} className="border-secondary border-b last:border-0">
+                <th scope="row" className="py-2 text-left font-medium text-primary">
+                  {monthLabel(p.month, i18n.language, true)}
+                </th>
+                <td className="py-2 text-right">{money(p.in_cents)}</td>
+                <td className="py-2 text-right">{money(p.out_cents)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
     </div>
   );
 }

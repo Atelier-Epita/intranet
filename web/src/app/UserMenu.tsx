@@ -44,7 +44,7 @@ export function UserMenu({ me }: { me: Me }) {
   return (
     <HeaderPopover
       label={t('user.menu')}
-      triggerClassName="flex cursor-pointer items-center gap-2 rounded-lg p-1 outline-focus-ring hover:bg-primary_hover focus-visible:outline-2"
+      triggerClassName="touch-target relative flex cursor-pointer items-center gap-2 rounded-lg p-1 outline-focus-ring hover:bg-primary_hover focus-visible:outline-2"
       trigger={
         <>
           <Avatar

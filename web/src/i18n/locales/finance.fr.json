@@ -97,6 +97,8 @@
     "purchaseApprovals": "Achats à approuver",
     "expenseApprovals": "Notes de frais à approuver",
     "charts": {
+      "month": "Mois",
+      "showData": "Afficher les données",
       "income": "Encaissé",
       "outgo": "Décaissé",
       "cashflow": "Recettes et dépenses",

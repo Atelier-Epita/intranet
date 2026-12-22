@@ -88,7 +88,7 @@ export function SearchPage({ q, types }: SearchPageProps) {
                   <label
                     key={type}
                     className={cx(
-                      'inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full px-3 py-1 text-sm ring-1 ring-inset has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus-ring',
+                      'touch-target relative inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full px-3 py-1 text-sm ring-1 ring-inset has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus-ring',
                       on
                         ? 'bg-brand-solid font-semibold text-black ring-transparent'
                         : 'bg-primary text-secondary ring-primary hover:bg-primary_hover',

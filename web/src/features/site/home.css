@@ -169,8 +169,8 @@
 }
 .orbit-node[aria-pressed="true"] .orbit-label,
 .orbit-node[data-featured] .orbit-label {
-  --stool-ink: #222838;
-  color: #222838;
+  --stool-ink: var(--color-neutral-950);
+  color: var(--color-neutral-950);
 }
 .orbit-detail {
   text-align: center;

@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useId, useRef } from 'react';
+import { STRIP_FADE, useTabStrip } from './useTabStrip';
 
 export interface TabItem<K extends string> {
   key: K;
@@ -18,6 +19,7 @@ export interface TabsProps<K extends string> {
 export function Tabs<K extends string>({ label, tabs, value, onChange, idPrefix }: TabsProps<K>) {
   const generated = useId();
   const prefix = idPrefix ?? generated;
+  const strip = useTabStrip<HTMLDivElement>(value);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
@@ -38,9 +40,10 @@ export function Tabs<K extends string>({ label, tabs, value, onChange, idPrefix 
 
   return (
     <div
+      ref={strip}
       role="tablist"
       aria-label={label}
-      className="scrollbar-hide mb-4 flex gap-1 overflow-x-auto border-secondary border-b"
+      className={`scrollbar-hide mb-4 flex gap-1 overflow-x-auto border-secondary border-b ${STRIP_FADE}`}
       onKeyDown={onKeyDown}
       data-ui
     >

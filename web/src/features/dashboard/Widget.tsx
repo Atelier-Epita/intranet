@@ -18,6 +18,8 @@ export interface WidgetProps<T> {
   /** Message when `isEmpty(data)`. */
   empty: string;
   isEmpty: (data: T) => boolean;
+  /** Rows reserved while loading, so that the cards below barely move (default 3). */
+  loadingRows?: number;
   children: (data: T) => ReactNode;
 }
 
@@ -33,6 +35,7 @@ export function Widget<T>({
   query,
   empty,
   isEmpty,
+  loadingRows = 3,
   children,
 }: WidgetProps<T>) {
   const { t } = useTranslation();
@@ -57,9 +60,13 @@ export function Widget<T>({
         )
       }
     >
-      <QueryState query={query}>
-        {(data) => (isEmpty(data) ? <EmptyState title={empty} compact /> : children(data))}
-      </QueryState>
+      {query.isPending ? (
+        <RowsSkeleton rows={loadingRows} />
+      ) : (
+        <QueryState query={query}>
+          {(data) => (isEmpty(data) ? <EmptyState title={empty} compact /> : children(data))}
+        </QueryState>
+      )}
     </Card>
   );
 }
@@ -76,6 +83,23 @@ export function ListWidget<T>({ row, ...props }: ListWidgetProps<T>) {
     <Widget {...props} isEmpty={({ items }) => items.length === 0}>
       {({ items }) => <WidgetList>{items.map(row)}</WidgetList>}
     </Widget>
+  );
+}
+
+/** Loading placeholder with the size of `WidgetRow`s (title and meta lines). */
+function RowsSkeleton({ rows }: { rows: number }) {
+  const { t } = useTranslation();
+  return (
+    <div role="status" aria-busy="true" className="-my-2 divide-y divide-secondary">
+      <span className="sr-only">{t('common.loading')}</span>
+      {Array.from({ length: rows }, (_, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders.
+        <div key={i} aria-hidden="true" className="flex h-[3.875rem] flex-col justify-center gap-2">
+          <span className="h-4 w-2/3 animate-pulse rounded-md bg-tertiary" />
+          <span className="h-3 w-1/2 animate-pulse rounded-md bg-tertiary" />
+        </div>
+      ))}
+    </div>
   );
 }
 
