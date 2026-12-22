@@ -9,7 +9,6 @@ runs:
           /opt/hostedtoolcache/go
           ~/go/pkg/mod
           ~/.cache/go-build
-          ~/.cache/golangci-lint
         key: gocache-${{ runner.os }}-${{ hashFiles('go.work', 'go.work.sum', '**/go.sum') }}
         restore-keys: gocache-${{ runner.os }}-
     - uses: actions/setup-go@v7

@@ -18,16 +18,29 @@ Three Forgejo Actions workflows live in `.forgejo/workflows/` (runs on <https://
 | `meta` | buf lint, actionlint, hadolint | same |
 | `golint` | golangci-lint per Go module | same |
 | `gotest` | `go test` (unit + testcontainers integration) + coverage gate | same with `-race` |
-| `web` | Biome, tsc, Vitest + coverage gate, Vite build | same |
+| `web` | Biome, tsc, Vitest + coverage gate (the build is checked by `img`, and by `e2e` in the long profile) | same |
 | `py` | ruff check/format, pytest + coverage gate | same, with tesseract installed |
-| `docs` | Docusaurus typecheck + build (artifact `docs`) | same |
+| `docs` | Docusaurus typecheck (the build is checked by `img`) | same, with the build on `v*` tags |
 | `e2e` | - | Playwright (Chromium, Firefox) |
 | `img` | Every image built for amd64 (Go services, web, vision, docs) | same |
 | `sonar` | Only when `SONAR_HOST_URL` is set | same, waits for the quality gate |
 | `ok` | Single required check for branch protection | same |
 | `pub` | - | On `v*` tags only, after `ok`: amd64 + arm64 images pushed to `git.lemaker.fr/<repo>-<name>` with SBOM and provenance |
 
-`gotest`, `golint`, `web`, `py`, `docs` and `img` only cover what changed (`e2e` runs when `web` or any Go module changed): on pull requests the diff against the base branch, on pushes to `main` the diff against the previous head. A Go module, `web`, `vision` (`py`) or `docs` is selected when its own directory changed (`docs` also when `services/` changed); changes to `pkg/`, `proto/`, `go.work*`, `services/Dockerfile`, `.forgejo/actions/` or `ci.yml` select everything. Manual runs and `v*` tags always select everything, so `pub` publishes every image.
+Jobs only cover what changed: on pull requests the diff against the base branch, on pushes to `main` the diff against the previous head.
+
+| Selected | When these change |
+| --- | --- |
+| Go module (`gotest`, `golint`) and its image | its own directory, `pkg/`, `go.work*`, `tools/go.mod`, `tools/go.sum` |
+| Every Go module, `golint` only | `.golangci.yml` |
+| Every Go image, `img` only | `services/Dockerfile`, `.dockerignore` |
+| `services/mcp`, `gotest` only | any `services/*/openapi.yaml` (its test compares its copies with them) |
+| `web`, its image, and `e2e` in the long profile (the API is mocked) | `web/` |
+| `py` and the `vision` image | `services/vision/` |
+| `docs` and its image | `docs/site/`, any `services/*/openapi.yaml` |
+| Everything | `.forgejo/actions/`, `ci.yml` |
+
+Manual runs and `v*` tags always select everything, so `pub` publishes every image.
 
 The coverage threshold is 85% (repository variable `COV` overrides it). Go gates each module's total,
 web gates lines and statements, Python uses pytest-cov's total.
@@ -36,7 +49,7 @@ web gates lines and statements, Python uses pytest-cov's total.
 testcontainers: some runners and the production cluster have no AVX, which stock MongoDB 5.0+ requires.
 
 Caching: Go modules and build cache (`setup-go`), pnpm store (`setup-node`), uv cache, golangci-lint
-cache and Playwright browsers. Docker layers are read from the registry cache image `git.lemaker.fr/<repo>-cache:<name>` and written to it on release tags.
+results (own cache, saved when `golint` passes) and Playwright browsers. Docker layers are read from the registry cache image `git.lemaker.fr/<repo>-cache:<name>` and written to it on release tags.
 
 Multi-arch images: the build stages of the Go services, web and docs run on the runner's own platform (`--platform=$BUILDPLATFORM`) and Go cross-compiles for the target. Only `vision` is built under QEMU, because its Python and apt packages are installed per architecture. Do not add a `RUN` to the final stage of the other images: it would run under emulation.
 

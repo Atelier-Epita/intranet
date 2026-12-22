@@ -30,6 +30,7 @@ jobs:
       long: ${{ github.event_name == 'push' || inputs.profile == 'long' }}
       rel: ${{ startsWith(github.ref, 'refs/tags/v') }}
       go: ${{ steps.m.outputs.go }}
+      lint: ${{ steps.m.outputs.lint }}
       img: ${{ steps.m.outputs.img }}
       web: ${{ steps.m.outputs.web }}
       py: ${{ steps.m.outputs.py }}
@@ -51,8 +52,8 @@ jobs:
       - uses: ./.forgejo/actions/go
       - run: |
           go mod download
-          go tool -n golangci-lint
           go tool -n buf
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -version
 
   meta:
     needs: deps
@@ -67,15 +68,23 @@ jobs:
 
   golint:
     needs: [cfg, deps]
-    if: needs.cfg.outputs.go != '[]'
+    if: needs.cfg.outputs.lint != '[]'
     runs-on: ubuntu-latest
     container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: ./.forgejo/actions/go
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/golint
+            ~/.cache/golangci-lint
+          key: golint-${{ runner.os }}-${{ hashFiles('.golangci.yml', 'go.work', 'go.work.sum', '**/go.mod', '**/go.sum', 'pkg/**/*.go', 'services/**/*.go') }}
+          restore-keys: golint-${{ runner.os }}-
       - env:
-          MODS: ${{ needs.cfg.outputs.go }}
+          MODS: ${{ needs.cfg.outputs.lint }}
         run: |
+          export GOCACHE="$HOME/.cache/golint"
           rc=0
           for m in $(jq -r '.[]' <<< "$MODS"); do
             echo "::group::$m"
@@ -140,7 +149,6 @@ jobs:
           pnpm test --coverage --maxWorkers=4
           --coverage.reporter=lcov --coverage.reporter=text-summary
           --coverage.thresholds.lines="$COV" --coverage.thresholds.statements="$COV"
-      - run: pnpm build
       - if: ${{ !cancelled() }}
         uses: https://code.forgejo.org/forgejo/upload-artifact@v5
         with:
@@ -190,17 +198,12 @@ jobs:
         with:
           dir: docs/site
       - run: pnpm typecheck
-      - run: pnpm build
-      - uses: https://code.forgejo.org/forgejo/upload-artifact@v5
-        with:
-          name: docs
-          path: docs/site/build
+      - if: needs.cfg.outputs.rel == 'true'
+        run: pnpm build
 
   e2e:
-    needs: [cfg, deps, web]
-    if: >-
-      !cancelled() && needs.cfg.outputs.long == 'true' && needs.deps.result == 'success' && needs.web.result != 'failure'
-      && (needs.cfg.outputs.web == 'true' || needs.cfg.outputs.go != '[]')
+    needs: [cfg, web]
+    if: needs.cfg.outputs.long == 'true' && needs.cfg.outputs.web == 'true'
     runs-on: ubuntu-latest
     container: harbor.prod.atelier-maker.fr/dockerhub/library/node:22-bookworm
     strategy:
@@ -212,7 +215,6 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.forgejo/actions/go
       - uses: ./.forgejo/actions/node
         with:
           dir: web

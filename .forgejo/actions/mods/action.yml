@@ -6,6 +6,8 @@ inputs:
 outputs:
   go:
     value: ${{ steps.m.outputs.go }}
+  lint:
+    value: ${{ steps.m.outputs.lint }}
   img:
     value: ${{ steps.m.outputs.img }}
   web:
@@ -26,22 +28,34 @@ runs:
         all=true
         if [ -n "${BASE//0/}" ] && files=$(git diff --name-only "$BASE" HEAD 2>/dev/null); then
           all=false
-          grep -qE '^(pkg/|proto/|go\.work|services/Dockerfile|\.forgejo/(actions|workflows/ci\.yml))' <<< "$files" && all=true
+          grep -qE '^\.forgejo/(actions/|workflows/ci\.yml)' <<< "$files" && all=true
         fi
-        changed() { $all || grep -q "^$1" <<< "$files"; }
-        {
-          echo "web=$(changed web/ && echo true || echo false)"
-          echo "py=$(changed services/vision/ && echo true || echo false)"
-          echo "docs=$({ changed docs/ || changed services/; } && echo true || echo false)"
-        } >> "$GITHUB_OUTPUT"
+        changed() { $all || grep -qE "^($1)" <<< "$files"; }
+        flag() { changed "$2" && echo "$1=true" || echo "$1=false"; }
+        list() { jq -Rnc '[inputs | select(. != "")]'; }
+        shared='pkg/|go\.work|tools/go\.(mod|sum)$'
+        specs='services/[^/]+/openapi\.yaml$'
+        docs="docs/site/|$specs"
         mods=$(find pkg services -maxdepth 2 -name go.mod -printf '%h\n' | sort)
-        echo "go=$(while read -r m; do changed "$m/" && echo "$m"; done <<< "$mods" | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+        {
+          flag web 'web/'
+          flag py 'services/vision/'
+          flag docs "$docs"
+          echo "go=$(while read -r m; do
+            p="$m/|$shared"
+            [ "$m" = services/mcp ] && p="$p|$specs"
+            changed "$p" && echo "$m"
+          done <<< "$mods" | list)"
+          echo "lint=$(while read -r m; do
+            changed "$m/|$shared|\.golangci\.yml$" && echo "$m"
+          done <<< "$mods" | list)"
+        } >> "$GITHUB_OUTPUT"
         {
           for s in $(find services -mindepth 3 -maxdepth 3 -type d -path 'services/*/cmd/*' | awk -F/ '$2==$4{print $2}' | sort); do
-            changed "services/$s/" && jq -nc --arg n "$s" '{n: $n, ctx: ".", file: "services/Dockerfile", args: ("SERVICE=" + $n)}'
+            changed "services/$s/|$shared|services/Dockerfile$|\.dockerignore$" && jq -nc --arg n "$s" '{n: $n, ctx: ".", file: "services/Dockerfile", args: ("SERVICE=" + $n)}'
           done
-          changed web/ && echo '{"n":"web","ctx":"web","file":"web/Dockerfile"}'
-          changed services/vision/ && echo '{"n":"vision","ctx":"services/vision","file":"services/vision/Dockerfile"}'
-          { changed docs/ || changed services/; } && echo '{"n":"docs","ctx":"docs/site","file":"docs/site/Dockerfile","bc":"services=services"}'
+          changed 'web/' && echo '{"n":"web","ctx":"web","file":"web/Dockerfile"}'
+          changed 'services/vision/' && echo '{"n":"vision","ctx":"services/vision","file":"services/vision/Dockerfile"}'
+          changed "$docs" && echo '{"n":"docs","ctx":"docs/site","file":"docs/site/Dockerfile","bc":"services=services"}'
           true
         } | jq -src '"img=\(tojson)"' >> "$GITHUB_OUTPUT"
