@@ -1,26 +1,29 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
-import { Edit01, Flag01, Package } from '@untitledui/icons';
+import { Edit01, Flag01, Package, ReverseLeft, ShoppingBag01, Trash01 } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { moveItem, setItemStatus } from '../../api/inventory';
 import { ITEM_STATUSES, type Item, type ItemStatus } from '../../api/inventoryTypes';
 import { useSession } from '../../app/SessionContext';
 import { useAdminMode } from '../../app/useAdminMode';
+import { ActionBar } from '../../components/ActionBar';
 import { type RowAction, RowActionsMenu } from '../../components/data-table/RowActionsMenu';
 import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextInput } from '../../components/form/fields';
 import { useFormSave } from '../../components/form/useFormSave';
 import { Permissions } from '../../lib/permissions';
+import { usePhone } from '../../lib/usePhone';
 import { SiteField } from '../common/SiteField';
 import { ItemFormDialog } from './ItemFormModal';
 import { LocationSelect } from './LocationSelect';
 import { inventoryKeys } from './queries';
+import { borrowHref, useCanBorrow } from './useCanBorrow';
 import { useItemLifecycle } from './useItemLifecycle';
 
 /**
  * Actions of the item details: edit, status, move, then delete / restore / force delete in
- * a menu. Each is hidden without its permission; `onPurged` runs after a force delete.
+ * a menu; phones add borrowing, as the main one. Each is hidden without its permission; `onPurged` runs after a force delete.
  */
 export function ItemActions({ item, onPurged }: { item: Item; onPurged: () => void }) {
   const { t } = useTranslation();
@@ -30,7 +33,9 @@ export function ItemActions({ item, onPurged }: { item: Item; onPurged: () => vo
   const [dialog, setDialog] = useState<'edit' | 'status' | 'move' | null>(null);
   const canUpdate = can(Permissions.inventoryUpdate) && !item.deleted_at;
   const canDelete = can(Permissions.inventoryDelete);
-  if (!canUpdate && !canDelete) return null;
+  const phone = usePhone();
+  const canBorrow = useCanBorrow(item);
+  if (!canUpdate && !canDelete && !(phone && canBorrow)) return null;
   const close = () => setDialog(null);
 
   const more: RowAction[] = [];
@@ -61,13 +66,31 @@ export function ItemActions({ item, onPurged }: { item: Item; onPurged: () => vo
   }
 
   return (
-    <div
-      // Phones: the actions stay under the thumb, at the bottom of the item panel.
-      className="flex flex-wrap items-center gap-2 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-10 max-sm:justify-center max-sm:border-secondary max-sm:border-t max-sm:bg-primary max-sm:px-2 max-sm:pt-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-      data-ui
-    >
-      {canUpdate && (
-        <>
+    <>
+      <ActionBar
+        row={(actions) => (
+          <div className="flex flex-wrap items-center gap-2" data-ui>
+            {actions}
+            <RowActionsMenu actions={more} label={t('inventory.moreActions')} />
+          </div>
+        )}
+        more={more.map((action) => (
+          <Button
+            key={action.id}
+            color={action.destructive ? 'secondary-destructive' : 'secondary'}
+            iconLeading={action.destructive ? Trash01 : ReverseLeft}
+            onPress={action.onAction}
+          >
+            {action.label}
+          </Button>
+        ))}
+      >
+        {phone && canBorrow && (
+          <Button size="md" iconLeading={ShoppingBag01} href={borrowHref(item)}>
+            {t('inventory.borrow')}
+          </Button>
+        )}
+        {canUpdate && (
           <Button
             size="sm"
             color="secondary"
@@ -76,6 +99,8 @@ export function ItemActions({ item, onPurged }: { item: Item; onPurged: () => vo
           >
             {t('common.edit')}
           </Button>
+        )}
+        {canUpdate && (
           <Button
             size="sm"
             color="secondary"
@@ -84,6 +109,8 @@ export function ItemActions({ item, onPurged }: { item: Item; onPurged: () => vo
           >
             {t('inventory.status.title')}
           </Button>
+        )}
+        {canUpdate && (
           <Button
             size="sm"
             color="secondary"
@@ -92,13 +119,12 @@ export function ItemActions({ item, onPurged }: { item: Item; onPurged: () => vo
           >
             {t('inventory.move.open')}
           </Button>
-        </>
-      )}
-      <RowActionsMenu actions={more} label={t('inventory.moreActions')} />
+        )}
+      </ActionBar>
       {dialog === 'edit' && <ItemFormDialog item={item} onClose={close} onSaved={close} />}
       {dialog === 'status' && <StatusModal item={item} onClose={close} />}
       {dialog === 'move' && <MoveModal item={item} onClose={close} />}
-    </div>
+    </>
   );
 }
 

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { deleteInvoice, getInvoice, invoicePdf, issueInvoice } from '../../api/finance';
 import type { Invoice } from '../../api/financeTypes';
 import { useSession } from '../../app/SessionContext';
+import { ActionBar, KeepOpen } from '../../components/ActionBar';
 import { DocModal } from '../../components/overlay/DocModal';
 import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { Permissions } from '../../lib/permissions';
@@ -15,7 +16,7 @@ import { LinesTable } from './LinesTable';
 import { useDocModal, useFinancePanel } from './overlays';
 import { financeKeys } from './queries';
 import { TotalsView } from './TotalsView';
-import { ActionRow, Callout, DownloadButton, InvoiceStatus } from './ui';
+import { Callout, DownloadButton, InvoiceStatus } from './ui';
 import { useStoreDoc } from './useStoreDoc';
 
 const LINK = 'font-medium text-brand-secondary text-sm hover:underline';
@@ -82,7 +83,7 @@ function DraftInvoice({ invoice, onDeleted }: { invoice: Invoice; onDeleted: () 
   const issueLabel = t(credit ? 'finance.invoices.issueCredit' : 'finance.invoices.issue');
   return (
     <>
-      <ActionRow>
+      <ActionBar>
         {capable(invoice, 'issue', can(Permissions.invoiceIssue)) && (
           <Button
             size="sm"
@@ -110,7 +111,9 @@ function DraftInvoice({ invoice, onDeleted }: { invoice: Invoice; onDeleted: () 
             {t('common.edit')}
           </Button>
         )}
-        <DownloadButton label={t('finance.invoices.pdf')} fetch={() => invoicePdf(invoice.id)} />
+        <KeepOpen>
+          <DownloadButton label={t('finance.invoices.pdf')} fetch={() => invoicePdf(invoice.id)} />
+        </KeepOpen>
         {capable(invoice, 'delete', can(Permissions.invoiceDelete)) && (
           <Button
             color="secondary-destructive"
@@ -128,7 +131,7 @@ function DraftInvoice({ invoice, onDeleted }: { invoice: Invoice; onDeleted: () 
             {t('common.delete')}
           </Button>
         )}
-      </ActionRow>
+      </ActionBar>
       <DocHeader doc={invoice} />
       <LinesTable lines={invoice.lines} />
       <TotalsView totals={invoice.totals} title={t('finance.totals.saved')} />

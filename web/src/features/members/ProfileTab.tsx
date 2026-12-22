@@ -8,6 +8,7 @@ import type { Member } from '../../api/memberTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
+import { ActionBar, KeepOpen } from '../../components/ActionBar';
 import { Columns } from '../../components/Columns';
 import { DetailList } from '../../components/DetailList';
 import { SelectField } from '../../components/form/fields';
@@ -64,7 +65,7 @@ export function ProfileTab({ member }: { member: Member }) {
         ]}
       />
       {(canUpdate || self) && !member.erased && (
-        <div className="flex flex-wrap gap-2">
+        <ActionBar>
           <Button
             color="secondary"
             size="sm"
@@ -73,8 +74,12 @@ export function ProfileTab({ member }: { member: Member }) {
           >
             {t('members.edit.open')}
           </Button>
-          {canUpdate && !member.deleted_at && <OnboardingButton member={member} />}
-        </div>
+          {canUpdate && !member.deleted_at && (
+            <KeepOpen>
+              <OnboardingButton member={member} />
+            </KeepOpen>
+          )}
+        </ActionBar>
       )}
     </Columns>
   );

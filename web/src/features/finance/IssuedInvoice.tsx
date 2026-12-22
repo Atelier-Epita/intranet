@@ -7,6 +7,7 @@ import { listPayments } from '../../api/financeOps';
 import type { Invoice } from '../../api/financeTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
+import { ActionBar, KeepOpen } from '../../components/ActionBar';
 import { formatDate } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
 import { usePagedList } from '../../lib/usePagedList';
@@ -19,7 +20,7 @@ import { PaymentFormModal } from './PaymentFormModal';
 import { PaymentTable } from './PaymentTable';
 import { amountDue, financeKeys } from './queries';
 import { TotalsView } from './TotalsView';
-import { ActionRow, Callout, DownloadButton, Money, PanelSection } from './ui';
+import { Callout, DownloadButton, Money, PanelSection } from './ui';
 
 /** Issued invoice or credit note: read-only document, files, credit notes and payments. */
 export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
@@ -46,12 +47,16 @@ export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
           {t('finance.invoices.provisionalNote')} <Money cents={invoice.provisional_paid_cents} />
         </Callout>
       )}
-      <ActionRow>
-        <DownloadButton label={t('finance.invoices.pdf')} fetch={() => invoicePdf(invoice.id)} />
-        <DownloadButton
-          label={t('finance.invoices.facturx')}
-          fetch={() => invoiceFacturX(invoice.id)}
-        />
+      <ActionBar>
+        <KeepOpen>
+          <DownloadButton label={t('finance.invoices.pdf')} fetch={() => invoicePdf(invoice.id)} />
+        </KeepOpen>
+        <KeepOpen>
+          <DownloadButton
+            label={t('finance.invoices.facturx')}
+            fetch={() => invoiceFacturX(invoice.id)}
+          />
+        </KeepOpen>
         {canCredit && (
           <Button
             color="secondary"
@@ -62,7 +67,7 @@ export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
             {t('finance.invoices.credit')}
           </Button>
         )}
-      </ActionRow>
+      </ActionBar>
       {invoice.pdf?.state === 'pending' && (
         <Callout>
           <div className="flex flex-wrap items-center justify-between gap-2">

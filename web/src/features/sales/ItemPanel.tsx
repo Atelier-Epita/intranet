@@ -14,6 +14,7 @@ import type { ProductionItem, ProductionTask, TaskStatus } from '../../api/sales
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
+import { ActionBar } from '../../components/ActionBar';
 import { DetailList } from '../../components/DetailList';
 import { DocModal } from '../../components/overlay/DocModal';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
@@ -85,7 +86,7 @@ function ItemDetails({ item, onOpen }: { item: ProductionItem; onOpen: (id: stri
         ]}
       />
       {item.notes && <p className="whitespace-pre-line text-sm text-tertiary">{item.notes}</p>}
-      <ActionRow>
+      <ActionBar>
         {item.capabilities.update && item.tasks.length === 0 && item.status !== 'done' && (
           <Button
             size="sm"
@@ -108,7 +109,7 @@ function ItemDetails({ item, onOpen }: { item: ProductionItem; onOpen: (id: stri
             {t('sales.failure.open')}
           </Button>
         )}
-      </ActionRow>
+      </ActionBar>
       {failing && <FailureModal item={item} onClose={() => setFailing(false)} />}
       {item.failure_reason && (
         <p className="text-error-primary text-sm">

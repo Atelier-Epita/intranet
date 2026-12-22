@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
-import { ArrowLeft, ArrowRight } from '@untitledui/icons';
+import { ArrowRight } from '@untitledui/icons';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createSheet } from '../../api/borrowing';
@@ -12,7 +12,7 @@ import { useSearchParam } from '../../lib/useSearchParam';
 import { BorrowerStep } from './BorrowerStep';
 import { CreateDueStep, CreateItemsStep } from './CreateSteps';
 import { clearDraft, type Step, useDraft } from './draftStore';
-import { FlowStepper } from './FlowParts';
+import { BackButton, FlowStepper } from './FlowParts';
 import { borrowingKeys, CREATE_HREF, isFuture, localToIso, pickedOf } from './queries';
 import { useAddedItem } from './useAddedItem';
 
@@ -102,14 +102,7 @@ export function CreateFlow({ onClose, onCreated }: CreateFlowProps) {
       footer={
         draft.step === 'borrower' ? undefined : (
           <>
-            <Button
-              color="secondary"
-              size="lg"
-              iconLeading={ArrowLeft}
-              onPress={() => go(draft.step === 'due' ? 'items' : 'borrower')}
-            >
-              {t('borrowing.create.back')}
-            </Button>
+            <BackButton onPress={() => go(draft.step === 'due' ? 'items' : 'borrower')} />
             {draft.step === 'items' ? (
               <Button
                 key="next"

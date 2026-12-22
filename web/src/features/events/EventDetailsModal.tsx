@@ -9,6 +9,7 @@ import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { useAdminMode } from '../../app/useAdminMode';
+import { ActionBar } from '../../components/ActionBar';
 import { AppModal } from '../../components/overlay/AppModal';
 import { useConfirm, useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { toast } from '../../components/toast';
@@ -150,7 +151,7 @@ function EventActions({ event, rights, at, onEdit, onDeleted, onError }: EventAc
   }
 
   return (
-    <>
+    <ActionBar row={(actions) => <>{actions}</>}>
       {rights.remove && (
         <Button
           color="secondary-destructive"
@@ -173,6 +174,6 @@ function EventActions({ event, rights, at, onEdit, onDeleted, onError }: EventAc
           {t('common.edit')}
         </Button>
       )}
-    </>
+    </ActionBar>
   );
 }

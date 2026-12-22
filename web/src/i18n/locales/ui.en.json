@@ -6,6 +6,10 @@
   "shell": {
     "closeMenu": "Close menu"
   },
+  "actions": {
+    "more": "More",
+    "title": "Actions"
+  },
   "toast": {
     "region": "Application notifications",
     "dismiss": "Dismiss notification"

@@ -1,5 +1,8 @@
+import { Button } from '@ui/base/buttons/button';
+import { ArrowLeft } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import { TextAreaField, TextInput } from '../../components/form/fields';
+import { usePhone } from '../../lib/usePhone';
 import { DueChips } from './DueChips';
 import { Stepper } from './Stepper';
 
@@ -59,5 +62,24 @@ export function DueFields({ due, purpose, invalid, onDue, onPurpose }: DueFields
         onChange={onPurpose}
       />
     </>
+  );
+}
+
+/** Previous step; only the arrow on phones, to leave the line to the main button. */
+export function BackButton({ onPress }: { onPress: () => void }) {
+  const { t } = useTranslation();
+  const phone = usePhone();
+  const label = t('borrowing.create.back');
+  return (
+    <Button
+      color="secondary"
+      size="lg"
+      iconLeading={ArrowLeft}
+      aria-label={phone ? label : undefined}
+      className="max-sm:min-w-14"
+      onPress={onPress}
+    >
+      {phone ? undefined : label}
+    </Button>
   );
 }

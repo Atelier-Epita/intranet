@@ -6,6 +6,7 @@ import { deleteRole, getRole } from '../../api/authz';
 import type { Role } from '../../api/authzTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
+import { ActionBar } from '../../components/ActionBar';
 import { DetailList } from '../../components/DetailList';
 import { useConfirm } from '../../components/overlay/ConfirmDialog';
 import { DocModal } from '../../components/overlay/DocModal';
@@ -113,7 +114,7 @@ function RoleOverview({ role, onDeleted }: { role: Role; onDeleted: () => void }
         ]}
       />
       <p className="text-sm text-tertiary">{t('roles.keycloakHint')}</p>
-      <div className="flex flex-wrap gap-3">
+      <ActionBar>
         {can(Permissions.rolesUpdate) && (
           <Button
             color="secondary"
@@ -135,7 +136,7 @@ function RoleOverview({ role, onDeleted }: { role: Role; onDeleted: () => void }
             {t('roles.delete')}
           </Button>
         )}
-      </div>
+      </ActionBar>
       {remove.isError && <ProblemAlert error={remove.error} />}
     </div>
   );

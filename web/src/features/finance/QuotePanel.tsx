@@ -13,6 +13,7 @@ import {
 import type { Quote, QuoteStatus } from '../../api/financeTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
+import { ActionBar, KeepOpen } from '../../components/ActionBar';
 import { DocModal } from '../../components/overlay/DocModal';
 import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { toast } from '../../components/toast';
@@ -24,7 +25,7 @@ import { LinesTable } from './LinesTable';
 import { useDocModal, useFinancePanel } from './overlays';
 import { financeKeys, QUOTE_TRANSITIONS } from './queries';
 import { TotalsView } from './TotalsView';
-import { ActionRow, DownloadButton, FinanceStatus } from './ui';
+import { DownloadButton, FinanceStatus } from './ui';
 import { useStoreDoc } from './useStoreDoc';
 
 /** Quote details (`?panel=quote&id=…`): details, status transitions, PDF, conversion. */
@@ -91,8 +92,7 @@ function QuoteDetails({ quote, onDeleted }: { quote: Quote; onDeleted: () => voi
 
   return (
     <div className="flex flex-col gap-6">
-      <ActionRow>
-        <DownloadButton label={t('finance.quotes.pdf')} fetch={() => quotePdf(quote.id)} />
+      <ActionBar>
         {editable && (
           <Button
             color="secondary"
@@ -103,6 +103,9 @@ function QuoteDetails({ quote, onDeleted }: { quote: Quote; onDeleted: () => voi
             {t('common.edit')}
           </Button>
         )}
+        <KeepOpen>
+          <DownloadButton label={t('finance.quotes.pdf')} fetch={() => quotePdf(quote.id)} />
+        </KeepOpen>
         {canMove &&
           QUOTE_TRANSITIONS[quote.status].map((s) => (
             <Button
@@ -156,7 +159,7 @@ function QuoteDetails({ quote, onDeleted }: { quote: Quote; onDeleted: () => voi
             {t('common.delete')}
           </Button>
         )}
-      </ActionRow>
+      </ActionBar>
       {move.isError && <ProblemAlert error={move.error} />}
       {convert.isError && <ProblemAlert error={convert.error} />}
       <DocHeader

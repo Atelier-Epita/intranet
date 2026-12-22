@@ -6,6 +6,7 @@ import type { Member } from '../../api/memberTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { useConfirm, useConfirmDelete } from '../../components/overlay/ConfirmDialog';
+import { ActionRow } from '../../components/PanelSection';
 import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
 import { useMemberPanel } from './overlays';
@@ -73,7 +74,7 @@ export function DepartureActions({ member }: { member: Member }) {
       <h3 id="member-departure-title" className="font-semibold text-md text-primary">
         {t('members.departure.title')}
       </h3>
-      <div className="flex flex-wrap gap-3">
+      <ActionRow>
         {canDelete && !member.deleted_at && (
           <Button
             color="secondary-destructive"
@@ -104,7 +105,7 @@ export function DepartureActions({ member }: { member: Member }) {
             {t('members.departure.force')}
           </Button>
         )}
-      </div>
+      </ActionRow>
       {error ? <ProblemAlert error={error} /> : null}
     </section>
   );

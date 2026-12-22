@@ -6,6 +6,7 @@ import { deleteDevice, rotateCredentials } from '../../api/devices';
 import type { Device } from '../../api/deviceTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
+import { ActionBar } from '../../components/ActionBar';
 import { Columns } from '../../components/Columns';
 import { DetailRow } from '../../components/DetailRow';
 import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
@@ -79,7 +80,7 @@ function Admin({ device, onDeleted }: { device: Device; onDeleted: () => void })
           : t('devices.credentials.none')}
       </p>
       {(update || del) && (
-        <div className="flex flex-wrap gap-2">
+        <ActionBar>
           {update && (
             <Button color="secondary" size="sm" iconLeading={Edit01} onPress={() => edit.open()}>
               {t('common.edit')}
@@ -120,7 +121,7 @@ function Admin({ device, onDeleted }: { device: Device; onDeleted: () => void })
               {t('common.delete')}
             </Button>
           )}
-        </div>
+        </ActionBar>
       )}
       {rotate.isError && <ProblemAlert error={rotate.error} />}
       {remove.isError && <ProblemAlert error={remove.error} />}

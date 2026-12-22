@@ -46,7 +46,7 @@ export function CameraViewer({
           {message}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">{children}</div>
+      <div className="action-grid flex flex-wrap gap-2">{children}</div>
     </div>
   );
 }
@@ -91,7 +91,7 @@ export function CameraCapture({ label, onCapture, disabled, multiple }: CameraCa
           </Button>
         </CameraViewer>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="action-grid flex flex-wrap items-center gap-2">
         {live && !open && (
           <Button
             size="sm"

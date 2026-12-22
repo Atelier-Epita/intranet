@@ -61,7 +61,6 @@ export function ItemDetails() {
       param="panel"
       keys={['tab']}
       size="xl"
-      bodyClassName="max-sm:pb-24"
       title={<PanelTitle />}
       description={<PanelMeta />}
     >

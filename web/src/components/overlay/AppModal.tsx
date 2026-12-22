@@ -1,9 +1,10 @@
 import { Dialog, Modal, ModalOverlay } from '@ui/application/modals/modal';
 import { CloseButton } from '@ui/base/buttons/close-button';
 import { cx } from '@ui/utils/cx';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Heading as AriaHeading } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { ActionBarSlot } from '../ActionBar';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
 
@@ -32,11 +33,10 @@ export interface ModalFrameProps {
   /** Visible title, also the accessible name of the dialog. */
   title: ReactNode;
   description?: ReactNode;
-  /** Action buttons, right-aligned (stacked full-width on phones). */
+  /** Action buttons, main one last; right-aligned, a single full-width line on phones. */
   footer?: ReactNode;
   /** Changing it scrolls the body back to the top (steps of a form). */
   bodyKey?: string;
-  bodyClassName?: string;
   children: ReactNode;
 }
 
@@ -83,42 +83,39 @@ export function ModalShell({
   );
 }
 
-/** Header, scrolling body and footer of a `ModalShell`. */
-export function ModalFrame({
-  title,
-  description,
-  footer,
-  bodyKey,
-  bodyClassName,
-  children,
-}: ModalFrameProps) {
+/** Header, scrolling body and footer of a `ModalShell`; hosts the `ActionBar` of its content. */
+export function ModalFrame({ title, description, footer, bodyKey, children }: ModalFrameProps) {
   const { t } = useTranslation();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
-    <div className="flex min-h-0 w-full flex-col" data-ui>
-      <header className="flex items-start gap-4 px-4 pt-5 pb-4 sm:px-6 sm:pt-6">
-        <div className="min-w-0 flex-1">
-          <AriaHeading slot="title" className="font-semibold text-lg text-primary">
-            {title}
-          </AriaHeading>
-          {description && <div className="mt-1 text-sm text-tertiary">{description}</div>}
+    <ActionBarSlot value={slot}>
+      <div className="flex min-h-0 w-full flex-col" data-ui>
+        <header className="flex items-start gap-4 px-4 pt-5 pb-4 sm:px-6 sm:pt-6">
+          <div className="min-w-0 flex-1">
+            <AriaHeading slot="title" className="font-semibold text-lg text-primary">
+              {title}
+            </AriaHeading>
+            {description && <div className="mt-1 text-sm text-tertiary">{description}</div>}
+          </div>
+          <CloseButton size="md" label={t('ui.modal.close')} className="-mt-2 -mr-2" />
+        </header>
+        <div
+          key={bodyKey}
+          className={cx('min-h-0 flex-auto overflow-y-auto px-4 pb-5 text-secondary sm:px-6')}
+        >
+          {children}
         </div>
-        <CloseButton size="md" label={t('ui.modal.close')} className="-mt-2 -mr-2" />
-      </header>
-      <div
-        key={bodyKey}
-        className={cx(
-          'min-h-0 flex-auto overflow-y-auto px-4 pb-5 text-secondary sm:px-6',
-          bodyClassName,
+        {footer && (
+          <footer className="action-line flex justify-end gap-3 border-secondary border-t px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] empty:hidden sm:px-6">
+            {footer}
+          </footer>
         )}
-      >
-        {children}
+        <div
+          ref={setSlot}
+          className="flex gap-3 border-secondary border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] empty:hidden sm:hidden"
+        />
       </div>
-      {footer && (
-        <footer className="flex flex-col-reverse gap-3 border-secondary border-t px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end sm:px-6">
-          {footer}
-        </footer>
-      )}
-    </div>
+    </ActionBarSlot>
   );
 }
 

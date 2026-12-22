@@ -20,13 +20,14 @@ import { ResourceLink } from '../hovercard/HoverCard';
 import { useTrainingTypes } from '../members/queries';
 import { LocationBreadcrumb } from './LocationSelect';
 import { formatQuantity, inventoryKeys, itemArn, itemParents } from './queries';
+import { borrowHref, useCanBorrow } from './useCanBorrow';
 
 const MAX_PHOTOS = 20;
 
 /** Overview tab: properties, location, custody, trainings and photos. */
 export function ItemOverview({ item }: { item: Item }) {
   const { t, i18n } = useTranslation();
-  const { can } = useSession();
+  const canBorrow = useCanBorrow(item);
   const lang = i18n.language;
   const unit = t(`inventory.units.${item.unit ?? 'piece'}`);
   const p = item.purchase;
@@ -86,18 +87,17 @@ export function ItemOverview({ item }: { item: Item }) {
           </Link>
         </Notice>
       )}
-      {item.status === 'available' &&
-        !item.custody?.sheet_id &&
-        can(Permissions.borrowingCreate) && (
-          <Button
-            size="lg"
-            iconLeading={ShoppingBag01}
-            className="max-sm:w-full sm:self-start"
-            href={`/app/borrowing?modal=sheet-new&add=${encodeURIComponent(item.id)}`}
-          >
-            {t('inventory.borrow')}
-          </Button>
-        )}
+      {canBorrow && (
+        // Phones show it in the action bar of the window.
+        <Button
+          size="lg"
+          iconLeading={ShoppingBag01}
+          className="self-start max-sm:hidden"
+          href={borrowHref(item)}
+        >
+          {t('inventory.borrow')}
+        </Button>
+      )}
       <DetailList rows={rows} />
       <RequiredTrainings ids={item.required_training_type_ids ?? []} />
     </Columns>

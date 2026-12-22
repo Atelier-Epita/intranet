@@ -6,6 +6,7 @@ import type { Sheet } from '../../api/borrowingTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
+import { ActionBar } from '../../components/ActionBar';
 import { ModalFrame } from '../../components/overlay/AppModal';
 import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
@@ -92,7 +93,7 @@ function ApprovalSection({ sheet }: { sheet: Sheet }) {
   return (
     <PanelSection title={t('borrowing.approval.title')}>
       <p className="text-sm">{t('borrowing.approval.lead')}</p>
-      <div className="flex flex-wrap gap-2">
+      <ActionBar>
         {canApprove && (
           <Button
             size="md"
@@ -106,7 +107,7 @@ function ApprovalSection({ sheet }: { sheet: Sheet }) {
         <Button size="md" color="secondary-destructive" onPress={cancel.ask}>
           {t('borrowing.cancel')}
         </Button>
-      </div>
+      </ActionBar>
       {!canApprove && <p className="text-sm text-tertiary">{t('borrowing.approval.waiting')}</p>}
       {approve.isError && <ProblemAlert error={approve.error} />}
       {cancel.isError && <ProblemAlert error={cancel.error} />}

@@ -23,7 +23,7 @@ export function PanelSection({
   );
 }
 
-/** Wrapping row of action buttons. */
+/** Row of action buttons; an even grid of two columns on phones. */
 export function ActionRow({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-start gap-2">{children}</div>;
+  return <div className="action-grid flex flex-wrap items-start gap-2">{children}</div>;
 }

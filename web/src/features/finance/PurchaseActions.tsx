@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { movePurchase, type PurchaseAction } from '../../api/financeOps';
 import type { Purchase } from '../../api/financeOpsTypes';
 import { useSession } from '../../app/SessionContext';
+import { ActionBar } from '../../components/ActionBar';
 import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { Permissions } from '../../lib/permissions';
 import { capable, paymentAccess } from './access';
 import { useDocModal } from './overlays';
-import { ActionRow } from './ui';
 import { useStoreDoc } from './useStoreDoc';
 
 /** Workflow actions of a purchase allowed to the caller (server capabilities first). */
@@ -62,7 +62,7 @@ export function PurchaseActions({ purchase, rights }: PurchaseActionsProps) {
 
   return (
     <>
-      <ActionRow>
+      <ActionBar>
         {rights.decide && (
           <Button size="sm" iconLeading={CheckCircle} onPress={() => decision.open()}>
             {t('finance.purchases.decision')}
@@ -132,7 +132,7 @@ export function PurchaseActions({ purchase, rights }: PurchaseActionsProps) {
             {t('finance.purchases.cancel')}
           </Button>
         )}
-      </ActionRow>
+      </ActionBar>
       {dialog.element}
     </>
   );

@@ -1,5 +1,5 @@
 import { Button } from '@ui/base/buttons/button';
-import { ArrowLeft, ArrowRight, PenTool01 } from '@untitledui/icons';
+import { ArrowRight, PenTool01 } from '@untitledui/icons';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { submitSheet } from '../../api/borrowing';
@@ -11,7 +11,7 @@ import { toast } from '../../components/toast';
 import { clearBorrowingContext, setBorrowingContext } from '../../lib/borrowingContext';
 import { serverFieldErrors } from '../../lib/forms';
 import { CheckoutPhotos, useCheckoutFlow } from './CheckoutPhotos';
-import { DueFields, FLOW_STEPS, type FlowStep, FlowStepper } from './FlowParts';
+import { BackButton, DueFields, FLOW_STEPS, type FlowStep, FlowStepper } from './FlowParts';
 import { ItemPicker } from './ItemPicker';
 import { isFuture, isoToLocal, localToIso, sheetHref } from './queries';
 import { SheetStatusBadge } from './SheetStatusBadge';
@@ -172,11 +172,7 @@ export function SheetFlow({
       footer={
         signing ? undefined : (
           <>
-            {step !== 'items' && (
-              <Button color="secondary" size="lg" iconLeading={ArrowLeft} onPress={() => move(-1)}>
-                {t('borrowing.create.back')}
-              </Button>
-            )}
+            {step !== 'items' && <BackButton onPress={() => move(-1)} />}
             {step === 'sign' ? (
               <Button
                 key="sign"

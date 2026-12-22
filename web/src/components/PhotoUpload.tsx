@@ -37,7 +37,8 @@ export function PhotoUpload({ label, onUploaded, disabled, ...options }: PhotoUp
         }}
         className={({ isDropTarget }) =>
           cx(
-            'rounded-xl border border-secondary border-dashed p-3',
+            // Nothing to drop on a phone: no frame around the buttons.
+            'rounded-xl border border-secondary border-dashed p-3 max-sm:border-0 max-sm:p-0',
             isDropTarget && 'border-brand bg-brand-primary',
           )
         }

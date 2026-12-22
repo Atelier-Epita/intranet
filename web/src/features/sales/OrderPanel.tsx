@@ -7,11 +7,12 @@ import { useTranslation } from 'react-i18next';
 import { changeOrderStatus, createOrderQuote, deleteOrder, getOrder } from '../../api/sales';
 import { createOrderProject, syncOrderProduction } from '../../api/salesProduction';
 import type { Order, OrderStatus } from '../../api/salesTypes';
+import { ActionBar } from '../../components/ActionBar';
 import { DetailList } from '../../components/DetailList';
 import { DocModal } from '../../components/overlay/DocModal';
 import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
-import { ActionRow, PanelSection } from '../../components/PanelSection';
+import { PanelSection } from '../../components/PanelSection';
 import { toast } from '../../components/toast';
 import { formatDate } from '../../lib/dates';
 import { useSiteName } from '../common/SiteField';
@@ -113,7 +114,7 @@ function OrderDetails({ order, onDeleted }: { order: Order; onDeleted: () => voi
 
   return (
     <div className="flex flex-col gap-6">
-      <ActionRow>
+      <ActionBar>
         {can.edit && (
           <Button
             color="secondary"
@@ -212,7 +213,7 @@ function OrderDetails({ order, onDeleted }: { order: Order; onDeleted: () => voi
             {t('common.delete')}
           </Button>
         )}
-      </ActionRow>
+      </ActionBar>
       <MutationErrors of={[move, quote, project, sync]} />
       <DetailList
         rows={[

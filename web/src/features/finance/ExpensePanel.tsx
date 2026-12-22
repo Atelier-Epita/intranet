@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { deleteExpense, getExpense, moveExpense } from '../../api/financeOps';
 import type { Expense } from '../../api/financeOpsTypes';
 import { useSession } from '../../app/SessionContext';
+import { ActionBar } from '../../components/ActionBar';
 import { DocModal } from '../../components/overlay/DocModal';
 import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { formatDate } from '../../lib/dates';
@@ -74,7 +75,7 @@ function ExpenseDetails({ expense, onDeleted }: { expense: Expense; onDeleted: (
 
   return (
     <div className="flex flex-col gap-6">
-      <ActionRow>
+      <ActionBar>
         {canSubmit && (
           <Button
             size="sm"
@@ -128,7 +129,7 @@ function ExpenseDetails({ expense, onDeleted }: { expense: Expense; onDeleted: (
             {t('common.delete')}
           </Button>
         )}
-      </ActionRow>
+      </ActionBar>
       {s === 'submitted' && can(Permissions.expenseApprove) && mine && (
         <Callout>{t('finance.expenses.noSelfApproval')}</Callout>
       )}

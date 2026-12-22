@@ -5,9 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { changeProjectStatus, deleteProject, provisionProject } from '../../api/projects';
 import type { Project, ProjectStatus } from '../../api/projectTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
+import { ActionBar } from '../../components/ActionBar';
 import { Columns } from '../../components/Columns';
 import { DetailRow as Row } from '../../components/DetailRow';
 import { useConfirm, useConfirmDelete } from '../../components/overlay/ConfirmDialog';
+import { ActionRow } from '../../components/PanelSection';
 import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
@@ -138,7 +140,7 @@ function StatusActions({ project }: { project: Project }) {
       <h3 id="project-status-title" className="font-semibold text-md text-primary">
         {t('projects.statusTitle')}
       </h3>
-      <div className="flex flex-wrap gap-2">
+      <ActionRow>
         {next.map((s) => (
           <Button
             key={s}
@@ -150,7 +152,7 @@ function StatusActions({ project }: { project: Project }) {
             {t(`projects.transitions.${s}`)}
           </Button>
         ))}
-      </div>
+      </ActionRow>
       {change.isError && <ProblemAlert error={change.error} />}
     </section>
   );
@@ -185,7 +187,7 @@ function Admin({ project, onDeleted }: { project: Project; onDeleted: () => void
 
   return (
     <div className="flex flex-col gap-3 border-secondary border-t pt-4">
-      <div className="flex flex-wrap gap-3">
+      <ActionBar>
         {capable(project, 'update') && (
           <Button
             color="secondary"
@@ -207,7 +209,7 @@ function Admin({ project, onDeleted }: { project: Project; onDeleted: () => void
             {t('common.delete')}
           </Button>
         )}
-      </div>
+      </ActionBar>
       {remove.isError && <ProblemAlert error={remove.error} />}
     </div>
   );
