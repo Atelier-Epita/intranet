@@ -10,8 +10,8 @@ export type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
 const SIZES: Record<ModalSize, string> = {
   sm: 'sm:max-w-md',
   md: 'sm:max-w-xl',
-  lg: 'sm:max-w-3xl',
-  xl: 'sm:max-w-5xl',
+  lg: 'sm:max-w-4xl',
+  xl: 'sm:max-w-6xl',
 };
 
 type Content = ReactNode | ((close: () => void) => ReactNode);
@@ -51,7 +51,7 @@ const render = (content: Content | undefined, close: () => void) =>
   typeof content === 'function' ? content(close) : content;
 
 /**
- * Window of every overlay of the app (details, forms, confirmations): focus trap, Escape closes,
+ * Centred window of every overlay of the app (details, forms, confirmations): focus trap, Escape closes,
  * focus restored to the trigger, whole screen on phones. Holds one `ModalFrame`; a flow made of
  * several screens swaps frames inside a single shell, so the window never closes in between.
  */

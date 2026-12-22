@@ -23,9 +23,10 @@
 - Fully responsive, no overlapping elements at any width from 360 px phones to wide screens.
 - Member area below `lg` is built for one hand: a bottom bar (home, two modules, scan / create hub, menu),
   panels rising from the bottom, list filters folded, and the actions of a panel pinned under the thumb.
-- Module list pages are the only full pages; details, create / edit forms and confirmations open in **modals or
-  slide-out panels** whose state lives in the URL (search params) so they can be linked and closed with Back.
-- Clicking the backdrop dismisses modals and slide-outs, including forms; Escape and close buttons also dismiss them.
+- Module list pages are the only full pages; details, create / edit forms and confirmations open in
+  **centred modals**, never side panels, whose state lives in the URL (search params) so they can be linked and closed with Back.
+- Clicking the backdrop dismisses modals, including forms; Escape and close buttons also dismiss them.
+- A task made of several steps stays in one window until it is done; it never closes to continue elsewhere.
 - A **Tableau de bord** (`/app`) aggregates what matters for the user across modules (permission-aware widgets).
 
 ## General rules

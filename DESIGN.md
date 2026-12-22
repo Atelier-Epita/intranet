@@ -164,7 +164,7 @@ A cool paper-and-ink palette with a single warm accent.
 ## Layout
 
 Member area: fixed 16rem sidebar, 4.5rem topbar, content up to 1280px. Module list pages are the only full pages; details,
-forms and confirmations open in modals or slide-outs driven by URL search params. Below `lg` the shell becomes a one-hand
+forms and confirmations open in centred modals driven by URL search params. Below `lg` the shell becomes a one-hand
 mobile layout: bottom bar, panels rising from the bottom, folded filters, pinned actions. Breakpoints: 320, 600, then Tailwind
 defaults; no overlap from 360px upward. Spacing follows the 4px Tailwind scale (cards use 16px mobile, 20px from `sm`).
 Page headings carry a 1px paper-line underline and a 24px bottom margin.
@@ -176,7 +176,7 @@ Flat paper with hairline rings. Cards use a 1px secondary ring plus a barely-vis
 **Shadow Vocabulary**
 - **Card** (`0 1px 2px rgba(0,0,0,0.05)`, plus 1px secondary ring): cards, stat tiles.
 - **Control** (skeuomorphic xs): buttons.
-- **Modal** (`shadow-xl`, with a 6px blurred 70% overlay): modals and slide-outs.
+- **Modal** (`shadow-xl`, with a 6px blurred 70% overlay): modals. A modal over another one only dims it (40%, no blur).
 
 ### Named Rules
 **The Static Texture Rule.** Grain and grid are static repeating SVG tiles behind content, never gradients, and never over text.
@@ -199,8 +199,8 @@ Rounded 12px, 3px left border and a 35% wash by tone (blue default, teal success
 ### Navigation
 Sidebar items are rectangular, 44px minimum, bold label, 4px transparent left border turning yellow when current, hover on `bg-primary_hover`. Mobile uses a bottom bar with home, two modules, a scan/create hub and menu.
 
-### Modals and slide-outs
-`AppModal` sizes sm to xl, 16px radius, blurred backdrop, backdrop click, Escape and close button dismiss; full-screen sheet on phones with sticky header and footer. State lives in the URL.
+### Modals
+The only overlay: details, forms and confirmations share `AppModal`; there are no side panels. Widths: sm 28rem (confirmations), md 36rem (short forms), lg 56rem (long forms, multi-step tasks), xl 72rem (details). Details and multi-step tasks keep one height (`tall`, 46rem) so nothing jumps between tabs or steps. 16px radius, blurred backdrop, backdrop click, Escape and close button dismiss; full-screen sheet on phones with sticky header and footer. State lives in the URL.
 
 ### Status badges
 Pill badges with optional leading dot, tones gray, brand, success, warning, error, blue; brand badges use darker yellow text.
@@ -216,7 +216,7 @@ Pill badges with optional leading dot, tones gray, brand, success, warning, erro
 - **Do** keep sidebar items rectangular while everything else is rounded (8px, 12px, 16px).
 - **Do** use semantic colour tokens and the `.paper` surface; provide a dark counterpart for every colour.
 - **Do** pair meaningful icons with navigation and category labels.
-- **Do** open details, forms and confirmations in URL-driven modals or slide-outs.
+- **Do** open details, forms and confirmations in URL-driven centred modals.
 
 ### Don't:
 - **Don't** let the Untitled default purple appear anywhere; brand tokens map to yellow and dark blue.

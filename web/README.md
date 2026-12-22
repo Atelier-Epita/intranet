@@ -66,7 +66,7 @@ inside `<main class="legacy-flow">`, which restores element margins for legacy m
 components set `data-ui` on their root to opt out.
 
 List pages are the only full pages. Details, create / edit forms and confirmations open in a
-**overlay driven by the URL** (deep-linkable, Back closes).
+**centred modal driven by the URL** (deep-linkable, Back closes).
 
 Use `useRouteOverlay('member')` with `<RouteModal name="member">` (`?modal=member&id=…`), and `DataTable` for the list
 (`onRowAction`, `rowActions`, `pagination={cursor.props(next_cursor)}`).

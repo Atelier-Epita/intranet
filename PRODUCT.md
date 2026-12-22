@@ -45,7 +45,7 @@ and affordable for a tight-budget student association. Generic ERPs and workspac
 - Every list paginated; every write audited; actions the user cannot perform are hidden; deny by default.
 - UI and seeded data in French with English translation; code, URLs and API values in English.
 - Browsers: Chrome, Edge, Firefox, Brave (desktop and mobile).
-- Module list pages are the only full pages; details, forms and confirmations open in URL-driven modals or slide-outs.
+- Module list pages are the only full pages; details, forms and confirmations open in URL-driven centred modals, never side panels.
 - Light theme by default with dark option; a Tableau de bord at `/app` shows permission-aware widgets.
 - Do not bloat the frontend; prefer existing Untitled UI components over hand-made ones.
 
