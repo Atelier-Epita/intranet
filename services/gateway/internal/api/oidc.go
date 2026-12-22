@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -21,8 +22,13 @@ func oidcDisabled() *problem.Problem {
 	return problem.NotFound("oidc_disabled", "OIDC login is not configured")
 }
 
-// login starts the Authorization Code + PKCE flow.
+// login starts the Authorization Code + PKCE flow, or opens the web login page when only the
+// dev login exists.
 func (g *Gateway) login(c *gin.Context) {
+	if g.OIDC == nil && g.Cfg.DevLoginEnabled() {
+		c.Redirect(http.StatusFound, g.webURL("/login?redirect="+url.QueryEscape(SafeRedirect(c.Query("redirect")))))
+		return
+	}
 	if g.OIDC == nil {
 		httpx.Fail(c, oidcDisabled())
 		return

@@ -91,6 +91,11 @@ func TestDevLoginGuards(t *testing.T) {
 			t.Fatalf("%s without oidc: %d", p, w.Code)
 		}
 	}
+	dev := newEnv(t, func(c *config.Config) { c.OIDC.IssuerURL = "" })
+	w := dev.do(http.MethodGet, "/v1/auth/login?redirect=/app/events", "", nil)
+	if want := webOrigin + "/login?redirect=%2Fapp%2Fevents"; w.Code != http.StatusFound || w.Header().Get("Location") != want {
+		t.Fatalf("login with dev login only: %d %s", w.Code, w.Header().Get("Location"))
+	}
 	prod := newEnv(t, func(c *config.Config) { c.Env = "production" })
 	if w := prod.do(http.MethodPost, "/v1/auth/dev-login", `{"username":"admin","password":"admin"}`, nil); w.Code != http.StatusNotFound {
 		t.Fatalf("dev login in production: %d", w.Code)

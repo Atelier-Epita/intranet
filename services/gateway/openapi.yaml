@@ -35,7 +35,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/redirect'
       responses:
-        '302': {description: Redirect to the identity provider}
+        '302': {description: Redirect to the identity provider (to the web login page when only the dev login is enabled)}
         '404': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
   /v1/auth/callback:
