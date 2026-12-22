@@ -37,7 +37,7 @@ function PanelTitle() {
 /** External person details (`?panel=person&id=…`). */
 export function PersonDetails() {
   return (
-    <RouteModal name={BorrowingOverlays.person} param="panel" tall size="lg" title={<PanelTitle />}>
+    <RouteModal name={BorrowingOverlays.person} param="panel" size="lg" title={<PanelTitle />}>
       {({ id }) => (id ? <PersonPanel id={id} /> : null)}
     </RouteModal>
   );

@@ -45,7 +45,6 @@ export function DocModal<T>({
       isOpen={isOpen}
       onClose={panel.close}
       size={size}
-      tall
       title={title(query.data)}
       description={query.data && status?.(query.data)}
     >

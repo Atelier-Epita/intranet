@@ -32,7 +32,6 @@ export function PurchasesPanel({ order }: { order: string }) {
   const panel = useRouteOverlay('purchases', { param: 'panel' });
   return (
     <AppModal
-      tall
       isOpen={panel.isOpen}
       onClose={panel.close}
       size="xl"

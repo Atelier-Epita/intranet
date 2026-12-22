@@ -183,7 +183,7 @@ Flat paper with hairline rings. Cards use a 1px secondary ring plus a barely-vis
 
 ## Shapes
 
-Modern rounded content, rectangular navigation. Buttons and inputs 8px, cards 12px, modals 16px (full-screen with no radius on phones), badges fully pill-shaped. The sidebar items are square-edged with a 4px yellow left bar when current. Accent edges (3px top border on cards, 3px left border on stat tiles, 4px left bar on section headings) are the ruled-sheet signature. The angular `BrandShape` / `BrandDecoration` linework (two fans of 15 offset paths) appears at 14% opacity in page title areas and heroes, non-interactive and hidden from assistive technology.
+Modern rounded content, rectangular navigation. Buttons and inputs 8px, cards 12px, modals 16px (top corners only on phones), badges fully pill-shaped. The sidebar items are square-edged with a 4px yellow left bar when current. Accent edges (3px top border on cards, 3px left border on stat tiles, 4px left bar on section headings) are the ruled-sheet signature. The angular `BrandShape` / `BrandDecoration` linework (two fans of 15 offset paths) appears at 14% opacity in page title areas and heroes, non-interactive and hidden from assistive technology.
 
 ## Components
 
@@ -200,7 +200,7 @@ Rounded 12px, 3px left border and a 35% wash by tone (blue default, teal success
 Sidebar items are rectangular, 44px minimum, bold label, 4px transparent left border turning yellow when current, hover on `bg-primary_hover`. Mobile uses a bottom bar with home, two modules, a scan/create hub and menu.
 
 ### Modals
-The only overlay: details, forms and confirmations share `AppModal`; there are no side panels. Widths: sm 28rem (confirmations), md 36rem (short forms), lg 56rem (long forms, multi-step tasks), xl 72rem (details). Details and multi-step tasks keep one height (`tall`, 46rem) so nothing jumps between tabs or steps. 16px radius, blurred backdrop, backdrop click, Escape and close button dismiss; full-screen sheet on phones with sticky header and footer. State lives in the URL.
+The only overlay: details, forms and confirmations share `AppModal`; there are no side panels. Hung from the top of the screen (8vh), so the header and tabs stay put while the height follows the content up to the screen height; never a fixed height, so short tasks leave no blank area. Widths: sm 28rem (confirmations), md 42rem (short forms, multi-step tasks), lg 56rem (long forms), xl 52 to 60rem with the screen (details). Inside, `Columns` and `DetailList` add columns from the width of the modal, not of the screen. 16px radius, blurred backdrop. On phones, a sheet rises from the bottom, as tall as its content. Backdrop click, Escape and close button dismiss. State lives in the URL.
 
 ### Status badges
 Pill badges with optional leading dot, tones gray, brand, success, warning, error, blue; brand badges use darker yellow text.

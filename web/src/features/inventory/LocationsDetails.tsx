@@ -27,7 +27,6 @@ export function LocationsDetails() {
     <RouteModal
       name={InventoryOverlays.locations}
       param="panel"
-      tall
       size="xl"
       title={t('inventory.locations.title')}
       description={t('inventory.locations.lead')}

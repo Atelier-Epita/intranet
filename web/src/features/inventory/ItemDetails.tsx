@@ -59,7 +59,6 @@ export function ItemDetails() {
     <RouteModal
       name={InventoryOverlays.item}
       param="panel"
-      tall
       keys={['tab']}
       size="xl"
       bodyClassName="max-sm:pb-24"

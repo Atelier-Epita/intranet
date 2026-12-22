@@ -7,11 +7,12 @@ import { useTranslation } from 'react-i18next';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
 
+/** Widths by kind of content; the height always follows the content. */
 const SIZES: Record<ModalSize, string> = {
   sm: 'sm:max-w-md',
-  md: 'sm:max-w-xl',
+  md: 'sm:max-w-2xl',
   lg: 'sm:max-w-4xl',
-  xl: 'sm:max-w-6xl',
+  xl: 'sm:max-w-[clamp(52rem,45vw,60rem)]',
 };
 
 type Content = ReactNode | ((close: () => void) => ReactNode);
@@ -22,8 +23,6 @@ export interface ModalShellProps {
   /** Escape, close button, backdrop click or the `close` of the content. */
   onClose: () => void;
   size?: ModalSize;
-  /** Keeps the same height whatever the content (details with tabs, multi-step forms). */
-  tall?: boolean;
   /** Clicking the backdrop closes the modal (default true). */
   isDismissable?: boolean;
   children: Content;
@@ -51,15 +50,15 @@ const render = (content: Content | undefined, close: () => void) =>
   typeof content === 'function' ? content(close) : content;
 
 /**
- * Centred window of every overlay of the app (details, forms, confirmations): focus trap, Escape closes,
- * focus restored to the trigger, whole screen on phones. Holds one `ModalFrame`; a flow made of
+ * Centred window of every overlay of the app (details, forms, confirmations), as tall as its
+ * content; a sheet rising from the bottom on phones. Focus trap, Escape closes,
+ * focus restored to the trigger. Holds one `ModalFrame`; a flow made of
  * several screens swaps frames inside a single shell, so the window never closes in between.
  */
 export function ModalShell({
   isOpen = true,
   onClose,
   size = 'md',
-  tall,
   isDismissable = true,
   children,
 }: ModalShellProps) {
@@ -68,18 +67,17 @@ export function ModalShell({
       isOpen={isOpen}
       onOpenChange={(open) => !open && onClose()}
       isDismissable={isDismissable}
-      className="app-overlay max-sm:items-stretch max-sm:px-0 max-sm:[--modal-pb:0px] max-sm:[--modal-pt:0px] [.app-overlay~&]:bg-overlay/40 [.app-overlay~&]:backdrop-blur-none"
+      // Hung from the top: the header and the tabs stay put when the content changes height.
+      className="app-overlay max-sm:h-(--visual-viewport-height) max-sm:min-h-0 max-sm:px-0 sm:items-start max-sm:[--modal-pb:0px] max-sm:[--modal-pt:1.5rem] sm:[--modal-pb:1rem] sm:[--modal-pt:clamp(1rem,8vh,7rem)] [.app-overlay~&]:bg-overlay/40 [.app-overlay~&]:backdrop-blur-none"
     >
       <Modal
         className={cx(
-          'max-sm:h-dvh max-sm:max-h-dvh max-sm:rounded-none',
-          tall && 'sm:h-[min(46rem,100dvh)]',
+          'flex overflow-hidden rounded-t-2xl max-sm:rounded-b-none',
+          'max-sm:zoom-in-100 max-sm:zoom-out-100 max-sm:slide-in-from-bottom max-sm:slide-out-to-bottom',
           SIZES[size],
         )}
       >
-        <Dialog className="h-full max-sm:max-h-dvh">
-          {({ close }) => render(children, close)}
-        </Dialog>
+        <Dialog className="flex overflow-hidden">{({ close }) => render(children, close)}</Dialog>
       </Modal>
     </ModalOverlay>
   );
@@ -96,7 +94,7 @@ export function ModalFrame({
 }: ModalFrameProps) {
   const { t } = useTranslation();
   return (
-    <div className="flex h-full max-h-[inherit] flex-col" data-ui>
+    <div className="flex min-h-0 w-full flex-col" data-ui>
       <header className="flex items-start gap-4 px-4 pt-5 pb-4 sm:px-6 sm:pt-6">
         <div className="min-w-0 flex-1">
           <AriaHeading slot="title" className="font-semibold text-lg text-primary">
@@ -109,14 +107,14 @@ export function ModalFrame({
       <div
         key={bodyKey}
         className={cx(
-          'min-h-0 flex-1 overflow-y-auto px-4 pb-5 text-secondary sm:px-6',
+          'min-h-0 flex-auto overflow-y-auto px-4 pb-5 text-secondary sm:px-6',
           bodyClassName,
         )}
       >
         {children}
       </div>
       {footer && (
-        <footer className="flex flex-col-reverse gap-3 border-secondary border-t px-4 py-4 sm:flex-row sm:justify-end sm:px-6">
+        <footer className="flex flex-col-reverse gap-3 border-secondary border-t px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end sm:px-6">
           {footer}
         </footer>
       )}
@@ -129,20 +127,13 @@ export function AppModal({
   isOpen,
   onClose,
   size,
-  tall,
   isDismissable,
   footer,
   children,
   ...frame
 }: AppModalProps) {
   return (
-    <ModalShell
-      isOpen={isOpen}
-      onClose={onClose}
-      size={size}
-      tall={tall}
-      isDismissable={isDismissable}
-    >
+    <ModalShell isOpen={isOpen} onClose={onClose} size={size} isDismissable={isDismissable}>
       {(close) => (
         <ModalFrame {...frame} footer={render(footer, close)}>
           {render(children, close)}

@@ -28,7 +28,6 @@ export function DesignsPanel({ order, selected }: Props) {
   const panel = useRouteOverlay('designs', { param: 'panel' });
   return (
     <AppModal
-      tall
       isOpen={panel.isOpen}
       onClose={panel.close}
       size="xl"
