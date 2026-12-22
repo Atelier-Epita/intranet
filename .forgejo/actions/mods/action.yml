@@ -26,10 +26,8 @@ runs:
         all=true
         if [ -n "${BASE//0/}" ] && files=$(git diff --name-only "$BASE" HEAD 2>/dev/null); then
           all=false
-          # Shared inputs rebuild everything.
           grep -qE '^(pkg/|proto/|go\.work|services/Dockerfile|\.forgejo/(actions|workflows/ci\.yml))' <<< "$files" && all=true
         fi
-        # changed <path-prefix>: true when the prefix has changes (or everything is selected).
         changed() { $all || grep -q "^$1" <<< "$files"; }
         {
           echo "web=$(changed web/ && echo true || echo false)"

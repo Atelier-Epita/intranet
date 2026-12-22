@@ -96,7 +96,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.forgejo/actions/go
-      # Build cache and test results of this module: Go skips the packages whose inputs did not change.
       - uses: actions/cache@v6
         with:
           path: ~/.cache/gotest
@@ -110,7 +109,6 @@ jobs:
         run: |
           export GOCACHE="$HOME/.cache/gotest"
           flags=("-race=$RACE")
-          # Manual runs ignore cached results. So does mcp: it reads the specs of the other modules, which Go does not track.
           if [ "$FRESH" = true ] || [ "$M" = services/mcp ]; then flags+=(-count=1); fi
           go test "${flags[@]}" -covermode=atomic -coverprofile=c.out ./...
           t=$(go tool cover -func=c.out | awk '/^total:/{print substr($3, 1, length($3) - 1)}')
