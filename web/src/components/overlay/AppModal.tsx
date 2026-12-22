@@ -4,7 +4,9 @@ import { cx } from '@ui/utils/cx';
 import { type ReactNode, useState } from 'react';
 import { Heading as AriaHeading } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { useSwipeDown } from '../../lib/useSwipeDown';
 import { ActionBarSlot } from '../ActionBar';
+import { SwipeHandle } from './SwipeHandle';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
 
@@ -54,7 +56,7 @@ const render = (content: Content | undefined, close: () => void) =>
 /**
  * Centred window of every overlay of the app (details, forms, confirmations), as tall as its
  * content and drawn 10% larger than the pages (`modal-scale`); a sheet rising from the bottom on
- * phones, up to the top with `fill`. Focus trap, Escape closes, focus restored to the trigger. Holds one `ModalFrame`; a flow
+ * phones, up to the top with `fill`. Focus trap; Escape or a swipe down closes, focus restored to the trigger. Holds one `ModalFrame`; a flow
  * made of several screens swaps frames inside a single shell, so the window never closes between.
  */
 export function ModalShell({
@@ -65,6 +67,7 @@ export function ModalShell({
   isDismissable = true,
   children,
 }: ModalShellProps) {
+  const swipe = useSwipeDown<HTMLDivElement>(onClose, isDismissable);
   return (
     <ModalOverlay
       isOpen={isOpen}
@@ -74,6 +77,7 @@ export function ModalShell({
       className="app-overlay max-sm:h-(--visual-viewport-height) max-sm:min-h-0 max-sm:px-0 sm:items-start max-sm:[--modal-pb:0px] max-sm:[--modal-pt:0.5rem] sm:[--modal-pb:1rem] sm:[--modal-pt:clamp(1rem,8vh,7rem)] [.app-overlay~&]:bg-overlay/40 [.app-overlay~&]:backdrop-blur-none"
     >
       <Modal
+        ref={swipe}
         className={cx(
           'modal-scale flex overflow-hidden rounded-t-2xl max-sm:rounded-b-none',
           fill && 'max-sm:h-full',
@@ -96,7 +100,8 @@ export function ModalFrame({ title, description, footer, bodyKey, children }: Mo
   return (
     <ActionBarSlot value={slot}>
       <div className="flex min-h-0 w-full flex-col" data-ui>
-        <header className="flex items-start gap-4 px-4 pt-5 pb-4 sm:px-6 sm:pt-6">
+        <SwipeHandle />
+        <header data-swipe-handle className="flex items-start gap-4 px-4 pt-3 pb-4 sm:px-6 sm:pt-6">
           <div className="min-w-0 flex-1">
             <AriaHeading slot="title" className="font-semibold text-lg text-primary">
               {title}
@@ -107,7 +112,9 @@ export function ModalFrame({ title, description, footer, bodyKey, children }: Mo
         </header>
         <div
           key={bodyKey}
-          className={cx('min-h-0 flex-auto overflow-y-auto px-4 pb-5 text-secondary sm:px-6')}
+          className={cx(
+            'min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 pb-5 text-secondary sm:px-6',
+          )}
         >
           {children}
         </div>

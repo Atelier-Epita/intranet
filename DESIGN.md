@@ -205,6 +205,8 @@ The only overlay: details, forms and confirmations share `AppModal`; there are n
 ### Windows on phones
 Details, steps and long forms (`fill`, by default `lg` and `xl`) take the whole height; confirmations and short forms stay as tall as their content. The room is used, not left blank: values at 17.6px, choices as cards, photo buttons as tiles.
 
+A swipe down closes them, as the handle at the top shows; after typing, only from the header, so scrolling never discards a form.
+
 ### Actions on phones
 One rule for every window: a single line pinned to the bottom, never a stack. Details use `ActionBar`: the main action fills the line, "Plus" opens the others as a list of 52px rows, destructive ones last and red. Forms and steps use the footer of the modal: back or cancel, then the main button filling the rest; a third button hides the one that only closes. Buttons inside the content (`ActionRow`) form two even columns, an odd last one across both.
 

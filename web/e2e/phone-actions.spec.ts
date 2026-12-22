@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 const item = {
   id: 'i1',
@@ -12,9 +12,9 @@ const item = {
   updated_at: '2026-01-01T00:00:00Z',
 };
 
-test.use({ viewport: { width: 360, height: 740 } });
+test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
 
-test('phones show one line of actions, the others in a list', async ({ page }) => {
+async function mockAPI(page: Page) {
   await page.route('**/v1/**', (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/v1/auth/me') {
@@ -37,6 +37,10 @@ test('phones show one line of actions, the others in a list', async ({ page }) =
     if (path === '/v1/inventory/items/i1') return route.fulfill({ json: item });
     return route.fulfill({ json: { items: [] } });
   });
+}
+
+test('phones show one line of actions, the others in a list', async ({ page }) => {
+  await mockAPI(page);
   await page.goto('/app/inventory?panel=item&id=i1');
   const details = page.getByRole('dialog', { name: 'Perceuse' });
   const more = details.getByRole('button', { name: 'Plus', exact: true });
@@ -55,4 +59,32 @@ test('phones show one line of actions, the others in a list', async ({ page }) =
   await form.getByRole('button', { name: 'Annuler' }).click();
   await expect(form).toHaveCount(0);
   await expect(details).toBeVisible();
+});
+
+test('phones close a window by swiping it down', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'touch gestures are sent through the Chromium protocol');
+  await mockAPI(page);
+  await page.goto('/app/inventory?panel=item&id=i1');
+  const details = page.getByRole('dialog', { name: 'Perceuse' });
+  await expect(details.getByRole('link', { name: 'Emprunter cet objet' }).last()).toBeVisible();
+  const session = await page.context().newCDPSession(page);
+  const drag = async (dy: number) => {
+    const at = (y: number) => [{ x: 180, y }];
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(40) });
+    for (let i = 1; i <= 10; i++) {
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: at(40 + (dy * i) / 10),
+      });
+    }
+    // Held still before letting go, so that only the distance counts.
+    await page.waitForTimeout(150);
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await drag(50);
+  await page.waitForTimeout(500);
+  await expect(details).toBeVisible();
+  await drag(300);
+  await expect(details).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.has('panel')).toBe(false);
 });

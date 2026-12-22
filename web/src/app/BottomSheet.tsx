@@ -2,6 +2,8 @@ import { XClose } from '@untitledui/icons';
 import type { ReactNode } from 'react';
 import { Button, Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { SwipeHandle } from '../components/overlay/SwipeHandle';
+import { useSwipeDown } from '../lib/useSwipeDown';
 
 /** Panel rising from the bottom of the screen, within reach of the thumb. */
 export function BottomSheet({
@@ -18,6 +20,7 @@ export function BottomSheet({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  const swipe = useSwipeDown<HTMLDivElement>(() => onOpenChange(false));
   return (
     <ModalOverlay
       isOpen={isOpen}
@@ -25,12 +28,16 @@ export function BottomSheet({
       isDismissable
       className="entering:fade-in exiting:fade-out fixed inset-0 z-50 flex entering:animate-in exiting:animate-out items-end bg-black/40 lg:hidden"
     >
-      <Modal className="entering:slide-in-from-bottom exiting:slide-out-to-bottom max-h-[90dvh] w-full entering:animate-in exiting:animate-out overflow-y-auto rounded-t-2xl bg-primary">
+      <Modal
+        ref={swipe}
+        className="entering:slide-in-from-bottom exiting:slide-out-to-bottom max-h-[90dvh] w-full entering:animate-in exiting:animate-out overflow-y-auto rounded-t-2xl bg-primary"
+      >
         <Dialog
           aria-label={title}
-          className="px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] outline-hidden"
+          className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))] outline-hidden"
         >
-          <div className="mb-2 flex items-center justify-between gap-3" data-ui>
+          <SwipeHandle />
+          <div data-swipe-handle className="mb-2 flex items-center justify-between gap-3" data-ui>
             <Heading slot="title" className="font-bold text-lg text-primary">
               {title}
             </Heading>

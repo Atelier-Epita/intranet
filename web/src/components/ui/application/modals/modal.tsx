@@ -1,6 +1,7 @@
 // Copied from Untitled UI React (MIT, (c) 2025 Untitled UI): https://github.com/untitleduico/react, see LICENSE.
 
 import { cx } from '@ui/utils/cx';
+import type { RefAttributes } from 'react';
 import type {
   DialogProps as AriaDialogProps,
   ModalOverlayProps as AriaModalOverlayProps,
@@ -33,7 +34,8 @@ export const ModalOverlay = (props: AriaModalOverlayProps) => {
   );
 };
 
-export const Modal = (props: AriaModalOverlayProps) => (
+// Atelier: accepts a ref (swipe down to close on phones).
+export const Modal = (props: AriaModalOverlayProps & RefAttributes<HTMLDivElement>) => (
   <AriaModal
     {...props}
     className={(state) =>
