@@ -38,6 +38,12 @@ testcontainers: some runners and the production cluster have no AVX, which stock
 Caching: Go modules and build cache (`setup-go`), pnpm store (`setup-node`), uv cache, golangci-lint
 cache and Playwright browsers. Docker layers are read from the registry cache image `git.lemaker.fr/<repo>-cache:<name>` and written to it on release tags.
 
+Multi-arch images: the build stages of the Go services, web and docs run on the runner's own platform (`--platform=$BUILDPLATFORM`) and Go cross-compiles for the target. Only `vision` is built under QEMU, because its Python and apt packages are installed per architecture. Do not add a `RUN` to the final stage of the other images: it would run under emulation.
+
+Image builds share one BuildKit builder per runner, `intranet-ci`, kept between jobs and limited to 20 GB. Its settings and BuildKit version are fixed when it is created: to change them, or to clear its cache, run `docker rm -f buildx_buildkit_intranet-ci0 && docker volume rm buildx_buildkit_intranet-ci0_state` on the runner while no image job is running. The next job recreates it.
+
+`gotest` keeps a build and test cache per module, so Go only reruns the packages whose code, dependencies, environment variables or files changed (`(cached)` in the log). Results are saved when the job passes. Go does not track files outside the module or container images, so a test that depends on them must run with `-count=1`, as `services/mcp` does. Run the workflow manually to rerun every test.
+
 Release publishing needs the secret `PKG_TOKEN`: a Forgejo access token with `write:package` scope, owned by the user who triggers the tag (the default job token cannot push packages).
 
 ## `helm`
