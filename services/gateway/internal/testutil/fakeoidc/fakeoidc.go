@@ -36,6 +36,8 @@ type Provider struct {
 	ExpiresIn int
 	// FailRefresh makes refresh grants fail with invalid_grant.
 	FailRefresh bool
+	// OnRefresh, when set, runs before a refresh grant is answered.
+	OnRefresh func()
 	// Revoked lists revoked tokens.
 	Revoked []string
 	codes   map[string]grant
@@ -112,6 +114,9 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 	if id != p.ClientID || secret != p.ClientSecret {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_client"})
 		return
+	}
+	if p.OnRefresh != nil && r.FormValue("grant_type") == "refresh_token" {
+		p.OnRefresh()
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()

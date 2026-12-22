@@ -19,7 +19,6 @@ type Event struct {
 	Summary     string
 	Description string
 	Location    string
-	URL         string
 	Start       time.Time
 	End         time.Time
 	AllDay      bool
@@ -157,9 +156,6 @@ func writeEvent(w *writer, e Event) {
 	w.text("SUMMARY", e.Summary)
 	w.text("DESCRIPTION", e.Description)
 	w.text("LOCATION", e.Location)
-	if e.URL != "" {
-		w.prop("URL", e.URL, "VALUE=URI")
-	}
 	class := e.Class
 	if class == "" {
 		class = ClassPublic

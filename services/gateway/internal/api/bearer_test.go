@@ -27,7 +27,7 @@ func TestOAuthAccessTokenWithoutStepUp(t *testing.T) {
 		t.Fatalf("access token: %d %s", w.Code, w.Body)
 	}
 	p := e.upstreamPrincipal()
-	if p.Kind != principal.KindUser || p.ID != e.idp.Subject || p.ACR != "" || !p.AuthTime.IsZero() {
+	if p.Kind != principal.KindUser || p.ID != e.idp.Subject || p.ACR != "" || !p.AuthTime.IsZero() || !p.Bearer {
 		t.Fatalf("principal = %+v", p)
 	}
 }
@@ -75,7 +75,7 @@ func TestDevSessionBearer(t *testing.T) {
 	if w := e.do(http.MethodGet, "/v1/members/x", "", bearer(sid)); w.Code != http.StatusOK {
 		t.Fatalf("dev bearer: %d %s", w.Code, w.Body)
 	}
-	if p := e.upstreamPrincipal(); p.ID != api.DevUserID || p.ACR != "" {
+	if p := e.upstreamPrincipal(); p.ID != api.DevUserID || p.ACR != "" || !p.Bearer {
 		t.Fatalf("principal = %+v", p)
 	}
 	w := e.do(http.MethodGet, "/v1/members/x", "", bearer("unknown-session-id-unknown-session-id"))

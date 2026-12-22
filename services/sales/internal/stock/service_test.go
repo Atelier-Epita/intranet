@@ -6,13 +6,14 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/stock"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/testenv"
 )
 
-var ctx = testenv.As(testenv.Seller)
+var ctx = testkit.As(testenv.Seller)
 
 type shop struct {
 	*testenv.Env

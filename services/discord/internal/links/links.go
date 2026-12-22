@@ -16,29 +16,26 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/model"
+	"github.com/Atelier-Epita/intranet/services/discord/internal/rolesync"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/store"
 )
 
 // AuthorizeURL is the Discord OAuth2 authorization endpoint.
 const AuthorizeURL = "https://discord.com/oauth2/authorize"
 
-// Roles removes the managed roles of an unlinked account.
-type Roles interface {
-	RemoveUser(ctx context.Context, userID, discordUserID string) error
-}
-
 // Service manages account links.
 type Service struct {
 	Store       *store.Store
 	API         discordapi.API
-	Roles       Roles
+	Roles       *rolesync.Syncer
 	ClientID    string
 	RedirectURL string
-	Now         func() time.Time
+	Clock       clock.Func
 }
 
 // View is the link of a user as shown to them; username and avatar are looked up live.
@@ -50,16 +47,9 @@ type View struct {
 	LinkedAt      *time.Time `json:"linked_at,omitempty"`
 }
 
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
-}
-
 func random() string {
 	b := make([]byte, 32)
-	_, _ = rand.Read(b)
+	_, _ = rand.Read(b) // never fails
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
@@ -70,12 +60,11 @@ func hash(s string) string {
 
 // Get returns the link of a user.
 func (s *Service) Get(ctx context.Context, userID string) (View, error) {
-	l, found, err := store.Get[model.Link](ctx, s.Store.Links, store.ByID(userID))
+	l, found, err := mongox.Get[model.Link](ctx, s.Store.Links, mongox.ByID(userID))
 	if err != nil || !found {
 		return View{}, err
 	}
-	at := l.LinkedAt
-	v := View{Linked: true, DiscordUserID: l.DiscordUserID, LinkedAt: &at}
+	v := View{Linked: true, DiscordUserID: l.DiscordUserID, LinkedAt: &l.LinkedAt}
 	if u, err := s.API.User(ctx, l.DiscordUserID); err == nil {
 		v.Username, v.AvatarURL = u.Username, u.AvatarURL
 	} else if !errors.Is(err, discordapi.ErrNotFound) {
@@ -84,10 +73,20 @@ func (s *Service) Get(ctx context.Context, userID string) (View, error) {
 	return v, nil
 }
 
+// Linked reports which Discord users are linked to an intranet user.
+func (s *Service) Linked(ctx context.Context, discordIDs []string) (map[string]bool, error) {
+	ls, err := mongox.Find[model.Link](ctx, s.Store.Links, store.Eq("discord_user_id", bson.D{{Key: "$in", Value: discordIDs}}))
+	out := map[string]bool{}
+	for _, l := range ls {
+		out[l.DiscordUserID] = true
+	}
+	return out, err
+}
+
 // Start opens an account linking for userID and returns the Discord authorization URL.
 func (s *Service) Start(ctx context.Context, userID string) (string, error) {
 	state, verifier := random(), random()
-	st := model.LinkState{ID: hash(state), UserID: userID, Verifier: verifier, CreatedAt: s.now()}
+	st := model.LinkState{ID: hash(state), UserID: userID, Verifier: verifier, CreatedAt: s.Clock.Now()}
 	if _, err := s.Store.LinkStates.InsertOne(ctx, st); err != nil {
 		return "", err
 	}
@@ -105,7 +104,7 @@ func (s *Service) Start(ctx context.Context, userID string) (string, error) {
 func (s *Service) Callback(ctx context.Context, userID, code, state string) (View, error) {
 	var st model.LinkState
 	err := s.Store.LinkStates.FindOneAndDelete(ctx, bson.D{{Key: "_id", Value: hash(state)}, {Key: "user_id", Value: userID}}).Decode(&st)
-	if mongox.IsNotFound(err) || err == nil && s.now().Sub(st.CreatedAt) > store.LinkStateTTL {
+	if mongox.IsNotFound(err) || err == nil && s.Clock.Now().Sub(st.CreatedAt) > store.LinkStateTTL {
 		return View{}, problem.BadRequest("invalid_state", "the linking request is unknown or expired")
 	}
 	if err != nil {
@@ -125,7 +124,7 @@ func (s *Service) Callback(ctx context.Context, userID, code, state string) (Vie
 }
 
 func (s *Service) link(ctx context.Context, userID, discordID string) error {
-	prev, found, err := store.Get[model.Link](ctx, s.Store.Links, store.ByID(userID))
+	prev, found, err := mongox.Get[model.Link](ctx, s.Store.Links, mongox.ByID(userID))
 	if err != nil {
 		return err
 	}
@@ -134,9 +133,9 @@ func (s *Service) link(ctx context.Context, userID, discordID string) error {
 			return err
 		}
 	}
-	l := model.Link{UserID: userID, DiscordUserID: discordID, LinkedAt: s.now()}
-	err = s.Store.Tx(ctx, []audit.Record{store.Record(ctx, "discord.link.create", store.LinkARN(userID))}, func(ctx context.Context) error {
-		_, err := s.Store.Links.ReplaceOne(ctx, store.ByID(userID), l, options.Replace().SetUpsert(true))
+	l := model.Link{UserID: userID, DiscordUserID: discordID, LinkedAt: s.Clock.Now()}
+	err = s.Store.Tx(ctx, []audit.Record{s.Store.Record(ctx, "discord.link.create", store.LinkARN(userID).String())}, func(ctx context.Context) error {
+		_, err := s.Store.Links.ReplaceOne(ctx, mongox.ByID(userID), l, options.Replace().SetUpsert(true))
 		return err
 	})
 	if mongox.IsDuplicate(err) {
@@ -150,15 +149,15 @@ func (s *Service) Unlink(ctx context.Context, userID string) error {
 	if _, err := s.Store.LinkStates.DeleteMany(ctx, store.Eq("user_id", userID)); err != nil {
 		return err
 	}
-	l, found, err := store.Get[model.Link](ctx, s.Store.Links, store.ByID(userID))
+	l, found, err := mongox.Get[model.Link](ctx, s.Store.Links, mongox.ByID(userID))
 	if err != nil || !found {
 		return err
 	}
 	if err := s.Roles.RemoveUser(ctx, userID, l.DiscordUserID); err != nil {
 		return err
 	}
-	return s.Store.Tx(ctx, []audit.Record{store.Record(ctx, "discord.link.delete", store.LinkARN(userID))}, func(ctx context.Context) error {
-		_, err := s.Store.Links.DeleteOne(ctx, store.ByID(userID))
+	return s.Store.Tx(ctx, []audit.Record{s.Store.Record(ctx, "discord.link.delete", store.LinkARN(userID).String())}, func(ctx context.Context) error {
+		_, err := s.Store.Links.DeleteOne(ctx, mongox.ByID(userID))
 		return err
 	})
 }

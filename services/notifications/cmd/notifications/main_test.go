@@ -2,53 +2,34 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
+	"errors"
 	"testing"
 	"time"
 
-	"github.com/Atelier-Epita/intranet/pkg/cryptox"
-	"github.com/Atelier-Epita/intranet/pkg/lease"
-	"github.com/Atelier-Epita/intranet/services/notifications/internal/testenv"
+	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 )
 
-func TestRunFailsWithoutRequiredConfiguration(t *testing.T) {
-	t.Setenv("PRINCIPAL_PUBLIC_KEY", "")
-	if err := run(); err == nil {
-		t.Fatal("run() without PRINCIPAL_PUBLIC_KEY succeeded")
+// TestRunUntilCancelled checks the wiring: indexes, routes, consumer and jobs start together.
+func TestRunUntilCancelled(t *testing.T) {
+	key := base64.StdEncoding.EncodeToString(make([]byte, 32))
+	signer, err := principal.NewSigner(key)
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestLoadKEK(t *testing.T) {
-	tests := []struct {
-		name  string
-		key   string
-		valid bool
-	}{
-		{"32-byte base64 key", "dGVzdC1vbmx5LWtleS1lbmNyeXB0aW9uLWtleS0zMmI=", true},
-		{"short key", "c2hvcnQ=", false},
-		{"not base64", "%%%", false},
+	for k, v := range map[string]string{
+		"APP_ENV": "test", "HTTP_ADDR": "127.0.0.1:0", "METRICS_ADDR": "127.0.0.1:0", "KAFKA_BROKERS": "127.0.0.1:1",
+		"PRINCIPAL_PUBLIC_KEY": signer.PublicKey(), "PRINCIPAL_SIGNING_KEY": key, "CRYPTO_KEK": key,
+		"MONGO_URI": mongotest.URI(t), "MONGO_DATABASE": "test_" + ids.New(),
+		"AUTHZ_URL": "http://127.0.0.1:1", "MEMBERS_URL": "http://127.0.0.1:1", "SMTP_HOST": "127.0.0.1",
+	} {
+		t.Setenv(k, v)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			_, err := loadKEK(context.Background(), cryptox.KEKSettings{Source: "env", EnvKey: tt.key})
-			if (err == nil) != tt.valid {
-				t.Fatalf("loadKEK() = %v, valid %v", err, tt.valid)
-			}
-		})
-	}
-}
-
-func TestEveryRunsJobUnderLeaseUntilCancelled(t *testing.T) {
-	e := testenv.New(t)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	calls := 0
-	every(ctx, lease.New(e.Store.DB, "test", time.Minute), time.Hour, testenv.Logger(), "test job",
-		func(context.Context) (int, error) {
-			calls++
-			cancel()
-			return 2, nil
-		})
-	if calls != 1 {
-		t.Fatalf("job ran %d times, want 1", calls)
+	if err := run(ctx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal(err)
 	}
 }

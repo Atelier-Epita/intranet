@@ -5,8 +5,6 @@ package testutil
 import (
 	"context"
 	"errors"
-	"io"
-	"log/slog"
 	"net/http/httptest"
 	"sync"
 	"sync/atomic"
@@ -21,9 +19,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/outbox"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/kv"
 )
-
-// Log returns a discarding logger.
-func Log() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
 // Valkey starts an in-memory Valkey and returns a connected client.
 func Valkey(t testing.TB) (*kv.Client, *miniredis.Miniredis) {

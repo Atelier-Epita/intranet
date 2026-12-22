@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 )
 
 func TestTransitions(t *testing.T) {
@@ -56,14 +57,14 @@ func TestValidate(t *testing.T) {
 }
 
 func TestHelpers(t *testing.T) {
-	p := Project{ID: "01JAAAAAAAAAAAAAAAAAAAAAAA", SiteID: "paris", OwnerID: "u1", MemberIDs: []string{"u1", "u2"}, Status: StatusClosed}
+	p := Project{ID: "01JAAAAAAAAAAAAAAAAAAAAAAA", SiteID: "paris", OwnerID: "u1", MemberIDs: []string{"u1", "u2"}}
 	if p.ARN().String() != "atl:projects:paris:project/01JAAAAAAAAAAAAAAAAAAAAAAA" ||
 		p.GrantPattern() != p.ARN().String()+"/*" ||
 		p.SubARN("need", "N1").String() != p.ARN().String()+"/need/N1" ||
 		p.Parents()[0].String() != "atl:settings:paris:site/paris" {
 		t.Fatal("arns")
 	}
-	if !p.IsOwner("u1") || p.IsOwner("") || !p.IsMember("u2") || p.IsMember("u3") || !p.Final() {
+	if !p.IsOwner("u1") || p.IsOwner("") || !p.IsMember("u2") || p.IsMember("u3") {
 		t.Fatal("membership helpers")
 	}
 	p.OwnerErased = true
@@ -72,6 +73,13 @@ func TestHelpers(t *testing.T) {
 	}
 	if backoff(1) != retryBase || backoff(2) != 2*retryBase || backoff(50) != retryMax {
 		t.Fatal("backoff")
+	}
+	for want, err := range map[string]error{
+		"authz_forbidden": svcclient.ErrForbidden, "authz_not_found": svcclient.ErrNotFound, "unavailable": problem.Unavailable("down"),
+	} {
+		if got := failure(err); got != want {
+			t.Errorf("failure %q, want %q", got, want)
+		}
 	}
 	if len(ManagerPermissions()) < len(ParticipantPermissions) || !slices.Contains(ManagerPermissions(), "projects.project.manage_roles") {
 		t.Fatal("manager permissions")

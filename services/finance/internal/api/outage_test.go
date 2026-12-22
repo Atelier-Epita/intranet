@@ -3,64 +3,93 @@ package api
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"github.com/gin-gonic/gin"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
 )
 
-// outageBody is a payload valid enough for most write endpoints to reach the store.
-func outageBody(cust string) map[string]any {
-	return map[string]any{"site_id": "paris", "project_id": project, "customer_id": cust, "kind": "company", "name": "N",
+// sweep calls every public route as user on existing documents, with a payload valid for all.
+func (x *harness) sweep(user string, check func(method, path string, w *httptest.ResponseRecorder), before func()) {
+	x.t.Helper()
+	id := func(kind, user string, body map[string]any) string {
+		body["site_id"], body["project_id"] = "paris", project
+		return x.do(http.MethodPost, "/v1/finance/"+kind, user, body, http.StatusCreated)["id"].(string)
+	}
+	cust := x.customer()
+	supplier := x.do(http.MethodPost, "/v1/finance/suppliers", treasurer, map[string]any{"kind": "company", "name": "Bois"}, http.StatusCreated)
+	inv := id("invoices", treasurer, map[string]any{"customer_id": cust, "lines": lines()})
+	x.do(http.MethodPost, "/v1/finance/invoices/"+inv+"/issue", treasurer, nil, http.StatusOK)
+	allocations := []map[string]any{{"kind": "invoice", "id": inv, "amount_cents": 1000}}
+	pay := id("payments", treasurer, map[string]any{"date": "2026-10-07", "method": "transfer", "incoming": true, "amount_cents": 1000, "allocations": allocations})
+	if err := x.env.Payments.Ingest(testenv.Service(), payment.Transaction{ID: "t1", SiteID: "paris", AmountCents: 1000, Currency: "EUR",
+		BookingDate: "2026-10-09"}); err != nil {
+		x.t.Fatal(err)
+	}
+	docs := map[string]string{"customers": cust, "suppliers": supplier["id"].(string), "invoices": inv, "payments": pay, "bank-transactions": "t1",
+		"quotes":    id("quotes", treasurer, map[string]any{"valid_until": "2026-12-01", "lines": lines()}),
+		"purchases": id("purchases", member, map[string]any{"title": "T", "lines": lines()}),
+		"expenses":  id("expenses", member, map[string]any{"title": "T", "date": "2026-10-06", "category": "travel", "amount_cents": 1000}),
+		"budgets":   id("budgets", treasurer, map[string]any{"name": "N", "fiscal_year": 2026, "amount_cents": 1000})}
+	body := map[string]any{"site_id": "paris", "project_id": project, "customer_id": cust, "kind": "company", "name": "N",
 		"title": "T", "subject": "S", "lines": lines(), "fiscal_year": 2026, "amount_cents": 1000, "date": "2026-10-07",
-		"method": "transfer", "category": "supplies", "group": "g", "direction": "debit", "comment": "c", "approve": true,
-		"allocations": []map[string]any{{"kind": "invoice", "id": "x", "amount_cents": 1000}}, "to": "sent", "status": "sent"}
-}
-
-func (x *harness) sweep(t *testing.T, cust, user string, want func(code int) bool, label string) {
-	t.Helper()
-	body := outageBody(cust)
-	for _, r := range x.srv.(*gin.Engine).Routes() {
-		if !strings.HasPrefix(r.Path, "/v1/") {
+		"method": "transfer", "incoming": true, "category": "travel", "group": "g", "direction": "debit", "comment": "c",
+		"allocations": allocations, "status": "sent", "valid_until": "2026-12-01", "number": "F-2024-0001", "issue_date": "2024-01-02",
+		"reference": "R"}
+	before()
+	for _, r := range x.routes {
+		rest, ok := strings.CutPrefix(r.Path, "/v1/finance/")
+		if !ok {
 			continue
 		}
-		path := r.Path
-		for _, seg := range strings.Split(path, "/") {
-			if strings.HasPrefix(seg, ":") {
-				path = strings.Replace(path, seg, "x", 1)
-			}
+		in := body
+		switch {
+		case r.Method == http.MethodGet || r.Method == http.MethodDelete:
+			in = nil
+		case strings.HasSuffix(r.Path, "/receive"):
+			in = map[string]any{}
+		case strings.HasSuffix(r.Path, "/category"):
+			in = map[string]any{"category": "sous-traitance"}
+		case strings.HasSuffix(r.Path, "/settings"):
+			in = map[string]any{"payment_terms_days": 30}
 		}
-		path += "?site=paris"
-		var b any
-		if r.Method != http.MethodGet && r.Method != http.MethodDelete {
-			b = body
-		}
-		if w := x.call(r.Method, path, user, b); !want(w.Code) {
-			t.Errorf("%s %s %s: status %d: %s", label, r.Method, r.Path, w.Code, w.Body)
-		}
+		kind, _, _ := strings.Cut(rest, "/")
+		path := strings.Replace(r.Path, ":id", docs[kind], 1)
+		check(r.Method, r.Path, x.Call(r.Method, path+"?site=paris&year=2026", user, in))
+	}
+}
+
+func (x *harness) unavailable(method, path string, w *httptest.ResponseRecorder) {
+	if w.Code != http.StatusServiceUnavailable {
+		x.t.Errorf("%s %s: %d %s", method, path, w.Code, w.Body)
 	}
 }
 
 func TestStoreOutageSweep(t *testing.T) {
 	x := newHarness(t)
-	cust := x.customer()
-	_ = x.env.Store.Client.Disconnect(context.Background())
-	x.sweep(t, cust, treasurer, func(c int) bool { return c >= 400 }, "store down")
+	x.sweep(treasurer, x.unavailable, func() { _ = x.env.Store.Client.Disconnect(context.Background()) })
 }
 
 func TestAuthzOutageSweep(t *testing.T) {
 	x := newHarness(t)
-	cust := x.customer()
-	x.authz.Fail = true
-	x.sweep(t, cust, treasurer, func(c int) bool { return c >= 400 }, "authz down")
+	x.sweep(treasurer, x.unavailable, func() { x.authz.Fail = true })
 }
 
-// TestDeniedSweep calls every route as users with few or no grants: whatever the answer, it must
-// not be a server error.
+// TestDeniedSweep: no route opens anything without a session or without permissions.
 func TestDeniedSweep(t *testing.T) {
 	x := newHarness(t)
-	cust := x.customer()
-	for _, user := range []string{member, stranger, ""} {
-		x.sweep(t, cust, user, func(c int) bool { return c < 500 }, "user "+user)
-	}
+	x.sweep("", func(method, path string, w *httptest.ResponseRecorder) {
+		if w.Code != http.StatusUnauthorized {
+			t.Errorf("anonymous %s %s: %d %s", method, path, w.Code, w.Body)
+		}
+	}, func() {})
+	x = newHarness(t)
+	x.sweep(stranger, func(method, path string, w *httptest.ResponseRecorder) {
+		empty := method == http.MethodGet && w.Code == http.StatusOK && (w.Body.String() == "{}" || strings.HasPrefix(w.Body.String(), `{"items":[]`))
+		if !empty && w.Code != http.StatusForbidden && w.Code != http.StatusNotFound {
+			t.Errorf("stranger %s %s: %d %s", method, path, w.Code, w.Body)
+		}
+	}, func() {})
 }

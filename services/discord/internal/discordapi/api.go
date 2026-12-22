@@ -96,7 +96,9 @@ type API interface {
 	// SearchMembers lists up to limit members whose username or nickname starts with query.
 	SearchMembers(ctx context.Context, guildID, query string, limit int) ([]Member, error)
 	AddRole(ctx context.Context, guildID, userID, roleID, reason string) error
+	// RemoveRole removes a role; a missing member or role is not an error.
 	RemoveRole(ctx context.Context, guildID, userID, roleID, reason string) error
+	// LeaveGuild leaves a guild; not being in it is not an error.
 	LeaveGuild(ctx context.Context, guildID string) error
 	// CreateEvent creates a scheduled event and returns its ID.
 	CreateEvent(ctx context.Context, guildID string, e ScheduledEvent, reason string) (string, error)

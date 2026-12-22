@@ -35,9 +35,6 @@ const (
 	MaxTasks        = 20
 )
 
-// VATRates lists the accepted VAT rates in basis points (same as finance).
-var VATRates = []int{2000, 1000, 550, 210, 0}
-
 var skuRe = regexp.MustCompile(`^[A-Z0-9][A-Z0-9._-]{0,39}$`)
 
 // Variant is a sellable combination of the variant axes values (e.g. size M, colour navy).

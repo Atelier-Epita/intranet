@@ -2,6 +2,7 @@
 package model
 
 import (
+	"strings"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
@@ -63,9 +64,6 @@ type Role struct {
 	DeletedAt    *time.Time `bson:"deleted_at" json:"-"`
 }
 
-// ARN returns the role resource identifier.
-func (r Role) ARN() arn.ARN { return RoleARN(r.ID) }
-
 // RoleARN returns the identifier of a role.
 func RoleARN(id string) arn.ARN { return arn.New(Service, arn.Wildcard, "role", id) }
 
@@ -100,11 +98,13 @@ type APIKey struct {
 	RevokedAt    *time.Time          `bson:"revoked_at,omitempty" json:"revoked_at,omitempty"`
 	Version      int64               `bson:"version" json:"version"`
 	CreatedAt    time.Time           `bson:"created_at" json:"created_at"`
+	// Suspended is set by the store while the owner is a soft-deleted member.
+	Suspended bool `bson:"-" json:"-"`
 }
 
-// Usable reports whether the key is neither revoked nor expired at now.
+// Usable reports whether the key is neither suspended, revoked nor expired at now.
 func (k APIKey) Usable(now time.Time) bool {
-	return k.RevokedAt == nil && (k.ExpiresAt == nil || now.Before(*k.ExpiresAt))
+	return !k.Suspended && k.RevokedAt == nil && (k.ExpiresAt == nil || now.Before(*k.ExpiresAt))
 }
 
 // APIKeyARN returns the identifier of an API key.
@@ -153,8 +153,11 @@ type Site struct {
 	Address string `bson:"address" json:"address"`
 }
 
-// SiteARN returns the identifier of a site.
-func SiteARN(id string) arn.ARN { return arn.New("settings", id, "site", id) }
-
-// ProjectARN returns the identifier of a project; site may be arn.Wildcard when unknown.
-func ProjectARN(site, id string) arn.ARN { return arn.New("projects", site, "project", id) }
+// ShortUA truncates a user agent to 200 bytes.
+func ShortUA(ua string) string {
+	ua = strings.TrimSpace(ua)
+	if len(ua) > 200 {
+		return strings.ToValidUTF8(ua[:200], "")
+	}
+	return ua
+}

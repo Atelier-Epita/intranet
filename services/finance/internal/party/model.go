@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
 
 // Roles of a party.
@@ -32,20 +32,6 @@ type Address struct {
 	PostalCode string `bson:"postal_code" json:"postal_code"`
 	City       string `bson:"city" json:"city"`
 	Country    string `bson:"country" json:"country"`
-}
-
-// Lines returns the address as printable lines.
-func (a Address) Lines() []string {
-	out := []string{}
-	for _, l := range []string{a.Line1, a.Line2, strings.TrimSpace(a.PostalCode + " " + a.City)} {
-		if l != "" {
-			out = append(out, l)
-		}
-	}
-	if a.Country != "" && a.Country != "FR" {
-		out = append(out, a.Country)
-	}
-	return out
 }
 
 // Party is a customer or supplier. For individuals (Sealed) the identity fields hold sealed
@@ -105,12 +91,7 @@ func compact(s string) string {
 
 // normalize trims and validates in (customer-only fields are rejected for suppliers).
 func normalize(in *Input, role string) error {
-	f := map[string]string{}
-	check := func(ok bool, key, reason string) {
-		if !ok {
-			f[key] = reason
-		}
-	}
+	f := valid.Fields{}
 	in.Name, in.Notes, in.Phone = strings.TrimSpace(in.Name), strings.TrimSpace(in.Notes), strings.TrimSpace(in.Phone)
 	in.SIREN, in.SIRET, in.VATNumber = compact(in.SIREN), compact(in.SIRET), compact(in.VATNumber)
 	a := &in.Address
@@ -119,33 +100,30 @@ func normalize(in *Input, role string) error {
 	if a.Country == "" {
 		a.Country = "FR"
 	}
-	check(in.Kind == KindCompany || in.Kind == KindIndividual || in.Kind == KindAdministration, "kind", "oneof")
-	check(in.Name != "" && len([]rune(in.Name)) <= 200, "name", "required")
-	check(in.SIREN == "" || (len(in.SIREN) == 9 && digitsRe.MatchString(in.SIREN)), "siren", "format")
-	check(in.SIRET == "" || (len(in.SIRET) == 14 && digitsRe.MatchString(in.SIRET)), "siret", "format")
+	f.Check(in.Kind == KindCompany || in.Kind == KindIndividual || in.Kind == KindAdministration, "kind", "oneof")
+	f.Check(valid.Required(in.Name, 200), "name", "required")
+	f.Check(in.SIREN == "" || (len(in.SIREN) == 9 && digitsRe.MatchString(in.SIREN)), "siren", "format")
+	f.Check(in.SIRET == "" || (len(in.SIRET) == 14 && digitsRe.MatchString(in.SIRET)), "siret", "format")
 	if in.SIREN == "" && len(in.SIRET) == 14 {
 		in.SIREN = in.SIRET[:9]
 	}
-	check(in.VATNumber == "" || vatRe.MatchString(in.VATNumber), "vat_number", "format")
-	check(len(a.Line1) <= 200 && len(a.Line2) <= 200 && len(a.PostalCode) <= 16 && len(a.City) <= 100, "address", "max")
-	check(countryRe.MatchString(a.Country), "address.country", "format")
-	check(len(in.Emails) <= 5, "emails", "max")
+	f.Check(in.VATNumber == "" || vatRe.MatchString(in.VATNumber), "vat_number", "format")
+	f.Check(len(a.Line1) <= 200 && len(a.Line2) <= 200 && len(a.PostalCode) <= 16 && len(a.City) <= 100, "address", "max")
+	f.Check(countryRe.MatchString(a.Country), "address.country", "format")
+	f.Check(len(in.Emails) <= 5, "emails", "max")
 	for i, e := range in.Emails {
 		in.Emails[i] = strings.TrimSpace(e)
 		_, err := mail.ParseAddress(in.Emails[i])
-		check(err == nil && len(in.Emails[i]) <= 200, "emails", "email")
+		f.Check(err == nil && len(in.Emails[i]) <= 200, "emails", "email")
 	}
 	if in.Emails == nil {
 		in.Emails = []string{}
 	}
-	check(in.Phone == "" || phoneRe.MatchString(in.Phone), "phone", "format")
-	check(in.UserID == "" || (role == RoleCustomer && userRe.MatchString(in.UserID)), "user_id", "invalid")
-	check(in.PaymentTermsDays == nil || (*in.PaymentTermsDays >= 0 && *in.PaymentTermsDays <= 60), "payment_terms_days", "range")
-	check(len([]rune(in.Notes)) <= 2000, "notes", "max")
-	if len(f) > 0 {
-		return problem.Validation(f)
-	}
-	return nil
+	f.Check(in.Phone == "" || phoneRe.MatchString(in.Phone), "phone", "format")
+	f.Check(in.UserID == "" || (role == RoleCustomer && userRe.MatchString(in.UserID)), "user_id", "invalid")
+	f.Check(in.PaymentTermsDays == nil || (*in.PaymentTermsDays >= 0 && *in.PaymentTermsDays <= 60), "payment_terms_days", "range")
+	f.Check(valid.Max(in.Notes, 2000), "notes", "max")
+	return f.Err()
 }
 
 // apply copies the input fields onto p.

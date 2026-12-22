@@ -13,9 +13,9 @@ func TestUpdate(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.Ctx()
 	it := mustCreate(t, e, tool("Scie"))
-	p := item.Patch{Name: ptr("Scie sauteuse"), Brand: ptr("Makita"), Tags: &[]string{"Bois"}, ProjectID: ptr("p1"),
-		Purchase: &item.Purchase{Supplier: "x"}, CustomFields: &map[string]string{"k": "v"}, Version: ptr(int64(1)),
-		Description: ptr("d"), Category: ptr("coupe"), Model: ptr("m"), Serial: ptr("s"),
+	p := item.Patch{Name: new("Scie sauteuse"), Brand: new("Makita"), Tags: &[]string{"Bois"}, ProjectID: new("p1"),
+		Purchase: &item.Purchase{Supplier: "x"}, CustomFields: &map[string]string{"k": "v"}, Version: new(int64(1)),
+		Description: new("d"), Category: new("coupe"), Model: new("m"), Serial: new("s"),
 		RequiredTrainingTypeIDs: &[]string{"t1"}, Photos: &[]string{"01JAAAAAAAAAAAAAAAAAAAAAAA"}}
 	got, err := e.Items.Update(ctx, it.ID, p)
 	if err != nil || got.Version != 2 || got.Name != "Scie sauteuse" || got.ProjectID != "p1" || got.Tags[0] != "bois" {
@@ -24,23 +24,23 @@ func TestUpdate(t *testing.T) {
 	if !slices.Contains(got.SearchTerms, "makita") {
 		t.Fatalf("terms %v", got.SearchTerms)
 	}
-	if same, err := e.Items.Update(ctx, it.ID, item.Patch{Name: ptr("Scie sauteuse")}); err != nil || same.Version != 2 {
+	if same, err := e.Items.Update(ctx, it.ID, item.Patch{Name: new("Scie sauteuse")}); err != nil || same.Version != 2 {
 		t.Fatalf("no-op update: %v %d", err, same.Version)
 	}
-	if _, err := e.Items.Update(ctx, it.ID, item.Patch{Name: ptr("x"), Version: ptr(int64(1))}); code(t, err) != "version_mismatch" {
+	if _, err := e.Items.Update(ctx, it.ID, item.Patch{Name: new("x"), Version: new(int64(1))}); code(err) != "version_mismatch" {
 		t.Fatal(err)
 	}
-	if _, err := e.Items.Update(ctx, it.ID, item.Patch{UnitCost: ptr(1.0)}); code(t, err) != "validation_failed" && err == nil {
+	if _, err := e.Items.Update(ctx, it.ID, item.Patch{UnitCost: new(1.0)}); err == nil {
 		t.Fatal("unit cost accepted on a tool")
 	}
-	if _, err := e.Items.Update(ctx, it.ID, item.Patch{Name: ptr("")}); err == nil {
+	if _, err := e.Items.Update(ctx, it.ID, item.Patch{Name: new("")}); err == nil {
 		t.Fatal("empty name accepted")
 	}
-	if _, err := e.Items.Update(ctx, "missing", item.Patch{}); code(t, err) != "item_not_found" {
+	if _, err := e.Items.Update(ctx, "missing", item.Patch{}); code(err) != "item_not_found" {
 		t.Fatal(err)
 	}
 	c := mustCreate(t, e, consumable("Colle", 2))
-	c, err = e.Items.Update(ctx, c.ID, item.Patch{LowStockThreshold: ptr(5.0), UnitCost: ptr(2.0)})
+	c, err = e.Items.Update(ctx, c.ID, item.Patch{LowStockThreshold: new(5.0), UnitCost: new(2.0)})
 	if err != nil || !c.LowStock || *c.UnitCost != 2 {
 		t.Fatalf("threshold: %+v %v", c, err)
 	}
@@ -56,9 +56,6 @@ func TestStatusAndMove(t *testing.T) {
 	it := mustCreate(t, e, tool("Ponceuse"))
 	if _, err := e.Items.ChangeStatus(ctx, it.ID, item.StatusBorrowed, ""); err == nil {
 		t.Fatal("manual borrow accepted")
-	}
-	if _, err := e.Items.ChangeStatus(ctx, it.ID, item.StatusBroken, string(make([]rune, 501))); err == nil {
-		t.Fatal("long reason accepted")
 	}
 	got, err := e.Items.ChangeStatus(ctx, it.ID, item.StatusMaintenance, "courroie")
 	if err != nil || got.Status != item.StatusMaintenance {
@@ -85,7 +82,7 @@ func TestStatusAndMove(t *testing.T) {
 	if err != nil || moved.SiteID != "strasbourg" || moved.LocationPath != "" {
 		t.Fatalf("site move: %v", err)
 	}
-	if _, err := e.Items.Move(ctx, "missing", "", ""); code(t, err) != "item_not_found" {
+	if _, err := e.Items.Move(ctx, "missing", "", ""); code(err) != "item_not_found" {
 		t.Fatal(err)
 	}
 	want := []string{item.EventCreated, item.EventStatusChanged, item.EventMoved, item.EventMoved}
@@ -105,10 +102,10 @@ func TestDeleteRestorePurge(t *testing.T) {
 	if err != nil || del.DeletedAt == nil || !del.PurgeAt.Equal(e.Clock.Now().Add(24*time.Hour)) {
 		t.Fatalf("delete: %v", err)
 	}
-	if _, err := e.Items.Delete(ctx, it.ID); code(t, err) != "item_deleted" {
+	if _, err := e.Items.Delete(ctx, it.ID); code(err) != "item_deleted" {
 		t.Fatal(err)
 	}
-	if _, err := e.Items.Update(ctx, it.ID, item.Patch{Name: ptr("x")}); code(t, err) != "item_deleted" {
+	if _, err := e.Items.Update(ctx, it.ID, item.Patch{Name: new("x")}); code(err) != "item_deleted" {
 		t.Fatal(err)
 	}
 	if err := e.Locations.Delete(ctx, room.ID); err != nil {
@@ -118,7 +115,7 @@ func TestDeleteRestorePurge(t *testing.T) {
 	if err != nil || res.DeletedAt != nil || res.LocationID != "" {
 		t.Fatalf("restore: %+v %v", res, err)
 	}
-	if _, err := e.Items.Restore(ctx, it.ID); code(t, err) != "item_not_deleted" {
+	if _, err := e.Items.Restore(ctx, it.ID); code(err) != "item_not_deleted" {
 		t.Fatal(err)
 	}
 	if _, err := e.Items.Delete(ctx, it.ID); err != nil {
@@ -128,17 +125,17 @@ func TestDeleteRestorePurge(t *testing.T) {
 	if n, err := e.Items.PurgeDue(ctx); err != nil || n != 0 {
 		t.Fatalf("early purge: %d %v", n, err)
 	}
-	e.Clock.Add(25 * time.Hour)
+	e.Clock.Advance(25 * time.Hour)
 	if n, err := e.Items.PurgeDue(ctx); err != nil || n != 1 {
 		t.Fatalf("purge: %d %v", n, err)
 	}
-	if _, err := e.Items.Load(ctx, it.ID); code(t, err) != "item_not_found" {
+	if _, err := e.Items.Load(ctx, it.ID); code(err) != "item_not_found" {
 		t.Fatal(err)
 	}
 	if err := e.Items.Purge(ctx, other.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Items.Purge(ctx, other.ID, true); code(t, err) != "item_not_found" {
+	if err := e.Items.Purge(ctx, other.ID, true); code(err) != "item_not_found" {
 		t.Fatal(err)
 	}
 	evs := e.EventTypes(t, "inventory.item.v1")

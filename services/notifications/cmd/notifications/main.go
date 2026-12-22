@@ -4,88 +4,35 @@ package main
 
 import (
 	"context"
-	"log/slog"
-	"os"
-	"os/signal"
-	"syscall"
 	"time"
-
-	"golang.org/x/sync/errgroup"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/cryptox/barbican"
-	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/kafkax"
 	"github.com/Atelier-Epita/intranet/pkg/lease"
-	"github.com/Atelier-Epita/intranet/pkg/logging"
-	"github.com/Atelier-Epita/intranet/pkg/mongox"
-	"github.com/Atelier-Epita/intranet/pkg/outbox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
-	"github.com/Atelier-Epita/intranet/pkg/telemetry"
+	"github.com/Atelier-Epita/intranet/pkg/service"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/api"
+	"github.com/Atelier-Epita/intranet/services/notifications/internal/broadcasts"
+	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
+	"github.com/Atelier-Epita/intranet/services/notifications/internal/channels/hook"
+	"github.com/Atelier-Epita/intranet/services/notifications/internal/channels/mail"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/config"
+	"github.com/Atelier-Epita/intranet/services/notifications/internal/delivery"
+	"github.com/Atelier-Epita/intranet/services/notifications/internal/dispatch"
+	"github.com/Atelier-Epita/intranet/services/notifications/internal/inbox"
+	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
+	"github.com/Atelier-Epita/intranet/services/notifications/internal/prefs"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/sources"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/store"
-	"github.com/Atelier-Epita/intranet/services/notifications/internal/wiring"
+	"github.com/Atelier-Epita/intranet/services/notifications/internal/webhooks"
 )
 
-func main() {
-	if err := run(); err != nil {
-		slog.Error("notifications stopped", "err", err)
-		os.Exit(1)
-	}
-}
+func main() { service.Main("notifications", run) }
 
-func loadKEK(ctx context.Context, s cryptox.KEKSettings) (cryptox.KEK, error) {
-	if s.Source == "barbican" {
-		return barbican.LoadKEK(ctx, barbican.Config{AuthURL: s.BarbicanAuthURL, CredentialID: s.BarbicanCredID,
-			Secret: s.BarbicanSecret, Region: s.BarbicanRegion, SecretID: s.BarbicanSecretID})
-	}
-	return cryptox.NewAESKEKFromBase64(s.EnvKey)
-}
-
-// every runs job under a lease every interval, logging the count it returns.
-func every(ctx context.Context, l *lease.Lease, interval time.Duration, log *slog.Logger, what string, job func(context.Context) (int, error)) {
-	lease.RunEvery(ctx, l, interval, log, func(ctx context.Context) error {
-		n, err := job(ctx)
-		if n > 0 {
-			log.InfoContext(ctx, what, "count", n)
-		}
-		return err
-	})
-}
-
-func run() error {
+func run(ctx context.Context) error {
 	cfg, err := config.Load()
-	if err != nil {
-		return err
-	}
-	log := logging.New(cfg.Service, cfg.LogLevel)
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
-
-	shutdown, err := telemetry.Setup(ctx, cfg.Common)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = shutdown(context.Background()) }()
-
-	client, db, err := mongox.Connect(ctx, mongox.Config{URI: cfg.MongoURI, Database: cfg.MongoDatabase})
-	if err != nil {
-		return err
-	}
-	defer func() { _ = client.Disconnect(context.Background()) }()
-	st := store.New(client, db)
-	if err := st.EnsureIndexes(ctx); err != nil {
-		return err
-	}
-	kek, err := loadKEK(ctx, cfg.KEK)
-	if err != nil {
-		return err
-	}
-	verifier, err := principal.NewVerifier(cfg.PrincipalKey)
 	if err != nil {
 		return err
 	}
@@ -93,44 +40,58 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	kek, err := barbican.Load(ctx, cfg.KEK)
+	if err != nil {
+		return err
+	}
+	app, err := service.Start(ctx, cfg.Backend)
+	if err != nil {
+		return err
+	}
+	defer app.Close()
+	st := store.New(app.Mongo, app.DB)
+	if err := st.EnsureIndexes(ctx); err != nil {
+		return err
+	}
+
 	authz := authzclient.New(cfg.AuthzURL)
-	app := wiring.New(cfg, st, cryptox.NewKeyring(db, kek), signer, authz, log)
+	members := clients.NewMembers(cfg.MembersURL, signer, cfg.ContactTTL)
+	holders := &clients.Holders{Authz: authz, Signer: signer}
+	preferences := &prefs.Service{Store: st}
+	hooks := &webhooks.Service{Store: st, Keys: cryptox.NewKeyring(app.DB, kek), AllowHTTP: cfg.WebhookAllowHTTP}
+	dispatcher := &dispatch.Dispatcher{Store: st, Prefs: preferences}
+
+	// Uncached: another replica may have consumed the deletion or restoration of the webhook owner.
+	owners := clients.NewMembers(cfg.MembersURL, signer, 0)
+	hookSender := &hook.Sender{Webhooks: hooks, Contacts: owners, HTTP: hook.NewHTTPClient(cfg.WebhookTimeout, cfg.WebhookAllowPrivate), WebURL: cfg.WebURL}
+	senders := map[catalog.Channel]delivery.Sender{catalog.Discord: hookSender, catalog.Webhook: hookSender}
 	if cfg.SMTP.Host == "" {
-		log.Warn("SMTP_HOST is empty: e-mail notifications are disabled")
+		app.Log.Warn("SMTP_HOST is empty: e-mail notifications are disabled")
+	} else {
+		senders[catalog.Email] = &mail.Sender{Transport: &cfg.SMTP, Contacts: members, From: cfg.MailFrom, AlertList: cfg.AlertEmails, WebURL: cfg.WebURL}
 	}
+	worker := &delivery.Worker{Store: st, Senders: senders, Settings: cfg.Delivery, Lease: 2 * time.Minute,
+		Spacing: map[catalog.Channel]time.Duration{catalog.Email: cfg.MailSpacing}, Sleep: delivery.Sleep, Log: app.Log}
 
-	producer, err := kafkax.NewProducer(kafkax.Config{Brokers: cfg.KafkaBrokers, ClientID: cfg.Service})
-	if err != nil {
-		return err
-	}
-	defer producer.Close()
-	consumer, err := kafkax.NewConsumer(kafkax.Config{Brokers: cfg.KafkaBrokers, ClientID: cfg.Service},
-		sources.Group, sources.Topics, app.Sources.Handle, log)
-	if err != nil {
-		return err
-	}
+	(&api.Handler{Store: st, Inbox: &inbox.Service{Store: st}, Prefs: preferences, Webhooks: hooks, Broadcasts: &broadcasts.Service{Store: st},
+		Authz: authz, Tester: hookSender, Alerts: &sources.Alerts{Dispatcher: dispatcher, Holders: holders},
+		AlertToken: cfg.AlertToken}).Register(app.Server.Engine)
 
-	srv := httpx.New(cfg.Common, log)
-	srv.AddCheck("mongo", mongox.Ping(client))
-	srv.AddCheck("kafka", producer.Ping)
-	srv.Engine.Use(principal.Middleware(verifier))
-	(&api.Handler{Store: st, Inbox: app.Inbox, Prefs: app.Prefs, Webhooks: app.Webhooks, Broadcasts: app.Broadcasts,
-		Authz: authz, Tester: app.Hooks, Alerts: app.Alerts, AlertToken: cfg.AlertToken, Now: time.Now}).Register(srv.Engine)
-
-	g, ctx := errgroup.WithContext(ctx)
-	jobs := principal.WithContext(ctx, principal.Principal{ID: clients.ServiceID, Kind: principal.KindService})
-	g.Go(func() error { return srv.Run(ctx) })
-	g.Go(func() error { return outbox.NewRelay(db, producer, log).Run(ctx) })
-	g.Go(func() error { return consumer.Run(ctx) })
-	g.Go(func() error {
-		every(jobs, lease.New(db, "notifications-deliveries", 2*time.Minute), cfg.Delivery.Interval, log,
-			"notification deliveries processed", app.Worker.Run)
+	app.Consume(sources.Group, sources.Topics, (&sources.Handler{Dispatcher: dispatcher, Holders: holders, OptIns: preferences, Directory: members,
+		Creators: st, Eraser: &inbox.Eraser{Store: st, Webhooks: hooks}, MaxBroadcast: cfg.MaxBroadcast, Log: app.Log}).Handle)
+	app.Go(func(ctx context.Context) error {
+		// The lease outlives several intervals: a batch of slow deliveries may take longer than one.
+		lease.RunEvery(principal.ServiceContext(ctx, model.Service), lease.New(app.DB, "notifications-deliveries", 2*time.Minute),
+			cfg.DeliveryInterval, app.Log, func(ctx context.Context) error {
+				n, err := worker.Run(ctx)
+				if n > 0 {
+					app.Log.InfoContext(ctx, "notification deliveries processed", "count", n)
+				}
+				return err
+			})
 		return nil
 	})
-	g.Go(func() error {
-		every(jobs, lease.New(db, "notifications-trainings", 2*cfg.TrainingInterval), cfg.TrainingInterval, log,
-			"training expiry notifications dispatched", app.Trainings.Run)
-		return nil
-	})
-	return g.Wait()
+	trainings := &sources.Trainings{Members: members, Dispatcher: dispatcher, Within: cfg.TrainingNotice}
+	app.Every("notifications-trainings", cfg.TrainingInterval, "training expiry notifications dispatched", trainings.Run)
+	return app.Run(ctx)
 }

@@ -7,6 +7,7 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/model"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/store"
@@ -26,7 +27,7 @@ func mapped(t *testing.T) *Env {
 }
 
 func setStatus(t *testing.T, e *Env, id, status string) {
-	_, err := e.Store.Guilds.UpdateOne(context.Background(), store.ByID(id),
+	_, err := e.Store.Guilds.UpdateOne(context.Background(), mongox.ByID(id),
 		bson.D{{Key: "$set", Value: bson.D{{Key: "status", Value: status}}}})
 	if err != nil {
 		t.Fatal(err)

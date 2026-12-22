@@ -76,7 +76,7 @@ func TestCheck(t *testing.T) {
 	}
 }
 
-func TestUsableAndTargets(t *testing.T) {
+func TestUsable(t *testing.T) {
 	p := Promotion{Active: true, StartsOn: "2026-06-01", EndsOn: "2026-06-30"}
 	for today, want := range map[string]string{"2026-05-31": "not_started", "2026-06-01": "", "2026-06-30": "", "2026-07-01": "expired"} {
 		if got := p.Usable(today); got != want {
@@ -86,8 +86,22 @@ func TestUsableAndTargets(t *testing.T) {
 	if (Promotion{}).Usable("2026-06-01") != "inactive" {
 		t.Error("inactive")
 	}
-	if !(Promotion{Scope: ScopeProduct, ProductIDs: []string{"p"}}).Targets("p", "") || (Promotion{Scope: ScopeProduct}).Targets("", "") ||
-		(Promotion{Scope: ScopeLine}).Targets("p", "c") || !(Promotion{Scope: ScopeCategory, CategoryIDs: []string{"c"}}).Targets("", "c") {
-		t.Error("Targets")
+}
+
+func TestApplyOnlyCoversTheScope(t *testing.T) {
+	for name, c := range map[string]struct {
+		p    Promotion
+		want int64
+	}{
+		"product":            {Promotion{Scope: ScopeProduct, ProductIDs: []string{"p1"}}, 1000},
+		"category":           {Promotion{Scope: ScopeCategory, CategoryIDs: []string{"c1"}}, 1600},
+		"product without ID": {Promotion{Scope: ScopeProduct}, 0},
+		"line without lines": {Promotion{Scope: ScopeLine}, 0},
+	} {
+		c.p.Kind, c.p.Value = KindPercent, 1000
+		a := []Applied{snap(c.p)}
+		if Apply(bases, a); a[0].Cents != c.want {
+			t.Errorf("%s: %d, want %d", name, a[0].Cents, c.want)
+		}
 	}
 }

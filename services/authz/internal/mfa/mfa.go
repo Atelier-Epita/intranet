@@ -12,6 +12,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
@@ -52,7 +53,7 @@ type Service struct {
 	keys   *cryptox.Keyring
 	wa     *webauthn.WebAuthn
 	issuer string
-	now    func() time.Time
+	now    clock.Func
 }
 
 // New returns a service; keys seals TOTP secrets with the per-user data key.
@@ -61,7 +62,7 @@ func New(st *store.Store, keys *cryptox.Keyring, cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{st: st, keys: keys, wa: wa, issuer: cfg.RPName, now: func() time.Time { return time.Now().UTC() }}, nil
+	return &Service{st: st, keys: keys, wa: wa, issuer: cfg.RPName}, nil
 }
 
 func notFound() *problem.Problem {
@@ -80,6 +81,11 @@ func record(ctx context.Context, action, userID, factorID string, kind model.Fac
 	return r
 }
 
+// audited runs fn in a transaction that also enqueues rec.
+func (s *Service) audited(ctx context.Context, rec audit.Record, fn func(ctx context.Context) error) error {
+	return s.st.Tx(ctx, []audit.Record{rec}, fn)
+}
+
 // checkName trims and validates a factor name, then enforces MaxFactors.
 func (s *Service) checkName(ctx context.Context, userID string, name *string) error {
 	*name = strings.TrimSpace(*name)
@@ -90,13 +96,10 @@ func (s *Service) checkName(ctx context.Context, userID string, name *string) er
 		return problem.Validation(map[string]string{"name": "too_long"})
 	}
 	n, err := s.Count(ctx, userID)
-	if err != nil {
-		return err
+	if err == nil && n >= MaxFactors {
+		err = problem.Conflict("mfa_factor_limit", "too many second factors")
 	}
-	if n >= MaxFactors {
-		return problem.Conflict("mfa_factor_limit", "too many second factors")
-	}
-	return nil
+	return err
 }
 
 // Count returns the number of confirmed factors of a user.
@@ -117,6 +120,13 @@ func (s *Service) List(ctx context.Context, userID, after string, limit int) ([]
 	return fs, nil
 }
 
+// insert stores a new factor.
+func (s *Service) insert(ctx context.Context, f model.Factor) error {
+	return s.audited(ctx, record(ctx, "create", f.UserID, f.ID, f.Kind, audit.Success), func(ctx context.Context) error {
+		return s.st.InsertFactor(ctx, f)
+	})
+}
+
 // Delete removes a factor of a user.
 func (s *Service) Delete(ctx context.Context, userID, id string) error {
 	f, found, err := s.st.Factor(ctx, userID, id)
@@ -126,10 +136,9 @@ func (s *Service) Delete(ctx context.Context, userID, id string) error {
 	case !found:
 		return notFound()
 	}
-	err = s.st.Audited(ctx, func(ctx context.Context) error {
-		_, err := s.st.DeleteFactor(ctx, userID, id)
-		return err
-	}, record(ctx, "delete", userID, id, f.Kind, audit.Success))
+	err = s.audited(ctx, record(ctx, "delete", userID, id, f.Kind, audit.Success), func(ctx context.Context) error {
+		return s.st.DeleteFactor(ctx, userID, id)
+	})
 	if err != nil {
 		return problem.Internal(err)
 	}
@@ -138,8 +147,9 @@ func (s *Service) Delete(ctx context.Context, userID, id string) error {
 
 // Erase removes every factor of an erased user and destroys the key of its TOTP secrets.
 func (s *Service) Erase(ctx context.Context, userID string) error {
-	err := s.st.Audited(ctx, func(ctx context.Context) error { return s.st.DeleteUserMFA(ctx, userID) },
-		record(ctx, "erase", userID, "", "", audit.Success))
+	err := s.audited(ctx, record(ctx, "erase", userID, "", "", audit.Success), func(ctx context.Context) error {
+		return s.st.DeleteUserMFA(ctx, userID)
+	})
 	if err != nil {
 		return err
 	}

@@ -18,22 +18,22 @@ import (
 
 // Directory reads roles, assignments and keys.
 type Directory interface {
-	SubjectRoleIDs(ctx context.Context, kind model.SubjectKind, id string) ([]string, error)
-	RolesByIDs(ctx context.Context, ids []string) ([]model.Role, error)
+	// SubjectRoles returns the non-deleted roles actively assigned to a subject.
+	SubjectRoles(ctx context.Context, kind model.SubjectKind, id string) ([]model.Role, error)
 	RoleByName(ctx context.Context, name, projectID string) (model.Role, bool, error)
 	Key(ctx context.Context, id string) (model.APIKey, bool, error)
 	// RolesGranting returns the non-deleted roles with at least one grant of permission.
 	RolesGranting(ctx context.Context, permission string) ([]model.Role, error)
 	// RoleUserIDs returns the users actively assigned to any of the roles.
 	RoleUserIDs(ctx context.Context, roleIDs []string) ([]string, error)
+	// ProjectSite returns the real site of a project, "" when unknown.
+	ProjectSite(ctx context.Context, projectID string) (string, error)
 }
 
 // Engine evaluates relationship checks.
 type Engine interface {
 	Check(ctx context.Context, q schema.Query, subject schema.Subject, extra ...schema.Tuple) (bool, error)
 }
-
-const allowed = authzv1.Reason_REASON_ALLOWED
 
 // Options tune decisions.
 type Options struct {
@@ -87,6 +87,19 @@ func (a *Authorizer) defaultRole(ctx context.Context) (*model.Role, error) {
 	return a.defRole, nil
 }
 
+// roles returns the roles of a subject, default user role included.
+func (a *Authorizer) roles(ctx context.Context, kind model.SubjectKind, id string) ([]model.Role, error) {
+	roles, err := a.dir.SubjectRoles(ctx, kind, id)
+	if err != nil || kind != model.SubjectUser {
+		return roles, err
+	}
+	def, err := a.defaultRole(ctx)
+	if def != nil {
+		roles = append(roles, *def)
+	}
+	return roles, err
+}
+
 // holder is one subject whose permissions must all allow the action.
 type holder struct {
 	kind  model.SubjectKind
@@ -124,6 +137,14 @@ func (a *Authorizer) holders(ctx context.Context, p principal.Principal) ([]hold
 	return nil, nil
 }
 
+// projectSite returns the real site of a project, "" when it is unknown or no project is named.
+func (a *Authorizer) projectSite(ctx context.Context, projectID string) (string, error) {
+	if projectID == "" {
+		return "", nil
+	}
+	return a.dir.ProjectSite(ctx, projectID)
+}
+
 // Decide evaluates a permission on target for p.
 func (a *Authorizer) Decide(ctx context.Context, p principal.Principal, permission, target string, parents []string) (authzv1.Reason, error) {
 	perm, ok := catalog.Get(permission)
@@ -133,7 +154,11 @@ func (a *Authorizer) Decide(ctx context.Context, p principal.Principal, permissi
 	if p.Kind == principal.KindService && p.ID != "" {
 		return authzv1.Reason_REASON_ALLOWED, nil
 	}
-	q, err := schema.ResolveCheck(perm, target, parents)
+	site, err := a.projectSite(ctx, schema.ProjectOf(target, parents))
+	if err != nil {
+		return authzv1.Reason_REASON_DENIED, err
+	}
+	q, err := schema.ResolveCheck(perm, target, parents, site)
 	if err != nil {
 		return authzv1.Reason_REASON_DENIED, nil
 	}
@@ -184,13 +209,9 @@ func Problem(r authzv1.Reason) error {
 	case authzv1.Reason_REASON_ALLOWED:
 		return nil
 	case authzv1.Reason_REASON_STEP_UP_REQUIRED:
-		p := problem.Forbidden("a recent passkey validation is required")
-		p.Code = "step_up_required"
-		return p
+		return problem.Forbidden("a recent passkey validation is required").WithCode("step_up_required")
 	case authzv1.Reason_REASON_ADMIN_MODE_REQUIRED:
-		p := problem.Forbidden("admin mode is required")
-		p.Code = "admin_mode_required"
-		return p
+		return problem.Forbidden("admin mode is required").WithCode("admin_mode_required")
 	}
 	return problem.Forbidden("permission denied")
 }

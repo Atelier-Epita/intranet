@@ -40,7 +40,7 @@ func TestLabelTemplatesAndPrinting(t *testing.T) {
 	if len(e.EventTypes(t, "inventory.label.v1")) != 4 {
 		t.Fatal("invalid template was queued")
 	}
-	e.authz.Set()
+	e.grant()
 	e.expect(http.StatusForbidden, http.MethodGet, "/v1/inventory/label-templates", nil)
 	e.expect(http.StatusForbidden, http.MethodGet, "/v1/inventory/items/"+id+"/label.svg?template=small", nil)
 }

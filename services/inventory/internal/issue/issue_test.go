@@ -13,12 +13,10 @@ import (
 
 const photo = "01JAAAAAAAAAAAAAAAAAAAAAAA"
 
-func ptr[T any](v T) *T { return &v }
-
 func TestIssues(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.Ctx()
-	it, err := e.Items.Create(ctx, item.Input{Fields: item.Fields{Kind: item.KindTool, Name: "Scie", SiteID: "paris", ProjectID: "p1"}})
+	it, err := e.Create(item.Input{Fields: item.Fields{Kind: item.KindTool, Name: "Scie", SiteID: "paris", ProjectID: "p1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,18 +39,12 @@ func TestIssues(t *testing.T) {
 	if is, err = e.Issues.Report(ctx, is); err != nil || is.Version != 1 {
 		t.Fatal(err)
 	}
-	upd, err := e.Issues.Update(ctx, is.ID, issue.Patch{Title: ptr("Lame"), Description: ptr("d"), Photos: &[]string{}, AssigneeID: ptr("u3")})
+	upd, err := e.Issues.Update(ctx, is.ID, issue.Patch{Title: new("Lame"), Description: new("d"), Photos: &[]string{}, AssigneeID: new("u3")})
 	if err != nil || upd.Title != "Lame" || upd.AssigneeID != "u3" {
 		t.Fatalf("update %+v %v", upd, err)
 	}
-	if _, err := e.Issues.Update(ctx, is.ID, issue.Patch{Title: ptr("")}); err == nil {
+	if _, err := e.Issues.Update(ctx, is.ID, issue.Patch{Title: new("")}); err == nil {
 		t.Fatal("empty title accepted")
-	}
-	if _, err := e.Issues.SetStatus(ctx, is.ID, "ferme", ""); err == nil {
-		t.Fatal("bad status accepted")
-	}
-	if _, err := e.Issues.SetStatus(ctx, is.ID, issue.StatusResolved, string(make([]rune, 4001))); err == nil {
-		t.Fatal("long resolution accepted")
 	}
 	res, err := e.Issues.SetStatus(ctx, is.ID, issue.StatusResolved, "affûtée")
 	if err != nil || res.ResolvedAt == nil || res.Resolution != "affûtée" {

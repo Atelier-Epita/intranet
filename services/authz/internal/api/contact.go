@@ -16,7 +16,7 @@ const contactImagePath = "/v1/public/settings/contact-email.svg"
 func (h *Handler) contactImage(c *gin.Context) {
 	org, _, err := h.Store.Organization(c.Request.Context())
 	if err != nil {
-		storeDown(c, err)
+		httpx.Fail(c, unavailable(err))
 		return
 	}
 	if org.ContactEmail == "" {

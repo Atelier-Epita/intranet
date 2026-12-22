@@ -1,5 +1,7 @@
 package index
 
+import "encoding/json"
+
 // Analysis: "folded" (lowercase + ASCII folding + French elision) for exact words and prefixes,
 // "french_folded" (adds French stop words and light stemming), "edge" (index-time edge n-grams
 // for search-as-you-type on titles and keywords).
@@ -57,8 +59,8 @@ const mappings = `{
 }`
 
 // template returns the index template body for indices matching name.
-func template(name string) string {
-	return `{
+func template(name string) json.RawMessage {
+	return json.RawMessage(`{
   "index_patterns": ["` + name + `*"],
   "priority": 100,
   "template": {
@@ -71,5 +73,5 @@ func template(name string) string {
     },
     "mappings": ` + mappings + `
   }
-}`
+}`)
 }

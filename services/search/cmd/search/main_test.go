@@ -26,14 +26,6 @@ func freeAddr(t *testing.T) string {
 	return l.Addr().String()
 }
 
-func TestRunConfigError(t *testing.T) {
-	t.Setenv("PRINCIPAL_PUBLIC_KEY", "")
-	t.Setenv("PRINCIPAL_SIGNING_KEY", "")
-	if err := run(context.Background()); err == nil {
-		t.Fatal("missing configuration must fail")
-	}
-}
-
 func TestRun(t *testing.T) {
 	if testing.Short() {
 		t.Skip("integration test")

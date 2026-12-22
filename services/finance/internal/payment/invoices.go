@@ -3,11 +3,11 @@ package payment
 import (
 	"context"
 
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 )
 
 // Invoices settles invoices (incoming payments) and credit notes (outgoing refunds).
@@ -16,7 +16,7 @@ type Invoices struct {
 }
 
 // Settle implements Settler.
-func (i Invoices) Settle(ctx context.Context, cfg settings.Settings, id, site string, amountCents int64, incoming bool) (ledger.Settlement, store.Effects, error) {
+func (i Invoices) Settle(ctx context.Context, cfg settings.Settings, id, site string, amountCents int64, incoming bool) (ledger.Settlement, docstore.Effects, error) {
 	inv, eff, err := i.Invoices.ApplyPayment(ctx, id, amountCents)
 	if err != nil {
 		return ledger.Settlement{}, eff, err

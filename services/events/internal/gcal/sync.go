@@ -2,13 +2,9 @@ package gcal
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"log/slog"
-	"strings"
 	"time"
 
-	"github.com/twmb/franz-go/pkg/kgo"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
@@ -16,7 +12,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/events/internal/event"
 	"github.com/Atelier-Epita/intranet/services/events/internal/store"
 )
@@ -33,21 +28,15 @@ type Mapping struct {
 type Syncer struct {
 	Store    *store.Store
 	Calendar Calendar
-	Log      *slog.Logger
-}
-
-// ServiceContext returns ctx acting as the events service (for audit records).
-func ServiceContext(ctx context.Context) context.Context {
-	return principal.WithContext(ctx, principal.Principal{ID: store.Service, Kind: principal.KindService})
 }
 
 // Sync pushes or removes one event according to its current state.
 func (s *Syncer) Sync(ctx context.Context, id string) error {
-	e, found, err := store.Get[event.Event](ctx, s.Store.Calendar, store.ByID(id))
+	e, found, err := mongox.Get[event.Event](ctx, s.Store.Calendar, mongox.ByID(id))
 	if err != nil {
 		return err
 	}
-	m, mapped, err := store.Get[Mapping](ctx, s.Store.Google, store.ByID(id))
+	m, mapped, err := mongox.Get[Mapping](ctx, s.Store.Google, mongox.ByID(id))
 	if err != nil {
 		return err
 	}
@@ -61,7 +50,7 @@ func (s *Syncer) Sync(ctx context.Context, id string) error {
 			return err
 		}
 		next := Mapping{EventID: id, GoogleID: gid, Version: e.Version, SyncedAt: time.Now().UTC()}
-		rec := store.Record(ctx, "events.google.push", e.ARN().String())
+		rec := s.Store.Record(ctx, "events.google.push", e.ARN().String())
 		err := s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
 			_, err := s.Store.Google.ReplaceOne(ctx,
 				bson.D{{Key: "_id", Value: id}, {Key: "version", Value: bson.D{{Key: "$lt", Value: e.Version}}}},
@@ -80,7 +69,7 @@ func (s *Syncer) Sync(ctx context.Context, id string) error {
 		if !found {
 			site = arn.Wildcard
 		}
-		rec := store.Record(ctx, "events.google.remove", event.ARN(site, id).String())
+		rec := s.Store.Record(ctx, "events.google.remove", arn.New("events", site, "event", id).String())
 		return s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
 			_, err := s.Store.Google.DeleteOne(ctx, bson.D{{Key: "_id", Value: id}, {Key: "version", Value: m.Version}})
 			return err
@@ -97,12 +86,12 @@ type idDoc struct {
 // events checked and the errors joined (one failure does not stop the others).
 func (s *Syncer) SyncAll(ctx context.Context) (int, error) {
 	proj := options.Find().SetProjection(bson.D{{Key: "_id", Value: 1}})
-	public, err := store.Find[idDoc](ctx, s.Store.Calendar,
+	public, err := mongox.Find[idDoc](ctx, s.Store.Calendar,
 		mongox.NotDeleted(bson.D{{Key: "visibility", Value: event.Public}}), proj)
 	if err != nil {
 		return 0, err
 	}
-	mapped, err := store.Find[idDoc](ctx, s.Store.Google, bson.D{}, proj)
+	mapped, err := mongox.Find[idDoc](ctx, s.Store.Google, bson.D{}, proj)
 	if err != nil {
 		return 0, err
 	}
@@ -120,18 +109,8 @@ func (s *Syncer) SyncAll(ctx context.Context) (int, error) {
 	return len(seen), errors.Join(errs...)
 }
 
-// Handler returns the Kafka handler for events.event.v1. Errors are retried by the consumer
-// (then sent to the dead letter topic; the periodic SyncAll repairs what is left).
-func (s *Syncer) Handler() func(context.Context, *kgo.Record) error {
-	return func(ctx context.Context, rec *kgo.Record) error {
-		var ev cloudevent.Event
-		if err := json.Unmarshal(rec.Value, &ev); err != nil || ev.Subject == "" {
-			s.Log.WarnContext(ctx, "dropping malformed event", "topic", rec.Topic, "offset", rec.Offset)
-			return nil
-		}
-		if !strings.HasPrefix(ev.Type, "events.event.") {
-			return nil
-		}
-		return s.Sync(ServiceContext(ev.Context(ctx)), ev.Subject)
-	}
+// Handle syncs the event of an events.event.v1 message. Errors are retried by the consumer (then
+// sent to the dead letter topic; the periodic SyncAll repairs what is left).
+func (s *Syncer) Handle(ctx context.Context, ev cloudevent.Event) error {
+	return s.Sync(ctx, ev.Subject)
 }

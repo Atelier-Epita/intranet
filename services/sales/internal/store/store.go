@@ -1,7 +1,7 @@
-// Package store holds the sales MongoDB collections, indexes, transactions and helpers.
+// Package store holds the sales MongoDB collections, indexes and write helpers.
 //
-// Catalogue documents are plain versioned documents: every write runs in a MongoDB transaction
-// that also enqueues the domain events and audit records in the outbox.
+// Documents are versioned: every write runs in a MongoDB transaction that also enqueues the
+// domain events and audit records in the outbox.
 package store
 
 import (
@@ -11,8 +11,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
-	"github.com/Atelier-Epita/intranet/pkg/outbox"
 )
 
 // Service is the service name used in events and audit records.
@@ -20,9 +20,7 @@ const Service = "sales"
 
 // Store gives access to the sales database.
 type Store struct {
-	Client *mongo.Client
-	DB     *mongo.Database
-	outbox *outbox.Outbox
+	*docstore.Store
 
 	Categories *mongo.Collection
 	Products   *mongo.Collection
@@ -48,7 +46,7 @@ type Store struct {
 // New returns a store on db.
 func New(client *mongo.Client, db *mongo.Database) *Store {
 	return &Store{
-		Client: client, DB: db, outbox: outbox.New(db),
+		Store:      docstore.New(client, db, Service),
 		Categories: db.Collection("categories"), Products: db.Collection("products"), Assets: db.Collection("assets"),
 		Promotions: db.Collection("promotions"), Orders: db.Collection("orders"), Revisions: db.Collection("order_revisions"),
 		Counters: db.Collection("counters"), Items: db.Collection("production_items"),
@@ -57,69 +55,41 @@ func New(client *mongo.Client, db *mongo.Database) *Store {
 	}
 }
 
-func idx(keys ...string) mongo.IndexModel {
-	d := bson.D{}
-	for _, k := range keys {
-		d = append(d, bson.E{Key: k, Value: 1})
-	}
-	return mongo.IndexModel{Keys: d}
-}
-
-// unique is a unique compound index.
-func unique(keys ...string) mongo.IndexModel {
-	m := idx(keys...)
-	m.Options = options.Index().SetUnique(true)
-	return m
-}
-
 // uniqueWhenSet is a unique index on key applied to the documents holding it.
 func uniqueWhenSet(key string) mongo.IndexModel {
 	return mongo.IndexModel{Keys: bson.D{{Key: key, Value: 1}}, Options: options.Index().SetUnique(true).
 		SetPartialFilterExpression(bson.D{{Key: key, Value: bson.D{{Key: "$exists", Value: true}}}})}
 }
 
-func partial(key string) mongo.IndexModel {
-	return mongo.IndexModel{Keys: bson.D{{Key: key, Value: 1}}, Options: options.Index().
-		SetPartialFilterExpression(bson.D{{Key: key, Value: bson.D{{Key: "$exists", Value: true}}}})}
-}
-
 // EnsureIndexes creates every index (one per query path).
 func (s *Store) EnsureIndexes(ctx context.Context) error {
-	sets := []struct {
-		c *mongo.Collection
-		m []mongo.IndexModel
-	}{
-		{s.Categories, []mongo.IndexModel{uniqueWhenSet("name_key"), idx("deleted_at", "_id"), partial("purge_at")}},
-		{s.Products, []mongo.IndexModel{
+	idx := mongox.Index
+	return mongox.Indexes{
+		s.Categories: {uniqueWhenSet("name_key"), idx("deleted_at", "_id"), mongox.WhenSet("purge_at")},
+		s.Products: {
 			uniqueWhenSet("sku_keys"), idx("deleted_at", "_id"), idx("deleted_at", "category_id", "_id"),
 			idx("deleted_at", "kind", "_id"), idx("deleted_at", "active", "_id"), idx("search_terms", "_id"),
-			idx("components.product_id"), partial("purge_at"),
-		}},
-		{s.Assets, []mongo.IndexModel{idx("owner_type", "owner_id", "deleted_at", "_id"), idx("file_id")}},
-		{s.Promotions, []mongo.IndexModel{uniqueWhenSet("code_key"), idx("deleted_at", "_id"), idx("deleted_at", "active", "_id"),
-			idx("search_terms", "_id")}},
-		{s.Orders, []mongo.IndexModel{
+			idx("components.product_id"), mongox.WhenSet("purge_at"),
+		},
+		s.Assets: {idx("owner_type", "owner_id", "deleted_at", "_id"), idx("file_id")},
+		s.Promotions: {uniqueWhenSet("code_key"), idx("deleted_at", "_id"), idx("deleted_at", "active", "_id"),
+			idx("search_terms", "_id")},
+		s.Orders: {
 			uniqueWhenSet("number"), idx("deleted_at", "_id"), idx("deleted_at", "site_id", "_id"),
 			idx("deleted_at", "status", "_id"), idx("deleted_at", "customer_id", "_id"), idx("search_terms", "_id"),
 			idx("documents.id"),
-		}},
-		{s.Revisions, []mongo.IndexModel{idx("order_id", "revision")}},
-		{s.Items, []mongo.IndexModel{
+		},
+		s.Revisions: {idx("order_id", "revision")},
+		s.Items: {
 			uniqueWhenSet("code"), idx("order_id", "_id"), idx("order_id", "line_id", "_id"), idx("project_id", "_id"),
-			partial("parent_id"), idx("status", "_id"), idx("site_id", "_id"),
-		}},
-		{s.Tasks, []mongo.IndexModel{
+			mongox.WhenSet("parent_id"), idx("status", "_id"), idx("site_id", "_id"),
+		},
+		s.Tasks: {
 			idx("order_id", "_id"), idx("item_id", "position"), idx("assignee_id", "status", "_id"), idx("status", "_id"),
-		}},
-		{s.ItemEvents, []mongo.IndexModel{idx("item_id", "_id"), idx("order_id", "_id")}},
-		{s.Designs, []mongo.IndexModel{idx("order_id", "_id"), idx("order_id", "asset_id")}},
-		{s.Reservations, []mongo.IndexModel{unique("order_id", "line_id"), idx("order_id", "_id")}},
-		{s.Links, []mongo.IndexModel{idx("order_id", "_id"), idx("kind", "ref_id")}},
-	}
-	for _, set := range sets {
-		if err := mongox.EnsureIndexes(ctx, set.c, set.m...); err != nil {
-			return err
-		}
-	}
-	return nil
+		},
+		s.ItemEvents:   {idx("item_id", "_id"), idx("order_id", "_id")},
+		s.Designs:      {idx("order_id", "_id"), idx("order_id", "asset_id")},
+		s.Reservations: {mongox.Unique("order_id", "line_id"), idx("order_id", "_id")},
+		s.Links:        {idx("order_id", "_id"), idx("kind", "ref_id")},
+	}.Ensure(ctx)
 }

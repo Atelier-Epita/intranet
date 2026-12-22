@@ -177,7 +177,7 @@ func TestDepartureAndErasure(t *testing.T) {
 		t.Fatalf("restore active: %v", err)
 	}
 	d, err := e.Members.Delete(ctx, v.ID)
-	if err != nil || d.DeletedAt == nil || !d.PurgeAt.Equal(e.Clock.T.Add(15*24*time.Hour)) ||
+	if err != nil || d.DeletedAt == nil || !d.PurgeAt.Equal(e.Clock.Now().Add(15*24*time.Hour)) ||
 		!e.Workspace.IsSuspended(v.WorkspaceEmail) || e.Directory.IsEnabled(v.ID) {
 		t.Fatalf("delete: %v %+v", err, d)
 	}
@@ -198,7 +198,7 @@ func TestDepartureAndErasure(t *testing.T) {
 	if n, err := e.Members.PurgeDue(context.Background()); n != 0 || err != nil {
 		t.Fatalf("purged too early: %d %v", n, err)
 	}
-	e.Clock.T = e.Clock.T.Add(16 * 24 * time.Hour)
+	e.Clock.Advance(16 * 24 * time.Hour)
 	if n, err := e.Members.PurgeDue(context.Background()); n != 1 || err != nil {
 		t.Fatalf("purge: %d %v", n, err)
 	}

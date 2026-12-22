@@ -8,7 +8,6 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 )
 
 // MonthFlow is the money received and paid out during one month (YYYY-MM).
@@ -93,7 +92,6 @@ func (s *Service) Aging(ctx context.Context, scope authzclient.Scope, site, toda
 		return nil, err
 	}
 	d30, d60 := t.AddDate(0, 0, -30).Format(time.DateOnly), t.AddDate(0, 0, -60).Format(time.DateOnly)
-	due := bson.D{{Key: "$subtract", Value: bson.A{"$gross_cents", bson.D{{Key: "$add", Value: bson.A{"$paid_cents", "$credited_cents"}}}}}}
 	bucket := bson.D{{Key: "$switch", Value: bson.D{
 		{Key: "branches", Value: bson.A{
 			bson.D{{Key: "case", Value: bson.D{{Key: "$gte", Value: bson.A{"$due_date", today}}}}, {Key: "then", Value: NotDue}},
@@ -103,8 +101,7 @@ func (s *Service) Aging(ctx context.Context, scope authzclient.Scope, site, toda
 		{Key: "default", Value: Late60p},
 	}}}
 	pipeline := mongo.Pipeline{
-		{{Key: "$match", Value: match(scope, site, bson.E{Key: "kind", Value: invoice.KindInvoice},
-			bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: invoice.Unpaid}}})}},
+		{{Key: "$match", Value: unpaid(scope, site)}},
 		{{Key: "$group", Value: bson.D{{Key: "_id", Value: bucket}, {Key: "total_cents", Value: bson.D{{Key: "$sum", Value: due}}},
 			{Key: "count", Value: bson.D{{Key: "$sum", Value: 1}}}}}},
 	}

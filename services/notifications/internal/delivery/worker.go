@@ -10,8 +10,11 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
+	"github.com/Atelier-Epita/intranet/services/notifications/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/store"
 )
@@ -24,10 +27,46 @@ type Sender interface {
 	Send(ctx context.Context, d model.Delivery) error
 }
 
-// PermanentError marks a failure that retrying cannot fix (no address, webhook gone, 4xx).
-type PermanentError struct{ Reason string }
+// Error is a failed attempt with a short, PII-free reason for the delivery log (e.g. "http_503").
+type Error struct {
+	Reason string
+	// Permanent failures cannot be fixed by retrying (no address, webhook gone, 4xx).
+	Permanent bool
+}
 
-func (e *PermanentError) Error() string { return "permanent delivery failure: " + e.Reason }
+func (e *Error) Error() string { return "delivery failure: " + e.Reason }
+
+// Permanent returns an Error that is not retried.
+func Permanent(reason string) error { return &Error{Reason: reason, Permanent: true} }
+
+// Transient returns an Error to retry.
+func Transient(reason string) error { return &Error{Reason: reason} }
+
+// Reason returns the reason of err for the delivery log.
+func Reason(err error) string {
+	if e, ok := errors.AsType[*Error](err); ok {
+		return e.Reason
+	}
+	return "error"
+}
+
+// Contacts resolves member contacts.
+type Contacts interface {
+	Contact(ctx context.Context, id string) (clients.Contact, bool, error)
+}
+
+// Reach returns the contact of a member, or a failure when they left (deleted members included,
+// until they are restored).
+func Reach(ctx context.Context, cs Contacts, userID string) (clients.Contact, error) {
+	c, found, err := cs.Contact(ctx, userID)
+	switch {
+	case err != nil:
+		return c, Transient("members_unavailable")
+	case !found || !c.Reachable():
+		return c, Permanent("member_unreachable")
+	}
+	return c, nil
+}
 
 // Sleep waits for d or until ctx ends.
 func Sleep(ctx context.Context, d time.Duration) error {
@@ -41,27 +80,16 @@ func Sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// Permanent returns a PermanentError.
-func Permanent(reason string) error { return &PermanentError{Reason: reason} }
-
-// Reason returns a short, PII-free error class for the delivery log.
-func Reason(err error) string {
-	if pe, ok := errors.AsType[*PermanentError](err); ok {
-		return pe.Reason
-	}
-	if te, ok := errors.AsType[*TransientError](err); ok {
-		return te.Reason
-	}
-	return "error"
+// Settings holds the retry settings of the queue.
+type Settings struct {
+	// MaxAttempts before a delivery is marked failed; Backoff is the first retry delay (doubled
+	// each attempt, capped at MaxBackoff).
+	MaxAttempts int
+	Backoff     time.Duration
+	MaxBackoff  time.Duration
+	// Batch caps the deliveries sent per run.
+	Batch int
 }
-
-// TransientError is a retryable failure with a short reason (e.g. "http_503", "smtp_421").
-type TransientError struct{ Reason string }
-
-func (e *TransientError) Error() string { return "delivery failure: " + e.Reason }
-
-// Transient returns a TransientError.
-func Transient(reason string) error { return &TransientError{Reason: reason} }
 
 // FailedData is the payload of notifications.delivery.failed (identifiers only).
 type FailedData struct {
@@ -79,16 +107,11 @@ type FailedData struct {
 type Worker struct {
 	Store   *store.Store
 	Senders map[catalog.Channel]Sender
-	// MaxAttempts before a delivery is marked failed; Backoff is the first retry delay (doubled
-	// each attempt, capped at MaxBackoff); Lease is how long a claimed delivery stays reserved.
-	MaxAttempts int
-	Backoff     time.Duration
-	MaxBackoff  time.Duration
-	Lease       time.Duration
-	// Batch caps the deliveries sent per run; Spacing rate-limits a channel (e.g. e-mail).
-	Batch   int
+	Settings
+	// Lease is how long a claimed delivery stays reserved; Spacing rate-limits a channel (e.g. e-mail).
+	Lease   time.Duration
 	Spacing map[catalog.Channel]time.Duration
-	Now     func() time.Time
+	Clock   clock.Func
 	Sleep   func(ctx context.Context, d time.Duration) error
 	Log     *slog.Logger
 
@@ -97,7 +120,7 @@ type Worker struct {
 
 // claim reserves the next due delivery; found is false when none is due.
 func (w *Worker) claim(ctx context.Context) (model.Delivery, bool, error) {
-	now := w.Now()
+	now := w.Clock.Now()
 	var d model.Delivery
 	err := w.Store.Deliveries.FindOneAndUpdate(ctx, bson.D{
 		{Key: "status", Value: model.StatusPending}, {Key: "next_attempt_at", Value: bson.D{{Key: "$lte", Value: now}}},
@@ -148,20 +171,20 @@ func (w *Worker) space(ctx context.Context, c catalog.Channel) error {
 	if w.last == nil {
 		w.last = map[catalog.Channel]time.Time{}
 	}
-	if wait := w.last[c].Add(gap).Sub(w.Now()); wait > 0 {
+	if wait := w.last[c].Add(gap).Sub(w.Clock.Now()); wait > 0 {
 		if err := w.Sleep(ctx, wait); err != nil {
 			return err
 		}
 	}
-	w.last[c] = w.Now()
+	w.last[c] = w.Clock.Now()
 	return nil
 }
 
 // complete records the outcome of an attempt.
 func (w *Worker) complete(ctx context.Context, d model.Delivery, sendErr error) error {
-	now := w.Now()
+	now := w.Clock.Now()
 	if sendErr == nil {
-		_, err := w.Store.Deliveries.UpdateOne(ctx, store.ByID(d.ID), bson.D{{Key: "$set", Value: bson.D{
+		_, err := w.Store.Deliveries.UpdateOne(ctx, mongox.ByID(d.ID), bson.D{{Key: "$set", Value: bson.D{
 			{Key: "status", Value: model.StatusSent}, {Key: "sent_at", Value: now}, {Key: "updated_at", Value: now},
 			{Key: "last_error", Value: ""}, {Key: "lease_until", Value: time.Time{}},
 		}}})
@@ -169,10 +192,10 @@ func (w *Worker) complete(ctx context.Context, d model.Delivery, sendErr error) 
 	}
 	reason := Reason(sendErr)
 	w.Log.WarnContext(ctx, "delivery failed", "delivery", d.ID, "channel", d.Channel, "attempt", d.Attempts, "reason", reason)
-	_, permanent := errors.AsType[*PermanentError](sendErr)
-	if !permanent && d.Attempts < w.MaxAttempts {
+	e, ok := errors.AsType[*Error](sendErr)
+	if (!ok || !e.Permanent) && d.Attempts < w.MaxAttempts {
 		delay := min(w.Backoff<<min(d.Attempts-1, 20), w.MaxBackoff)
-		_, err := w.Store.Deliveries.UpdateOne(ctx, store.ByID(d.ID), bson.D{{Key: "$set", Value: bson.D{
+		_, err := w.Store.Deliveries.UpdateOne(ctx, mongox.ByID(d.ID), bson.D{{Key: "$set", Value: bson.D{
 			{Key: "next_attempt_at", Value: now.Add(delay)}, {Key: "lease_until", Value: time.Time{}},
 			{Key: "last_error", Value: reason}, {Key: "updated_at", Value: now},
 		}}})
@@ -180,13 +203,11 @@ func (w *Worker) complete(ctx context.Context, d model.Delivery, sendErr error) 
 	}
 	data := FailedData{DeliveryID: d.ID, EventID: d.Message.EventID, Type: d.Message.Type, Channel: d.Channel,
 		UserID: d.UserID, WebhookID: d.WebhookID, Attempts: d.Attempts, Reason: reason}
-	return mongox.WithTransaction(ctx, w.Store.Client, func(ctx context.Context) error {
-		if _, err := w.Store.Deliveries.UpdateOne(ctx, store.ByID(d.ID), bson.D{{Key: "$set", Value: bson.D{
+	return w.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
+		_, err := w.Store.Deliveries.UpdateOne(ctx, mongox.ByID(d.ID), bson.D{{Key: "$set", Value: bson.D{
 			{Key: "status", Value: model.StatusFailed}, {Key: "lease_until", Value: time.Time{}},
 			{Key: "last_error", Value: reason}, {Key: "updated_at", Value: now},
-		}}}); err != nil {
-			return err
-		}
-		return w.Store.Publish(ctx, EventFailed, d.ID, data)
+		}}})
+		return docstore.Effects{Events: []docstore.Event{{Type: EventFailed, Subject: d.ID, Data: data}}}, err
 	})
 }

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -82,8 +83,8 @@ func TestMFA(t *testing.T) {
 		t.Fatal("expired ceremony accepted")
 	}
 
-	for _, at := range []time.Time{now, now.Add(-time.Second), now.Add(-time.Hour)} {
-		if err := s.AddMFAFailure(ctx, "u1", at); err != nil {
+	for i, at := range []time.Time{now, now.Add(-time.Second), now.Add(-time.Hour)} {
+		if err := s.FailMFAAttempt(ctx, fmt.Sprint("a", i), "u1", at); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -97,13 +98,18 @@ func TestMFA(t *testing.T) {
 		t.Fatalf("failures after clear: %d", n)
 	}
 
-	if found, err := s.DeleteFactor(ctx, "u2", "f2"); err != nil || found {
-		t.Fatalf("delete foreign factor: %v %v", found, err)
+	for _, tc := range []struct {
+		user string
+		left int64
+	}{{"u2", 2}, {"u1", 1}} {
+		if err := s.DeleteFactor(ctx, tc.user, "f2"); err != nil {
+			t.Fatal(err)
+		}
+		if n, _ := s.CountFactors(ctx, "u1"); n != tc.left {
+			t.Fatalf("factors of u1 after a deletion by %s: %d", tc.user, n)
+		}
 	}
-	if found, err := s.DeleteFactor(ctx, "u1", "f2"); err != nil || !found {
-		t.Fatalf("delete factor: %v %v", found, err)
-	}
-	_ = s.AddMFAFailure(ctx, "u1", now)
+	_ = s.FailMFAAttempt(ctx, "a9", "u1", now)
 	_ = s.InsertCeremony(ctx, c)
 	if err := s.DeleteUserMFA(ctx, "u1"); err != nil {
 		t.Fatal(err)

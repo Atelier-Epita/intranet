@@ -73,3 +73,16 @@ func RunEvery(ctx context.Context, l *Lease, interval time.Duration, log *slog.L
 		}
 	}
 }
+
+// Every is RunEvery under the lease name, held for two intervals, for jobs returning the number of
+// items processed; non-zero counts are logged with the message what.
+func Every(ctx context.Context, db *mongo.Database, name string, interval time.Duration, log *slog.Logger, what string,
+	job func(context.Context) (int, error)) {
+	RunEvery(ctx, New(db, name, 2*interval), interval, log, func(ctx context.Context) error {
+		n, err := job(ctx)
+		if n > 0 {
+			log.InfoContext(ctx, what, "count", n)
+		}
+		return err
+	})
+}

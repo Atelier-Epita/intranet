@@ -4,20 +4,16 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
-
-// MaxReason bounds the reason of a failure.
-const MaxReason = 500
 
 // FailureInput reports a unit that cannot be finished (spoiled garment, wrong print…).
 type FailureInput struct {
@@ -47,7 +43,7 @@ type Failure struct {
 func (s *Service) ReportFailure(ctx context.Context, it Item, in FailureInput) (Failure, error) {
 	in.Reason = strings.TrimSpace(in.Reason)
 	switch {
-	case in.Reason == "" || len([]rune(in.Reason)) > MaxReason:
+	case in.Reason == "":
 		return Failure{}, problem.Validation(map[string]string{"reason": "required"})
 	case in.TaskID != "" && !ids.Valid(in.TaskID):
 		return Failure{}, problem.Validation(map[string]string{"task_id": "invalid"})
@@ -59,15 +55,8 @@ func (s *Service) ReportFailure(ctx context.Context, it Item, in FailureInput) (
 	}
 	replace := in.Replace == nil || *in.Replace
 	var out Failure
-	for attempt := 0; ; attempt++ {
-		err := s.failOnce(ctx, it.ID, in, replace, &out)
-		if err != nil && problem.From(err).Code == "item_exists" && attempt < codeRetries {
-			continue
-		}
-		if err != nil {
-			return Failure{}, err
-		}
-		break
+	if err := withNewCodes(func() error { return s.failOnce(ctx, it.ID, in, replace, &out) }); err != nil {
+		return Failure{}, err
 	}
 	if in.Rebuy {
 		out.NeedID, out.NeedFailed = s.rebuy(ctx, out)
@@ -76,31 +65,31 @@ func (s *Service) ReportFailure(ctx context.Context, it Item, in FailureInput) (
 }
 
 func (s *Service) failOnce(ctx context.Context, id string, in FailureInput, replace bool, out *Failure) error {
-	return s.write(ctx, "item", func(ctx context.Context) (store.Effects, error) {
+	return s.Store.Write(ctx, "item", func(ctx context.Context) (docstore.Effects, error) {
 		*out = Failure{}
 		cur, err := s.Item(ctx, id)
 		if err != nil {
-			return store.Effects{}, err
+			return docstore.Effects{}, err
 		}
 		if !cur.Live() {
-			return store.Effects{}, problem.Conflict("item_inactive", "the item is already failed or cancelled")
+			return docstore.Effects{}, problem.Conflict("item_inactive", "the item is already failed or cancelled")
 		}
-		tasks, err := store.Find[Task](ctx, s.Store.Tasks, bson.D{{Key: "item_id", Value: cur.ID}})
+		tasks, err := s.tasksBy(ctx, "item_id", cur.ID)
 		if err != nil {
-			return store.Effects{}, store.Unavailable(err)
+			return docstore.Effects{}, err
 		}
-		now := s.now()
+		now := s.Clock.Now()
 		var evs []Event
 		if in.TaskID != "" {
 			i := slices.IndexFunc(tasks, func(t Task) bool { return t.ID == in.TaskID })
 			if i < 0 {
-				return store.Effects{}, problem.Validation(map[string]string{"task_id": "invalid"})
+				return docstore.Effects{}, problem.Validation(map[string]string{"task_id": "invalid"})
 			}
 			t := tasks[i]
 			t.Status, t.UpdatedAt, t.DoneAt = TaskFailed, now, nil
 			t.Version++
 			if err := store.Put(ctx, s.Store.Tasks, t.ID, t.Version, t); err != nil {
-				return store.Effects{}, err
+				return docstore.Effects{}, err
 			}
 			tasks[i] = t
 			evs = append(evs, s.event(ctx, cur.OrderID, cur.ID, t.ID, ActTaskStatus, map[string]string{"name": t.Name, "to": TaskFailed}))
@@ -108,35 +97,24 @@ func (s *Service) failOnce(ctx context.Context, id string, in FailureInput, repl
 		cur.Status, cur.FailureReason, cur.UpdatedAt = ItemFailed, in.Reason, now
 		cur.Version++
 		if err := store.Put(ctx, s.Store.Items, cur.ID, cur.Version, cur); err != nil {
-			return store.Effects{}, err
+			return docstore.Effects{}, err
 		}
 		out.Item = cur
 		evs = append(evs, s.event(ctx, cur.OrderID, cur.ID, in.TaskID, ActFailed, map[string]string{"reason": in.Reason}))
-		effects := []store.Event{{Type: "sales.item.failed", Subject: cur.ID, Site: cur.SiteID, Data: Data{OrderID: cur.OrderID,
-			SiteID: cur.SiteID, ProjectID: cur.ProjectID, ItemID: cur.ID, Status: ItemFailed}}}
-		touched := map[string]bool{}
-		if cur.ParentID != "" {
-			touched[cur.ParentID] = true
-		}
+		eff := s.effect(ctx, "failed", "sales.item.report_failure", cur, Data{Status: ItemFailed})
 		if replace {
 			rep, copies := s.replacement(ctx, cur, tasks, now)
-			if err := s.insertItems(ctx, []Item{rep}, copies); err != nil {
-				return store.Effects{}, err
+			if err := s.insert(ctx, []Item{rep}, copies, nil); err != nil {
+				return docstore.Effects{}, err
 			}
 			out.Replacement = &rep
 			evs = append(evs, s.event(ctx, cur.OrderID, rep.ID, "", ActCreated, map[string]string{"code": rep.Code, "replaces": cur.ID}))
-			effects = append(effects, store.Event{Type: "sales.item.created", Subject: rep.ID, Site: rep.SiteID, Data: Data{OrderID: rep.OrderID,
-				SiteID: rep.SiteID, ProjectID: rep.ProjectID, ItemID: rep.ID, Count: 1}})
+			eff.Events = append(eff.Events, itemEvent("created", rep, Data{Count: 1}))
 		}
-		if len(touched) > 0 {
-			if err := s.refresh(ctx, touched); err != nil {
-				return store.Effects{}, err
-			}
+		if err := s.refresh(ctx, map[string]bool{cur.ParentID: true}); err != nil {
+			return docstore.Effects{}, err
 		}
-		if err := s.insertEvents(ctx, evs); err != nil {
-			return store.Effects{}, err
-		}
-		return store.Effects{Events: effects, Audit: audits(ctx, "sales.item.report_failure", cur.ARN().String())}, nil
+		return eff, store.Insert(ctx, s.Store.ItemEvents, evs...)
 	})
 }
 
@@ -147,15 +125,12 @@ func (s *Service) replacement(ctx context.Context, failed Item, tasks []Task, no
 		ParentID: failed.ParentID, Index: failed.Index, Count: failed.Count, Attributes: cloneAttrs(failed.Attributes),
 		Notes: failed.Notes, Status: ItemTodo, ReplacesID: failed.ID, AssetIDs: slices.Clone(failed.AssetIDs),
 		CreatedBy: principal.FromContext(ctx).ID, CreatedAt: now, UpdatedAt: now}
-	sort.SliceStable(tasks, func(i, j int) bool { return tasks[i].Position < tasks[j].Position })
+	slices.SortStableFunc(tasks, func(a, b Task) int { return a.Position - b.Position })
 	copies := make([]Task, len(tasks))
 	for i, t := range tasks {
 		copies[i] = Task{ID: ids.New(), Version: 1, OrderID: t.OrderID, SiteID: t.SiteID, ProjectID: t.ProjectID, ItemID: rep.ID,
 			LineID: t.LineID, ProductID: t.ProductID, Name: t.Name, Mode: t.Mode, Position: t.Position, Status: TaskTodo,
-			Text: t.Text, AssetIDs: slices.Clone(t.AssetIDs), CreatedAt: now, UpdatedAt: now}
-		if copies[i].AssetIDs == nil {
-			copies[i].AssetIDs = []string{}
-		}
+			Text: t.Text, AssetIDs: append([]string{}, t.AssetIDs...), CreatedAt: now, UpdatedAt: now}
 	}
 	return rep, copies
 }
@@ -163,9 +138,6 @@ func (s *Service) replacement(ctx context.Context, failed Item, tasks []Task, no
 // rebuy asks the project for the blank of the replacement; the failure is already stored, so an
 // error only sets the failed flag.
 func (s *Service) rebuy(ctx context.Context, f Failure) (string, bool) {
-	if s.Projects == nil {
-		return "", true
-	}
 	it := f.Item
 	if f.Replacement != nil {
 		it = *f.Replacement
@@ -175,24 +147,8 @@ func (s *Service) rebuy(ctx context.Context, f Failure) (string, bool) {
 		desc = fmt.Sprintf("%s %d/%d", desc, it.Index, it.Count)
 	}
 	if len(it.Attributes) > 0 {
-		keys := make([]string, 0, len(it.Attributes))
-		for k := range it.Attributes {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		vals := make([]string, len(keys))
-		for i, k := range keys {
-			vals[i] = it.Attributes[k]
-		}
-		desc += " (" + strings.Join(vals, ", ") + ")"
+		desc += " (" + strings.Join(it.values(), ", ") + ")"
 	}
-	id, err := s.Projects.CreateNeed(ctx, it.ProjectID, NeedInput{Kind: "product", Description: truncate(desc, 500), Quantity: 1, Unit: "piece"})
+	id, err := s.Projects.CreateNeed(ctx, it.ProjectID, NeedInput{Kind: "product", Description: order.Truncate(desc, 500), Quantity: 1, Unit: "piece"})
 	return id, err != nil
-}
-
-func truncate(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n])
-	}
-	return s
 }

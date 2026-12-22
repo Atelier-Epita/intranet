@@ -136,13 +136,13 @@ func (s Series) endOf(start time.Time) time.Time {
 	if !s.AllDay {
 		return start.Add(s.End.Sub(s.Start))
 	}
-	days := DaysBetween(s.Start.In(s.Location), s.End.In(s.Location))
+	days := daysBetween(s.Start.In(s.Location), s.End.In(s.Location))
 	l := start.In(s.Location)
 	return time.Date(l.Year(), l.Month(), l.Day()+days, 0, 0, 0, 0, s.Location)
 }
 
-// DaysBetween returns the number of calendar days from a to b (both in the same location).
-func DaysBetween(a, b time.Time) int {
+// daysBetween returns the number of calendar days from a to b (both in the same location).
+func daysBetween(a, b time.Time) int {
 	ua := time.Date(a.Year(), a.Month(), a.Day(), 0, 0, 0, 0, time.UTC)
 	ub := time.Date(b.Year(), b.Month(), b.Day(), 0, 0, 0, 0, time.UTC)
 	return int(ub.Sub(ua).Hours() / 24)
@@ -228,6 +228,3 @@ func (s Series) LastEnd() (time.Time, bool, error) {
 	}
 	return last, true, nil
 }
-
-// ExKeyDate formats an all-day EXDATE value.
-func ExKeyDate(t time.Time, loc *time.Location) string { return t.In(loc).Format(dateFormat) }

@@ -8,6 +8,8 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/text"
+	"github.com/Atelier-Epita/intranet/services/inventory/internal/valid"
 )
 
 // Location is a node of a site tree. Path lists the IDs from the root to the node: "/<root>/.../<id>/".
@@ -61,65 +63,46 @@ const MaxDepth = 12
 // ARN returns the resource identifier of a location.
 func ARN(site, id string) arn.ARN { return arn.New("inventory", site, "location", id) }
 
-// SiteParent returns the site ARN passed as authz parent.
-func SiteParent(site string) arn.ARN { return arn.New("settings", site, "site", site) }
+var keyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 
-var (
-	// SiteRe validates site identifiers.
-	SiteRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-	keyRe  = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
-)
+// NameKey folds a name for comparisons between siblings ("Étagère  1" → "etagere 1").
+func NameKey(name string) string { return strings.Join(text.Tokens(name), " ") }
 
 // IDsOf returns the IDs of a materialised path, root first.
 func IDsOf(path string) []string {
 	return strings.FieldsFunc(path, func(r rune) bool { return r == '/' })
 }
 
-type fieldErrors map[string]string
-
-func (f fieldErrors) check(ok bool, field, tag string) {
-	if !ok {
-		f[field] = tag
-	}
-}
-
-func (f fieldErrors) err() error {
-	if len(f) == 0 {
-		return nil
-	}
-	return problem.Validation(f)
-}
-
 // validName rejects "/" which separates names in CSV paths.
 func validName(s string) bool {
 	s = strings.TrimSpace(s)
-	return s != "" && len([]rune(s)) <= 100 && !strings.Contains(s, "/")
+	return s != "" && valid.Max(s, 100) && !strings.Contains(s, "/")
 }
 
 // Validate checks an input (type and parent existence are checked by the service).
 func (in Input) Validate() error {
-	f := fieldErrors{}
-	f.check(SiteRe.MatchString(in.SiteID), "site_id", "site")
-	f.check(keyRe.MatchString(in.Type), "type", "required")
-	f.check(validName(in.Name), "name", "required")
-	f.check(len(in.ParentID) <= 64, "parent_id", "max")
-	f.check(len([]rune(in.Description)) <= 1000, "description", "max")
-	return f.err()
+	f := valid.Fields{}
+	f.Check(arn.ValidSlug(in.SiteID), "site_id", "site")
+	f.Check(keyRe.MatchString(in.Type), "type", "required")
+	f.Check(validName(in.Name), "name", "required")
+	f.Check(len(in.ParentID) <= 64, "parent_id", "max")
+	f.Check(valid.Max(in.Description, 1000), "description", "max")
+	return f.Err()
 }
 
 // Validate checks a patch.
 func (p Patch) Validate() error {
-	f := fieldErrors{}
+	f := valid.Fields{}
 	if p.Name != nil {
-		f.check(validName(*p.Name), "name", "required")
+		f.Check(validName(*p.Name), "name", "required")
 	}
 	if p.Type != nil {
-		f.check(keyRe.MatchString(*p.Type), "type", "required")
+		f.Check(keyRe.MatchString(*p.Type), "type", "required")
 	}
 	if p.Description != nil {
-		f.check(len([]rune(*p.Description)) <= 1000, "description", "max")
+		f.Check(valid.Max(*p.Description, 1000), "description", "max")
 	}
-	return f.err()
+	return f.Err()
 }
 
 var (
@@ -131,4 +114,10 @@ var (
 	errTooDeep        = problem.Validation(map[string]string{"parent_id": "too_deep"})
 )
 
-func unavailable(err error) error { return problem.Unavailable("location store unavailable").Wrap(err) }
+// unavailable converts a store error (nil stays nil).
+func unavailable(err error) error {
+	if err == nil {
+		return nil
+	}
+	return problem.Unavailable("location store unavailable").Wrap(err)
+}

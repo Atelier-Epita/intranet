@@ -2,7 +2,8 @@ package openapi
 
 import (
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -112,24 +113,14 @@ func (o *Operation) object(s map[string]any, depth int) string {
 	if depth >= maxDepth {
 		return "object"
 	}
-	req := map[string]bool{}
-	if r, ok := s["required"].([]any); ok {
-		for _, n := range r {
-			req[fmt.Sprint(n)] = true
-		}
-	}
-	names := make([]string, 0, len(props))
-	for n := range props {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	parts := make([]string, 0, len(names))
-	for _, n := range names {
+	required, _ := s["required"].([]any)
+	parts := make([]string, 0, len(props))
+	for _, n := range slices.Sorted(maps.Keys(props)) {
 		p, _ := props[n].(map[string]any)
 		if r, ok := resolve(o.doc, p).(map[string]any); ok && truthy(r["readOnly"]) {
 			continue
 		}
-		parts = append(parts, n+star(req[n])+": "+o.schema(p, depth+1))
+		parts = append(parts, n+star(slices.Contains(required, any(n)))+": "+o.schema(p, depth+1))
 	}
 	return "{" + strings.Join(parts, ", ") + "}"
 }
@@ -139,14 +130,10 @@ func mergeAll(doc map[string]any, all []any) map[string]any {
 	props, req := map[string]any{}, []any{}
 	for _, a := range all {
 		m, _ := resolve(doc, a).(map[string]any)
-		if p, ok := m["properties"].(map[string]any); ok {
-			for k, v := range p {
-				props[k] = v
-			}
-		}
-		if r, ok := m["required"].([]any); ok {
-			req = append(req, r...)
-		}
+		p, _ := m["properties"].(map[string]any)
+		maps.Copy(props, p)
+		r, _ := m["required"].([]any)
+		req = append(req, r...)
 	}
 	return map[string]any{"type": "object", "properties": props, "required": req}
 }
@@ -173,10 +160,8 @@ func scalar(t string, s map[string]any) string {
 	if f, ok := s["format"].(string); ok {
 		extra = append(extra, f)
 	}
-	lo, hasLo := s["minimum"]
-	hi, hasHi := s["maximum"]
-	if hasLo || hasHi {
-		extra = append(extra, fmt.Sprintf("%v..%v", orEmpty(lo, hasLo), orEmpty(hi, hasHi)))
+	if lo, hi := bound(s["minimum"]), bound(s["maximum"]); lo+hi != "" {
+		extra = append(extra, lo+".."+hi)
 	}
 	if d, ok := s["default"]; ok {
 		extra = append(extra, fmt.Sprintf("=%v", d))
@@ -190,8 +175,9 @@ func scalar(t string, s map[string]any) string {
 	return t + "(" + strings.Join(extra, ",") + ")"
 }
 
-func orEmpty(v any, ok bool) string {
-	if !ok {
+// bound renders a schema limit, empty when there is none.
+func bound(v any) string {
+	if v == nil {
 		return ""
 	}
 	return fmt.Sprint(v)
@@ -235,10 +221,10 @@ func (c *Catalog) Search(query, service string, limit int) []*Operation {
 			hits = append(hits, hit{o, s})
 		}
 	}
-	sort.SliceStable(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
-	out := make([]*Operation, 0, min(limit, len(hits)))
-	for i := 0; i < len(hits) && i < limit; i++ {
-		out = append(out, hits[i].op)
+	slices.SortStableFunc(hits, func(a, b hit) int { return b.score - a.score })
+	out := make([]*Operation, min(limit, len(hits)))
+	for i := range out {
+		out[i] = hits[i].op
 	}
 	return out
 }

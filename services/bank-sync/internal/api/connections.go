@@ -6,17 +6,14 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/bank"
-	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/store"
 )
 
-var errConnNotFound = problem.NotFound("connection_not_found", "connection not found")
-
 func (h *Handler) listConnections(c *gin.Context) {
-	p, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -26,15 +23,9 @@ func (h *Handler) listConnections(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	items, err := h.Bank.Connections(ctx, bank.ConnectionFilter{Scope: scope, Site: site, Status: c.Query("status")}, after(p), p.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	if !h.audited(c, listRecord(ctx, "bank.connection.list", site, nil)) {
-		return
-	}
-	page(c, items, p.Limit, func(v bank.Connection) pagination.Cursor { return pagination.Cursor{ID: v.ID} })
+	items, err := h.Bank.Connections(ctx, bank.ConnectionFilter{Scope: scope, Site: site, Status: c.Query("status")}, after, limit+1)
+	err = h.audited(ctx, err, h.listRecord(ctx, "bank.connection.list", site, nil))
+	httpx.WritePage(c, items, err, limit, func(v bank.Connection) string { return v.ID })
 }
 
 func (h *Handler) createConnection(c *gin.Context) {
@@ -42,21 +33,17 @@ func (h *Handler) createConnection(c *gin.Context) {
 	if !httpx.BindJSON(c, &in) {
 		return
 	}
-	ctx := c.Request.Context()
 	if in.SiteID == "" {
 		httpx.Fail(c, problem.Validation(map[string]string{"site_id": "required"}))
 		return
 	}
-	if err := h.Authz.Check(ctx, PermManage, bank.SiteARN(in.SiteID)); err != nil {
+	ctx := c.Request.Context()
+	if err := h.Authz.Check(ctx, PermManage, arn.Site(in.SiteID)); err != nil {
 		httpx.Fail(c, err)
 		return
 	}
 	conn, err := h.Bank.Create(ctx, in)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, conn)
+	httpx.Write(c, http.StatusCreated, conn, err)
 }
 
 // load returns the connection of the path when the caller holds perm on its site; plain denials of
@@ -65,9 +52,9 @@ func (h *Handler) load(c *gin.Context, perm string) (bank.Connection, bool) {
 	ctx := c.Request.Context()
 	conn, err := h.Bank.Connection(ctx, c.Param("id"))
 	if err == nil {
-		err = h.Authz.Check(ctx, perm, bank.SiteARN(conn.SiteID))
+		err = h.Authz.Check(ctx, perm, arn.Site(conn.SiteID))
 		if perm == PermRead {
-			err = readable(err, errConnNotFound)
+			err = readable(err, bank.ErrConnNotFound)
 		}
 	}
 	if err != nil {
@@ -79,22 +66,18 @@ func (h *Handler) load(c *gin.Context, perm string) (bank.Connection, bool) {
 
 func (h *Handler) getConnection(c *gin.Context) {
 	conn, ok := h.load(c, PermRead)
-	if !ok || !h.audited(c, store.Record(c.Request.Context(), "bank.connection.read", conn.ARN().String())) {
-		return
-	}
-	c.JSON(http.StatusOK, conn)
-}
-
-func (h *Handler) deleteConnection(c *gin.Context) {
-	conn, ok := h.load(c, PermManage)
 	if !ok {
 		return
 	}
-	if err := h.Bank.Delete(c.Request.Context(), conn); err != nil {
-		httpx.Fail(c, err)
-		return
+	ctx := c.Request.Context()
+	err := h.audited(ctx, nil, h.Bank.Store.Record(ctx, "bank.connection.read", conn.ARN().String()))
+	httpx.Write(c, http.StatusOK, conn, err)
+}
+
+func (h *Handler) deleteConnection(c *gin.Context) {
+	if conn, ok := h.load(c, PermManage); ok {
+		httpx.NoContent(c, h.Bank.Delete(c.Request.Context(), conn))
 	}
-	c.Status(http.StatusNoContent)
 }
 
 // callback completes the consent flow. The bank redirects the browser to the web callback page,
@@ -109,25 +92,15 @@ func (h *Handler) callback(c *gin.Context) {
 		return
 	}
 	conn, err := h.Bank.Callback(c.Request.Context(), conn, c.Query("code"), c.Query("state"))
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, conn)
+	httpx.Write(c, http.StatusOK, conn, err)
 }
 
 // reconnect starts a new consent for an expiring, expired or rejected connection.
 func (h *Handler) reconnect(c *gin.Context) {
-	conn, ok := h.load(c, PermManage)
-	if !ok {
-		return
+	if conn, ok := h.load(c, PermManage); ok {
+		conn, err := h.Bank.Reconnect(c.Request.Context(), conn)
+		httpx.Write(c, http.StatusOK, conn, err)
 	}
-	conn, err := h.Bank.Reconnect(c.Request.Context(), conn)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, conn)
 }
 
 // backfill imports the history of a connection since a date.
@@ -148,22 +121,12 @@ func (h *Handler) backfill(c *gin.Context) {
 		return
 	}
 	res, err := h.Bank.Backfill(c.Request.Context(), conn, from)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, res)
+	httpx.Write(c, http.StatusOK, res, err)
 }
 
 func (h *Handler) sync(c *gin.Context) {
-	conn, ok := h.load(c, PermManage)
-	if !ok {
-		return
+	if conn, ok := h.load(c, PermManage); ok {
+		res, err := h.Bank.Sync(c.Request.Context(), conn)
+		httpx.Write(c, http.StatusOK, res, err)
 	}
-	res, err := h.Bank.Sync(c.Request.Context(), conn)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, res)
 }

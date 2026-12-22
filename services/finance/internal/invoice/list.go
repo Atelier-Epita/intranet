@@ -33,55 +33,30 @@ type Filter struct {
 }
 
 // Today returns the current date in the service time zone (YYYY-MM-DD).
-func (s *Service) Today() string { return s.now().In(s.tz()).Format(time.DateOnly) }
-
-// OverdueFilter returns the conditions of overdue invoices on date today.
-func OverdueFilter(today string) bson.D {
-	return bson.D{{Key: "kind", Value: KindInvoice}, {Key: "status", Value: bson.D{{Key: "$in", Value: Unpaid}}},
-		{Key: "due_date", Value: bson.D{{Key: "$lt", Value: today}}}}
-}
+func (s *Service) Today() string { return s.Clock.Now().In(s.TZ).Format(time.DateOnly) }
 
 // List returns a page of live invoices within the scope.
 func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]Invoice, error) {
-	d := mongox.NotDeleted(bson.D{})
-	for _, kv := range [][2]string{{"site_id", f.Site}, {"project_id", f.Project}, {"customer_id", f.Customer}, {"order_id", f.Order}, {"kind", f.Kind}} {
-		if kv[1] != "" {
-			d = append(d, bson.E{Key: kv[0], Value: kv[1]})
-		}
+	q, err := s.Store.SearchFilter(ctx, f.Query, s.Store.Customers, "customer_id")
+	if err != nil {
+		return nil, err
 	}
-	and := bson.A{}
-	if len(f.Statuses) > 0 {
-		and = append(and, bson.D{{Key: "status", Value: bson.D{{Key: "$in", Value: f.Statuses}}}})
-	}
+	var overdue, bounds, due bson.D
 	if f.Overdue {
-		and = append(and, OverdueFilter(s.Today()))
+		overdue = bson.D{{Key: "kind", Value: KindInvoice}, {Key: "status", Value: bson.D{{Key: "$in", Value: Unpaid}}},
+			{Key: "due_date", Value: bson.D{{Key: "$lt", Value: s.Today()}}}}
 	}
-	due := bson.D{}
 	if f.DueBefore != "" {
-		due = append(due, bson.E{Key: "$lte", Value: f.DueBefore})
+		bounds = append(bounds, bson.E{Key: "$lte", Value: f.DueBefore})
 	}
 	if f.DueAfter != "" {
-		due = append(due, bson.E{Key: "$gte", Value: f.DueAfter})
+		bounds = append(bounds, bson.E{Key: "$gte", Value: f.DueAfter})
 	}
-	if len(due) > 0 {
-		and = append(and, bson.D{{Key: "due_date", Value: due}})
+	if len(bounds) > 0 {
+		due = bson.D{{Key: "due_date", Value: bounds}}
 	}
-	if sc := access.ScopeFilter(f.Scope); sc != nil {
-		and = append(and, sc)
-	}
-	if f.Query != "" {
-		q, err := s.Store.SearchFilter(ctx, f.Query, s.Store.Customers, "customer_id")
-		if err != nil {
-			return nil, unavailable(err)
-		}
-		and = append(and, q)
-	}
-	if len(and) > 0 {
-		d = append(d, bson.E{Key: "$and", Value: and})
-	}
-	out, err := store.Page[Invoice](ctx, s.Store.Invoices, d, after, limit)
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	return out, nil
+	d := store.Where([2]string{"site_id", f.Site}, [2]string{"project_id", f.Project}, [2]string{"customer_id", f.Customer},
+		[2]string{"order_id", f.Order}, [2]string{"kind", f.Kind})
+	d = store.And(mongox.NotDeleted(d), store.In("status", f.Statuses), overdue, due, access.ScopeFilter(f.Scope), q)
+	return store.Page[Invoice](ctx, s.Store.Invoices, d, after, limit)
 }

@@ -11,9 +11,10 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/catalog"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/clients"
-	"github.com/Atelier-Epita/intranet/services/projects/internal/store"
 )
 
 // ParticipantPermissions are the grants of the default Participant role.
@@ -69,7 +70,7 @@ type RoleMapping struct {
 
 // remember upserts a role mapping.
 func (s *Service) remember(ctx context.Context, m RoleMapping) error {
-	_, err := s.Store.Roles.ReplaceOne(ctx, store.ByID(m.ID), m, options.Replace().SetUpsert(true))
+	_, err := s.Store.Roles.ReplaceOne(ctx, mongox.ByID(m.ID), m, options.Replace().SetUpsert(true))
 	return err
 }
 
@@ -124,29 +125,20 @@ func (s *Service) Provision(ctx context.Context, id string) (Project, error) {
 	}
 	roles, perr := s.ensureRoles(ctx, p)
 	if perr == nil {
-		return s.mutate(ctx, id, func(p *Project) (string, []eventstore.Change, error) {
+		return s.mutate(ctx, id, "provision", audit.Success, func(p *Project) []eventstore.Change {
 			p.Roles = roles
-			return "provision", []eventstore.Change{{Type: EventUpdated, Data: UpdatedData{
+			return []eventstore.Change{{Type: EventUpdated, Data: UpdatedData{
 				ProjectID: p.ID, Fields: []string{"roles"}, Name: p.Name, CustomerID: p.CustomerID, Tags: p.Tags, Roles: &roles,
-			}}}, nil
+			}}}
 		})
 	}
 	s.Log.WarnContext(ctx, "project roles provisioning failed", "project", id, "err", perr)
-	for range 5 {
-		p, err = s.Load(ctx, id)
-		if err != nil {
-			return p, err
-		}
-		expected := p.Version
-		next := s.now().Add(backoff(p.Roles.Attempts + 1))
+	p, err = s.mutate(ctx, id, "provision", audit.Failure, func(p *Project) []eventstore.Change {
 		p.Roles.Attempts++
-		p.Roles.LastError = failure(perr)
-		p.Roles.NextAttemptAt = &next
-		err = s.saveOutcome(ctx, &p, expected, "provision", audit.Failure)
-		if !errors.Is(err, errConcurrent) {
-			break
-		}
-	}
+		next := s.Clock.Now().Add(backoff(p.Roles.Attempts))
+		p.Roles.LastError, p.Roles.NextAttemptAt = failure(perr), &next
+		return nil
+	})
 	if err != nil {
 		return p, err
 	}
@@ -156,9 +148,9 @@ func (s *Service) Provision(ctx context.Context, id string) (Project, error) {
 // ProvisionDue retries the pending projects whose next attempt is due; it returns the number of
 // projects provisioned.
 func (s *Service) ProvisionDue(ctx context.Context) (int, error) {
-	due, err := store.Find[Project](ctx, s.Store.Projects, bson.D{
+	due, err := mongox.Find[Project](ctx, s.Store.Projects, bson.D{
 		{Key: "roles.state", Value: RolesPending}, {Key: "deleted_at", Value: nil},
-		{Key: "roles.next_attempt_at", Value: bson.D{{Key: "$lte", Value: s.now()}}},
+		{Key: "roles.next_attempt_at", Value: bson.D{{Key: "$lte", Value: s.Clock.Now()}}},
 	}, options.Find().SetSort(bson.D{{Key: "roles.next_attempt_at", Value: 1}}).SetLimit(MaxProvisionBatch))
 	if err != nil {
 		return 0, unavailable(err)
@@ -175,9 +167,9 @@ func (s *Service) ProvisionDue(ctx context.Context) (int, error) {
 // failure returns a short, non-personal description of a provisioning error.
 func failure(err error) string {
 	switch {
-	case errors.Is(err, clients.ErrForbidden):
+	case errors.Is(err, svcclient.ErrForbidden):
 		return "authz_forbidden"
-	case errors.Is(err, clients.ErrNotFound):
+	case errors.Is(err, svcclient.ErrNotFound):
 		return "authz_not_found"
 	}
 	return problem.From(err).Code

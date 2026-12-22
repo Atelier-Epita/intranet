@@ -9,7 +9,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/guilds"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/model"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/store"
@@ -52,7 +51,7 @@ func (h *Handler) listGuilds(c *gin.Context) {
 	if !httpx.BindQuery(c, &q) {
 		return
 	}
-	p, ok := params(c)
+	limit, last, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -73,24 +72,20 @@ func (h *Handler) listGuilds(c *gin.Context) {
 			return
 		}
 	}
-	page, err := h.Guilds.List(ctx, f, p)
+	gs, err := h.Guilds.List(ctx, f, last, limit+1)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	ids := make([]string, len(page.Items))
-	for i, g := range page.Items {
+	ids := make([]string, len(gs))
+	for i, g := range gs {
 		ids[i] = g.ID
 	}
 	infos, err := h.Info.Many(ctx, ids)
 	if err != nil {
 		h.Log.WarnContext(ctx, "discord guild infos unavailable", "err", err)
 	}
-	out := pagination.Page[Guild]{Items: make([]Guild, len(page.Items)), NextCursor: page.NextCursor}
-	for i, g := range page.Items {
-		out.Items[i] = guildView(g, infos[g.ID])
-	}
-	respond(c, out, nil)
+	respondPage(c, gs, limit, func(g model.Guild) Guild { return guildView(g, infos[g.ID]) }, func(g Guild) string { return g.ID })
 }
 
 // load checks perm on the guild and loads it. Pending guilds are only visible to authorize
@@ -131,19 +126,22 @@ func (h *Handler) getGuild(c *gin.Context) {
 }
 
 func (h *Handler) authorize(c *gin.Context) {
-	if _, ok := h.load(c, PermAuthorize, false); !ok {
+	g, ok := h.load(c, PermAuthorize, false)
+	if !ok {
 		return
 	}
 	ctx := c.Request.Context()
-	g, err := h.Guilds.Authorize(ctx, c.Param("guild"))
+	g, err := h.Guilds.Authorize(ctx, g.ID)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	h.coalesced(ctx, "resync:"+g.ID, "guild authorized", func(ctx context.Context) error {
-		return h.resyncGuild(ctx, g.ID)
-	})
+	h.resyncLater(ctx, g.ID, "guild authorized")
 	respond(c, guildView(g, h.info(ctx, g.ID)), nil)
+}
+
+func (h *Handler) resyncLater(ctx context.Context, id, name string) {
+	h.coalesced(ctx, "resync:"+id, name, func(ctx context.Context) error { return h.resyncGuild(ctx, id) })
 }
 
 func (h *Handler) resyncGuild(ctx context.Context, id string) error {
@@ -158,18 +156,15 @@ type revokeBody struct {
 }
 
 func (h *Handler) revoke(c *gin.Context) {
-	if _, ok := h.load(c, PermAuthorize, false); !ok {
+	g, ok := h.load(c, PermAuthorize, false)
+	if !ok {
 		return
 	}
 	var b revokeBody
 	if c.Request.ContentLength != 0 && !httpx.BindJSON(c, &b) {
 		return
 	}
-	if err := h.Guilds.Revoke(c.Request.Context(), c.Param("guild"), b.Leave); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
+	httpx.NoContent(c, h.Guilds.Revoke(c.Request.Context(), g.ID, b.Leave))
 }
 
 type patchBody struct {
@@ -204,6 +199,6 @@ func (h *Handler) resync(c *gin.Context) {
 	if !ok {
 		return
 	}
-	h.coalesced(c.Request.Context(), "resync:"+g.ID, "guild resync", func(ctx context.Context) error { return h.resyncGuild(ctx, g.ID) })
+	h.resyncLater(c.Request.Context(), g.ID, "guild resync")
 	c.Status(http.StatusAccepted)
 }

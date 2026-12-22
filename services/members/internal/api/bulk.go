@@ -31,7 +31,7 @@ func (h *Handler) bulk(c *gin.Context) {
 		return
 	}
 	if b.Action == "update" && b.Status == nil && b.Poles == nil && b.SiteIDs == nil {
-		fail(c, problem.Validation(map[string]string{"action": "nothing_to_update"}))
+		httpx.Fail(c, problem.Validation(map[string]string{"action": "nothing_to_update"}))
 		return
 	}
 	patch := member.Patch{Poles: b.Poles, SiteIDs: b.SiteIDs}

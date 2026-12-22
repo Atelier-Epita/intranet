@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"net/http"
 
 	"github.com/gin-gonic/gin"
 
@@ -45,9 +44,5 @@ func (h *Handler) callback(c *gin.Context) {
 }
 
 func (h *Handler) unlink(c *gin.Context) {
-	if err := h.Links.Unlink(c.Request.Context(), uid(c)); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
+	httpx.NoContent(c, h.Links.Unlink(c.Request.Context(), uid(c)))
 }

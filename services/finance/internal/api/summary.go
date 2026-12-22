@@ -1,6 +1,8 @@
 package api
 
 import (
+	"cmp"
+	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -32,75 +34,70 @@ type Summary struct {
 	Budgets   *BudgetFigures  `json:"budgets,omitempty"`
 }
 
-type summaryQuery struct {
-	Site string `form:"site" binding:"max=64"`
-	Top  int    `form:"top" binding:"omitempty,min=1,max=20"`
+// section computes a part of the dashboard within the Lookup scope of a permission; it is left out
+// when the scope is empty.
+type section struct {
+	perm string
+	fill func(scope authzclient.Scope) error
+}
+
+// fill computes sections in order, stopping at the first failure.
+func (h *Handler) fill(ctx context.Context, sections ...section) error {
+	for _, s := range sections {
+		scope, err := h.Authz.Lookup(ctx, s.perm)
+		if err == nil && !scope.Empty() {
+			err = s.fill(scope)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // summary serves GET /v1/finance/summary: every section is filtered by the caller's Lookup scope
 // (unpaid: finance.invoice.read; approvals: finance.purchase.approve, finance.expense.approve,
 // own claims excluded; budgets: finance.budget.manage or finance.purchase.read on projects).
 func (h *Handler) summary(c *gin.Context) {
-	var q summaryQuery
+	q := struct {
+		Site string `form:"site" binding:"max=64"`
+		Top  int    `form:"top" binding:"omitempty,min=1,max=20"`
+	}{}
 	if !httpx.BindQuery(c, &q) {
 		return
 	}
-	if q.Top == 0 {
-		q.Top = 5
-	}
 	ctx := c.Request.Context()
-	scopes := map[string]authzclient.Scope{}
-	for _, perm := range []string{access.InvoiceRead, access.PurchaseApprove, access.ExpenseApprove, access.BudgetManage, access.PurchaseRead} {
-		s, err := h.Authz.Lookup(ctx, perm)
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		scopes[perm] = s
-	}
 	sum := &summary.Service{Store: h.Store}
-	out := Summary{}
-	if s := scopes[access.InvoiceRead]; !s.Empty() {
+	var out Summary
+	var pending Approvals
+	err := h.fill(ctx, section{access.InvoiceRead, func(s authzclient.Scope) error {
 		u, err := sum.Unpaid(ctx, s, q.Site, h.Invoices.Today())
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
 		out.Unpaid = &u
-	}
-	ap := &Approvals{}
-	if s := scopes[access.PurchaseApprove]; !s.Empty() {
+		return err
+	}}, section{access.PurchaseApprove, func(s authzclient.Scope) error {
 		n, err := sum.PendingPurchases(ctx, s, q.Site)
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		ap.Purchases = &n
-	}
-	if s := scopes[access.ExpenseApprove]; !s.Empty() {
+		pending.Purchases = &n
+		return err
+	}}, section{access.ExpenseApprove, func(s authzclient.Scope) error {
 		own := principal.FromContext(ctx).UserID() //nolint:forbidigo // excludes own claims
 		n, err := sum.PendingExpenses(ctx, s, q.Site, own)
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		ap.Expenses = &n
+		pending.Expenses = &n
+		return err
+	}})
+	if err != nil {
+		httpx.Fail(c, err)
+		return
 	}
-	if ap.Purchases != nil || ap.Expenses != nil {
-		out.Approvals = ap
+	if pending != (Approvals{}) {
+		out.Approvals = &pending
 	}
-	manage, read := scopes[access.BudgetManage], scopes[access.PurchaseRead]
-	scope := authzclient.Scope{All: manage.All, Sites: manage.Sites, IDs: manage.IDs,
-		Projects: append(append([]string{}, manage.Projects...), read.Projects...)}
-	if !scope.Empty() {
+	scope, err := h.budgetScope(ctx)
+	if err == nil && !scope.Empty() {
 		year := h.Budgets.CurrentYear(ctx)
-		items, err := h.Budgets.Top(ctx, budget.Filter{Scope: scope, Site: q.Site, Year: year}, q.Top)
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
+		var items []budget.Budget
+		items, err = h.Budgets.Top(ctx, budget.Filter{Scope: scope, Site: q.Site, Year: year}, cmp.Or(q.Top, 5))
 		withCaps(h, ctx, items, budgetCaps)
 		out.Budgets = &BudgetFigures{FiscalYear: year, Items: items}
 	}
-	c.JSON(http.StatusOK, out)
+	httpx.Write(c, http.StatusOK, out, err)
 }

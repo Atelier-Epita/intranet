@@ -7,11 +7,13 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/store"
+	"github.com/Atelier-Epita/intranet/services/inventory/internal/valid"
 )
 
 // Type is a configurable node type of a site tree (the site itself is the implicit root).
@@ -44,9 +46,6 @@ var (
 	errTypeExists   = problem.Conflict("location_type_exists", "location type already exists")
 )
 
-// TypesARN is the collection ARN used to authorize node type management on a site.
-func TypesARN(site string) string { return ARN(site, "*").String() }
-
 // Seed inserts the default node types of every site lacking them; existing types are kept.
 func (s *Service) Seed(ctx context.Context, sites []string) error {
 	for _, site := range sites {
@@ -64,16 +63,9 @@ func (s *Service) Seed(ctx context.Context, sites []string) error {
 
 // Types lists the node types of a site, ordered.
 func (s *Service) Types(ctx context.Context, site string) ([]Type, error) {
-	cur, err := s.Store.LocationTypes.Find(ctx, bson.D{{Key: "site_id", Value: site}},
+	out, err := mongox.Find[Type](ctx, s.Store.LocationTypes, bson.D{{Key: "site_id", Value: site}},
 		options.Find().SetSort(bson.D{{Key: "order", Value: 1}}).SetLimit(200))
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	out := []Type{}
-	if err := cur.All(ctx, &out); err != nil {
-		return nil, unavailable(err)
-	}
-	return out, nil
+	return out, unavailable(err)
 }
 
 func (s *Service) requireType(ctx context.Context, site, key string) error {
@@ -88,15 +80,17 @@ func (s *Service) requireType(ctx context.Context, site, key string) error {
 }
 
 func (in TypeInput) validate() error {
-	f := fieldErrors{}
-	f.check(keyRe.MatchString(in.Key), "key", "required")
-	f.check(strings.TrimSpace(in.Name) != "" && len([]rune(in.Name)) <= 64, "name", "required")
-	f.check(in.Order >= 0 && in.Order <= 10000, "order", "range")
-	return f.err()
+	f := valid.Fields{}
+	f.Check(keyRe.MatchString(in.Key), "key", "required")
+	f.Check(strings.TrimSpace(in.Name) != "" && valid.Max(in.Name, 64), "name", "required")
+	f.Check(in.Order >= 0 && in.Order <= 10000, "order", "range")
+	return f.Err()
 }
 
-func typeRecord(ctx context.Context, action string, t Type) audit.Record {
-	return store.Record(ctx, "inventory.location."+action, TypesARN(t.SiteID)).WithRef("location_type", t.ID)
+// typeTx runs fn with the audit record of a node type write.
+func (s *Service) typeTx(ctx context.Context, action string, t Type, fn func(ctx context.Context) error) error {
+	rec := s.Store.Record(ctx, "inventory.location."+action, ARN(t.SiteID, arn.Wildcard).String()).WithRef("location_type", t.ID)
+	return s.Store.Tx(ctx, []audit.Record{rec}, fn)
 }
 
 // CreateType adds a node type to a site.
@@ -104,11 +98,8 @@ func (s *Service) CreateType(ctx context.Context, site string, in TypeInput) (Ty
 	if err := in.validate(); err != nil {
 		return Type{}, err
 	}
-	if !SiteRe.MatchString(site) {
-		return Type{}, problem.Validation(map[string]string{"site_id": "site"})
-	}
 	t := Type{ID: ids.New(), SiteID: site, Key: in.Key, Name: strings.TrimSpace(in.Name), Order: in.Order}
-	err := s.Store.Tx(ctx, []audit.Record{typeRecord(ctx, "type_create", t)}, func(ctx context.Context) error {
+	err := s.typeTx(ctx, "type_create", t, func(ctx context.Context) error {
 		_, err := s.Store.LocationTypes.InsertOne(ctx, t)
 		return err
 	})
@@ -118,26 +109,14 @@ func (s *Service) CreateType(ctx context.Context, site string, in TypeInput) (Ty
 	return t, writeErr(err)
 }
 
-func (s *Service) getType(ctx context.Context, id string) (Type, error) {
-	t, found, err := store.Get[Type](ctx, s.Store.LocationTypes, id)
-	switch {
-	case err != nil:
-		return t, unavailable(err)
-	case !found:
-		return t, errTypeNotFound
-	}
-	return t, nil
-}
-
-// TypeSite returns the site of a node type.
-func (s *Service) TypeSite(ctx context.Context, id string) (string, error) {
-	t, err := s.getType(ctx, id)
-	return t.SiteID, err
+// GetType returns a node type.
+func (s *Service) GetType(ctx context.Context, id string) (Type, error) {
+	return store.Load[Type](ctx, s.Store.LocationTypes, mongox.ByID(id), errTypeNotFound, unavailable)
 }
 
 // UpdateType renames or reorders a node type (its key is immutable).
 func (s *Service) UpdateType(ctx context.Context, id string, in TypeInput) (Type, error) {
-	t, err := s.getType(ctx, id)
+	t, err := s.GetType(ctx, id)
 	if err != nil {
 		return t, err
 	}
@@ -146,8 +125,8 @@ func (s *Service) UpdateType(ctx context.Context, id string, in TypeInput) (Type
 		return t, err
 	}
 	t.Name, t.Order = strings.TrimSpace(in.Name), in.Order
-	err = s.Store.Tx(ctx, []audit.Record{typeRecord(ctx, "type_update", t)}, func(ctx context.Context) error {
-		_, err := s.Store.LocationTypes.ReplaceOne(ctx, bson.D{{Key: "_id", Value: id}}, t)
+	err = s.typeTx(ctx, "type_update", t, func(ctx context.Context) error {
+		_, err := s.Store.LocationTypes.ReplaceOne(ctx, mongox.ByID(id), t)
 		return err
 	})
 	return t, writeErr(err)
@@ -155,20 +134,20 @@ func (s *Service) UpdateType(ctx context.Context, id string, in TypeInput) (Type
 
 // DeleteType removes an unused node type.
 func (s *Service) DeleteType(ctx context.Context, id string) error {
-	t, err := s.getType(ctx, id)
+	t, err := s.GetType(ctx, id)
 	if err != nil {
 		return err
 	}
-	err = s.Store.Tx(ctx, []audit.Record{typeRecord(ctx, "type_delete", t)}, func(ctx context.Context) error {
+	err = s.typeTx(ctx, "type_delete", t, func(ctx context.Context) error {
 		n, err := s.Store.Locations.CountDocuments(ctx, bson.D{{Key: "site_id", Value: t.SiteID}, {Key: "type", Value: t.Key}},
 			options.Count().SetLimit(1))
-		if err != nil || n > 0 {
-			if err == nil {
-				err = errTypeUsed
-			}
+		if err != nil {
 			return err
 		}
-		_, err = s.Store.LocationTypes.DeleteOne(ctx, bson.D{{Key: "_id", Value: id}})
+		if n > 0 {
+			return errTypeUsed
+		}
+		_, err = s.Store.LocationTypes.DeleteOne(ctx, mongox.ByID(id))
 		return err
 	})
 	return writeErr(err)

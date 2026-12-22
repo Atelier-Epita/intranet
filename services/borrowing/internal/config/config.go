@@ -15,13 +15,8 @@ import (
 
 // Config is the borrowing service configuration.
 type Config struct {
-	config.Common
-	KafkaBrokers  []string
-	PrincipalKey  string
+	config.Backend
 	SigningKey    string
-	AuthzURL      string
-	MongoURI      string
-	MongoDatabase string
 	InventoryURL  string
 	VisionURL     string
 	FilesURL      string
@@ -50,13 +45,8 @@ type Config struct {
 func Load() (Config, error) {
 	var l config.Loader
 	c := Config{
-		Common:           config.LoadCommon(&l, "borrowing"),
-		KafkaBrokers:     l.List("KAFKA_BROKERS", []string{"localhost:19092"}),
-		PrincipalKey:     l.Require("PRINCIPAL_PUBLIC_KEY"),
+		Backend:          config.LoadBackend(&l, "borrowing", ":8087", ":9187"),
 		SigningKey:       l.String("PRINCIPAL_SIGNING_KEY", ""),
-		AuthzURL:         l.String("AUTHZ_URL", "http://localhost:8081"),
-		MongoURI:         l.String("MONGO_URI", "mongodb://localhost:27017/?directConnection=true"),
-		MongoDatabase:    l.String("MONGO_DATABASE", "borrowing"),
 		InventoryURL:     l.String("INVENTORY_URL", "http://localhost:8085"),
 		VisionURL:        l.String("VISION_URL", "http://localhost:8090"),
 		FilesURL:         l.String("FILES_URL", "http://localhost:8084"),
@@ -72,14 +62,8 @@ func Load() (Config, error) {
 		OverdueAfter:     l.Duration("BORROWING_REMINDER_OVERDUE_AFTER", time.Hour),
 		JobInterval:      l.Duration("BORROWING_JOB_INTERVAL", 15*time.Minute),
 	}
-	if c.HTTPAddr == ":8080" {
-		c.HTTPAddr = l.String("HTTP_ADDR", ":8087")
-	}
-	if c.MetricsAddr == ":9090" {
-		c.MetricsAddr = l.String("METRICS_ADDR", ":9187")
-	}
-	key, keyErr := searchKey(l.String("BORROWING_SEARCH_KEY", ""), c.KEK)
-	c.SearchKey = key
+	var keyErr error
+	c.SearchKey, keyErr = searchKey(l.String("BORROWING_SEARCH_KEY", ""), c.KEK)
 	return c, errors.Join(l.Err(), keyErr, c.validate())
 }
 

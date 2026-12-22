@@ -5,13 +5,14 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
-	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
-	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/signatures/internal/documenso"
@@ -44,17 +45,10 @@ type Service struct {
 	// DeleteAfterArchive removes completed documents from the provider once archived.
 	DeleteAfterArchive bool
 	Log                *slog.Logger
-	Now                func() time.Time
+	Clock              clock.Func
 }
 
 var errNotFound = problem.NotFound("envelope_not_found", "envelope not found")
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
-}
 
 func unavailable(err error) error { return problem.Unavailable("envelope store unavailable").Wrap(err) }
 
@@ -95,8 +89,8 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Envelope, error) 
 		s.discard(ctx, pid)
 		return Envelope{}, err
 	}
-	now := s.now()
-	e := Envelope{ID: id, Owner: owner.String(), Parents: nonNil(in.Parents), Service: caller, Site: owner.Site,
+	now := s.Clock.Now()
+	e := Envelope{ID: id, Owner: owner.String(), Parents: append([]string{}, in.Parents...), Service: caller, Site: owner.Site,
 		Kind: strings.TrimSpace(in.Kind), ProviderID: pid, Status: StatusPending, Signers: signers,
 		CreatedBy: caller, CreatedAt: now, UpdatedAt: now}
 	err = s.commit(ctx, e, "create", EventCreated, func(ctx context.Context) error {
@@ -143,7 +137,7 @@ func (s *Service) Get(ctx context.Context, id string) (Envelope, error) {
 	if !ids.Valid(id) {
 		return Envelope{}, errNotFound
 	}
-	e, found, err := store.Get[Envelope](ctx, s.Store.Envelopes, bson.D{{Key: "_id", Value: id}})
+	e, found, err := mongox.Get[Envelope](ctx, s.Store.Envelopes, mongox.ByID(id))
 	switch {
 	case err != nil:
 		return e, unavailable(err)
@@ -171,40 +165,28 @@ func (s *Service) Cancel(ctx context.Context, id string) (Envelope, error) {
 
 // transition records a new status (and signer states) of an envelope.
 func (s *Service) transition(ctx context.Context, e Envelope, status, action, event string) (Envelope, error) {
-	prev := e.UpdatedAt
-	e.Status, e.UpdatedAt, e.LockUntil = status, s.now(), nil
+	unmodified := bson.D{{Key: "_id", Value: e.ID}, {Key: "updated_at", Value: e.UpdatedAt}}
+	e.Status, e.UpdatedAt, e.LockUntil = status, s.Clock.Now(), nil
 	err := s.commit(ctx, e, action, event, func(ctx context.Context) error {
-		return s.replace(ctx, e, prev)
+		res, err := s.Store.Envelopes.ReplaceOne(ctx, unmodified, e)
+		if err != nil {
+			return unavailable(err)
+		}
+		if res.MatchedCount == 0 {
+			return problem.Conflict("concurrent_modification", "envelope was modified concurrently, retry")
+		}
+		return nil
 	})
 	return e, err
 }
 
-// replace writes e if it was not modified since prev.
-func (s *Service) replace(ctx context.Context, e Envelope, prev time.Time) error {
-	res, err := s.Store.Envelopes.ReplaceOne(ctx, bson.D{{Key: "_id", Value: e.ID}, {Key: "updated_at", Value: prev}}, e)
-	if err != nil {
-		return unavailable(err)
-	}
-	if res.MatchedCount == 0 {
-		return problem.Conflict("concurrent_modification", "envelope was modified concurrently, retry")
-	}
-	return nil
-}
-
 // commit runs write with the audit record and the event of action.
 func (s *Service) commit(ctx context.Context, e Envelope, action, event string, write func(context.Context) error) error {
-	rec := store.Record(ctx, "signatures.envelope."+action, e.ARN()).WithRef("owner", e.Owner)
-	ev, err := cloudevent.New(ctx, store.Service, event, e.ID, eventData(e))
-	if err != nil {
-		return problem.Internal(err)
-	}
-	ev.Site = e.Site
-	return s.Store.Tx(ctx, []audit.Record{rec}, []cloudevent.Event{ev}, write)
-}
-
-func nonNil(s []string) []string {
-	if s == nil {
-		return []string{}
-	}
-	return s
+	rec := s.Store.Record(ctx, "signatures.envelope."+action, e.ARN()).WithRef("owner", e.Owner)
+	return s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
+		return docstore.Effects{
+			Events: []docstore.Event{{Type: event, Subject: e.ID, Site: e.Site, Data: eventData(e)}},
+			Audit:  []audit.Record{rec},
+		}, write(ctx)
+	})
 }

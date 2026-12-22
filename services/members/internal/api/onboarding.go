@@ -15,7 +15,7 @@ import (
 func (h *Handler) completeOnboarding(c *gin.Context) {
 	uid := sessionUser(c)
 	if uid == "" {
-		fail(c, problem.Forbidden("only signed-in users can fill their onboarding form"))
+		httpx.Fail(c, problem.Forbidden("only signed-in users can fill their onboarding form"))
 		return
 	}
 	var in member.Onboarding
@@ -44,12 +44,12 @@ func (h *Handler) authorizeAttachment(c *gin.Context) {
 	}
 	o, err := arn.Parse(in.Owner)
 	if err != nil || len(o.Path) != 1 || o.String() != member.ARN(o.Leaf().ID).String() {
-		fail(c, problem.NotFound("owner_not_found", "unknown attachment owner"))
+		httpx.Fail(c, problem.NotFound("owner_not_found", "unknown attachment owner"))
 		return
 	}
 	uid := principal.FromContext(c.Request.Context()).UserID() //nolint:forbidigo // photos are readable by anyone signed in, writes check isSelf
 	if uid == "" || (in.Action == "write" && !isSelf(c, o.Leaf().ID)) {
-		fail(c, problem.Forbidden("permission denied"))
+		httpx.Fail(c, problem.Forbidden("permission denied"))
 		return
 	}
 	c.Status(http.StatusNoContent)

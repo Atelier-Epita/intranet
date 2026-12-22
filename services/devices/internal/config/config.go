@@ -11,16 +11,11 @@ import (
 
 // Config is the devices service configuration.
 type Config struct {
-	config.Common
-	KafkaBrokers  []string
-	PrincipalKey  string
-	SigningKey    string
-	AuthzURL      string
-	InventoryURL  string
-	SalesURL      string
-	MongoURI      string
-	MongoDatabase string
-	KEK           cryptox.KEKSettings
+	config.Backend
+	SigningKey   string
+	InventoryURL string
+	SalesURL     string
+	KEK          cryptox.KEKSettings
 	// OfflineAfter marks devices offline without contact for that long.
 	OfflineAfter time.Duration
 	// MaintenanceInterval is the period of the presence, job redelivery and stock retry job.
@@ -39,15 +34,10 @@ type Config struct {
 func Load() (Config, error) {
 	var l config.Loader
 	c := Config{
-		Common:              config.LoadCommon(&l, "devices"),
-		KafkaBrokers:        l.List("KAFKA_BROKERS", []string{"localhost:19092"}),
-		PrincipalKey:        l.Require("PRINCIPAL_PUBLIC_KEY"),
+		Backend:             config.LoadBackend(&l, "devices", ":8094", ":9194"),
 		SigningKey:          l.Require("PRINCIPAL_SIGNING_KEY"),
-		AuthzURL:            l.String("AUTHZ_URL", "http://localhost:8081"),
 		InventoryURL:        l.String("INVENTORY_URL", "http://localhost:8085"),
 		SalesURL:            l.String("SALES_URL", "http://localhost:8095"),
-		MongoURI:            l.String("MONGO_URI", "mongodb://localhost:27017/?directConnection=true"),
-		MongoDatabase:       l.String("MONGO_DATABASE", "devices"),
 		KEK:                 cryptox.LoadKEKSettings(&l),
 		OfflineAfter:        l.Duration("DEVICES_OFFLINE_AFTER", 2*time.Minute),
 		MaintenanceInterval: l.Duration("DEVICES_MAINTENANCE_INTERVAL", 30*time.Second),
@@ -57,18 +47,11 @@ func Load() (Config, error) {
 		MaxAttempts:         l.Int("DEVICES_JOB_MAX_ATTEMPTS", 5),
 		RunTimeout:          l.Duration("DEVICES_JOB_RUN_TIMEOUT", time.Hour),
 	}
-	if c.HTTPAddr == ":8080" {
-		c.HTTPAddr = l.String("HTTP_ADDR", ":8094")
-	}
-	if c.MetricsAddr == ":9090" {
-		c.MetricsAddr = l.String("METRICS_ADDR", ":9194")
-	}
 	return c, errors.Join(l.Err(), c.validate())
 }
 
 func (c Config) validate() error {
-	if c.OfflineAfter <= 0 || c.MaintenanceInterval <= 0 || c.MoonrakerInterval <= 0 || c.HTTPTimeout <= 0 ||
-		c.AckTimeout <= 0 || c.RunTimeout <= 0 {
+	if min(c.OfflineAfter, c.MaintenanceInterval, c.MoonrakerInterval, c.HTTPTimeout, c.AckTimeout, c.RunTimeout) <= 0 {
 		return errors.New("DEVICES_* durations must be positive")
 	}
 	if c.MaxAttempts < 1 {

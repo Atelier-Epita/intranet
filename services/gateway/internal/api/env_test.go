@@ -20,6 +20,7 @@ import (
 	pkgconfig "github.com/Atelier-Epita/intranet/pkg/config"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/api"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/apikey"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/config"
@@ -61,6 +62,7 @@ type env struct {
 	up       *upstream
 	verifier *principal.Verifier
 	cookie   string
+	login    string // LoginCookie
 }
 
 func newEnv(t *testing.T, mutate func(*config.Config)) *env {
@@ -116,7 +118,7 @@ func newEnvWith(t *testing.T, mutate func(*config.Config), store *kv.Client, pub
 	verifier, _ := principal.NewVerifier(signer.PublicKey())
 	fake, rpc := testutil.StartAuthz(t)
 	pub, _ := publisher.(*testutil.Publisher)
-	log := testutil.Log()
+	log := testkit.Logger()
 	async := events.NewAsync(publisher, 100, log)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -129,10 +131,9 @@ func newEnvWith(t *testing.T, mutate func(*config.Config), store *kv.Client, pub
 		Limiter: ratelimit.New(store, cfg.RateLimits, log),
 		Cache:   pubcache.New(store, cfg.PublicCacheTTL, cfg.PublicCacheBytes, log),
 		Proxy:   proxy.New(cfg.Routes, cfg.UpstreamTimeout, log), Events: async, Log: log,
-		OIDC: oidcauth.New(cfg.OIDC, nil),
 	}
-	if !cfg.OIDC.Enabled() {
-		gw.OIDC = nil
+	if cfg.OIDC.Enabled() {
+		gw.OIDC = oidcauth.New(cfg.OIDC, nil)
 	}
 	srv := httpx.New(cfg.Common, log)
 	gw.Register(srv.Engine)
@@ -157,6 +158,9 @@ func (e *env) do(method, target, body string, h map[string]string) *testutil.Rec
 	if e.cookie != "" {
 		r.AddCookie(&http.Cookie{Name: api.CookieName, Value: e.cookie})
 	}
+	if e.login != "" {
+		r.AddCookie(&http.Cookie{Name: api.LoginCookie, Value: e.login})
+	}
 	for k, v := range h {
 		if v == "" {
 			r.Header.Del(k)
@@ -167,6 +171,9 @@ func (e *env) do(method, target, body string, h map[string]string) *testutil.Rec
 	w := testutil.NewRecorder()
 	e.srv.Engine.ServeHTTP(w, r)
 	for _, c := range w.Result().Cookies() {
+		if c.Name == api.LoginCookie {
+			e.login = c.Value
+		}
 		if c.Name == api.CookieName {
 			e.cookie = c.Value
 			if c.MaxAge < 0 {

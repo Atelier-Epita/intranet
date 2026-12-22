@@ -3,10 +3,12 @@ package store_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
 	"testing"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
@@ -20,7 +22,7 @@ type doc struct {
 	SearchTerms []string `bson:"search_terms,omitempty"`
 }
 
-func TestPutAndRead(t *testing.T) {
+func TestPut(t *testing.T) {
 	e := testenv.New(t)
 	ctx := context.Background()
 	c := e.Store.Purchases
@@ -37,17 +39,6 @@ func TestPutAndRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = store.Put(ctx, c, "b", 1, doc{ID: "b", Version: 1, Title: "B"})
-	got, found, err := store.Get[doc](ctx, c, store.ByID("a"))
-	if err != nil || !found || got.Title != "A2" {
-		t.Fatalf("get %+v %v %v", got, found, err)
-	}
-	if _, found, _ := store.Get[doc](ctx, c, store.ByID("z")); found {
-		t.Fatal("found missing")
-	}
-	page, err := store.Page[doc](ctx, c, bson.D{}, "a", 10)
-	if err != nil || len(page) != 1 || page[0].ID != "b" {
-		t.Fatalf("page %+v %v", page, err)
-	}
 	if err := e.Store.EnsureCounter(ctx, "k"); err != nil {
 		t.Fatal(err)
 	}
@@ -56,14 +47,26 @@ func TestPutAndRead(t *testing.T) {
 			t.Fatalf("seq %d %v", n, err)
 		}
 	}
-	boom := errors.New("boom")
-	if err := e.Store.Tx(ctx, func(context.Context) (store.Effects, error) { return store.Effects{}, boom }); !errors.Is(err, boom) {
-		t.Fatalf("tx error %v", err)
+}
+
+// TestProblem: clients see conflicts and domain problems, and any other store error as an outage.
+func TestProblem(t *testing.T) {
+	missing := problem.NotFound("quote_not_found", "quote not found")
+	for _, c := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{fmt.Errorf("tx: %w", store.ErrConflict), http.StatusConflict, "concurrent_modification"},
+		{missing, http.StatusNotFound, "quote_not_found"},
+		{errors.New("connection reset"), http.StatusServiceUnavailable, "unavailable"},
+	} {
+		if p := problem.From(store.Problem(c.err, "the quote")); p.Status != c.status || p.Code != c.code {
+			t.Errorf("%v: %d %s", c.err, p.Status, p.Code)
+		}
 	}
-	var eff store.Effects
-	eff.Add(store.Effects{Events: []store.Event{{Type: "finance.test.done", Subject: "a", Site: "paris"}}})
-	if err := e.Store.Tx(ctx, func(context.Context) (store.Effects, error) { return eff, nil }); err != nil {
-		t.Fatal(err)
+	if store.Problem(nil, "") != nil {
+		t.Error("nil error")
 	}
 }
 
@@ -75,7 +78,7 @@ func TestSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := e.Store.Purchases
-	_ = store.Put(ctx, c, "a", 1, doc{ID: "a", Version: 1, Title: "Planches", SupplierID: sup.ID, SearchTerms: e.Store.Terms("Planches")})
+	_ = store.Put(ctx, c, "a", 1, doc{ID: "a", Version: 1, Title: "Planches", SupplierID: sup.ID, SearchTerms: e.Store.Index.Terms("Planches")})
 	_ = store.Put(ctx, c, "b", 1, doc{ID: "b", Version: 1, Title: "Vis inox"})
 	find := func(q string) int {
 		t.Helper()
@@ -83,7 +86,7 @@ func TestSearch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out, err := store.Find[doc](ctx, c, f)
+		out, err := mongox.Find[doc](ctx, c, f)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -95,10 +98,7 @@ func TestSearch(t *testing.T) {
 	if n, err := e.Store.BackfillSearch(ctx); err != nil || n != 1 {
 		t.Fatalf("backfill %d %v", n, err)
 	}
-	if find("vis inox") != 1 {
+	if n, _ := e.Store.BackfillSearch(ctx); n != 0 || find("vis inox") != 1 {
 		t.Fatal("backfilled terms")
-	}
-	if f, err := e.Store.SearchFilter(ctx, "planches", nil, ""); err != nil || len(f) != 1 {
-		t.Fatalf("without parties %v", f)
 	}
 }

@@ -25,11 +25,7 @@ func (h *Handler) submit(c *gin.Context) {
 		return
 	}
 	j, err := h.Jobs.Submit(c.Request.Context(), d, in)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, j)
+	httpx.Write(c, http.StatusCreated, j, err)
 }
 
 func (h *Handler) logJob(c *gin.Context) {
@@ -42,15 +38,11 @@ func (h *Handler) logJob(c *gin.Context) {
 		return
 	}
 	j, err := h.Jobs.LogManual(c.Request.Context(), d, in)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, j)
+	httpx.Write(c, http.StatusCreated, j, err)
 }
 
 func (h *Handler) listJobs(c *gin.Context) {
-	p, before, ok := params(c)
+	limit, before, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -71,14 +63,14 @@ func (h *Handler) listJobs(c *gin.Context) {
 		return
 	}
 	f.All, f.Sites, f.DeviceIDs = s.All, s.Sites, s.IDs
-	js, err := h.Jobs.List(c.Request.Context(), f, before, p.Limit+1)
-	page(c, js, err, p.Limit, func(j model.Job) string { return j.ID })
+	js, err := h.Jobs.List(c.Request.Context(), f, before, limit+1)
+	httpx.WritePage(c, js, err, limit, func(j model.Job) string { return j.ID })
 }
 
 // jobTarget is the resource checked for a job: its device, or its site while unassigned.
 func jobTarget(j model.Job) arn.ARN {
 	if j.DeviceID == "" {
-		return model.SiteARN(j.SiteID)
+		return arn.Site(j.SiteID)
 	}
 	return model.DeviceARN(j.SiteID, j.DeviceID)
 }
@@ -89,10 +81,10 @@ func (h *Handler) loadJob(c *gin.Context, perm string) (model.Job, bool) {
 	ctx := c.Request.Context()
 	j, err := h.Jobs.Get(ctx, c.Param("id"))
 	if err == nil {
-		err = readable(h.Authz.Check(ctx, PermRead, jobTarget(j), model.SiteARN(j.SiteID)), job.ErrNotFound)
+		err = readable(h.Authz.Check(ctx, PermRead, jobTarget(j), arn.Site(j.SiteID)), job.ErrNotFound)
 	}
 	if err == nil && perm != "" {
-		err = h.Authz.Check(ctx, perm, jobTarget(j), model.SiteARN(j.SiteID))
+		err = h.Authz.Check(ctx, perm, jobTarget(j), arn.Site(j.SiteID))
 	}
 	if err != nil {
 		httpx.Fail(c, err)
@@ -113,7 +105,7 @@ func (h *Handler) cancelJob(c *gin.Context) {
 		return
 	}
 	j, err := h.Jobs.Cancel(c.Request.Context(), j)
-	respond(c, j, err)
+	httpx.Write(c, http.StatusOK, j, err)
 }
 
 func (h *Handler) retryJob(c *gin.Context) {
@@ -122,7 +114,7 @@ func (h *Handler) retryJob(c *gin.Context) {
 		return
 	}
 	j, err := h.Jobs.Retry(c.Request.Context(), j)
-	respond(c, j, err)
+	httpx.Write(c, http.StatusOK, j, err)
 }
 
 func (h *Handler) consumeJob(c *gin.Context) {
@@ -135,14 +127,5 @@ func (h *Handler) consumeJob(c *gin.Context) {
 		name = d.Name
 	}
 	j, err := h.Jobs.Consume(c.Request.Context(), j, name)
-	respond(c, j, err)
-}
-
-// respond writes v or fails.
-func respond[T any](c *gin.Context, v T, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, v)
+	httpx.Write(c, http.StatusOK, j, err)
 }

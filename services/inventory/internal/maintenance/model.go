@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/inventory/internal/valid"
 )
 
 // Event types published on inventory.maintenance.v1.
@@ -101,50 +101,35 @@ type TaskData struct {
 // ARN returns the resource identifier of a plan.
 func ARN(site, id string) arn.ARN { return arn.New("inventory", site, "maintenance", id) }
 
-func check(f map[string]string, ok bool, field, tag string) {
-	if !ok {
-		f[field] = tag
-	}
-}
-
-func validTitle(s string) bool { s = strings.TrimSpace(s); return s != "" && len([]rune(s)) <= 200 }
-
-func schedule(f map[string]string, days, uses int) {
-	check(f, days >= 0 && days <= 3650, "every_days", "range")
-	check(f, uses >= 0 && uses <= 100000, "every_uses", "range")
-	check(f, days > 0 || uses > 0, "every_days", "required")
-}
-
-func result(f map[string]string) error {
-	if len(f) == 0 {
-		return nil
-	}
-	return problem.Validation(f)
+func schedule(f valid.Fields, days, uses int) {
+	f.Check(days > 0 || uses > 0, "every_days", "required")
+	f.Check(days >= 0 && days <= 3650, "every_days", "range")
+	f.Check(uses >= 0 && uses <= 100000, "every_uses", "range")
 }
 
 // Validate checks an input.
 func (in Input) Validate() error {
-	f := map[string]string{}
-	check(f, in.ItemID != "" && len(in.ItemID) <= 64, "item_id", "required")
-	check(f, validTitle(in.Title), "title", "required")
-	check(f, len([]rune(in.Description)) <= 4000, "description", "max")
-	check(f, len(in.AssigneeID) <= 64, "assignee_id", "max")
+	f := valid.Fields{}
+	f.Check(in.ItemID != "" && len(in.ItemID) <= 64, "item_id", "required")
+	f.Check(valid.Title(in.Title), "title", "required")
+	f.Check(valid.Max(in.Description, 4000), "description", "max")
+	f.Check(len(in.AssigneeID) <= 64, "assignee_id", "max")
 	schedule(f, in.EveryDays, in.EveryUses)
-	return result(f)
+	return f.Err()
 }
 
 func (p Patch) apply(pl *Plan) error {
-	f := map[string]string{}
+	f := valid.Fields{}
 	if p.Title != nil {
-		check(f, validTitle(*p.Title), "title", "required")
+		f.Check(valid.Title(*p.Title), "title", "required")
 		pl.Title = strings.TrimSpace(*p.Title)
 	}
 	if p.Description != nil {
-		check(f, len([]rune(*p.Description)) <= 4000, "description", "max")
+		f.Check(valid.Max(*p.Description, 4000), "description", "max")
 		pl.Description = *p.Description
 	}
 	if p.AssigneeID != nil {
-		check(f, len(*p.AssigneeID) <= 64, "assignee_id", "max")
+		f.Check(len(*p.AssigneeID) <= 64, "assignee_id", "max")
 		pl.AssigneeID = *p.AssigneeID
 	}
 	if p.EveryDays != nil {
@@ -157,7 +142,7 @@ func (p Patch) apply(pl *Plan) error {
 		pl.Active = *p.Active
 	}
 	schedule(f, pl.EveryDays, pl.EveryUses)
-	return result(f)
+	return f.Err()
 }
 
 // nextDue returns the next periodic due date, or nil without a day period or with an open task.

@@ -1,90 +1,53 @@
 package api
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"testing"
+	"time"
 
-	"github.com/gin-gonic/gin"
-
+	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/shortlinks/internal/link"
+	"github.com/Atelier-Epita/intranet/services/shortlinks/internal/store"
 )
 
-type fakeLinks struct{ created string }
-
-func (f *fakeLinks) Create(_ context.Context, path string) (link.Link, error) {
-	if _, err := link.NormalizePath(path); err != nil {
-		return link.Link{}, err
+func newAPI(t *testing.T) *testkit.API {
+	t.Helper()
+	st := store.New(mongotest.Start(t))
+	if err := st.EnsureIndexes(context.Background()); err != nil {
+		t.Fatal(err)
 	}
-	f.created = path
-	return link.Link{ID: "abcdef", Path: path, URL: "https://intra.test/s/abcdef"}, nil
-}
-
-func (f *fakeLinks) Get(_ context.Context, id string) (link.Link, error) {
-	if id != "abcdef" {
-		return link.Link{}, link.ErrNotFound
-	}
-	return link.Link{ID: id, Path: "/app/search?q=x"}, nil
-}
-
-func router(f *fakeLinks, p *principal.Principal) *gin.Engine {
-	gin.SetMode(gin.TestMode)
-	r := gin.New()
-	if p != nil {
-		r.Use(func(c *gin.Context) {
-			c.Request = c.Request.WithContext(principal.WithContext(c.Request.Context(), *p))
-		})
-	}
-	(&Handler{Links: f}).Register(r)
-	return r
-}
-
-func call(r http.Handler, method, path, body string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, path, bytes.NewReader([]byte(body)))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
-	return w
+	h := &Handler{Links: &link.Service{Store: st, PublicWebURL: "https://intra.test", TTL: time.Hour, MinLength: 6}}
+	return testkit.NewAPI(t, h.Register)
 }
 
 func TestHandlers(t *testing.T) {
-	f := &fakeLinks{}
-	r := router(f, &principal.Principal{Kind: principal.KindUser, ID: "u1"})
-
-	w := call(r, http.MethodPost, "/v1/shortlinks", `{"path":"/app/members/1?tab=history"}`)
-	var got link.Link
-	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.URL != "https://intra.test/s/abcdef" ||
-		f.created != "/app/members/1?tab=history" || w.Header().Get("Cache-Control") != "no-store" {
-		t.Fatalf("create: %d %s", w.Code, w.Body)
+	a := newAPI(t)
+	const path = "/app/members/1?tab=history"
+	var created, got link.Link
+	w := a.Call(http.MethodPost, "/v1/shortlinks", "u1", map[string]string{"path": path})
+	a.Expect(w, http.StatusOK, &created)
+	if created.Path != path || created.URL != "https://intra.test/s/"+created.ID || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("create: %+v %v", created, w.Header())
 	}
-	if w := call(r, http.MethodPost, "/v1/shortlinks", `{"path":"//evil.test"}`); w.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("invalid path: %d", w.Code)
+	w = a.Call(http.MethodGet, "/v1/shortlinks/"+created.ID, "u2", nil)
+	a.Expect(w, http.StatusOK, &got)
+	if got.Path != path || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("get: %+v %v", got, w.Header())
 	}
-	if w := call(r, http.MethodPost, "/v1/shortlinks", `{}`); w.Code != http.StatusUnprocessableEntity && w.Code != http.StatusBadRequest {
-		t.Fatalf("missing path: %d", w.Code)
-	}
-	if w := call(r, http.MethodGet, "/v1/shortlinks/abcdef", ""); w.Code != http.StatusOK || !bytes.Contains(w.Body.Bytes(), []byte(`"path":"/app/search?q=x"`)) {
-		t.Fatalf("get: %d %s", w.Code, w.Body)
-	}
-	if w := call(r, http.MethodGet, "/v1/shortlinks/zzz", ""); w.Code != http.StatusNotFound {
-		t.Fatalf("unknown: %d", w.Code)
-	}
+	a.Expect(a.Call(http.MethodPost, "/v1/shortlinks", "u1", map[string]string{"path": "//evil.test"}), http.StatusUnprocessableEntity, nil)
+	a.Expect(a.Call(http.MethodPost, "/v1/shortlinks", "u1", map[string]string{}), http.StatusUnprocessableEntity, nil)
+	a.Expect(a.Call(http.MethodGet, "/v1/shortlinks/zzz", "u1", nil), http.StatusNotFound, nil)
 }
 
 func TestOnlyUserSessions(t *testing.T) {
-	f := &fakeLinks{}
-	if w := call(router(f, nil), http.MethodGet, "/v1/shortlinks/abcdef", ""); w.Code != http.StatusUnauthorized {
-		t.Fatalf("anonymous: %d", w.Code)
-	}
-	for _, k := range []principal.Kind{principal.KindAPIKey, principal.KindService} {
-		r := router(f, &principal.Principal{Kind: k, ID: "x"})
-		w := call(r, http.MethodPost, "/v1/shortlinks", `{"path":"/app"}`)
-		if w.Code != http.StatusForbidden {
-			t.Fatalf("%s: %d", k, w.Code)
-		}
-	}
+	a := newAPI(t)
+	body := map[string]string{"path": "/app"}
+	a.Expect(a.Call(http.MethodPost, "/v1/shortlinks", "", body), http.StatusUnauthorized, nil)
+	a.Expect(a.Call(http.MethodPost, "/v1/shortlinks", "ukey:u1", body), http.StatusForbidden, nil)
+	a.Expect(a.Call(http.MethodGet, "/v1/shortlinks/abcdef", "ukey:u1", nil), http.StatusForbidden, nil)
+	a.User = func(string) principal.Principal { return principal.Principal{ID: "x", Kind: principal.KindService} }
+	a.Expect(a.Call(http.MethodPost, "/v1/shortlinks", "x", body), http.StatusForbidden, nil)
 }

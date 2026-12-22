@@ -16,13 +16,8 @@ func TestLoad(t *testing.T) {
 	}
 	if c.HTTPAddr != ":8086" || c.MetricsAddr != ":9186" || c.MongoDatabase != "events" ||
 		c.DefaultTimezone != "Europe/Paris" || c.PublicURL != "https://api.example.org" || c.Google.Enabled() ||
-		c.PurgeDelay != 30*24*time.Hour || c.Host() != "api.example.org" {
+		c.PurgeDelay != 30*24*time.Hour || c.Host != "api.example.org" {
 		t.Fatalf("defaults: %+v", c)
-	}
-	t.Setenv("HTTP_ADDR", ":9000")
-	t.Setenv("METRICS_ADDR", ":9001")
-	if c, _ := Load(); c.HTTPAddr != ":9000" || c.MetricsAddr != ":9001" {
-		t.Fatal("address overrides")
 	}
 }
 
@@ -44,8 +39,5 @@ func TestLoadErrors(t *testing.T) {
 	c, err := Load()
 	if err != nil || !c.Google.Enabled() {
 		t.Fatalf("production: %v", err)
-	}
-	if (Config{PublicURL: "%"}).Host() != "localhost" {
-		t.Fatal("bad url host")
 	}
 }

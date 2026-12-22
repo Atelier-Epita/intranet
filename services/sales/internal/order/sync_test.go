@@ -108,7 +108,7 @@ func TestSyncListsCreditNotesAndConvertedQuotes(t *testing.T) {
 	}
 
 	credit := order.FinanceEvent{Type: "finance.invoice.created", OrderID: o.ID, InvoiceID: ids.New(), Kind: "credit_note", Status: "draft",
-		CreditedID: invoiceID, GrossCents: 1000}
+		GrossCents: 1000}
 	if err := s.Orders.Sync(ctx, credit); err != nil {
 		t.Fatal(err)
 	}

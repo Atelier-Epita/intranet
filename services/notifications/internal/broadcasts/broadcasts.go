@@ -4,13 +4,15 @@ package broadcasts
 import (
 	"context"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/store"
@@ -38,11 +40,11 @@ type Data struct {
 // Service creates and lists broadcasts.
 type Service struct {
 	Store *store.Store
-	Now   func() time.Time
+	Clock clock.Func
 }
 
-// ValidLink reports whether l is empty or an intranet path (no scheme, no host).
-func ValidLink(l string) bool {
+// validLink reports whether l is empty or an intranet path (no scheme, no host).
+func validLink(l string) bool {
 	return l == "" || (strings.HasPrefix(l, "/") && !strings.HasPrefix(l, "//") && !strings.ContainsAny(l, "\\\r\n ") && len(l) <= 500)
 }
 
@@ -56,25 +58,24 @@ func (s *Service) Create(ctx context.Context, in Input, sender string) (model.Br
 	if n := utf8.RuneCountInString(in.Body); n == 0 || n > 4000 {
 		fields["body"] = "invalid"
 	}
-	if !ValidLink(in.Link) {
+	if !validLink(in.Link) {
 		fields["link"] = "invalid"
 	}
-	if len(fields) > 0 {
-		return model.Broadcast{}, problem.Validation(fields)
+	if err := problem.Invalid(fields); err != nil {
+		return model.Broadcast{}, err
 	}
-	now := s.Now()
+	now := s.Clock.Now()
 	b := model.Broadcast{ID: ids.NewAt(now), Title: in.Title, Body: in.Body, Link: in.Link, SenderID: sender, CreatedAt: now}
-	rec := store.Record(ctx, "notifications.broadcast.send", b.ARN().String())
-	err := s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
-		if _, err := s.Store.Broadcasts.InsertOne(ctx, b); err != nil {
-			return err
-		}
-		return s.Store.Publish(ctx, EventCreated, b.ID, Data{BroadcastID: b.ID, Title: b.Title, Body: b.Body, Link: b.Link})
+	rec := s.Store.Record(ctx, "notifications.broadcast.send", b.ARN().String())
+	created := docstore.Event{Type: EventCreated, Subject: b.ID, Data: Data{BroadcastID: b.ID, Title: b.Title, Body: b.Body, Link: b.Link}}
+	err := s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
+		_, err := s.Store.Broadcasts.InsertOne(ctx, b)
+		return docstore.Effects{Events: []docstore.Event{created}, Audit: []audit.Record{rec}}, err
 	})
 	return b, err
 }
 
 // List returns a page of broadcasts, newest first.
 func (s *Service) List(ctx context.Context, before string, limit int) ([]model.Broadcast, error) {
-	return store.Page[model.Broadcast](ctx, s.Store.Broadcasts, bson.D{}, before, limit)
+	return mongox.PageDesc[model.Broadcast](ctx, s.Store.Broadcasts, bson.D{}, before, limit)
 }

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/catalog"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/roles"
@@ -78,7 +77,8 @@ func Roles() []roles.Input {
 				"sales.order.read", "sales.promotion.read", "sales.item.read")},
 		{Name: "Lab Manager", Description: "Gestion de l'inventaire, des machines, des emprunts et des formations.",
 			Grants: everywhere(append(matching(func(p catalog.Permission) bool {
-				return p.Service() == "inventory" || p.Service() == "devices" || p.Service() == "borrowing" && !p.Sensitive
+				return p.Service() == "inventory" || p.Service() == "devices" ||
+					p.Service() == "borrowing" && !p.Sensitive && p.Name != "borrowing.identity.read" // ID documents
 			}), "members.member.read", "members.training.validate", "sales.product.read", "sales.asset.read", "sales.item.read",
 				"sales.item.update_task", "sales.item.print", "sales.item.report_failure")...)},
 		{Name: "Membre", Description: "Droits de base de tout membre de l'association.",
@@ -97,8 +97,7 @@ func Run(ctx context.Context, st *store.Store, rs *roles.Service, dev bool) erro
 	if _, found, err := st.Organization(ctx); err != nil {
 		return err
 	} else if !found {
-		rec := audit.New(ctx, model.Service, "settings.organization.update", model.OrganizationARN.String(), audit.Success)
-		if err := st.PutOrganization(ctx, Organization, rec); err != nil {
+		if err := st.PutOrganization(ctx, Organization); err != nil {
 			return err
 		}
 	}
@@ -106,8 +105,7 @@ func Run(ctx context.Context, st *store.Store, rs *roles.Service, dev bool) erro
 		if _, found, err := st.Site(ctx, s.ID); err != nil {
 			return err
 		} else if !found {
-			rec := audit.New(ctx, model.Service, "settings.site.manage", model.SiteARN(s.ID).String(), audit.Success)
-			if err := st.PutSite(ctx, s, rec); err != nil {
+			if err := st.PutSite(ctx, s); err != nil {
 				return err
 			}
 		}

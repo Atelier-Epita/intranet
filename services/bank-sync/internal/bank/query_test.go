@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/bank"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/provider"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/testenv"
@@ -57,7 +58,7 @@ func TestQueries(t *testing.T) {
 	if len(txs) != 2 || txs[0].BookingDate != "2026-10-01" || txs[0].ID < txs[1].ID {
 		t.Fatalf("order %+v", txs)
 	}
-	next, _ := e.Bank.Transactions(ctx, bank.TxFilter{Scope: sites}, &bank.TxCursor{BookingDate: txs[1].BookingDate, ID: txs[1].ID}, 2)
+	next, _ := e.Bank.Transactions(ctx, bank.TxFilter{Scope: sites}, &pagination.Cursor{Key: txs[1].BookingDate, ID: txs[1].ID}, 2)
 	if len(next) != 1 || next[0].ProviderID != "C" {
 		t.Fatalf("next %+v", next)
 	}

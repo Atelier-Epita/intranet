@@ -75,7 +75,7 @@ func (x *Index) Search(ctx context.Context, q Query) (Page, error) {
 		return p, nil
 	}
 	var res hits
-	if err := x.do(ctx, http.MethodPost, "/"+x.Name+"/_search", q.body(), &res); err != nil {
+	if err := x.do(ctx, http.MethodPost, "/"+x.name+"/_search", q.body(), &res); err != nil {
 		if statusOf(err) == http.StatusBadRequest {
 			return p, problem.BadRequest("invalid_query", "the query could not be run")
 		}

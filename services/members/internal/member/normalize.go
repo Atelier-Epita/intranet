@@ -1,6 +1,7 @@
 package member
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 
@@ -44,23 +45,15 @@ func EmailLocal(name string) string {
 
 // searchTerms returns the normalized prefixes index of a member.
 func searchTerms(m *Member) []string {
-	seen := map[string]bool{}
-	var out []string
-	add := func(ts ...string) {
-		for _, t := range ts {
-			if t != "" && !seen[t] {
-				seen[t] = true
-				out = append(out, t)
-			}
-		}
-	}
-	add(Tokens(m.FirstName + " " + m.LastName + " " + m.DisplayName)...)
+	terms := Tokens(m.FirstName + " " + m.LastName + " " + m.DisplayName)
 	if local, _, ok := strings.Cut(m.WorkspaceEmail, "@"); ok {
-		add(Fold(local))
-		add(Tokens(local)...)
+		terms = append(append(terms, Fold(local)), Tokens(local)...)
 	}
-	if out == nil {
-		out = []string{}
+	out := []string{}
+	for _, t := range terms {
+		if t != "" && !slices.Contains(out, t) {
+			out = append(out, t)
+		}
 	}
 	return out
 }

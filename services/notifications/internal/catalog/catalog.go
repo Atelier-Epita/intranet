@@ -1,10 +1,10 @@
-// Package catalog declares the notification types: their channels by default, their recipient
-// rule and their French and English texts.
+// Package catalog declares the notification types: their default channels and their French and
+// English texts. Their recipients are chosen by package sources.
 package catalog
 
 import (
 	"slices"
-	"sort"
+	"strings"
 )
 
 // Channel is a delivery channel.
@@ -20,9 +20,6 @@ const (
 
 // Channels lists every channel, in display order.
 var Channels = []Channel{InApp, Email, Discord, Webhook}
-
-// Valid reports whether c is a known channel.
-func (c Channel) Valid() bool { return slices.Contains(Channels, c) }
 
 // Locales supported by the texts; the first one is the default.
 var Locales = []string{"fr", "en"}
@@ -51,9 +48,6 @@ type Type struct {
 	OptIn bool
 	// Org types carry no personal data and may be delivered to organisation webhooks.
 	Org bool
-	// Recipients documents the recipient rule.
-	Recipients string
-	Texts      map[string]Text
 }
 
 // Notification type IDs.
@@ -79,61 +73,45 @@ const (
 	WebhookTest           = "notifications.test"
 )
 
-var types = map[string]Type{}
+var inApp, inAppAndEmail = []Channel{InApp}, []Channel{InApp, Email}
 
-func register(ts ...Type) {
-	for _, t := range ts {
-		t.Texts = texts[t.ID]
-		types[t.ID] = t
-	}
+// types lists every type but WebhookTest, which has no preference, sorted by ID.
+var types = []Type{
+	{ID: BorrowingDueSoon, Category: "borrowing", Defaults: inAppAndEmail},
+	{ID: BorrowingOverdue, Category: "borrowing", Defaults: inAppAndEmail},
+	{ID: BorrowingApproval, Category: "borrowing", Defaults: inApp, Org: true},
+	{ID: InventoryStockLow, Category: "inventory", Defaults: inApp, Org: true},
+	{ID: InventoryIssue, Category: "inventory", Defaults: inApp, Org: true},
+	{ID: InventoryMaintenance, Category: "inventory", Defaults: inApp, Org: true},
+	{ID: FinancePurchaseReq, Category: "finance", Defaults: inAppAndEmail, Org: true},
+	{ID: FinancePurchaseDone, Category: "finance", Defaults: inAppAndEmail},
+	{ID: FinanceExpenseReq, Category: "finance", Defaults: inAppAndEmail, Org: true},
+	{ID: FinanceExpenseDone, Category: "finance", Defaults: inAppAndEmail},
+	{ID: FinanceInvoicePaid, Category: "finance", Defaults: inApp},
+	{ID: BankConsentExpiring, Category: "finance", Defaults: inAppAndEmail, Org: true},
+	{ID: BankConsentExpired, Category: "finance", Defaults: inAppAndEmail, Org: true},
+	{ID: MembersTrainingExpiry, Category: "members", Defaults: inAppAndEmail},
+	{ID: ProjectsMemberAdded, Category: "projects", Defaults: inApp},
+	{ID: EventsPublicCreated, Category: "events", OptIn: true, Org: true},
+	{ID: MonitoringAlert, Category: "monitoring", Defaults: inAppAndEmail, Org: true},
+	{ID: Broadcast, Category: "broadcast", Defaults: inApp, Org: true},
 }
 
-func init() {
-	inbox, mail := []Channel{InApp}, []Channel{InApp, Email}
-	register(
-		Type{ID: BorrowingDueSoon, Category: "borrowing", Defaults: mail, Recipients: "borrower (member)"},
-		Type{ID: BorrowingOverdue, Category: "borrowing", Defaults: mail, Recipients: "borrower (member)"},
-		Type{ID: BorrowingApproval, Category: "borrowing", Defaults: inbox, Org: true, Recipients: "holders of borrowing.sheet.approve on the sheet"},
-		Type{ID: InventoryStockLow, Category: "inventory", Defaults: inbox, Org: true, Recipients: "holders of inventory.issue.handle on the site"},
-		Type{ID: InventoryIssue, Category: "inventory", Defaults: inbox, Org: true, Recipients: "holders of inventory.issue.handle on the issue"},
-		Type{ID: InventoryMaintenance, Category: "inventory", Defaults: inbox, Org: true, Recipients: "assignee and holders of inventory.maintenance.manage on the plan"},
-		Type{ID: FinancePurchaseReq, Category: "finance", Defaults: mail, Org: true, Recipients: "holders of finance.purchase.approve on the purchase"},
-		Type{ID: FinancePurchaseDone, Category: "finance", Defaults: mail, Recipients: "requester"},
-		Type{ID: FinanceExpenseReq, Category: "finance", Defaults: mail, Org: true, Recipients: "holders of finance.expense.approve on the expense claim"},
-		Type{ID: FinanceExpenseDone, Category: "finance", Defaults: mail, Recipients: "requester"},
-		Type{ID: FinanceInvoicePaid, Category: "finance", Defaults: inbox, Recipients: "invoice creator"},
-		Type{ID: BankConsentExpiring, Category: "finance", Defaults: mail, Org: true, Recipients: "holders of finance.account.manage on the site"},
-		Type{ID: BankConsentExpired, Category: "finance", Defaults: mail, Org: true, Recipients: "holders of finance.account.manage on the site"},
-		Type{ID: MembersTrainingExpiry, Category: "members", Defaults: mail, Recipients: "member"},
-		Type{ID: ProjectsMemberAdded, Category: "projects", Defaults: inbox, Recipients: "added member"},
-		Type{ID: EventsPublicCreated, Category: "events", OptIn: true, Org: true, Recipients: "users who opted in"},
-		Type{ID: MonitoringAlert, Category: "monitoring", Defaults: mail, Org: true, Recipients: "holders of notifications.broadcast.send and ALERT_EMAIL"},
-		Type{ID: Broadcast, Category: "broadcast", Defaults: inbox, Org: true, Recipients: "every active member"},
-	)
-}
+func init() { slices.SortFunc(types, func(a, b Type) int { return strings.Compare(a.ID, b.ID) }) }
 
 // Get returns a registered type.
 func Get(id string) (Type, bool) {
-	t, ok := types[id]
-	return t, ok
+	i := slices.IndexFunc(types, func(t Type) bool { return t.ID == id })
+	if i < 0 {
+		return Type{}, false
+	}
+	return types[i], true
 }
 
 // All returns every type sorted by ID.
-func All() []Type {
-	out := make([]Type, 0, len(types))
-	for _, t := range types {
-		out = append(out, t)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out
-}
+func All() []Type { return types }
 
 // ValidChannels reports whether every channel of cs is known.
 func ValidChannels(cs []Channel) bool {
-	for _, c := range cs {
-		if !c.Valid() {
-			return false
-		}
-	}
-	return true
+	return !slices.ContainsFunc(cs, func(c Channel) bool { return !slices.Contains(Channels, c) })
 }

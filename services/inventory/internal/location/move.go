@@ -9,7 +9,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
-	"github.com/Atelier-Epita/intranet/services/inventory/internal/text"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/services/inventory/internal/store"
 )
 
 // Move re-parents a node ("" = site root); the paths of its subtree and of the items it holds
@@ -22,50 +24,41 @@ func (s *Service) Move(ctx context.Context, id, parentID string) (Location, erro
 	if l.ParentID == parentID {
 		return l, nil
 	}
-	newParentPath, newDepth := "/", 0
-	if parentID != "" {
-		p, err := s.Get(ctx, parentID)
-		switch {
-		case err != nil:
-			return l, errParentNotFound
-		case p.SiteID != l.SiteID:
-			return l, errParentNotFound
-		case strings.HasPrefix(p.Path, l.Path):
-			return l, errCycle
-		}
-		newParentPath, newDepth = p.Path, p.Depth+1
+	p, err := s.parent(ctx, l.SiteID, parentID)
+	if err != nil {
+		return l, err
 	}
-	oldPath, newPath := l.Path, newParentPath+l.ID+"/"
-	shift := newDepth - l.Depth
+	if strings.HasPrefix(p.Path, l.Path) {
+		return l, errCycle
+	}
+	oldPath, newPath := l.Path, p.Path+l.ID+"/"
+	shift := p.Depth + 1 - l.Depth
 	if err := s.checkDepth(ctx, oldPath, shift); err != nil {
 		return l, err
 	}
-	rec := record(ctx, "move", l).WithRef("parent", ARN(l.SiteID, parentID).String())
+	rec := s.record(ctx, "move", l).WithRef("parent", ARN(l.SiteID, parentID).String())
 	moved := MovedData{RootID: l.ID, FromParentID: l.ParentID, ToParentID: parentID}
-	l.ParentID, l.Path, l.Depth, l.UpdatedAt = parentID, newPath, newDepth, s.now()
+	l.ParentID, l.Path, l.Depth, l.UpdatedAt = parentID, newPath, l.Depth+shift, s.Clock.Now()
 	under := bson.D{{Key: "$regex", Value: "^" + regexp.QuoteMeta(oldPath)}}
-	err = s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
+	err = s.Store.TxEffects(ctx, func(ctx context.Context) (eff docstore.Effects, err error) {
 		if _, err := s.Store.Locations.UpdateMany(ctx, bson.D{{Key: "path", Value: under}},
 			rewrite("path", oldPath, newPath, bson.E{Key: "depth", Value: bson.D{{Key: "$add", Value: bson.A{"$depth", shift}}}})); err != nil {
-			return err
+			return eff, err
 		}
-		if _, err := s.Store.Locations.UpdateOne(ctx, bson.D{{Key: "_id", Value: l.ID}}, bson.D{{Key: "$set", Value: bson.D{
+		if _, err := s.Store.Locations.UpdateOne(ctx, mongox.ByID(l.ID), bson.D{{Key: "$set", Value: bson.D{
 			{Key: "parent_id", Value: parentID}, {Key: "updated_at", Value: l.UpdatedAt}}}}); err != nil {
-			return err
+			return eff, err
 		}
 		if _, err := s.Store.Items.UpdateMany(ctx, bson.D{{Key: "location_path", Value: under}},
 			rewrite("location_path", oldPath, newPath)); err != nil {
-			return err
+			return eff, err
 		}
 		ds, err := s.descendants(ctx, newPath)
-		if err != nil {
-			return err
-		}
-		return s.publish(ctx, EventMoved, append([]Location{l}, ds...), func(n Location) any {
+		return docstore.Effects{Audit: []audit.Record{rec}, Events: events(EventMoved, append([]Location{l}, ds...), func(n Location) any {
 			d := moved
 			d.ID, d.SiteID, d.Depth = n.ID, n.SiteID, n.Depth
 			return d
-		})
+		})}, err
 	})
 	return l, writeErr(err)
 }
@@ -102,7 +95,7 @@ func (s *Service) Resolve(ctx context.Context, site, ref string) (Location, erro
 	parent := ""
 	var l Location
 	for _, name := range strings.Split(ref, "/") {
-		key := strings.Join(text.Tokens(name), " ")
+		key := NameKey(name)
 		if key == "" {
 			return l, errNotFound
 		}
@@ -122,21 +115,7 @@ func (s *Service) Each(ctx context.Context, f Filter, fn func(Location) error) e
 	if err != nil {
 		return err
 	}
-	cur, err := s.Store.Locations.Find(ctx, d, options.Find().SetSort(bson.D{{Key: "depth", Value: 1}, {Key: "_id", Value: 1}}))
-	if err != nil {
-		return unavailable(err)
-	}
-	defer func() { _ = cur.Close(ctx) }()
-	for cur.Next(ctx) {
-		var l Location
-		if err := cur.Decode(&l); err != nil {
-			return unavailable(err)
-		}
-		if err := fn(l); err != nil {
-			return err
-		}
-	}
-	return cur.Err()
+	return store.Each(ctx, s.Store.Locations, d, bson.D{{Key: "depth", Value: 1}, {Key: "_id", Value: 1}}, unavailable, fn)
 }
 
 // Names returns the name path of a location ("Salle A/Armoire 1").

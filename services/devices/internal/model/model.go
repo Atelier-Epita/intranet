@@ -85,9 +85,6 @@ func (d Device) ARN() arn.ARN { return DeviceARN(d.SiteID, d.ID) }
 // Disabled reports whether the device was disabled by a manager.
 func (d Device) Disabled() bool { return d.Status == StatusDisabled }
 
-// Agent reports whether the device kind is driven by an agent (jobs).
-func (d Device) Agent() bool { return d.Kind != KindPrinter3D }
-
 // View prepares d for an API answer (derived fields).
 func (d Device) View() Device {
 	if d.Moonraker != nil {
@@ -106,9 +103,3 @@ func JobARN(site, id string) arn.ARN { return arn.New("devices", site, "job", id
 
 // FileARN returns the target of devices.file.manage checks on a device library.
 func FileARN(site, deviceID string) arn.ARN { return arn.New("devices", site, "file", deviceID) }
-
-// SiteARN returns the site ARN, the parent of every check.
-func SiteARN(site string) arn.ARN { return arn.New("settings", site, "site", site) }
-
-// ProjectARN returns the ARN of a project, a check parent.
-func ProjectARN(site, id string) arn.ARN { return arn.New("projects", site, "project", id) }

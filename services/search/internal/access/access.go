@@ -5,6 +5,7 @@ package access
 
 import (
 	"context"
+	"slices"
 	"sync"
 
 	"golang.org/x/sync/errgroup"
@@ -43,13 +44,16 @@ const (
 )
 
 // rule is the visibility rule of a type: the union of the scopes of perms (adminPerms too in
-// admin mode) and the documents the user owns through owner fields.
+// admin mode) and the documents the user owns through owner fields. Members and events
+// combine their scopes in their own way (see request.filter).
 type rule struct {
 	perms, adminPerms []string
 	owners            []string
 }
 
 var rules = map[string]rule{
+	model.TypeMember:   {perms: []string{PermMemberRead}},
+	model.TypeEvent:    {perms: []string{PermEventUpdate, PermEventPrivate}, adminPerms: []string{PermEventManageAll}},
 	model.TypeItem:     {perms: []string{PermItemRead}},
 	model.TypeLocation: {perms: []string{PermLocationRead}},
 	model.TypeProject:  {perms: []string{PermProjectRead}, adminPerms: []string{PermProjectReadAll}, owners: []string{ownerFieldMembers}},
@@ -63,7 +67,7 @@ var rules = map[string]rule{
 
 // Authz resolves the caller's scopes and roles (authzclient.Client).
 type Authz interface {
-	Lookup(ctx context.Context, permission string) (authzclient.Scope, error)
+	authzclient.Authorizer
 	Roles(ctx context.Context) (authzclient.Roles, error)
 }
 
@@ -89,24 +93,14 @@ func Filters(ctx context.Context, az Authz, types []string) ([]any, error) {
 	return out, nil
 }
 
-// perms returns the permissions a type rule needs for p.
+// perms returns the permissions the rule of type t needs for p.
 func perms(p principal.Principal, t string) []string {
-	switch t {
-	case model.TypeMember:
-		if p.Kind == principal.KindUser {
-			return nil
-		}
-		return []string{PermMemberRead}
-	case model.TypeEvent:
-		ps := []string{PermEventUpdate, PermEventPrivate}
-		if p.AdminMode {
-			ps = append(ps, PermEventManageAll)
-		}
-		return ps
-	}
 	r := rules[t]
-	if p.AdminMode {
-		return append(append([]string{}, r.perms...), r.adminPerms...)
+	switch {
+	case t == model.TypeMember && p.Kind == principal.KindUser:
+		return nil
+	case p.AdminMode:
+		return slices.Concat(r.perms, r.adminPerms)
 	}
 	return r.perms
 }
@@ -131,25 +125,20 @@ func load(ctx context.Context, az Authz, types []string) (*request, error) {
 			return err
 		})
 	}
-	for _, t := range types {
-		if t == model.TypeEvent {
-			g.Go(func() (err error) {
-				r.roles, err = az.Roles(gctx)
-				return err
-			})
-			break
-		}
+	if slices.Contains(types, model.TypeEvent) {
+		g.Go(func() (err error) {
+			r.roles, err = az.Roles(gctx)
+			return err
+		})
 	}
 	return r, g.Wait()
 }
 
 // scope returns the union of the cached scopes of perms.
-func (r *request) scope(perms []string) authzclient.Scope {
+func (r *request) scope(perms ...string) authzclient.Scope {
 	var out authzclient.Scope
 	for _, perm := range perms {
-		s := r.scopes[perm]
-		out.All = out.All || s.All
-		out.Sites, out.Projects, out.IDs = append(out.Sites, s.Sites...), append(out.Projects, s.Projects...), append(out.IDs, s.IDs...)
+		out = out.Union(r.scopes[perm])
 	}
 	return out
 }

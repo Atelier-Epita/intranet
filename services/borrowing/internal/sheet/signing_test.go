@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/testenv"
@@ -13,7 +14,7 @@ import (
 
 func TestRequestSignature(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	sh, err := e.Sheets.Create(ctx, e.MemberInput(e.Items(2)...))
 	if err != nil {
 		t.Fatal(err)
@@ -27,9 +28,6 @@ func TestRequestSignature(t *testing.T) {
 		len(req.Signers[0].Fields) != 2 || req.RedirectURL != "https://intranet.example.org/signed?sheet="+sh.ID || len(req.Parents) != 1 {
 		t.Fatalf("envelope request %+v", req)
 	}
-	if e.Upstream.Token("signatures") == "" {
-		t.Fatal("no service principal sent")
-	}
 	s, err := e.Sheets.Session(ctx, sh)
 	if err != nil || s.Token != "tok-"+sh.Signing.EnvelopeID || !strings.HasPrefix(s.QR, "data:image/png;base64,") {
 		t.Fatalf("session %+v %v", s, err)
@@ -41,7 +39,7 @@ func TestRequestSignature(t *testing.T) {
 
 func TestSignatureDeclined(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	for _, status := range []string{clients.EnvelopeRejected, clients.EnvelopeCancelled} {
 		sh, err := e.Sheets.Create(ctx, e.MemberInput(e.Items(1)...))
 		if err != nil {
@@ -68,7 +66,7 @@ func TestSignatureDeclined(t *testing.T) {
 
 func TestSigningEdgeCases(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	svc := testenv.Service()
 	sh, _ := e.Sheets.Create(ctx, e.MemberInput(e.Items(1)...))
 	if _, err := e.Sheets.Session(ctx, sh); code(err) != "sheet_not_signing" {
@@ -116,13 +114,44 @@ func TestSigningEdgeCases(t *testing.T) {
 
 func TestSignatureUnavailable(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	sh, _ := e.Sheets.Create(ctx, e.MemberInput(e.Items(1)...))
-	e.Sheets.Signatures = &clients.Signatures{}
+	e.Sheets.Signatures = clients.NewSignatures("", nil)
 	if _, err := e.Sheets.RequestSignature(ctx, sh.ID); code(err) != "signature_unavailable" {
 		t.Fatalf("without signer: %v", err)
 	}
 	if sh, _ = e.Sheets.Load(ctx, sh.ID); sh.Status != sheet.StatusDraft {
 		t.Fatalf("status %s", sh.Status)
+	}
+}
+
+// TestWithdraw puts the sheet back in draft even when the signatures service is down.
+func TestWithdraw(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testkit.As(testenv.Admin)
+	sh, _ := e.Sheets.Create(ctx, e.MemberInput(e.Items(1)...))
+	sh, err := e.Sheets.RequestSignature(ctx, sh.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, _ := e.Upstream.Envelope(sh.Signing.EnvelopeID)
+	if same, err := e.Sheets.Apply(testenv.Service(), env); err != nil || same.Version != sh.Version {
+		t.Fatalf("pending envelope applied: %v", err)
+	}
+	e.Upstream.Force("/internal/v1/envelopes", http.StatusServiceUnavailable)
+	if _, err := e.Sheets.Session(ctx, sh); code(err) != "signature_unavailable" {
+		t.Fatalf("session during outage: %v", err)
+	}
+	if sh, err = e.Sheets.Withdraw(ctx, sh.ID); err != nil || sh.Status != sheet.StatusDraft || sh.Signing != nil {
+		t.Fatalf("withdraw %+v %v", sh, err)
+	}
+	evs := e.Published(t, "borrowing.sheet.v1", sheet.EventSignDeclined)
+	if len(evs) != 1 || data(t, evs[0].Data)["reason"] != sheet.ReasonWithdrawn {
+		t.Fatalf("events %+v", evs)
+	}
+	// The envelope left open is ignored if it is signed later.
+	signed := e.Upstream.CloseEnvelope(env.ID, clients.EnvelopeCompleted)
+	if same, err := e.Sheets.Apply(testenv.Service(), signed); err != nil || same.Status != sheet.StatusDraft {
+		t.Fatalf("withdrawn signature applied: %s %v", same.Status, err)
 	}
 }

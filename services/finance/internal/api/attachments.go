@@ -2,59 +2,37 @@ package api
 
 import (
 	"context"
-	"net/http"
-
-	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/attachment"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/purchase"
 )
 
-// AttachmentRequest is the body of POST /internal/v1/attachments/authorize.
-type AttachmentRequest struct {
-	Owner   string   `json:"owner" binding:"required,max=256"`
-	Parents []string `json:"parents" binding:"max=8"`
-	Action  string   `json:"action" binding:"required,oneof=read write"`
-}
-
-var errNoAttachment = problem.NotFound("owner_not_found", "unknown attachment owner")
-
-// authorizeAttachment answers the files service for finance owners without a derived
-// permission: expense claim receipts (requester while the claim is editable, approvers) and
-// purchase documents such as supplier invoices (requester and readers, approvers to write).
-func (h *Handler) authorizeAttachment(c *gin.Context) {
-	var in AttachmentRequest
-	if !httpx.BindJSON(c, &in) {
-		return
+// authorizeAttachment answers the files service when the permission derived from the owner is denied on
+// its site, or does not exist: expense claim receipts (requester while the claim is editable, approvers),
+// purchase documents such as supplier invoices (requester and readers, approvers to write), quotes and
+// invoices (holders of the permission on their project).
+func (h *Handler) authorizeAttachment(ctx context.Context, req attachment.Request) error {
+	switch id := req.Owner.Leaf().ID; req.Owner.Leaf().Type {
+	case access.TypeQuote:
+		q, err := h.Quotes.Load(ctx, id)
+		return attachment.Check(ctx, h.Authz, req, q, err)
+	case access.TypeInvoice:
+		inv, err := h.Invoices.Load(ctx, id)
+		return attachment.Check(ctx, h.Authz, req, inv, err)
+	case access.TypeExpense:
+		return h.authorizeExpenseFiles(ctx, req.Owner, req.Write)
+	case access.TypePurchase:
+		return h.authorizePurchaseFiles(ctx, req.Owner, req.Write)
 	}
-	ctx := c.Request.Context()
-	o, err := arn.Parse(in.Owner)
-	if err != nil || o.Service != "finance" || len(o.Path) != 1 {
-		httpx.Fail(c, errNoAttachment)
-		return
-	}
-	write := in.Action == "write"
-	switch o.Leaf().Type {
-	case "expense":
-		err = h.authorizeExpenseFiles(ctx, o, write)
-	case "purchase":
-		err = h.authorizePurchaseFiles(ctx, o, write)
-	default:
-		err = errNoAttachment
-	}
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
+	return attachment.ErrUnknownOwner
 }
 
 func (h *Handler) authorizeExpenseFiles(ctx context.Context, o arn.ARN, write bool) error {
 	e, err := h.Expenses.Load(ctx, o.Leaf().ID)
 	if err != nil || e.SiteID != o.Site {
-		return errNoAttachment
+		return attachment.ErrUnknownOwner
 	}
 	if (!write || e.Editable()) && h.ownsExpense(ctx, e) {
 		return nil
@@ -65,13 +43,13 @@ func (h *Handler) authorizeExpenseFiles(ctx context.Context, o arn.ARN, write bo
 func (h *Handler) authorizePurchaseFiles(ctx context.Context, o arn.ARN, write bool) error {
 	p, err := h.Purchases.Load(ctx, o.Leaf().ID)
 	if err != nil || p.SiteID != o.Site {
-		return errNoAttachment
+		return attachment.ErrUnknownOwner
 	}
 	if !write {
-		return h.canReadPurchase(ctx, p)
+		return hidden(h.canReadPurchase(ctx, p), h.purchases().notFound)
 	}
 	if p.Status != purchase.StatusPaid && p.Status != purchase.StatusCancelled && h.ownsPurchase(ctx, p) {
 		return nil
 	}
-	return h.approver(ctx, p)
+	return can[purchase.Purchase](h, access.PurchaseApprove)(ctx, p)
 }

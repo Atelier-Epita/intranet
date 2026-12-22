@@ -47,23 +47,16 @@ func typed(t string, conds []any) map[string]any {
 // filter returns the filter of type t for the request, nil when nothing is readable.
 func (r *request) filter(t string) map[string]any {
 	uid := r.p.SessionUserID()
-	switch t {
-	case model.TypeMember:
+	switch {
+	case t == model.TypeMember && r.p.Kind == principal.KindUser:
 		// Any authenticated user sees the display names; API keys and services need the scope.
-		if r.p.Kind == principal.KindUser {
-			return typed(t, []any{matchAll})
-		}
-		return typed(t, scopeConds(r.scope(perms(r.p, t))))
-	case model.TypeEvent:
+		return typed(t, []any{matchAll})
+	case t == model.TypeEvent:
 		return typed(t, r.eventConds(uid))
 	}
-	rl, ok := rules[t]
-	if !ok {
-		return nil
-	}
-	conds := scopeConds(r.scope(perms(r.p, t)))
+	conds := scopeConds(r.scope(perms(r.p, t)...))
 	if uid != "" {
-		for _, f := range rl.owners {
+		for _, f := range rules[t].owners {
 			conds = append(conds, term(f, uid))
 		}
 	}
@@ -88,8 +81,8 @@ func (r *request) eventConds(uid string) []any {
 	if r.p.AdminMode {
 		manage = append(manage, PermEventManageAll)
 	}
-	conds = append(conds, scopeConds(r.scope(manage))...)
-	if rp := scopeConds(r.scope([]string{PermEventPrivate})); len(rp) > 0 {
+	conds = append(conds, scopeConds(r.scope(manage...))...)
+	if rp := scopeConds(r.scope(PermEventPrivate)); len(rp) > 0 {
 		conds = append(conds, map[string]any{"bool": map[string]any{
 			"filter": []any{term(fieldReadPrivate, true)}, "should": rp, "minimum_should_match": 1,
 		}})

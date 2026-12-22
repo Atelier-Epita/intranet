@@ -4,10 +4,9 @@ import (
 	"context"
 	"net/mail"
 	"strings"
-	"time"
 
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
-	"github.com/Atelier-Epita/intranet/services/notifications/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/delivery"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
 )
@@ -17,22 +16,17 @@ type Transport interface {
 	Send(ctx context.Context, from string, to []string, msg []byte) error
 }
 
-// Contacts resolves member contacts.
-type Contacts interface {
-	Contact(ctx context.Context, id string) (clients.Contact, bool, error)
-}
-
 // Sender delivers e-mail deliveries: to a member (address and locale from the members service,
 // resolved at send time and never stored) or to the alert mailing list.
 type Sender struct {
 	Transport Transport
-	Contacts  Contacts
+	Contacts  delivery.Contacts
 	// From is the sender address (SMTP_FROM); AlertList the ALERT_EMAIL addresses.
 	From      string
 	AlertList []string
 	// WebURL prefixes links (e.g. https://intranet.example.org).
 	WebURL string
-	Now    func() time.Time
+	Clock  clock.Func
 }
 
 // ParseAddresses validates a comma-separated address list and returns the bare addresses.
@@ -59,12 +53,9 @@ func (s *Sender) recipient(ctx context.Context, d model.Delivery) ([]string, str
 		}
 		return s.AlertList, catalog.Locales[0], nil
 	}
-	c, found, err := s.Contacts.Contact(ctx, d.UserID)
-	switch {
-	case err != nil:
-		return nil, "", delivery.Transient("members_unavailable")
-	case !found || !c.Reachable():
-		return nil, "", delivery.Permanent("member_unreachable")
+	c, err := delivery.Reach(ctx, s.Contacts, d.UserID)
+	if err != nil {
+		return nil, "", err
 	}
 	a, err := mail.ParseAddress(c.Email)
 	if err != nil {
@@ -93,5 +84,5 @@ func (s *Sender) Send(ctx context.Context, d model.Delivery) error {
 	if a, err := mail.ParseAddress(s.From); err == nil {
 		envelope = a.Address
 	}
-	return s.Transport.Send(ctx, envelope, to, Build(s.From, to, title, text, html, s.Now()))
+	return s.Transport.Send(ctx, envelope, to, Build(s.From, to, title, text, html, s.Clock.Now()))
 }

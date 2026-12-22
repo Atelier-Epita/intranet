@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -117,21 +118,8 @@ func NewRegistry(ps ...Provider) Registry {
 	return r
 }
 
-// Get returns the named provider.
-func (r Registry) Get(name string) (Provider, bool) {
-	p, ok := r[name]
-	return p, ok
-}
-
 // Names returns the enabled provider names, sorted.
-func (r Registry) Names() []string {
-	out := make([]string, 0, len(r))
-	for n := range r {
-		out = append(out, n)
-	}
-	slices.Sort(out)
-	return out
-}
+func (r Registry) Names() []string { return slices.Sorted(maps.Keys(r)) }
 
 // ParseCents converts a decimal amount ("-12.3", "4", "0.05") into signed cents. More than two
 // decimals are accepted only when the extra digits are zeros.

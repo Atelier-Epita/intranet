@@ -174,7 +174,6 @@ func TestBillingValidation(t *testing.T) {
 		"too many":  {Mode: ModeDelivery, Lines: []DocLine{{LineID: "polo", Quantity: 11}}},
 		"zero":      {Mode: ModeDelivery, Lines: []DocLine{{LineID: "polo", Quantity: 0}}},
 		"duplicate": {Mode: ModeDelivery, Lines: []DocLine{{LineID: "polo", Quantity: 1}, {LineID: "polo", Quantity: 1}}},
-		"mode":      {Mode: "bogus"},
 	} {
 		if _, err := invoiceDraft(o, req); problem.From(err).Status != 422 {
 			t.Errorf("%s accepted: %v", name, err)

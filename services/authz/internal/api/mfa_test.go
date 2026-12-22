@@ -109,3 +109,33 @@ func TestMFA(t *testing.T) {
 		t.Fatalf("delete twice: %d %v", code, out)
 	}
 }
+
+// TestMFABearer: a bearer token (MCP connector) lists the factors of its user but never changes them.
+func TestMFABearer(t *testing.T) {
+	c, _ := setup(t)
+	user := &principal.Principal{ID: "mfa-bearer", Kind: principal.KindUser}
+	bearer := &principal.Principal{ID: user.ID, Kind: principal.KindUser, Bearer: true, ACR: "passkey", AuthTime: time.Now()}
+	const base = "/v1/authz/me/mfa"
+	_, out := c.do(user, http.MethodPost, base+"/totp", map[string]any{"name": "Phone"})
+	id, secret := out["id"].(string), out["secret"].(string)
+	for _, tc := range []struct {
+		method, path string
+		body         any
+	}{
+		{http.MethodPost, "/totp", map[string]any{"name": "Evil"}},
+		{http.MethodPost, "/totp/" + id + "/confirm", map[string]any{"code": totpCode(t, secret)}},
+		{http.MethodPost, "/webauthn/begin", map[string]any{"name": "Evil"}},
+		{http.MethodPost, "/webauthn/finish", map[string]any{}},
+		{http.MethodDelete, "/" + id, nil},
+	} {
+		if code, out := c.do(bearer, tc.method, base+tc.path, tc.body); code != http.StatusForbidden || out["code"] != "forbidden" {
+			t.Errorf("%s %s: %d %v", tc.method, tc.path, code, out)
+		}
+	}
+	if code, _ := c.do(bearer, http.MethodGet, base, nil); code != http.StatusOK {
+		t.Errorf("list: %d", code)
+	}
+	if code, _ := c.do(user, http.MethodPost, base+"/totp/"+id+"/confirm", map[string]any{"code": totpCode(t, secret)}); code != http.StatusOK {
+		t.Errorf("session: %d", code)
+	}
+}

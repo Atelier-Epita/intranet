@@ -13,7 +13,7 @@ import (
 func TestItemTimeline(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.Ctx()
-	it, err := e.Items.Create(ctx, item.Input{Fields: item.Fields{Kind: item.KindTool, Name: "Perceuse", SiteID: "paris"}})
+	it, err := e.Create(item.Input{Fields: item.Fields{Kind: item.KindTool, Name: "Perceuse", SiteID: "paris"}})
 	if err != nil {
 		t.Fatal(err)
 	}

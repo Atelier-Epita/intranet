@@ -1,15 +1,11 @@
 package invoice_test
 
 import (
-	"context"
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
 )
 
@@ -69,36 +65,4 @@ func TestListFilters(t *testing.T) {
 	same("unknown", ids(invoice.Filter{Query: "zzz"}))
 	same("no token", ids(invoice.Filter{Query: "--"}))
 	same("search and status", ids(invoice.Filter{Query: "acme", Statuses: []string{invoice.StatusDraft}}), draft.ID)
-}
-
-func TestBackfillSearch(t *testing.T) {
-	e := testenv.New(t)
-	bg := context.Background()
-	inv := e.Issued(t, e.Company(t).ID)
-	if _, err := e.Store.Invoices.UpdateOne(bg, store.ByID(inv.ID), bson.D{{Key: "$unset", Value: bson.D{{Key: "search_terms", Value: 1}}}}); err != nil {
-		t.Fatal(err)
-	}
-	find := func() int {
-		out, err := e.Invoices.List(bg, invoice.Filter{Scope: authzclient.Scope{All: true}, Query: inv.Number}, "", 10)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return len(out)
-	}
-	if find() != 0 {
-		t.Fatal("found without terms")
-	}
-	if n, err := e.Store.BackfillSearch(bg); err != nil || n != 1 {
-		t.Fatalf("backfill %d %v", n, err)
-	}
-	if n, _ := e.Store.BackfillSearch(bg); n != 0 || find() != 1 {
-		t.Fatalf("after backfill %d", n)
-	}
-	var bare store.Store
-	if f, err := bare.SearchFilter(bg, "x", nil, ""); err != nil || len(f) != 1 || bare.Terms("x") != nil {
-		t.Fatalf("no index %v", f)
-	}
-	if n, err := bare.BackfillSearch(bg); n != 0 || err != nil {
-		t.Fatal("backfill without index")
-	}
 }

@@ -8,38 +8,27 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
+	"github.com/Atelier-Epita/intranet/services/discord/internal/eventsync"
+	"github.com/Atelier-Epita/intranet/services/discord/internal/guilds"
+	"github.com/Atelier-Epita/intranet/services/discord/internal/rolesync"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/store"
 )
 
-// Guilds records the guilds joined and left.
-type Guilds interface {
-	Joined(ctx context.Context, id string) error
-	Left(ctx context.Context, id string) error
-	Discover(ctx context.Context) error
-	FinishRevokes(ctx context.Context) error
-}
-
-// Roles reconciles member roles.
-type Roles interface {
-	ReconcileMember(ctx context.Context, guildID, discordUserID string) error
-	ReconcileAll(ctx context.Context) error
-}
-
-// Events reconciles the Discord events.
-type Events interface {
-	SyncAll(ctx context.Context) error
-}
-
 // Bot handles the gateway events and the periodic reconcile.
 type Bot struct {
-	Guilds Guilds
-	Roles  Roles
-	Events Events
+	Guilds *guilds.Service
+	Roles  *rolesync.Syncer
+	Events *eventsync.Syncer
 	Log    *slog.Logger
 }
 
 var _ discordapi.Handler = (*Bot)(nil)
+
+func asService(ctx context.Context) context.Context {
+	return principal.ServiceContext(ctx, store.Service)
+}
 
 func (b *Bot) warn(ctx context.Context, msg string, err error, args ...any) {
 	if err != nil {
@@ -49,23 +38,22 @@ func (b *Bot) warn(ctx context.Context, msg string, err error, args ...any) {
 
 // GuildAvailable implements discordapi.Handler.
 func (b *Bot) GuildAvailable(ctx context.Context, guildID string) {
-	b.warn(ctx, "discord guild join failed", b.Guilds.Joined(store.ServiceContext(ctx), guildID), "guild", guildID)
+	b.warn(ctx, "discord guild join failed", b.Guilds.Joined(asService(ctx), guildID), "guild", guildID)
 }
 
 // GuildRemoved implements discordapi.Handler.
 func (b *Bot) GuildRemoved(ctx context.Context, guildID string) {
-	b.warn(ctx, "discord guild removal failed", b.Guilds.Left(store.ServiceContext(ctx), guildID), "guild", guildID)
+	b.warn(ctx, "discord guild removal failed", b.Guilds.Left(asService(ctx), guildID), "guild", guildID)
 }
 
 // MemberJoined implements discordapi.Handler.
 func (b *Bot) MemberJoined(ctx context.Context, guildID, userID string) {
-	b.warn(ctx, "discord member reconcile failed", b.Roles.ReconcileMember(store.ServiceContext(ctx), guildID, userID), "guild", guildID)
+	b.warn(ctx, "discord member reconcile failed", b.Roles.ReconcileMember(asService(ctx), guildID, userID), "guild", guildID)
 }
 
 // Reconcile discovers the guilds, finishes the interrupted revocations, then reconciles every
 // member role and every event.
 func (b *Bot) Reconcile(ctx context.Context) error {
-	ctx = store.ServiceContext(ctx)
 	return errors.Join(b.Guilds.Discover(ctx), b.Guilds.FinishRevokes(ctx), b.Roles.ReconcileAll(ctx), b.Events.SyncAll(ctx))
 }
 

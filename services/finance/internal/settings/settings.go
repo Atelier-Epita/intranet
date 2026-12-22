@@ -3,6 +3,7 @@
 package settings
 
 import (
+	"cmp"
 	"context"
 	"regexp"
 	"strings"
@@ -11,13 +12,15 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
 
-// DefaultLatePenalty is the legal minimum late payment penalty mention.
-const DefaultLatePenalty = "Taux d'intérêt appliqué par la BCE à son opération de refinancement la plus récente, majoré de 10 points"
+// defaultLatePenalty is the legal minimum late payment penalty mention.
+const defaultLatePenalty = "Taux d'intérêt appliqué par la BCE à son opération de refinancement la plus récente, majoré de 10 points"
 
 // Accounts maps business flows to accounts of the (simplified) French associative chart.
 type Accounts struct {
@@ -62,7 +65,7 @@ var ExpenseCategories = []string{"supplies", "equipment", "travel", "meals", "ac
 // Defaults returns the default settings.
 func Defaults() Settings {
 	return Settings{
-		LatePenalty: DefaultLatePenalty, PaymentTermsDays: 30, FiscalYearStartMonth: 1,
+		LatePenalty: defaultLatePenalty, PaymentTermsDays: 30, FiscalYearStartMonth: 1,
 		Accounts: Accounts{
 			Customers: "411000", Suppliers: "401000", Members: "467000", Bank: "512000", Sales: "706000",
 			Purchases: "606000", BankFees: "627000", VATCollected: "445710", VATDeductible: "445660",
@@ -77,10 +80,7 @@ func Defaults() Settings {
 
 // ExpenseAccount returns the charge account of an expense category.
 func (s Settings) ExpenseAccount(category string) string {
-	if a := s.Accounts.Expenses[category]; a != "" {
-		return a
-	}
-	return s.Accounts.Purchases
+	return cmp.Or(s.Accounts.Expenses[category], s.Accounts.Purchases)
 }
 
 var (
@@ -88,83 +88,67 @@ var (
 	journalRe = regexp.MustCompile(`^[A-Z0-9]{1,8}$`)
 )
 
+func compact(s string) string {
+	return strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(s), " ", ""))
+}
+
 // normalize trims, fills missing values with defaults and validates s.
 func normalize(s *Settings) error {
 	def := Defaults()
-	f := map[string]string{}
-	s.VATNumber = strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(s.VATNumber), " ", ""))
-	s.IBAN = strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(s.IBAN), " ", ""))
+	f := valid.Fields{}
+	s.VATNumber, s.IBAN = compact(s.VATNumber), compact(s.IBAN)
 	s.BIC = strings.ToUpper(strings.TrimSpace(s.BIC))
-	s.LatePenalty = strings.TrimSpace(s.LatePenalty)
-	if s.LatePenalty == "" {
-		s.LatePenalty = def.LatePenalty
-	}
-	check := func(ok bool, key string) {
-		if !ok {
-			f[key] = "invalid"
-		}
-	}
-	check(len(s.VATNumber) <= 20, "vat_number")
-	check(len(s.IBAN) <= 34 && len(s.BIC) <= 11, "iban")
-	check(len(s.LatePenalty) <= 500, "late_penalty")
-	check(s.PaymentTermsDays >= 0 && s.PaymentTermsDays <= 60, "payment_terms_days")
-	if s.FiscalYearStartMonth == 0 {
-		s.FiscalYearStartMonth = 1
-	}
-	check(s.FiscalYearStartMonth >= 1 && s.FiscalYearStartMonth <= 12, "fiscal_year_start_month")
-	a := &s.Accounts
+	s.LatePenalty = cmp.Or(strings.TrimSpace(s.LatePenalty), def.LatePenalty)
+	s.FiscalYearStartMonth = cmp.Or(s.FiscalYearStartMonth, 1)
+	f.Check(len(s.VATNumber) <= 20, "vat_number", "invalid")
+	f.Check(len(s.IBAN) <= 34 && len(s.BIC) <= 11, "iban", "invalid")
+	f.Check(len(s.LatePenalty) <= 500, "late_penalty", "invalid")
+	f.Check(s.PaymentTermsDays >= 0 && s.PaymentTermsDays <= 60, "payment_terms_days", "invalid")
+	f.Check(s.FiscalYearStartMonth >= 1 && s.FiscalYearStartMonth <= 12, "fiscal_year_start_month", "invalid")
+	a, da := &s.Accounts, def.Accounts
 	for _, p := range []struct {
-		v   *string
-		d   string
-		key string
+		v        *string
+		def, key string
 	}{
-		{&a.Customers, def.Accounts.Customers, "customers"}, {&a.Suppliers, def.Accounts.Suppliers, "suppliers"},
-		{&a.Members, def.Accounts.Members, "members"}, {&a.Bank, def.Accounts.Bank, "bank"},
-		{&a.Sales, def.Accounts.Sales, "sales"}, {&a.Purchases, def.Accounts.Purchases, "purchases"},
-		{&a.BankFees, def.Accounts.BankFees, "bank_fees"}, {&a.VATCollected, def.Accounts.VATCollected, "vat_collected"},
-		{&a.VATDeductible, def.Accounts.VATDeductible, "vat_deductible"},
+		{&a.Customers, da.Customers, "customers"}, {&a.Suppliers, da.Suppliers, "suppliers"},
+		{&a.Members, da.Members, "members"}, {&a.Bank, da.Bank, "bank"},
+		{&a.Sales, da.Sales, "sales"}, {&a.Purchases, da.Purchases, "purchases"},
+		{&a.BankFees, da.BankFees, "bank_fees"}, {&a.VATCollected, da.VATCollected, "vat_collected"},
+		{&a.VATDeductible, da.VATDeductible, "vat_deductible"},
 	} {
-		if *p.v == "" {
-			*p.v = p.d
-		}
-		check(accountRe.MatchString(*p.v), "accounts."+p.key)
+		*p.v = cmp.Or(*p.v, p.def)
+		f.Check(accountRe.MatchString(*p.v), "accounts."+p.key, "invalid")
 	}
 	exp := map[string]string{}
 	for _, c := range ExpenseCategories {
-		exp[c] = def.Accounts.Expenses[c]
-		if v := a.Expenses[c]; v != "" {
-			exp[c] = v
-		}
-		check(accountRe.MatchString(exp[c]), "accounts.expenses."+c)
+		exp[c] = cmp.Or(a.Expenses[c], da.Expenses[c])
+		f.Check(accountRe.MatchString(exp[c]), "accounts.expenses."+c, "invalid")
 	}
 	a.Expenses = exp
 	j := &s.Journals
-	for _, p := range []struct{ v, d *string }{{&j.Sales, &def.Journals.Sales}, {&j.Purchases, &def.Journals.Purchases},
-		{&j.Bank, &def.Journals.Bank}, {&j.Misc, &def.Journals.Misc}} {
-		if *p.v == "" {
-			*p.v = *p.d
-		}
-		check(journalRe.MatchString(*p.v), "journals")
+	for _, p := range []struct {
+		v   *string
+		def string
+	}{{&j.Sales, def.Journals.Sales}, {&j.Purchases, def.Journals.Purchases}, {&j.Bank, def.Journals.Bank}, {&j.Misc, def.Journals.Misc}} {
+		*p.v = cmp.Or(*p.v, p.def)
+		f.Check(journalRe.MatchString(*p.v), "journals", "invalid")
 	}
-	if len(f) > 0 {
-		return problem.Validation(f)
-	}
-	return nil
+	return f.Err()
 }
 
 // Service reads and writes the settings.
 type Service struct {
 	Store *store.Store
-	Now   func() time.Time
+	Clock clock.Func
 }
 
 const docID = "main"
 
 // Get returns the stored settings, or the defaults.
 func (s *Service) Get(ctx context.Context) (Settings, error) {
-	v, found, err := store.Get[Settings](ctx, s.Store.Settings, store.ByID(docID))
+	v, found, err := mongox.Get[Settings](ctx, s.Store.Settings, mongox.ByID(docID))
 	if err != nil {
-		return v, problem.Unavailable("finance store unavailable").Wrap(err)
+		return v, store.Problem(err, "")
 	}
 	if !found {
 		return Defaults(), nil
@@ -178,16 +162,11 @@ func (s *Service) Put(ctx context.Context, v Settings) (Settings, error) {
 	if err := normalize(&v); err != nil {
 		return v, err
 	}
-	v.UpdatedAt = time.Now().UTC()
-	if s.Now != nil {
-		v.UpdatedAt = s.Now().UTC()
-	}
-	err := s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
-		_, err := s.Store.Settings.ReplaceOne(ctx, store.ByID(docID), v, options.Replace().SetUpsert(true))
-		return store.Effects{Audit: []audit.Record{store.Record(ctx, "finance.settings.update", access.OrganizationARN.String())}}, err
+	v.UpdatedAt = s.Clock.Now()
+	rec := s.Store.Record(ctx, "finance.settings.update", access.OrganizationARN.String())
+	err := s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
+		_, err := s.Store.Settings.ReplaceOne(ctx, mongox.ByID(docID), v, options.Replace().SetUpsert(true))
+		return err
 	})
-	if err != nil {
-		return v, problem.Unavailable("finance store unavailable").Wrap(err)
-	}
-	return v, nil
+	return v, store.Problem(err, "")
 }

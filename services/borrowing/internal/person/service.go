@@ -11,42 +11,29 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/blindindex"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/blob"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/search"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/store"
 )
-
-// Keyring encrypts PII and photos per subject.
-type Keyring interface {
-	Seal(ctx context.Context, subject string, plaintext []byte) (string, error)
-	Open(ctx context.Context, subject, sealed string) ([]byte, error)
-	SealString(ctx context.Context, subject, s string) (string, error)
-	OpenString(ctx context.Context, subject, sealed string) (string, error)
-	Shred(ctx context.Context, subject string) error
-}
 
 // Service handles person commands and queries.
 type Service struct {
 	Store            *store.Store
-	Keys             Keyring
-	Blobs            blob.Store
-	Index            *search.Index
+	Keys             *cryptox.Keyring
+	Blobs            *blob.S3
+	Index            *blindindex.Index
 	MaxPhotoBytes    int64
 	PhotoRetention   time.Duration
 	ArchiveRetention time.Duration
 	Log              *slog.Logger
-	Now              func() time.Time
-}
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
+	Now              clock.Func
 }
 
 var (
@@ -56,12 +43,18 @@ var (
 
 func unavailable(err error) error { return problem.Unavailable("person store unavailable").Wrap(err) }
 
+func keyringDown(err error) error { return problem.Unavailable("keyring unavailable").Wrap(err) }
+
+func storageDown(err error) error {
+	return problem.Unavailable("identity storage unavailable").Wrap(err)
+}
+
 // Load returns the person state or a not found problem.
 func (s *Service) Load(ctx context.Context, id string) (Person, error) {
 	if !ids.Valid(id) {
 		return Person{}, errNotFound
 	}
-	p, found, err := store.Get[Person](ctx, s.Store.Persons, id)
+	p, found, err := mongox.Get[Person](ctx, s.Store.Persons, mongox.ByID(id))
 	switch {
 	case err != nil:
 		return p, unavailable(err)
@@ -73,20 +66,12 @@ func (s *Service) Load(ctx context.Context, id string) (Person, error) {
 
 // save commits events and the new state; p.Version is updated.
 func (s *Service) save(ctx context.Context, p *Person, expected int64, action string, changes ...eventstore.Change) error {
-	p.UpdatedAt = s.now()
-	if p.SiteIDs == nil {
-		p.SiteIDs = []string{}
-	}
-	if p.Channels == nil {
-		p.Channels = []string{}
-	}
-	if p.SearchTerms == nil {
-		p.SearchTerms = []string{}
-	}
+	p.UpdatedAt = s.Now.Now()
+	p.SiteIDs, p.Channels, p.SearchTerms = nonNil(p.SiteIDs), nonNil(p.Channels), nonNil(p.SearchTerms)
 	v, err := s.Store.Events.Save(ctx, eventstore.Commit{
 		AggregateType: "person", AggregateID: p.ID, ExpectedVersion: expected, Changes: changes,
 		State: p, StateColl: s.Store.Persons,
-		Audit: []audit.Record{store.Record(ctx, "borrowing.person."+action, ARN(p.ID).String())},
+		Audit: []audit.Record{s.Store.Record(ctx, "borrowing.person."+action, ARN(p.ID).String())},
 	})
 	if errors.Is(err, eventstore.ErrConcurrency) {
 		return problem.Conflict("concurrent_modification", "person was modified concurrently, retry")
@@ -125,15 +110,16 @@ func (s *Service) storePhoto(ctx context.Context, id string, ph Photo) (string, 
 	}
 	sealed, err := s.Keys.Seal(ctx, id, ph.Data)
 	if err != nil {
-		return "", "", problem.Unavailable("keyring unavailable").Wrap(err)
+		return "", "", keyringDown(err)
 	}
-	key := photoKey(id)
+	key := "persons/" + id + "/" + ids.New()
 	if err := s.Blobs.Put(ctx, key, []byte(sealed)); err != nil {
-		return "", "", problem.Unavailable("identity storage unavailable").Wrap(err)
+		return "", "", storageDown(err)
 	}
 	return key, ct, nil
 }
 
+// dropPhoto deletes an object no person refers to any more; failures are only logged.
 func (s *Service) dropPhoto(ctx context.Context, key string) {
 	if key == "" {
 		return
@@ -149,25 +135,24 @@ func (s *Service) Create(ctx context.Context, in Input, photo *Photo) (Person, e
 	if err := in.Validate(); err != nil {
 		return Person{}, err
 	}
-	now := s.now()
+	now := s.Now.Now()
 	p := Person{
 		ID: ids.New(), DocumentType: in.DocumentType, MemberID: in.MemberID, SiteIDs: []string{in.SiteID},
 		Channels: channels(in.Email, in.Phone), Status: StatusActive, SearchTerms: s.Index.Terms(in.FirstName, in.LastName),
 		CreatedBy: principal.FromContext(ctx).ID, CreatedAt: now,
 	}
 	s.schedule(&p, now)
-	sealed, err := s.seal(ctx, p.ID, PII{FirstName: in.FirstName, LastName: in.LastName, BirthDate: in.BirthDate,
-		Email: in.Email, Phone: in.Phone})
-	if err != nil {
-		return Person{}, problem.Unavailable("keyring unavailable").Wrap(err)
+	pii := PII{FirstName: in.FirstName, LastName: in.LastName, BirthDate: in.BirthDate, Email: in.Email, Phone: in.Phone}
+	var err error
+	if p.PII, err = pii.convert(ctx, p.ID, s.Keys.SealString); err != nil {
+		return Person{}, keyringDown(err)
 	}
-	p.setPII(sealed)
 	if photo != nil {
 		if p.PhotoKey, p.PhotoType, err = s.storePhoto(ctx, p.ID, *photo); err != nil {
 			return Person{}, err
 		}
 	}
-	data := CreatedData{PII: sealed, DocumentType: p.DocumentType, MemberID: p.MemberID, SiteIDs: p.SiteIDs, HasPhoto: photo != nil}
+	data := CreatedData{PII: p.PII, DocumentType: p.DocumentType, MemberID: p.MemberID, SiteIDs: p.SiteIDs, HasPhoto: photo != nil}
 	if err := s.save(ctx, &p, 0, "create", eventstore.Change{Type: EventCreated, Data: data}); err != nil {
 		s.dropPhoto(ctx, p.PhotoKey)
 		return Person{}, err
@@ -187,7 +172,7 @@ func (s *Service) Update(ctx context.Context, id string, patch Patch) (Person, e
 	if p.Status == StatusShredded {
 		return p, errShredded
 	}
-	cur, err := s.open(ctx, p.ID, p.pii())
+	cur, err := p.convert(ctx, p.ID, s.Keys.OpenString)
 	if err != nil {
 		return p, problem.Internal(err)
 	}
@@ -207,14 +192,12 @@ func (s *Service) Update(ctx context.Context, id string, patch Patch) (Person, e
 	if len(fields) == 0 {
 		return p, nil
 	}
-	sealed, err := s.seal(ctx, p.ID, cur)
-	if err != nil {
-		return p, problem.Unavailable("keyring unavailable").Wrap(err)
+	if p.PII, err = cur.convert(ctx, p.ID, s.Keys.SealString); err != nil {
+		return p, keyringDown(err)
 	}
 	expected := p.Version
-	p.setPII(sealed)
 	p.Channels, p.SearchTerms = channels(cur.Email, cur.Phone), s.Index.Terms(cur.FirstName, cur.LastName)
-	data := UpdatedData{Fields: fields, PII: changedOnly(sealed, fields), DocumentType: p.DocumentType, MemberID: p.MemberID}
+	data := UpdatedData{Fields: fields, PII: changedOnly(p.PII, fields), DocumentType: p.DocumentType, MemberID: p.MemberID}
 	return p, s.save(ctx, &p, expected, "update", eventstore.Change{Type: EventUpdated, Data: data})
 }
 
@@ -243,7 +226,7 @@ func (s *Service) ReplacePhoto(ctx context.Context, id string, photo Photo) (Per
 	if p.PhotoKey, p.PhotoType, err = s.storePhoto(ctx, p.ID, photo); err != nil {
 		return p, err
 	}
-	if err := s.save(ctx, &p, expected, "photo_replace", eventstore.Change{Type: EventPhotoReplaced, Data: PhotoReplacedData{}}); err != nil {
+	if err := s.save(ctx, &p, expected, "photo_replace", eventstore.Change{Type: EventPhotoReplaced, Data: struct{}{}}); err != nil {
 		s.dropPhoto(ctx, p.PhotoKey)
 		return p, err
 	}
@@ -262,7 +245,7 @@ func (s *Service) Photo(ctx context.Context, p Person) ([]byte, string, error) {
 		return nil, "", notFound
 	}
 	if err != nil {
-		return nil, "", problem.Unavailable("identity storage unavailable").Wrap(err)
+		return nil, "", storageDown(err)
 	}
 	plain, err := s.Keys.Open(ctx, p.ID, string(bytes.TrimSpace(data)))
 	if err != nil {

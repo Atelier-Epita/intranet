@@ -1,3 +1,5 @@
+// Package clients calls the services projects depends on: authz (project roles, with the
+// service identity) and inventory (project costs, with the caller principal).
 package clients
 
 import (
@@ -6,11 +8,8 @@ import (
 	"net/url"
 
 	"github.com/Atelier-Epita/intranet/pkg/principal"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 )
-
-// ServiceID is the subject of the projects service principal.
-const ServiceID = "projects"
 
 // Grant gives a permission on an ARN pattern.
 type Grant struct {
@@ -34,25 +33,12 @@ type RoleInput struct {
 	Grants      []Grant `json:"grants"`
 }
 
-// Signer issues principal tokens.
-type Signer interface {
-	Sign(p principal.Principal) (string, error)
-}
-
 // Authz calls the authz REST API as the projects service principal.
-type Authz struct {
-	BaseURL string
-	HTTP    *http.Client
-	Signer  Signer
-}
+type Authz struct{ api *svcclient.Client }
 
-func (a *Authz) do(ctx context.Context, method, path string, in, out any) error {
-	tok, err := a.Signer.Sign(principal.Principal{ID: ServiceID, Kind: principal.KindService,
-		RequestID: principal.FromContext(ctx).RequestID})
-	if err != nil {
-		return problem.Internal(err)
-	}
-	return call(ctx, a.HTTP, "authorization service", method, join(a.BaseURL, path), tok, in, out)
+// NewAuthz returns a client of the authz service at baseURL.
+func NewAuthz(baseURL string, signer principal.TokenSigner) *Authz {
+	return &Authz{svcclient.New("authorization service", baseURL, svcclient.Service(signer, "projects"))}
 }
 
 func projectPath(site, projectID, rest string) string {
@@ -64,14 +50,14 @@ func (a *Authz) ProjectRoles(ctx context.Context, site, projectID string) ([]Rol
 	var page struct {
 		Items []Role `json:"items"`
 	}
-	err := a.do(ctx, http.MethodGet, projectPath(site, projectID, "/roles")+"&limit=200", nil, &page)
+	err := a.api.Call(ctx, http.MethodGet, projectPath(site, projectID, "/roles")+"&limit=200", nil, &page)
 	return page.Items, err
 }
 
 // CreateProjectRole creates a project role.
 func (a *Authz) CreateProjectRole(ctx context.Context, site, projectID string, in RoleInput) (Role, error) {
 	var r Role
-	err := a.do(ctx, http.MethodPost, projectPath(site, projectID, "/roles"), in, &r)
+	err := a.api.Call(ctx, http.MethodPost, projectPath(site, projectID, "/roles"), in, &r)
 	return r, err
 }
 
@@ -88,17 +74,17 @@ func (a *Authz) AssignProjectRole(ctx context.Context, site, projectID, roleID s
 	for _, id := range userIDs {
 		body.Subjects = append(body.Subjects, subject{Kind: "user", ID: id})
 	}
-	return a.do(ctx, http.MethodPost, projectPath(site, projectID, "/roles/"+url.PathEscape(roleID)+"/assignments"), body, nil)
+	return a.api.Call(ctx, http.MethodPost, projectPath(site, projectID, "/roles/"+url.PathEscape(roleID)+"/assignments"), body, nil)
 }
 
 // DeleteProjectRole deletes a project role.
 func (a *Authz) DeleteProjectRole(ctx context.Context, site, projectID, roleID string) error {
-	return a.do(ctx, http.MethodDelete, projectPath(site, projectID, "/roles/"+url.PathEscape(roleID)), nil, nil)
+	return a.api.Call(ctx, http.MethodDelete, projectPath(site, projectID, "/roles/"+url.PathEscape(roleID)), nil, nil)
 }
 
 // Role returns any role by ID.
 func (a *Authz) Role(ctx context.Context, roleID string) (Role, error) {
 	var r Role
-	err := a.do(ctx, http.MethodGet, "/v1/authz/roles/"+url.PathEscape(roleID), nil, &r)
+	err := a.api.Call(ctx, http.MethodGet, "/v1/authz/roles/"+url.PathEscape(roleID), nil, &r)
 	return r, err
 }

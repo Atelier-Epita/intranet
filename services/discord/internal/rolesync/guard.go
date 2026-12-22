@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/model"
@@ -17,7 +15,7 @@ var errNotAuthorized = errors.New("rolesync: guild not authorized")
 
 // authorized reads (from the primary) whether the bot may act in a guild.
 func (s *Syncer) authorized(ctx context.Context, guildID string) (bool, error) {
-	g, found, err := store.Get[model.Guild](ctx, s.Store.Guilds, store.ByID(guildID))
+	g, found, err := mongox.Get[model.Guild](ctx, s.Store.Guilds, mongox.ByID(guildID))
 	return found && g.Authorized(), err
 }
 
@@ -25,33 +23,23 @@ func (s *Syncer) authorized(ctx context.Context, guildID string) (bool, error) {
 // midway during a revocation, a guild forgotten while a grant was in flight). When the bot is
 // no longer in the guild there is nothing to undo on Discord: the records are dropped.
 func (s *Syncer) sweep(ctx context.Context) error {
-	raw, err := mongox.Primary(s.Store.ManagedRoles).Distinct(ctx, "guild_id", bson.D{}).Raw()
-	if err != nil {
-		return err
-	}
-	vals, err := raw.Values()
+	ids, err := store.Distinct(ctx, mongox.Primary(s.Store.ManagedRoles), "guild_id")
 	if err != nil {
 		return err
 	}
 	var errs []error
-	for _, v := range vals {
-		id, ok := v.StringValueOK()
-		if !ok {
-			continue
-		}
+	for _, id := range ids {
 		if ok, err := s.authorized(ctx, id); err != nil || ok {
 			errs = append(errs, err)
 			continue
 		}
-		if _, err := s.API.Guild(ctx, id); errors.Is(err, discordapi.ErrNotFound) {
+		_, err := s.API.Guild(ctx, id)
+		if errors.Is(err, discordapi.ErrNotFound) {
 			_, err = s.Store.ManagedRoles.DeleteMany(ctx, store.Eq("guild_id", id))
-			errs = append(errs, err)
-			continue
-		} else if err != nil {
-			errs = append(errs, err)
-			continue
+		} else if err == nil {
+			err = s.removeWhere(ctx, "", store.Eq("guild_id", id))
 		}
-		errs = append(errs, s.removeWhere(ctx, "", store.Eq("guild_id", id)))
+		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
 }

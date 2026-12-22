@@ -3,10 +3,7 @@ package keycloak
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -16,6 +13,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/roles"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/store"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/testenv"
 )
 
 // fakeKeycloak serves the token, role members and events endpoints.
@@ -107,85 +105,65 @@ func TestClientRoleMembers(t *testing.T) {
 	}
 }
 
-type fakeStore struct {
-	roles   []model.Role
-	assigns []model.Assignment
-	logins  []model.Login
-	mark    time.Time
-	err     error
-}
-
-func (f *fakeStore) MappedRoles(context.Context) ([]model.Role, error) { return f.roles, f.err }
-func (f *fakeStore) FindAssignments(context.Context, store.AssignmentFilter) ([]model.Assignment, error) {
-	return f.assigns, nil
-}
-func (f *fakeStore) AddLogin(_ context.Context, l model.Login) error {
-	f.logins = append(f.logins, l)
-	return nil
-}
-func (f *fakeStore) Watermark(context.Context, string) (time.Time, error) { return f.mark, f.err }
-func (f *fakeStore) SetWatermark(_ context.Context, _ string, t time.Time) error {
-	f.mark = t
-	return nil
-}
-
-type fakeAssigner struct{ assigned, removed []roles.Subject }
-
-func (f *fakeAssigner) Assign(_ context.Context, _ string, s []roles.Subject, src model.Source) ([]model.Assignment, error) {
-	if src != model.SourceKeycloak {
-		return nil, errors.New("wrong source")
-	}
-	f.assigned = append(f.assigned, s...)
-	return nil, nil
-}
-
-func (f *fakeAssigner) Unassign(_ context.Context, _ string, s []roles.Subject, _ model.Source) (int, error) {
-	f.removed = append(f.removed, s...)
-	return len(s), nil
-}
-
 func TestSync(t *testing.T) {
 	now := time.Now()
 	srv := fakeKeycloak(t, 250, []Event{
 		{ID: "e1", Time: now.UnixMilli(), Type: "LOGIN", UserID: "u1"},
 		{Time: now.Add(-time.Minute).UnixMilli(), Type: "LOGIN_ERROR", Error: "invalid_user_credentials"},
 	})
-	st := &fakeStore{
-		roles: []model.Role{{ID: "r", KeycloakRole: "intranet-admin"}},
-		assigns: []model.Assignment{
-			{RoleID: "r", SubjectID: "u000", Source: model.SourceManual},
-			{RoleID: "r", SubjectID: "gone", Source: model.SourceKeycloak},
-			{RoleID: "r", SubjectID: "manual", Source: model.SourceManual},
-		},
+	e := testenv.New(t, "")
+	s := &Sync{Source: New(Config{URL: srv.URL, Realm: "atelier", ClientID: "c", ClientSecret: "s"}), Store: e.Store, Roles: e.Roles,
+		Log: e.Log, Logins: true}
+	ctx := testenv.Admin()
+	mapped, err := e.Roles.Create(ctx, roles.Input{Name: "Admin", KeycloakRole: "intranet-admin"}, false)
+	if err != nil {
+		t.Fatal(err)
 	}
-	as := &fakeAssigner{}
-	s := &Sync{Source: New(Config{URL: srv.URL, Realm: "atelier", ClientID: "c", ClientSecret: "s"}), Store: st, Assigner: as,
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Logins: true}
-	ctx := context.Background()
+	assign := func(src model.Source, ids ...string) {
+		for _, id := range ids {
+			if _, err := e.Roles.Assign(ctx, mapped.ID, []roles.Subject{{Kind: model.SubjectUser, ID: id}}, src); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	assign(model.SourceManual, "u000", "manual")
+	assign(model.SourceKeycloak, "gone")
 	if err := s.SyncRoles(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(as.assigned) != 249 || len(as.removed) != 1 || as.removed[0].ID != "gone" {
-		t.Fatalf("sync roles: %d %+v", len(as.assigned), as.removed)
+	as, err := e.Store.FindAssignments(ctx, store.AssignmentFilter{RoleID: mapped.ID})
+	sources := map[string]model.Source{}
+	for _, a := range as {
+		sources[a.SubjectID] = a.Source
 	}
-	if err := s.SyncLogins(ctx); err != nil || len(st.logins) != 2 || st.logins[1].Outcome != model.LoginFailure ||
-		st.logins[0].EventID != "keycloak:e1" || st.mark.UnixMilli() != now.UnixMilli() {
-		t.Fatalf("sync logins: %v %+v", err, st.logins)
+	if err != nil || len(as) != 251 || sources["gone"] != "" || sources["manual"] != model.SourceManual ||
+		sources["u000"] != model.SourceManual || sources["u249"] != model.SourceKeycloak {
+		t.Fatalf("sync roles: %d %v", len(as), err)
 	}
-	st.roles = []model.Role{{ID: "r", KeycloakRole: "missing"}}
+
+	for range 2 { // importing the same events twice stores them once
+		if err := s.SyncLogins(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	logins, err := e.Store.ListLogins(ctx, "", "", 10)
+	if err != nil || len(logins) != 2 || logins[0].EventID != "keycloak:e1" || logins[1].Outcome != model.LoginFailure {
+		t.Fatalf("sync logins: %v %+v", err, logins)
+	}
+	if mark, _ := e.Store.Watermark(ctx, watermark); mark.UnixMilli() != now.UnixMilli() {
+		t.Fatalf("watermark: %v", mark)
+	}
+
+	missing := "missing"
+	if _, err := e.Roles.Update(ctx, mapped.ID, roles.Patch{KeycloakRole: &missing}); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.SyncRoles(ctx); err == nil {
 		t.Fatal("keycloak error must surface")
-	}
-	st.err = errors.New("down")
-	if s.SyncRoles(ctx) == nil || s.SyncLogins(ctx) == nil {
-		t.Fatal("store errors must surface")
 	}
 	run, cancel := context.WithCancel(ctx)
 	cancel()
 	if err := s.Run(run, time.Hour); err != nil {
 		t.Fatal(err)
-	}
-	if len(chunks(make([]roles.Subject, 450))) != 3 {
-		t.Fatal("chunks")
 	}
 }

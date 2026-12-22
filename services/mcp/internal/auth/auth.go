@@ -49,13 +49,13 @@ type Options struct {
 	CacheTTL  time.Duration
 	// DevTokens accepts gateway dev login session IDs (development only).
 	DevTokens bool
-	// HTTPClient is used for OIDC discovery and JWKS.
-	HTTPClient *http.Client
 }
 
 // Verifier checks bearer tokens.
 type Verifier struct {
 	opts Options
+	// http is used for OIDC discovery and JWKS.
+	http *http.Client
 	now  func() time.Time
 
 	mu       sync.Mutex
@@ -65,10 +65,7 @@ type Verifier struct {
 
 // New returns a verifier; OIDC discovery is lazy so the service starts while Keycloak is down.
 func New(o Options) *Verifier {
-	if o.HTTPClient == nil {
-		o.HTTPClient = &http.Client{Timeout: 10 * time.Second}
-	}
-	return &Verifier{opts: o, now: time.Now, cache: map[[32]byte]time.Time{}}
+	return &Verifier{opts: o, http: &http.Client{Timeout: 10 * time.Second}, now: time.Now, cache: map[[32]byte]time.Time{}}
 }
 
 // Verify implements the SDK TokenVerifier.
@@ -82,20 +79,18 @@ func (v *Verifier) Verify(ctx context.Context, token string, r *http.Request) (*
 	return nil, fmt.Errorf("%w: unsupported token", sdkauth.ErrInvalidToken)
 }
 
-type accessClaims struct {
-	Scope string `json:"scope"`
-}
-
 func (v *Verifier) jwt(ctx context.Context, token string) (*sdkauth.TokenInfo, error) {
 	ver, err := v.oidcVerifier(ctx)
 	if err != nil {
 		return nil, err
 	}
-	t, err := ver.Verify(oidc.ClientContext(ctx, v.opts.HTTPClient), token)
+	t, err := ver.Verify(oidc.ClientContext(ctx, v.http), token)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", sdkauth.ErrInvalidToken, err)
 	}
-	var c accessClaims
+	var c struct {
+		Scope string `json:"scope"`
+	}
 	if err := t.Claims(&c); err != nil {
 		return nil, fmt.Errorf("%w: claims: %w", sdkauth.ErrInvalidToken, err)
 	}
@@ -112,7 +107,7 @@ func (v *Verifier) oidcVerifier(ctx context.Context) (*oidc.IDTokenVerifier, err
 		return v.verifier, nil
 	}
 	// The provider keeps the context for later JWKS fetches: drop cancellation.
-	p, err := oidc.NewProvider(oidc.ClientContext(context.WithoutCancel(ctx), v.opts.HTTPClient), v.opts.IssuerURL)
+	p, err := oidc.NewProvider(oidc.ClientContext(context.WithoutCancel(ctx), v.http), v.opts.IssuerURL)
 	if err != nil {
 		return nil, fmt.Errorf("auth: oidc discovery: %w", err)
 	}

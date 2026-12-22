@@ -4,7 +4,9 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
 // BorrowerView is the API representation of a borrower.
@@ -91,13 +93,11 @@ type ReturnInput struct {
 	ConditionNote string   `json:"condition_note"`
 }
 
-func validProject(p string) bool { return p == "" || ids.Valid(p) }
-
 // Validate checks an input at time now.
 func (in Input) Validate(now time.Time) error {
 	f := fieldErrors{}
-	f.check(ValidSite(in.SiteID), "site_id", "site")
-	f.check(validProject(in.ProjectID), "project_id", "format")
+	f.check(arn.ValidSlug(in.SiteID), "site_id", "site")
+	f.check(in.ProjectID == "" || ids.Valid(in.ProjectID), "project_id", "format")
 	switch in.Borrower.Kind {
 	case KindMember:
 		f.check(memberRe.MatchString(in.Borrower.MemberID), "borrower.member_id", "format")
@@ -110,7 +110,7 @@ func (in Input) Validate(now time.Time) error {
 	f.check(validIDs(in.ItemIDs, MaxItems), "item_ids", "items")
 	f.check(validDue(in.DueAt, now), "due_at", "future")
 	f.check(validText(in.Purpose, 500), "purpose", "max")
-	return f.err()
+	return problem.Invalid(f)
 }
 
 // Validate checks a patch at time now.
@@ -128,7 +128,7 @@ func (p Patch) Validate(now time.Time) error {
 	if p.CheckoutPhotoIDs != nil {
 		f.check(validIDs(*p.CheckoutPhotoIDs, MaxPhotos), "checkout_photo_ids", "files")
 	}
-	return f.err()
+	return problem.Invalid(f)
 }
 
 // Validate checks a return against the open items of s.
@@ -142,5 +142,5 @@ func (in ReturnInput) Validate(s Sheet) error {
 	f.check(ok, "item_ids", "open_items")
 	f.check(validIDs(in.PhotoIDs, MaxPhotos), "photo_ids", "files")
 	f.check(validText(in.ConditionNote, 1000), "condition_note", "max")
-	return f.err()
+	return problem.Invalid(f)
 }

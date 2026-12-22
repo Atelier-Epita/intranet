@@ -2,15 +2,12 @@ package payment
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 
-	"github.com/twmb/franz-go/pkg/kgo"
-
+	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
+	"github.com/Atelier-Epita/intranet/pkg/kafkax"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
 
 // Consumer group and event type of the bank-sync transactions.
@@ -42,23 +39,17 @@ func truncate(s string, n int) string {
 
 // Handler ingests imported bank transactions (idempotent). Malformed events are skipped; store
 // errors are retried by the consumer.
-func Handler(s *Service, log *slog.Logger) func(context.Context, *kgo.Record) error {
-	return func(ctx context.Context, rec *kgo.Record) error {
-		var ev cloudevent.Event
-		if err := json.Unmarshal(rec.Value, &ev); err != nil {
-			log.WarnContext(ctx, "dropping malformed event", "topic", rec.Topic, "offset", rec.Offset)
-			return nil
-		}
+func Handler(s *Service, log *slog.Logger) kafkax.EventFunc {
+	return func(ctx context.Context, ev cloudevent.Event) error {
 		if ev.Type != EventImported {
 			return nil
 		}
 		var d importedData
 		if err := ev.Decode(&d); err != nil || d.TransactionID == "" || len(d.TransactionID) > 128 ||
-			!access.ValidSite(d.SiteID) || !invoice.ValidDate(d.BookingDate) {
+			!arn.ValidSlug(d.SiteID) || !valid.Date(d.BookingDate) {
 			log.WarnContext(ctx, "dropping malformed bank transaction", "event", ev.ID)
 			return nil
 		}
-		ctx = principal.WithContext(ev.Context(ctx), principal.Principal{ID: "finance", Kind: principal.KindService, RequestID: ev.ID})
 		return s.Ingest(ctx, Transaction{ID: d.TransactionID, AccountID: d.AccountID, SiteID: d.SiteID, AmountCents: d.AmountCents,
 			Currency: d.Currency, BookingDate: d.BookingDate, Counterparty: truncate(d.Counterparty, maxCounterparty),
 			Remittance: truncate(d.Remittance, maxRemittance)})

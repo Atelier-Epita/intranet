@@ -52,10 +52,21 @@ func stepUpRequired() *problem.Problem {
 	return problem.Forbidden("a recent second factor validation is required").WithCode("step_up_required")
 }
 
+// sessionOnly rejects principals that are not users signed in with a browser: a bearer token must not
+// enrol, activate or delete the factors protecting the account.
+func sessionOnly(c *gin.Context) (principal.Principal, bool) {
+	p, ok := userOnly(c)
+	if ok && p.Bearer {
+		httpx.Fail(c, problem.Forbidden("a browser session is required"))
+		return p, false
+	}
+	return p, ok
+}
+
 // enrolling authorizes a factor registration: the first factor only needs a user session, further
 // ones a fresh step-up.
 func (h *Handler) enrolling(c *gin.Context) (principal.Principal, bool) {
-	p, ok := userOnly(c)
+	p, ok := sessionOnly(c)
 	if !ok {
 		return p, false
 	}
@@ -72,7 +83,7 @@ func (h *Handler) enrolling(c *gin.Context) (principal.Principal, bool) {
 }
 
 func (h *Handler) listFactors(c *gin.Context) {
-	pg, ok := pageParams(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -80,12 +91,8 @@ func (h *Handler) listFactors(c *gin.Context) {
 	if !ok {
 		return
 	}
-	fs, err := h.MFA.List(c.Request.Context(), p.ID, after(pg), pg.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	respondPage(c, fs, pg.Limit, func(f model.Factor) string { return f.ID })
+	fs, err := h.MFA.List(c.Request.Context(), p.ID, after, limit+1)
+	httpx.WritePage(c, fs, err, limit, func(f model.Factor) string { return f.ID })
 }
 
 func (h *Handler) createTOTP(c *gin.Context) {
@@ -95,11 +102,7 @@ func (h *Handler) createTOTP(c *gin.Context) {
 		return
 	}
 	t, err := h.MFA.CreateTOTP(c.Request.Context(), p.ID, in.Name)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, createdTOTP{ID: t.Factor.ID, Secret: t.Secret, OTPAuthURI: t.OTPAuthURI})
+	httpx.Write(c, http.StatusCreated, createdTOTP{ID: t.Factor.ID, Secret: t.Secret, OTPAuthURI: t.OTPAuthURI}, err)
 }
 
 func (h *Handler) confirmTOTP(c *gin.Context) {
@@ -109,11 +112,7 @@ func (h *Handler) confirmTOTP(c *gin.Context) {
 		return
 	}
 	f, err := h.MFA.ConfirmTOTP(c.Request.Context(), p.ID, c.Param("id"), in.Code)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, f)
+	httpx.Write(c, http.StatusOK, f, err)
 }
 
 func (h *Handler) beginWebAuthn(c *gin.Context) {
@@ -123,11 +122,7 @@ func (h *Handler) beginWebAuthn(c *gin.Context) {
 		return
 	}
 	id, opts, err := h.MFA.BeginWebAuthn(c.Request.Context(), p.ID, in.Name)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"challenge_id": id, "options": opts})
+	httpx.Write(c, http.StatusOK, gin.H{"challenge_id": id, "options": opts}, err)
 }
 
 func (h *Handler) finishWebAuthn(c *gin.Context) {
@@ -137,15 +132,11 @@ func (h *Handler) finishWebAuthn(c *gin.Context) {
 		return
 	}
 	f, err := h.MFA.FinishWebAuthn(c.Request.Context(), p.ID, in.ChallengeID, in.Credential)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, f)
+	httpx.Write(c, http.StatusCreated, f, err)
 }
 
 func (h *Handler) deleteFactor(c *gin.Context) {
-	p, ok := userOnly(c)
+	p, ok := sessionOnly(c)
 	if !ok {
 		return
 	}
@@ -153,9 +144,5 @@ func (h *Handler) deleteFactor(c *gin.Context) {
 		httpx.Fail(c, stepUpRequired())
 		return
 	}
-	if err := h.MFA.Delete(c.Request.Context(), p.ID, c.Param("id")); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
+	httpx.NoContent(c, h.MFA.Delete(c.Request.Context(), p.ID, c.Param("id")))
 }

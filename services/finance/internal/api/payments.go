@@ -6,6 +6,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/category"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
@@ -23,9 +25,10 @@ func (h *Handler) registerPayments(g *gin.RouterGroup) {
 		ctx := c.Request.Context()
 		p, err := h.Payments.Load(ctx, c.Param("id"))
 		if err == nil {
-			err = hidden(h.authz(ctx).Check(ctx, access.PaymentRead, p.ARN(), p.Parents()...), errPaymentNotFound)
+			err = hidden(can[payment.Payment](h, access.PaymentRead)(ctx, p), problem.NotFound("payment_not_found", "payment not found"))
 		}
-		respond(c, http.StatusOK, p, err)
+		err = h.audited(ctx, err, h.Store.Record(ctx, "finance.payment.read", p.ARN().String()))
+		httpx.Write(c, http.StatusOK, p, err)
 	})
 	g.GET("/categories", h.listCategories)
 	g.POST("/categories", h.createCategory)
@@ -33,7 +36,8 @@ func (h *Handler) registerPayments(g *gin.RouterGroup) {
 	t.GET("", h.listTransactions)
 	t.GET("/:id", func(c *gin.Context) {
 		if tx, ok := h.transaction(c); ok {
-			c.JSON(http.StatusOK, tx)
+			ctx := c.Request.Context()
+			httpx.Write(c, http.StatusOK, tx, h.audited(ctx, nil, h.Payments.TxRecord(ctx, "finance.transaction.read", tx).WithRef("transaction", tx.ID)))
 		}
 	})
 	t.POST("/:id/confirm", func(c *gin.Context) {
@@ -46,7 +50,7 @@ func (h *Handler) registerPayments(g *gin.RouterGroup) {
 		}
 		if tx, ok := h.transaction(c); ok {
 			p, err := h.Payments.Confirm(c.Request.Context(), tx, b.Allocations, b.Method)
-			respond(c, http.StatusCreated, p, err)
+			httpx.Write(c, http.StatusCreated, p, err)
 		}
 	})
 	t.POST("/reclassify", h.reclassify)
@@ -58,27 +62,19 @@ func (h *Handler) registerPayments(g *gin.RouterGroup) {
 			return
 		}
 		if tx, ok := h.transaction(c); ok {
-			if err := h.Payments.SetCategory(c.Request.Context(), tx, b.Category); err != nil {
-				httpx.Fail(c, err)
-				return
-			}
-			c.Status(http.StatusNoContent)
+			httpx.NoContent(c, h.Payments.SetCategory(c.Request.Context(), tx, b.Category))
 		}
 	})
 	t.POST("/:id/ignore", func(c *gin.Context) {
 		if tx, ok := h.transaction(c); ok {
-			if err := h.Payments.Ignore(c.Request.Context(), tx); err != nil {
-				httpx.Fail(c, err)
-				return
-			}
-			c.Status(http.StatusNoContent)
+			httpx.NoContent(c, h.Payments.Ignore(c.Request.Context(), tx))
 		}
 	})
 }
 
 // reclassify recomputes the categories and suggestions of one page of the unreviewed history.
 func (h *Handler) reclassify(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -86,11 +82,7 @@ func (h *Handler) reclassify(c *gin.Context) {
 	if !ok || !h.allowSite(c, access.PaymentConfirm, site) {
 		return
 	}
-	items, err := h.Payments.Reclassify(c.Request.Context(), site, after, p.Limit)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
+	items, err := h.Payments.Reclassify(c.Request.Context(), site, after, limit)
 	type done struct {
 		ID string `json:"id"`
 	}
@@ -98,7 +90,7 @@ func (h *Handler) reclassify(c *gin.Context) {
 	for i, t := range items {
 		out[i] = done{ID: t.ID}
 	}
-	page(c, out, p.Limit, func(d done) string { return d.ID })
+	httpx.WritePage(c, out, err, limit, func(d done) string { return d.ID })
 }
 
 func (h *Handler) listCategories(c *gin.Context) {
@@ -107,7 +99,7 @@ func (h *Handler) listCategories(c *gin.Context) {
 		return
 	}
 	items, err := h.Categories.List(c.Request.Context())
-	respond(c, http.StatusOK, gin.H{"items": items}, err)
+	httpx.Write(c, http.StatusOK, gin.H{"items": items}, err)
 }
 
 func (h *Handler) createCategory(c *gin.Context) {
@@ -117,7 +109,7 @@ func (h *Handler) createCategory(c *gin.Context) {
 		return
 	}
 	cat, err := h.Categories.Create(c.Request.Context(), in)
-	respond(c, http.StatusCreated, cat, err)
+	httpx.Write(c, http.StatusCreated, cat, err)
 }
 
 func (h *Handler) allowSite(c *gin.Context, perm, site string) bool {
@@ -129,7 +121,7 @@ func (h *Handler) allowSite(c *gin.Context, perm, site string) bool {
 }
 
 func (h *Handler) listPayments(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -138,17 +130,18 @@ func (h *Handler) listPayments(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
+	doc := c.Query("document")
 	scope, err := h.Authz.Lookup(ctx, access.PaymentRead)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	items, err := h.Payments.List(ctx, payment.Filter{Scope: scope, Site: site, Document: c.Query("document")}, after, p.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
+	items, err := h.Payments.List(ctx, payment.Filter{Scope: scope, Site: site, Document: doc}, after, limit+1)
+	rec := h.Store.Record(ctx, "finance.payment.list", access.Collection(access.TypePayment, auditSite(site)).String())
+	if ids.Valid(doc) {
+		rec = rec.WithRef("document", doc)
 	}
-	page(c, items, p.Limit, func(p payment.Payment) string { return p.ID })
+	httpx.WritePage(c, items, h.audited(ctx, err, rec), limit, func(p payment.Payment) string { return p.ID })
 }
 
 // recordPayment records the payment of the body, past dates included, for a caller holding perm
@@ -160,12 +153,12 @@ func (h *Handler) recordPayment(perm string) gin.HandlerFunc {
 			return
 		}
 		p, err := h.Payments.Record(c.Request.Context(), in)
-		respond(c, http.StatusCreated, p, err)
+		httpx.Write(c, http.StatusCreated, p, err)
 	}
 }
 
 func (h *Handler) listTransactions(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -173,13 +166,11 @@ func (h *Handler) listTransactions(c *gin.Context) {
 	if !ok || !h.allowSite(c, access.PaymentConfirm, site) {
 		return
 	}
-	items, err := h.Payments.ListTransactions(c.Request.Context(), payment.TxFilter{Sites: []string{site}, Status: c.Query("status"),
-		PendingReview: c.Query("review") == "pending"}, after, p.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	page(c, items, p.Limit, func(t payment.Transaction) string { return t.ID })
+	ctx := c.Request.Context()
+	items, err := h.Payments.ListTransactions(ctx, payment.TxFilter{Site: site, Status: c.Query("status"),
+		PendingReview: c.Query("review") == "pending"}, after, limit+1)
+	rec := h.Store.Record(ctx, "finance.transaction.list", access.Collection("transaction", auditSite(site)).String())
+	httpx.WritePage(c, items, h.audited(ctx, err, rec), limit, func(t payment.Transaction) string { return t.ID })
 }
 
 // transaction loads the bank transaction of the path for a treasurer of its site.

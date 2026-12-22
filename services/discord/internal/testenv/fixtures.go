@@ -6,6 +6,7 @@ import (
 
 	"github.com/disgoorg/disgo/discord"
 
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/model"
 )
@@ -44,7 +45,7 @@ func (e *Env) AddGuild(t testing.TB, id string) {
 func (e *Env) Authorized(t testing.TB, id string) model.Guild {
 	t.Helper()
 	e.AddGuild(t, id)
-	g, err := e.Guilds.Authorize(As(User1), id)
+	g, err := e.Guilds.Authorize(testkit.As(User1), id)
 	if err != nil {
 		t.Fatal(err)
 	}

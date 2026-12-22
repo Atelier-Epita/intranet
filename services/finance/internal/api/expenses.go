@@ -13,79 +13,63 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 )
 
-// errNoSession rejects ?mine=true for API keys and services.
-var errNoSession = problem.Forbidden("a user session is required")
-
-var errNotRequester = problem.Forbidden("only the requester can change an expense claim")
+func (h *Handler) expenses() docs[expense.Expense] {
+	return docs[expense.Expense]{h: h, load: h.Expenses.Load, read: h.canReadExpense,
+		notFound: problem.NotFound("expense_not_found", "expense claim not found"), caps: expenseCaps}
+}
 
 func (h *Handler) registerExpenses(g *gin.RouterGroup) {
+	d, submit := h.expenses(), can[expense.Expense](h, access.ExpenseSubmit)
 	g.GET("", h.listExpenses)
-	g.POST("", h.createExpense)
-	g.GET("/:id", func(c *gin.Context) {
-		if e, ok := h.expense(c, nil); ok {
-			sendDoc(h, c, http.StatusOK, e, nil, expenseCaps)
+	g.POST("", create(d, submit, h.Expenses.Prepare,
+		func(ctx context.Context, e expense.Expense, _ expense.Input) (expense.Expense, error) {
+			return h.Expenses.Create(ctx, e)
+		}))
+	g.GET("/:id", d.get)
+	g.PATCH("/:id", change(d, http.StatusOK, required, h.requester, func(ctx context.Context, e expense.Expense, in expense.Input) (expense.Expense, error) {
+		moved := e
+		moved.ProjectID = in.ProjectID
+		if err := move(ctx, submit, moved, e.ProjectID, in.ProjectID); err != nil {
+			return e, err
 		}
-	})
-	g.PATCH("/:id", func(c *gin.Context) {
-		var in expense.Input
-		if !httpx.BindJSON(c, &in) {
-			return
+		return h.Expenses.Update(ctx, e, in)
+	}))
+	g.DELETE("/:id", d.remove(h.requester, h.Expenses.Delete))
+	g.POST("/:id/submit", d.act(func(ctx context.Context, e expense.Expense) error {
+		if err := h.requester(ctx, e); err != nil {
+			return err
 		}
-		if e, ok := h.expense(c, h.requester); ok {
-			e, err := h.Expenses.Update(c.Request.Context(), e, in)
-			sendDoc(h, c, http.StatusOK, e, err, expenseCaps)
-		}
-	})
-	g.DELETE("/:id", func(c *gin.Context) {
-		if e, ok := h.expense(c, h.requester); ok {
-			if err := h.Expenses.Delete(c.Request.Context(), e); err != nil {
-				httpx.Fail(c, err)
-				return
-			}
-			c.Status(http.StatusNoContent)
-		}
-	})
-	g.POST("/:id/submit", func(c *gin.Context) {
-		if e, ok := h.expense(c, h.submitter); ok {
-			e, err := h.Expenses.Submit(c.Request.Context(), e)
-			sendDoc(h, c, http.StatusOK, e, err, expenseCaps)
-		}
-	})
+		return submit(ctx, e)
+	}, h.Expenses.Submit))
+	type decision struct {
+		Comment string `json:"comment" binding:"max=1000"`
+	}
 	decide := func(approve bool) gin.HandlerFunc {
-		return func(c *gin.Context) {
-			var d struct {
-				Comment string `json:"comment" binding:"max=1000"`
-			}
-			if c.Request.ContentLength > 0 && !httpx.BindJSON(c, &d) {
-				return
-			}
-			if e, ok := h.expense(c, h.expenseApprover); ok {
-				e, err := h.Expenses.Decide(c.Request.Context(), e, approve, d.Comment)
-				sendDoc(h, c, http.StatusOK, e, err, expenseCaps)
-			}
-		}
+		return change(d, http.StatusOK, optional, h.expenseApprover, func(ctx context.Context, e expense.Expense, in decision) (expense.Expense, error) {
+			return h.Expenses.Decide(ctx, e, approve, in.Comment)
+		})
 	}
 	g.POST("/:id/approve", decide(true))
 	g.POST("/:id/refuse", decide(false))
 }
 
 func (h *Handler) ownsExpense(ctx context.Context, e expense.Expense) bool {
-	return h.owns(ctx, e.RequesterID, access.ExpenseSubmit, e.ARN(), e.Parents()...)
+	return h.owns(ctx, e.RequesterID, access.ExpenseSubmit, e)
 }
 
 func (h *Handler) requester(ctx context.Context, e expense.Expense) error {
 	if !h.ownsExpense(ctx, e) {
-		return errNotRequester
+		return problem.Forbidden("only the requester can change an expense claim")
 	}
 	return nil
 }
 
-// submitter is the requester holding finance.expense.submit on the claim site.
-func (h *Handler) submitter(ctx context.Context, e expense.Expense) error {
-	if err := h.requester(ctx, e); err != nil {
-		return err
+// canReadExpense allows the requester and finance.expense.approve holders.
+func (h *Handler) canReadExpense(ctx context.Context, e expense.Expense) error {
+	if h.ownsExpense(ctx, e) {
+		return nil
 	}
-	return h.authz(ctx).Check(ctx, access.ExpenseSubmit, e.ARN(), e.Parents()...)
+	return can[expense.Expense](h, access.ExpenseApprove)(ctx, e)
 }
 
 // expenseApprover holds finance.expense.approve and is not the requester (no self-approval).
@@ -93,66 +77,22 @@ func (h *Handler) expenseApprover(ctx context.Context, e expense.Expense) error 
 	if e.RequesterID == principal.FromContext(ctx).UserID() { //nolint:forbidigo // refuses self-approval, keys included
 		return problem.Forbidden("an expense claim cannot be approved by its requester").WithCode("self_approval")
 	}
-	return h.authz(ctx).Check(ctx, access.ExpenseApprove, e.ARN(), e.Parents()...)
-}
-
-// expense loads the claim of the path for its requester or an approver, then applies check.
-func (h *Handler) expense(c *gin.Context, check func(context.Context, expense.Expense) error) (expense.Expense, bool) {
-	ctx := c.Request.Context()
-	e, err := h.Expenses.Load(ctx, c.Param("id"))
-	if err == nil && !h.ownsExpense(ctx, e) {
-		err = hidden(h.authz(ctx).Check(ctx, access.ExpenseApprove, e.ARN(), e.Parents()...), errExpenseNotFound)
-	}
-	if err == nil && check != nil {
-		err = check(ctx, e)
-	}
-	if err != nil {
-		httpx.Fail(c, err)
-		return e, false
-	}
-	return e, true
+	return can[expense.Expense](h, access.ExpenseApprove)(ctx, e)
 }
 
 func (h *Handler) listExpenses(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	var q workflowQuery
 	if !ok || !httpx.BindQuery(c, &q) {
 		return
 	}
 	ctx := c.Request.Context()
-	f := expense.Filter{UserID: session(ctx), Mine: q.Mine, Site: q.Site, Project: q.Project, Status: q.Status, Budget: q.Budget}
-	if q.Mine && f.UserID == "" {
-		httpx.Fail(c, errNoSession)
-		return
-	}
-	if !q.Mine {
-		scope, err := h.Authz.Lookup(ctx, access.ExpenseApprove)
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		f.Scope = scope
-	}
-	items, err := h.Expenses.List(ctx, f, after, p.Limit+1)
+	user, scope, err := h.requests(ctx, q.Mine, access.ExpenseApprove)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	sendPage(h, c, items, p.Limit, func(e expense.Expense) string { return e.ID }, expenseCaps)
-}
-
-func (h *Handler) createExpense(c *gin.Context) {
-	var in expense.Input
-	if !httpx.BindJSON(c, &in) {
-		return
-	}
-	ctx := c.Request.Context()
-	e, err := h.Expenses.Prepare(ctx, in)
-	if err == nil {
-		err = h.authz(ctx).Check(ctx, access.ExpenseSubmit, e.ARN(), e.Parents()...)
-	}
-	if err == nil {
-		e, err = h.Expenses.Create(ctx, e)
-	}
-	sendDoc(h, c, http.StatusCreated, e, err, expenseCaps)
+	items, err := h.Expenses.List(ctx, expense.Filter{Scope: scope, UserID: user, Mine: q.Mine, Site: q.Site, Project: q.Project,
+		Status: q.Status, Budget: q.Budget}, after, limit+1)
+	h.expenses().sendPage(c, items, err, limit)
 }

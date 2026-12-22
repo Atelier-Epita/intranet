@@ -10,18 +10,19 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/events/internal/event"
 )
 
 func TestPublicEventDetail(t *testing.T) {
 	x := newHarness(t)
 	pub, _ := x.seed()
-	w := x.call(http.MethodGet, "/v1/public/events/"+pub.ID, "", nil)
+	w := x.Call(http.MethodGet, "/v1/public/events/"+pub.ID, "", nil)
 	if w.Header().Get("Cache-Control") != publicCache {
 		t.Fatalf("cache %q", w.Header().Get("Cache-Control"))
 	}
 	var raw map[string]json.RawMessage
-	x.expect(w, http.StatusOK, &raw)
+	x.Expect(w, http.StatusOK, &raw)
 	keys := make([]string, 0, len(raw))
 	for k := range raw {
 		keys = append(keys, k)
@@ -32,7 +33,7 @@ func TestPublicEventDetail(t *testing.T) {
 		t.Fatalf("keys %v", keys)
 	}
 	var d PublicEventDetail
-	x.expect(w, http.StatusOK, &d)
+	x.Expect(w, http.StatusOK, &d)
 	if d.ID != pub.ID || d.Title != "Soirée makers" || !d.Recurring || !d.ExternalGuestsAllowed || d.Next == nil ||
 		d.Next.StartsAt.Format(time.RFC3339) != "2026-10-06T18:00:00+02:00" || !d.Next.EndsAt.Equal(at(6, 20)) {
 		t.Fatalf("detail %+v %+v", d, d.Next)
@@ -49,9 +50,8 @@ func TestPublicEventDetail(t *testing.T) {
 }
 
 func (x *harness) detail(id string) PublicEventDetail {
-	x.t.Helper()
 	var d PublicEventDetail
-	x.expect(x.call(http.MethodGet, "/v1/public/events/"+id, "", nil), http.StatusOK, &d)
+	x.Expect(x.Call(http.MethodGet, "/v1/public/events/"+id, "", nil), http.StatusOK, &d)
 	return d
 }
 
@@ -64,7 +64,7 @@ func TestPublicEventDetailOver(t *testing.T) {
 		SiteID: "paris", Visibility: event.Public, Recurrence: &event.Recurrence{RRule: "FREQ=DAILY;COUNT=3"}})
 	for _, e := range []event.Event{single, series} {
 		var raw map[string]any
-		x.expect(x.call(http.MethodGet, "/v1/public/events/"+e.ID, "", nil), http.StatusOK, &raw)
+		x.Expect(x.Call(http.MethodGet, "/v1/public/events/"+e.ID, "", nil), http.StatusOK, &raw)
 		if v, ok := raw["next"]; !ok || v != nil {
 			t.Fatalf("%s next %v", e.Title, raw)
 		}
@@ -85,19 +85,19 @@ func TestPublicEventDetailHidden(t *testing.T) {
 	busy := x.create("u1", event.Details{Title: "Réservation", StartsAt: at(8, 9), EndsAt: at(8, 10),
 		SiteID: "paris", ShowAsBusy: true})
 	x.authz.Grant("u1", PermDelete, authzclient.Scope{Sites: []string{"paris"}})
-	x.expect(x.call(http.MethodDelete, "/v1/events/"+pub.ID, "u1", nil), http.StatusNoContent, nil)
+	x.Expect(x.Call(http.MethodDelete, "/v1/events/"+pub.ID, "u1", nil), http.StatusNoContent, nil)
 
-	missing := x.call(http.MethodGet, "/v1/public/events/01J0000000000000000000000Z", "", nil)
-	x.expect(missing, http.StatusNotFound, nil)
+	missing := x.Call(http.MethodGet, "/v1/public/events/01J0000000000000000000000Z", "", nil)
+	x.Expect(missing, http.StatusNotFound, nil)
 	for _, id := range []string{priv.ID, busy.ID, pub.ID} {
-		w := x.call(http.MethodGet, "/v1/public/events/"+id, "", nil)
-		x.expect(w, http.StatusNotFound, nil)
+		w := x.Call(http.MethodGet, "/v1/public/events/"+id, "", nil)
+		x.Expect(w, http.StatusNotFound, nil)
 		if stripInstance(t, w) != stripInstance(t, missing) || w.Header().Get("Content-Type") != missing.Header().Get("Content-Type") ||
 			w.Header().Get("Cache-Control") != missing.Header().Get("Cache-Control") {
 			t.Fatalf("%s distinguishable: %s / %s", id, w.Body, missing.Body)
 		}
-		if code(w) != "event_not_found" {
-			t.Fatalf("code %q", code(w))
+		if testkit.Code(w) != "event_not_found" {
+			t.Fatalf("code %q", testkit.Code(w))
 		}
 	}
 }

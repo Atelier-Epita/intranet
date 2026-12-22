@@ -16,7 +16,8 @@ const globalSite = "global"
 
 var keySegmentRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 
-// Access is a validated owner with the parents forwarded to authz.
+// Access is a validated owner with the parents named by the uploader. Only the service holding the owner
+// knows its real parents: these ones are kept and forwarded to its delegate, never used to grant access.
 type Access struct {
 	Owner   arn.ARN
 	Parents []arn.ARN
@@ -48,7 +49,7 @@ func ParseAccess(owner string, parents []string) (Access, error) {
 		}
 	}
 	if o.Site != arn.Wildcard {
-		add(arn.New("settings", o.Site, "site", o.Site))
+		add(arn.Site(o.Site))
 	}
 	for _, raw := range parents {
 		p, err := arn.Parse(raw)
@@ -66,28 +67,23 @@ func allowedParent(owner, p arn.ARN) bool {
 		return false
 	}
 	leaf := p.Leaf()
-	switch {
-	case p.Service == "settings" && leaf.Type == "site":
-		return leaf.ID == owner.Site
-	case p.Service == "projects" && leaf.Type == "project":
-		return keySegmentRe.MatchString(leaf.ID)
-	}
-	return false
+	return p.String() == arn.Site(owner.Site).String() ||
+		p.Service == "projects" && leaf.Type == "project" && keySegmentRe.MatchString(leaf.ID)
 }
 
 // Permission derives the permission needed on the owner: <service>.<type>.read / .update,
 // projects.file.read / .write for project resources. Unknown permissions are denied.
 func Permission(owner arn.ARN, write bool) (string, error) {
-	var name string
+	name := owner.Service + "." + owner.Leaf().Type
 	switch {
 	case owner.Service == "projects" && write:
 		name = "projects.file.write"
 	case owner.Service == "projects":
 		name = "projects.file.read"
 	case write:
-		name = owner.Service + "." + owner.Leaf().Type + ".update"
+		name += ".update"
 	default:
-		name = owner.Service + "." + owner.Leaf().Type + ".read"
+		name += ".read"
 	}
 	if _, ok := catalog.Get(name); !ok {
 		return "", problem.Forbidden("files cannot be attached to this resource")
@@ -118,13 +114,13 @@ func (a Access) keyPrefix(fileID string) string {
 func accessOf(f File) (Access, error) {
 	o, err := arn.Parse(f.Owner)
 	if err != nil {
-		return Access{}, problem.Internal(err)
+		return Access{}, err
 	}
 	a := Access{Owner: o}
 	for _, raw := range f.Parents {
 		p, err := arn.Parse(raw)
 		if err != nil {
-			return Access{}, problem.Internal(err)
+			return Access{}, err
 		}
 		a.Parents = append(a.Parents, p)
 	}

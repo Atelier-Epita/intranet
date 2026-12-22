@@ -10,6 +10,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
@@ -25,15 +26,10 @@ type Reader interface {
 	Get(ctx context.Context, id string) (audit.Record, bool, error)
 }
 
-// Checker checks permissions.
-type Checker interface {
-	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
-}
-
 // Handler serves the API.
 type Handler struct {
 	Store Reader
-	Authz Checker
+	Authz authzclient.Authorizer
 }
 
 // collection is the ARN covering every audit record.

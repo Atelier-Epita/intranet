@@ -1,16 +1,13 @@
-// Package api exposes the sales REST API under /v1/sales.
+// Package api exposes the sales REST API under /v1/sales and the files delegate endpoint.
 package api
 
 import (
-	"context"
-	"net/http"
-
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
+	"github.com/Atelier-Epita/intranet/pkg/attachment"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/dashboard"
@@ -19,6 +16,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/stock"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
 
 // Permissions (see pkg/catalog). Catalogue permissions are global: they are checked on the
@@ -50,12 +48,6 @@ const (
 	PermDashboardRead = "sales.dashboard.read"
 )
 
-// Authorizer asks authz for decisions.
-type Authorizer interface {
-	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
-	Lookup(ctx context.Context, permission string) (authzclient.Scope, error)
-}
-
 // Handler serves the API.
 type Handler struct {
 	Catalog    *catalog.Service
@@ -65,10 +57,10 @@ type Handler struct {
 	Purchasing *purchasing.Service
 	Dashboard  *dashboard.Service
 	Stock      *stock.Service
-	Authz      Authorizer
+	Authz      authzclient.Authorizer
 }
 
-// Register mounts the routes under /v1/sales.
+// Register mounts the routes under /v1/sales and the files delegate endpoint.
 func (h *Handler) Register(r gin.IRouter) {
 	g := r.Group("/v1/sales", principal.RequireAuth())
 	h.registerCategories(g.Group("/categories"))
@@ -76,10 +68,11 @@ func (h *Handler) Register(r gin.IRouter) {
 	h.registerPromotions(g.Group("/promotions"))
 	h.registerOrders(g.Group("/orders"))
 	h.registerProduction(g)
-	h.registerFailures(g)
+	h.registerDesigns(g)
 	h.registerPurchasing(g)
 	h.registerDashboard(g)
 	h.registerStock(g)
+	attachment.Register(r, store.Service, h.authorizeAttachment)
 }
 
 // allow checks a global permission on the collection of typ; false when a response was sent.
@@ -91,39 +84,53 @@ func (h *Handler) allow(c *gin.Context, perm, typ string) bool {
 	return true
 }
 
-// params parses the pagination query parameters; after is the last ID seen.
-func params(c *gin.Context) (pagination.Params, string, bool) {
-	p, err := pagination.Parse(c.Query("limit"), c.Query("cursor"))
-	if err != nil {
-		httpx.Fail(c, err)
-		return p, "", false
-	}
-	after := ""
-	if p.After != nil {
-		after = p.After.ID
-	}
-	return p, after, true
+// allowList checks the read permission of a list, and the delete one to see the deleted documents.
+func (h *Handler) allowList(c *gin.Context, read, del, typ string, deleted bool) bool {
+	return h.allow(c, read, typ) && (!deleted || h.allow(c, del, typ))
 }
 
-// page writes a page of items fetched with limit+1.
-func page[T any](c *gin.Context, items []T, limit int, id func(T) string) {
-	c.JSON(http.StatusOK, pagination.NewPage(items, limit, func(v T) pagination.Cursor { return pagination.Cursor{ID: id(v)} }))
+// flag parses an optional true or false query parameter, already validated.
+func flag(v string) *bool {
+	if v == "" {
+		return nil
+	}
+	return new(v == "true")
 }
 
-// respond writes v with status, or the error.
-func respond(c *gin.Context, status int, v any, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
+// bind decodes the body and calls fn with it.
+func bind[T any](fn func(c *gin.Context, in T)) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var in T
+		if httpx.BindJSON(c, &in) {
+			fn(c, in)
+		}
 	}
-	c.JSON(status, v)
 }
 
-// done answers 204, or the error.
-func done(c *gin.Context, err error) {
+// resource is a site-owned document, checked with its authz parents.
+type resource interface {
+	ARN() arn.ARN
+	Parents() []arn.ARN
+}
+
+// loaded checks perm on a document just loaded; false when a response was sent.
+func loaded[T resource](h *Handler, c *gin.Context, perm string, v T, err error) (T, bool) {
+	if err == nil {
+		err = h.Authz.Check(c.Request.Context(), perm, v.ARN(), v.Parents()...)
+	}
 	if err != nil {
 		httpx.Fail(c, err)
-		return
 	}
-	c.Status(http.StatusNoContent)
+	return v, err == nil
 }
+
+// found reports whether err is nil, or sends it.
+func found[T any](c *gin.Context, v T, err error) (T, bool) {
+	if err != nil {
+		httpx.Fail(c, err)
+	}
+	return v, err == nil
+}
+
+// listOf is the answer of the lists that are not paginated.
+func listOf[T any](list []T) gin.H { return gin.H{"items": list} }

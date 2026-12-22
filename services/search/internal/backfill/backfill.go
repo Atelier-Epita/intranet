@@ -7,8 +7,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/services/search/internal/model"
-	"github.com/Atelier-Epita/intranet/services/search/internal/sources"
 )
 
 // Lister pages through the resources of a type.
@@ -36,7 +36,7 @@ type Backfill struct {
 	Jobs   Jobs
 	Types  []string
 	Log    *slog.Logger
-	Now    func() time.Time
+	Clock  clock.Func
 }
 
 // Run runs the pending job, if any, and returns the number of indexed documents.
@@ -48,7 +48,7 @@ func (b *Backfill) Run(ctx context.Context) (int, error) {
 	total := 0
 	var failed []string
 	for _, t := range b.Types {
-		n, err := b.Type(ctx, t)
+		n, err := b.reindex(ctx, t)
 		total += n
 		if err != nil {
 			if ctx.Err() != nil {
@@ -64,11 +64,11 @@ func (b *Backfill) Run(ctx context.Context) (int, error) {
 	return total, b.Jobs.Finish(context.WithoutCancel(ctx), total, failed)
 }
 
-// Type reindexes every resource of typ, then deletes the documents the run did not write
+// reindex writes every resource of typ, then deletes the documents the run did not write
 // (resources deleted while the indexer was behind). Documents written meanwhile by the indexer
 // carry a newer indexed_at and are kept.
-func (b *Backfill) Type(ctx context.Context, typ string) (int, error) {
-	start := b.Now()
+func (b *Backfill) reindex(ctx context.Context, typ string) (int, error) {
+	start := b.Clock.Now()
 	version := start.UnixMilli()
 	n, cursor := 0, ""
 	for {
@@ -88,19 +88,4 @@ func (b *Backfill) Type(ctx context.Context, typ string) (int, error) {
 		cursor = next
 	}
 	return n, b.Writer.PurgeStale(ctx, typ, start)
-}
-
-// SourceLister adapts the sources client and registry.
-type SourceLister struct {
-	Client  *sources.Client
-	Sources map[string]sources.Source
-}
-
-// List implements Lister.
-func (l SourceLister) List(ctx context.Context, typ, cursor string) ([]model.Document, string, error) {
-	s, ok := l.Sources[typ]
-	if !ok {
-		return nil, "", nil
-	}
-	return l.Client.List(ctx, s, cursor)
 }

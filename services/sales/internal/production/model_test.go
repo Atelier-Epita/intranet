@@ -71,13 +71,7 @@ func TestResources(t *testing.T) {
 	if task.ARN().String() != "atl:sales:paris:item/01JCQSTM0R0000000000000003" || len(task.Parents()) != 2 {
 		t.Fatalf("task resource %s %v", task.ARN(), task.Parents())
 	}
-	if production.Collection("*").String() != "atl:sales:*:item/*" {
-		t.Fatalf("collection %s", production.Collection("*"))
-	}
 	if !it.Live() || (production.Item{Status: production.ItemFailed}).Live() || (production.Item{Status: production.ItemCancelled}).Live() {
 		t.Fatal("liveness")
-	}
-	if !production.Terminal("done") || !production.Terminal("skipped") || production.Terminal("todo") || production.Terminal("failed") {
-		t.Fatal("terminal statuses")
 	}
 }

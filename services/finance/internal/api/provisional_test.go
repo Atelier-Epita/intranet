@@ -18,7 +18,7 @@ func TestInvoiceShowsProvisionalPayment(t *testing.T) {
 	read := func() (map[string]any, map[string]any) {
 		one := x.do(http.MethodGet, "/v1/finance/invoices/"+id, treasurer, nil, http.StatusOK)
 		var list listPage[map[string]any]
-		x.expect(x.call(http.MethodGet, "/v1/finance/invoices?site=paris", treasurer, nil), http.StatusOK, &list)
+		x.Expect(x.Call(http.MethodGet, "/v1/finance/invoices?site=paris", treasurer, nil), http.StatusOK, &list)
 		return one, list.Items[0]
 	}
 	if one, _ := read(); one["provisional_paid_cents"] != nil {

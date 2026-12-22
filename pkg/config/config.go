@@ -119,13 +119,18 @@ type Common struct {
 	OTLPEndpoint string
 }
 
-// LoadCommon reads the settings shared by every service.
+// LoadCommon reads the settings shared by every service, listening on :8080 and :9090 by default.
 func LoadCommon(l *Loader, service string) Common {
+	return LoadCommonAt(l, service, ":8080", ":9090")
+}
+
+// LoadCommonAt is LoadCommon with the default listen addresses of the service.
+func LoadCommonAt(l *Loader, service, httpAddr, metricsAddr string) Common {
 	c := Common{
 		Service:      service,
 		Env:          l.String("APP_ENV", EnvProduction),
-		HTTPAddr:     l.String("HTTP_ADDR", ":8080"),
-		MetricsAddr:  l.String("METRICS_ADDR", ":9090"),
+		HTTPAddr:     l.String("HTTP_ADDR", httpAddr),
+		MetricsAddr:  l.String("METRICS_ADDR", metricsAddr),
 		LogLevel:     l.String("LOG_LEVEL", "info"),
 		OTLPEndpoint: l.String("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
 	}
@@ -139,3 +144,25 @@ func LoadCommon(l *Loader, service string) Common {
 
 // IsProduction reports whether the service runs in production.
 func (c Common) IsProduction() bool { return c.Env == EnvProduction }
+
+// Backend holds the settings shared by the services with a database, Kafka and authz.
+type Backend struct {
+	Common
+	KafkaBrokers  []string
+	PrincipalKey  string
+	AuthzURL      string
+	MongoURI      string
+	MongoDatabase string
+}
+
+// LoadBackend reads Backend; the database is named after the service unless MONGO_DATABASE is set.
+func LoadBackend(l *Loader, service, httpAddr, metricsAddr string) Backend {
+	return Backend{
+		Common:        LoadCommonAt(l, service, httpAddr, metricsAddr),
+		KafkaBrokers:  l.List("KAFKA_BROKERS", []string{"localhost:19092"}),
+		PrincipalKey:  l.Require("PRINCIPAL_PUBLIC_KEY"),
+		AuthzURL:      l.String("AUTHZ_URL", "http://localhost:8081"),
+		MongoURI:      l.String("MONGO_URI", "mongodb://localhost:27017/?directConnection=true"),
+		MongoDatabase: l.String("MONGO_DATABASE", service),
+	}
+}

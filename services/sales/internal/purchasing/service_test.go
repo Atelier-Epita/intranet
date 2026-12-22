@@ -6,6 +6,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
@@ -13,7 +14,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/sales/internal/testenv"
 )
 
-var ctx = testenv.As(testenv.Seller)
+var ctx = testkit.As(testenv.Seller)
 
 func code(t *testing.T, err error, want string) {
 	t.Helper()
@@ -97,7 +98,7 @@ func TestLinkPurchasesAndComputeTheMargin(t *testing.T) {
 	if err := e.Purchasing.Remove(ctx, l2); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.Purchasing.Link(ctx, l2.ID); err == nil {
+	if _, err := e.Purchasing.Link(ctx, o.ID, l2.ID); err == nil {
 		t.Fatal("removed link readable")
 	}
 	if ls, err := e.Purchasing.Links(ctx, o.ID); err != nil || len(ls) != 2 {
@@ -135,6 +136,6 @@ func TestLinkValidation(t *testing.T) {
 	if got, err := e.Purchasing.Refresh(ctx, need); err != nil || got.ID != need.ID {
 		t.Fatalf("refresh need %v", err)
 	}
-	_, err = e.Purchasing.Link(ctx, "bad")
+	_, err = e.Purchasing.Link(ctx, o.ID, "bad")
 	code(t, err, "link_not_found")
 }

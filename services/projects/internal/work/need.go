@@ -78,15 +78,12 @@ func validateNeed(n Need) error {
 	check(n.ItemID == "" || ids.Valid(n.ItemID), "item_id", "invalid")
 	check(slices.Contains(NeedStatuses, n.Status), "status", "oneof")
 	check(n.PurchaseRequestID == "" || ids.Valid(n.PurchaseRequestID), "purchase_request_id", "invalid")
-	if len(f) > 0 {
-		return problem.Validation(f)
-	}
-	return nil
+	return problem.Invalid(f)
 }
 
 // CreateNeed adds a need to p.
 func (s *Service) CreateNeed(ctx context.Context, p project.Project, in NeedPatch) (Need, error) {
-	now := s.now()
+	now := s.Clock.Now()
 	n := in.apply(Need{ID: ids.New(), ProjectID: p.ID, Unit: "piece", Status: NeedStatuses[0], CreatedAt: now, UpdatedAt: now})
 	if err := validateNeed(n); err != nil {
 		return n, err
@@ -96,16 +93,11 @@ func (s *Service) CreateNeed(ctx context.Context, p project.Project, in NeedPatc
 
 // UpdateNeed patches a need of p.
 func (s *Service) UpdateNeed(ctx context.Context, p project.Project, id string, in NeedPatch) (Need, error) {
-	cur, err := get[Need](ctx, s, TypeNeed, p, id)
-	if err != nil {
-		return cur, err
-	}
-	n := in.apply(cur)
-	n.UpdatedAt = s.now()
-	if err := validateNeed(n); err != nil {
-		return cur, err
-	}
-	return n, s.write(ctx, TypeNeed, "update", p, id, replace(TypeNeed, p, id, n))
+	return update(ctx, s, TypeNeed, p, id, func(n Need) (Need, error) {
+		n = in.apply(n)
+		n.UpdatedAt = s.Clock.Now()
+		return n, validateNeed(n)
+	})
 }
 
 // NeedFilter narrows a need list.

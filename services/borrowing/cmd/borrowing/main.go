@@ -4,154 +4,82 @@ package main
 
 import (
 	"context"
-	"log/slog"
-	"os"
-	"os/signal"
-	"syscall"
-	"time"
-
-	"golang.org/x/sync/errgroup"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/blindindex"
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/cryptox/barbican"
-	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/kafkax"
-	"github.com/Atelier-Epita/intranet/pkg/lease"
-	"github.com/Atelier-Epita/intranet/pkg/logging"
-	"github.com/Atelier-Epita/intranet/pkg/mongox"
-	"github.com/Atelier-Epita/intranet/pkg/outbox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/s3x"
-	"github.com/Atelier-Epita/intranet/pkg/telemetry"
+	"github.com/Atelier-Epita/intranet/pkg/service"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/api"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/blob"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/config"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/erasure"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/jobs"
+	"github.com/Atelier-Epita/intranet/services/borrowing/internal/consumer"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/person"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/search"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/signing"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/store"
 )
 
-func main() {
-	if err := run(); err != nil {
-		slog.Error("borrowing stopped", "err", err)
-		os.Exit(1)
-	}
-}
+func main() { service.Main(store.Service, run) }
 
-func loadKEK(ctx context.Context, s cryptox.KEKSettings) (cryptox.KEK, error) {
-	if s.Source == "barbican" {
-		return barbican.LoadKEK(ctx, barbican.Config{AuthURL: s.BarbicanAuthURL, CredentialID: s.BarbicanCredID,
-			Secret: s.BarbicanSecret, Region: s.BarbicanRegion, SecretID: s.BarbicanSecretID})
-	}
-	return cryptox.NewAESKEKFromBase64(s.EnvKey)
-}
-
-// serviceSigner returns the service principal signer, nil (vision and electronic signature
-// disabled) without key.
-func serviceSigner(cfg config.Config, log *slog.Logger) (*principal.Signer, error) {
-	if cfg.SigningKey == "" {
-		log.Warn("PRINCIPAL_SIGNING_KEY not set: identity extraction, QR detection and electronic signature disabled")
-		return nil, nil
-	}
-	return principal.NewSigner(cfg.SigningKey)
-}
-
-func run() error {
+func run(ctx context.Context) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
-	log := logging.New(cfg.Service, cfg.LogLevel)
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
-
-	shutdown, err := telemetry.Setup(ctx, cfg.Common)
+	// Without signer, vision and electronic signature are disabled.
+	var signer *principal.Signer
+	if cfg.SigningKey != "" {
+		if signer, err = principal.NewSigner(cfg.SigningKey); err != nil {
+			return err
+		}
+	}
+	kek, err := barbican.Load(ctx, cfg.KEK)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = shutdown(context.Background()) }()
-
-	client, db, err := mongox.Connect(ctx, mongox.Config{URI: cfg.MongoURI, Database: cfg.MongoDatabase})
+	app, err := service.Start(ctx, cfg.Backend)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = client.Disconnect(context.Background()) }()
-	st := store.New(client, db)
+	defer app.Close()
+	if signer == nil {
+		app.Log.Warn("PRINCIPAL_SIGNING_KEY not set: identity extraction, QR detection and electronic signature disabled")
+	}
+	st := store.New(app.Mongo, app.DB)
 	if err := st.EnsureIndexes(ctx); err != nil {
 		return err
 	}
-	kek, err := loadKEK(ctx, cfg.KEK)
-	if err != nil {
-		return err
-	}
-	verifier, err := principal.NewVerifier(cfg.PrincipalKey)
-	if err != nil {
-		return err
-	}
-	signer, err := serviceSigner(cfg, log)
-	if err != nil {
-		return err
-	}
+
 	s3c := s3x.New(cfg.S3)
-	keys := cryptox.NewKeyring(db, kek)
-	index := search.New(cfg.SearchKey)
-	hc := clients.NewHTTP(30 * time.Second)
-	vision := &clients.Vision{BaseURL: cfg.VisionURL, HTTP: clients.NewHTTP(60 * time.Second), Signer: signer}
+	app.Server.AddCheck("s3", s3c.Ping(cfg.IdentityBucket))
+	keys := cryptox.NewKeyring(app.DB, kek)
+	index := blindindex.New(cfg.SearchKey)
+	vision := clients.NewVision(cfg.VisionURL, signer)
 	persons := &person.Service{
-		Store: st, Keys: keys, Index: index, MaxPhotoBytes: cfg.MaxPhotoBytes, Log: log,
+		Store: st, Keys: keys, Index: index, MaxPhotoBytes: cfg.MaxPhotoBytes, Log: app.Log,
 		Blobs:          &blob.S3{Client: s3c, Bucket: cfg.IdentityBucket, MaxBytes: 2*cfg.MaxPhotoBytes + 1024},
 		PhotoRetention: cfg.PhotoRetention, ArchiveRetention: cfg.ArchiveRetention,
 	}
 	sheets := &sheet.Service{
-		Store: st, Keys: keys, Persons: persons, Index: index, MaxPhotoBytes: cfg.MaxPhotoBytes, Log: log,
-		Inventory: &clients.Inventory{BaseURL: cfg.InventoryURL, HTTP: hc},
-		Files:     &clients.Files{BaseURL: cfg.FilesURL, HTTP: hc}, Vision: vision,
-		Signatures:     &clients.Signatures{BaseURL: cfg.SignaturesURL, HTTP: hc, Signer: signer},
-		SignedRedirect: cfg.SignedRedirect,
+		Store: st, Keys: keys, Persons: persons, Index: index, Log: app.Log,
+		Inventory: clients.NewInventory(cfg.InventoryURL), Files: clients.NewFiles(cfg.FilesURL, cfg.MaxPhotoBytes),
+		Vision: vision, Signatures: clients.NewSignatures(cfg.SignaturesURL, signer), SignedRedirect: cfg.SignedRedirect,
 	}
-
-	kcfg := kafkax.Config{Brokers: cfg.KafkaBrokers, ClientID: cfg.Service}
-	producer, err := kafkax.NewProducer(kcfg)
-	if err != nil {
-		return err
-	}
-	defer producer.Close()
-	cons, err := kafkax.NewConsumer(kcfg, "borrowing-erasure", []string{erasure.Topic}, erasure.Handler(sheets, log), log)
-	if err != nil {
-		return err
-	}
-	signs, err := kafkax.NewConsumer(kcfg, "borrowing-signing", []string{signing.Topic}, signing.Handler(sheets, log), log)
-	if err != nil {
-		return err
-	}
-
-	srv := httpx.New(cfg.Common, log)
-	srv.AddCheck("mongo", mongox.Ping(client))
-	srv.AddCheck("kafka", producer.Ping)
-	srv.AddCheck("s3", s3c.Ping(cfg.IdentityBucket))
-	srv.Engine.Use(principal.Middleware(verifier))
 	(&api.Handler{
-		Sheets: sheets, Persons: persons, Vision: vision, Authz: authzclient.New(cfg.AuthzURL),
-		MaxPhotoBytes: cfg.MaxPhotoBytes,
-	}).Register(srv.Engine)
+		Sheets: sheets, Persons: persons, Vision: vision, Authz: authzclient.New(cfg.AuthzURL), MaxPhotoBytes: cfg.MaxPhotoBytes,
+	}).Register(app.Server.Engine)
 
-	g, ctx := errgroup.WithContext(ctx)
-	g.Go(func() error { return srv.Run(ctx) })
-	g.Go(func() error { return outbox.NewRelay(db, producer, log).Run(ctx) })
-	g.Go(func() error { return cons.Run(ctx) })
-	g.Go(func() error { return signs.Run(ctx) })
+	app.Consume("borrowing-erasure", []string{consumer.MemberTopic}, consumer.Erasures(sheets, app.Log))
+	app.Consume("borrowing-signing", []string{consumer.EnvelopeTopic}, consumer.Envelopes(sheets, app.Log))
 	offsets := sheet.ReminderOffsets{DueSoon: cfg.DueSoon, OverdueAfter: cfg.OverdueAfter}
-	for _, j := range jobs.All(sheets, persons, offsets) {
-		g.Go(func() error {
-			lease.RunEvery(ctx, lease.New(db, j.Name, 2*cfg.JobInterval), cfg.JobInterval, log, jobs.Func(j, log))
-			return nil
-		})
-	}
-	return g.Wait()
+	remind := func(ctx context.Context) (int, error) { return sheets.SendReminders(ctx, offsets) }
+	app.Every("borrowing-reminders", cfg.JobInterval, "reminders sent", remind)
+	app.Every("borrowing-erasures", cfg.JobInterval, "deferred erasures completed", sheets.ErasePending)
+	app.Every("borrowing-settle", cfg.JobInterval, "person retentions started", persons.SettleHeld)
+	app.Every("borrowing-archive", cfg.JobInterval, "persons archived", persons.ArchiveDue)
+	app.Every("borrowing-shred", cfg.JobInterval, "persons shredded", persons.ShredDue)
+	return app.Run(ctx)
 }

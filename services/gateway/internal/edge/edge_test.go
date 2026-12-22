@@ -10,15 +10,15 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/edge"
-	"github.com/Atelier-Epita/intranet/services/gateway/internal/testutil"
 )
 
 func engine(hsts bool) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	e := gin.New()
 	o := edge.NewOrigins([]string{"http://localhost:3000/"})
-	e.Use(httpx.Problems(testutil.Log()), edge.SecurityHeaders(hsts), edge.CORS(o), edge.CanonicalPath(), edge.BodyLimit(10), edge.CSRF(o))
+	e.Use(httpx.Problems(testkit.Logger()), edge.SecurityHeaders(hsts), edge.CORS(o), edge.CanonicalPath(), edge.BodyLimit(10), edge.CSRF(o))
 	e.NoRoute(func(c *gin.Context) {
 		if _, err := io.ReadAll(c.Request.Body); err != nil {
 			c.Status(http.StatusRequestEntityTooLarge)

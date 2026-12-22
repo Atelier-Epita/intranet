@@ -1,6 +1,7 @@
 package payment
 
 import (
+	"cmp"
 	"context"
 	"slices"
 
@@ -8,9 +9,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/category"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 )
@@ -39,7 +40,7 @@ func (s *Service) classify(ctx context.Context, t Transaction) ([]category.Sugge
 		keep(category.Suggestion{ID: t.Suggestions[0].CategoryHint, Score: documentScore, Reason: "document:" + t.Suggestions[0].Kind})
 	}
 	if t.CounterpartyKey != "" {
-		prev, err := store.Find[struct {
+		prev, err := mongox.Find[struct {
 			Category string `bson:"category"`
 		}](ctx, s.Store.Transactions, bson.D{{Key: "site_id", Value: t.SiteID}, {Key: "counterparty_key", Value: t.CounterpartyKey},
 			{Key: "category_reviewed", Value: true}, {Key: "category", Value: bson.D{{Key: "$ne", Value: ""}}}},
@@ -56,10 +57,7 @@ func (s *Service) classify(ctx context.Context, t Transaction) ([]category.Sugge
 		out = append(out, sg)
 	}
 	slices.SortStableFunc(out, func(a, b category.Suggestion) int {
-		if a.Score != b.Score {
-			return b.Score - a.Score
-		}
-		return len(a.ID) - len(b.ID)
+		return cmp.Or(b.Score-a.Score, len(a.ID)-len(b.ID))
 	})
 	out = out[:min(len(out), category.MaxSuggestions)]
 	return slices.DeleteFunc(out, func(sg category.Suggestion) bool { return sg.Score < minCategoryScore }), nil
@@ -74,15 +72,12 @@ func (s *Service) SetCategory(ctx context.Context, t Transaction, categoryID str
 	case !ok:
 		return problem.Validation(map[string]string{"category": "unknown"})
 	}
-	err = s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
-		_, err := s.Store.Transactions.UpdateOne(ctx, store.ByID(t.ID), bson.D{{Key: "$set", Value: bson.D{
+	rec := s.TxRecord(ctx, "finance.payment.categorize_transaction", t).WithRef("category", categoryID)
+	err = s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
+		_, err := s.Store.Transactions.UpdateOne(ctx, mongox.ByID(t.ID), bson.D{{Key: "$set", Value: bson.D{
 			{Key: "category", Value: categoryID}, {Key: "category_reviewed", Value: true},
 			{Key: "category_reviewed_by", Value: principal.FromContext(ctx).ID}}}})
-		return store.Effects{Audit: []audit.Record{store.Record(ctx, "finance.payment.categorize_transaction",
-			access.ARN("account", t.SiteID, t.AccountID).String()).WithRef("category", categoryID)}}, err
+		return err
 	})
-	if err != nil {
-		return unavailable(err)
-	}
-	return nil
+	return store.Problem(err, settled)
 }

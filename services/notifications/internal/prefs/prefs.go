@@ -4,12 +4,13 @@ package prefs
 import (
 	"context"
 	"slices"
-	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
@@ -19,7 +20,7 @@ import (
 // Service reads and writes preferences.
 type Service struct {
 	Store *store.Store
-	Now   func() time.Time
+	Clock clock.Func
 }
 
 // Entry is the effective setting of one type for a user.
@@ -38,13 +39,9 @@ type Preferences struct {
 	Types []Entry `json:"types"`
 }
 
-func (s *Service) stored(ctx context.Context, filter bson.D) ([]model.Preference, error) {
-	return store.Find[model.Preference](ctx, s.Store.Preferences, filter)
-}
-
 // Get returns the effective preferences of a user for every type.
 func (s *Service) Get(ctx context.Context, userID string) (Preferences, error) {
-	ps, err := s.stored(ctx, bson.D{{Key: "user_id", Value: userID}})
+	ps, err := mongox.Find[model.Preference](ctx, s.Store.Preferences, bson.D{{Key: "user_id", Value: userID}})
 	if err != nil {
 		return Preferences{}, err
 	}
@@ -81,22 +78,22 @@ func (s *Service) Set(ctx context.Context, userID string, changes map[string][]c
 			fields["types."+typ] = "channels"
 		}
 	}
-	if len(fields) > 0 {
-		return problem.Validation(fields)
+	if err := problem.Invalid(fields); err != nil {
+		return err
 	}
-	rec := store.Record(ctx, "notifications.preference.update", "atl:notifications:*:preference/"+userID)
+	rec := s.Store.Record(ctx, "notifications.preference.update", "atl:notifications:*:preference/"+userID)
 	return s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
 		for typ, cs := range changes {
 			id := model.PreferenceID(userID, typ)
 			if cs == nil {
-				if _, err := s.Store.Preferences.DeleteOne(ctx, store.ByID(id)); err != nil {
+				if _, err := s.Store.Preferences.DeleteOne(ctx, mongox.ByID(id)); err != nil {
 					return err
 				}
 				continue
 			}
 			cs = dedupe(cs)
-			p := model.Preference{ID: id, UserID: userID, Type: typ, Channels: cs, UpdatedAt: s.Now()}
-			if _, err := s.Store.Preferences.ReplaceOne(ctx, store.ByID(id), p, options.Replace().SetUpsert(true)); err != nil {
+			p := model.Preference{ID: id, UserID: userID, Type: typ, Channels: cs, UpdatedAt: s.Clock.Now()}
+			if _, err := s.Store.Preferences.ReplaceOne(ctx, mongox.ByID(id), p, options.Replace().SetUpsert(true)); err != nil {
 				return err
 			}
 		}
@@ -124,7 +121,7 @@ func (s *Service) Channels(ctx context.Context, users []string, typ string) (map
 	if len(users) == 0 {
 		return out, nil
 	}
-	ps, err := s.stored(ctx, bson.D{{Key: "type", Value: typ}, {Key: "user_id", Value: bson.D{{Key: "$in", Value: users}}}})
+	ps, err := mongox.Find[model.Preference](ctx, s.Store.Preferences, bson.D{{Key: "type", Value: typ}, {Key: "user_id", Value: bson.D{{Key: "$in", Value: users}}}})
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +133,7 @@ func (s *Service) Channels(ctx context.Context, users []string, typ string) (map
 
 // OptedIn returns the users who enabled at least one channel for typ.
 func (s *Service) OptedIn(ctx context.Context, typ string) ([]string, error) {
-	ps, err := s.stored(ctx, bson.D{{Key: "type", Value: typ}, {Key: "channels.0", Value: bson.D{{Key: "$exists", Value: true}}}})
+	ps, err := mongox.Find[model.Preference](ctx, s.Store.Preferences, bson.D{{Key: "type", Value: typ}, {Key: "channels.0", Value: bson.D{{Key: "$exists", Value: true}}}})
 	if err != nil {
 		return nil, err
 	}

@@ -4,10 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/gin-gonic/gin"
-
-	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/attachment"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
@@ -15,60 +12,29 @@ import (
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/item"
 )
 
-// Attachment actions asked by the files service.
-const (
-	ActionRead  = "read"
-	ActionWrite = "write"
-)
-
-// AttachmentRequest is the body of POST /internal/v1/attachments/authorize.
-type AttachmentRequest struct {
-	Owner   string   `json:"owner" binding:"required,max=256"`
-	Parents []string `json:"parents" binding:"max=8"`
-	Action  string   `json:"action" binding:"required,oneof=read write"`
-}
-
-var errNoAttachment = problem.NotFound("owner_not_found", "unknown attachment owner")
-
-// registerInternal mounts the internal routes (never routed by the gateway).
-func (h *Handler) registerInternal(r gin.IRouter) {
-	r.Group("/internal/v1", principal.RequireAuth()).POST("/attachments/authorize", h.authorizeAttachment)
-}
-
-// authorizeAttachment answers the files service: 204 when the caller may read or write the files
-// (photos) of an issue, 403 or 404 otherwise.
-func (h *Handler) authorizeAttachment(c *gin.Context) {
-	var in AttachmentRequest
-	if !httpx.BindJSON(c, &in) {
-		return
+// authorizeAttachment answers the files service about the photos of items (holders of the permission on
+// their project) and of issues.
+func (h *Handler) authorizeAttachment(ctx context.Context, req attachment.Request) error {
+	leaf := req.Owner.Leaf()
+	switch {
+	case !ids.Valid(leaf.ID):
+		return attachment.ErrUnknownOwner
+	case leaf.Type == "item":
+		it, err := h.Items.Load(ctx, leaf.ID)
+		return attachment.Check(ctx, h.Authz, req, it, err)
+	case leaf.Type != "issue":
+		return attachment.ErrUnknownOwner
 	}
-	ctx := c.Request.Context()
-	is, err := h.attachmentIssue(ctx, in.Owner)
-	if err == nil {
-		if in.Action == ActionWrite {
-			err = h.authorizeIssueFiles(ctx, is)
-		} else {
-			err = h.authorizeIssueRead(ctx, is)
-		}
+	is, err := h.Issues.Load(ctx, leaf.ID)
+	switch {
+	case err != nil:
+		return err
+	case is.SiteID != req.Owner.Site:
+		return attachment.ErrUnknownOwner
+	case req.Write:
+		return h.authorizeIssueFiles(ctx, is)
 	}
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
-}
-
-// attachmentIssue loads the issue named by an owner ARN.
-func (h *Handler) attachmentIssue(ctx context.Context, owner string) (issue.Issue, error) {
-	o, err := arn.Parse(owner)
-	if err != nil || o.Service != "inventory" || len(o.Path) != 1 || o.Leaf().Type != "issue" || !ids.Valid(o.Leaf().ID) {
-		return issue.Issue{}, errNoAttachment
-	}
-	is, err := h.Issues.Load(ctx, o.Leaf().ID)
-	if err == nil && is.SiteID != o.Site {
-		err = errNoAttachment
-	}
-	return is, err
+	return h.authorizeIssueRead(ctx, is)
 }
 
 // reporter reports whether the caller reported is.

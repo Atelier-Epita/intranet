@@ -3,6 +3,7 @@ package api
 import (
 	"github.com/gin-gonic/gin"
 
+	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
 )
 
@@ -22,14 +23,10 @@ func (h *Handler) myLogins(c *gin.Context) {
 
 // listLogins writes a page of logins, newest first (the cursor is the oldest returned ID).
 func (h *Handler) listLogins(c *gin.Context, userID string) {
-	p, ok := pageParams(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
-	ls, err := h.Store.ListLogins(c.Request.Context(), userID, after(p), p.Limit+1)
-	if err != nil {
-		storeDown(c, err)
-		return
-	}
-	respondPage(c, ls, p.Limit, func(l model.Login) string { return l.ID })
+	ls, err := h.Store.ListLogins(c.Request.Context(), userID, after, limit+1)
+	httpx.WritePage(c, ls, unavailable(err), limit, func(l model.Login) string { return l.ID })
 }

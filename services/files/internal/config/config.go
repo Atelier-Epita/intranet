@@ -18,14 +18,9 @@ const MaxURLTTL = 7 * 24 * time.Hour
 
 // Config is the files service configuration.
 type Config struct {
-	config.Common
-	KafkaBrokers  []string
-	PrincipalKey  string
-	AuthzURL      string
-	MongoURI      string
-	MongoDatabase string
-	S3            s3x.Config
-	Bucket        string
+	config.Backend
+	S3     s3x.Config
+	Bucket string
 	// MaxBytes bounds an uploaded file.
 	MaxBytes int64
 	// MaxImageDimension bounds the longest side of stored images.
@@ -49,12 +44,7 @@ type Config struct {
 func Load() (Config, error) {
 	var l config.Loader
 	c := Config{
-		Common:            config.LoadCommon(&l, "files"),
-		KafkaBrokers:      l.List("KAFKA_BROKERS", []string{"localhost:19092"}),
-		PrincipalKey:      l.Require("PRINCIPAL_PUBLIC_KEY"),
-		AuthzURL:          l.String("AUTHZ_URL", "http://localhost:8081"),
-		MongoURI:          l.String("MONGO_URI", "mongodb://localhost:27017/?directConnection=true"),
-		MongoDatabase:     l.String("MONGO_DATABASE", "files"),
+		Backend:           config.LoadBackend(&l, "files", ":8084", ":9184"),
 		S3:                s3x.LoadConfig(&l),
 		Bucket:            l.String("FILES_BUCKET", "atelier-files"),
 		MaxBytes:          int64(l.Int("FILES_MAX_BYTES", 20<<20)),
@@ -67,14 +57,8 @@ func Load() (Config, error) {
 		PurgeInterval:     l.Duration("FILES_PURGE_INTERVAL", 15*time.Minute),
 		DelegateTimeout:   l.Duration("FILES_DELEGATE_TIMEOUT", 3*time.Second),
 	}
-	delegates, err := ParseDelegates(l.String("FILES_DELEGATES", ""))
-	c.Delegates = delegates
-	if c.HTTPAddr == ":8080" {
-		c.HTTPAddr = l.String("HTTP_ADDR", ":8084")
-	}
-	if c.MetricsAddr == ":9090" {
-		c.MetricsAddr = l.String("METRICS_ADDR", ":9184")
-	}
+	var err error
+	c.Delegates, err = ParseDelegates(l.String("FILES_DELEGATES", ""))
 	return c, errors.Join(l.Err(), err, c.validate())
 }
 

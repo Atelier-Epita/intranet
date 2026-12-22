@@ -41,7 +41,7 @@ paths:
       summary: Search the resources readable by the caller, best matches first
       description: |
         Fuzzy multi-field match: prefix on the last word, typo tolerance (Levenshtein, AUTO), accents and case
-        ignored, exact codes and numbers boosted (`A-7K3QZ0MD`, `F-PAR-2026-0001`). Results are ranked by
+        ignored, exact codes and numbers boosted (`A-7K3QZ0MD`, `F-PARIS-2026-0001`). Results are ranked by
         relevance (ties by type and ID); clients group them by type for display.
       parameters:
         - {name: q, in: query, required: true, schema: {type: string, minLength: 2, maxLength: 200}, description: Query text (whitespace collapsed)}

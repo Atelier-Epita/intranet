@@ -27,14 +27,9 @@ func TestLoadDefaults(t *testing.T) {
 		len(c.Providers) != 1 || c.Providers[0] != "mock" || c.Bank.ExpiringNotice != 7*day || c.Bank.Overlap != 3*day {
 		t.Fatalf("defaults %+v", c)
 	}
-	r, err := c.Registry()
-	if _, ok := r.Get("mock"); err != nil || !ok {
-		t.Fatal("mock registry")
-	}
-	t.Setenv("HTTP_ADDR", ":9000")
-	t.Setenv("METRICS_ADDR", ":9001")
-	if c, _ := Load(); c.HTTPAddr != ":9000" || c.MetricsAddr != ":9001" {
-		t.Fatal("address overrides")
+	t.Setenv("MONGO_DATABASE", "bank_e2e")
+	if c, _ := Load(); c.MongoDatabase != "bank_e2e" {
+		t.Fatalf("database %q", c.MongoDatabase)
 	}
 }
 

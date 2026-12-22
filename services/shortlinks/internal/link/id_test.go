@@ -8,7 +8,7 @@ import (
 )
 
 func TestNewID(t *testing.T) {
-	for n := 1; n <= maxLength; n++ {
+	for n := 1; n <= MaxLength; n++ {
 		id, err := newID(rand.Reader, n)
 		if err != nil || len(id) != n || !ValidID(id) {
 			t.Fatalf("newID(%d) = %q, %v", n, id, err)

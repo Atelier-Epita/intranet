@@ -85,7 +85,7 @@ func TestRenewal(t *testing.T) {
 	if n, err := e.Membership.Renew(context.Background()); n != 0 || err != nil {
 		t.Fatalf("same year: %d %v", n, err)
 	}
-	e.Clock.T = e.Clock.T.AddDate(1, 0, 0)
+	e.Clock.Set(e.Clock.Now().AddDate(1, 0, 0))
 	if n, err := e.Membership.Renew(context.Background()); n != 1 || err != nil {
 		t.Fatalf("renew: %d %v", n, err)
 	}

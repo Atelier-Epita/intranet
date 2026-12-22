@@ -26,16 +26,10 @@ func (h *Handler) filter(c *gin.Context, perm string) (member.Filter, bool) {
 		return member.Filter{}, false
 	}
 	f := member.Filter{Query: q.Query, Status: q.Status, Pole: q.Pole, Site: q.Site, IncludeDeleted: q.IncludeDeleted}
-	scope, err := h.Authz.Lookup(c.Request.Context(), perm)
-	if err != nil {
-		httpx.Fail(c, err)
+	var ok bool
+	if f.Scope, ok = h.scope(c, perm); !ok {
 		return f, false
 	}
-	if scope.Empty() {
-		fail(c, problem.Forbidden("permission denied"))
-		return f, false
-	}
-	f.Scope = scope
 	if q.IncludeDeleted && !h.check(c, PermDelete, member.Collection) {
 		return f, false
 	}
@@ -43,7 +37,7 @@ func (h *Handler) filter(c *gin.Context, perm string) (member.Filter, bool) {
 }
 
 func (h *Handler) list(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -51,8 +45,8 @@ func (h *Handler) list(c *gin.Context) {
 	if !ok {
 		return
 	}
-	vs, err := h.Members.List(c.Request.Context(), f, after, p.Limit+1)
-	respond(c, vs, err, p.Limit, func(v member.View) string { return v.ID })
+	vs, err := h.Members.List(c.Request.Context(), f, after, limit+1)
+	httpx.WritePage(c, vs, err, limit, func(v member.View) string { return v.ID })
 }
 
 func (h *Handler) create(c *gin.Context) {
@@ -64,14 +58,16 @@ func (h *Handler) create(c *gin.Context) {
 		return
 	}
 	res, err := h.Members.Create(c.Request.Context(), in)
-	switch {
-	case err != nil:
-		httpx.Fail(c, err)
-	case res.Member != nil:
-		c.JSON(http.StatusCreated, res)
-	default:
-		c.JSON(http.StatusAccepted, res)
+	writeResult(c, res, err)
+}
+
+// writeResult answers 201 with the member, or 202 when its accounts could not be provisioned yet.
+func writeResult(c *gin.Context, res member.Result, err error) {
+	status := http.StatusCreated
+	if res.Member == nil {
+		status = http.StatusAccepted
 	}
+	httpx.Write(c, status, res, err)
 }
 
 // me returns the caller's profile; API keys get their owner's, without private fields.
@@ -79,7 +75,7 @@ func (h *Handler) me(c *gin.Context) {
 	ctx := c.Request.Context()
 	uid := principal.FromContext(ctx).UserID() //nolint:forbidigo // keys only get the public profile
 	if uid == "" {
-		fail(c, problem.Forbidden("only users have a member profile"))
+		httpx.Fail(c, problem.Forbidden("only users have a member profile"))
 		return
 	}
 	m, err := h.Members.EnsureSelf(ctx, uid)
@@ -131,17 +127,6 @@ func (h *Handler) update(c *gin.Context) {
 	reply(c, http.StatusOK)(update(c.Request.Context(), m.ID, p))
 }
 
-// reply returns a function writing (value, error) results.
-func reply(c *gin.Context, status int) func(any, error) {
-	return func(v any, err error) {
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		c.JSON(status, v)
-	}
-}
-
 func (h *Handler) delete(c *gin.Context) {
 	force := c.Query("force") == "true"
 	perm := PermDelete
@@ -187,12 +172,12 @@ func (h *Handler) sync(c *gin.Context) {
 }
 
 func (h *Handler) listProvisionings(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok || !h.check(c, PermCreate, member.Collection) {
 		return
 	}
-	ps, err := h.Members.ListProvisionings(c.Request.Context(), after, p.Limit+1)
-	respond(c, ps, err, p.Limit, func(v member.ProvisioningView) string { return v.ID })
+	ps, err := h.Members.ListProvisionings(c.Request.Context(), after, limit+1)
+	httpx.WritePage(c, ps, err, limit, func(v member.ProvisioningView) string { return v.ID })
 }
 
 func (h *Handler) retryProvisioning(c *gin.Context) {
@@ -200,12 +185,5 @@ func (h *Handler) retryProvisioning(c *gin.Context) {
 		return
 	}
 	res, err := h.Members.Retry(c.Request.Context(), c.Param("id"))
-	switch {
-	case err != nil:
-		httpx.Fail(c, err)
-	case res.Member != nil:
-		c.JSON(http.StatusCreated, res)
-	default:
-		c.JSON(http.StatusAccepted, res)
-	}
+	writeResult(c, res, err)
 }

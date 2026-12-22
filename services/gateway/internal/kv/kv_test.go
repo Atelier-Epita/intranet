@@ -8,8 +8,8 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/kv"
-	"github.com/Atelier-Epita/intranet/services/gateway/internal/testutil"
 )
 
 func TestUnavailable(t *testing.T) {
@@ -17,17 +17,7 @@ func TestUnavailable(t *testing.T) {
 	if _, err := c.Get(); !errors.Is(err, kv.ErrUnavailable) {
 		t.Fatal(err)
 	}
-	if err := c.Ping(context.Background()); !errors.Is(err, kv.ErrUnavailable) {
-		t.Fatal(err)
-	}
 	c.Close()
-}
-
-func TestNewAndPing(t *testing.T) {
-	c, _ := testutil.Valkey(t)
-	if err := c.Ping(context.Background()); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func TestConnectRetries(t *testing.T) {
@@ -40,7 +30,7 @@ func TestConnectRetries(t *testing.T) {
 	m.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	c := kv.Connect(ctx, kv.Options{Addr: addr}, testutil.Log())
+	c := kv.Connect(ctx, kv.Options{Addr: addr}, testkit.Logger())
 	defer c.Close()
 	if _, err := c.Get(); err == nil {
 		t.Fatal("expected unavailable")
@@ -51,7 +41,7 @@ func TestConnectRetries(t *testing.T) {
 	}
 	defer m2.Close()
 	deadline := time.Now().Add(5 * time.Second)
-	for c.Ping(ctx) != nil {
+	for _, err := c.Get(); err != nil; _, err = c.Get() {
 		if time.Now().After(deadline) {
 			t.Fatal("never reconnected")
 		}
@@ -61,9 +51,9 @@ func TestConnectRetries(t *testing.T) {
 
 func TestConnectImmediate(t *testing.T) {
 	m := miniredis.RunT(t)
-	c := kv.Connect(context.Background(), kv.Options{Addr: m.Addr()}, testutil.Log())
+	c := kv.Connect(context.Background(), kv.Options{Addr: m.Addr()}, testkit.Logger())
 	defer c.Close()
-	if err := c.Ping(context.Background()); err != nil {
+	if _, err := c.Get(); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -151,5 +152,16 @@ func TestClient(t *testing.T) {
 	}
 	if NewWithRPC(c.RPC()).RPC() == nil {
 		t.Fatal("rpc")
+	}
+}
+
+func TestScopeUnion(t *testing.T) {
+	a := Scope{Sites: []string{"paris"}, IDs: []string{"1"}}
+	got := a.Union(Scope{All: true, Sites: []string{"lyon"}, Projects: []string{"P"}})
+	if !got.All || !slices.Equal(got.Sites, []string{"paris", "lyon"}) || !slices.Equal(got.Projects, []string{"P"}) || len(got.IDs) != 1 {
+		t.Fatalf("union %+v", got)
+	}
+	if a.All || len(a.Sites) != 1 {
+		t.Fatalf("operand changed %+v", a)
 	}
 }

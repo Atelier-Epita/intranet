@@ -7,20 +7,21 @@ import (
 
 // ResolveNode returns the hierarchy node evaluated by a check of p on target with the given
 // parents: the organization, a site, a project or a single resource (with its site and project).
-func ResolveNode(p catalog.Permission, target string, rawParents []string) (Target, error) {
-	q, err := ResolveCheck(p, target, rawParents)
+// projectSite is the one of ResolveCheck.
+func ResolveNode(p catalog.Permission, target string, rawParents []string, projectSite string) (Target, error) {
+	q, err := ResolveCheck(p, target, rawParents, projectSite)
 	if err != nil {
 		return Target{}, err
 	}
 	a, _ := arn.Parse(target)
-	ps, _ := parseParents(a, rawParents)
+	ps, _ := verified(a, rawParents, projectSite)
 	switch q.Entity.Type {
 	case Organization:
 		return Target{Level: LevelOrganization}, nil
 	case Site:
 		return Target{Level: LevelSite, Site: q.Entity.ID}, nil
 	case Project:
-		return Target{Level: LevelProject, Site: siteOf(a), Project: q.Entity.ID}, nil
+		return Target{Level: LevelProject, Site: ps.site, Project: q.Entity.ID}, nil
 	}
 	t := Target{Level: LevelResource, Site: ps.site, ID: q.Entity.ID}
 	if hasProjectRelation(p.ResourceType()) {

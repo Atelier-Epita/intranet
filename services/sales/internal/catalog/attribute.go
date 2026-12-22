@@ -23,10 +23,9 @@ var AttrTypes = []string{AttrText, AttrNumber, AttrEnum, AttrBool, AttrDate}
 
 // Attribute limits.
 const (
-	MaxAttributes = 30
-	MaxOptions    = 100
-	MaxLabel      = 100
-	MaxValue      = 500
+	MaxOptions = 100
+	MaxLabel   = 100
+	MaxValue   = 500
 )
 
 var keyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
@@ -76,10 +75,6 @@ func normalizeSchema(s Schema) Schema {
 
 // validateSchema adds the errors of s to f under "attributes[i].<field>".
 func validateSchema(s Schema, f map[string]string) {
-	if len(s) > MaxAttributes {
-		f["attributes"] = "max"
-		return
-	}
 	seen := map[string]bool{}
 	for i, a := range s {
 		at := fmt.Sprintf("attributes[%d].", i)

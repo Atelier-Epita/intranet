@@ -11,36 +11,29 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
-func validation(f map[string]string) error { return problem.Validation(f) }
-
-func unavailableItems(f map[string]string) error {
-	p := problem.Conflict("items_unavailable", "some items cannot be borrowed any more")
-	p.Fields = f
-	return p
-}
-
 func keyringDown(err error) error { return problem.Unavailable("keyring unavailable").Wrap(err) }
-
-func wrongStatus(code, detail string) error { return problem.Conflict(code, detail) }
 
 // Create stores a draft sheet, possibly without items. Items must be available on the sheet site.
 func (s *Service) Create(ctx context.Context, in Input) (Sheet, error) {
-	now := s.now()
+	now := s.Now.Now()
 	in.Borrower.DisplayName = strings.TrimSpace(in.Borrower.DisplayName)
 	if err := in.Validate(now); err != nil {
 		return Sheet{}, err
 	}
 	id := ids.New()
-	lines, err := s.checkItems(ctx, id, in.SiteID, in.ItemIDs, validation)
+	lines, fields, err := s.checkItems(ctx, id, in.SiteID, in.ItemIDs)
 	if err != nil {
 		return Sheet{}, err
+	}
+	if len(fields) > 0 {
+		return Sheet{}, problem.Validation(fields)
 	}
 	b := Borrower{Kind: in.Borrower.Kind, MemberID: in.Borrower.MemberID, PersonID: in.Borrower.PersonID}
 	name := in.Borrower.DisplayName
 	if b.Kind == KindExternal {
 		p, err := s.Persons.Hold(ctx, b.PersonID, in.SiteID)
 		if problem.From(err).Code == "person_not_found" {
-			return Sheet{}, validation(map[string]string{"borrower.person_id": "not_found"})
+			return Sheet{}, problem.Validation(map[string]string{"borrower.person_id": "not_found"})
 		}
 		if err != nil {
 			return Sheet{}, err
@@ -66,7 +59,7 @@ func (s *Service) Create(ctx context.Context, in Input) (Sheet, error) {
 
 // Update edits a draft.
 func (s *Service) Update(ctx context.Context, id string, p Patch) (Sheet, error) {
-	if err := p.Validate(s.now()); err != nil {
+	if err := p.Validate(s.Now.Now()); err != nil {
 		return Sheet{}, err
 	}
 	sh, err := s.Load(ctx, id)
@@ -74,14 +67,16 @@ func (s *Service) Update(ctx context.Context, id string, p Patch) (Sheet, error)
 		return sh, err
 	}
 	if sh.Status != StatusDraft {
-		return sh, wrongStatus("sheet_not_editable", "only drafts can be edited")
+		return sh, problem.Conflict("sheet_not_editable", "only drafts can be edited")
 	}
-	expected := sh.Version
 	var fields []string
 	if p.ItemIDs != nil {
-		lines, err := s.checkItems(ctx, sh.ID, sh.SiteID, *p.ItemIDs, validation)
+		lines, bad, err := s.checkItems(ctx, sh.ID, sh.SiteID, *p.ItemIDs)
 		if err != nil {
 			return sh, err
+		}
+		if len(bad) > 0 {
+			return sh, problem.Validation(bad)
 		}
 		sh.Lines, sh.ItemIDs, fields = lines, lineIDs(lines), append(fields, "item_ids")
 	}
@@ -100,30 +95,7 @@ func (s *Service) Update(ctx context.Context, id string, p Patch) (Sheet, error)
 	if len(fields) == 0 {
 		return sh, nil
 	}
-	return sh, s.save(ctx, &sh, expected, "update", eventstore.Change{Type: EventUpdated, Data: UpdatedData{SheetID: sh.ID, Fields: fields}})
-}
-
-// Approve checks the items out: they must still be available.
-func (s *Service) Approve(ctx context.Context, id string) (Sheet, error) {
-	sh, err := s.Load(ctx, id)
-	if err != nil {
-		return sh, err
-	}
-	switch {
-	case sh.Status != StatusPending:
-		return sh, wrongStatus("sheet_not_pending", "only submitted sheets can be approved")
-	case !sh.DueAt.After(s.now()):
-		return sh, validation(map[string]string{"due_at": "future"})
-	}
-	if _, err := s.checkItems(ctx, sh.ID, sh.SiteID, sh.ItemIDs, unavailableItems); err != nil {
-		return sh, err
-	}
-	p := principal.FromContext(ctx)
-	now, expected := s.now(), sh.Version
-	sh.Status, sh.ApprovedAt, sh.ApprovedBy = StatusOngoing, &now, p.ID
-	return sh, s.save(ctx, &sh, expected, "approve",
-		eventstore.Change{Type: EventApproved, Data: ApprovedData{SheetID: sh.ID, ApprovedBy: p.ID}},
-		eventstore.Change{Type: EventCheckedOut, Data: CheckedOutData{SheetID: sh.ID, SiteID: sh.SiteID, ItemIDs: sh.ItemIDs}})
+	return sh, s.save(ctx, &sh, sh.Version, "update", eventstore.Change{Type: EventUpdated, Data: UpdatedData{SheetID: sh.ID, Fields: fields}})
 }
 
 // Cancel abandons a sheet before checkout.
@@ -133,15 +105,15 @@ func (s *Service) Cancel(ctx context.Context, id string) (Sheet, error) {
 		return sh, err
 	}
 	if !sh.Open() {
-		return sh, wrongStatus("sheet_not_cancellable", "only sheets not checked out can be cancelled")
+		return sh, problem.Conflict("sheet_not_cancellable", "only sheets not checked out can be cancelled")
 	}
 	return s.cancel(ctx, sh)
 }
 
 func (s *Service) cancel(ctx context.Context, sh Sheet) (Sheet, error) {
-	now, expected, signing := s.now(), sh.Version, sh.Signing
+	now, signing := s.Now.Now(), sh.Signing
 	sh.Status, sh.CancelledAt, sh.Signing = StatusCancelled, &now, nil
-	err := s.save(ctx, &sh, expected, "cancel", eventstore.Change{Type: EventCancelled, Data: ResolvedData{SheetID: sh.ID, SiteID: sh.SiteID}})
+	err := s.save(ctx, &sh, sh.Version, "cancel", eventstore.Change{Type: EventCancelled, Data: ResolvedData{SheetID: sh.ID, SiteID: sh.SiteID}})
 	if err == nil {
 		if signing != nil {
 			s.dropEnvelope(ctx, signing.EnvelopeID)
@@ -156,7 +128,7 @@ func (s *Service) settle(ctx context.Context, sh Sheet) {
 	if sh.Borrower.Kind != KindExternal {
 		return
 	}
-	if err := s.Persons.Settle(ctx, sh.Borrower.PersonID); err != nil && !errors.Is(err, context.Canceled) {
+	if _, err := s.Persons.Settle(ctx, sh.Borrower.PersonID); err != nil && !errors.Is(err, context.Canceled) {
 		s.Log.WarnContext(ctx, "person retention not started", "person", sh.Borrower.PersonID, "err", err)
 	}
 }

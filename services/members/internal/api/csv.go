@@ -131,19 +131,19 @@ func (h *Handler) importCSV(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxImportBytes)
 	fh, err := c.FormFile("file")
 	if err != nil {
-		fail(c, problem.BadRequest("invalid_file", "a CSV file is expected in the multipart field \"file\" (max 1 MiB)"))
+		httpx.Fail(c, problem.BadRequest("invalid_file", "a CSV file is expected in the multipart field \"file\" (max 1 MiB)"))
 		return
 	}
 	file, err := fh.Open()
 	if err != nil {
-		fail(c, problem.BadRequest("invalid_file", "file cannot be read"))
+		httpx.Fail(c, problem.BadRequest("invalid_file", "file cannot be read"))
 		return
 	}
 	defer func() { _ = file.Close() }()
 	ctx := c.Request.Context()
 	rows, errs, err := csvx.Read(file, h.importColumns(ctx), maxImportRows)
 	if err != nil {
-		fail(c, problem.BadRequest("invalid_csv", fmt.Sprintf("CSV cannot be parsed (max %d rows)", maxImportRows)))
+		httpx.Fail(c, problem.BadRequest("invalid_csv", fmt.Sprintf("CSV cannot be parsed (max %d rows)", maxImportRows)))
 		return
 	}
 	lines := rowLines(len(rows), errs)

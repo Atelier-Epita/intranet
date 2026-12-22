@@ -163,14 +163,11 @@ type Order struct {
 // ARN returns the identifier of an order.
 func ARN(site, id string) arn.ARN { return arn.New(store.Service, site, Type, id) }
 
-// SiteARN returns the identifier of a site, the authz parent of its orders.
-func SiteARN(site string) arn.ARN { return arn.New("settings", site, "site", site) }
-
 // ARN returns the identifier of o.
 func (o Order) ARN() arn.ARN { return ARN(o.SiteID, o.ID) }
 
 // Parents returns the authz parents of o.
-func (o Order) Parents() []arn.ARN { return []arn.ARN{SiteARN(o.SiteID)} }
+func (o Order) Parents() []arn.ARN { return []arn.ARN{arn.Site(o.SiteID)} }
 
 // Line returns the line with id.
 func (o Order) Line(id string) (Line, bool) {

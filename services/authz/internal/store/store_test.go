@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
 	"github.com/Atelier-Epita/intranet/pkg/outbox"
@@ -19,28 +18,27 @@ func TestStore(t *testing.T) {
 	if err := s.EnsureIndexes(ctx); err != nil {
 		t.Fatal(err)
 	}
-	rec := audit.New(ctx, model.Service, "a", "r", audit.Success)
 
 	t.Run("settings", func(t *testing.T) {
 		if _, found, err := s.Organization(ctx); found || err != nil {
 			t.Fatalf("empty organization: %v %v", found, err)
 		}
-		if err := s.PutOrganization(ctx, model.Organization{AssociationName: "A"}, rec); err != nil {
+		if err := s.PutOrganization(ctx, model.Organization{AssociationName: "A"}); err != nil {
 			t.Fatal(err)
 		}
 		if o, found, _ := s.Organization(ctx); !found || o.AssociationName != "A" {
 			t.Fatalf("organization: %+v", o)
 		}
 		for _, id := range []string{"b", "a", "c"} {
-			if err := s.PutSite(ctx, model.Site{ID: id, Name: id}, rec); err != nil {
+			if err := s.PutSite(ctx, model.Site{ID: id, Name: id}); err != nil {
 				t.Fatal(err)
 			}
 		}
 		if p, _ := s.ListSites(ctx, "a", 1); len(p) != 1 || p[0].ID != "b" {
 			t.Fatalf("site page: %+v", p)
 		}
-		if found, err := s.DeleteSite(ctx, "c", rec); !found || err != nil {
-			t.Fatalf("delete site: %v %v", found, err)
+		if err := s.DeleteSite(ctx, "c"); err != nil {
+			t.Fatal(err)
 		}
 		if all, _ := s.AllSites(ctx); len(all) != 2 || all[0].ID != "a" {
 			t.Fatalf("all sites: %+v", all)
@@ -102,15 +100,6 @@ func TestStore(t *testing.T) {
 		a.ID = "a2"
 		if _, err := s.Assignments.InsertOne(ctx, a); err == nil {
 			t.Fatal("two active assignments of the same subject")
-		}
-		if got, found, _ := s.Assignment(ctx, "a1"); !found || got.RoleID != "r" {
-			t.Fatal("assignment by id")
-		}
-		if ids, _ := s.SubjectRoleIDs(ctx, model.SubjectUser, "u1"); len(ids) != 1 {
-			t.Fatalf("role ids: %v", ids)
-		}
-		if rs, _ := s.RolesByIDs(ctx, nil); rs != nil {
-			t.Fatal("no ids")
 		}
 		_, _ = s.Roles.InsertOne(ctx, model.Role{ID: "r", Name: "R", Scope: model.ScopeGlobal, KeycloakRole: "kc"})
 		if rs, _ := s.MappedRoles(ctx); len(rs) != 1 {

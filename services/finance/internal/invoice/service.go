@@ -2,11 +2,12 @@ package invoice
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"time"
 
-	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/cryptox"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
@@ -37,76 +38,33 @@ type Files interface {
 	Upload(ctx context.Context, owner string, parents []string, name, purpose string, data []byte) (string, error)
 }
 
-// Platform is the e-invoicing platform (PA/PDP) adapter.
-type Platform interface {
-	// Submit transmits an issued invoice; it returns the platform state and reference.
-	Submit(ctx context.Context, inv Invoice, facturX []byte) (state, ref string, err error)
-}
-
 // Service handles invoices and credit notes.
 type Service struct {
 	Store     *store.Store
 	Customers *party.Service
-	Keys      party.Keyring
+	Keys      *cryptox.Keyring
 	Settings  *settings.Service
 	Org       Organization
 	Files     Files
-	Platform  Platform
 	TZ        *time.Location
 	Log       *slog.Logger
-	Now       func() time.Time
-}
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
-}
-
-func (s *Service) tz() *time.Location {
-	if s.TZ != nil {
-		return s.TZ
-	}
-	return time.UTC
+	Clock     clock.Func
 }
 
 var (
-	errNotFound   = problem.NotFound("invoice_not_found", "invoice not found")
-	errImmutable  = problem.Conflict("invoice_issued", "issued invoices are immutable, issue a credit note")
-	errConcurrent = problem.Conflict("concurrent_modification", "invoice was modified concurrently, retry")
+	errNotFound  = problem.NotFound("invoice_not_found", "invoice not found")
+	errImmutable = problem.Conflict("invoice_issued", "issued invoices are immutable, issue a credit note")
 )
-
-func unavailable(err error) error {
-	if errors.Is(err, store.ErrConflict) {
-		return errConcurrent
-	}
-	if p := problem.From(err); p.Status != 500 {
-		return p
-	}
-	return problem.Unavailable("finance store unavailable").Wrap(err)
-}
 
 // Load returns a live invoice.
 func (s *Service) Load(ctx context.Context, id string) (Invoice, error) {
-	if !ids.Valid(id) {
-		return Invoice{}, errNotFound
-	}
-	inv, found, err := store.Get[Invoice](ctx, s.Store.Invoices, store.ByID(id))
-	switch {
-	case err != nil:
-		return inv, unavailable(err)
-	case !found || inv.DeletedAt != nil:
-		return inv, errNotFound
-	}
-	return inv, nil
+	return store.Load[Invoice](ctx, s.Store.Invoices, id, errNotFound)
 }
 
 // Prepare validates in and returns a new, unsaved draft invoice.
 func (s *Service) Prepare(ctx context.Context, in Input) (Invoice, error) {
-	now := s.now()
 	inv := Invoice{ID: ids.New(), Version: 1, Kind: KindInvoice, Status: StatusDraft,
-		CreatedBy: principal.FromContext(ctx).ID, CreatedAt: now, OrderID: in.OrderID}
+		CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now(), OrderID: in.OrderID}
 	return inv, inv.apply(in)
 }
 
@@ -135,7 +93,7 @@ func (s *Service) Delete(ctx context.Context, inv Invoice) error {
 	if inv.Issued() {
 		return errImmutable
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	inv.DeletedAt = &now
 	inv.Version++
 	return s.save(ctx, &inv, "delete", EventDeleted)
@@ -170,30 +128,17 @@ func dataOf(inv Invoice) Data {
 	return d
 }
 
-// event returns the event and audit effects of an action on inv.
-func event(ctx context.Context, inv Invoice, typ, action string) store.Effects {
-	return store.Effects{
-		Events: []store.Event{{Type: typ, Subject: inv.ID, Site: inv.SiteID, Data: dataOf(inv)}},
-		Audit:  []audit.Record{store.Record(ctx, "finance.invoice."+action, inv.ARN().String())},
-	}
+// Effects returns the event and audit record of an action on inv.
+func (s *Service) Effects(ctx context.Context, inv Invoice, typ, action string) docstore.Effects {
+	return s.Store.Change(ctx, docstore.Event{Type: typ, Subject: inv.ID, Site: inv.SiteID, Data: dataOf(inv)},
+		"finance.invoice."+action, inv.ARN())
 }
 
 func (s *Service) save(ctx context.Context, inv *Invoice, action, typ string) error {
-	inv.UpdatedAt = s.now()
-	inv.SearchTerms = s.Store.Terms(inv.Texts()...)
-	err := s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
-		return event(ctx, *inv, typ, action), store.Put(ctx, s.Store.Invoices, inv.ID, inv.Version, inv)
-	})
-	if err != nil {
-		return unavailable(err)
-	}
-	return nil
-}
-
-// CreatedEffects returns the effects of creating the draft inv in another transaction (quote
-// conversion).
-func CreatedEffects(ctx context.Context, inv Invoice) store.Effects {
-	return event(ctx, inv, EventCreated, "create")
+	inv.UpdatedAt = s.Clock.Now()
+	inv.SearchTerms = s.Store.Index.Terms(inv.Texts()...)
+	err := s.Store.Save(ctx, s.Store.Invoices, inv.ID, inv.Version, inv, s.Effects(ctx, *inv, typ, action))
+	return store.Problem(err, "invoice")
 }
 
 // SellerOf returns the current seller identity (empty name when the organisation is not set up).

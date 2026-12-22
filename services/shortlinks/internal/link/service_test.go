@@ -9,12 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
-	"github.com/Atelier-Epita/intranet/pkg/outbox"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/shortlinks/internal/store"
 )
 
@@ -32,38 +29,24 @@ func (failing) Read([]byte) (int, error) { return 0, errors.New("no entropy") }
 
 const ttl = 180 * 24 * time.Hour
 
-func newService(t *testing.T) (*Service, *time.Time) {
+func newService(t *testing.T) (*Service, *testkit.Clock) {
 	t.Helper()
-	client, db := mongotest.Start(t)
-	st := store.New(client, db)
+	st := store.New(mongotest.Start(t))
 	if err := st.EnsureIndexes(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
-	return &Service{Store: st, PublicWebURL: "https://intra.test/", TTL: ttl, MinLength: 6, Now: func() time.Time { return now }}, &now
-}
-
-func userCtx() context.Context {
-	return principal.WithContext(context.Background(), principal.Principal{Kind: principal.KindUser, ID: "u1"})
-}
-
-func outboxCount(t *testing.T, s *Service) int64 {
-	t.Helper()
-	n, err := s.Store.DB.Collection(outbox.Collection).CountDocuments(context.Background(), bson.D{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return n
+	clock := testkit.NewClock(time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC))
+	return &Service{Store: st, PublicWebURL: "https://intra.test/", TTL: ttl, MinLength: 6, Clock: clock.Now}, clock
 }
 
 func TestCreateReuseAndResolve(t *testing.T) {
-	s, now := newService(t)
-	ctx := userCtx()
+	s, clock := newService(t)
+	ctx := testkit.As("u1")
 	a, err := s.Create(ctx, "/app/search?q=dupont")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(a.ID) != 6 || a.URL != "https://intra.test/s/"+a.ID || !a.ExpiresAt.Equal(now.Add(ttl)) {
+	if len(a.ID) != 6 || a.URL != "https://intra.test/s/"+a.ID || !a.ExpiresAt.Equal(clock.Now().Add(ttl)) {
 		t.Fatalf("created %+v", a)
 	}
 	got, err := s.Get(ctx, a.ID)
@@ -72,20 +55,27 @@ func TestCreateReuseAndResolve(t *testing.T) {
 	}
 
 	// Sharing the same path again reuses the ID and renews its lifetime.
-	*now = now.Add(24 * time.Hour)
+	clock.Advance(24 * time.Hour)
 	b, err := s.Create(ctx, "/app/search?q=dupont")
-	if err != nil || b.ID != a.ID || !b.ExpiresAt.Equal(now.Add(ttl)) || !b.CreatedAt.Equal(a.CreatedAt) {
+	if err != nil || b.ID != a.ID || !b.ExpiresAt.Equal(clock.Now().Add(ttl)) || !b.CreatedAt.Equal(a.CreatedAt) {
 		t.Fatalf("reuse %+v, %v", b, err)
 	}
 	if c, err := s.Create(ctx, "/app/search?q=martin"); err != nil || c.ID == a.ID {
 		t.Fatalf("other path %+v, %v", c, err)
 	}
-	if n := outboxCount(t, s); n != 3 {
-		t.Fatalf("audit records: %d", n)
+	out := testkit.Outbox{DB: s.Store.DB}
+	created, renewed := out.Audits(t, ActionCreate), out.Audits(t, ActionRenew)
+	if len(created) != 2 || len(renewed) != 1 || renewed[0].Resource != "atl:shortlinks:*:link/"+a.ID {
+		t.Fatalf("audit records: %+v %+v", created, renewed)
+	}
+	for _, raw := range out.Raw(t, "") {
+		if bytes.Contains(raw, []byte("dupont")) {
+			t.Fatalf("shared path in the audit log: %s", raw)
+		}
 	}
 
 	// Expired links resolve to 404 even before the TTL index purges them.
-	*now = b.ExpiresAt
+	clock.Set(b.ExpiresAt)
 	if _, err := s.Get(ctx, a.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expired: %v", err)
 	}
@@ -100,9 +90,9 @@ func TestCreateReuseAndResolve(t *testing.T) {
 }
 
 func TestCollisionsGrowTheID(t *testing.T) {
-	s, now := newService(t)
+	s, clock := newService(t)
 	s.Rand = zeros{}
-	ctx := userCtx()
+	ctx := testkit.As("u1")
 	first, err := s.Create(ctx, "/app/members/1")
 	if err != nil || first.ID != "AAAAAA" {
 		t.Fatalf("first %+v, %v", first, err)
@@ -113,7 +103,7 @@ func TestCollisionsGrowTheID(t *testing.T) {
 	}
 
 	// Once expired, the short ID is free again and taken over before the TTL purge.
-	*now = now.Add(ttl)
+	clock.Advance(ttl)
 	third, err := s.Create(ctx, "/app/members/3")
 	if err != nil || third.ID != "AAAAAA" {
 		t.Fatalf("expired ID not reclaimed: %+v, %v", third, err)
@@ -129,8 +119,8 @@ func TestCollisionsGrowTheID(t *testing.T) {
 
 func TestCreateFailures(t *testing.T) {
 	s, _ := newService(t)
-	ctx := userCtx()
-	s.Rand, s.MinLength = zeros{}, maxLength
+	ctx := testkit.As("u1")
+	s.Rand, s.MinLength = zeros{}, MaxLength
 	if _, err := s.Create(ctx, "/app/a"); err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +131,6 @@ func TestCreateFailures(t *testing.T) {
 	if _, err := s.Create(ctx, "/app/c"); problem.From(err).Status != http.StatusInternalServerError {
 		t.Fatalf("entropy failure: %v", err)
 	}
-	s.Rand = bytes.NewReader(nil)
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
 	if _, err := s.Create(cancelled, "/app/d"); err == nil {
@@ -149,15 +138,5 @@ func TestCreateFailures(t *testing.T) {
 	}
 	if _, err := s.Get(cancelled, "AAAAAA"); err == nil || errors.Is(err, ErrNotFound) {
 		t.Fatalf("cancelled get: %v", err)
-	}
-}
-
-func TestDefaults(t *testing.T) {
-	s := &Service{}
-	if s.rand() == nil || time.Since(s.now()) > time.Minute {
-		t.Fatal("defaults")
-	}
-	if ARN("abc").String() != "atl:shortlinks:*:link/abc" {
-		t.Fatal(ARN("abc").String())
 	}
 }

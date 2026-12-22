@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/disgoorg/disgo/discord"
+
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
@@ -86,6 +88,7 @@ func (f *fakeREST) handler(t *testing.T) http.Handler {
 	mux.HandleFunc("PATCH /guilds/100/scheduled-events/900", j(map[string]any{"id": "900", "guild_id": "100", "name": "x"}))
 	mux.HandleFunc("DELETE /guilds/100/scheduled-events/900", j(nil))
 	mux.HandleFunc("DELETE /guilds/100/scheduled-events/404", status(http.StatusNotFound, "Unknown Event"))
+	mux.HandleFunc("PATCH /guilds/100/scheduled-events/404", status(http.StatusNotFound, "Unknown Event"))
 	mux.HandleFunc("GET /users/500", j(map[string]any{"id": "500", "username": "alice"}))
 	mux.HandleFunc("POST /oauth2/token", func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
@@ -111,7 +114,6 @@ func newDisgo(t *testing.T) (*Disgo, *fakeREST) {
 	srv := httptest.NewServer(f.handler(t))
 	t.Cleanup(srv.Close)
 	d := NewDisgo(Options{BotToken: "btok", ApplicationID: "42", ClientSecret: "sec", BaseURL: srv.URL})
-	t.Cleanup(func() { d.Close(context.Background()) })
 	return d, f
 }
 
@@ -143,17 +145,61 @@ func TestDisgoReads(t *testing.T) {
 	if err != nil || m.Nick != "Al" || m.User.DisplayName != "Alice" || m.RoleIDs[0] != "120" {
 		t.Fatalf("member %+v %v", m, err)
 	}
-	if ms, err := d.Members(ctx, "100", "400", 10); err != nil || len(ms) != 1 {
-		t.Fatalf("members %v", err)
-	}
-	if ms, err := d.SearchMembers(ctx, "100", "al", 10); err != nil || len(ms) != 1 {
-		t.Fatalf("search %v", err)
-	}
 	if u, err := d.User(ctx, "500"); err != nil || u.Username != "alice" {
 		t.Fatalf("user %+v %v", u, err)
 	}
 	if f.auth[0] != "Bot btok" {
 		t.Fatalf("auth %v", f.auth)
+	}
+}
+
+// TestContract checks the fake used by the other packages answers like the real client.
+func TestContract(t *testing.T) {
+	disgo, _ := newDisgo(t)
+	fake := NewFake()
+	fake.AddGuild(Guild{ID: "100", Name: "Lab"}, Role{ID: "110"}, Role{ID: "120"})
+	fake.AddMember("100", User{ID: "500", Username: "alice"}, "120")
+	fake.AddChannels("100", Channel{ID: "10", Name: "Info"})
+	fake.AddCode("ok", "ver", User{ID: "500", Username: "alice"})
+	for name, d := range map[string]API{"disgo": disgo, "fake": fake} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			if id, err := d.BotUserID(ctx); err != nil || id != "1" {
+				t.Errorf("bot %q %v", id, err)
+			}
+			if gs, err := d.Guilds(ctx); err != nil || len(gs) != 1 || gs[0].Name != "Lab" {
+				t.Errorf("guilds %+v %v", gs, err)
+			}
+			if cs, err := d.Channels(ctx, "100"); err != nil || cs[0].Name != "Info" {
+				t.Errorf("channels %+v %v", cs, err)
+			}
+			if ms, err := d.Members(ctx, "100", "400", 10); err != nil || len(ms) != 1 || ms[0].User.ID != "500" {
+				t.Errorf("members %+v %v", ms, err)
+			}
+			if ms, err := d.SearchMembers(ctx, "100", "al", 10); err != nil || len(ms) != 1 {
+				t.Errorf("search %+v %v", ms, err)
+			}
+			if id, err := d.ExchangeCode(ctx, "ok", "ver", ""); err != nil || id != "500" {
+				t.Errorf("exchange %q %v", id, err)
+			}
+			if _, err := d.ExchangeCode(ctx, "bad", "ver", ""); !errors.Is(err, ErrInvalidGrant) {
+				t.Errorf("bad code: %v", err)
+			}
+			_, guild := d.Guild(ctx, "404")
+			_, member := d.Member(ctx, "100", "404")
+			_, user := d.User(ctx, "404")
+			for what, err := range map[string]error{"guild": guild, "member": member, "user": user,
+				"add role": d.AddRole(ctx, "100", "404", "120", ""), "update": d.UpdateEvent(ctx, "100", "404", ScheduledEvent{}, true, "")} {
+				if !errors.Is(err, ErrNotFound) {
+					t.Errorf("unknown %s: %v", what, err)
+				}
+			}
+			// What is already gone is not an error.
+			if err := errors.Join(d.RemoveRole(ctx, "100", "500", "404", ""), d.RemoveRole(ctx, "100", "404", "120", ""),
+				d.DeleteEvent(ctx, "100", "404", ""), d.LeaveGuild(ctx, "404")); err != nil {
+				t.Error(err)
+			}
+		})
 	}
 }
 
@@ -278,5 +324,23 @@ func TestInstallURL(t *testing.T) {
 	}
 	if d := NewDisgo(Options{BotToken: "x"}); d.baseURL != "https://discord.com/api/v10" {
 		t.Fatal(d.baseURL)
+	}
+}
+
+func TestChannelType(t *testing.T) {
+	cases := map[discord.ChannelType]string{
+		discord.ChannelTypeGuildText:       ChannelText,
+		discord.ChannelTypeGuildVoice:      ChannelVoice,
+		discord.ChannelTypeGuildCategory:   ChannelCategory,
+		discord.ChannelTypeGuildNews:       ChannelAnnouncement,
+		discord.ChannelTypeGuildStageVoice: ChannelStage,
+		discord.ChannelTypeGuildForum:      ChannelForum,
+		discord.ChannelTypeDM:              ChannelOther,
+		discord.ChannelTypeGuildMedia:      ChannelOther,
+	}
+	for in, want := range cases {
+		if got := channelType(in); got != want {
+			t.Errorf("%d: %s, want %s", in, got, want)
+		}
 	}
 }

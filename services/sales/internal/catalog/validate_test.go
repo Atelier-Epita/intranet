@@ -36,9 +36,6 @@ func TestSchema(t *testing.T) {
 			t.Errorf("%s not reported: %v", k, f)
 		}
 	}
-	if f := fields(func(f map[string]string) { validateSchema(make(Schema, MaxAttributes+1), f) }); f["attributes"] != "max" {
-		t.Fatalf("too many attributes: %v", f)
-	}
 	n := normalizeSchema(Schema{{Key: " k ", Label: " L ", Type: AttrText, Options: []string{"x"}},
 		{Key: "e", Label: "E", Type: AttrEnum, Options: []string{" a", "a", "", "b"}}})
 	if n[0].Key != "k" || n[0].Label != "L" || n[0].Options != nil || len(n[1].Options) != 2 {

@@ -37,7 +37,7 @@ func sheetSubmitted(ctx context.Context, h *Handler, ev cloudevent.Event) error 
 	var d struct {
 		SheetID string `json:"sheet_id"`
 	}
-	if !h.decode(ctx, ev, &d) || !validID(d.SheetID) || !validSite(ev.Site) {
+	if !h.decode(ctx, ev, &d) || !validID(d.SheetID) || !arn.ValidSlug(ev.Site) {
 		return nil
 	}
 	m := message(ev, catalog.BorrowingApproval, ev.Site, "/app/borrowing/"+d.SheetID, map[string]string{})
@@ -54,7 +54,7 @@ func stockLow(ctx context.Context, h *Handler, ev cloudevent.Event) error {
 		Threshold float64 `json:"threshold"`
 		Unit      string  `json:"unit"`
 	}
-	if !h.decode(ctx, ev, &d) || !validID(d.ItemID) || !validSite(d.SiteID) {
+	if !h.decode(ctx, ev, &d) || !validID(d.ItemID) || !arn.ValidSlug(d.SiteID) {
 		return nil
 	}
 	m := message(ev, catalog.InventoryStockLow, d.SiteID, "/app/inventory/"+d.ItemID,
@@ -67,7 +67,7 @@ func issueReported(ctx context.Context, h *Handler, ev cloudevent.Event) error {
 		ItemID string `json:"item_id"`
 		Title  string `json:"title"`
 	}
-	if !h.decode(ctx, ev, &d) || !validID(ev.Subject) || !validSite(ev.Site) || !validID(d.ItemID) {
+	if !h.decode(ctx, ev, &d) || !validID(ev.Subject) || !arn.ValidSlug(ev.Site) || !validID(d.ItemID) {
 		return nil
 	}
 	m := message(ev, catalog.InventoryIssue, ev.Site, "/app/inventory/"+d.ItemID, map[string]string{"title": d.Title})
@@ -81,7 +81,7 @@ func maintenanceDue(ctx context.Context, h *Handler, ev cloudevent.Event) error 
 		Reason     string    `json:"reason"`
 		AssigneeID string    `json:"assignee_id"`
 	}
-	if !h.decode(ctx, ev, &d) || !validID(ev.Subject) || !validSite(ev.Site) || !validID(d.ItemID) {
+	if !h.decode(ctx, ev, &d) || !validID(ev.Subject) || !arn.ValidSlug(ev.Site) || !validID(d.ItemID) {
 		return nil
 	}
 	m := message(ev, catalog.InventoryMaintenance, ev.Site, "/app/inventory/"+d.ItemID,
@@ -121,7 +121,9 @@ func eventCreated(ctx context.Context, h *Handler, ev cloudevent.Event) error {
 	return h.toUsers(ctx, m, users...)
 }
 
-func memberErased(ctx context.Context, h *Handler, ev cloudevent.Event) error {
+// memberChanged forgets the cached contact of a deleted, restored or erased member, which decides
+// whether e-mails and personal webhooks are sent, and erases the data of the latter.
+func memberChanged(ctx context.Context, h *Handler, ev cloudevent.Event) error {
 	id := ev.Subject
 	if id == "" {
 		var d struct {
@@ -131,20 +133,12 @@ func memberErased(ctx context.Context, h *Handler, ev cloudevent.Event) error {
 		id = d.ID
 	}
 	if !memberRe.MatchString(id) {
-		h.Log.WarnContext(ctx, "dropping erasure without member", "event", ev.ID)
+		h.Log.WarnContext(ctx, "dropping member event without member", "event", ev.ID, "type", ev.Type)
+		return nil
+	}
+	h.Directory.Forget(id)
+	if ev.Type != memberErased {
 		return nil
 	}
 	return h.Eraser.Erase(ctx, id)
-}
-
-func init() {
-	on("borrowing.reminder.due_soon", reminder(catalog.BorrowingDueSoon))
-	on("borrowing.reminder.overdue", reminder(catalog.BorrowingOverdue))
-	on("borrowing.sheet.submitted", sheetSubmitted)
-	on("inventory.stock.low", stockLow)
-	on("inventory.issue.reported", issueReported)
-	on("inventory.maintenance.task_due", maintenanceDue)
-	on("projects.project.member_added", memberAdded)
-	on("events.event.created", eventCreated)
-	on("members.member.erased", memberErased)
 }

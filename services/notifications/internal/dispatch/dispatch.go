@@ -10,7 +10,11 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/prefs"
@@ -36,11 +40,11 @@ type Result struct {
 type Dispatcher struct {
 	Store *store.Store
 	Prefs *prefs.Service
-	Now   func() time.Time
+	Clock clock.Func
 }
 
-// Recipients removes the actor, blanks and duplicates from users.
-func Recipients(users []string, actor string) []string {
+// recipients removes the actor, blanks and duplicates from users.
+func recipients(users []string, actor string) []string {
 	out := []string{}
 	for _, u := range users {
 		if u != "" && u != actor && !slices.Contains(out, u) {
@@ -59,12 +63,12 @@ func (d *Dispatcher) Dispatch(ctx context.Context, r Request) (Result, error) {
 	if r.Message.Params == nil {
 		r.Message.Params = map[string]string{}
 	}
-	users := Recipients(r.Users, r.Message.ActorID)
+	users := recipients(r.Users, r.Message.ActorID)
 	chans, err := d.Prefs.Channels(ctx, users, t.ID)
 	if err != nil {
 		return Result{}, err
 	}
-	now := d.Now()
+	now := d.Clock.Now()
 	var notes, dels []any
 	var hookOwners []string
 	for _, u := range users {
@@ -100,10 +104,10 @@ func (d *Dispatcher) Dispatch(ctx context.Context, r Request) (Result, error) {
 	if res.Notifications+res.Deliveries == 0 {
 		return res, nil
 	}
-	rec := store.Record(ctx, "notifications.notification.create", model.Notification{ID: "*"}.ARN().String()).
+	rec := d.Store.Record(ctx, "notifications.notification.create", model.Notification{ID: "*"}.ARN().String()).
 		WithRef("event", r.Message.EventID).WithRef("type", t.ID).
 		WithRef("notifications", strconv.Itoa(res.Notifications)).WithRef("deliveries", strconv.Itoa(res.Deliveries))
-	return res, d.Store.Audit(ctx, rec)
+	return res, d.Store.Enqueue(ctx, docstore.Effects{Audit: []audit.Record{rec}})
 }
 
 func (d *Dispatcher) delivery(m model.Message, c catalog.Channel, user, webhook, target string, now time.Time) model.Delivery {
@@ -123,7 +127,7 @@ func (d *Dispatcher) delivery(m model.Message, c catalog.Channel, user, webhook,
 func (d *Dispatcher) webhooks(ctx context.Context, t catalog.Type, owners []string, chans map[string][]catalog.Channel) ([]model.Webhook, error) {
 	var out []model.Webhook
 	if len(owners) > 0 {
-		ws, err := store.Find[model.Webhook](ctx, d.Store.Webhooks, bson.D{{Key: "scope", Value: model.ScopeUser},
+		ws, err := mongox.Find[model.Webhook](ctx, d.Store.Webhooks, bson.D{{Key: "scope", Value: model.ScopeUser},
 			{Key: "owner_id", Value: bson.D{{Key: "$in", Value: owners}}}, {Key: "active", Value: true}})
 		if err != nil {
 			return nil, err
@@ -137,7 +141,7 @@ func (d *Dispatcher) webhooks(ctx context.Context, t catalog.Type, owners []stri
 	if !t.Org {
 		return out, nil
 	}
-	ws, err := store.Find[model.Webhook](ctx, d.Store.Webhooks, bson.D{{Key: "scope", Value: model.ScopeOrganization},
+	ws, err := mongox.Find[model.Webhook](ctx, d.Store.Webhooks, bson.D{{Key: "scope", Value: model.ScopeOrganization},
 		{Key: "active", Value: true}, {Key: "$or", Value: bson.A{
 			bson.D{{Key: "types", Value: t.ID}}, bson.D{{Key: "types", Value: bson.D{{Key: "$size", Value: 0}}}},
 		}}})

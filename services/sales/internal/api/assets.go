@@ -24,51 +24,33 @@ func (h *Handler) registerAssets(g *gin.RouterGroup) {
 			return catalog.Asset{}, false
 		}
 		a, err := h.Catalog.LoadAsset(c.Request.Context(), p, c.Param("asset"))
-		if err != nil {
-			httpx.Fail(c, err)
-			return a, false
-		}
-		return a, true
+		return found(c, a, err)
 	}
 	g.GET("/:id/assets", func(c *gin.Context) {
-		pg, after, ok := params(c)
+		limit, after, ok := httpx.PageParams(c)
 		if !ok {
 			return
 		}
-		p, ok := product(c, PermAssetRead)
-		if !ok {
-			return
+		if p, ok := product(c, PermAssetRead); ok {
+			as, err := h.Catalog.ListAssets(c.Request.Context(), p, after, limit+1)
+			httpx.WritePage(c, as, err, limit, func(a catalog.Asset) string { return a.ID })
 		}
-		items, err := h.Catalog.ListAssets(c.Request.Context(), p, after, pg.Limit+1)
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		page(c, items, pg.Limit, func(v catalog.Asset) string { return v.ID })
 	})
-	g.POST("/:id/assets", func(c *gin.Context) {
-		var in catalog.AssetInput
-		if !httpx.BindJSON(c, &in) {
-			return
-		}
+	g.POST("/:id/assets", bind(func(c *gin.Context, in catalog.AssetInput) {
 		if p, ok := product(c, PermAssetCreate); ok {
 			a, err := h.Catalog.CreateAsset(c.Request.Context(), p, in)
-			respond(c, http.StatusCreated, a, err)
+			httpx.Write(c, http.StatusCreated, a, err)
 		}
-	})
-	g.PATCH("/:id/assets/:asset", func(c *gin.Context) {
-		var in catalog.AssetInput
-		if !httpx.BindJSON(c, &in) {
-			return
-		}
+	}))
+	g.PATCH("/:id/assets/:asset", bind(func(c *gin.Context, in catalog.AssetInput) {
 		if a, ok := asset(c, PermAssetUpdate); ok {
 			a, err := h.Catalog.UpdateAsset(c.Request.Context(), a, in)
-			respond(c, http.StatusOK, a, err)
+			httpx.Write(c, http.StatusOK, a, err)
 		}
-	})
+	}))
 	g.DELETE("/:id/assets/:asset", func(c *gin.Context) {
 		if a, ok := asset(c, PermAssetDelete); ok {
-			done(c, h.Catalog.DeleteAsset(c.Request.Context(), a))
+			httpx.NoContent(c, h.Catalog.DeleteAsset(c.Request.Context(), a))
 		}
 	})
 }

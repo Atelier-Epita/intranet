@@ -6,11 +6,12 @@ import (
 	"strconv"
 	"strings"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
 
@@ -25,14 +26,15 @@ type GroupInput struct {
 func (s *Service) Group(ctx context.Context, orderID string, in GroupInput) (Item, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	f := map[string]string{}
-	if in.Name == "" || len([]rune(in.Name)) > MaxName {
+	if in.Name == "" {
 		f["name"] = "required"
 	}
-	if len(in.ItemIDs) == 0 || slices.ContainsFunc(in.ItemIDs, func(id string) bool { return !ids.Valid(id) }) || hasDuplicates(in.ItemIDs) {
+	unique := slices.Compact(slices.Sorted(slices.Values(in.ItemIDs)))
+	if len(unique) == 0 || len(unique) != len(in.ItemIDs) || slices.ContainsFunc(unique, func(id string) bool { return !ids.Valid(id) }) {
 		f["item_ids"] = "invalid"
 	}
-	if len(f) > 0 {
-		return Item{}, problem.Validation(f)
+	if err := problem.Invalid(f); err != nil {
+		return Item{}, err
 	}
 	o, err := s.editable(ctx, orderID)
 	if err != nil {
@@ -42,68 +44,48 @@ func (s *Service) Group(ctx context.Context, orderID string, in GroupInput) (Ite
 		return Item{}, problem.Conflict("no_project", "the order has no project yet")
 	}
 	var group Item
-	for attempt := 0; ; attempt++ {
-		group, err = s.groupOnce(ctx, o.ProjectID, o.SiteID, o.ID, in)
-		if err != nil && problem.From(err).Code == "item_exists" && attempt < codeRetries {
-			continue
-		}
-		return group, err
-	}
+	err = withNewCodes(func() (err error) {
+		group, err = s.groupOnce(ctx, o, in)
+		return err
+	})
+	return group, err
 }
 
-func hasDuplicates(list []string) bool {
-	seen := map[string]bool{}
-	for _, id := range list {
-		if seen[id] {
-			return true
-		}
-		seen[id] = true
-	}
-	return false
-}
-
-func (s *Service) groupOnce(ctx context.Context, projectID, siteID, orderID string, in GroupInput) (Item, error) {
+func (s *Service) groupOnce(ctx context.Context, o order.Order, in GroupInput) (Item, error) {
 	var group Item
-	err := s.write(ctx, "item", func(ctx context.Context) (store.Effects, error) {
-		kids, err := store.Find[Item](ctx, s.Store.Items, bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: in.ItemIDs}}}})
+	err := s.Store.Write(ctx, "item", func(ctx context.Context) (docstore.Effects, error) {
+		kids, err := store.Find[Item](ctx, s.Store.Items, store.By("_id", store.In(in.ItemIDs)))
 		if err != nil {
-			return store.Effects{}, store.Unavailable(err)
+			return docstore.Effects{}, err
 		}
 		if len(kids) != len(in.ItemIDs) || slices.ContainsFunc(kids, func(k Item) bool {
-			return k.OrderID != orderID || k.Kind != KindUnit || !k.Live() || k.ParentID != ""
+			return k.OrderID != o.ID || k.Kind != KindUnit || !k.Live() || k.ParentID != ""
 		}) {
-			return store.Effects{}, problem.Validation(map[string]string{"item_ids": "invalid"})
+			return docstore.Effects{}, problem.Validation(map[string]string{"item_ids": "invalid"})
 		}
-		now := s.now()
-		group = Item{ID: ids.New(), Version: 1, OrderID: orderID, SiteID: siteID, ProjectID: projectID, Kind: KindGroup,
+		now := s.Clock.Now()
+		group = Item{ID: ids.New(), Version: 1, OrderID: o.ID, SiteID: o.SiteID, ProjectID: o.ProjectID, Kind: KindGroup,
 			Name: in.Name, Code: s.newCode(), Attributes: map[string]string{}, Status: ItemTodo,
 			CreatedBy: principal.FromContext(ctx).ID, CreatedAt: now, UpdatedAt: now}
 		if line := kids[0].LineID; !slices.ContainsFunc(kids, func(k Item) bool { return k.LineID != line }) {
 			group.LineID, group.ProductID = line, kids[0].ProductID
 		}
-		evs := []Event{s.event(ctx, orderID, group.ID, "", ActCreated, map[string]string{"code": group.Code, "children": strconv.Itoa(len(kids))})}
+		evs := []Event{s.event(ctx, o.ID, group.ID, "", ActCreated, map[string]string{"code": group.Code, "children": strconv.Itoa(len(kids))})}
 		for _, k := range kids {
 			k.ParentID, k.UpdatedAt = group.ID, now
 			k.Version++
 			if err := store.Put(ctx, s.Store.Items, k.ID, k.Version, k); err != nil {
-				return store.Effects{}, err
+				return docstore.Effects{}, err
 			}
-			evs = append(evs, s.event(ctx, orderID, k.ID, "", ActGrouped, map[string]string{"group_id": group.ID, "group_code": group.Code}))
+			evs = append(evs, s.event(ctx, o.ID, k.ID, "", ActGrouped, map[string]string{"group_id": group.ID, "group_code": group.Code}))
 		}
-		if err := s.insertItems(ctx, []Item{group}, nil); err != nil {
-			return store.Effects{}, err
+		if err := s.insert(ctx, []Item{group}, nil, evs); err != nil {
+			return docstore.Effects{}, err
 		}
 		if err := s.refresh(ctx, map[string]bool{group.ID: true}); err != nil {
-			return store.Effects{}, err
+			return docstore.Effects{}, err
 		}
-		if err := s.insertEvents(ctx, evs); err != nil {
-			return store.Effects{}, err
-		}
-		return store.Effects{
-			Events: []store.Event{{Type: "sales.item.grouped", Subject: group.ID, Site: siteID, Data: Data{OrderID: orderID, SiteID: siteID,
-				ProjectID: projectID, ItemID: group.ID, Count: len(kids)}}},
-			Audit: audits(ctx, "sales.item.group", group.ARN().String()),
-		}, nil
+		return s.effect(ctx, "grouped", "sales.item.group", group, Data{Count: len(kids)}), nil
 	})
 	if err == nil {
 		group, err = s.Item(ctx, group.ID)
@@ -120,12 +102,12 @@ func (s *Service) Ungroup(ctx context.Context, it Item) error {
 	if it.Kind != KindGroup && it.ParentID == "" {
 		return problem.Conflict("not_grouped", "the item is not in a group")
 	}
-	return s.write(ctx, "item", func(ctx context.Context) (store.Effects, error) {
+	return s.Store.Write(ctx, "item", func(ctx context.Context) (docstore.Effects, error) {
 		cur, err := s.Item(ctx, it.ID)
 		if err != nil {
-			return store.Effects{}, err
+			return docstore.Effects{}, err
 		}
-		now := s.now()
+		now := s.Clock.Now()
 		var evs []Event
 		detach := func(k Item) error {
 			evs = append(evs, s.event(ctx, k.OrderID, k.ID, "", ActUngrouped, map[string]string{"group_id": k.ParentID}))
@@ -134,38 +116,31 @@ func (s *Service) Ungroup(ctx context.Context, it Item) error {
 			return store.Put(ctx, s.Store.Items, k.ID, k.Version, k)
 		}
 		if cur.Kind == KindGroup {
-			kids, err := store.Find[Item](ctx, s.Store.Items, bson.D{{Key: "parent_id", Value: cur.ID}})
+			kids, err := s.itemsBy(ctx, "parent_id", cur.ID)
 			if err != nil {
-				return store.Effects{}, store.Unavailable(err)
+				return docstore.Effects{}, err
 			}
 			for _, k := range kids {
 				if err := detach(k); err != nil {
-					return store.Effects{}, err
+					return docstore.Effects{}, err
 				}
 			}
-			if _, err := s.Store.Tasks.DeleteMany(ctx, bson.D{{Key: "item_id", Value: cur.ID}}); err != nil {
-				return store.Effects{}, store.Unavailable(err)
+			if _, err := s.Store.Tasks.DeleteMany(ctx, store.By("item_id", cur.ID)); err != nil {
+				return docstore.Effects{}, store.Unavailable(err)
 			}
-			if _, err := s.Store.Items.DeleteOne(ctx, store.ByID(cur.ID)); err != nil {
-				return store.Effects{}, store.Unavailable(err)
+			if _, err := s.Store.Items.DeleteOne(ctx, mongox.ByID(cur.ID)); err != nil {
+				return docstore.Effects{}, store.Unavailable(err)
 			}
 			evs = append(evs, s.event(ctx, cur.OrderID, cur.ID, "", ActCancelled, map[string]string{"reason": "disbanded"}))
 		} else {
 			if err := detach(cur); err != nil {
-				return store.Effects{}, err
+				return docstore.Effects{}, err
 			}
 			if err := s.refresh(ctx, map[string]bool{cur.ParentID: true}); err != nil {
-				return store.Effects{}, err
+				return docstore.Effects{}, err
 			}
 		}
-		if err := s.insertEvents(ctx, evs); err != nil {
-			return store.Effects{}, err
-		}
-		return store.Effects{
-			Events: []store.Event{{Type: "sales.item.ungrouped", Subject: cur.ID, Site: cur.SiteID, Data: Data{OrderID: cur.OrderID,
-				SiteID: cur.SiteID, ProjectID: cur.ProjectID, ItemID: cur.ID}}},
-			Audit: audits(ctx, "sales.item.ungroup", cur.ARN().String()),
-		}, nil
+		return s.effect(ctx, "ungrouped", "sales.item.ungroup", cur, Data{}), store.Insert(ctx, s.Store.ItemEvents, evs...)
 	})
 }
 
@@ -187,46 +162,37 @@ func (s *Service) UpdateItem(ctx context.Context, it Item, in ItemPatch) (Item, 
 	detail := map[string]string{}
 	if in.Notes != nil {
 		it.Notes = strings.TrimSpace(*in.Notes)
-		if len([]rune(it.Notes)) > MaxText {
-			return it, problem.Validation(map[string]string{"notes": "max"})
-		}
 		detail["notes"] = "changed"
 	}
-	err := s.write(ctx, "item", func(ctx context.Context) (store.Effects, error) {
+	err := s.Store.Write(ctx, "item", func(ctx context.Context) (docstore.Effects, error) {
 		if in.Status != nil {
-			tasks, err := store.Find[Task](ctx, s.Store.Tasks, bson.D{{Key: "item_id", Value: it.ID}})
+			tasks, err := s.tasksBy(ctx, "item_id", it.ID)
 			if err != nil {
-				return store.Effects{}, store.Unavailable(err)
+				return docstore.Effects{}, err
 			}
 			switch {
 			case len(tasks) > 0 || it.Kind == KindGroup:
-				return store.Effects{}, problem.Conflict("item_has_tasks", "the status follows the tasks of the item")
+				return docstore.Effects{}, problem.Conflict("item_has_tasks", "the status follows the tasks of the item")
 			case *in.Status != ItemTodo && *in.Status != ItemDone:
-				return store.Effects{}, problem.Validation(map[string]string{"status": "oneof"})
+				return docstore.Effects{}, problem.Validation(map[string]string{"status": "oneof"})
 			}
 			detail["status"] = *in.Status
 			it.Status = *in.Status
 		}
-		it.UpdatedAt = s.now()
+		it.UpdatedAt = s.Clock.Now()
 		it.Version++
 		if err := store.Put(ctx, s.Store.Items, it.ID, it.Version, it); err != nil {
-			return store.Effects{}, err
+			return docstore.Effects{}, err
 		}
 		action := ActNotes
 		if in.Status != nil {
 			action = ActStatus
 			if err := s.refresh(ctx, map[string]bool{it.ParentID: true}); err != nil {
-				return store.Effects{}, err
+				return docstore.Effects{}, err
 			}
 		}
-		if err := s.insertEvents(ctx, []Event{s.event(ctx, it.OrderID, it.ID, "", action, detail)}); err != nil {
-			return store.Effects{}, err
-		}
-		return store.Effects{
-			Events: []store.Event{{Type: "sales.item.updated", Subject: it.ID, Site: it.SiteID, Data: Data{OrderID: it.OrderID,
-				SiteID: it.SiteID, ProjectID: it.ProjectID, ItemID: it.ID, Status: it.Status}}},
-			Audit: audits(ctx, "sales.item.update", it.ARN().String()),
-		}, nil
+		return s.effect(ctx, "updated", "sales.item.update", it, Data{Status: it.Status}),
+			store.Insert(ctx, s.Store.ItemEvents, s.event(ctx, it.OrderID, it.ID, "", action, detail))
 	})
 	return it, err
 }

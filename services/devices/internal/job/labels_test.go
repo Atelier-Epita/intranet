@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/device"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/job"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
@@ -31,14 +32,12 @@ func TestLabelRouting(t *testing.T) {
 	ctx := testenv.Service()
 	queued := label(t, e, "ev-0", "")
 	if queued.Payload["template"] != "medium" {
-		t.Fatal("legacy label request lost its default template")
+		t.Fatal("no default template")
 	}
 	if queued.DeviceID != "" || queued.Status != model.JobQueued || queued.Payload["label_url"] != job.LabelURL(queued.ID) {
 		t.Fatalf("unrouted job %+v", queued)
 	}
-	if again := label(t, e, "ev-0", ""); again.ID == queued.ID {
-		t.Fatal("same ID")
-	}
+	label(t, e, "ev-0", "")
 	if js, _ := e.Jobs.List(ctx, job.Filter{All: true}, "", 10); len(js) != 1 {
 		t.Fatalf("duplicate event created %d jobs", len(js))
 	}
@@ -96,7 +95,7 @@ func TestLongPoll(t *testing.T) {
 		done <- js
 	}()
 	time.Sleep(100 * time.Millisecond)
-	if _, err := e.Jobs.Submit(testenv.As(testenv.Member), d, job.SubmitInput{Payload: map[string]any{"cmd": "reboot"}}); err != nil {
+	if _, err := e.Jobs.Submit(testkit.As(testenv.Member), d, job.SubmitInput{Payload: map[string]any{"cmd": "reboot"}}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -119,9 +118,14 @@ func TestAgentLifecycle(t *testing.T) {
 	ctx := testenv.Service()
 	d := e.Online(t, model.KindRaspberryPi, "paris")
 	other := e.Online(t, model.KindRaspberryPi, "paris")
-	j, err := e.Jobs.Submit(testenv.As(testenv.Member), d, job.SubmitInput{Payload: map[string]any{"n": 1}})
+	j, err := e.Jobs.Submit(testkit.As(testenv.Member), d, job.SubmitInput{Payload: map[string]any{"n": 1}})
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, in := range []job.SubmitInput{{}, {Payload: map[string]any{}, ProjectID: "bad"}, {Payload: map[string]any{"x": string(make([]byte, 20000))}}} {
+		if _, err := e.Jobs.Submit(testkit.As(testenv.Member), d, in); status(err) != 422 {
+			t.Fatalf("invalid job accepted: %v", err)
+		}
 	}
 	if _, err := e.Jobs.Ack(ctx, j); status(err) != 409 {
 		t.Fatalf("ack before delivery: %v", err)
@@ -150,7 +154,7 @@ func TestAgentLifecycle(t *testing.T) {
 		t.Fatal("done event or audit missing")
 	}
 
-	f, _ := e.Jobs.Submit(testenv.As(testenv.Member), d, job.SubmitInput{Payload: map[string]any{"n": 2}})
+	f, _ := e.Jobs.Submit(testkit.As(testenv.Member), d, job.SubmitInput{Payload: map[string]any{"n": 2}})
 	_, _ = e.Jobs.Poll(ctx, d, 0, 5)
 	if _, err := e.Jobs.Fail(ctx, e.Job(t, f.ID), string(make([]byte, 600))); status(err) != 422 {
 		t.Fatalf("long error: %v", err)
@@ -176,8 +180,8 @@ func TestMaintenance(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.Service()
 	d := e.Online(t, model.KindRaspberryPi, "paris")
-	j, _ := e.Jobs.Submit(testenv.As(testenv.Member), d, job.SubmitInput{Payload: map[string]any{}})
-	r, _ := e.Jobs.Submit(testenv.As(testenv.Member), d, job.SubmitInput{Payload: map[string]any{}})
+	j, _ := e.Jobs.Submit(testkit.As(testenv.Member), d, job.SubmitInput{Payload: map[string]any{}})
+	r, _ := e.Jobs.Submit(testkit.As(testenv.Member), d, job.SubmitInput{Payload: map[string]any{}})
 	_, _ = e.Jobs.Poll(ctx, d, 0, 5)
 	_, _ = e.Jobs.Ack(ctx, e.Job(t, r.ID))
 	e.Clock.Advance(2 * time.Minute)
@@ -196,14 +200,14 @@ func TestMaintenance(t *testing.T) {
 		t.Fatalf("run timeout: %+v", got)
 	}
 
-	q, _ := e.Jobs.Submit(testenv.As(testenv.Member), d, job.SubmitInput{Payload: map[string]any{}})
+	q, _ := e.Jobs.Submit(testkit.As(testenv.Member), d, job.SubmitInput{Payload: map[string]any{}})
 	if err := e.Jobs.CancelDevice(ctx, d.ID); err != nil || e.Job(t, q.ID).Status != model.JobCancelled {
 		t.Fatalf("cancel device: %v", err)
 	}
-	if _, err := e.Devices.Update(testenv.As(testenv.Manager), e.Reload(t, d.ID), device.Patch{Disabled: new(true)}); err != nil {
+	if _, err := e.Devices.Update(testkit.As(testenv.Manager), e.Reload(t, d.ID), device.Patch{Disabled: new(true)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.Jobs.Submit(testenv.As(testenv.Member), e.Reload(t, d.ID), job.SubmitInput{Payload: map[string]any{}}); status(err) != 409 {
+	if _, err := e.Jobs.Submit(testkit.As(testenv.Member), e.Reload(t, d.ID), job.SubmitInput{Payload: map[string]any{}}); status(err) != 409 {
 		t.Fatalf("disabled device: %v", err)
 	}
 }
@@ -212,7 +216,7 @@ func TestListFilters(t *testing.T) {
 	e := testenv.New(t)
 	ctx := context.Background()
 	d := e.Online(t, model.KindRaspberryPi, "paris")
-	j, _ := e.Jobs.Submit(testenv.As(testenv.Member), d, job.SubmitInput{Payload: map[string]any{}})
+	j, _ := e.Jobs.Submit(testkit.As(testenv.Member), d, job.SubmitInput{Payload: map[string]any{}})
 	label(t, e, "ev-1", "")
 	for _, c := range []struct {
 		f    job.Filter
@@ -231,5 +235,61 @@ func TestListFilters(t *testing.T) {
 	}
 	if js, _ := e.Jobs.List(ctx, job.Filter{All: true}, j.ID, 10); len(js) != 0 {
 		t.Fatal("cursor (newest first)")
+	}
+}
+
+// A retried label goes to a printer that is online now, not to the one that failed it.
+func TestRetriedLabelIsRoutedAgain(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testenv.Service()
+	first := e.Online(t, model.KindLabelPrinter, "paris")
+	j := label(t, e, "ev-1", "")
+	if _, err := e.Jobs.Poll(ctx, first, 0, 5); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Jobs.Fail(ctx, j, "paper out"); err != nil {
+		t.Fatal(err)
+	}
+	e.Clock.Advance(3 * time.Minute)
+	second := e.Online(t, model.KindLabelPrinter, "paris")
+	got, err := e.Jobs.Retry(ctx, e.Job(t, j.ID))
+	if err != nil || got.DeviceID != second.ID || got.Error != "" || got.FinishedAt != nil {
+		t.Fatalf("retried %+v %v", got, err)
+	}
+}
+
+func TestStoreOutage(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testenv.Service()
+	printer := e.Online(t, model.KindLabelPrinter, "paris")
+	pi, cutter := e.Online(t, model.KindRaspberryPi, "paris"), e.Register(t, model.KindCutter, "paris")
+	j := label(t, e, "ev-1", "")
+	manual, err := e.Jobs.LogManual(ctx, cutter, job.LogInput{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Down(t)
+	for name, call := range map[string]func() error{
+		"get":   func() error { _, err := e.Jobs.Get(ctx, j.ID); return err },
+		"list":  func() error { _, err := e.Jobs.List(ctx, job.Filter{All: true}, "", 10); return err },
+		"poll":  func() error { _, err := e.Jobs.Poll(ctx, pi, 0, 5); return err },
+		"claim": func() error { _, err := e.Jobs.Poll(ctx, printer, 0, 5); return err },
+		"label": func() error {
+			_, err := e.Jobs.LabelRequested(ctx, "ev-2", job.LabelRequest{SiteID: "paris"})
+			return err
+		},
+		"submit":    func() error { _, err := e.Jobs.Submit(ctx, pi, job.SubmitInput{Payload: map[string]any{}}); return err },
+		"log":       func() error { _, err := e.Jobs.LogManual(ctx, cutter, job.LogInput{}); return err },
+		"consume":   func() error { _, err := e.Jobs.Consume(ctx, manual, ""); return err },
+		"retry":     func() error { _, err := e.Jobs.Retry(ctx, j); return err },
+		"cancel":    func() error { _, err := e.Jobs.Cancel(ctx, j); return err },
+		"deleted":   func() error { return e.Jobs.CancelDevice(ctx, pi.ID) },
+		"unroute":   func() error { _, err := e.Jobs.Unroute(ctx); return err },
+		"redeliver": func() error { _, err := e.Jobs.Redeliver(ctx); return err },
+		"stock":     func() error { _, err := e.Jobs.RetryStock(ctx); return err },
+	} {
+		if err := call(); status(err) != 503 {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

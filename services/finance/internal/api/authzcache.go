@@ -2,8 +2,6 @@ package api
 
 import (
 	"context"
-	"strings"
-	"sync"
 
 	"github.com/gin-gonic/gin"
 
@@ -16,53 +14,33 @@ type cacheKey struct{}
 // decisionCache memoizes the authz decisions of one request (allowed or denied; dependency
 // errors are not cached), so that guards and capabilities never ask twice.
 type decisionCache struct {
-	next Authorizer
-	mu   sync.Mutex
-	m    map[string]error
+	Authorizer // Lookup is not cached: called once per list
+	m          map[string]error
 }
 
 func decisionKey(perm string, target arn.ARN, parents []arn.ARN) string {
-	var b strings.Builder
-	b.WriteString(perm)
-	b.WriteByte('|')
-	b.WriteString(target.String())
+	k := perm + "|" + target.String()
 	for _, p := range parents {
-		b.WriteByte('|')
-		b.WriteString(p.String())
+		k += "|" + p.String()
 	}
-	return b.String()
-}
-
-func (d *decisionCache) get(k string) (error, bool) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	v, ok := d.m[k]
-	return v, ok
+	return k
 }
 
 func (d *decisionCache) put(k string, err error) {
-	if err != nil && !denied(err) {
-		return
+	if err == nil || authzclient.Denied(err) {
+		d.m[k] = err
 	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.m[k] = err
 }
 
 // Check implements Authorizer.
 func (d *decisionCache) Check(ctx context.Context, perm string, target arn.ARN, parents ...arn.ARN) error {
 	k := decisionKey(perm, target, parents)
-	if v, ok := d.get(k); ok {
+	if v, ok := d.m[k]; ok {
 		return v
 	}
-	err := d.next.Check(ctx, perm, target, parents...)
+	err := d.Authorizer.Check(ctx, perm, target, parents...)
 	d.put(k, err)
 	return err
-}
-
-// Lookup implements Authorizer (not cached: called once per list).
-func (d *decisionCache) Lookup(ctx context.Context, perm string) (authzclient.Scope, error) {
-	return d.next.Lookup(ctx, perm)
 }
 
 // CheckMany implements Authorizer: only the decisions not yet known are asked, in one call.
@@ -71,7 +49,7 @@ func (d *decisionCache) CheckMany(ctx context.Context, items []authzclient.Item)
 	var missing []authzclient.Item
 	var at []int
 	for i, it := range items {
-		if v, ok := d.get(decisionKey(it.Permission, it.Target, it.Parents)); ok {
+		if v, ok := d.m[decisionKey(it.Permission, it.Target, it.Parents)]; ok {
 			out[i] = v
 			continue
 		}
@@ -80,7 +58,7 @@ func (d *decisionCache) CheckMany(ctx context.Context, items []authzclient.Item)
 	if len(missing) == 0 {
 		return out, nil
 	}
-	res, err := d.next.CheckMany(ctx, missing)
+	res, err := d.Authorizer.CheckMany(ctx, missing)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +71,7 @@ func (d *decisionCache) CheckMany(ctx context.Context, items []authzclient.Item)
 
 // cacheDecisions installs a per-request decision cache.
 func (h *Handler) cacheDecisions(c *gin.Context) {
-	d := &decisionCache{next: h.Authz, m: map[string]error{}}
+	d := &decisionCache{Authorizer: h.Authz, m: map[string]error{}}
 	c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), cacheKey{}, d))
 	c.Next()
 }

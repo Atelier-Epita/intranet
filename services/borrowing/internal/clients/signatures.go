@@ -13,6 +13,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 )
 
 // Envelope statuses of the signatures service.
@@ -71,12 +72,22 @@ type Envelope struct {
 	CompletedAt       *time.Time            `json:"completed_at"`
 }
 
-// Signatures calls the internal API of the signatures service with the borrowing identity.
+// Signatures calls the internal API of the signatures service as the borrowing service principal.
+// It does not use svcclient, which hides the problem code of conflicts.
 type Signatures struct {
-	BaseURL string
-	HTTP    *http.Client
-	// Signer signs the service principal; nil disables electronic signature.
-	Signer *principal.Signer
+	base string
+	http *http.Client
+	// token is nil without signer: electronic signature is then disabled.
+	token svcclient.Token
+}
+
+// NewSignatures returns a client of the signatures service at baseURL; a nil signer disables it.
+func NewSignatures(baseURL string, signer *principal.Signer) *Signatures {
+	s := &Signatures{base: strings.TrimRight(baseURL, "/") + "/internal/v1/envelopes", http: &http.Client{Timeout: timeout}}
+	if signer != nil {
+		s.token = svcclient.Service(signer, "borrowing")
+	}
+	return s
 }
 
 // Create sends a document for signature.
@@ -101,7 +112,7 @@ func (s *Signatures) Cancel(ctx context.Context, id string) (Envelope, error) {
 
 func (s *Signatures) call(ctx context.Context, method, path string, in any) (Envelope, error) {
 	var out Envelope
-	if s.Signer == nil {
+	if s.token == nil {
 		return out, problem.Unavailable("electronic signature is not configured").WithCode("signature_unavailable")
 	}
 	var body io.Reader
@@ -112,38 +123,38 @@ func (s *Signatures) call(ctx context.Context, method, path string, in any) (Env
 		}
 		body = bytes.NewReader(raw)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(s.BaseURL, "/")+"/internal/v1/envelopes"+path, body)
+	req, err := http.NewRequestWithContext(ctx, method, s.base+path, body)
 	if err != nil {
 		return out, problem.Internal(err)
 	}
 	if in != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	tok, err := s.Signer.Sign(principal.Principal{ID: "borrowing", Kind: principal.KindService,
-		RequestID: principal.FromContext(ctx).RequestID})
+	tok, err := s.token(ctx)
 	if err != nil {
 		return out, problem.Internal(err)
 	}
 	req.Header.Set(principal.Header, tok)
-	res, err := s.HTTP.Do(req)
+	res, err := s.http.Do(req)
 	if err != nil {
 		return out, signatureDown(err)
 	}
 	defer func() { _ = res.Body.Close() }()
+	answer := json.NewDecoder(io.LimitReader(res.Body, 1<<20))
 	switch {
 	case res.StatusCode == http.StatusNotFound:
-		return out, ErrNotFound
+		return out, svcclient.ErrNotFound
 	case res.StatusCode >= 500 || res.StatusCode == http.StatusTooManyRequests:
 		return out, signatureDown(fmt.Errorf("status %d", res.StatusCode))
 	case res.StatusCode < 200 || res.StatusCode >= 300:
 		var p problem.Problem
-		_ = json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&p)
+		_ = answer.Decode(&p)
 		if res.StatusCode == http.StatusConflict && p.Code != "" {
 			return out, problem.Conflict(p.Code, "signature request: "+p.Detail)
 		}
 		return out, problem.BadGateway("signatures refused the request").Wrap(fmt.Errorf("status %d %s", res.StatusCode, p.Code))
 	}
-	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&out); err != nil {
+	if err := answer.Decode(&out); err != nil {
 		return out, problem.BadGateway("signatures answered an invalid body").Wrap(err)
 	}
 	return out, nil

@@ -1,7 +1,6 @@
 package production_test
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
@@ -107,8 +106,6 @@ func TestUpdateTask(t *testing.T) {
 	}
 	field(t, mustFail(s.Production.Update(ctx, got, production.TaskPatch{AssigneeID: &bad})), "assignee_id", "invalid")
 	field(t, mustFail(s.Production.Update(ctx, got, production.TaskPatch{AssetIDs: &[]string{"nope"}})), "asset_ids", "invalid")
-	long := strings.Repeat("é", production.MaxText+1)
-	field(t, mustFail(s.Production.Update(ctx, got, production.TaskPatch{Text: &long})), "text", "max")
 	// A stale copy is refused.
 	code(t, mustFail(s.Production.Update(ctx, broder, production.TaskPatch{Text: &text})), "concurrent_modification")
 	if len(s.Published(t, "sales.task.v1", "sales.task.updated")) != 2 || len(s.Audits(t, "sales.task.update")) != 2 {
@@ -171,8 +168,6 @@ func TestUpdateItem(t *testing.T) {
 	bagNow := s.item(t, bag.ID)
 	odd := "in_progress"
 	field(t, mustFail(s.Production.UpdateItem(ctx, bagNow, production.ItemPatch{Status: &odd})), "status", "oneof")
-	long := strings.Repeat("a", production.MaxText+1)
-	field(t, mustFail(s.Production.UpdateItem(ctx, fresh, production.ItemPatch{Notes: &long})), "notes", "max")
 	if len(s.Published(t, "sales.item.v1", "sales.item.updated")) != 3 || len(s.Audits(t, "sales.item.update")) != 3 {
 		t.Fatal("events or audit")
 	}

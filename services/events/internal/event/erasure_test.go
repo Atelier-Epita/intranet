@@ -7,6 +7,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/events/internal/event"
 	"github.com/Atelier-Epita/intranet/services/events/internal/testenv"
 )
@@ -21,20 +22,20 @@ func TestRemoveInvitee(t *testing.T) {
 	ctx := context.Background()
 	d := event.Details{Title: "Bureau", StartsAt: at(7, 19), EndsAt: at(7, 21), SiteID: "paris",
 		Invitees: event.Invitees{UserIDs: []string{erased, other}}}
-	a := create(t, env, "u1", d)
-	b := create(t, env, "u1", d)
-	gone := create(t, env, "u1", d)
-	if err := env.Events.Delete(testenv.As("u1"), gone); err != nil {
+	a := env.Create(t, "u1", d)
+	b := env.Create(t, "u1", d)
+	gone := env.Create(t, "u1", d)
+	if err := env.Events.Delete(testkit.As("u1"), gone); err != nil {
 		t.Fatal(err)
 	}
 	d.Invitees.UserIDs = []string{other}
-	untouched := create(t, env, "u1", d)
+	untouched := env.Create(t, "u1", d)
 	// A legacy event that would no longer validate is still cleaned.
 	if _, err := env.Store.Calendar.UpdateOne(ctx, bson.D{{Key: "_id", Value: b.ID}},
 		bson.D{{Key: "$set", Value: bson.D{{Key: "title", Value: ""}}}}); err != nil {
 		t.Fatal(err)
 	}
-	sctx := testenv.As("events")
+	sctx := testkit.As("events")
 	n, err := env.Events.RemoveInvitee(sctx, erased)
 	if err != nil || n != 2 {
 		t.Fatalf("removed %d %v", n, err)
@@ -55,16 +56,5 @@ func TestRemoveInvitee(t *testing.T) {
 	_ = env.Store.Client.Disconnect(ctx)
 	if _, err := env.Events.RemoveInvitee(sctx, erased); problem.From(err).Status != 503 {
 		t.Fatalf("outage: %v", err)
-	}
-}
-
-func TestCheckVersion(t *testing.T) {
-	e := event.Event{Version: 3}
-	stale, current := int64(2), int64(3)
-	if event.CheckVersion(e, nil) != nil || event.CheckVersion(e, &current) != nil {
-		t.Fatal("accepted versions rejected")
-	}
-	if err := event.CheckVersion(e, &stale); problem.From(err).Code != "version_conflict" {
-		t.Fatalf("stale: %v", err)
 	}
 }

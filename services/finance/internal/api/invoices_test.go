@@ -32,7 +32,7 @@ func TestSettingsAndParties(t *testing.T) {
 	id := x.customer()
 	x.do(http.MethodGet, "/v1/finance/customers/"+id, member, nil, http.StatusForbidden)
 	var page listPage[map[string]any]
-	x.expect(x.call(http.MethodGet, "/v1/finance/customers?q=acm&kind=company", treasurer, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/customers?q=acm&kind=company", treasurer, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("search %v", page.Items)
 	}
@@ -53,7 +53,7 @@ func TestInvoiceAPI(t *testing.T) {
 	x.do(http.MethodPost, "/v1/finance/invoices", member, map[string]any{"site_id": "paris", "lines": lines()}, http.StatusForbidden)
 	x.do(http.MethodGet, "/v1/finance/invoices/"+id, stranger, nil, http.StatusNotFound)
 	x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/issue", member, nil, http.StatusForbidden)
-	w := x.call(http.MethodGet, "/v1/finance/invoices/"+id+"/pdf", member, nil)
+	w := x.Call(http.MethodGet, "/v1/finance/invoices/"+id+"/pdf", member, nil)
 	if w.Code != http.StatusOK || !bytes.HasPrefix(w.Body.Bytes(), []byte("%PDF")) {
 		t.Fatalf("preview %d", w.Code)
 	}
@@ -66,21 +66,21 @@ func TestInvoiceAPI(t *testing.T) {
 	}
 	x.do(http.MethodDelete, "/v1/finance/invoices/"+id, treasurer, nil, http.StatusConflict)
 	var page listPage[map[string]any] // filters
-	x.expect(x.call(http.MethodGet, "/v1/finance/invoices?status=draft,issued&q=acme&due_after=2026-01-01", member, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/invoices?status=draft,issued&q=acme&due_after=2026-01-01", member, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("filtered %v", page.Items)
 	}
-	x.expect(x.call(http.MethodGet, "/v1/finance/invoices?overdue=true", treasurer, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/invoices?overdue=true", treasurer, nil), http.StatusOK, &page)
 	if len(page.Items) != 0 {
 		t.Fatalf("overdue %v", page.Items)
 	}
 	x.do(http.MethodGet, "/v1/finance/invoices?due_before=2026-13-01", treasurer, nil, http.StatusUnprocessableEntity)
 	x.do(http.MethodGet, "/v1/finance/invoices?q="+strings.Repeat("a", 101), treasurer, nil, http.StatusUnprocessableEntity)
-	w = x.call(http.MethodGet, "/v1/finance/invoices/"+id+"/pdf", member, nil)
+	w = x.Call(http.MethodGet, "/v1/finance/invoices/"+id+"/pdf", member, nil)
 	if w.Code != http.StatusOK || w.Header().Get("X-Content-SHA256") != inv["pdf"].(map[string]any)["sha256"] {
 		t.Fatalf("issued pdf %d %s", w.Code, w.Header().Get("X-Content-SHA256"))
 	}
-	w = x.call(http.MethodGet, "/v1/finance/invoices/"+id+"/facturx.xml", member, nil)
+	w = x.Call(http.MethodGet, "/v1/finance/invoices/"+id+"/facturx.xml", member, nil)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "F-PARIS-2026-0001") {
 		t.Fatalf("xml %d", w.Code)
 	}
@@ -88,11 +88,11 @@ func TestInvoiceAPI(t *testing.T) {
 	cn := x.do(http.MethodPost, "/v1/finance/invoices/"+id+"/credit-notes", treasurer, map[string]any{"reason": "Erreur"}, http.StatusCreated)
 	x.do(http.MethodPost, "/v1/finance/invoices/"+cn["id"].(string)+"/issue", treasurer, nil, http.StatusOK)
 	page = listPage[map[string]any]{}
-	x.expect(x.call(http.MethodGet, "/v1/finance/invoices?kind=credit_note", member, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/invoices?kind=credit_note", member, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 || page.Items[0]["number"] != "A-PARIS-2026-0001" {
 		t.Fatalf("member list %v", page.Items)
 	}
-	x.expect(x.call(http.MethodGet, "/v1/finance/invoices", stranger, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/invoices", stranger, nil), http.StatusOK, &page)
 	if len(page.Items) != 0 {
 		t.Fatal("stranger sees invoices")
 	}
@@ -111,7 +111,7 @@ func TestQuoteAPI(t *testing.T) {
 	x.do(http.MethodPatch, "/v1/finance/quotes/"+id, member, map[string]any{"valid_until": "2026-12-01"}, http.StatusForbidden)
 	x.do(http.MethodPatch, "/v1/finance/quotes/"+id, treasurer, map[string]any{"customer_id": cust, "project_id": project,
 		"lines": lines(), "valid_until": "2026-12-02"}, http.StatusOK)
-	w := x.call(http.MethodGet, "/v1/finance/quotes/"+id+"/pdf", member, nil)
+	w := x.Call(http.MethodGet, "/v1/finance/quotes/"+id+"/pdf", member, nil)
 	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "application/pdf" {
 		t.Fatalf("pdf %d", w.Code)
 	}
@@ -123,7 +123,7 @@ func TestQuoteAPI(t *testing.T) {
 		t.Fatalf("convert %v", out)
 	}
 	var page listPage[map[string]any]
-	x.expect(x.call(http.MethodGet, "/v1/finance/quotes?status=accepted", member, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/quotes?status=accepted", member, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("list %v", page.Items)
 	}

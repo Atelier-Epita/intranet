@@ -5,13 +5,13 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
@@ -30,28 +30,16 @@ const (
 	MaxLimit     = 20
 )
 
-// Authorizer asks authz for decisions and scopes.
-type Authorizer interface {
-	access.Authz
-	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
-}
-
 // Searcher runs queries.
 type Searcher interface {
 	Search(ctx context.Context, q index.Query) (index.Page, error)
 }
 
-// Jobs holds the reindex job.
-type Jobs interface {
-	Request(ctx context.Context) (store.Job, error)
-	Get(ctx context.Context) (store.Job, error)
-}
-
 // Handler serves the API.
 type Handler struct {
 	Index Searcher
-	Jobs  Jobs
-	Authz Authorizer
+	Jobs  *store.Store
+	Authz access.Authz
 }
 
 // Register mounts the routes under /v1/search.
@@ -74,14 +62,12 @@ func parseTypes(raw string) ([]string, bool) {
 		return model.Types, true
 	}
 	var out []string
-	seen := map[string]bool{}
 	for _, t := range strings.Split(raw, ",") {
 		t = strings.TrimSpace(t)
 		if !model.ValidType(t) {
 			return nil, false
 		}
-		if !seen[t] {
-			seen[t] = true
+		if !slices.Contains(out, t) {
 			out = append(out, t)
 		}
 	}
@@ -146,33 +132,23 @@ func (h *Handler) search(c *gin.Context) {
 
 // allowed checks the reindex permission (organization settings).
 func (h *Handler) allowed(c *gin.Context) bool {
-	if err := h.Authz.Check(c.Request.Context(), access.PermReindex, store.OrganizationARN); err != nil {
+	err := h.Authz.Check(c.Request.Context(), access.PermReindex, store.OrganizationARN)
+	if err != nil {
 		httpx.Fail(c, err)
-		return false
 	}
-	return true
+	return err == nil
 }
 
 func (h *Handler) reindex(c *gin.Context) {
-	if !h.allowed(c) {
-		return
+	if h.allowed(c) {
+		j, err := h.Jobs.Request(c.Request.Context())
+		httpx.Write(c, http.StatusAccepted, j, err)
 	}
-	j, err := h.Jobs.Request(c.Request.Context())
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusAccepted, j)
 }
 
 func (h *Handler) reindexStatus(c *gin.Context) {
-	if !h.allowed(c) {
-		return
+	if h.allowed(c) {
+		j, err := h.Jobs.Get(c.Request.Context())
+		httpx.Write(c, http.StatusOK, j, err)
 	}
-	j, err := h.Jobs.Get(c.Request.Context())
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, j)
 }

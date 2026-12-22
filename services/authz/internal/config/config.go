@@ -14,11 +14,7 @@ const devPepper = "dev-only-api-key-pepper"
 
 // Config is the authz service configuration.
 type Config struct {
-	config.Common
-	KafkaBrokers   []string
-	PrincipalKey   string
-	MongoURI       string
-	MongoDatabase  string
+	config.Backend
 	PermifyAddr    string
 	PermifyTenant  string
 	PermifyAPIKey  string
@@ -57,11 +53,7 @@ func (k Keycloak) Enabled() bool { return k.URL != "" }
 func Load() (Config, error) {
 	var l config.Loader
 	c := Config{
-		Common:         config.LoadCommon(&l, "authz"),
-		KafkaBrokers:   l.List("KAFKA_BROKERS", []string{"localhost:19092"}),
-		PrincipalKey:   l.Require("PRINCIPAL_PUBLIC_KEY"),
-		MongoURI:       l.String("MONGO_URI", "mongodb://localhost:27017/?directConnection=true"),
-		MongoDatabase:  l.String("MONGO_DATABASE", "authz"),
+		Backend:        config.LoadBackend(&l, "authz", ":8081", ":9090"),
 		PermifyAddr:    l.String("PERMIFY_ADDR", "localhost:3478"),
 		PermifyTenant:  l.String("PERMIFY_TENANT", "t1"),
 		PermifyAPIKey:  l.String("PERMIFY_API_KEY", ""),
@@ -81,8 +73,6 @@ func Load() (Config, error) {
 		KEK: cryptox.LoadKEKSettings(&l),
 	}
 	c.WebAuthn.RPName = l.String("WEBAUTHN_RP_NAME", "L'Atelier")
-	// authz listens on 8081 unless HTTP_ADDR is set.
-	c.HTTPAddr = l.String("HTTP_ADDR", ":8081")
 	var errs []error
 	if c.IsProduction() {
 		c.APIKeyPepper = l.Require("AUTHZ_APIKEY_PEPPER")

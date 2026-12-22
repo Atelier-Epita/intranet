@@ -120,15 +120,12 @@ var Collection = ARN(arn.Wildcard)
 func SiteParents(sites []string) []arn.ARN {
 	out := make([]arn.ARN, 0, len(sites))
 	for _, s := range sites {
-		out = append(out, arn.New("settings", s, "site", s))
+		out = append(out, arn.Site(s))
 	}
 	return out
 }
 
-var (
-	siteRe  = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-	phoneRe = regexp.MustCompile(`^\+?[0-9 ().-]{6,24}$`)
-)
+var phoneRe = regexp.MustCompile(`^\+?[0-9 ().-]{6,24}$`)
 
 // fieldErrors accumulates validation failures.
 type fieldErrors map[string]string
@@ -139,12 +136,7 @@ func (f fieldErrors) check(ok bool, field, tag string) {
 	}
 }
 
-func (f fieldErrors) err() error {
-	if len(f) == 0 {
-		return nil
-	}
-	return problem.Validation(f)
-}
+func (f fieldErrors) err() error { return problem.Invalid(f) }
 
 func validName(s string) bool { s = strings.TrimSpace(s); return s != "" && len([]rune(s)) <= 64 }
 
@@ -166,22 +158,13 @@ func validDate(s string) bool {
 
 // ValidPoles reports whether every pole is known.
 func ValidPoles(ps []string) bool {
-	for _, p := range ps {
-		if !slices.Contains(Poles, p) {
-			return false
-		}
-	}
-	return len(ps) <= len(Poles)
+	unknown := func(p string) bool { return !slices.Contains(Poles, p) }
+	return len(ps) <= len(Poles) && !slices.ContainsFunc(ps, unknown)
 }
 
 // ValidSites reports whether every site ID is well formed.
 func ValidSites(ss []string) bool {
-	for _, s := range ss {
-		if !siteRe.MatchString(s) {
-			return false
-		}
-	}
-	return len(ss) <= 20
+	return len(ss) <= 20 && !slices.ContainsFunc(ss, func(s string) bool { return !arn.ValidSlug(s) })
 }
 
 func (f fieldErrors) profile(personalEmail, phone, birth, pronouns, locale, display string) {

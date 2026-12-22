@@ -63,66 +63,62 @@ func (s *Service) Challenge(ctx context.Context, userID string) (Challenge, erro
 // store.MFAFailureWindow, ErrNotEnrolled without factor, ErrKind for an unknown kind and ErrInvalid
 // when the proof is wrong; every ErrInvalid counts toward the lockout.
 func (s *Service) Verify(ctx context.Context, userID string, p Proof) error {
-	n, err := s.st.CountMFAFailures(ctx, userID, s.now())
+	now := s.now.Now()
+	attempt, ok, err := s.st.ReserveMFAAttempt(ctx, userID, now, MaxFailures)
 	switch {
 	case err != nil:
 		return err
-	case n >= MaxFailures:
+	case !ok:
 		return ErrLocked
 	}
-	factors, err := s.st.FindFactors(ctx, userID)
-	switch {
-	case err != nil:
-		return err
-	case len(factors) == 0:
-		return ErrNotEnrolled
-	}
-	var use func(ctx context.Context) error
-	var f model.Factor
-	switch p.Kind {
-	case model.FactorTOTP:
-		var step int64
-		if f, step, err = s.checkTOTP(ctx, userID, factors, p.Code); err != nil {
-			return err
-		}
-		if step != 0 {
-			use = func(ctx context.Context) error {
-				ok, err := s.st.UseTOTP(ctx, f.ID, step, s.now())
-				if err == nil && !ok {
-					err = errReplay
-				}
-				return err
-			}
-		}
-	case model.FactorWebAuthn:
-		if f, use, err = s.checkAssertion(ctx, userID, factors, p); err != nil {
-			return err
-		}
-	default:
-		return ErrKind
+	f, use, err := s.checkProof(ctx, userID, p)
+	if err != nil {
+		return errors.Join(err, s.st.ReleaseMFAAttempt(ctx, attempt))
 	}
 	if use != nil {
-		err = s.st.Audited(ctx, func(ctx context.Context) error {
+		err = s.audited(ctx, record(ctx, "verify", userID, f.ID, f.Kind, audit.Success), func(ctx context.Context) error {
 			if err := use(ctx); err != nil {
 				return err
 			}
 			return s.st.ClearMFAFailures(ctx, userID)
-		}, record(ctx, "verify", userID, f.ID, f.Kind, audit.Success))
+		})
 		if !errors.Is(err, errReplay) {
 			return err
 		}
 	}
-	return s.fail(ctx, userID, p.Kind)
-}
-
-// fail records a failed verification and returns ErrInvalid.
-func (s *Service) fail(ctx context.Context, userID string, kind model.FactorKind) error {
-	err := s.st.Audited(ctx, func(ctx context.Context) error { return s.st.AddMFAFailure(ctx, userID, s.now()) },
-		record(ctx, "verify", userID, "", kind, audit.Denied))
+	err = s.audited(ctx, record(ctx, "verify", userID, "", p.Kind, audit.Denied), func(ctx context.Context) error {
+		return s.st.FailMFAAttempt(ctx, attempt, userID, now)
+	})
 	if err != nil {
 		return err
 	}
 	return ErrInvalid
+}
+
+// checkProof returns the factor matching p and the function recording its use, nil when p is wrong.
+func (s *Service) checkProof(ctx context.Context, userID string, p Proof) (model.Factor, func(context.Context) error, error) {
+	factors, err := s.st.FindFactors(ctx, userID)
+	switch {
+	case err != nil:
+		return model.Factor{}, nil, err
+	case len(factors) == 0:
+		return model.Factor{}, nil, ErrNotEnrolled
+	case p.Kind == model.FactorWebAuthn:
+		return s.checkAssertion(ctx, userID, factors, p)
+	case p.Kind != model.FactorTOTP:
+		return model.Factor{}, nil, ErrKind
+	}
+	f, step, err := s.checkTOTP(ctx, userID, factors, p.Code)
+	if err != nil || step == 0 {
+		return f, nil, err
+	}
+	return f, func(ctx context.Context) error {
+		ok, err := s.st.UseTOTP(ctx, f.ID, step, s.now.Now())
+		if err == nil && !ok {
+			err = errReplay
+		}
+		return err
+	}, nil
 }
 
 // checkAssertion validates a WebAuthn assertion against the user's security keys. It returns a nil
@@ -153,7 +149,7 @@ func (s *Service) checkAssertion(ctx context.Context, userID string, factors []m
 		if err != nil {
 			return f, nil, err
 		}
-		return f, func(ctx context.Context) error { return s.st.UseCredential(ctx, f.ID, string(raw), s.now()) }, nil
+		return f, func(ctx context.Context) error { return s.st.UseCredential(ctx, f.ID, string(raw), s.now.Now()) }, nil
 	}
 	return model.Factor{}, nil, nil
 }

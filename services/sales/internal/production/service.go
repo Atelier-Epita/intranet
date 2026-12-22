@@ -2,36 +2,32 @@ package production
 
 import (
 	"context"
-	"fmt"
-	"time"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
-	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
 
 // ProjectInput is the project created from an order.
 type ProjectInput struct {
-	Name        string
-	Description string
-	SiteID      string
-	CustomerID  string
-	OrderID     string
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	SiteID      string `json:"site_id"`
+	CustomerID  string `json:"customer_id,omitempty"`
+	OrderID     string `json:"order_id,omitempty"`
 }
 
 // NeedInput is a need added to a project (a blank to buy again after a failure).
 type NeedInput struct {
-	Kind        string
-	Description string
-	Quantity    float64
-	Unit        string
+	Kind        string  `json:"kind"`
+	Description string  `json:"description"`
+	Quantity    float64 `json:"quantity"`
+	Unit        string  `json:"unit"`
 }
 
 // Projects creates and removes projects and their needs on behalf of the caller.
@@ -45,20 +41,12 @@ type Projects interface {
 type Service struct {
 	Store    *store.Store
 	Orders   *order.Service
-	Catalog  *catalog.Service
 	Projects Projects
 	// PublicURL is the base URL encoded in the QR code of the labels.
 	PublicURL string
-	Now       func() time.Time
+	Clock     clock.Func
 	// Codes generates item codes (random by default; replaced in tests).
 	Codes func() string
-}
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
 }
 
 func (s *Service) newCode() string {
@@ -87,14 +75,7 @@ func (s *Service) Item(ctx context.Context, id string) (Item, error) {
 	if !ids.Valid(id) {
 		return Item{}, itemNotFound()
 	}
-	it, found, err := store.Get[Item](ctx, s.Store.Items, store.ByID(id))
-	switch {
-	case err != nil:
-		return it, store.Unavailable(err)
-	case !found:
-		return it, itemNotFound()
-	}
-	return it, nil
+	return store.Load[Item](ctx, s.Store.Items, mongox.ByID(id), itemNotFound())
 }
 
 // ByCode reads the item with a scanned or typed code.
@@ -102,14 +83,7 @@ func (s *Service) ByCode(ctx context.Context, code string) (Item, error) {
 	if !IsCode(code) {
 		return Item{}, itemNotFound()
 	}
-	it, found, err := store.Get[Item](ctx, s.Store.Items, bson.D{{Key: "code", Value: NormalizeCode(code)}})
-	switch {
-	case err != nil:
-		return it, store.Unavailable(err)
-	case !found:
-		return it, itemNotFound()
-	}
-	return it, nil
+	return store.Load[Item](ctx, s.Store.Items, store.By("code", NormalizeCode(code)), itemNotFound())
 }
 
 // Task reads a task.
@@ -117,74 +91,58 @@ func (s *Service) Task(ctx context.Context, id string) (Task, error) {
 	if !ids.Valid(id) {
 		return Task{}, taskNotFound()
 	}
-	t, found, err := store.Get[Task](ctx, s.Store.Tasks, store.ByID(id))
-	switch {
-	case err != nil:
-		return t, store.Unavailable(err)
-	case !found:
-		return t, taskNotFound()
+	return store.Load[Task](ctx, s.Store.Tasks, mongox.ByID(id), taskNotFound())
+}
+
+// itemEvent returns the event sales.item.<name> about it, with data completed by its IDs.
+func itemEvent(name string, it Item, data Data) docstore.Event {
+	data.OrderID, data.SiteID, data.ProjectID, data.ItemID = it.OrderID, it.SiteID, it.ProjectID, it.ID
+	return docstore.Event{Type: "sales.item." + name, Subject: it.ID, Site: it.SiteID, Data: data}
+}
+
+func (s *Service) effect(ctx context.Context, name, action string, it Item, data Data) docstore.Effects {
+	return s.Store.Effect(ctx, itemEvent(name, it, data), action, it.ARN().String())
+}
+
+func (s *Service) taskEffect(ctx context.Context, name, action string, t Task, data Data) docstore.Effects {
+	data.OrderID, data.SiteID, data.ProjectID, data.ItemID, data.TaskID = t.OrderID, t.SiteID, t.ProjectID, t.ItemID, t.ID
+	return s.Store.Effect(ctx, docstore.Event{Type: "sales.task." + name, Subject: t.ID, Site: t.SiteID, Data: data}, action, t.ARN().String())
+}
+
+// insert stores new items and tasks with history entries, within the transaction in ctx.
+func (s *Service) insert(ctx context.Context, items []Item, tasks []Task, evs []Event) error {
+	if err := store.Insert(ctx, s.Store.Items, items...); err != nil {
+		return err
 	}
-	return t, nil
+	if err := store.Insert(ctx, s.Store.Tasks, tasks...); err != nil {
+		return err
+	}
+	return store.Insert(ctx, s.Store.ItemEvents, evs...)
+}
+
+// itemsBy reads the items whose field key (order_id, parent_id) is value.
+func (s *Service) itemsBy(ctx context.Context, key, value string) ([]Item, error) {
+	return store.Find[Item](ctx, s.Store.Items, store.By(key, value))
+}
+
+// tasksBy reads the tasks whose field key (order_id, item_id) is value.
+func (s *Service) tasksBy(ctx context.Context, key, value string) ([]Task, error) {
+	return store.Find[Task](ctx, s.Store.Tasks, store.By(key, value))
 }
 
 func (s *Service) event(ctx context.Context, orderID, itemID, taskID, action string, detail map[string]string) Event {
 	return Event{ID: ids.New(), OrderID: orderID, ItemID: itemID, TaskID: taskID, Actor: principal.FromContext(ctx).ID,
-		Action: action, Detail: detail, At: s.now()}
+		Action: action, Detail: detail, At: s.Clock.Now()}
 }
 
-// insertEvents appends history entries within the transaction in ctx.
-func (s *Service) insertEvents(ctx context.Context, evs []Event) error {
-	if len(evs) == 0 {
-		return nil
-	}
-	docs := make([]any, len(evs))
-	for i, e := range evs {
-		docs[i] = e
-	}
-	if _, err := s.Store.ItemEvents.InsertMany(ctx, docs); err != nil {
-		return fmt.Errorf("store: insert history: %w", err)
-	}
-	return nil
-}
-
-func (s *Service) insertItems(ctx context.Context, items []Item, tasks []Task) error {
-	if len(items) > 0 {
-		docs := make([]any, len(items))
-		for i, it := range items {
-			docs[i] = it
-		}
-		if _, err := s.Store.Items.InsertMany(ctx, docs); err != nil {
-			return insertError(err)
+// withNewCodes runs fn, which creates items, again after a collision of their random codes (40 bits
+// make one very unlikely).
+func withNewCodes(fn func() error) error {
+	var err error
+	for range 4 {
+		if err = fn(); err == nil || problem.From(err).Code != "item_exists" {
+			break
 		}
 	}
-	if len(tasks) > 0 {
-		docs := make([]any, len(tasks))
-		for i, t := range tasks {
-			docs[i] = t
-		}
-		if _, err := s.Store.Tasks.InsertMany(ctx, docs); err != nil {
-			return insertError(err)
-		}
-	}
-	return nil
-}
-
-func insertError(err error) error {
-	if mongox.IsDuplicate(err) {
-		return store.ErrDuplicate
-	}
-	return fmt.Errorf("store: insert production: %w", err)
-}
-
-func audits(ctx context.Context, action string, resources ...string) []audit.Record {
-	out := make([]audit.Record, len(resources))
-	for i, r := range resources {
-		out[i] = store.Record(ctx, action, r)
-	}
-	return out
-}
-
-// write runs fn in a transaction and maps store errors to problems.
-func (s *Service) write(ctx context.Context, what string, fn func(ctx context.Context) (store.Effects, error)) error {
-	return store.WriteError(what, s.Store.Tx(ctx, fn))
+	return err
 }

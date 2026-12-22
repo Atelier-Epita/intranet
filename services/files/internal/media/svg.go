@@ -87,10 +87,7 @@ func SanitizeSVG(data []byte) ([]byte, error) {
 			if depth > maxSVGDepth {
 				return nil, ErrInvalid
 			}
-			if depth == 1 && (root || t.Name.Local != "svg") {
-				return nil, ErrInvalid
-			}
-			if depth == 1 && !allowedElement(t) {
+			if depth == 1 && (root || t.Name.Local != "svg" || !allowedElement(t)) {
 				return nil, ErrInvalid
 			}
 			root = true
@@ -124,19 +121,19 @@ func allowedElement(t xml.StartElement) bool {
 		return false
 	}
 	if t.Name.Local == "image" {
-		return safeHref(t, true)
+		return hasInlineImage(t)
 	}
 	return svgElements[t.Name.Local]
 }
 
-// safeHref reports whether the element has an acceptable href: an image needs an inline raster data URI.
-func safeHref(t xml.StartElement, required bool) bool {
+// hasInlineImage reports whether the href of an image is a raster data URI.
+func hasInlineImage(t xml.StartElement) bool {
 	for _, a := range t.Attr {
 		if a.Name.Local == "href" && (a.Name.Space == "" || a.Name.Space == xlinkNS) {
 			return dataImageRe.MatchString(strings.TrimSpace(a.Value))
 		}
 	}
-	return !required
+	return false
 }
 
 func writeStart(out *bytes.Buffer, t xml.StartElement, root bool) {

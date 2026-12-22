@@ -2,99 +2,59 @@ package api
 
 import (
 	"bytes"
-	"encoding/json"
-	"errors"
 	"io"
 	"mime/multipart"
-	"net/http"
-	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gin-gonic/gin"
-
+	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
-	"github.com/Atelier-Epita/intranet/pkg/config"
-	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/testenv"
 )
 
-var allPerms = []string{PermRead, PermCreate, PermUpdate, PermApprove, PermReadAll, PermIdentityRead, PermPersonManage}
+const admin = testenv.Admin
 
-type harness struct {
+type testAPI struct {
+	*testkit.API
 	t     *testing.T
 	env   *testenv.Env
-	authz *testenv.Authz
-	srv   http.Handler
+	authz *testkit.Authz
 }
 
-// newHarness grants every permission to testenv.Admin.
-func newHarness(t *testing.T) *harness {
+// newAPI grants every permission to admin. The user suffix "+" adds a recent passkey validation to
+// the testkit ones.
+func newAPI(t *testing.T) *testAPI {
 	t.Helper()
-	env := testenv.New(t)
-	x := &harness{t: t, env: env, authz: testenv.NewAuthz()}
-	for _, p := range allPerms {
-		x.authz.Grant(testenv.Admin, p, authzclient.Scope{All: true})
+	x := &testAPI{t: t, env: testenv.New(t), authz: testkit.NewAuthz(PermReadAll)}
+	// Site grants reach a resource through its parents only: persons belong to several sites.
+	x.authz.Covers = func(s authzclient.Scope, target arn.ARN, parents []arn.ARN) bool {
+		inSite := slices.ContainsFunc(parents, func(p arn.ARN) bool { return p.Service == "settings" && slices.Contains(s.Sites, p.Site) })
+		s.Sites = nil
+		return inSite || testkit.Covers(s, target, parents)
 	}
-	h := &Handler{Sheets: env.Sheets, Persons: env.Persons, Vision: env.Vision, Authz: x.authz,
-		MaxPhotoBytes: testenv.MaxPhotoBytes, Now: env.Clock.Now}
-	s := httpx.New(config.Common{Service: "borrowing", Env: config.EnvTest}, testenv.Logger())
-	s.Engine.Use(func(c *gin.Context) {
-		p := principal.Anonymous("", "")
-		switch u := c.GetHeader("X-Test-User"); {
-		case strings.HasPrefix(u, "ukey:"):
-			p = principal.Principal{ID: u, Kind: principal.KindAPIKey, OwnerKind: principal.OwnerUser, OwnerID: strings.TrimPrefix(u, "ukey:")}
-		case strings.HasPrefix(u, "key:"):
-			p = principal.Principal{ID: u, Kind: principal.KindAPIKey, OwnerKind: principal.OwnerProject, OwnerID: "P"}
-		case u != "":
-			p = principal.Principal{ID: u, Kind: principal.KindUser, AdminMode: c.GetHeader("X-Test-Admin") != ""}
-			if c.GetHeader("X-Test-StepUp") != "" {
-				p.ACR, p.AuthTime = StepUpACR, env.Clock.Now().Add(-time.Minute)
-			}
+	for _, p := range []string{PermRead, PermCreate, PermUpdate, PermApprove, PermReadAll, PermIdentityRead, PermPersonManage} {
+		x.authz.Grant(admin, p, authzclient.Scope{All: true})
+	}
+	h := &Handler{Sheets: x.env.Sheets, Persons: x.env.Persons, Vision: x.env.Sheets.Vision, Authz: x.authz,
+		MaxPhotoBytes: testenv.MaxPhotoBytes, Now: x.env.Clock.Now}
+	x.API = testkit.NewAPI(t, h.Register)
+	x.User = func(user string) principal.Principal {
+		id, steppedUp := strings.CutSuffix(user, "+")
+		p := testkit.User(id)
+		if steppedUp {
+			p.ACR, p.AuthTime = StepUpACR, x.env.Clock.Now().Add(-time.Minute)
 		}
-		c.Request = c.Request.WithContext(principal.WithToken(principal.WithContext(c.Request.Context(), p), "tok"))
-	})
-	h.Register(s.Engine)
-	x.srv = s.Engine
+		return p
+	}
 	return x
 }
 
-// do performs a request; user suffixes: "!" admin mode, "+" step-up.
-func (x *harness) do(method, path, user, contentType string, body io.Reader) *httptest.ResponseRecorder {
-	x.t.Helper()
-	req := httptest.NewRequest(method, path, body)
-	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
-	}
-	name := strings.TrimRight(user, "!+")
-	if name != "" {
-		req.Header.Set("X-Test-User", name)
-	}
-	if strings.Contains(user, "!") {
-		req.Header.Set("X-Test-Admin", "1")
-	}
-	if strings.Contains(user, "+") {
-		req.Header.Set("X-Test-StepUp", "1")
-	}
-	w := httptest.NewRecorder()
-	x.srv.ServeHTTP(w, req)
-	return w
-}
-
-func (x *harness) call(method, path, user string, body any) *httptest.ResponseRecorder {
-	x.t.Helper()
-	var r io.Reader
-	if body != nil {
-		b, _ := json.Marshal(body)
-		r = bytes.NewReader(b)
-	}
-	return x.do(method, path, user, "application/json", r)
-}
-
-// multipart builds a form with fields and one optional file.
-func form(fields map[string]string, fileField string, data []byte) (string, io.Reader) {
+// form builds a multipart body with fields and one optional file.
+func form(fields map[string]string, fileField string, data []byte) (contentType string, body io.Reader) {
 	var b bytes.Buffer
 	mw := multipart.NewWriter(&b)
 	for k, v := range fields {
@@ -107,25 +67,3 @@ func form(fields map[string]string, fileField string, data []byte) (string, io.R
 	_ = mw.Close()
 	return mw.FormDataContentType(), &b
 }
-
-func (x *harness) expect(w *httptest.ResponseRecorder, status int, out any) {
-	x.t.Helper()
-	if w.Code != status {
-		x.t.Fatalf("status %d, want %d: %s", w.Code, status, w.Body)
-	}
-	if out != nil {
-		if err := json.Unmarshal(w.Body.Bytes(), out); err != nil {
-			x.t.Fatal(err)
-		}
-	}
-}
-
-func code(w *httptest.ResponseRecorder) string {
-	var p struct {
-		Code string `json:"code"`
-	}
-	_ = json.Unmarshal(w.Body.Bytes(), &p)
-	return p.Code
-}
-
-var errTest = errors.New("test failure")

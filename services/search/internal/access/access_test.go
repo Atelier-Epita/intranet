@@ -14,6 +14,7 @@ import (
 )
 
 type fakeAuthz struct {
+	authzclient.Authorizer
 	mu      sync.Mutex
 	scopes  map[string]authzclient.Scope
 	roles   authzclient.Roles

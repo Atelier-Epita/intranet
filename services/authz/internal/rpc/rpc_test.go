@@ -65,19 +65,26 @@ func (f fakeKeys) Authenticate(_ context.Context, raw string) (model.APIKey, err
 	return model.APIKey{ID: "k", OwnerKind: principal.OwnerProject, OwnerID: "p", AllowedCIDRs: []string{"10.0.0.0/8"}, ExpiresAt: &exp}, nil
 }
 
-func setup(t *testing.T) (authzv1connect.AuthzServiceClient, *fakeDecider, *fakeKeys, string) {
+// serve exposes h, with a fresh verifier, and returns a client and a function signing principals.
+func serve(t *testing.T, h *Handler) (authzv1connect.AuthzServiceClient, func(id string, kind principal.Kind) string) {
 	seed := make([]byte, ed25519.SeedSize)
 	_, _ = rand.Read(seed)
 	signer, _ := principal.NewSigner(base64.StdEncoding.EncodeToString(seed))
-	verifier, _ := principal.NewVerifier(signer.PublicKey())
-	d, k := &fakeDecider{}, &fakeKeys{}
-	path, h := authzv1connect.NewAuthzServiceHandler(&Handler{Decider: d, Keys: k, Verifier: verifier})
+	h.Verifier, _ = principal.NewVerifier(signer.PublicKey())
 	mux := http.NewServeMux()
-	mux.Handle(path, h)
+	mux.Handle(authzv1connect.NewAuthzServiceHandler(h))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	tok, _ := signer.Sign(principal.Principal{ID: "u1", Kind: principal.KindUser})
-	return authzv1connect.NewAuthzServiceClient(srv.Client(), srv.URL), d, k, tok
+	return authzv1connect.NewAuthzServiceClient(srv.Client(), srv.URL), func(id string, kind principal.Kind) string {
+		tok, _ := signer.Sign(principal.Principal{ID: id, Kind: kind})
+		return tok
+	}
+}
+
+func setup(t *testing.T) (authzv1connect.AuthzServiceClient, *fakeDecider, *fakeKeys, string) {
+	d, k := &fakeDecider{}, &fakeKeys{}
+	c, sign := serve(t, &Handler{Decider: d, Keys: k})
+	return c, d, k, sign("u1", principal.KindUser)
 }
 
 func TestCheck(t *testing.T) {

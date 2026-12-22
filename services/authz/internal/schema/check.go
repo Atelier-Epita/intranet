@@ -19,8 +19,9 @@ type Query struct {
 	Context []Tuple
 }
 
+// parents are the verified ancestors of a check target, empty when unknown.
 type parents struct {
-	site, project, projectSite string
+	site, project string
 }
 
 func (q *Query) link(e Node, rel string, parent Node) {
@@ -41,11 +42,9 @@ func (q *Query) linkProject(id, site string) {
 	}
 }
 
-func parseParents(target arn.ARN, raw []string) (parents, error) {
-	ps := parents{site: siteOf(target)}
-	if pid := projectPath(target); pid != "" {
-		ps.project, ps.projectSite = pid, siteOf(target)
-	}
+// claimed reads the site and project of target, completed by the parents given by the caller.
+func claimed(target arn.ARN, raw []string) (parents, error) {
+	ps := parents{site: siteOf(target), project: projectPath(target)}
 	for _, s := range raw {
 		a, err := arn.Parse(s)
 		if err != nil || a.IsPattern() && a.Site != arn.Wildcard {
@@ -55,33 +54,59 @@ func parseParents(target arn.ARN, raw []string) (parents, error) {
 		case a.Service == "settings" && a.Leaf().Type == "site" && ps.site == "":
 			ps.site = a.Leaf().ID
 		case a.Service == "projects" && len(a.Path) == 1 && a.Path[0].Type == "project" && ps.project == "":
-			ps.project, ps.projectSite = a.Path[0].ID, siteOf(a)
+			ps.project = a.Path[0].ID
 		}
 	}
 	return ps, nil
 }
 
+// ProjectOf returns the project a check of target with the given parents names, "" for none.
+func ProjectOf(target string, rawParents []string) string {
+	a, err := arn.Parse(target)
+	if err != nil {
+		return ""
+	}
+	ps, _ := claimed(a, rawParents)
+	return ps.project
+}
+
+// verified drops the claimed ancestors that contradict projectSite, the real site of the project
+// ("" when unknown). A project and its own resources are only on its real site; any other resource
+// only belongs to a project of its own site.
+func verified(target arn.ARN, raw []string, projectSite string) (parents, error) {
+	ps, err := claimed(target, raw)
+	if err != nil || ps.project == "" || ps.site != "" && ps.site == projectSite {
+		return ps, err
+	}
+	if projectPath(target) != "" {
+		ps.site = ""
+	} else {
+		ps.project = ""
+	}
+	return ps, nil
+}
+
 // ResolveCheck resolves a check of p on target (a resource, a collection pattern, a site or the
-// organization) with the given parent ARNs.
-func ResolveCheck(p catalog.Permission, target string, rawParents []string) (Query, error) {
+// organization) with the given parent ARNs. Callers may forge the parents: projectSite is the real site
+// of the project they name (see ProjectOf), "" when unknown.
+func ResolveCheck(p catalog.Permission, target string, rawParents []string, projectSite string) (Query, error) {
 	a, err := arn.Parse(target)
 	if err != nil {
 		return Query{}, fmt.Errorf("%w: %w", ErrTarget, err)
 	}
-	ps, err := parseParents(a, rawParents)
+	ps, err := verified(a, rawParents, projectSite)
 	if err != nil {
 		return Query{}, err
 	}
 	q := Query{Permission: p.Relation()}
 	leaf := a.Leaf()
 	switch {
-	case a.Descendants && len(a.Path) == 1 && ps.project != "",
-		len(a.Path) == 1 && a.Service == "projects" && leaf.Type == "project" && leaf.ID != arn.Wildcard:
+	case len(a.Path) == 1 && projectPath(a) != "":
 		if !onProject(p) {
 			return Query{}, fmt.Errorf("%w: %s is not defined on projects", ErrTarget, p.Name)
 		}
 		q.Entity = Node{Project, leaf.ID}
-		q.linkProject(leaf.ID, siteOf(a))
+		q.linkProject(leaf.ID, ps.site)
 	case a.Descendants:
 		return Query{}, fmt.Errorf("%w: %q", ErrTarget, target)
 	case leaf.ID == arn.Wildcard && len(a.Path) == 1 && a.Site == arn.Wildcard,
@@ -106,7 +131,7 @@ func ResolveCheck(p catalog.Permission, target string, rawParents []string) (Que
 		}
 		if ps.project != "" && hasProjectRelation(p.ResourceType()) {
 			q.link(q.Entity, Project, Node{Project, ps.project})
-			q.linkProject(ps.project, ps.projectSite)
+			q.linkProject(ps.project, ps.site)
 		}
 	}
 	q.Context = dedupe(q.Context)

@@ -43,8 +43,8 @@ func New(k *kv.Client, ttl time.Duration, maxBytes int, log *slog.Logger) *Cache
 	return &Cache{kv: k, ttl: ttl, maxBytes: maxBytes, log: log}
 }
 
-// Key returns the cache key of a request.
-func Key(r *http.Request) string {
+// cacheKey returns the cache key of a request.
+func cacheKey(r *http.Request) string {
 	h := sha256.Sum256([]byte(r.URL.Path + "?" + r.URL.RawQuery + "|" + r.Header.Get("Accept-Language")))
 	return kv.Prefix + "pc:" + hex.EncodeToString(h[:])
 }
@@ -58,7 +58,7 @@ func (pc *Cache) Middleware() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		key := Key(r)
+		key := cacheKey(r)
 		if pc.serve(c, key) {
 			c.Abort()
 			return

@@ -21,7 +21,7 @@ func TestAPIKeyIsNotItsOwner(t *testing.T) {
 	invited := x.create("u2", d)
 	want := func(method, path string, body any, status int) {
 		t.Helper()
-		if w := x.call(method, path, key, body); w.Code != status {
+		if w := x.Call(method, path, key, body); w.Code != status {
 			t.Errorf("%s %s: %d %s", method, path, w.Code, w.Body)
 		}
 	}
@@ -32,7 +32,7 @@ func TestAPIKeyIsNotItsOwner(t *testing.T) {
 		var p struct {
 			Items []event.Event `json:"items"`
 		}
-		x.expect(x.call(http.MethodGet, path, key, nil), http.StatusOK, &p)
+		x.Expect(x.Call(http.MethodGet, path, key, nil), http.StatusOK, &p)
 		if len(p.Items) != 0 {
 			t.Errorf("%s: %d events", path, len(p.Items))
 		}

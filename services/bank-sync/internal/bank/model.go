@@ -111,6 +111,3 @@ type Transaction struct {
 	Category     string    `bson:"category,omitempty" json:"category,omitempty"`
 	ImportedAt   time.Time `bson:"imported_at" json:"imported_at"`
 }
-
-// SiteARN returns the site ARN, the target of site-level checks and the parent of every check.
-func SiteARN(site string) arn.ARN { return arn.New("settings", site, "site", site) }

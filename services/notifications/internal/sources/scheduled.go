@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/dispatch"
@@ -34,7 +35,7 @@ type AlertBatch struct {
 type Alerts struct {
 	Dispatcher Dispatcher
 	Holders    HolderResolver
-	Now        func() time.Time
+	Clock      clock.Func
 }
 
 // Handle dispatches every alert of b and returns how many were processed.
@@ -65,7 +66,7 @@ func (a *Alerts) Handle(ctx context.Context, b AlertBatch) (int, error) {
 			at = al.EndsAt
 		}
 		if at.IsZero() {
-			at = a.Now()
+			at = a.Clock.Now()
 		}
 		m := model.Message{EventID: id, Type: catalog.MonitoringAlert, Params: params, OccurredAt: at}
 		if _, err := a.Dispatcher.Dispatch(ctx, dispatch.Request{Message: m, Users: users, AlertList: true}); err != nil {

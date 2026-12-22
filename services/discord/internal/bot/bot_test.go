@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/eventsync"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/model"
@@ -16,7 +17,7 @@ import (
 
 func TestHandlerAndReconcile(t *testing.T) {
 	e := testenv.New(t)
-	b := &Bot{Guilds: e.Guilds, Roles: e.Roles, Events: e.Events, Log: testenv.Logger()}
+	b := &Bot{Guilds: e.Guilds, Roles: e.Roles, Events: e.Events, Log: testkit.Logger()}
 	ctx := context.Background()
 	e.Discord.AddGuild(discordapi.Guild{ID: testenv.G}, discordapi.Role{ID: testenv.BotRole, Position: 10},
 		discordapi.Role{ID: testenv.RoleA, Position: 1})
@@ -25,7 +26,7 @@ func TestHandlerAndReconcile(t *testing.T) {
 	if err != nil || g.Status != model.StatusPending {
 		t.Fatalf("joined %+v %v", g, err)
 	}
-	if _, err := e.Guilds.Authorize(testenv.As(testenv.User1), testenv.G); err != nil {
+	if _, err := e.Guilds.Authorize(testkit.As(testenv.User1), testenv.G); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.Roles.PutMapping(ctx, testenv.G, "DEF", []string{testenv.RoleA}); err != nil {
@@ -40,7 +41,7 @@ func TestHandlerAndReconcile(t *testing.T) {
 	// A guild joined while offline is discovered by the reconcile.
 	e.Discord.AddGuild(discordapi.Guild{ID: "200"}, discordapi.Role{ID: "210", Position: 1})
 	e.Source.Put(eventsync.PublicEvent{ID: "E1"})
-	if err := b.Reconcile(ctx); err != nil {
+	if err := b.Reconcile(testenv.Service()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.Guilds.Get(ctx, "200"); err != nil {
@@ -52,7 +53,7 @@ func TestHandlerAndReconcile(t *testing.T) {
 	}
 	e.Discord.Fail = true
 	b.MemberJoined(ctx, testenv.G, testenv.Discord1) // logged
-	if err := b.Reconcile(ctx); err == nil {
+	if err := b.Reconcile(testenv.Service()); err == nil {
 		t.Fatal("reconcile errors surface")
 	}
 }
@@ -93,7 +94,7 @@ func TestRunLeased(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
-		RunLeased(ctx, l, 5*time.Millisecond, testenv.Logger(), fn)
+		RunLeased(ctx, l, 5*time.Millisecond, testkit.Logger(), fn)
 		close(done)
 	}()
 	wait := func(cond func() bool) {

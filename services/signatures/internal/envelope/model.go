@@ -143,10 +143,7 @@ func (in CreateInput) Validate(service string, maxBytes int64) (arn.ARN, error) 
 	for i, s := range in.Signers {
 		validSigner(f, i, s)
 	}
-	if len(f) > 0 {
-		return owner, problem.Validation(f)
-	}
-	return owner, nil
+	return owner, problem.Invalid(f)
 }
 
 func validSigner(f map[string]string, i int, s SignerInput) {

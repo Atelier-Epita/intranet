@@ -64,6 +64,12 @@ func TestHelpers(t *testing.T) {
 	if New("inventory", "paris", "item", "1").IsPattern() || (ARN{}).Leaf() != (Segment{}) {
 		t.Fatal("concrete helpers")
 	}
+	if Site("paris").String() != "atl:settings:paris:site/paris" || Project("paris", "P1").String() != "atl:projects:paris:project/P1" {
+		t.Fatal("parents")
+	}
+	if !ValidSlug("le-kb_2") || ValidSlug("Paris!") || ValidSlug("") {
+		t.Fatal("slugs")
+	}
 	if !New("inventory", "*").IsPattern() {
 		t.Fatal("site wildcard")
 	}

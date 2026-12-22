@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 )
 
 // CostLine is the consumption of one consumable by a project.
@@ -26,16 +26,16 @@ type Costs struct {
 }
 
 // Inventory reads inventory with the caller principal.
-type Inventory struct {
-	BaseURL string
-	HTTP    *http.Client
+type Inventory struct{ api *svcclient.Client }
+
+// NewInventory returns a client of the inventory service at baseURL.
+func NewInventory(baseURL string) *Inventory {
+	return &Inventory{svcclient.New("inventory", baseURL, svcclient.Caller)}
 }
 
 // ProjectCosts returns the consumable cost of a project.
 func (i *Inventory) ProjectCosts(ctx context.Context, projectID string) (Costs, error) {
 	var out Costs
-	err := call(ctx, i.HTTP, "inventory", http.MethodGet,
-		join(i.BaseURL, "/v1/inventory/projects/"+url.PathEscape(projectID)+"/costs"),
-		principal.TokenFromContext(ctx), nil, &out)
+	err := i.api.Call(ctx, http.MethodGet, "/v1/inventory/projects/"+url.PathEscape(projectID)+"/costs", nil, &out)
 	return out, err
 }

@@ -9,15 +9,13 @@ package api
 
 import (
 	"context"
-	"net/http"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Atelier-Epita/intranet/pkg/arn"
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/broadcasts"
@@ -36,11 +34,6 @@ const (
 	PermBroadcastSend = "notifications.broadcast.send"
 )
 
-// Authorizer asks authz for decisions.
-type Authorizer interface {
-	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
-}
-
 // Tester delivers a test message to a webhook synchronously.
 type Tester interface {
 	Deliver(ctx context.Context, w model.Webhook, deliveryID string, m model.Message) error
@@ -58,12 +51,12 @@ type Handler struct {
 	Prefs      *prefs.Service
 	Webhooks   *webhooks.Service
 	Broadcasts *broadcasts.Service
-	Authz      Authorizer
+	Authz      authzclient.Authorizer
 	Tester     Tester
 	Alerts     AlertHandler
 	// AlertToken, when set, is the bearer token Alertmanager must send.
 	AlertToken string
-	Now        func() time.Time
+	Clock      clock.Func
 }
 
 // Register mounts the routes.
@@ -106,45 +99,13 @@ func requireUser(c *gin.Context) bool {
 	return ok
 }
 
-// params parses the pagination query parameters; before is the last ID seen (newest first).
-func params(c *gin.Context) (pagination.Params, string, bool) {
-	p, err := pagination.Parse(c.Query("limit"), c.Query("cursor"))
-	if err != nil {
-		httpx.Fail(c, err)
-		return p, "", false
-	}
-	before := ""
-	if p.After != nil {
-		before = p.After.ID
-	}
-	return p, before, true
-}
-
-// page writes a page of items fetched with limit+1.
-func page[T any](c *gin.Context, items []T, err error, limit int, id func(T) string) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, pagination.NewPage(items, limit, func(v T) pagination.Cursor { return pagination.Cursor{ID: id(v)} }))
-}
-
 // locale returns the rendering locale: ?locale=, then Accept-Language, then French.
 func locale(c *gin.Context) string {
 	if l := c.Query("locale"); l != "" {
 		return catalog.Locale(l)
 	}
-	al := strings.ToLower(c.GetHeader("Accept-Language"))
-	if strings.HasPrefix(al, "en") {
+	if strings.HasPrefix(strings.ToLower(c.GetHeader("Accept-Language")), "en") {
 		return "en"
 	}
 	return catalog.Locales[0]
-}
-
-func noContent(c *gin.Context, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
 }

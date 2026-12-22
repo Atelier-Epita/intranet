@@ -1,15 +1,12 @@
 package gcal
 
 import (
-	"context"
-	"errors"
 	"regexp"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/services/events/internal/event"
-	"github.com/Atelier-Epita/intranet/services/events/internal/testenv"
 )
 
 var paris, _ = time.LoadLocation("Europe/Paris")
@@ -50,28 +47,5 @@ func TestFromEvent(t *testing.T) {
 		if got := FromEvent(e).Recurrence; !slices.Equal(got, c.want) {
 			t.Errorf("%s: %q", c.name, got)
 		}
-	}
-}
-
-func TestFake(t *testing.T) {
-	f := NewFake(testenv.Logger())
-	ctx := context.Background()
-	if f.Put(ctx, "g1", Event{SourceID: "E1"}) != nil || f.Len() != 1 {
-		t.Fatal("put")
-	}
-	if e, ok := f.Get("g1"); !ok || e.SourceID != "E1" {
-		t.Fatal("get")
-	}
-	if f.Delete(ctx, "g1") != nil || f.Len() != 0 || f.PutCalls != 1 || f.DelCalls != 1 {
-		t.Fatal("delete")
-	}
-	boom := errors.New("boom")
-	f.SetFailures(boom, boom)
-	if !errors.Is(f.Put(ctx, "g", Event{}), boom) || !errors.Is(f.Delete(ctx, "g"), boom) {
-		t.Fatal("failures")
-	}
-	quiet := NewFake(nil)
-	if quiet.Put(ctx, "g", Event{}) != nil || quiet.Delete(ctx, "g") != nil {
-		t.Fatal("nil logger")
 	}
 }

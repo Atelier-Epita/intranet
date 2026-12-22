@@ -3,7 +3,7 @@ package person_test
 import (
 	"bytes"
 	"context"
-	"errors"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -11,6 +11,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/person"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/testenv"
 )
@@ -28,7 +29,7 @@ func rawPerson(t *testing.T, e *testenv.Env, id string) bson.M {
 
 func TestCreateSealsIdentity(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	p := e.Person(t)
 	raw := rawPerson(t, e, p.ID)
 	for _, field := range []string{"first_name", "last_name", "birth_date", "email", "phone"} {
@@ -36,18 +37,17 @@ func TestCreateSealsIdentity(t *testing.T) {
 			t.Fatalf("%s not sealed: %q", field, v)
 		}
 	}
-	for _, payload := range e.RawOutbox(t) {
+	for _, payload := range e.Raw(t, "") {
 		for _, pii := range []string{"Martin", "lodie", "1999-04-01", "elodie@example.org", "12 34"} {
 			if bytes.Contains(payload, []byte(pii)) {
 				t.Fatalf("PII %q in outbox: %s", pii, payload)
 			}
 		}
 	}
-	if len(e.Audits(t, "borrowing.person.create")) != 1 || e.Blobs.Len() != 1 {
+	if len(e.Audits(t, "borrowing.person.create")) != 1 || len(e.Upstream.Photos()) != 1 {
 		t.Fatal("audit or photo missing")
 	}
-	sealed, _ := e.Blobs.Get(ctx, p.PhotoKey)
-	if bytes.Contains(sealed, testenv.JPEG[:4]) {
+	if bytes.Contains(e.Upstream.Photos()[0], testenv.JPEG[:4]) {
 		t.Fatal("photo stored in clear")
 	}
 	v := e.Persons.View(ctx, p)
@@ -62,7 +62,7 @@ func TestCreateSealsIdentity(t *testing.T) {
 	if err != nil || ct != "image/jpeg" || !bytes.Equal(data, testenv.JPEG) {
 		t.Fatalf("photo %q %v", ct, err)
 	}
-	if err := e.Persons.AuditRead(ctx, "borrowing.identity.read", p, map[string]string{"field": "photo"}); err != nil {
+	if err := e.Persons.AuditRead(ctx, p, "photo"); err != nil {
 		t.Fatal(err)
 	}
 	if r := e.Audits(t, "borrowing.identity.read"); len(r) != 1 || r[0].Refs["field"] != "photo" || r[0].Resource != person.ARN(p.ID).String() {
@@ -72,7 +72,7 @@ func TestCreateSealsIdentity(t *testing.T) {
 
 func TestCreateErrors(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	in := testenv.PersonInput()
 	if _, err := e.Persons.Create(ctx, person.Input{}, nil); code(err) != "validation_failed" {
 		t.Fatalf("invalid: %v", err)
@@ -83,11 +83,11 @@ func TestCreateErrors(t *testing.T) {
 	if _, err := e.Persons.Create(ctx, in, &person.Photo{Data: make([]byte, testenv.MaxPhotoBytes+1)}); problem.From(err).Status != 413 {
 		t.Fatalf("large: %v", err)
 	}
-	e.Blobs.Fail = errors.New("down")
+	e.Upstream.Force("/"+testenv.Bucket, http.StatusForbidden)
 	if _, err := e.Persons.Create(ctx, in, &person.Photo{Data: testenv.JPEG}); problem.From(err).Status != 503 {
 		t.Fatalf("storage down: %v", err)
 	}
-	e.Blobs.Fail = nil
+	e.Upstream.Force("/"+testenv.Bucket, 0)
 	p, err := e.Persons.Create(ctx, in, nil)
 	if err != nil || p.PhotoKey != "" {
 		t.Fatalf("no photo: %v", err)
@@ -105,7 +105,7 @@ func TestCreateErrors(t *testing.T) {
 
 func TestUpdateAndPhoto(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	p := e.Person(t)
 	name, email, same := "Zoé", "", "Martin"
 	u, err := e.Persons.Update(ctx, p.ID, person.Patch{FirstName: &name, Email: &email, LastName: &same})
@@ -124,8 +124,8 @@ func TestUpdateAndPhoto(t *testing.T) {
 	}
 	old := u.PhotoKey
 	r, err := e.Persons.ReplacePhoto(ctx, p.ID, person.Photo{Data: testenv.JPEG})
-	if err != nil || r.PhotoKey == old || e.Blobs.Len() != 1 {
-		t.Fatalf("replace %v (blobs %d)", err, e.Blobs.Len())
+	if err != nil || r.PhotoKey == old || len(e.Upstream.Photos()) != 1 {
+		t.Fatalf("replace %v (blobs %d)", err, len(e.Upstream.Photos()))
 	}
 	if _, err := e.Persons.ReplacePhoto(ctx, p.ID, person.Photo{Data: []byte("x")}); problem.From(err).Status != 415 {
 		t.Fatalf("invalid photo: %v", err)
@@ -137,7 +137,7 @@ func TestUpdateAndPhoto(t *testing.T) {
 
 func TestList(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	a := e.Person(t)
 	in := testenv.PersonInput()
 	in.FirstName, in.SiteID = "Bob", "lyon"

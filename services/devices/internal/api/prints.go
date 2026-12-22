@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
@@ -16,7 +17,7 @@ import (
 )
 
 func (h *Handler) listPrints(c *gin.Context) {
-	p, before, ok := params(c)
+	limit, before, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -30,8 +31,8 @@ func (h *Handler) listPrints(c *gin.Context) {
 		return
 	}
 	f.DeviceID = d.ID
-	ps, err := h.Prints.List(c.Request.Context(), f, before, p.Limit+1)
-	page(c, ps, err, p.Limit, func(p model.Print) string { return p.ID })
+	ps, err := h.Prints.List(c.Request.Context(), f, before, limit+1)
+	httpx.WritePage(c, ps, err, limit, func(p model.Print) string { return p.ID })
 }
 
 // loadPrint returns the print of the path and its printer when the caller may read the printer.
@@ -45,7 +46,7 @@ func (h *Handler) loadPrint(c *gin.Context) (model.Print, model.Device, bool) {
 		}
 	}
 	if err == nil {
-		err = h.Authz.Check(ctx, PermRead, d.ARN(), model.SiteARN(d.SiteID))
+		err = h.Authz.Check(ctx, PermRead, d.ARN(), arn.Site(d.SiteID))
 	}
 	if err != nil {
 		httpx.Fail(c, readable(err, printing.ErrNotFound))
@@ -76,11 +77,11 @@ func (h *Handler) attribute(c *gin.Context) {
 		return
 	}
 	if in.UserID != "" && in.UserID != principal.FromContext(c.Request.Context()).UserID() && //nolint:forbidigo // devices.job.submit is checked above
-		!h.check(c, PermUpdate, d.ARN(), model.SiteARN(d.SiteID)) {
+		!h.check(c, PermUpdate, d.ARN(), arn.Site(d.SiteID)) {
 		return
 	}
 	p, err := h.Prints.Attribute(c.Request.Context(), d, p, in)
-	respond(c, p, err)
+	httpx.Write(c, http.StatusOK, p, err)
 }
 
 func (h *Handler) consumePrint(c *gin.Context) {
@@ -89,5 +90,5 @@ func (h *Handler) consumePrint(c *gin.Context) {
 		return
 	}
 	p, err := h.Prints.Consume(c.Request.Context(), p)
-	respond(c, p, err)
+	httpx.Write(c, http.StatusOK, p, err)
 }

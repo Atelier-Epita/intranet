@@ -16,21 +16,17 @@ import (
 
 	"github.com/opensearch-project/opensearch-go/v4"
 
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/search/internal/model"
 )
 
-// Performer sends HTTP requests to OpenSearch (*opensearch.Client).
-type Performer interface {
-	Perform(req *http.Request) (*http.Response, error)
-}
-
 // Index is the search index. Writes use external versioning (event time in milliseconds), so
 // replayed or out-of-order events never overwrite a newer document.
 type Index struct {
-	Client Performer
-	Name   string
-	Now    func() time.Time
+	client *opensearch.Client
+	name   string
+	Clock  clock.Func
 }
 
 // New connects to OpenSearch.
@@ -39,7 +35,7 @@ func New(addresses []string, name string) (*Index, error) {
 	if err != nil {
 		return nil, fmt.Errorf("index: client: %w", err)
 	}
-	return &Index{Client: c, Name: name, Now: time.Now}, nil
+	return &Index{client: c, name: name}, nil
 }
 
 // statusError is an unexpected OpenSearch answer.
@@ -53,22 +49,17 @@ func (e *statusError) Error() string {
 }
 
 func statusOf(err error) int {
-	var se *statusError
-	if errors.As(err, &se) {
-		return se.Status
+	if e, ok := errors.AsType[*statusError](err); ok {
+		return e.Status
 	}
 	return 0
 }
 
-// do sends a request with a JSON body (string, []byte or any value) and decodes a 2xx answer.
+// do sends body as JSON (nil for none) and decodes a 2xx answer.
 func (x *Index) do(ctx context.Context, method, path string, body, out any) error {
 	var r io.Reader
-	switch b := body.(type) {
-	case nil:
-	case string:
-		r = strings.NewReader(b)
-	default:
-		raw, err := json.Marshal(b)
+	if body != nil {
+		raw, err := json.Marshal(body)
 		if err != nil {
 			return err
 		}
@@ -81,11 +72,14 @@ func (x *Index) do(ctx context.Context, method, path string, body, out any) erro
 	if r != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	res, err := x.Client.Perform(req)
+	res, err := x.client.Stream(req)
+	if res != nil {
+		// A response may come with an error (e.g. a cancelled retry).
+		defer func() { _ = res.Body.Close() }()
+	}
 	if err != nil {
 		return err
 	}
-	defer func() { _ = res.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(res.Body, 8<<20))
 	if err != nil {
 		return err
@@ -109,10 +103,10 @@ func (x *Index) Ping(ctx context.Context) error { return x.do(ctx, http.MethodGe
 // Ensure installs the index template and creates the index; created reports a new index (which
 // needs a backfill).
 func (x *Index) Ensure(ctx context.Context) (created bool, err error) {
-	if err := x.do(ctx, http.MethodPut, "/_index_template/"+x.Name, template(x.Name), nil); err != nil {
+	if err := x.do(ctx, http.MethodPut, "/_index_template/"+x.name, template(x.name), nil); err != nil {
 		return false, fmt.Errorf("index: template: %w", err)
 	}
-	err = x.do(ctx, http.MethodPut, "/"+x.Name, nil, nil)
+	err = x.do(ctx, http.MethodPut, "/"+x.name, nil, nil)
 	if statusOf(err) == http.StatusBadRequest && strings.Contains(err.Error(), "resource_already_exists_exception") {
 		return false, nil
 	}
@@ -129,12 +123,12 @@ type stored struct {
 }
 
 func (x *Index) docPath(key string, version int64) string {
-	return "/" + x.Name + "/_doc/" + url.PathEscape(key) + "?version_type=external_gte&version=" + fmt.Sprint(max(version, 1))
+	return "/" + x.name + "/_doc/" + url.PathEscape(key) + "?version_type=external_gte&version=" + fmt.Sprint(max(version, 1))
 }
 
 // Upsert stores d at version (milliseconds). A newer stored version wins silently.
 func (x *Index) Upsert(ctx context.Context, d model.Document, version int64) error {
-	err := x.do(ctx, http.MethodPut, x.docPath(d.Key(), version), stored{Document: d, Key: d.Key(), IndexedAt: x.Now().UTC()}, nil)
+	err := x.do(ctx, http.MethodPut, x.docPath(d.Key(), version), stored{Document: d, Key: d.Key(), IndexedAt: x.Clock.Now()}, nil)
 	if err != nil && statusOf(err) != http.StatusConflict {
 		return unavailable(err)
 	}
@@ -152,8 +146,7 @@ func (x *Index) Delete(ctx context.Context, typ, id string, version int64) error
 
 // byQuery runs a _delete_by_query or _update_by_query request.
 func (x *Index) byQuery(ctx context.Context, op string, body any) error {
-	err := x.do(ctx, http.MethodPost, "/"+x.Name+"/"+op+"?conflicts=proceed&refresh=true", body, nil)
-	if err != nil {
+	if err := x.do(ctx, http.MethodPost, "/"+x.name+"/"+op+"?conflicts=proceed&refresh=true", body, nil); err != nil {
 		return unavailable(err)
 	}
 	return nil
@@ -166,9 +159,8 @@ func (x *Index) EraseMember(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	fields := []string{"acl.creator_id", "acl.borrower_id", "acl.invitee_ids", "acl.member_ids"}
 	var should []any
-	for _, f := range fields {
+	for _, f := range []string{"acl.creator_id", "acl.borrower_id", "acl.invitee_ids", "acl.member_ids"} {
 		should = append(should, term(f, id))
 	}
 	return x.byQuery(ctx, "_update_by_query", map[string]any{
@@ -193,7 +185,7 @@ func (x *Index) PurgeStale(ctx context.Context, typ string, before time.Time) er
 
 // Refresh makes recent writes searchable (tests and backfill end).
 func (x *Index) Refresh(ctx context.Context) error {
-	return x.do(ctx, http.MethodPost, "/"+x.Name+"/_refresh", nil, nil)
+	return x.do(ctx, http.MethodPost, "/"+x.name+"/_refresh", nil, nil)
 }
 
 func term(field string, v any) map[string]any {

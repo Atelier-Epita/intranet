@@ -9,6 +9,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/bank"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/provider"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/testenv"
@@ -18,7 +19,7 @@ func status(err error) int { return problem.From(err).Status }
 
 func TestCreateValidation(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Treasurer)
+	ctx := testkit.As(testenv.Treasurer)
 	bad := []bank.Input{
 		{SiteID: "Paris!", Provider: "mock", Name: "x"},
 		{SiteID: "paris", Provider: "mock", Name: " "},
@@ -59,19 +60,19 @@ func TestCreateTokenProvider(t *testing.T) {
 	if len(evs) != 1 || evs[0].Subject != c.ID || evs[0].Site != "paris" || len(e.Audits(t, "bank.connection.create")) != 1 {
 		t.Fatalf("events %+v", evs)
 	}
-	for _, raw := range e.RawOutbox(t) {
+	for _, raw := range e.Raw(t, "") {
 		if strings.Contains(string(raw), "mock-"+c.ID) || strings.Contains(string(raw), stored.Secret) {
 			t.Fatal("secret in outbox")
 		}
 	}
-	if c.ARN().String() != "atl:finance:paris:connection/"+c.ID || bank.SiteARN("paris").String() != "atl:settings:paris:site/paris" {
-		t.Fatal("arns")
+	if c.ARN().String() != "atl:finance:paris:connection/"+c.ID {
+		t.Fatalf("arn %s", c.ARN())
 	}
 }
 
 func TestRedirectFlow(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Treasurer)
+	ctx := testkit.As(testenv.Treasurer)
 	exp := e.Clock.Now().AddDate(0, 0, 90)
 	e.Fake.Expires = &exp
 	c, err := e.Bank.Create(ctx, bank.Input{SiteID: "paris", Provider: testenv.FakeName, Name: "LCL",
@@ -114,7 +115,7 @@ func TestRedirectFlow(t *testing.T) {
 
 func TestReconnect(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Treasurer)
+	ctx := testkit.As(testenv.Treasurer)
 	if _, err := e.Bank.Reconnect(ctx, e.Connect(t, "paris")); problem.From(err).Code != "not_renewable" {
 		t.Fatalf("token connection: %v", err)
 	}
@@ -151,7 +152,7 @@ func TestReconnect(t *testing.T) {
 
 func TestDelete(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Treasurer)
+	ctx := testkit.As(testenv.Treasurer)
 	c, err := e.Bank.Create(ctx, bank.Input{SiteID: "paris", Provider: testenv.FakeName, Name: "LCL"})
 	if err != nil {
 		t.Fatal(err)

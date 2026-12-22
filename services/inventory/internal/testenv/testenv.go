@@ -1,19 +1,15 @@
-// Package testenv wires the inventory services on a test MongoDB with a fake authorizer.
+// Package testenv wires the inventory services on a test MongoDB.
 package testenv
 
 import (
 	"context"
-	"io"
-	"log/slog"
-	"sync"
+	"encoding/json"
 	"testing"
 	"time"
 
-	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/history"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/issue"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/item"
@@ -26,119 +22,9 @@ import (
 // User is the default test user.
 const User = "00000000-0000-4000-8000-000000000002"
 
-// Clock is a settable time source.
-type Clock struct {
-	mu sync.Mutex
-	T  time.Time
-}
-
-// Now returns the clock time.
-func (c *Clock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.T
-}
-
-// Add moves the clock forward.
-func (c *Clock) Add(d time.Duration) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.T = c.T.Add(d)
-}
-
-// Check is a recorded authorization check.
-type Check struct {
-	Perm    string
-	Target  string
-	Parents []string
-}
-
-// Authz is a fake authorizer: Allow grants a permission everywhere (or on the listed targets
-// when Targets holds the permission, never under a parent of DenyParents), Scopes answers
-// lookups (default: everything when allowed).
-type Authz struct {
-	mu          sync.Mutex
-	Allow       map[string]bool
-	Targets     map[string][]string
-	DenyParents map[string]bool
-	Scopes      map[string]authzclient.Scope
-	Fail        error
-	Checks      []Check
-}
-
-// NewAuthz returns a fake allowing perms.
-func NewAuthz(perms ...string) *Authz {
-	a := &Authz{Allow: map[string]bool{}, Targets: map[string][]string{}, DenyParents: map[string]bool{},
-		Scopes: map[string]authzclient.Scope{}}
-	for _, p := range perms {
-		a.Allow[p] = true
-	}
-	return a
-}
-
-// Check implements api.Authorizer.
-func (a *Authz) Check(_ context.Context, perm string, target arn.ARN, parents ...arn.ARN) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	c := Check{Perm: perm, Target: target.String()}
-	denied := false
-	for _, p := range parents {
-		c.Parents = append(c.Parents, p.String())
-		denied = denied || a.DenyParents[p.String()]
-	}
-	a.Checks = append(a.Checks, c)
-	if a.Fail != nil {
-		return a.Fail
-	}
-	if !a.Allow[perm] || denied {
-		return problem.Forbidden("permission denied")
-	}
-	if ts, ok := a.Targets[perm]; ok {
-		for _, t := range ts {
-			if t == c.Target {
-				return nil
-			}
-		}
-		return problem.Forbidden("permission denied")
-	}
-	return nil
-}
-
-// Lookup implements api.Authorizer.
-func (a *Authz) Lookup(_ context.Context, perm string) (authzclient.Scope, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.Fail != nil {
-		return authzclient.Scope{}, a.Fail
-	}
-	if s, ok := a.Scopes[perm]; ok {
-		return s, nil
-	}
-	return authzclient.Scope{All: a.Allow[perm]}, nil
-}
-
-// Set replaces the allowed permissions.
-func (a *Authz) Set(perms ...string) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.Allow = map[string]bool{}
-	for _, p := range perms {
-		a.Allow[p] = true
-	}
-}
-
-// Last returns the last recorded check.
-func (a *Authz) Last() Check {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if len(a.Checks) == 0 {
-		return Check{}
-	}
-	return a.Checks[len(a.Checks)-1]
-}
-
 // Env groups the services wired on a fresh database.
 type Env struct {
+	testkit.Outbox
 	Store       *store.Store
 	Items       *item.Service
 	Locations   *location.Service
@@ -146,11 +32,8 @@ type Env struct {
 	Maintenance *maintenance.Service
 	Issues      *issue.Service
 	History     *history.Service
-	Clock       *Clock
+	Clock       *testkit.Clock
 }
-
-// Logger discards logs.
-func Logger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
 // New starts MongoDB (skipped with -short) and wires the services; default node types are
 // seeded for "paris" and "strasbourg".
@@ -162,25 +45,60 @@ func New(t testing.TB) *Env {
 	if err := st.EnsureIndexes(ctx); err != nil {
 		t.Fatal(err)
 	}
-	clock := &Clock{T: time.Date(2026, 10, 6, 12, 0, 0, 0, time.UTC)}
-	e := &Env{Store: st, Clock: clock}
-	e.Locations = &location.Service{Store: st, Now: clock.Now}
+	clock := testkit.NewClock(time.Date(2026, 10, 6, 12, 0, 0, 0, time.UTC))
+	e := &Env{Outbox: testkit.Outbox{DB: db}, Store: st, Clock: clock, Sites: &sites.Service{Store: st}, History: &history.Service{Store: st},
+		Locations: &location.Service{Store: st, Clock: clock.Now}}
 	if err := e.Locations.Seed(ctx, []string{"paris", "strasbourg"}); err != nil {
 		t.Fatal(err)
 	}
-	e.Sites = &sites.Service{Store: st}
-	e.Items = &item.Service{Store: st, Locations: e.Locations, Alerts: e.Sites, PurgeDelay: 24 * time.Hour,
-		PublicURL: "https://atelier.test/", Log: Logger(), Now: clock.Now}
-	e.Maintenance = &maintenance.Service{Store: st, Items: e.Items, Now: clock.Now}
-	e.Issues = &issue.Service{Store: st, Items: e.Items, Now: clock.Now}
-	e.History = &history.Service{Store: st}
+	e.Items = &item.Service{Store: st, Locations: e.Locations, Sites: e.Sites, PurgeDelay: 24 * time.Hour,
+		PublicURL: "https://atelier.test/", Log: testkit.Logger(), Clock: clock.Now}
+	e.Maintenance = &maintenance.Service{Store: st, Items: e.Items, Clock: clock.Now}
+	e.Issues = &issue.Service{Store: st, Items: e.Items, Clock: clock.Now}
 	return e
 }
 
-// As returns a context carrying a user principal.
-func As(userID string) context.Context {
-	return principal.WithContext(context.Background(), principal.Principal{ID: userID, Kind: principal.KindUser})
+// Ctx returns a context for the default user.
+func Ctx() context.Context { return testkit.As(User) }
+
+// Events returns the CloudEvents queued on topic, oldest first.
+func (e *Env) Events(t testing.TB, topic string) []cloudevent.Event {
+	t.Helper()
+	raw := e.Raw(t, topic)
+	out := make([]cloudevent.Event, len(raw))
+	for i, b := range raw {
+		if err := json.Unmarshal(b, &out[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return out
 }
 
-// Ctx returns a context for the default user.
-func Ctx() context.Context { return As(User) }
+// EventTypes returns the types of the events queued on topic.
+func (e *Env) EventTypes(t testing.TB, topic string) []string {
+	t.Helper()
+	var out []string
+	for _, ev := range e.Events(t, topic) {
+		out = append(out, ev.Type)
+	}
+	return out
+}
+
+// Event builds an event as consumed from another service.
+func Event(t testing.TB, typ string, data any) cloudevent.Event {
+	t.Helper()
+	ev, err := cloudevent.New(context.Background(), "test", typ, "subject", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ev
+}
+
+// Create prepares and stores an item as the default user.
+func (e *Env) Create(in item.Input) (item.Item, error) {
+	it, err := e.Items.Prepare(Ctx(), in)
+	if err != nil {
+		return it, err
+	}
+	return e.Items.Insert(Ctx(), it)
+}

@@ -24,14 +24,9 @@ type SMTP struct {
 	User     string
 	Password string
 	Timeout  time.Duration
-	// TLS overrides the TLS configuration (tests).
-	TLS *tls.Config
 }
 
 func (s *SMTP) tlsConfig() *tls.Config {
-	if s.TLS != nil {
-		return s.TLS
-	}
 	return &tls.Config{ServerName: s.Host, MinVersion: tls.VersionTLS12}
 }
 

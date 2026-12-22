@@ -4,15 +4,17 @@ package job
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 	"sync"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/stock"
@@ -23,7 +25,6 @@ import (
 type Service struct {
 	Store  *store.Store
 	Poster *stock.Poster
-	Notify *Notifier
 	// AckTimeout requeues delivered jobs not acknowledged in time; MaxAttempts bounds deliveries.
 	AckTimeout  time.Duration
 	MaxAttempts int
@@ -31,15 +32,9 @@ type Service struct {
 	RunTimeout time.Duration
 	// OfflineAfter is the presence timeout of devices (label routing).
 	OfflineAfter time.Duration
-	Log          *slog.Logger
-	Now          func() time.Time
-}
+	Clock        clock.Func
 
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
+	agents waiters
 }
 
 var (
@@ -55,7 +50,7 @@ func (s *Service) Get(ctx context.Context, id string) (model.Job, error) {
 	if !ids.Valid(id) {
 		return model.Job{}, ErrNotFound
 	}
-	j, found, err := store.Get[model.Job](ctx, s.Store.Jobs, store.ByID(id))
+	j, found, err := mongox.Get[model.Job](ctx, s.Store.Jobs, mongox.ByID(id))
 	switch {
 	case err != nil:
 		return j, unavailable(err)
@@ -94,24 +89,35 @@ func (s *Service) List(ctx context.Context, f Filter, before string, limit int) 
 	if len(f.Statuses) > 0 {
 		q = append(q, bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: f.Statuses}}})
 	}
-	js, err := store.PageDesc[model.Job](ctx, s.Store.Jobs, q, before, limit)
+	js, err := mongox.PageDesc[model.Job](ctx, s.Store.Jobs, q, before, limit)
 	if err != nil {
 		return nil, unavailable(err)
 	}
 	return js, nil
 }
 
+// effects are the event (when not empty) and the audit record (when action is not empty) of a write on j.
+func (s *Service) effects(ctx context.Context, j model.Job, event, action string) docstore.Effects {
+	var eff docstore.Effects
+	if event != "" {
+		eff.Events = []docstore.Event{{Type: event, Subject: j.ID, Site: j.SiteID, Data: model.JobEvent(j)}}
+	}
+	if action != "" {
+		eff.Audit = []audit.Record{s.Store.Record(ctx, action, j.ARN().String())}
+	}
+	return eff
+}
+
 // insert stores a new job with its event and audit record.
 func (s *Service) insert(ctx context.Context, j model.Job, event string) error {
-	rec := store.Record(ctx, "devices.job.create", j.ARN().String()).WithRef("type", j.Type)
+	eff := s.effects(ctx, j, event, "devices.job.create")
+	eff.Audit[0] = eff.Audit[0].WithRef("type", j.Type)
 	if j.DeviceID != "" {
-		rec = rec.WithRef("device", model.DeviceARN(j.SiteID, j.DeviceID).String())
+		eff.Audit[0] = eff.Audit[0].WithRef("device", model.DeviceARN(j.SiteID, j.DeviceID).String())
 	}
-	err := s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
-		if _, err := s.Store.Jobs.InsertOne(ctx, j); err != nil {
-			return err
-		}
-		return s.Store.Publish(ctx, event, j.ID, j.SiteID, model.JobEvent(j))
+	err := s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
+		_, err := s.Store.Jobs.InsertOne(ctx, j)
+		return eff, err
 	})
 	if err != nil {
 		return unavailable(err)
@@ -120,103 +126,67 @@ func (s *Service) insert(ctx context.Context, j model.Job, event string) error {
 	return nil
 }
 
-// transition moves j from one of the from statuses with set; it publishes event (when not empty) and
-// audits action. errState is returned when the job is no longer in a from status.
-func (s *Service) transition(ctx context.Context, j *model.Job, from []string, set bson.D, event, action string) error {
-	set = append(set, bson.E{Key: "updated_at", Value: s.now()})
-	var recs []audit.Record
-	if action != "" {
-		recs = append(recs, store.Record(ctx, action, j.ARN().String()))
-	}
-	err := s.Store.Tx(ctx, recs, func(ctx context.Context) error {
-		res, err := s.Store.Jobs.UpdateOne(ctx, bson.D{{Key: "_id", Value: j.ID}, {Key: "status", Value: bson.D{{Key: "$in", Value: from}}}},
-			bson.D{{Key: "$set", Value: set}})
-		if err != nil {
-			return err
-		}
-		if res.MatchedCount == 0 {
-			return errState
-		}
-		if err := mongoDecode(set, j); err != nil {
-			return err
-		}
-		if event == "" {
-			return nil
-		}
-		return s.Store.Publish(ctx, event, j.ID, j.SiteID, model.JobEvent(*j))
+// transition applies set to j when it is in one of the from statuses (errState otherwise) and returns
+// the new job; see effects for event and action.
+func (s *Service) transition(ctx context.Context, j model.Job, from []string, set bson.D, event, action string) (model.Job, error) {
+	set = append(set, bson.E{Key: "updated_at", Value: s.Clock.Now()})
+	filter := bson.D{{Key: "_id", Value: j.ID}, {Key: "status", Value: bson.D{{Key: "$in", Value: from}}}}
+	var next model.Job
+	err := s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
+		next = model.Job{}
+		err := s.Store.Jobs.FindOneAndUpdate(ctx, filter, bson.D{{Key: "$set", Value: set}},
+			options.FindOneAndUpdate().SetReturnDocument(options.After)).Decode(&next)
+		return s.effects(ctx, next, event, action), err
 	})
 	switch {
-	case errors.Is(err, errState):
-		return errState
+	case mongox.IsNotFound(err):
+		return j, errState
 	case err != nil:
-		return unavailable(err)
+		return j, unavailable(err)
 	}
-	s.wake(*j)
-	return nil
+	s.wake(next)
+	return next, nil
 }
 
-// mongoDecode applies a $set document to j (so events carry the new state).
-func mongoDecode(set bson.D, j *model.Job) error {
-	raw, err := bson.Marshal(j)
-	if err != nil {
-		return err
-	}
-	var m bson.M
-	if err := bson.Unmarshal(raw, &m); err != nil {
-		return err
-	}
-	for _, e := range set {
-		m[e.Key] = e.Value
-	}
-	raw, err = bson.Marshal(m)
-	if err != nil {
-		return err
-	}
-	*j = model.Job{}
-	return bson.Unmarshal(raw, j)
-}
-
-// wake notifies the agents that may take j.
+// wake wakes the agents that may take j.
 func (s *Service) wake(j model.Job) {
-	if s.Notify == nil || j.Status != model.JobQueued {
-		return
-	}
-	if j.DeviceID != "" {
-		s.Notify.Notify(j.DeviceID)
-	} else if j.Type == model.JobLabel {
-		s.Notify.Notify(labelKey(j.SiteID))
+	switch {
+	case j.Status != model.JobQueued:
+	case j.DeviceID != "":
+		s.agents.wake(j.DeviceID)
+	case j.Type == model.JobLabel:
+		s.agents.wake(labelKey(j.SiteID))
 	}
 }
 
 func labelKey(site string) string { return "labels:" + site }
 
-// Notifier wakes long-polling agents of this replica (other replicas poll the store periodically).
-type Notifier struct {
-	mu      sync.Mutex
-	waiters map[string]chan struct{}
+// waiters wakes the long-polling agents of this replica (the others poll the store periodically).
+type waiters struct {
+	mu    sync.Mutex
+	byKey map[string]chan struct{}
 }
 
-// Wait returns a channel closed at the next notification of key.
-func (n *Notifier) Wait(key string) <-chan struct{} {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if n.waiters == nil {
-		n.waiters = map[string]chan struct{}{}
+// wait returns a channel closed at the next wake of key.
+func (w *waiters) wait(key string) <-chan struct{} {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.byKey == nil {
+		w.byKey = map[string]chan struct{}{}
 	}
-	ch, ok := n.waiters[key]
+	ch, ok := w.byKey[key]
 	if !ok {
 		ch = make(chan struct{})
-		n.waiters[key] = ch
+		w.byKey[key] = ch
 	}
 	return ch
 }
 
-// Notify wakes the waiters of key.
-func (n *Notifier) Notify(key string) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if ch, ok := n.waiters[key]; ok {
+func (w *waiters) wake(key string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if ch, ok := w.byKey[key]; ok {
 		close(ch)
-		delete(n.waiters, key)
+		delete(w.byKey, key)
 	}
 }

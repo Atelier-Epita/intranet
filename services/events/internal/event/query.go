@@ -14,7 +14,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/events/internal/store"
 )
 
 // MaxCandidates bounds the events expanded for one occurrence query.
@@ -49,9 +48,9 @@ func (s *Service) base(a Access, f Filter) bson.D {
 
 // List returns a page of visible events ordered by ID, as the reader sees them (see Access.View).
 func (s *Service) List(ctx context.Context, a Access, f Filter, after string, limit int) ([]Event, error) {
-	found, err := store.Page[Event](ctx, s.Store.Calendar, s.base(a, f), after, limit)
+	found, err := mongox.Page[Event](ctx, s.Store.Calendar, s.base(a, f), after, limit)
 	if err != nil {
-		return nil, problem.Unavailable("event store unavailable").Wrap(err)
+		return nil, unavailable(err)
 	}
 	out := make([]Event, 0, len(found))
 	for _, e := range found {
@@ -69,10 +68,10 @@ func (s *Service) Window(ctx context.Context, from, to time.Time, a Access, f Fi
 			bson.D{{Key: "last_end", Value: nil}},
 			bson.D{{Key: "last_end", Value: bson.D{{Key: "$gt", Value: from}}}},
 		}})
-	out, err := store.Find[Event](ctx, s.Store.Calendar, d,
+	out, err := mongox.Find[Event](ctx, s.Store.Calendar, d,
 		options.Find().SetSort(bson.D{{Key: "first_start", Value: 1}}).SetLimit(MaxCandidates))
 	if err != nil {
-		return nil, problem.Unavailable("event store unavailable").Wrap(err)
+		return nil, unavailable(err)
 	}
 	return out, nil
 }

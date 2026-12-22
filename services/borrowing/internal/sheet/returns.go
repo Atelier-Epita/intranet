@@ -8,6 +8,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
 // Return records returned items (partial returns allowed); the sheet is returned once every
@@ -18,18 +19,16 @@ func (s *Service) Return(ctx context.Context, id string, in ReturnInput) (Sheet,
 		return sh, err
 	}
 	if !sh.Active() {
-		return sh, wrongStatus("sheet_not_active", "only checked out sheets accept returns")
+		return sh, problem.Conflict("sheet_not_active", "only checked out sheets accept returns")
 	}
 	if err := in.Validate(sh); err != nil {
 		return sh, err
 	}
-	if in.PhotoIDs == nil {
-		in.PhotoIDs = []string{}
-	}
+	in.PhotoIDs = nonNil(in.PhotoIDs)
 	if err := s.checkFiles(ctx, sh, "photo_ids", in.PhotoIDs); err != nil {
 		return sh, err
 	}
-	now, expected := s.now(), sh.Version
+	now := s.Now.Now()
 	r := Return{ID: ids.New(), ItemIDs: in.ItemIDs, PhotoIDs: in.PhotoIDs, ConditionNote: strings.TrimSpace(in.ConditionNote),
 		ReturnedBy: principal.FromContext(ctx).ID, At: now}
 	for i := range sh.Lines {
@@ -44,7 +43,7 @@ func (s *Service) Return(ctx context.Context, id string, in ReturnInput) (Sheet,
 		sh.Status, sh.ReturnedAt = StatusReturned, &now
 		changes = append(changes, eventstore.Change{Type: EventReturned, Data: ResolvedData{SheetID: sh.ID, SiteID: sh.SiteID}})
 	}
-	if err := s.save(ctx, &sh, expected, "return", changes...); err != nil {
+	if err := s.save(ctx, &sh, sh.Version, "return", changes...); err != nil {
 		return sh, err
 	}
 	if sh.Status == StatusReturned {

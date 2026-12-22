@@ -4,17 +4,14 @@ package sources
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"regexp"
 	"time"
 
-	"github.com/twmb/franz-go/pkg/kgo"
-
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
-	"github.com/Atelier-Epita/intranet/services/notifications/internal/clients"
+	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/dispatch"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
 )
@@ -44,9 +41,10 @@ type OptIns interface {
 	OptedIn(ctx context.Context, typ string) ([]string, error)
 }
 
-// Directory lists active members.
+// Directory lists active members and caches their contacts.
 type Directory interface {
-	ActiveIDs(ctx context.Context, maxIDs int) ([]string, error)
+	ActiveIDs(ctx context.Context, limit int) ([]string, error)
+	Forget(id string)
 }
 
 // Creators remembers who created finance invoices.
@@ -75,31 +73,47 @@ type Handler struct {
 
 type mapper func(ctx context.Context, h *Handler, ev cloudevent.Event) error
 
-var mappers = map[string]mapper{}
+const memberErased = "members.member.erased"
 
-func on(typ string, m mapper) { mappers[typ] = m }
+var mappers = map[string]mapper{
+	"borrowing.reminder.due_soon":      reminder(catalog.BorrowingDueSoon),
+	"borrowing.reminder.overdue":       reminder(catalog.BorrowingOverdue),
+	"borrowing.sheet.submitted":        sheetSubmitted,
+	"inventory.stock.low":              stockLow,
+	"inventory.issue.reported":         issueReported,
+	"inventory.maintenance.task_due":   maintenanceDue,
+	"projects.project.member_added":    memberAdded,
+	"events.event.created":             eventCreated,
+	"finance.purchase.requested":       approvalRequested(catalog.FinancePurchaseReq, "purchase", "finance.purchase.approve"),
+	"finance.purchase.approved":        decided(catalog.FinancePurchaseDone, "purchase", "approved"),
+	"finance.purchase.refused":         decided(catalog.FinancePurchaseDone, "purchase", "rejected"),
+	"finance.expense.submitted":        approvalRequested(catalog.FinanceExpenseReq, "expense", "finance.expense.approve"),
+	"finance.expense.approved":         decided(catalog.FinanceExpenseDone, "expense", "approved"),
+	"finance.expense.refused":          decided(catalog.FinanceExpenseDone, "expense", "rejected"),
+	"finance.invoice.created":          invoiceCreated,
+	"finance.invoice.payment_applied":  invoicePaid,
+	"bank.connection.consent_expiring": consent(catalog.BankConsentExpiring),
+	"bank.connection.consent_expired":  consent(catalog.BankConsentExpired),
+	"notifications.broadcast.created":  broadcastCreated,
+	"members.member.deleted":           memberChanged,
+	"members.member.restored":          memberChanged,
+	memberErased:                       memberChanged,
+}
 
 var (
-	idRe   = regexp.MustCompile(`^[0-9A-Za-z_-]{1,64}$`)
-	siteRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+	idRe     = regexp.MustCompile(`^[0-9A-Za-z_-]{1,64}$`)
+	memberRe = regexp.MustCompile(`^[0-9a-f-]{36}$`)
 )
 
-func validID(s string) bool   { return idRe.MatchString(s) }
-func validSite(s string) bool { return siteRe.MatchString(s) }
+func validID(s string) bool { return idRe.MatchString(s) }
 
-// Handle implements kafkax.Handler. Malformed and unrelated events are skipped; store, authz and
-// members errors are retried by the consumer.
-func (h *Handler) Handle(ctx context.Context, rec *kgo.Record) error {
-	var ev cloudevent.Event
-	if err := json.Unmarshal(rec.Value, &ev); err != nil || ev.ID == "" {
-		h.Log.WarnContext(ctx, "dropping malformed event", "topic", rec.Topic, "offset", rec.Offset)
-		return nil
-	}
+// Handle implements kafkax.EventFunc. Unrelated events are skipped; store, authz and members errors
+// are retried by the consumer.
+func (h *Handler) Handle(ctx context.Context, ev cloudevent.Event) error {
 	m, ok := mappers[ev.Type]
-	if !ok {
+	if !ok || ev.ID == "" { // the ID is the idempotency key of the deliveries
 		return nil
 	}
-	ctx = principal.WithContext(ev.Context(ctx), principal.Principal{ID: clients.ServiceID, Kind: principal.KindService, RequestID: ev.ID})
 	return m(ctx, h, ev)
 }
 
@@ -136,15 +150,11 @@ func clip(s string, n int) string {
 	return string(r[:n])
 }
 
-func siteARN(site string) arn.ARN { return arn.New("settings", site, "site", site) }
-
-func projectARN(site, id string) arn.ARN { return arn.New("projects", site, "project", id) }
-
 // parents returns the site parent and, when set and valid, the project parent.
 func parents(site, project string) []arn.ARN {
-	ps := []arn.ARN{siteARN(site)}
+	ps := []arn.ARN{arn.Site(site)}
 	if validID(project) {
-		ps = append(ps, projectARN(site, project))
+		ps = append(ps, arn.Project(site, project))
 	}
 	return ps
 }

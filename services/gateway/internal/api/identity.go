@@ -47,11 +47,11 @@ func (g *Gateway) identity(c *gin.Context) {
 		if p, ok = g.bearerPrincipal(c, h, ip); !ok {
 			return
 		}
-	} else if ck, err := r.Cookie(CookieName); err == nil && ck.Value != "" {
-		s, err := g.Sessions.Get(r.Context(), ck.Value)
+	} else if id := cookie(c, CookieName); id != "" {
+		s, err := g.Sessions.Get(r.Context(), id)
 		switch {
 		case errors.Is(err, session.ErrNotFound):
-			g.clearCookie(c)
+			g.clearSession(c)
 		case err != nil:
 			httpx.Fail(c, unavailable("session_unavailable", "session store unavailable", err))
 			return
@@ -89,27 +89,21 @@ func (g *Gateway) apiKeyPrincipal(c *gin.Context, raw, ip string) (principal.Pri
 		httpx.Fail(c, unavailable("authz_unavailable", "authorization service unavailable", err))
 		return p, false
 	}
-	refs := map[string]string{"reason": reason(err)}
-	if key.ID != "" {
-		refs["key_id"] = key.ID
-	}
 	detail := "invalid API key"
 	if errors.Is(err, apikey.ErrIPNotAllowed) {
 		detail = "API key not allowed from this address"
 	}
-	g.authFailure(c, ip, "gateway.apikey.authenticate", refs, detail)
+	g.authFailure(c, ip, "gateway.apikey.authenticate", reason(err), key.ID, detail)
 	return p, false
 }
 
 // authFailure audits a denied bearer credential, counts it against the per-IP failure limit and
 // fails the request with 401 (or 429 once the limit is reached).
-func (g *Gateway) authFailure(c *gin.Context, ip, action string, refs map[string]string, detail string) {
+func (g *Gateway) authFailure(c *gin.Context, ip, action, reason, keyID, detail string) {
 	actor := principal.Anonymous(ip, c.GetString(httpx.RequestIDKey))
-	rec := audit.New(principal.WithContext(c.Request.Context(), actor), events.Source, action, "", audit.Denied)
-	for _, k := range []string{"key_id", "reason"} {
-		if v, ok := refs[k]; ok {
-			rec = rec.WithRef(k, v)
-		}
+	rec := audit.New(principal.WithContext(c.Request.Context(), actor), events.Source, action, "", audit.Denied).WithRef("reason", reason)
+	if keyID != "" {
+		rec = rec.WithRef("key_id", keyID)
 	}
 	g.Events.Audit(rec)
 	if res := g.Limiter.AuthFailure(c.Request.Context(), ip); !res.Allowed {
@@ -146,12 +140,16 @@ func (g *Gateway) refresh(c *gin.Context, s *session.Session) *session.Session {
 			return s
 		}
 		_ = g.Sessions.Delete(ctx, s.ID)
-		g.clearCookie(c)
+		g.clearSession(c)
 		g.sessionEvent(c, events.SessionEnded, s.UserID, s.Method, "refresh_failed", false)
 		return nil
 	}
 	s.AccessToken, s.RefreshToken, s.IDToken, s.TokenExpiry = t.Access, t.Refresh, t.ID, t.Expiry
-	if err := g.Sessions.Save(ctx, s); err != nil {
+	err = g.Sessions.Update(ctx, s)
+	if errors.Is(err, session.ErrNotFound) {
+		return nil // logged out meanwhile
+	}
+	if err != nil {
 		g.Log.WarnContext(ctx, "session save after refresh failed", "err", err)
 	}
 	return s

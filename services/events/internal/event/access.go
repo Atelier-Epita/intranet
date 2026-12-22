@@ -4,6 +4,8 @@ import (
 	"slices"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
+
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 )
 
 // BusyTitle replaces the title of private events shown as reserved.
@@ -22,22 +24,14 @@ const (
 	Full
 )
 
-// Scope is a set of events granted by a permission (see authzclient.Scope).
-type Scope struct {
-	All      bool
-	Sites    []string
-	Projects []string
-	IDs      []string
-}
-
 // covers reports whether e is in s.
-func (s Scope) covers(e Event) bool {
+func covers(s authzclient.Scope, e Event) bool {
 	return s.All || slices.Contains(s.Sites, e.SiteID) || (e.ProjectID != "" && slices.Contains(s.Projects, e.ProjectID)) ||
 		slices.Contains(s.IDs, e.ID)
 }
 
 // conds returns the query conditions matching s, ignoring All (nil when s is empty).
-func (s Scope) conds() bson.A {
+func conds(s authzclient.Scope) bson.A {
 	var or bson.A
 	in := func(field string, v []string) {
 		if len(v) > 0 {
@@ -58,9 +52,9 @@ type Access struct {
 	RoleIDs        []string
 	ProjectRoleIDs []string
 	// Manage sees every event (events.event.update, or manage_all in admin mode).
-	Manage Scope
+	Manage authzclient.Scope
 	// ReadPrivate sees the private events inviting read_private holders.
-	ReadPrivate Scope
+	ReadPrivate authzclient.Scope
 }
 
 // Level returns what the reader sees of e. This is the single visibility rule; filter mirrors it.
@@ -77,8 +71,8 @@ func (a Access) Level(e Event) Level {
 // invited reports whether the reader sees the details of a private event.
 func (a Access) invited(e Event) bool {
 	uid := a.UserID != "" && (e.CreatedBy == a.UserID || slices.Contains(e.Invitees.UserIDs, a.UserID))
-	return uid || a.Manage.covers(e) || invited(e.Invitees.RoleIDs, a.RoleIDs) ||
-		invited(e.Invitees.ProjectRoleIDs, a.ProjectRoleIDs) || (e.InvitesReadPrivate() && a.ReadPrivate.covers(e))
+	return uid || covers(a.Manage, e) || invited(e.Invitees.RoleIDs, a.RoleIDs) ||
+		invited(e.Invitees.ProjectRoleIDs, a.ProjectRoleIDs) || (e.InvitesReadPrivate() && covers(a.ReadPrivate, e))
 }
 
 // View returns e as the reader sees it (API times, redacted when busy); ok is false when hidden.
@@ -109,10 +103,10 @@ func (a Access) filter() bson.D {
 	if len(a.ProjectRoleIDs) > 0 {
 		eq("invitees.project_role_ids", bson.D{{Key: "$in", Value: a.ProjectRoleIDs}})
 	}
-	or = append(or, a.Manage.conds()...)
+	or = append(or, conds(a.Manage)...)
 	// Unset means invited (events created before invitations).
 	open := bson.D{{Key: "invite_read_private_holders", Value: bson.D{{Key: "$ne", Value: false}}}}
-	if rp := a.ReadPrivate.conds(); a.ReadPrivate.All {
+	if rp := conds(a.ReadPrivate); a.ReadPrivate.All {
 		or = append(or, open)
 	} else if len(rp) > 0 {
 		or = append(or, bson.D{{Key: "$and", Value: bson.A{open, bson.D{{Key: "$or", Value: rp}}}}})

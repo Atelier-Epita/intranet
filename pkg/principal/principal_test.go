@@ -5,6 +5,8 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,6 +41,24 @@ func TestSignVerify(t *testing.T) {
 	}
 	if out.ID != "u1" || !out.AdminMode || !out.AuthTime.Equal(in.AuthTime) {
 		t.Fatalf("got %+v", out)
+	}
+}
+
+// TestBearer: the marker survives signature and is absent from the tokens of sessions, as in older ones.
+func TestBearer(t *testing.T) {
+	s, v := newPair(t)
+	for _, bearer := range []bool{true, false} {
+		tok, err := s.Sign(Principal{ID: "u1", Kind: KindUser, Bearer: bearer})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out, err := v.Verify(tok); err != nil || out.Bearer != bearer {
+			t.Errorf("bearer %v: %+v %v", bearer, out, err)
+		}
+		b, _ := json.Marshal(Principal{ID: "u1", Kind: KindUser, Bearer: bearer})
+		if strings.Contains(string(b), "bearer") != bearer {
+			t.Errorf("claims %s", b)
+		}
 	}
 }
 
@@ -140,5 +160,12 @@ func TestHelpers(t *testing.T) {
 	}
 	if (Principal{ID: "p", Kind: KindAPIKey, OwnerKind: OwnerProject}).UserID() != "" {
 		t.Fatal("project key has no user")
+	}
+}
+
+func TestServiceContext(t *testing.T) {
+	admin := Principal{ID: "u", Kind: KindUser, AdminMode: true, IP: "::1", RequestID: "r"}
+	if p := FromContext(ServiceContext(WithContext(context.Background(), admin), "svc")); p != (Principal{ID: "svc", Kind: KindService, RequestID: "r"}) {
+		t.Fatalf("principal %+v", p)
 	}
 }

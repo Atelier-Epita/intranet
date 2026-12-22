@@ -2,14 +2,13 @@ package history
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"time"
 
-	"github.com/twmb/franz-go/pkg/kgo"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
+	"github.com/Atelier-Epita/intranet/pkg/kafkax"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 )
 
@@ -27,7 +26,7 @@ type RoleChange struct {
 	At        time.Time `bson:"at"`
 }
 
-var actions = map[string]string{"authz.assignment.created": "assigned", "authz.assignment.deleted": "unassigned"}
+var actions = map[string]string{"authz.assignment.created": "assigned", "authz.assignment.removed": "unassigned"}
 
 type assignment struct {
 	RoleID      string `json:"role_id"`
@@ -38,13 +37,8 @@ type assignment struct {
 }
 
 // Handler projects role assignments. Unknown or malformed events are skipped; store errors are retried.
-func Handler(coll *mongo.Collection, log *slog.Logger) func(context.Context, *kgo.Record) error {
-	return func(ctx context.Context, rec *kgo.Record) error {
-		var ev cloudevent.Event
-		if err := json.Unmarshal(rec.Value, &ev); err != nil {
-			log.WarnContext(ctx, "dropping malformed event", "topic", rec.Topic, "offset", rec.Offset)
-			return nil
-		}
+func Handler(coll *mongo.Collection, log *slog.Logger) kafkax.EventFunc {
+	return func(ctx context.Context, ev cloudevent.Event) error {
 		action, ok := actions[ev.Type]
 		if !ok {
 			return nil
@@ -61,7 +55,7 @@ func Handler(coll *mongo.Collection, log *slog.Logger) func(context.Context, *kg
 		if at.IsZero() {
 			at = time.Now().UTC()
 		}
-		_, err := coll.InsertOne(ev.Context(ctx), RoleChange{ID: ev.ID, MemberID: a.SubjectID, RoleID: a.RoleID,
+		_, err := coll.InsertOne(ctx, RoleChange{ID: ev.ID, MemberID: a.SubjectID, RoleID: a.RoleID,
 			RoleName: a.RoleName, ProjectID: a.ProjectID, Action: action, At: at})
 		if mongox.IsDuplicate(err) {
 			return nil

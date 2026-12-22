@@ -3,11 +3,8 @@ package api
 import (
 	"context"
 
-	"github.com/gin-gonic/gin"
-
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
-	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 )
 
@@ -48,31 +45,12 @@ func withCaps[T any](h *Handler, ctx context.Context, docs []T, plan planFunc[T]
 		apply[i] = plan(p, &docs[i])
 	}
 	res := make([]bool, len(p.items))
-	if len(p.items) > 0 {
-		if errs, err := h.authz(ctx).CheckMany(ctx, p.items); err == nil {
-			for i, e := range errs {
-				res[i] = e == nil
-			}
+	if errs, err := h.authz(ctx).CheckMany(ctx, p.items); err == nil {
+		for i, e := range errs {
+			res[i] = e == nil
 		}
 	}
 	for _, a := range apply {
 		a(res)
 	}
-}
-
-// sendDoc writes doc with the caller's capabilities, or fails with err.
-func sendDoc[T any](h *Handler, c *gin.Context, status int, doc T, err error, plan planFunc[T]) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	docs := []T{doc}
-	withCaps(h, c.Request.Context(), docs, plan)
-	c.JSON(status, docs[0])
-}
-
-// sendPage writes a page (items fetched with limit+1) with the caller's capabilities.
-func sendPage[T any](h *Handler, c *gin.Context, items []T, limit int, id func(T) string, plan planFunc[T]) {
-	withCaps(h, c.Request.Context(), items[:min(len(items), limit)], plan)
-	page(c, items, limit, id)
 }

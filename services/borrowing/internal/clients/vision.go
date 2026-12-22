@@ -4,13 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"mime/multipart"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 )
 
 // Identity is the vision extraction result; every field stays editable by the user.
@@ -31,60 +32,60 @@ type Code struct {
 	Format     string `json:"format"`
 }
 
-// Vision calls the vision service with a borrowing service principal.
-type Vision struct {
-	BaseURL string
-	HTTP    *http.Client
-	// Signer signs the service principal; nil disables vision features.
-	Signer *principal.Signer
-}
-
 // Image is an uploaded picture.
 type Image struct {
 	Name string
 	Data []byte
 }
 
-func (v *Vision) post(ctx context.Context, path string, fields map[string]string, field string, imgs []Image, out any) error {
-	if v.Signer == nil {
+// Vision calls the vision service as the borrowing service principal.
+type Vision struct {
+	base string
+	// client is nil without signer: vision features are then disabled.
+	client *svcclient.Client
+}
+
+// NewVision returns a client of the vision service at baseURL; a nil signer disables it.
+func NewVision(baseURL string, signer *principal.Signer) *Vision {
+	v := &Vision{base: strings.TrimRight(baseURL, "/")}
+	if signer != nil {
+		v.client = newClient("vision", "", time.Minute, svcclient.Service(signer, "borrowing"))
+	}
+	return v
+}
+
+// post sends images in the multipart field, with the document kind when set.
+func (v *Vision) post(ctx context.Context, path, kind, field string, imgs []Image, out any) error {
+	if v.client == nil {
 		return problem.Unavailable("vision is not configured")
 	}
-	tok, err := v.Signer.Sign(principal.Principal{
-		ID: "borrowing", Kind: principal.KindService, RequestID: principal.FromContext(ctx).RequestID,
-	})
-	if err != nil {
-		return problem.Internal(err)
-	}
+	// Writes to a buffer cannot fail.
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
-	for k, val := range fields {
-		_ = mw.WriteField(k, val)
+	if kind != "" {
+		_ = mw.WriteField("kind", kind)
 	}
-	for i, img := range imgs {
-		name := img.Name
-		if name == "" {
-			name = fmt.Sprintf("image-%d", i)
-		}
-		w, err := mw.CreateFormFile(field, name)
-		if err != nil {
-			return problem.Internal(err)
-		}
+	for _, img := range imgs {
+		w, _ := mw.CreateFormFile(field, img.Name)
 		_, _ = w.Write(img.Data)
 	}
 	_ = mw.Close()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(v.BaseURL, "/")+path, &body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, v.base+path, &body)
 	if err != nil {
 		return problem.Internal(err)
 	}
 	req.Header.Set("Content-Type", mw.FormDataContentType())
-	req.Header.Set(principal.Header, tok)
-	return v.fail(doJSON(v.HTTP, req, "vision", out))
-}
-
-// fail turns access errors into an internal failure: vision must accept the service principal.
-func (v *Vision) fail(err error) error {
-	if errors.Is(err, ErrForbidden) || errors.Is(err, ErrNotFound) {
+	err = v.client.Do(req, out)
+	if errors.Is(err, svcclient.ErrForbidden) || errors.Is(err, svcclient.ErrNotFound) {
 		return problem.BadGateway("vision rejected the request").Wrap(err)
+	}
+	switch svcclient.Status(err) {
+	case http.StatusRequestEntityTooLarge:
+		return problem.PayloadTooLarge("image is too large")
+	case http.StatusUnsupportedMediaType:
+		return problem.UnsupportedMediaType("unsupported image format")
+	case http.StatusBadRequest, http.StatusUnprocessableEntity:
+		return problem.Validation(map[string]string{"image": "invalid"})
 	}
 	return err
 }
@@ -93,7 +94,7 @@ func (v *Vision) fail(err error) error {
 // kind is auto, fr_id_card or epita_card.
 func (v *Vision) ExtractIdentity(ctx context.Context, img Image, kind string) (Identity, error) {
 	var out Identity
-	err := v.post(ctx, "/v1/extract/identity", map[string]string{"kind": kind}, "image", []Image{img}, &out)
+	err := v.post(ctx, "/v1/extract/identity", kind, "image", []Image{img}, &out)
 	if out.Warnings == nil {
 		out.Warnings = []string{}
 	}
@@ -105,6 +106,6 @@ func (v *Vision) DetectQR(ctx context.Context, imgs []Image) ([]Code, error) {
 	var out struct {
 		Codes []Code `json:"codes"`
 	}
-	err := v.post(ctx, "/v1/detect/qr", nil, "images", imgs, &out)
+	err := v.post(ctx, "/v1/detect/qr", "", "images", imgs, &out)
 	return out.Codes, err
 }

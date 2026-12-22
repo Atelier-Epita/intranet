@@ -39,27 +39,27 @@ func (g *Gateway) bearerPrincipal(c *gin.Context, header, ip string) (principal.
 }
 
 func (g *Gateway) accessTokenPrincipal(c *gin.Context, raw, ip string) (principal.Principal, bool) {
-	a, err := g.OIDC.VerifyAccess(c.Request.Context(), raw, g.Cfg.OAuthAudiences)
+	sub, err := g.OIDC.VerifyAccess(c.Request.Context(), raw, g.Cfg.OAuthAudiences)
 	switch {
 	case errors.Is(err, oidcauth.ErrInvalidAccessToken):
-		g.authFailure(c, ip, "gateway.oauth.authenticate", map[string]string{"reason": "invalid"}, "invalid access token")
+		g.authFailure(c, ip, "gateway.oauth.authenticate", "invalid", "", "invalid access token")
 		return principal.Principal{}, false
 	case err != nil:
 		httpx.Fail(c, unavailable("idp_unavailable", "identity provider unavailable", err))
 		return principal.Principal{}, false
 	}
-	return principal.Principal{ID: a.Subject, Kind: principal.KindUser}, true
+	return principal.Principal{ID: sub, Kind: principal.KindUser, Bearer: true}, true
 }
 
 func (g *Gateway) devSessionPrincipal(c *gin.Context, raw, ip string) (principal.Principal, bool) {
 	s, err := g.Sessions.Get(c.Request.Context(), raw)
 	switch {
 	case errors.Is(err, session.ErrNotFound):
-		g.authFailure(c, ip, "gateway.session.bearer", map[string]string{"reason": "invalid"}, "invalid bearer token")
+		g.authFailure(c, ip, "gateway.session.bearer", "invalid", "", "invalid bearer token")
 		return principal.Principal{}, false
 	case err != nil:
 		httpx.Fail(c, unavailable("session_unavailable", "session store unavailable", err))
 		return principal.Principal{}, false
 	}
-	return principal.Principal{ID: s.UserID, Kind: principal.KindUser}, true
+	return principal.Principal{ID: s.UserID, Kind: principal.KindUser, Bearer: true}, true
 }

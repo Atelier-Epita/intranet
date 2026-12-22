@@ -5,9 +5,9 @@ import (
 	"slices"
 	"strings"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
@@ -15,40 +15,34 @@ import (
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
 
-// codeRetries bounds the attempts after a code collision (40 random bits make one very unlikely).
-const codeRetries = 3
-
 // products loads the catalogue products of the order lines (deleted ones included).
 func (s *Service) products(ctx context.Context, o order.Order) (map[string]catalog.Product, error) {
-	out := map[string]catalog.Product{}
+	var list []string
 	for _, l := range o.Lines {
-		if l.ProductID == "" || out[l.ProductID].ID != "" {
-			continue
+		if l.ProductID != "" {
+			list = append(list, l.ProductID)
 		}
-		p, err := s.Catalog.LoadProduct(ctx, l.ProductID)
-		if problem.From(err).Status == 404 {
-			p, err = s.Catalog.LoadDeletedProduct(ctx, l.ProductID)
-		}
-		switch {
-		case problem.From(err).Status == 404:
-			continue
-		case err != nil:
-			return nil, err
-		}
+	}
+	out := map[string]catalog.Product{}
+	if len(list) == 0 {
+		return out, nil
+	}
+	ps, err := store.Find[catalog.Product](ctx, mongox.Primary(s.Store.Products), store.By("_id", store.In(list)))
+	for _, p := range ps {
 		out[p.ID] = p
 	}
-	return out, nil
+	return out, err
 }
 
 // existing counts what the order already has in production.
 func (s *Service) existing(ctx context.Context, orderID string) (Existing, []Item, []Task, error) {
-	items, err := store.Find[Item](ctx, s.Store.Items, bson.D{{Key: "order_id", Value: orderID}})
+	items, err := s.itemsBy(ctx, "order_id", orderID)
 	if err != nil {
-		return Existing{}, nil, nil, store.Unavailable(err)
+		return Existing{}, nil, nil, err
 	}
-	tasks, err := store.Find[Task](ctx, s.Store.Tasks, bson.D{{Key: "order_id", Value: orderID}})
+	tasks, err := s.tasksBy(ctx, "order_id", orderID)
 	if err != nil {
-		return Existing{}, nil, nil, store.Unavailable(err)
+		return Existing{}, nil, nil, err
 	}
 	have := Existing{Units: map[string]int{}, OrderTasks: map[string]bool{}, Total: len(items)}
 	for _, it := range items {
@@ -64,24 +58,13 @@ func (s *Service) existing(ctx context.Context, orderID string) (Existing, []Ite
 	return have, items, tasks, nil
 }
 
-func projectName(o order.Order) string {
-	n := "Commande " + o.Number
-	if o.Subject != "" {
-		n += " — " + o.Subject
-	}
-	if r := []rune(n); len(r) > MaxName {
-		n = string(r[:MaxName])
-	}
-	return n
-}
-
 // CreateProject creates the project of a confirmed order (in the caller's name) and the production
 // items and tasks of its lines. A confirmed order moves to in_production.
 func (s *Service) CreateProject(ctx context.Context, o order.Order) (order.Order, error) {
 	switch {
 	case o.ProjectID != "":
 		return o, problem.Conflict("project_exists", "the order already has a project")
-	case o.Status != order.StatusConfirmed && o.Status != order.StatusInProduction && o.Status != order.StatusReady:
+	case !o.CanProduce():
 		return o, problem.Conflict("order_not_confirmed", "only confirmed orders can be produced")
 	}
 	products, err := s.products(ctx, o)
@@ -89,22 +72,19 @@ func (s *Service) CreateProject(ctx context.Context, o order.Order) (order.Order
 		return o, err
 	}
 	// Plan before creating the project, so that an invalid order leaves nothing behind.
-	if _, err := Build(o, "", products, Existing{}, ids.New, s.newCode, "", s.now()); err != nil {
+	if _, err := Build(o, "", products, Existing{}, ids.New, s.newCode, "", s.Clock.Now()); err != nil {
 		return o, err
 	}
-	pid, err := s.Projects.Create(ctx, ProjectInput{Name: projectName(o), SiteID: o.SiteID, CustomerID: o.CustomerID,
+	pid, err := s.Projects.Create(ctx, ProjectInput{Name: o.Title(200), SiteID: o.SiteID, CustomerID: o.CustomerID,
 		OrderID: o.ID, Description: "Projet créé depuis la commande " + o.Number})
 	if err != nil {
 		return o, err
 	}
 	var out order.Order
-	for attempt := 0; ; attempt++ {
+	err = withNewCodes(func() (err error) {
 		out, err = s.createItems(ctx, o, pid, products)
-		if err != nil && problem.From(err).Code == "item_exists" && attempt < codeRetries {
-			continue
-		}
-		break
-	}
+		return err
+	})
 	if err != nil {
 		// Do not leave a project without items behind; the removal is best effort.
 		_ = s.Projects.Delete(ctx, pid)
@@ -115,7 +95,7 @@ func (s *Service) CreateProject(ctx context.Context, o order.Order) (order.Order
 
 func (s *Service) createItems(ctx context.Context, o order.Order, projectID string, products map[string]catalog.Product) (order.Order, error) {
 	actor := principal.FromContext(ctx).ID
-	plan, err := Build(o, projectID, products, Existing{}, ids.New, s.newCode, actor, s.now())
+	plan, err := Build(o, projectID, products, Existing{}, ids.New, s.newCode, actor, s.Clock.Now())
 	if err != nil {
 		return o, err
 	}
@@ -128,24 +108,15 @@ func (s *Service) createItems(ctx context.Context, o order.Order, projectID stri
 	for i, it := range plan.Items {
 		evs[i] = s.event(ctx, o.ID, it.ID, "", ActCreated, map[string]string{"code": it.Code})
 	}
-	err = s.write(ctx, "item", func(ctx context.Context) (store.Effects, error) {
+	err = s.Store.Write(ctx, "item", func(ctx context.Context) (docstore.Effects, error) {
 		if err := s.Orders.Persist(ctx, &o); err != nil {
-			return store.Effects{}, err
+			return docstore.Effects{}, err
 		}
-		if err := s.insertItems(ctx, plan.Items, plan.Tasks); err != nil {
-			return store.Effects{}, err
-		}
-		if err := s.insertEvents(ctx, evs); err != nil {
-			return store.Effects{}, err
-		}
-		return store.Effects{
-			Events: []store.Event{
-				{Type: "sales.order.project_created", Subject: o.ID, Site: o.SiteID, Data: o.EventData()},
-				{Type: "sales.item.created", Subject: o.ID, Site: o.SiteID, Data: Data{OrderID: o.ID, SiteID: o.SiteID,
-					ProjectID: projectID, Count: len(plan.Items)}},
-			},
-			Audit: audits(ctx, "sales.order.create_project", o.ARN().String()),
-		}, nil
+		eff := s.Store.Effect(ctx, docstore.Event{Type: "sales.order.project_created", Subject: o.ID, Site: o.SiteID, Data: o.EventData()},
+			"sales.order.create_project", o.ARN().String())
+		eff.Events = append(eff.Events, docstore.Event{Type: "sales.item.created", Subject: o.ID, Site: o.SiteID,
+			Data: Data{OrderID: o.ID, SiteID: o.SiteID, ProjectID: projectID, Count: len(plan.Items)}})
+		return eff, s.insert(ctx, plan.Items, plan.Tasks, evs)
 	})
 	return o, err
 }
@@ -173,13 +144,11 @@ func (s *Service) Sync(ctx context.Context, o order.Order) (Synced, error) {
 		return Synced{}, err
 	}
 	var res Synced
-	for attempt := 0; ; attempt++ {
+	err = withNewCodes(func() (err error) {
 		res, err = s.syncOnce(ctx, o, products)
-		if err != nil && problem.From(err).Code == "item_exists" && attempt < codeRetries {
-			continue
-		}
-		return res, err
-	}
+		return err
+	})
+	return res, err
 }
 
 func (s *Service) syncOnce(ctx context.Context, o order.Order, products map[string]catalog.Product) (Synced, error) {
@@ -188,7 +157,7 @@ func (s *Service) syncOnce(ctx context.Context, o order.Order, products map[stri
 		return Synced{}, err
 	}
 	actor := principal.FromContext(ctx).ID
-	plan, err := Build(o, o.ProjectID, products, have, ids.New, s.newCode, actor, s.now())
+	plan, err := Build(o, o.ProjectID, products, have, ids.New, s.newCode, actor, s.Clock.Now())
 	if err != nil {
 		return Synced{}, err
 	}
@@ -206,27 +175,19 @@ func (s *Service) syncOnce(ctx context.Context, o order.Order, products map[stri
 		evs = append(evs, s.event(ctx, o.ID, it.ID, "", ActCreated, map[string]string{"code": it.Code}))
 	}
 	for i := range cancel {
-		cancel[i].Status, cancel[i].UpdatedAt = ItemCancelled, s.now()
+		cancel[i].Status, cancel[i].UpdatedAt = ItemCancelled, s.Clock.Now()
 		cancel[i].Version++
 		evs = append(evs, s.event(ctx, o.ID, cancel[i].ID, "", ActCancelled, map[string]string{"reason": "quantity"}))
 	}
-	err = s.write(ctx, "item", func(ctx context.Context) (store.Effects, error) {
+	err = s.Store.Write(ctx, "item", func(ctx context.Context) (docstore.Effects, error) {
 		for _, it := range cancel {
 			if err := store.Put(ctx, s.Store.Items, it.ID, it.Version, it); err != nil {
-				return store.Effects{}, err
+				return docstore.Effects{}, err
 			}
 		}
-		if err := s.insertItems(ctx, plan.Items, plan.Tasks); err != nil {
-			return store.Effects{}, err
-		}
-		if err := s.insertEvents(ctx, evs); err != nil {
-			return store.Effects{}, err
-		}
-		return store.Effects{
-			Events: []store.Event{{Type: "sales.item.synced", Subject: o.ID, Site: o.SiteID, Data: Data{OrderID: o.ID,
-				SiteID: o.SiteID, ProjectID: o.ProjectID, Count: res.Created}}},
-			Audit: audits(ctx, "sales.order.sync_items", o.ARN().String()),
-		}, nil
+		return s.Store.Effect(ctx, docstore.Event{Type: "sales.item.synced", Subject: o.ID, Site: o.SiteID,
+			Data: Data{OrderID: o.ID, SiteID: o.SiteID, ProjectID: o.ProjectID, Count: res.Created}},
+			"sales.order.sync_items", o.ARN().String()), s.insert(ctx, plan.Items, plan.Tasks, evs)
 	})
 	return res, err
 }
@@ -245,17 +206,11 @@ func (s *Service) surplus(items []Item, tasks []Task, surplus map[string]int, re
 			return it.LineID != line || it.Kind != KindUnit || it.ReplacesID != "" || it.Status == ItemCancelled
 		})
 		slices.SortFunc(units, func(a, b Item) int { return strings.Compare(b.ID, a.ID) })
-		for _, it := range units {
-			if n == 0 {
-				break
-			}
-			switch {
-			case started[it.ID] || it.Status != ItemTodo:
+		for _, it := range units[:min(n, len(units))] {
+			if started[it.ID] || it.Status != ItemTodo {
 				res.Kept++
-				n--
-			default:
+			} else {
 				out = append(out, it)
-				n--
 			}
 		}
 	}

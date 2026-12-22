@@ -4,14 +4,12 @@ package api
 import (
 	"context"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/catalog"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/apikeys"
@@ -72,28 +70,12 @@ func (h *Handler) allow(c *gin.Context, perm string, target arn.ARN) bool {
 	return true
 }
 
-// pageParams parses the pagination query parameters.
-func pageParams(c *gin.Context) (pagination.Params, bool) {
-	p, err := pagination.Parse(c.Query("limit"), c.Query("cursor"))
-	if err != nil {
-		httpx.Fail(c, err)
-		return p, false
+// unavailable maps a store failure to a 503.
+func unavailable(err error) error {
+	if err == nil {
+		return nil
 	}
-	return p, true
-}
-
-func after(p pagination.Params) string {
-	if p.After == nil {
-		return ""
-	}
-	return p.After.ID
-}
-
-// respondPage writes a page of items fetched with limit+1.
-func respondPage[T any](c *gin.Context, items []T, limit int, id func(T) string) {
-	c.JSON(http.StatusOK, pagination.NewPage(items, limit, func(t T) pagination.Cursor {
-		return pagination.Cursor{ID: id(t)}
-	}))
+	return problem.Unavailable("store unavailable").Wrap(err)
 }
 
 // userOnly rejects principals that are not users (API keys, services).
@@ -114,7 +96,7 @@ type permissionView struct {
 }
 
 func (h *Handler) permissions(c *gin.Context) {
-	p, ok := pageParams(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -122,15 +104,15 @@ func (h *Handler) permissions(c *gin.Context) {
 	var out []permissionView
 	for _, perm := range catalog.All() {
 		if (scope != "" && string(perm.Scope) != scope) || (service != "" && perm.Service() != service) ||
-			(p.After != nil && strings.Compare(perm.Name, p.After.ID) <= 0) {
+			perm.Name <= after {
 			continue
 		}
 		out = append(out, permissionView{Name: perm.Name, Scope: perm.Scope, Elevated: perm.Elevated, Sensitive: perm.Sensitive})
-		if len(out) > p.Limit {
+		if len(out) > limit {
 			break
 		}
 	}
-	respondPage(c, out, p.Limit, func(v permissionView) string { return v.Name })
+	httpx.WritePage(c, out, nil, limit, func(v permissionView) string { return v.Name })
 }
 
 func (h *Handler) myPermissions(c *gin.Context) {

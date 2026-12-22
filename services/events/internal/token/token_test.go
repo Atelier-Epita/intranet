@@ -7,31 +7,20 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	"github.com/Atelier-Epita/intranet/pkg/audit"
-	"github.com/Atelier-Epita/intranet/pkg/outbox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/events/internal/testenv"
 	"github.com/Atelier-Epita/intranet/services/events/internal/token"
 )
 
-func TestHash(t *testing.T) {
-	if h := token.Hash("abc"); len(h) != 64 || h == token.Hash("abd") {
-		t.Fatalf("hash %q", h)
-	}
-	s := &token.Service{PublicURL: "https://api.test"}
-	if u := s.FeedURL("tok"); u != "https://api.test/v1/public/calendar/tok.ics" {
-		t.Fatal(u)
-	}
-}
-
 func TestLifecycle(t *testing.T) {
 	env := testenv.New(t)
-	ctx := testenv.As("u1")
+	ctx := testkit.As("u1")
 	if _, err := env.Tokens.Get(ctx, "u1"); problem.From(err).Code != "calendar_token_not_found" {
 		t.Fatalf("get before issue: %v", err)
 	}
 	first, err := env.Tokens.Issue(ctx, "u1")
-	if err != nil || len(first.Token) != 43 || !strings.HasSuffix(first.URL, "/"+first.Token+".ics") ||
+	if err != nil || len(first.Token) != 43 || first.URL != "https://api.test/v1/public/calendar/"+first.Token+".ics" ||
 		!first.CreatedAt.Equal(env.Clock.Now()) {
 		t.Fatalf("issue %+v %v", first, err)
 	}
@@ -70,16 +59,64 @@ func TestLifecycle(t *testing.T) {
 	if err := env.Tokens.Revoke(ctx, "u1"); problem.From(err).Code != "calendar_token_not_found" {
 		t.Fatalf("revoke twice: %v", err)
 	}
-	n, _ := env.Store.DB.Collection(outbox.Collection).CountDocuments(context.Background(),
-		bson.D{{Key: "topic", Value: audit.Topic}})
-	if n != 3 {
-		t.Fatalf("audit records %d", n)
+	if i, r := env.Audits(t, "events.calendar_token.issue"), env.Audits(t, "events.calendar_token.revoke"); len(i) != 2 || len(r) != 1 {
+		t.Fatalf("audit records %v %v", i, r)
+	}
+}
+
+func TestSuspend(t *testing.T) {
+	env := testenv.New(t)
+	ctx := testkit.As("u1")
+	first, err := env.Tokens.Issue(ctx, "u1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := env.Tokens.Issue(ctx, "u2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolves := func(tok string, want bool) {
+		t.Helper()
+		if _, err := env.Tokens.Resolve(ctx, tok); (err == nil) != want || err != nil && problem.From(err).Code != "calendar_token_not_found" {
+			t.Fatalf("resolve: %v, want %v", err, want)
+		}
+	}
+	apply := func(fn func(context.Context, string) error) {
+		t.Helper()
+		for range 2 { // idempotent
+			if err := fn(ctx, "u1"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	apply(env.Tokens.Suspend)
+	if err := env.Tokens.Suspend(ctx, "u3"); err != nil { // several members at once
+		t.Fatal(err)
+	}
+	resolves(first.Token, false)
+	resolves(other.Token, true)
+	second, err := env.Tokens.Issue(ctx, "u1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolves(second.Token, false)
+	apply(env.Tokens.Resume)
+	resolves(second.Token, true)
+
+	apply(env.Tokens.Suspend)
+	apply(env.Tokens.Erase)
+	resolves(second.Token, false)
+	if n, err := env.Store.Tokens.CountDocuments(ctx, bson.D{{Key: "_id", Value: bson.D{{Key: "$regex", Value: "u1"}}}}); err != nil || n != 0 {
+		t.Fatalf("%d documents left after the erasure (%v)", n, err)
+	}
+	if s, r := env.Audits(t, "events.calendar_token.suspend"), env.Audits(t, "events.calendar_token.resume"); len(s) != 5 || len(r) != 2 {
+		t.Fatalf("audit records: %d %d", len(s), len(r))
 	}
 }
 
 func TestUnavailable(t *testing.T) {
 	env := testenv.New(t)
-	ctx := testenv.As("u1")
+	ctx := testkit.As("u1")
 	_ = env.Store.Client.Disconnect(context.Background())
 	if _, err := env.Tokens.Issue(ctx, "u1"); problem.From(err).Status != 503 {
 		t.Fatalf("issue: %v", err)
@@ -96,22 +133,7 @@ func TestUnavailable(t *testing.T) {
 	if err := env.Tokens.Erase(ctx, "u1"); problem.From(err).Status != 503 {
 		t.Fatal("erase")
 	}
-}
-
-func TestErase(t *testing.T) {
-	env := testenv.New(t)
-	ctx := testenv.As("events")
-	issued, err := env.Tokens.Issue(ctx, "u1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Idempotent: the second call finds no token and still succeeds.
-	for range 2 {
-		if err := env.Tokens.Erase(ctx, "u1"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := env.Tokens.Resolve(ctx, issued.Token); problem.From(err).Status != 404 {
-		t.Fatal("erased token still valid")
+	if err := env.Tokens.Suspend(ctx, "u1"); problem.From(err).Status != 503 {
+		t.Fatal("suspend")
 	}
 }

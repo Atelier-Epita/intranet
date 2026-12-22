@@ -16,63 +16,49 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 )
 
-// yearParam reads a required fiscal year query parameter.
-func yearParam(c *gin.Context) (int, bool) {
-	y, err := strconv.Atoi(c.Query("year"))
-	if err != nil || y < 2000 || y > 2200 {
+// exportQuery reads the site and fiscal year of an accounting export and checks that the caller
+// may run it (finance.export.run, sensitive). It returns the audit record of the access.
+func (h *Handler) exportQuery(c *gin.Context, action string) (site string, year int, rec audit.Record, ok bool) {
+	if site, ok = siteParam(c); !ok {
+		return site, 0, rec, false
+	}
+	year, err := strconv.Atoi(c.Query("year"))
+	if err != nil || year < 2000 || year > 2200 {
 		httpx.Fail(c, problem.Validation(map[string]string{"year": "required"}))
-		return 0, false
-	}
-	return y, true
-}
-
-// journal lists the entries of a site and fiscal year (finance.export.run, sensitive).
-func (h *Handler) journal(c *gin.Context) {
-	p, after, ok := params(c)
-	if !ok {
-		return
-	}
-	site, ok := siteParam(c)
-	if !ok {
-		return
-	}
-	year, ok := yearParam(c)
-	if !ok {
-		return
+		return site, 0, rec, false
 	}
 	ctx := c.Request.Context()
 	if err := h.authz(ctx).Check(ctx, access.ExportRun, access.Collection(access.TypeJournal, site)); err != nil {
 		httpx.Fail(c, err)
-		return
+		return site, 0, rec, false
 	}
-	f := bson.D{{Key: "site_id", Value: site}, {Key: "fiscal_year", Value: year}}
-	if j := c.Query("journal"); j != "" {
-		f = append(f, bson.E{Key: "journal", Value: j})
-	}
-	items, err := store.Page[ledger.Entry](ctx, h.Store.Journal, f, after, p.Limit+1)
-	if err != nil {
-		httpx.Fail(c, problem.Unavailable("finance store unavailable").Wrap(err))
-		return
-	}
-	page(c, items, p.Limit, func(e ledger.Entry) string { return e.ID })
+	rec = h.Store.Record(ctx, action, access.Collection(access.TypeJournal, auditSite(site)).String())
+	return site, year, rec.WithRef("fiscal_year", strconv.Itoa(year)), true
 }
 
-// fec exports the FEC file of a site and fiscal year (finance.export.run, sensitive, audited).
-func (h *Handler) fec(c *gin.Context) {
-	site, ok := siteParam(c)
+// journal lists the entries of a site and fiscal year.
+func (h *Handler) journal(c *gin.Context) {
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
-	year, ok := yearParam(c)
+	site, year, rec, ok := h.exportQuery(c, "finance.journal.list")
 	if !ok {
 		return
 	}
 	ctx := c.Request.Context()
-	target := access.Collection(access.TypeJournal, site)
-	if err := h.authz(ctx).Check(ctx, access.ExportRun, target); err != nil {
-		httpx.Fail(c, err)
+	f := append(store.Where([2]string{"site_id", site}, [2]string{"journal", c.Query("journal")}), bson.E{Key: "fiscal_year", Value: year})
+	items, err := store.Page[ledger.Entry](ctx, h.Store.Journal, f, after, limit+1)
+	httpx.WritePage(c, items, h.audited(ctx, err, rec), limit, func(e ledger.Entry) string { return e.ID })
+}
+
+// fec exports the FEC file of a site and fiscal year.
+func (h *Handler) fec(c *gin.Context) {
+	site, year, rec, ok := h.exportQuery(c, "finance.export.run")
+	if !ok {
 		return
 	}
+	ctx := c.Request.Context()
 	cfg, err := h.Settings.Get(ctx)
 	if err != nil {
 		httpx.Fail(c, err)
@@ -80,13 +66,8 @@ func (h *Handler) fec(c *gin.Context) {
 	}
 	var buf bytes.Buffer
 	n, err := ledger.ExportFEC(ctx, h.Store, site, year, &buf)
-	if err != nil {
-		httpx.Fail(c, problem.Unavailable("finance store unavailable").Wrap(err))
-		return
-	}
-	rec := store.Record(ctx, "finance.export.run", target.String()).WithRef("fiscal_year", strconv.Itoa(year))
-	if err := h.Store.Enqueue(ctx, store.Effects{Audit: []audit.Record{rec}}); err != nil {
-		httpx.Fail(c, problem.Unavailable("audit unavailable").Wrap(err))
+	if err := h.audited(ctx, store.Problem(err, ""), rec); err != nil {
+		httpx.Fail(c, err)
 		return
 	}
 	siren := ""

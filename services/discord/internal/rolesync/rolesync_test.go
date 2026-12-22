@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/model"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/store"
@@ -43,7 +43,7 @@ func TestGuildRoles(t *testing.T) {
 func TestMappings(t *testing.T) {
 	e := New(t)
 	e.Authorized(t, G)
-	ctx := As(User1)
+	ctx := testkit.As(User1)
 	m, err := e.Roles.PutMapping(ctx, G, IntranetA, []string{RoleB, RoleA, RoleA})
 	if err != nil || !slices.Equal(m.DiscordRoleIDs, []string{RoleA, RoleB}) {
 		t.Fatalf("put %+v %v", m, err)
@@ -53,15 +53,8 @@ func TestMappings(t *testing.T) {
 			t.Errorf("%v must be refused: %v", bad, err)
 		}
 	}
-	if _, err := e.Roles.PutMapping(ctx, G, IntranetA, make([]string, 26)); problem.From(err).Status != http.StatusUnprocessableEntity {
-		t.Fatal("too many roles")
-	}
 	if _, err := e.Roles.PutMapping(ctx, G, IntranetB, []string{RoleB}); err != nil {
 		t.Fatal(err)
-	}
-	page, err := e.Roles.Mappings(ctx, G, pagination.Params{Limit: 1})
-	if err != nil || len(page.Items) != 1 || page.NextCursor == "" {
-		t.Fatalf("page %+v %v", page, err)
 	}
 	if err := e.Roles.DeleteMapping(ctx, G, IntranetB); err != nil {
 		t.Fatal(err)

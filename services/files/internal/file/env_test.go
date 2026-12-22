@@ -7,13 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
-	"github.com/Atelier-Epita/intranet/pkg/outbox"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
+	"github.com/Atelier-Epita/intranet/services/files/internal/delegate"
 	"github.com/Atelier-Epita/intranet/services/files/internal/media"
 	"github.com/Atelier-Epita/intranet/services/files/internal/storage"
 	"github.com/Atelier-Epita/intranet/services/files/internal/store"
@@ -111,10 +109,11 @@ func (f *fakeAuthz) last() check {
 }
 
 type env struct {
+	testkit.Outbox
 	svc   *Service
 	blobs *memBlobs
 	authz *fakeAuthz
-	now   time.Time
+	clock *testkit.Clock
 }
 
 func newEnv(t *testing.T) *env {
@@ -125,34 +124,22 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	e := &env{
+		Outbox: testkit.Outbox{DB: db}, clock: testkit.NewClock(time.Date(2026, 10, 6, 12, 0, 0, 0, time.UTC)),
 		blobs: &memBlobs{objects: map[string]blob{}},
 		authz: &fakeAuthz{allow: map[string]bool{
 			"inventory.item.read": true, "inventory.item.update": true, "projects.file.read": true,
 			"projects.file.write": true, "members.member.read": true, "members.member.update": true,
 		}},
-		now: time.Date(2026, 10, 6, 12, 0, 0, 0, time.UTC),
 	}
 	e.svc = &Service{
 		Store: st, Blobs: e.blobs, Authz: e.authz, MaxBytes: 1 << 20, URLTTL: ttl, PurgeDelay: delay,
-		Limits: media.Limits{MaxDimension: 64, ThumbDimension: 16, MaxPixels: 1 << 20},
-		Now:    func() time.Time { return e.now },
+		Limits:   media.Limits{MaxDimension: 64, ThumbDimension: 16, MaxPixels: 1 << 20},
+		Delegate: delegate.New(nil, time.Second), Workers: make(chan struct{}, 1), Log: testkit.Logger(), Clock: e.clock.Now,
 	}
 	return e
 }
 
-func asUser() context.Context {
-	return principal.WithContext(context.Background(), principal.Principal{ID: user, Kind: principal.KindUser})
-}
-
-// outboxCount counts outbox messages of a topic.
-func (e *env) outboxCount(t *testing.T, topic string) int {
-	t.Helper()
-	n, err := e.svc.Store.DB.Collection(outbox.Collection).CountDocuments(context.Background(), bson.D{{Key: "topic", Value: topic}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return int(n)
-}
+func asUser() context.Context { return testkit.As(user) }
 
 func wantStatus(t *testing.T, err error, status int) {
 	t.Helper()

@@ -10,7 +10,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/members/internal/store"
 )
 
 // Filter narrows a member list. Scope restricts results to what the caller may read.
@@ -62,9 +61,9 @@ func (f Filter) bson() bson.D {
 
 // List returns up to limit members after the given ID (ascending).
 func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]View, error) {
-	ms, err := store.Page[Member](ctx, s.Store.Members, f.bson(), after, limit)
+	ms, err := mongox.Page[Member](ctx, s.Store.Members, f.bson(), after, limit)
 	if err != nil {
-		return nil, problem.Unavailable("member store unavailable").Wrap(err)
+		return nil, unavailable(err)
 	}
 	out := make([]View, 0, len(ms))
 	for _, m := range ms {
@@ -77,7 +76,7 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 func (s *Service) Each(ctx context.Context, f Filter, fn func(View) error) error {
 	cur, err := s.Store.Members.Find(ctx, f.bson(), options.Find().SetSort(bson.D{{Key: "_id", Value: 1}}))
 	if err != nil {
-		return problem.Unavailable("member store unavailable").Wrap(err)
+		return unavailable(err)
 	}
 	defer func() { _ = cur.Close(ctx) }()
 	for cur.Next(ctx) {

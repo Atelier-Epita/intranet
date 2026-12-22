@@ -8,13 +8,15 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Atelier-Epita/intranet/pkg/arn"
+	"github.com/Atelier-Epita/intranet/pkg/attachment"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/events/internal/event"
+	"github.com/Atelier-Epita/intranet/services/events/internal/store"
 	"github.com/Atelier-Epita/intranet/services/events/internal/token"
 )
 
@@ -38,14 +40,8 @@ const (
 
 // Authorizer asks authz for decisions.
 type Authorizer interface {
-	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
-	Lookup(ctx context.Context, permission string) (authzclient.Scope, error)
+	authzclient.Authorizer
 	Roles(ctx context.Context) (authzclient.Roles, error)
-}
-
-// Signer issues principal tokens (used to evaluate tokenised feeds as their owner).
-type Signer interface {
-	Sign(p principal.Principal) (string, error)
 }
 
 // Resyncer reconciles the Google calendar.
@@ -67,19 +63,14 @@ type Handler struct {
 	Tokens *token.Service
 	Sync   Resyncer
 	Authz  Authorizer
-	Signer Signer
+	// Signer evaluates tokenised feeds as their owner.
+	Signer principal.TokenSigner
 	Feed   Feed
-	Now    func() time.Time
+	Clock  clock.Func
 }
 
-func (h *Handler) now() time.Time {
-	if h.Now != nil {
-		return h.Now()
-	}
-	return time.Now()
-}
-
-// Register mounts the public routes under /v1/public and the authenticated ones under /v1/events.
+// Register mounts the public routes under /v1/public, the authenticated ones under /v1/events and the
+// files delegate endpoint.
 func (h *Handler) Register(r gin.IRouter) {
 	pub := r.Group("/v1/public")
 	pub.GET("/events", h.publicEvents)
@@ -98,22 +89,15 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.GET("/:id", h.get)
 	g.PATCH("/:id", h.update)
 	g.DELETE("/:id", h.remove)
-}
-
-type pageQuery struct {
-	Limit  string `form:"limit"`
-	Cursor string `form:"cursor"`
+	attachment.Register(r, store.Service, h.authorizeAttachment)
 }
 
 func params(c *gin.Context) (pagination.Params, bool) {
-	var q pageQuery
-	_ = c.ShouldBindQuery(&q)
-	p, err := pagination.Parse(q.Limit, q.Cursor)
+	p, err := pagination.Parse(c.Query("limit"), c.Query("cursor"))
 	if err != nil {
 		httpx.Fail(c, err)
-		return p, false
 	}
-	return p, true
+	return p, err == nil
 }
 
 // window parses from/to (RFC 3339); from defaults to now, to to from + DefaultWindow.
@@ -130,7 +114,7 @@ func (h *Handler) window(c *gin.Context, maxSpan time.Duration) (time.Time, time
 		}
 		return t, true
 	}
-	from, ok := parse("from", h.now())
+	from, ok := parse("from", h.Clock.Now())
 	if !ok {
 		return from, from, false
 	}
@@ -171,15 +155,14 @@ func (h *Handler) access(ctx context.Context) (event.Access, error) {
 }
 
 // scope returns the union of the caller's scopes for perms.
-func (h *Handler) scope(ctx context.Context, perms ...string) (event.Scope, error) {
-	var out event.Scope
+func (h *Handler) scope(ctx context.Context, perms ...string) (authzclient.Scope, error) {
+	var out authzclient.Scope
 	for _, perm := range perms {
 		s, err := h.Authz.Lookup(ctx, perm)
 		if err != nil {
 			return out, err
 		}
-		out.All = out.All || s.All
-		out.Sites, out.Projects, out.IDs = append(out.Sites, s.Sites...), append(out.Projects, s.Projects...), append(out.IDs, s.IDs...)
+		out = out.Union(s)
 	}
 	return out, nil
 }

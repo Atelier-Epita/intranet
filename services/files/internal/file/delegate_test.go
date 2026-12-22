@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/files/internal/delegate"
@@ -66,19 +65,17 @@ func withDelegate(t *testing.T, e *env) *fakeDelegate {
 	return f
 }
 
-func asToken() context.Context { return principal.WithToken(asUser(), "tok") }
-
 func TestDelegatedAccess(t *testing.T) {
 	e := newEnv(t)
 	d := withDelegate(t, e)
 	jpg := testimg.JPEG(8, 8, 1)
-	ctx := asToken()
+	ctx := asUser()
 
 	// Denied by authz and by the delegate: the original denial is kept.
 	_, err := e.svc.Upload(ctx, Upload{Owner: sheetOwner, Name: "a.jpg", Data: jpg})
 	wantStatus(t, err, http.StatusForbidden)
 	if d.count() != 1 || d.calls[0].Action != delegate.ActionWrite || d.calls[0].Owner != sheetOwner ||
-		len(d.calls[0].Parents) != 1 || d.tokens[0] != "tok" {
+		len(d.calls[0].Parents) != 1 || d.tokens[0] != "token-"+user {
 		t.Fatalf("delegate call: %+v %v", d.calls, d.tokens)
 	}
 
@@ -100,7 +97,7 @@ func TestDelegatedAccess(t *testing.T) {
 	if _, err := e.svc.URL(ctx, f.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	if p, err := e.svc.List(ctx, sheetOwner, nil, pagination.Params{Limit: 10}); err != nil || len(p.Items) != 1 {
+	if p, err := e.svc.List(ctx, sheetOwner, nil, "", 10); err != nil || len(p) != 1 {
 		t.Fatalf("list: %v %+v", err, p)
 	}
 	// The delegate is unavailable: 503.
@@ -119,7 +116,7 @@ func TestDelegatedUnknownPermission(t *testing.T) {
 	d := withDelegate(t, e)
 	d.status[issueOwner+" write"] = http.StatusNoContent
 	// inventory.issue.update is not in the catalogue: only the delegate can allow it.
-	if _, err := e.svc.Upload(asToken(), Upload{Owner: issueOwner, Purpose: "issue", Name: "a.jpg", Data: testimg.JPEG(8, 8, 1)}); err != nil {
+	if _, err := e.svc.Upload(asUser(), Upload{Owner: issueOwner, Purpose: "issue", Name: "a.jpg", Data: testimg.JPEG(8, 8, 1)}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -130,18 +127,18 @@ func TestDelegateNotAsked(t *testing.T) {
 	d.status[sheetOwner+" write"] = http.StatusNoContent
 	jpg := testimg.JPEG(8, 8, 1)
 	// Allowed by authz: no delegation.
-	if _, err := e.svc.Upload(asToken(), Upload{Owner: item, Name: "a.jpg", Data: jpg}); err != nil {
+	if _, err := e.svc.Upload(asUser(), Upload{Owner: item, Name: "a.jpg", Data: jpg}); err != nil {
 		t.Fatal(err)
 	}
 	// Owner service without delegate.
-	_, err := e.svc.Upload(asToken(), Upload{Owner: "atl:events:paris:event/01JEEEEEEEEEEEEEEEEEEEEEEE", Name: "a.jpg", Data: jpg})
+	_, err := e.svc.Upload(asUser(), Upload{Owner: "atl:events:paris:event/01JEEEEEEEEEEEEEEEEEEEEEEE", Name: "a.jpg", Data: jpg})
 	wantStatus(t, err, http.StatusForbidden)
 	// Anonymous callers.
 	_, err = e.svc.Upload(context.Background(), Upload{Owner: sheetOwner, Name: "a.jpg", Data: jpg})
 	wantStatus(t, err, http.StatusForbidden)
 	// Authz errors are not denials.
 	e.svc.Authz = failingAuthz{}
-	_, err = e.svc.Upload(asToken(), Upload{Owner: sheetOwner, Name: "a.jpg", Data: jpg})
+	_, err = e.svc.Upload(asUser(), Upload{Owner: sheetOwner, Name: "a.jpg", Data: jpg})
 	wantStatus(t, err, http.StatusServiceUnavailable)
 	if d.count() != 0 {
 		t.Fatalf("delegate asked %d times", d.count())

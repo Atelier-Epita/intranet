@@ -78,36 +78,28 @@ func (h *Handler) bulk(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"results": out})
 }
 
-func bulkPerm(action string) string {
-	switch action {
-	case bulkDelete, bulkRestore:
-		return PermDelete
-	}
-	return PermUpdate
-}
-
 func (h *Handler) bulkOne(c *gin.Context, id string, b bulkBody) error {
 	ctx := c.Request.Context()
 	it, err := h.Items.Load(ctx, id)
 	if err != nil {
 		return err
 	}
-	if err := h.Authz.Check(ctx, bulkPerm(b.Action), it.ARN(), it.Parents()...); err != nil {
+	perm := PermUpdate
+	if b.Action == bulkDelete || b.Action == bulkRestore {
+		perm = PermDelete
+	}
+	if err := h.Authz.Check(ctx, perm, it.ARN(), it.Parents()...); err != nil {
 		return err
 	}
 	switch b.Action {
 	case bulkUpdate:
-		if p := b.Patch.ProjectID; p != nil && *p != "" && *p != it.ProjectID {
-			if err := h.Authz.Check(ctx, PermUpdate, it.ARN(), item.Parents(it.SiteID, *p)...); err != nil {
-				return err
-			}
+		if err := h.checkPatch(ctx, it, *b.Patch); err != nil {
+			return err
 		}
 		_, err = h.Items.Update(ctx, id, *b.Patch)
 	case bulkMove:
-		if b.SiteID != "" && b.SiteID != it.SiteID && item.ValidSite(b.SiteID) {
-			if err := h.Authz.Check(ctx, PermCreate, item.ARN(b.SiteID, id), item.Parents(b.SiteID, it.ProjectID)...); err != nil {
-				return err
-			}
+		if err := h.checkMove(ctx, it, b.SiteID); err != nil {
+			return err
 		}
 		_, err = h.Items.Move(ctx, id, b.SiteID, b.LocationID)
 	case bulkStatus:

@@ -21,11 +21,6 @@ type Step struct {
 	Want Want
 }
 
-// Active reports whether an order holds stock: from confirmation until delivery.
-func Active(status string) bool {
-	return status == order.StatusConfirmed || status == order.StatusInProduction || status == order.StatusReady
-}
-
 // Plan lists the steps that reconcile the records with the order:
 //   - a confirmed, in production or ready order reserves what its resold lines need, moves a
 //     reservation whose item changed and releases the lines that are gone;
@@ -72,5 +67,5 @@ func Plan(o order.Order, recs []Reservation) []Step {
 		}
 		steps = slices.Concat(releases, reserves)
 	}
-	return slices.DeleteFunc(steps, func(s Step) bool { return s.Op == OpReserve && s.Want.Quantity <= 0 })
+	return steps
 }

@@ -64,8 +64,7 @@ func TestPromotionRules(t *testing.T) {
 	ended := s.promo(t, promotion.Input{Name: "Fini", Kind: promotion.KindPercent, Value: 500, Scope: promotion.ScopeOrder, EndsOn: "2026-12-01"})
 	future := s.promo(t, promotion.Input{Name: "Bientôt", Kind: promotion.KindPercent, Value: 500, Scope: promotion.ScopeOrder, StartsOn: "2027-01-01"})
 	off := s.promo(t, promotion.Input{Name: "Off", Kind: promotion.KindPercent, Value: 500, Scope: promotion.ScopeOrder})
-	deactivated := off.Input()
-	deactivated.Active = false
+	deactivated := promotion.Input{Name: "Off", Kind: promotion.KindPercent, Value: 500, Scope: promotion.ScopeOrder}
 	if _, err := s.Promotions.Update(ctx, off, deactivated); err != nil {
 		t.Fatal(err)
 	}

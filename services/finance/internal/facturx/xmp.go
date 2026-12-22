@@ -12,8 +12,6 @@ type Meta struct {
 	Author   string
 	Producer string
 	Date     time.Time
-	// DocumentType is INVOICE (invoices and credit notes).
-	DocumentType string
 }
 
 func esc(s string) string {
@@ -24,9 +22,6 @@ func esc(s string) string {
 
 // XMP returns the XMP packet declaring PDF/A-3B and the Factur-X extension schema.
 func XMP(m Meta) []byte {
-	if m.DocumentType == "" {
-		m.DocumentType = "INVOICE"
-	}
 	date := m.Date.Format("2006-01-02T15:04:05Z07:00")
 	return []byte(`<?xpacket begin="` + "\xef\xbb\xbf" + `" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/">
@@ -49,7 +44,7 @@ func XMP(m Meta) []byte {
 <xmp:ModifyDate>` + date + `</xmp:ModifyDate>
 </rdf:Description>
 <rdf:Description rdf:about="" xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#">
-<fx:DocumentType>` + m.DocumentType + `</fx:DocumentType>
+<fx:DocumentType>INVOICE</fx:DocumentType>
 <fx:DocumentFileName>` + FileName + `</fx:DocumentFileName>
 <fx:Version>1.0</fx:Version>
 <fx:ConformanceLevel>EN 16931</fx:ConformanceLevel>

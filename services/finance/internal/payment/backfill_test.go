@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
 )
@@ -52,7 +53,7 @@ func TestProvisionalPaymentsFollowTheReview(t *testing.T) {
 	ctx := testenv.As(testenv.Treasurer)
 	c := e.Company(t)
 	inv := e.Issued(t, c.ID, testenv.Line("Autre", 1, 50000, 2000))
-	h := payment.Handler(e.Payments, testenv.Logger())
+	h := payment.Handler(e.Payments, testkit.Logger())
 	for _, r := range []map[string]any{tx("p-1", 20000, "Acompte "+inv.Number), tx("p-2", 10000, "Acompte "+inv.Number), tx("p-3", 999, "???")} {
 		if err := h(context.Background(), record(t, payment.EventImported, r)); err != nil {
 			t.Fatal(err)

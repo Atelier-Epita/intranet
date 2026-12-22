@@ -8,9 +8,11 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/outbox"
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/events/internal/event"
 	"github.com/Atelier-Epita/intranet/services/events/internal/testenv"
 )
@@ -18,19 +20,6 @@ import (
 var paris, _ = time.LoadLocation("Europe/Paris")
 
 func at(d, h int) time.Time { return time.Date(2026, 10, d, h, 0, 0, 0, paris) }
-
-func create(t *testing.T, env *testenv.Env, user string, d event.Details) event.Event {
-	t.Helper()
-	ctx := testenv.As(user)
-	e, err := env.Events.Prepare(ctx, d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if e, err = env.Events.Create(ctx, e); err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
 
 func occurrences(t *testing.T, env *testenv.Env, from, to time.Time, a event.Access, f event.Filter, limit int) []event.Occurrence {
 	t.Helper()
@@ -53,11 +42,11 @@ func occurrences(t *testing.T, env *testenv.Env, from, to time.Time, a event.Acc
 
 func TestLifecycleAndOccurrences(t *testing.T) {
 	env := testenv.New(t)
-	weekly := create(t, env, "u1", event.Details{Title: "Soirée makers", StartsAt: at(6, 18), EndsAt: at(6, 20),
+	weekly := env.Create(t, "u1", event.Details{Title: "Soirée makers", StartsAt: at(6, 18), EndsAt: at(6, 20),
 		SiteID: "paris", Visibility: event.Public, Recurrence: &event.Recurrence{RRule: "FREQ=WEEKLY"}})
-	private := create(t, env, "u2", event.Details{Title: "Réunion bureau", StartsAt: at(7, 19), EndsAt: at(7, 21),
+	private := env.Create(t, "u2", event.Details{Title: "Réunion bureau", StartsAt: at(7, 19), EndsAt: at(7, 21),
 		SiteID: "paris", ProjectID: "01JABCDEFGHJKMNPQRSTVWXYZ0"})
-	old := create(t, env, "u1", event.Details{Title: "Passé", StartsAt: at(1, 9), EndsAt: at(1, 10), SiteID: "paris",
+	old := env.Create(t, "u1", event.Details{Title: "Passé", StartsAt: at(1, 9), EndsAt: at(1, 10), SiteID: "paris",
 		Visibility: event.Public})
 	if weekly.Version != 1 || weekly.LastEnd != nil || weekly.CreatedBy != "u1" || *old.LastEnd != old.EndsAt {
 		t.Fatalf("created %+v", weekly)
@@ -68,7 +57,7 @@ func TestLifecycleAndOccurrences(t *testing.T) {
 		t.Fatalf("public %+v", pub)
 	}
 	// Four weeks, paginated two by two, sorted by start.
-	all := occurrences(t, env, at(1, 0), time.Date(2026, 11, 1, 0, 0, 0, 0, paris), event.Access{Manage: event.Scope{All: true}}, event.Filter{}, 2)
+	all := occurrences(t, env, at(1, 0), time.Date(2026, 11, 1, 0, 0, 0, 0, paris), event.Access{Manage: authzclient.Scope{All: true}}, event.Filter{}, 2)
 	if len(all) != 1+4+1 || all[0].EventID != old.ID || all[2].EventID != private.ID {
 		t.Fatalf("all %d %+v", len(all), all)
 	}
@@ -85,7 +74,7 @@ func TestLifecycleAndOccurrences(t *testing.T) {
 	if len(mine) != 1 || mine[0].Visibility != event.Private {
 		t.Fatalf("mine %+v", mine)
 	}
-	byProject := occurrences(t, env, at(1, 0), at(31, 0), event.Access{Manage: event.Scope{Projects: []string{private.ProjectID}}},
+	byProject := occurrences(t, env, at(1, 0), at(31, 0), event.Access{Manage: authzclient.Scope{Projects: []string{private.ProjectID}}},
 		event.Filter{Project: private.ProjectID}, 10)
 	if len(byProject) != 1 {
 		t.Fatal("project scope")
@@ -106,13 +95,13 @@ func TestLifecycleAndOccurrences(t *testing.T) {
 	if err != nil || len(fields) != 2 {
 		t.Fatal(err)
 	}
-	if next, err = env.Events.Update(testenv.As("u1"), next, fields); err != nil || next.Version != 2 || next.LastEnd == nil {
+	if next, err = env.Events.Update(testkit.As("u1"), next, fields); err != nil || next.Version != 2 || next.LastEnd == nil {
 		t.Fatalf("update %v %+v", err, next)
 	}
-	if _, err := env.Events.Update(testenv.As("u1"), weekly, fields); problem.From(err).Code != "concurrent_modification" {
+	if _, err := env.Events.Update(testkit.As("u1"), weekly, fields); problem.From(err).Code != "concurrent_modification" {
 		t.Fatalf("stale update: %v", err)
 	}
-	if same, err := env.Events.Update(testenv.As("u1"), next, nil); err != nil || same.Version != 2 {
+	if same, err := env.Events.Update(testkit.As("u1"), next, nil); err != nil || same.Version != 2 {
 		t.Fatal("no-op update")
 	}
 	if _, _, err := env.Events.Apply(next, event.Patch{Title: new(string)}); problem.From(err).Status != 422 {
@@ -124,7 +113,7 @@ func TestLifecycleAndOccurrences(t *testing.T) {
 	}
 
 	// Delete then purge.
-	if err := env.Events.Delete(testenv.As("u1"), next); err != nil {
+	if err := env.Events.Delete(testkit.As("u1"), next); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := env.Events.Load(context.Background(), next.ID); problem.From(err).Code != "event_not_found" {
@@ -149,14 +138,14 @@ func TestLifecycleAndOccurrences(t *testing.T) {
 
 func TestPrepareErrorsAndUnavailable(t *testing.T) {
 	env := testenv.New(t)
-	if _, err := env.Events.Prepare(testenv.As("u1"), event.Details{}); problem.From(err).Status != 422 {
+	if _, err := env.Events.Prepare(testkit.As("u1"), event.Details{}); problem.From(err).Status != 422 {
 		t.Fatal("validation")
 	}
 	if _, err := env.Events.Load(context.Background(), "missing"); problem.From(err).Status != 404 {
 		t.Fatal("missing")
 	}
 	_ = env.Store.Client.Disconnect(context.Background())
-	ctx := testenv.As("u1")
+	ctx := testkit.As("u1")
 	e, _ := env.Events.Prepare(ctx, event.Details{Title: "x", StartsAt: at(6, 1), EndsAt: at(6, 2), SiteID: "paris"})
 	if _, err := env.Events.Create(ctx, e); problem.From(err).Status != 503 {
 		t.Fatalf("create down: %v", err)

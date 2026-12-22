@@ -3,8 +3,6 @@ package purchasing
 import (
 	"context"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
@@ -12,9 +10,9 @@ import (
 
 // load reads the items and links of an order.
 func (s *Service) load(ctx context.Context, orderID string) ([]production.Item, []Link, error) {
-	items, err := store.Find[production.Item](ctx, s.Store.Items, bson.D{{Key: "order_id", Value: orderID}})
+	items, err := store.Find[production.Item](ctx, s.Store.Items, store.By("order_id", orderID))
 	if err != nil {
-		return nil, nil, store.Unavailable(err)
+		return nil, nil, err
 	}
 	links, err := s.Links(ctx, orderID)
 	return items, links, err

@@ -25,12 +25,8 @@ const (
 )
 
 var (
-	// Kinds lists the item kinds.
-	Kinds = []string{KindTool, KindConsumable, KindMachine}
-	// Statuses lists the item statuses.
-	Statuses = []string{StatusAvailable, StatusBorrowed, StatusMaintenance, StatusBroken, StatusLost}
-	// Units lists the consumable units.
-	Units = []string{"piece", "m", "g", "kg", "ml", "l", "sheet"}
+	statuses = []string{StatusAvailable, StatusBorrowed, StatusMaintenance, StatusBroken, StatusLost}
+	units    = []string{"piece", "m", "g", "kg", "ml", "l", "sheet"}
 )
 
 // Purchase holds purchase information.
@@ -131,9 +127,9 @@ func LabelARN(site, id string) arn.ARN { return arn.New("inventory", site, "labe
 
 // Parents returns the authz parents of a site-scoped resource optionally owned by a project.
 func Parents(site, project string) []arn.ARN {
-	out := []arn.ARN{arn.New("settings", site, "site", site)}
+	out := []arn.ARN{arn.Site(site)}
 	if project != "" {
-		out = append(out, arn.New("projects", site, "project", project))
+		out = append(out, arn.Project(site, project))
 	}
 	return out
 }
@@ -146,3 +142,9 @@ func (it Item) Parents() []arn.ARN { return Parents(it.SiteID, it.ProjectID) }
 
 // IsConsumable reports whether the item tracks a stock.
 func (it Item) IsConsumable() bool { return it.Kind == KindConsumable }
+
+// setQuantity changes the stock and whether it is low.
+func (it *Item) setQuantity(q float64) {
+	it.Quantity = &q
+	it.LowStock = it.LowStockThreshold != nil && q <= *it.LowStockThreshold
+}

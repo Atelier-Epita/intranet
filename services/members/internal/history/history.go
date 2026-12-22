@@ -1,7 +1,7 @@
 // Package history merges the timeline of a member from several sources.
 //
-// Sources are pluggable: participation in projects and events will be added as
-// new Source implementations fed by projections of those services' events.
+// Participation in projects and events will be added as new sources fed by projections of those
+// services' events.
 package history
 
 import (
@@ -22,18 +22,8 @@ type Entry struct {
 	Data map[string]any `json:"data,omitempty"`
 }
 
-// Source provides the entries of a member (a member has at most a few hundred entries).
-type Source interface {
-	Entries(ctx context.Context, memberID string) ([]Entry, error)
-}
-
-// SourceFunc adapts a function to Source.
-type SourceFunc func(ctx context.Context, memberID string) ([]Entry, error)
-
-// Entries implements Source.
-func (f SourceFunc) Entries(ctx context.Context, memberID string) ([]Entry, error) {
-	return f(ctx, memberID)
-}
+// Source returns the entries of a member (a member has at most a few hundred entries).
+type Source func(ctx context.Context, memberID string) ([]Entry, error)
 
 // Service merges sources.
 type Service struct {
@@ -57,7 +47,7 @@ func newer(a, b Entry) int {
 func (s *Service) History(ctx context.Context, memberID string, after *pagination.Cursor, limit int) ([]Entry, error) {
 	var all []Entry
 	for _, src := range s.Sources {
-		es, err := src.Entries(ctx, memberID)
+		es, err := src(ctx, memberID)
 		if err != nil {
 			return nil, problem.Unavailable("history unavailable").Wrap(err)
 		}

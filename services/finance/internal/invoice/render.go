@@ -11,10 +11,11 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/facturx"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/pdf"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 )
 
 var postalRe = regexp.MustCompile(`^(.*?)[,\s]+(\d{5})\s+(.+)$`)
@@ -29,6 +30,10 @@ func SellerParty(sl Seller) doc.Party {
 	return p
 }
 
+// platformNotConfigured is the platform state of every invoice until an approved e-invoicing
+// platform (plateforme agréée) is chosen: nothing is transmitted.
+const platformNotConfigured = "not_configured"
+
 func day(iso string) time.Time {
 	t, _ := time.Parse(time.DateOnly, iso)
 	return t
@@ -36,36 +41,25 @@ func day(iso string) time.Time {
 
 // Document returns the printable document of an issued invoice (buyer identity decrypted).
 func (s *Service) Document(ctx context.Context, inv Invoice) (doc.Document, error) {
-	d := doc.Document{TypeCode: doc.TypeInvoice, Title: "FACTURE", Number: inv.Number, IssueDate: day(inv.IssueDate),
+	d := doc.Document{TypeCode: doc.TypeInvoice, Title: "FACTURE", Number: inv.Number, IssueDate: day(inv.IssueDate), DueDate: day(inv.DueDate),
 		ServiceDate: frDate(inv.ServiceDate), Subject: inv.Subject, Lines: inv.Lines, Totals: inv.Totals, Notes: inv.Notes,
-		VATExemptionReason: inv.VATExemptionReason, OperationCategory: inv.OperationCategory, Draft: !inv.Issued()}
+		VATExemptionReason: inv.VATExemptionReason, Draft: !inv.Issued()}
 	if inv.Kind == KindCreditNote {
 		d.TypeCode, d.Title = doc.TypeCreditNote, "AVOIR"
 		d.PrecedingNumber, d.PrecedingDate = inv.CreditedNumber, day(inv.CreditedIssueDate)
 	}
-	if inv.DueDate != "" {
-		d.DueDate = day(inv.DueDate)
-	}
 	if inv.Seller != nil {
 		d.Seller, d.IBAN, d.BIC = SellerParty(*inv.Seller), inv.Seller.IBAN, inv.Seller.BIC
 	}
-	if b := inv.Buyer; b != nil {
-		bb := *b
-		if bb.Sealed {
-			for _, f := range []*string{&bb.Name, &bb.Email, &bb.Address.Line1, &bb.Address.Line2, &bb.Address.PostalCode, &bb.Address.City} {
-				v, err := s.Keys.OpenString(ctx, bb.CustomerID, *f)
-				if err != nil {
-					return d, fmt.Errorf("invoice: open buyer: %w", err)
-				}
-				*f = v
-			}
+	if inv.Buyer != nil {
+		b := *inv.Buyer
+		if err := b.convert(ctx, s.Keys.OpenString); err != nil {
+			return d, fmt.Errorf("invoice: open buyer: %w", err)
 		}
-		d.Buyer = doc.Party{Name: bb.Name, SIREN: bb.SIREN, SIRET: bb.SIRET, VATNumber: bb.VATNumber, Line1: bb.Address.Line1,
-			Line2: bb.Address.Line2, PostalCode: bb.Address.PostalCode, City: bb.Address.City, Country: bb.Address.Country, Email: bb.Email}
-		d.BuyerProfessional = bb.Professional
+		d.Buyer = b.Party()
 	}
 	for _, m := range inv.Mentions {
-		d.Mentions = append(d.Mentions, doc.Note{Code: m.Code, Text: m.Text})
+		d.Mentions = append(d.Mentions, doc.Note(m))
 	}
 	return d, nil
 }
@@ -73,17 +67,15 @@ func (s *Service) Document(ctx context.Context, inv Invoice) (doc.Document, erro
 // Preview renders a draft (watermarked) with the current customer and seller details.
 func (s *Service) Preview(ctx context.Context, inv Invoice) ([]byte, error) {
 	if !inv.Issued() {
-		if cfg, err := s.Settings.Get(ctx); err == nil {
-			if sl, err := s.seller(ctx, cfg); err == nil || sl.Name != "" {
-				inv.Seller = &sl
-			}
-			inv.Mentions = mentions(inv, cfg, cfg.PaymentTermsDays)
+		seller, cfg := s.SellerOf(ctx)
+		if seller.Name != "" {
+			inv.Seller = &seller
 		}
-		if inv.CustomerID != "" {
-			if c, err := s.Customers.Load(ctx, inv.CustomerID); err == nil {
-				inv.Buyer = &Buyer{CustomerID: c.ID, Name: c.Name, SIREN: c.SIREN, SIRET: c.SIRET, VATNumber: c.VATNumber,
-					Address: c.Address, Professional: c.Professional()}
-			}
+		inv.Mentions = mentions(inv, cfg, cfg.PaymentTermsDays)
+		if c, err := s.Customers.Load(ctx, inv.CustomerID); err == nil {
+			b := BuyerOf(c)
+			b.Sealed = false
+			inv.Buyer = &b
 		}
 	}
 	d, err := s.Document(ctx, inv)
@@ -110,8 +102,8 @@ func (s *Service) FacturX(ctx context.Context, inv Invoice) ([]byte, []byte, err
 }
 
 // Archive renders the Factur-X PDF of an issued invoice, stores it through the files service
-// (owner: the invoice ARN) and submits it to the e-invoicing platform adapter (not for imported
-// invoices, which were already transmitted by their original system).
+// (owner: the invoice ARN) and records its e-invoicing platform state (not for imported invoices,
+// which were already transmitted by their original system).
 func (s *Service) Archive(ctx context.Context, inv Invoice) (Invoice, error) {
 	if !inv.Issued() || inv.PDF == nil || inv.PDF.State == PDFReady {
 		return inv, nil
@@ -128,9 +120,9 @@ func (s *Service) Archive(ctx context.Context, inv Invoice) (Invoice, error) {
 	p := *inv.PDF
 	p.Attempts++
 	if err != nil {
-		next := s.now().Add(time.Duration(min(p.Attempts*p.Attempts, 144)) * 10 * time.Minute)
+		next := s.Clock.Now().Add(time.Duration(min(p.Attempts*p.Attempts, 144)) * 10 * time.Minute)
 		p.LastError, p.NextAttemptAt = err.Error(), &next
-		_, uerr := s.Store.Invoices.UpdateOne(ctx, store.ByID(inv.ID), bson.D{{Key: "$set", Value: bson.D{{Key: "pdf", Value: p}}}})
+		_, uerr := s.Store.Invoices.UpdateOne(ctx, mongox.ByID(inv.ID), bson.D{{Key: "$set", Value: bson.D{{Key: "pdf", Value: p}}}})
 		if uerr != nil {
 			return inv, uerr
 		}
@@ -139,23 +131,32 @@ func (s *Service) Archive(ctx context.Context, inv Invoice) (Invoice, error) {
 	}
 	sum := sha256.Sum256(data)
 	p.State, p.FileID, p.SHA256, p.FacturX, p.LastError, p.NextAttemptAt = PDFReady, id, hex.EncodeToString(sum[:]), true, "", nil
-	if s.Platform != nil && !inv.Imported {
-		p.PlatformState, p.PlatformRef, _ = s.Platform.Submit(ctx, inv, data)
+	if !inv.Imported {
+		p.PlatformState = platformNotConfigured
 	}
 	inv.PDF = &p
 	inv.Version++
-	err = s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
-		_, err := s.Store.Invoices.UpdateOne(ctx, store.ByID(inv.ID), bson.D{
+	err = s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
+		_, err := s.Store.Invoices.UpdateOne(ctx, mongox.ByID(inv.ID), bson.D{
 			{Key: "$set", Value: bson.D{{Key: "pdf", Value: p}}}, {Key: "$inc", Value: bson.D{{Key: "version", Value: 1}}}})
-		return event(ctx, inv, EventArchived, "archive"), err
+		return s.Effects(ctx, inv, EventArchived, "archive"), err
 	})
 	return inv, err
 }
 
+// archiveNew archives an invoice just issued; ArchivePending retries failures.
+func (s *Service) archiveNew(ctx context.Context, inv Invoice) Invoice {
+	out, err := s.Archive(ctx, inv)
+	if err != nil {
+		s.Log.WarnContext(ctx, "invoice archiving deferred", "invoice", inv.ID, "err", err)
+	}
+	return out
+}
+
 // ArchivePending retries the archiving of issued invoices whose PDF is not stored yet.
 func (s *Service) ArchivePending(ctx context.Context) (int, error) {
-	due, err := store.Find[Invoice](ctx, s.Store.Invoices, bson.D{{Key: "pdf.state", Value: PDFPending},
-		{Key: "pdf.next_attempt_at", Value: bson.D{{Key: "$lte", Value: s.now()}}}}, options.Find().SetLimit(20))
+	due, err := mongox.Find[Invoice](ctx, s.Store.Invoices, bson.D{{Key: "pdf.state", Value: PDFPending},
+		{Key: "pdf.next_attempt_at", Value: bson.D{{Key: "$lte", Value: s.Clock.Now()}}}}, options.Find().SetLimit(20))
 	if err != nil {
 		return 0, err
 	}
@@ -163,7 +164,7 @@ func (s *Service) ArchivePending(ctx context.Context) (int, error) {
 	for _, inv := range due {
 		if _, err := s.Archive(ctx, inv); err == nil {
 			n++
-		} else if s.Log != nil {
+		} else {
 			s.Log.WarnContext(ctx, "invoice archiving failed", "invoice", inv.ID, "err", err)
 		}
 	}

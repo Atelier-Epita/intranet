@@ -72,12 +72,11 @@ func (s *Service) CreateTOTP(ctx context.Context, userID, name string) (NewTOTP,
 	if err != nil {
 		return NewTOTP{}, problem.Internal(err)
 	}
-	now := s.now()
+	now := s.now.Now()
 	until := now.Add(PendingTTL)
 	f := model.Factor{ID: ids.New(), UserID: userID, Kind: model.FactorTOTP, Name: name, CreatedAt: now,
 		Pending: true, PendingUntil: &until, Secret: sealed}
-	err = s.st.Audited(ctx, func(ctx context.Context) error { return s.st.InsertFactor(ctx, f) },
-		record(ctx, "create", userID, f.ID, f.Kind, audit.Success))
+	err = s.insert(ctx, f)
 	if err != nil {
 		return NewTOTP{}, problem.Internal(err)
 	}
@@ -86,7 +85,7 @@ func (s *Service) CreateTOTP(ctx context.Context, userID, name string) (NewTOTP,
 
 // ConfirmTOTP activates a pending TOTP factor with a first valid code.
 func (s *Service) ConfirmTOTP(ctx context.Context, userID, id, code string) (model.Factor, error) {
-	now := s.now()
+	now := s.now.Now()
 	f, found, err := s.st.Factor(ctx, userID, id)
 	switch {
 	case err != nil:
@@ -104,8 +103,9 @@ func (s *Service) ConfirmTOTP(ctx context.Context, userID, id, code string) (mod
 	if step == 0 {
 		return f, problem.Validation(map[string]string{"code": "invalid"})
 	}
-	err = s.st.Audited(ctx, func(ctx context.Context) error { return s.st.ConfirmFactor(ctx, f.ID, step, now) },
-		record(ctx, "confirm", userID, f.ID, f.Kind, audit.Success))
+	err = s.audited(ctx, record(ctx, "confirm", userID, f.ID, f.Kind, audit.Success), func(ctx context.Context) error {
+		return s.st.ConfirmFactor(ctx, f.ID, step, now)
+	})
 	if err != nil {
 		return f, problem.Internal(err)
 	}
@@ -115,7 +115,7 @@ func (s *Service) ConfirmTOTP(ctx context.Context, userID, id, code string) (mod
 
 // checkTOTP returns the TOTP factor and time step matching code, if any.
 func (s *Service) checkTOTP(ctx context.Context, userID string, factors []model.Factor, code string) (model.Factor, int64, error) {
-	now := s.now()
+	now := s.now.Now()
 	for _, f := range factors {
 		if f.Kind != model.FactorTOTP {
 			continue

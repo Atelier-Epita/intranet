@@ -7,8 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/twmb/franz-go/pkg/kgo"
-
+	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/clients"
 )
@@ -77,7 +76,7 @@ func TestHandlerSources(t *testing.T) {
 		if c.holders != nil {
 			hs.users = c.holders
 		}
-		if err := h.Handle(context.Background(), record(t, c.typ, c.subject, c.site, "", c.data)); err != nil {
+		if err := h.Handle(context.Background(), event(t, c.typ, c.subject, c.site, "", c.data)); err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		if len(d.reqs) != 1 {
@@ -99,51 +98,60 @@ func TestHandlerSources(t *testing.T) {
 func TestHandlerSkipsAndErrors(t *testing.T) {
 	h, d, hs, m := newHandler()
 	ctx := context.Background()
-	skipped := []*kgo.Record{
-		{Value: []byte("{")},
-		record(t, "unrelated.event.type", "", "", "", nil),
-		record(t, "borrowing.reminder.due_soon", "", "", "", map[string]any{"sheet_id": "S1", "borrower_kind": "external", "person_id": "P"}),
-		record(t, "borrowing.sheet.submitted", "", "", "", map[string]any{"sheet_id": "S1"}),
-		record(t, "inventory.stock.low", "", "", "", "not an object"),
-		record(t, "events.event.created", "EV1", "", "", map[string]any{"visibility": "private"}),
-		record(t, "finance.invoice.payment_applied", "", "", "", map[string]any{"invoice_id": "F1", "status": "partially_paid", "kind": "invoice"}),
-		record(t, "finance.purchase.approved", "", "", "", map[string]any{"purchase_id": "../x", "requested_by": u1}),
-		record(t, "members.member.erased", "not-a-uuid", "", "", nil),
-		record(t, "notifications.broadcast.created", "B1", "", "", map[string]any{"title": ""}),
+	skipped := []cloudevent.Event{
+		{Type: "borrowing.sheet.submitted", Site: "paris", Data: []byte(`{"sheet_id":"S1"}`)}, // no ID
+		event(t, "unrelated.event.type", "", "", "", nil),
+		event(t, "borrowing.reminder.due_soon", "", "", "", map[string]any{"sheet_id": "S1", "borrower_kind": "external", "person_id": "P"}),
+		event(t, "borrowing.sheet.submitted", "", "", "", map[string]any{"sheet_id": "S1"}),
+		event(t, "inventory.stock.low", "", "", "", "not an object"),
+		event(t, "events.event.created", "EV1", "", "", map[string]any{"visibility": "private"}),
+		event(t, "finance.invoice.payment_applied", "", "", "", map[string]any{"invoice_id": "F1", "status": "partially_paid", "kind": "invoice"}),
+		event(t, "finance.purchase.approved", "", "", "", map[string]any{"purchase_id": "../x", "requested_by": u1}),
+		event(t, "members.member.erased", "not-a-uuid", "", "", nil),
+		event(t, "notifications.broadcast.created", "B1", "", "", map[string]any{"title": ""}),
 	}
-	for i, rec := range skipped {
-		if err := h.Handle(ctx, rec); err != nil || len(d.reqs) != 0 {
-			t.Fatalf("record %d: %v %d", i, err, len(d.reqs))
+	for i, ev := range skipped {
+		if err := h.Handle(ctx, ev); err != nil || len(d.reqs) != 0 {
+			t.Fatalf("event %d: %v %d", i, err, len(d.reqs))
 		}
 	}
 	// Invoice creators are remembered from the created event, then notified when paid.
-	_ = h.Handle(ctx, record(t, "finance.invoice.created", "F1", "paris", u1, map[string]any{"invoice_id": "F1"}))
-	_ = h.Handle(ctx, record(t, "finance.invoice.created", "F2", "paris", "", map[string]any{"invoice_id": "F2"}))
+	_ = h.Handle(ctx, event(t, "finance.invoice.created", "F1", "paris", u1, map[string]any{"invoice_id": "F1"}))
+	_ = h.Handle(ctx, event(t, "finance.invoice.created", "F2", "paris", "", map[string]any{"invoice_id": "F2"}))
 	if m.creators["F1"] != u1 || m.creators["F2"] != "" {
 		t.Fatalf("creators: %v", m.creators)
 	}
-	_ = h.Handle(ctx, record(t, "finance.invoice.payment_applied", "F2", "paris", "", map[string]any{"invoice_id": "F2", "status": "paid", "kind": "invoice"}))
+	_ = h.Handle(ctx, event(t, "finance.invoice.payment_applied", "F2", "paris", "", map[string]any{"invoice_id": "F2", "status": "paid", "kind": "invoice"}))
 	if len(d.reqs) != 0 {
 		t.Fatal("unknown creator must be skipped")
 	}
-	paid := record(t, "finance.invoice.payment_applied", "F1", "paris", u2, map[string]any{"invoice_id": "F1", "status": "paid", "kind": "invoice", "number": "F-1"})
+	paid := event(t, "finance.invoice.payment_applied", "F1", "paris", u2, map[string]any{"invoice_id": "F1", "status": "paid", "kind": "invoice", "number": "F-1"})
 	if err := h.Handle(ctx, paid); err != nil || len(d.reqs) != 1 || d.reqs[0].Users[0] != u1 || d.reqs[0].Message.ActorID != u2 {
 		t.Fatalf("invoice paid: %+v %v", d.reqs, err)
 	}
-	if err := h.Handle(ctx, record(t, "members.member.erased", u1, "", "", nil)); err != nil || m.erased[0] != u1 {
+	if err := h.Handle(ctx, event(t, "members.member.erased", u1, "", "", nil)); err != nil || m.erased[0] != u1 {
 		t.Fatal("erasure by subject")
 	}
-	_ = h.Handle(ctx, record(t, "members.member.erased", "", "", "", map[string]string{"id": u2}))
+	_ = h.Handle(ctx, event(t, "members.member.erased", "", "", "", map[string]string{"id": u2}))
 	if len(m.erased) != 2 {
 		t.Fatal("erasure by data id")
 	}
+	m.forgot = nil
+	for _, typ := range []string{"members.member.deleted", "members.member.restored"} {
+		if err := h.Handle(ctx, event(t, typ, u1, "", "", nil)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(m.forgot) != 2 || m.forgot[0] != u1 || len(m.erased) != 2 {
+		t.Fatalf("a deletion must only refresh the contact: forgot %v, erased %v", m.forgot, m.erased)
+	}
 	hs.err = errDown
-	if err := h.Handle(ctx, record(t, "inventory.issue.reported", "IS1", "paris", "", map[string]any{"item_id": "I1"})); !errors.Is(err, errDown) {
+	if err := h.Handle(ctx, event(t, "inventory.issue.reported", "IS1", "paris", "", map[string]any{"item_id": "I1"})); !errors.Is(err, errDown) {
 		t.Fatalf("holder errors are retried: %v", err)
 	}
 	m.err = errDown
 	for _, typ := range []string{"events.event.created", "notifications.broadcast.created"} {
-		if err := h.Handle(ctx, record(t, typ, "X1", "", "", map[string]any{"title": "t", "visibility": "public"})); !errors.Is(err, errDown) {
+		if err := h.Handle(ctx, event(t, typ, "X1", "", "", map[string]any{"title": "t", "visibility": "public"})); !errors.Is(err, errDown) {
 			t.Fatalf("%s errors are retried: %v", typ, err)
 		}
 	}
@@ -151,7 +159,7 @@ func TestHandlerSkipsAndErrors(t *testing.T) {
 
 func TestAlertsAndTrainings(t *testing.T) {
 	d, hs, m := &fakeDispatcher{}, &fakeHolders{users: map[string][]string{"notifications.broadcast.send": {u1}}}, &fakeMisc{}
-	a := &Alerts{Dispatcher: d, Holders: hs, Now: time.Now}
+	a := &Alerts{Dispatcher: d, Holders: hs}
 	start := time.Date(2026, 10, 7, 10, 0, 0, 0, time.UTC)
 	n, err := a.Handle(context.Background(), AlertBatch{Alerts: []Alert{
 		{Status: "firing", Labels: map[string]string{"alertname": "Down", "instance": "api"}, Annotations: map[string]string{"description": "d"}, StartsAt: start, Fingerprint: "f1"},

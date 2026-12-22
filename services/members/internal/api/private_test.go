@@ -13,12 +13,12 @@ import (
 // permissions but not members.member.read_private: private data only leaves through audited reads.
 func TestWritesNeverRevealPrivateData(t *testing.T) {
 	h := newHarness(t)
-	h.authz.grant(admin, api.PermCreate, api.PermRead, api.PermUpdate, api.PermDelete, api.PermForceDelete)
+	h.grant(admin, api.PermCreate, api.PermRead, api.PermUpdate, api.PermDelete, api.PermForceDelete)
 	in := member.Input{FirstName: "Jean", LastName: "Dupont", PersonalEmail: "jean@perso.fr", Phone: "0612345678", BirthDate: "2001-02-03"}
 	call := func(name, method, path string, body any, status int, out any) {
 		t.Helper()
-		w := h.req(method, path, admin, body)
-		h.expect(w, status, out)
+		w := h.Call(method, path, admin, body)
+		h.Expect(w, status, out)
 		for _, s := range []string{`"private"`, in.PersonalEmail, in.Phone, in.BirthDate} {
 			if strings.Contains(w.Body.String(), s) {
 				t.Errorf("%s reveals %s", name, s)
@@ -44,9 +44,9 @@ func TestWritesNeverRevealPrivateData(t *testing.T) {
 	call("delete", http.MethodDelete, path, nil, http.StatusOK, nil)
 	call("restore", http.MethodPost, path+"/restore", nil, http.StatusOK, nil)
 
-	h.expect(h.req(http.MethodGet, path+"?private=true", admin, nil), http.StatusForbidden, nil)
+	h.Expect(h.Call(http.MethodGet, path+"?private=true", admin, nil), http.StatusForbidden, nil)
 	var own member.View
-	h.expect(h.req(http.MethodPatch, path, strings.TrimPrefix(path, "/v1/members/"), map[string]any{"pronouns": "il"}), http.StatusOK, &own)
+	h.Expect(h.Call(http.MethodPatch, path, strings.TrimPrefix(path, "/v1/members/"), map[string]any{"pronouns": "il"}), http.StatusOK, &own)
 	if own.Private == nil || own.Private.Phone != in.Phone {
 		t.Fatalf("members see their own private data: %+v", own)
 	}
@@ -55,18 +55,18 @@ func TestWritesNeverRevealPrivateData(t *testing.T) {
 // TestAPIKeyIsNotItsOwner: self access is for sessions, keys only have their scopes.
 func TestAPIKeyIsNotItsOwner(t *testing.T) {
 	h := newHarness(t)
-	h.authz.grant(admin, api.PermCreate)
+	h.grant(admin, api.PermCreate)
 	jean := h.create(member.Input{FirstName: "Jean", LastName: "Dupont", Phone: "0612345678"})
-	path := "/v1/members/" + jean.ID
+	path, key := "/v1/members/"+jean.ID, "ukey:"+jean.ID
 	call := func(method, path string, body any, status int) member.View {
 		t.Helper()
 		var v member.View
-		w := h.req(method, path, "key", body, "X-Test-Owner", jean.ID)
-		h.expect(w, status, nil)
+		w := h.Call(method, path, key, body)
+		h.Expect(w, status, nil)
 		if status != http.StatusOK {
 			return v
 		}
-		h.expect(w, status, &v)
+		h.Expect(w, status, &v)
 		if !strings.Contains(path, "private=true") && strings.Contains(w.Body.String(), "0612345678") {
 			t.Errorf("%s %s reveals private data", method, path)
 		}
@@ -86,11 +86,11 @@ func TestAPIKeyIsNotItsOwner(t *testing.T) {
 		call(http.MethodGet, path+sub, nil, http.StatusForbidden)
 	}
 
-	h.authz.grant("key", api.PermRead, api.PermUpdate)
+	h.grant(key, api.PermRead, api.PermUpdate)
 	call(http.MethodGet, path, nil, http.StatusOK)
 	call(http.MethodPatch, path, map[string]string{"pronouns": "il"}, http.StatusOK)
 	call(http.MethodGet, path+"?private=true", nil, http.StatusForbidden)
-	h.authz.grant("key", api.PermReadPrivate)
+	h.grant(key, api.PermReadPrivate)
 	if v := call(http.MethodGet, path+"?private=true", nil, http.StatusOK); v.Private == nil {
 		t.Fatal("read_private scope")
 	}

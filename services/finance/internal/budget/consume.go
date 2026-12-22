@@ -7,6 +7,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
@@ -36,11 +37,17 @@ func documents(b Budget) bson.D {
 	return bson.D{{Key: "deleted_at", Value: nil}, {Key: "site_id", Value: b.SiteID}, {Key: "$or", Value: or}}
 }
 
-func (s *Service) consume(ctx context.Context, b *Budget) error {
-	month := 1
-	if s.StartMonth != nil {
-		month = s.StartMonth(ctx)
+// startMonth returns the first month of the fiscal year (January when the settings are unreadable).
+func (s *Service) startMonth(ctx context.Context) int {
+	cfg, err := s.Settings.Get(ctx)
+	if err != nil {
+		return 1
 	}
+	return cfg.FiscalYearStartMonth
+}
+
+// consume computes the consumption of b, for fiscal years starting in the given month.
+func (s *Service) consume(ctx context.Context, b *Budget, month int) error {
 	start, end := ledger.FiscalYearBounds(b.FiscalYear, month)
 	next := end.AddDate(0, 0, 1)
 	c := Consumption{}
@@ -50,9 +57,9 @@ func (s *Service) consume(ctx context.Context, b *Budget) error {
 	}
 	pf := append(documents(*b), bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: committedPurchases}}},
 		bson.E{Key: "created_at", Value: bson.D{{Key: "$gte", Value: start}, {Key: "$lt", Value: next}}})
-	ps, err := store.Find[purchase](ctx, s.Store.Purchases, pf, options.Find().SetProjection(bson.D{{Key: "totals", Value: 1}, {Key: "paid_cents", Value: 1}}))
+	ps, err := mongox.Find[purchase](ctx, s.Store.Purchases, pf, options.Find().SetProjection(bson.D{{Key: "totals", Value: 1}, {Key: "paid_cents", Value: 1}}))
 	if err != nil {
-		return unavailable(err)
+		return store.Problem(err, "budget")
 	}
 	for _, p := range ps {
 		c.CommittedCents += p.Totals.NetCents
@@ -65,9 +72,9 @@ func (s *Service) consume(ctx context.Context, b *Budget) error {
 	}
 	dates := bson.D{{Key: "$gte", Value: start.Format(time.DateOnly)}, {Key: "$lte", Value: end.Format(time.DateOnly)}}
 	ef := append(documents(*b), bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: committedExpenses}}}, bson.E{Key: "date", Value: dates})
-	es, err := store.Find[expense](ctx, s.Store.Expenses, ef)
+	es, err := mongox.Find[expense](ctx, s.Store.Expenses, ef)
 	if err != nil {
-		return unavailable(err)
+		return store.Problem(err, "budget")
 	}
 	for _, e := range es {
 		net := e.AmountCents - e.VATCents
@@ -81,9 +88,9 @@ func (s *Service) consume(ctx context.Context, b *Budget) error {
 		}
 		inf := bson.D{{Key: "deleted_at", Value: nil}, {Key: "project_id", Value: b.ProjectID},
 			{Key: "status", Value: bson.D{{Key: "$ne", Value: "draft"}}}, {Key: "issue_date", Value: dates}}
-		is, err := store.Find[invoice](ctx, s.Store.Invoices, inf)
+		is, err := mongox.Find[invoice](ctx, s.Store.Invoices, inf)
 		if err != nil {
-			return unavailable(err)
+			return store.Problem(err, "budget")
 		}
 		for _, inv := range is {
 			if inv.Kind == "credit_note" {

@@ -8,30 +8,29 @@ import (
 
 // Fake is an in-memory Calendar used when Google is not configured, and in tests.
 type Fake struct {
-	mu       sync.Mutex
-	Log      *slog.Logger
-	events   map[string]Event
-	FailPut  error
-	FailDel  error
-	PutCalls int
-	DelCalls int
+	// Events holds the events by Google ID.
+	Events map[string]Event
+	// FailPut and FailDelete are returned by the calls when set; Puts counts the Put calls.
+	FailPut, FailDelete error
+	Puts                int
+
+	mu  sync.Mutex
+	log *slog.Logger
 }
 
 // NewFake returns an empty fake calendar.
-func NewFake(log *slog.Logger) *Fake { return &Fake{Log: log, events: map[string]Event{}} }
+func NewFake(log *slog.Logger) *Fake { return &Fake{Events: map[string]Event{}, log: log} }
 
 // Put implements Calendar.
 func (f *Fake) Put(ctx context.Context, googleID string, e Event) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.PutCalls++
+	f.Puts++
 	if f.FailPut != nil {
 		return f.FailPut
 	}
-	f.events[googleID] = e
-	if f.Log != nil {
-		f.Log.InfoContext(ctx, "fake google calendar: put", "google_id", googleID, "event", e.SourceID)
-	}
+	f.Events[googleID] = e
+	f.log.InfoContext(ctx, "fake google calendar: put", "google_id", googleID, "event", e.SourceID)
 	return nil
 }
 
@@ -39,35 +38,10 @@ func (f *Fake) Put(ctx context.Context, googleID string, e Event) error {
 func (f *Fake) Delete(ctx context.Context, googleID string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.DelCalls++
-	if f.FailDel != nil {
-		return f.FailDel
+	if f.FailDelete != nil {
+		return f.FailDelete
 	}
-	delete(f.events, googleID)
-	if f.Log != nil {
-		f.Log.InfoContext(ctx, "fake google calendar: delete", "google_id", googleID)
-	}
+	delete(f.Events, googleID)
+	f.log.InfoContext(ctx, "fake google calendar: delete", "google_id", googleID)
 	return nil
-}
-
-// Get returns a stored event.
-func (f *Fake) Get(googleID string) (Event, bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	e, ok := f.events[googleID]
-	return e, ok
-}
-
-// Len returns the number of stored events.
-func (f *Fake) Len() int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return len(f.events)
-}
-
-// SetFailures sets the injected errors.
-func (f *Fake) SetFailures(put, del error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.FailPut, f.FailDel = put, del
 }

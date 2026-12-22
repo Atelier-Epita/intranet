@@ -2,19 +2,12 @@
 package issue
 
 import (
-	"context"
-	"errors"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/audit"
-	"github.com/Atelier-Epita/intranet/pkg/eventstore"
-	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/item"
-	"github.com/Atelier-Epita/intranet/services/inventory/internal/store"
+	"github.com/Atelier-Epita/intranet/services/inventory/internal/valid"
 )
 
 // Statuses.
@@ -23,9 +16,6 @@ const (
 	StatusInProgress = "in_progress"
 	StatusResolved   = "resolved"
 )
-
-// Statuses lists the issue statuses.
-var Statuses = []string{StatusOpen, StatusInProgress, StatusResolved}
 
 // Event types published on inventory.issue.v1.
 const (
@@ -80,11 +70,8 @@ type Data struct {
 	Resolution string   `bson:"resolution,omitempty" json:"resolution,omitempty"`
 }
 
-// ARN returns the resource identifier of an issue.
-func ARN(site, id string) arn.ARN { return arn.New("inventory", site, "issue", id) }
-
 // ARN returns the resource identifier of the issue.
-func (is Issue) ARN() arn.ARN { return ARN(is.SiteID, is.ID) }
+func (is Issue) ARN() arn.ARN { return arn.New("inventory", is.SiteID, "issue", is.ID) }
 
 // Parents returns the authz parents of the issue.
 func (is Issue) Parents() []arn.ARN { return item.Parents(is.SiteID, is.ProjectID) }
@@ -94,36 +81,13 @@ func (is Issue) data() Data {
 		Resolution: is.Resolution}
 }
 
-func validPhotos(ps []string) bool {
-	if len(ps) > 20 {
-		return false
-	}
-	for _, p := range ps {
-		if !ids.Valid(p) {
-			return false
-		}
-	}
-	return true
-}
-
 func validate(title, desc string, photos []string, assignee string) error {
-	f := map[string]string{}
-	if t := strings.TrimSpace(title); t == "" || len([]rune(t)) > 200 {
-		f["title"] = "required"
-	}
-	if len([]rune(desc)) > 4000 {
-		f["description"] = "max"
-	}
-	if !validPhotos(photos) {
-		f["photos"] = "file_id"
-	}
-	if len(assignee) > 64 {
-		f["assignee_id"] = "max"
-	}
-	if len(f) > 0 {
-		return problem.Validation(f)
-	}
-	return nil
+	f := valid.Fields{}
+	f.Check(valid.Title(title), "title", "required")
+	f.Check(valid.Max(desc, 4000), "description", "max")
+	f.Check(valid.FileIDs(photos), "photos", "file_id")
+	f.Check(len(assignee) <= 64, "assignee_id", "max")
+	return f.Err()
 }
 
 var (
@@ -131,23 +95,10 @@ var (
 	errConcurrent = problem.Conflict("concurrent_modification", "issue was modified concurrently, retry")
 )
 
-func unavailable(err error) error { return problem.Unavailable("issue store unavailable").Wrap(err) }
-
-func validStatus(s string) bool { return slices.Contains(Statuses, s) }
-
-func save(ctx context.Context, st *store.Store, is *Issue, expected int64, action string, changes ...eventstore.Change) error {
-	rec := store.Record(ctx, "inventory.issue."+action, is.ARN().String()).
-		WithRef("item", item.ARN(is.SiteID, is.ItemID).String())
-	v, err := st.Events.Save(ctx, eventstore.Commit{
-		AggregateType: "issue", AggregateID: is.ID, Site: is.SiteID, ExpectedVersion: expected, Changes: changes,
-		State: is, StateColl: st.Issues, Audit: []audit.Record{rec},
-	})
-	if errors.Is(err, eventstore.ErrConcurrency) {
-		return errConcurrent
+// unavailable converts a store error (nil stays nil).
+func unavailable(err error) error {
+	if err == nil {
+		return nil
 	}
-	if err != nil {
-		return unavailable(err)
-	}
-	is.Version = v
-	return nil
+	return problem.Unavailable("issue store unavailable").Wrap(err)
 }

@@ -4,30 +4,22 @@ package purchases
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"strconv"
 
-	"github.com/twmb/franz-go/pkg/kgo"
-
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/kafkax"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/item"
 )
 
-// Consumer group, topic and event type.
-const (
-	Group         = "inventory-purchases"
-	Topic         = "finance.purchase.v1"
-	EventReceived = "finance.purchase.received"
-	MaxLines      = 200
-)
+// Group is the consumer group.
+const Group = "inventory-purchases"
 
-// Items is the part of the item service the consumer needs.
-type Items interface {
-	Receive(ctx context.Context, id string, r item.Receipt) (bool, error)
-}
+// EventReceived is the event type consumed from finance.purchase.v1.
+const EventReceived = "finance.purchase.received"
+
+const maxLines = 200
 
 // line is a received line; unknown fields are ignored. Quantity is in item units
 // (quantity_milli, when present, takes precedence to avoid float rounding).
@@ -41,7 +33,6 @@ type line struct {
 
 type receivedData struct {
 	PurchaseID string `json:"purchase_id"`
-	SiteID     string `json:"site_id"`
 	ProjectID  string `json:"project_id"`
 	// ReceiptSeq numbers partial receipts (absent in legacy events: 0).
 	ReceiptSeq int    `json:"receipt_seq"`
@@ -50,22 +41,16 @@ type receivedData struct {
 
 // Handler applies received purchases. Malformed events and unknown items are skipped; store
 // errors are retried by the consumer (receipts are idempotent per purchase line and receipt).
-func Handler(items Items, log *slog.Logger) func(context.Context, *kgo.Record) error {
-	return func(ctx context.Context, rec *kgo.Record) error {
-		var ev cloudevent.Event
-		if err := json.Unmarshal(rec.Value, &ev); err != nil {
-			log.WarnContext(ctx, "dropping malformed event", "topic", rec.Topic, "offset", rec.Offset)
-			return nil
-		}
+func Handler(items *item.Service, log *slog.Logger) kafkax.EventFunc {
+	return func(ctx context.Context, ev cloudevent.Event) error {
 		if ev.Type != EventReceived {
 			return nil
 		}
 		var d receivedData
-		if err := ev.Decode(&d); err != nil || !ids.Valid(d.PurchaseID) || len(d.Lines) > MaxLines || d.ReceiptSeq < 0 {
+		if err := ev.Decode(&d); err != nil || !ids.Valid(d.PurchaseID) || len(d.Lines) > maxLines || d.ReceiptSeq < 0 {
 			log.WarnContext(ctx, "dropping malformed purchase event", "event", ev.ID)
 			return nil
 		}
-		ctx = principal.WithContext(ev.Context(ctx), principal.Principal{ID: "inventory", Kind: principal.KindService, RequestID: ev.ID})
 		for i, l := range d.Lines {
 			if !ids.Valid(l.ItemID) {
 				continue

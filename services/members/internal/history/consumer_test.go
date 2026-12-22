@@ -3,6 +3,7 @@ package history_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -14,46 +15,49 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/kafkax"
 	"github.com/Atelier-Epita/intranet/pkg/kafkax/kafkatest"
 	"github.com/Atelier-Epita/intranet/pkg/outbox"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/members/internal/history"
 	"github.com/Atelier-Epita/intranet/services/members/internal/member"
 	"github.com/Atelier-Epita/intranet/services/members/internal/testenv"
 )
 
-func assignment(t *testing.T, typ string, data any) []byte {
+func assignment(t *testing.T, typ string, data any) cloudevent.Event {
 	t.Helper()
 	ev, err := cloudevent.New(context.Background(), "authz", typ, "a1", data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, _ := json.Marshal(ev)
-	return b
+	return ev
 }
 
+// TestHandler uses the payload published by authz (id, role_id, subject_kind, subject_id, source).
 func TestHandler(t *testing.T) {
 	e := testenv.New(t)
 	ctx := context.Background()
-	h := history.Handler(e.Store.RoleHistory, testenv.Logger())
-	valid := assignment(t, "authz.assignment.created", map[string]any{
-		"role_id": "r1", "role_name": "Bureau", "subject_kind": "user", "subject_id": "m1", "extra": map[string]int{"x": 1},
-	})
-	for _, v := range [][]byte{
-		valid, valid, []byte("{"),
+	h := history.Handler(e.Store.RoleHistory, testkit.Logger())
+	payload := func(kind, id string) map[string]any {
+		return map[string]any{"id": "a1", "role_id": "r1", "subject_kind": kind, "subject_id": id, "source": "manual"}
+	}
+	created := assignment(t, "authz.assignment.created", payload("user", "m1"))
+	for _, ev := range []cloudevent.Event{
+		created, created,
 		assignment(t, "authz.role.created", map[string]any{}),
-		assignment(t, "authz.assignment.created", map[string]any{"role_id": "r1", "subject_kind": "api_key", "subject_id": "k"}),
+		assignment(t, "authz.assignment.created", payload("api_key", "m1")),
 		assignment(t, "authz.assignment.created", map[string]any{"subject_id": "m1"}),
-		assignment(t, "authz.assignment.deleted", map[string]any{"role_id": "r1", "role_name": "Bureau", "subject_kind": "user", "subject_id": "m1", "project_id": "p1"}),
+		assignment(t, "authz.assignment.removed", payload("user", "m1")),
 	} {
-		if err := h(ctx, &kgo.Record{Value: v}); err != nil {
+		if err := h(ctx, ev); err != nil {
 			t.Fatal(err)
 		}
 	}
-	n, _ := e.Store.RoleHistory.CountDocuments(ctx, bson.D{{Key: "member_id", Value: "m1"}})
-	if n != 2 {
-		t.Fatalf("projections: %d", n)
+	es, err := e.History.History(ctx, "m1", nil, 10)
+	kinds := []string{}
+	for _, x := range es {
+		kinds = append(kinds, x.Kind)
 	}
-	es, _ := e.History.History(ctx, "m1", nil, 10)
-	if len(es) != 2 || (es[0].Kind != "role_unassigned" && es[1].Kind != "role_unassigned") {
-		t.Fatalf("history: %+v", es)
+	slices.Sort(kinds)
+	if err != nil || !slices.Equal(kinds, []string{"role_assigned", "role_unassigned"}) {
+		t.Fatalf("history: %v %v", kinds, err)
 	}
 }
 
@@ -74,7 +78,7 @@ func TestKafka(t *testing.T) {
 	if err != nil || res.Member == nil {
 		t.Fatal(err)
 	}
-	if n, err := outbox.NewRelay(e.Store.DB, prod, testenv.Logger()).Flush(ctx); err != nil || n < 2 {
+	if n, err := outbox.NewRelay(e.Store.DB, prod, testkit.Logger()).Flush(ctx); err != nil || n < 2 {
 		t.Fatalf("relay: %d %v", n, err)
 	}
 	reader, _ := kgo.NewClient(kgo.SeedBrokers(brokers...), kgo.ConsumeTopics("members.member.v1"),
@@ -94,13 +98,13 @@ func TestKafka(t *testing.T) {
 
 	// Consumer projects role assignments.
 	memberID := ids.New()
-	payload := assignment(t, "authz.assignment.created", map[string]any{
-		"role_id": "r1", "role_name": "Membre", "subject_kind": "user", "subject_id": memberID})
+	payload, _ := json.Marshal(assignment(t, "authz.assignment.created", map[string]any{
+		"role_id": "r1", "role_name": "Membre", "subject_kind": "user", "subject_id": memberID}))
 	if err := prod.Publish(ctx, []outbox.Message{{ID: ids.New(), Topic: history.AssignmentTopic, Key: memberID, Value: payload}}); err != nil {
 		t.Fatal(err)
 	}
 	cons, err := kafkax.NewConsumer(cfg, "members-test-"+ids.New(), []string{history.AssignmentTopic},
-		history.Handler(e.Store.RoleHistory, testenv.Logger()), testenv.Logger())
+		kafkax.Events("members", testkit.Logger(), history.Handler(e.Store.RoleHistory, testkit.Logger())), testkit.Logger())
 	if err != nil {
 		t.Fatal(err)
 	}

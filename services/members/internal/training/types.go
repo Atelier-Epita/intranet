@@ -4,7 +4,6 @@ package training
 import (
 	"context"
 	"errors"
-	"regexp"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
@@ -65,14 +65,7 @@ type TypeData struct {
 // Service handles trainings.
 type Service struct {
 	Store *store.Store
-	Now   func() time.Time
-}
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
+	Now   clock.Func
 }
 
 // ARN identifies a training type.
@@ -83,38 +76,42 @@ func (t Type) Parents() []arn.ARN {
 	if t.Site == "" {
 		return nil
 	}
-	return []arn.ARN{arn.New("settings", t.Site, "site", t.Site)}
+	return []arn.ARN{arn.Site(t.Site)}
 }
 
 var errTypeNotFound = problem.NotFound("training_not_found", "training type not found")
 
-func unavailable(err error) error { return problem.Unavailable("training store unavailable").Wrap(err) }
-
-func nonNil(s []string) []string {
-	if s == nil {
-		return []string{}
+// unavailable maps a store failure to a 503.
+func unavailable(err error) error {
+	if err == nil {
+		return nil
 	}
-	return s
+	return problem.Unavailable("training store unavailable").Wrap(err)
 }
 
 func (s *Service) commit(ctx context.Context, aggType, id, action, resource string, expected int64, state any,
 	coll *mongo.Collection, ch eventstore.Change) (int64, error) {
 	v, err := s.Store.Events.Save(ctx, eventstore.Commit{
 		AggregateType: aggType, AggregateID: id, ExpectedVersion: expected, Changes: []eventstore.Change{ch},
-		State: state, StateColl: coll, Audit: []audit.Record{store.Record(ctx, action, resource)},
+		State: state, StateColl: coll, Audit: []audit.Record{s.Store.Record(ctx, action, resource)},
 	})
 	if errors.Is(err, eventstore.ErrConcurrency) {
 		return 0, problem.Conflict("concurrent_modification", "modified concurrently, retry")
 	}
-	if err != nil {
-		return 0, unavailable(err)
-	}
-	return v, nil
+	return v, unavailable(err)
+}
+
+// saveType commits a training type change; t.Version is updated.
+func (s *Service) saveType(ctx context.Context, t *Type, event, action string) error {
+	v, err := s.commit(ctx, "training_type", t.ID, "members.training."+action, ARN(t.ID).String(), t.Version, t,
+		s.Store.TrainingTypes, eventstore.Change{Type: event, Data: t.data()})
+	t.Version = v
+	return err
 }
 
 // GetType returns a training type that is not deleted.
 func (s *Service) GetType(ctx context.Context, id string) (Type, error) {
-	t, found, err := store.Get[Type](ctx, s.Store.TrainingTypes, id)
+	t, found, err := mongox.Get[Type](ctx, s.Store.TrainingTypes, mongox.ByID(id))
 	switch {
 	case err != nil:
 		return t, unavailable(err)
@@ -126,23 +123,21 @@ func (s *Service) GetType(ctx context.Context, id string) (Type, error) {
 
 // ListTypes returns training types by ID.
 func (s *Service) ListTypes(ctx context.Context, after string, limit int) ([]Type, error) {
-	out, err := store.Page[Type](ctx, s.Store.TrainingTypes, mongox.NotDeleted(bson.D{}), after, limit)
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	return out, nil
+	out, err := mongox.Page[Type](ctx, s.Store.TrainingTypes, mongox.NotDeleted(bson.D{}), after, limit)
+	return out, unavailable(err)
 }
 
-func (t *Type) apply(in TypeInput) TypeData {
-	t.Name, t.Description, t.ToolIDs, t.CategoryIDs = in.Name, in.Description, nonNil(in.ToolIDs), nonNil(in.CategoryIDs)
+func (t *Type) apply(in TypeInput) {
+	t.Name, t.Description, t.ToolIDs, t.CategoryIDs = in.Name, in.Description, append([]string{}, in.ToolIDs...), append([]string{}, in.CategoryIDs...)
 	t.ValidityDays, t.Site = in.ValidityDays, in.Site
+}
+
+func (t *Type) data() TypeData {
 	return TypeData{Name: t.Name, ToolIDs: t.ToolIDs, CategoryIDs: t.CategoryIDs, ValidityDays: t.ValidityDays, Site: t.Site}
 }
 
-var siteRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-
 func (in TypeInput) validate() error {
-	if in.Site != "" && !siteRe.MatchString(in.Site) {
+	if in.Site != "" && !arn.ValidSlug(in.Site) {
 		return problem.Validation(map[string]string{"site": "site"})
 	}
 	return nil
@@ -153,12 +148,10 @@ func (s *Service) CreateType(ctx context.Context, in TypeInput) (Type, error) {
 	if err := in.validate(); err != nil {
 		return Type{}, err
 	}
-	now := s.now()
+	now := s.Now.Now()
 	t := Type{ID: ids.New(), CreatedAt: now, UpdatedAt: now}
-	d := t.apply(in)
-	v, err := s.commit(ctx, "training_type", t.ID, "members.training.create", ARN(t.ID).String(), 0, &t,
-		s.Store.TrainingTypes, eventstore.Change{Type: EventTypeCreated, Data: d})
-	t.Version = v
+	t.apply(in)
+	err := s.saveType(ctx, &t, EventTypeCreated, "create")
 	return t, err
 }
 
@@ -171,11 +164,9 @@ func (s *Service) UpdateType(ctx context.Context, id string, in TypeInput) (Type
 	if err != nil {
 		return t, err
 	}
-	d := t.apply(in)
-	t.UpdatedAt = s.now()
-	v, err := s.commit(ctx, "training_type", id, "members.training.update", ARN(id).String(), t.Version, &t,
-		s.Store.TrainingTypes, eventstore.Change{Type: EventTypeUpdated, Data: d})
-	t.Version = v
+	t.apply(in)
+	t.UpdatedAt = s.Now.Now()
+	err = s.saveType(ctx, &t, EventTypeUpdated, "update")
 	return t, err
 }
 
@@ -185,10 +176,7 @@ func (s *Service) DeleteType(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	now := s.now()
+	now := s.Now.Now()
 	t.DeletedAt, t.UpdatedAt = &now, now
-	_, err = s.commit(ctx, "training_type", id, "members.training.delete", ARN(id).String(), t.Version, &t,
-		s.Store.TrainingTypes, eventstore.Change{Type: EventTypeDeleted, Data: TypeData{Name: t.Name, ToolIDs: t.ToolIDs,
-			CategoryIDs: t.CategoryIDs, ValidityDays: t.ValidityDays, Site: t.Site}})
-	return err
+	return s.saveType(ctx, &t, EventTypeDeleted, "delete")
 }

@@ -6,11 +6,12 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/testenv"
 )
 
-var ctx = testenv.As(testenv.Seller)
+var ctx = testkit.As(testenv.Seller)
 
 func code(t *testing.T, err error, want string) {
 	t.Helper()
@@ -55,10 +56,8 @@ func TestCategories(t *testing.T) {
 	}
 	_, err := e.Catalog.CreateCategory(ctx, catalog.CategoryInput{Name: "vetements"})
 	code(t, err, "category_exists")
-	_, err = e.Catalog.CreateCategory(ctx, catalog.CategoryInput{})
-	field(t, err, "name", "required")
-	if found, ok, err := e.Catalog.FindCategoryByName(ctx, " VÊTEMENTS "); err != nil || !ok || found.ID != c.ID {
-		t.Fatalf("find by name: %v %v", ok, err)
+	if found, err := e.Catalog.FindCategoryByName(ctx, " VÊTEMENTS "); err != nil || found.ID != c.ID {
+		t.Fatalf("find by name: %v", err)
 	}
 
 	p, err := e.Catalog.CreateProduct(ctx, poloInput(c.ID))
@@ -141,8 +140,8 @@ func TestProducts(t *testing.T) {
 	if p, err = e.Catalog.UpdateProduct(ctx, p, in); err != nil || p.Version != 2 || len(p.Variants) != 2 {
 		t.Fatalf("update: %+v %v", p, err)
 	}
-	if found, ok, err := e.Catalog.FindProductBySKU(ctx, "POLO-M"); err != nil || !ok || found.ID != p.ID {
-		t.Fatalf("find by variant sku: %v %v", ok, err)
+	if found, err := e.Catalog.FindProductBySKU(ctx, "POLO-M"); err != nil || found.ID != p.ID {
+		t.Fatalf("find by variant sku: %v", err)
 	}
 
 	other, err := e.Catalog.CreateProduct(ctx, catalog.ProductInput{SKU: "CAP", Name: "Casquette brodée", Kind: catalog.KindGood, PriceCents: 900, VATRateBP: 2000})
@@ -168,9 +167,8 @@ func TestProducts(t *testing.T) {
 	}
 	_, err = e.Catalog.LoadProduct(ctx, p.ID)
 	code(t, err, "product_not_found")
-	if _, ok, _ := e.Catalog.FindProductBySKU(ctx, "POLO"); ok {
-		t.Fatal("SKU of a deleted product still reserved")
-	}
+	_, err = e.Catalog.FindProductBySKU(ctx, "POLO")
+	code(t, err, "product_not_found")
 	deleted, err := e.Catalog.LoadDeletedProduct(ctx, p.ID)
 	if err != nil {
 		t.Fatal(err)

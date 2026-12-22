@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
@@ -32,12 +33,11 @@ func (h *Handler) scope(ctx context.Context) (authzclient.Scope, error) {
 	if err != nil {
 		return s, err
 	}
-	return authzclient.Scope{All: all.All, Sites: append(s.Sites, all.Sites...),
-		Projects: append(s.Projects, all.Projects...), IDs: append(s.IDs, all.IDs...)}, nil
+	return s.Union(all), nil
 }
 
 func (h *Handler) list(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -63,12 +63,8 @@ func (h *Handler) list(c *gin.Context) {
 		}
 		f.Scope = s
 	}
-	items, err := h.Projects.List(ctx, f, after, p.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	page(c, items, p.Limit, func(p project.Project) string { return p.ID })
+	items, err := h.Projects.List(ctx, f, after, limit+1)
+	httpx.WritePage(c, items, err, limit, func(p project.Project) string { return p.ID })
 }
 
 func (h *Handler) create(c *gin.Context) {
@@ -79,34 +75,26 @@ func (h *Handler) create(c *gin.Context) {
 	ctx := c.Request.Context()
 	p, err := h.Projects.Prepare(ctx, in)
 	if err == nil {
-		err = h.Authz.Check(ctx, PermCreate, p.ARN(), p.Parents()...)
+		err = h.Authz.Check(ctx, PermCreate, arn.New("projects", p.SiteID, "project", arn.Wildcard))
 	}
 	if err == nil {
 		p, err = h.Projects.Create(ctx, p)
 	}
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	p.Capabilities = h.capabilities(ctx, p)
-	c.JSON(http.StatusCreated, p)
+	h.respond(c, http.StatusCreated, p, err)
 }
 
 func (h *Handler) get(c *gin.Context) {
-	if p, ok := h.load(c); ok {
-		p.Capabilities = h.capabilities(c.Request.Context(), p)
-		c.JSON(http.StatusOK, p)
+	if p, ok := h.load(c, nil); ok {
+		h.respond(c, http.StatusOK, p, nil)
 	}
 }
 
 // respond writes p with the caller's capabilities, or fails with err.
-func (h *Handler) respond(c *gin.Context, p project.Project, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
+func (h *Handler) respond(c *gin.Context, status int, p project.Project, err error) {
+	if err == nil {
+		p.Capabilities = h.capabilities(c.Request.Context(), p)
 	}
-	p.Capabilities = h.capabilities(c.Request.Context(), p)
-	c.JSON(http.StatusOK, p)
+	httpx.Write(c, status, p, err)
 }
 
 func (h *Handler) update(c *gin.Context) {
@@ -114,12 +102,12 @@ func (h *Handler) update(c *gin.Context) {
 	if !httpx.BindJSON(c, &patch) {
 		return
 	}
-	p, ok := h.loadFor(c, h.can(PermUpdate))
+	p, ok := h.load(c, h.can(PermUpdate))
 	if !ok {
 		return
 	}
 	p, err := h.Projects.Update(c.Request.Context(), p, patch)
-	h.respond(c, p, err)
+	h.respond(c, http.StatusOK, p, err)
 }
 
 type statusBody struct {
@@ -131,31 +119,23 @@ func (h *Handler) status(c *gin.Context) {
 	if !httpx.BindJSON(c, &b) {
 		return
 	}
-	p, ok := h.loadFor(c, h.can(PermUpdate))
+	p, ok := h.load(c, h.can(PermUpdate))
 	if !ok {
 		return
 	}
 	p, err := h.Projects.ChangeStatus(c.Request.Context(), p, b.Status)
-	h.respond(c, p, err)
+	h.respond(c, http.StatusOK, p, err)
 }
 
 func (h *Handler) provision(c *gin.Context) {
-	p, ok := h.loadFor(c, h.can(PermUpdate))
-	if !ok {
-		return
+	if p, ok := h.load(c, h.can(PermUpdate)); ok {
+		p, err := h.Projects.Provision(c.Request.Context(), p.ID)
+		h.respond(c, http.StatusOK, p, err)
 	}
-	p, err := h.Projects.Provision(c.Request.Context(), p.ID)
-	h.respond(c, p, err)
 }
 
 func (h *Handler) remove(c *gin.Context) {
-	p, ok := h.loadFor(c, h.can(PermDelete))
-	if !ok {
-		return
+	if p, ok := h.load(c, h.can(PermDelete)); ok {
+		httpx.NoContent(c, h.Projects.Delete(c.Request.Context(), p))
 	}
-	if err := h.Projects.Delete(c.Request.Context(), p); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
 }

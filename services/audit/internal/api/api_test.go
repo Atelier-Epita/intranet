@@ -4,18 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Atelier-Epita/intranet/pkg/arn"
+	"github.com/gin-gonic/gin"
+
 	"github.com/Atelier-Epita/intranet/pkg/audit"
-	"github.com/Atelier-Epita/intranet/pkg/config"
-	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/audit/internal/store"
 )
 
@@ -39,72 +37,70 @@ func (f *fakeStore) Get(context.Context, string) (audit.Record, bool, error) {
 	return f.recs[0], true, f.getErr
 }
 
-type fakeAuthz struct{ deny bool }
-
-func (a fakeAuthz) Check(_ context.Context, perm string, target arn.ARN, _ ...arn.ARN) error {
-	if a.deny || perm != Permission || target.String() != "atl:audit:*:record/*" {
-		return problem.Forbidden("denied")
+// setup serves st; the user "auditor" may read the whole audit log, "site" only a part of it.
+func setup(t *testing.T, st *fakeStore) func(user, path string) *httptest.ResponseRecorder {
+	authz := testkit.NewAuthz()
+	authz.Grant("auditor", Permission, authzclient.Scope{All: true})
+	authz.Grant("site", Permission, authzclient.Scope{Sites: []string{"paris"}})
+	a := testkit.NewAPI(t, func(r gin.IRouter) { (&Handler{Store: st, Authz: authz}).Register(r) })
+	return func(user, path string) *httptest.ResponseRecorder {
+		return a.Call(http.MethodGet, "/v1/audit/records"+path, user, nil)
 	}
-	return nil
-}
-
-func setup(st *fakeStore, deny bool) http.Handler {
-	s := httpx.New(config.Common{Service: "audit", Env: config.EnvTest}, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	(&Handler{Store: st, Authz: fakeAuthz{deny: deny}}).Register(s.Engine)
-	return s.Engine
-}
-
-func get(h http.Handler, path string) *httptest.ResponseRecorder {
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
-	return w
 }
 
 func TestList(t *testing.T) {
 	st := &fakeStore{recs: []audit.Record{{ID: "3"}, {ID: "2"}, {ID: "1"}}}
-	h := setup(st, false)
-	w := get(h, "/v1/audit/records?limit=2&actor_id=u1&from=2026-01-01T00:00:00Z")
+	get := setup(t, st)
+	w := get("auditor", "?limit=2&actor_id=u1&from=2026-01-01T00:00:00Z")
 	var page pagination.Page[audit.Record]
 	_ = json.Unmarshal(w.Body.Bytes(), &page)
 	if w.Code != http.StatusOK || len(page.Items) != 2 || page.NextCursor == "" || st.filter.ActorID != "u1" || st.filter.From.IsZero() {
 		t.Fatalf("list: %d %s %+v", w.Code, w.Body, st.filter)
 	}
-	get(h, "/v1/audit/records?cursor="+page.NextCursor)
+	get("auditor", "?cursor="+page.NextCursor)
 	if st.filter.Before != "2" {
 		t.Fatalf("cursor not applied: %+v", st.filter)
 	}
-	if w := get(h, "/v1/audit/records?limit=0"); w.Code != http.StatusBadRequest {
+	if w := get("auditor", "?limit=0"); w.Code != http.StatusBadRequest {
 		t.Fatalf("bad limit: %d", w.Code)
 	}
-	if w := get(h, "/v1/audit/records?from=yesterday"); w.Code != http.StatusBadRequest && w.Code != http.StatusUnprocessableEntity {
+	if w := get("auditor", "?from=yesterday"); w.Code != http.StatusBadRequest && w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("bad date: %d", w.Code)
 	}
 	st.err = errors.New("down")
-	if w := get(h, "/v1/audit/records"); w.Code != http.StatusServiceUnavailable {
+	if w := get("auditor", ""); w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("store down: %d", w.Code)
 	}
-	if w := get(setup(st, true), "/v1/audit/records"); w.Code != http.StatusForbidden {
-		t.Fatalf("denied: %d", w.Code)
+}
+
+func TestDenied(t *testing.T) {
+	get := setup(t, &fakeStore{recs: []audit.Record{{ID: "1"}}, found: true})
+	for _, path := range []string{"", "/1"} {
+		for user, want := range map[string]int{"": http.StatusUnauthorized, "member": http.StatusForbidden, "site": http.StatusForbidden} {
+			if w := get(user, path); w.Code != want {
+				t.Errorf("%q %q: %d, want %d", user, path, w.Code, want)
+			}
+		}
 	}
 }
 
 func TestGet(t *testing.T) {
 	st := &fakeStore{recs: []audit.Record{{ID: "1"}}}
-	h := setup(st, false)
-	if w := get(h, "/v1/audit/records/1"); w.Code != http.StatusNotFound {
+	get := setup(t, st)
+	if w := get("auditor", "/1"); w.Code != http.StatusNotFound {
 		t.Fatalf("not found: %d", w.Code)
 	}
 	st.found = true
-	w := get(h, "/v1/audit/records/1")
+	w := get("auditor", "/1")
 	if w.Code != http.StatusOK || !json.Valid(w.Body.Bytes()) {
 		t.Fatalf("found: %d", w.Code)
 	}
 	st.getErr = errors.New("tampered")
-	if w := get(h, "/v1/audit/records/1"); w.Code != http.StatusConflict {
+	if w := get("auditor", "/1"); w.Code != http.StatusConflict {
 		t.Fatalf("tampered: %d", w.Code)
 	}
 	st.found = false
-	if w := get(h, "/v1/audit/records/1"); w.Code != http.StatusServiceUnavailable {
+	if w := get("auditor", "/1"); w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("down: %d", w.Code)
 	}
 }

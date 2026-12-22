@@ -11,6 +11,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/lease"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/bank"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/provider"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/testenv"
@@ -64,7 +65,7 @@ func TestSyncMock(t *testing.T) {
 
 func fakeConnection(t *testing.T, e *testenv.Env) bank.Connection {
 	t.Helper()
-	ctx := testenv.As(testenv.Treasurer)
+	ctx := testkit.As(testenv.Treasurer)
 	c, err := e.Bank.Create(ctx, bank.Input{SiteID: "lyon", Provider: testenv.FakeName, Name: "LCL"})
 	if err != nil {
 		t.Fatal(err)

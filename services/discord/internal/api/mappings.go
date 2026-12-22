@@ -9,7 +9,6 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/model"
 )
@@ -22,42 +21,34 @@ type RoleMapping struct {
 }
 
 func mappingView(m model.Mapping) RoleMapping {
-	ids := m.DiscordRoleIDs
-	if ids == nil {
-		ids = []string{}
-	}
-	return RoleMapping{IntranetRoleID: m.IntranetRoleID, DiscordRoleIDs: ids, UpdatedAt: m.UpdatedAt}
+	return RoleMapping{IntranetRoleID: m.IntranetRoleID, DiscordRoleIDs: append([]string{}, m.DiscordRoleIDs...), UpdatedAt: m.UpdatedAt}
 }
 
 func (h *Handler) mappings(c *gin.Context) {
-	g, ok := h.load(c, PermRead, true)
+	guildID, limit, last, ok := h.readPage(c)
 	if !ok {
 		return
 	}
-	p, ok := params(c)
-	if !ok {
-		return
-	}
-	page, err := h.Roles.Mappings(c.Request.Context(), g.ID, p)
+	items, err := h.Roles.Mappings(c.Request.Context(), guildID, last, limit+1)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	out := pagination.Page[RoleMapping]{Items: make([]RoleMapping, len(page.Items)), NextCursor: page.NextCursor}
-	for i, m := range page.Items {
-		out.Items[i] = mappingView(m)
-	}
-	respond(c, out, nil)
+	respondPage(c, items, limit, mappingView, func(m RoleMapping) string { return model.MappingID(guildID, m.IntranetRoleID) })
 }
 
-// roleID validates the intranet role ID (a ULID).
-func roleID(c *gin.Context) (string, bool) {
-	id := c.Param("role")
-	if !ids.Valid(id) {
-		httpx.Fail(c, problem.NotFound("role_not_found", "unknown intranet role"))
-		return "", false
+// loadMapping loads the guild to update and validates the intranet role ID (a ULID).
+func (h *Handler) loadMapping(c *gin.Context) (guildID, roleID string, ok bool) {
+	g, ok := h.load(c, PermUpdate, true)
+	if !ok {
+		return "", "", false
 	}
-	return id, true
+	roleID = c.Param("role")
+	if !ids.Valid(roleID) {
+		httpx.Fail(c, problem.NotFound("role_not_found", "unknown intranet role"))
+		return "", "", false
+	}
+	return g.ID, roleID, true
 }
 
 type mappingBody struct {
@@ -65,11 +56,7 @@ type mappingBody struct {
 }
 
 func (h *Handler) putMapping(c *gin.Context) {
-	g, ok := h.load(c, PermUpdate, true)
-	if !ok {
-		return
-	}
-	rid, ok := roleID(c)
+	guildID, roleID, ok := h.loadMapping(c)
 	if !ok {
 		return
 	}
@@ -78,30 +65,26 @@ func (h *Handler) putMapping(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	m, err := h.Roles.PutMapping(ctx, g.ID, rid, b.DiscordRoleIDs)
+	m, err := h.Roles.PutMapping(ctx, guildID, roleID, b.DiscordRoleIDs)
 	if err != nil {
 		fail(c, err)
 		return
 	}
-	h.reconcileGuild(ctx, g.ID, "role mapping changed")
+	h.reconcileGuild(ctx, guildID, "role mapping changed")
 	respond(c, mappingView(m), nil)
 }
 
 func (h *Handler) deleteMapping(c *gin.Context) {
-	g, ok := h.load(c, PermUpdate, true)
-	if !ok {
-		return
-	}
-	rid, ok := roleID(c)
+	guildID, roleID, ok := h.loadMapping(c)
 	if !ok {
 		return
 	}
 	ctx := c.Request.Context()
-	if err := h.Roles.DeleteMapping(ctx, g.ID, rid); err != nil {
+	if err := h.Roles.DeleteMapping(ctx, guildID, roleID); err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	h.reconcileGuild(ctx, g.ID, "role mapping deleted")
+	h.reconcileGuild(ctx, guildID, "role mapping deleted")
 	c.Status(http.StatusNoContent)
 }
 

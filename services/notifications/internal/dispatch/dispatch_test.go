@@ -6,6 +6,7 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/dispatch"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
@@ -13,17 +14,10 @@ import (
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/webhooks"
 )
 
-func TestRecipients(t *testing.T) {
-	got := dispatch.Recipients([]string{"a", "", "b", "a", "me"}, "me")
-	if len(got) != 2 || got[0] != "a" || got[1] != "b" {
-		t.Fatalf("recipients: %v", got)
-	}
-}
-
 func TestDispatch(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.Service()
-	alice := testenv.As(testenv.Alice)
+	alice := testkit.As(testenv.Alice)
 	_ = e.Prefs.Set(alice, testenv.Alice, map[string][]catalog.Channel{
 		catalog.InventoryIssue: {catalog.InApp, catalog.Email, catalog.Discord, catalog.Webhook},
 	})
@@ -38,7 +32,7 @@ func TestDispatch(t *testing.T) {
 		URL: "https://example.org/other", Types: []string{catalog.InventoryStockLow}}, "")
 	m := model.Message{EventID: "ev1", Type: catalog.InventoryIssue, SiteID: "paris", Link: "/app/inventory/i1",
 		OccurredAt: time.Now(), ActorID: testenv.Carol}
-	req := dispatch.Request{Message: m, Users: []string{testenv.Alice, testenv.Bob, testenv.Carol}, AlertList: true}
+	req := dispatch.Request{Message: m, Users: []string{testenv.Alice, testenv.Bob, testenv.Carol, testenv.Bob, ""}, AlertList: true}
 	res, err := e.Dispatcher.Dispatch(ctx, req)
 	// Alice: in-app + e-mail + Discord; Bob: in-app (defaults); org webhook; alert list.
 	if err != nil || res.Notifications != 2 || res.Deliveries != 4 {
@@ -57,7 +51,11 @@ func TestDispatch(t *testing.T) {
 	if err != nil || again.Notifications+again.Deliveries != 0 {
 		t.Fatalf("idempotency: %+v %v", again, err)
 	}
-	if n := len(e.Audits(t, "notifications.notification.create")); n != 1 {
+	req.Users = append(req.Users, "late")
+	if res, err := e.Dispatcher.Dispatch(ctx, req); err != nil || res.Notifications != 1 || res.Deliveries != 0 {
+		t.Fatalf("only the missing recipient is added: %+v %v", res, err)
+	}
+	if n := len(e.Audits(t, "notifications.notification.create")); n != 2 {
 		t.Fatalf("audits: %d", n)
 	}
 	if res, err := e.Dispatcher.Dispatch(ctx, dispatch.Request{Message: model.Message{EventID: "x", Type: "nope"}}); err != nil || res.Notifications != 0 {

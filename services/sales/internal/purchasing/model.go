@@ -13,11 +13,8 @@ const (
 	KindNeed     = "need"     // a project need not yet bought: followed, but costs nothing yet
 )
 
-// Limits.
-const (
-	MaxLinksPerOrder = 200
-	MaxNote          = 500
-)
+// MaxLinksPerOrder bounds the links of an order.
+const MaxLinksPerOrder = 200
 
 // Type is the resource type of purchase links (audit).
 const Type = "purchase_link"

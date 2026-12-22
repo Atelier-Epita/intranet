@@ -8,6 +8,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/item"
+	"github.com/Atelier-Epita/intranet/services/inventory/internal/testenv"
 )
 
 func TestItemsLifecycle(t *testing.T) {
@@ -17,9 +18,6 @@ func TestItemsLifecycle(t *testing.T) {
 		"tags": []string{"bois"}, "custom_fields": map[string]string{"voltage": "18V"}}
 	created := e.expect(http.StatusCreated, http.MethodPost, "/v1/inventory/items", body).m()
 	id, code := created["id"].(string), created["short_code"].(string)
-	if last := e.authz.Last(); last.Perm != PermCreate || len(last.Parents) != 2 || !strings.HasSuffix(last.Parents[1], "project/p1") {
-		t.Fatalf("create check %+v", last)
-	}
 	e.expect(http.StatusUnprocessableEntity, http.MethodPost, "/v1/inventory/items", map[string]any{"kind": "x"})
 	e.expect(http.StatusBadRequest, http.MethodPost, "/v1/inventory/items", "{")
 
@@ -51,18 +49,17 @@ func TestItemsLifecycle(t *testing.T) {
 	e.expect(http.StatusNotFound, http.MethodGet, "/v1/inventory/items?location=missing", nil)
 
 	e.expect(http.StatusOK, http.MethodPatch, "/v1/inventory/items/"+id, map[string]any{"name": "Perceuse 18V", "project_id": "p2"})
-	if last := e.authz.Last(); !strings.HasSuffix(last.Parents[1], "project/p2") {
-		t.Fatalf("project change check %+v", last)
-	}
 	e.expect(http.StatusBadRequest, http.MethodPatch, "/v1/inventory/items/"+id, "[")
 	st := e.expect(http.StatusOK, http.MethodPut, "/v1/inventory/items/"+id+"/status", map[string]any{"status": "out_of_service", "reason": "moteur"}).m()
 	if st["status"] != "out_of_service" {
 		t.Fatal(st)
 	}
-	e.expect(http.StatusUnprocessableEntity, http.MethodPut, "/v1/inventory/items/"+id+"/status", map[string]any{})
+	for _, body := range []map[string]any{{}, {"status": "lost", "reason": strings.Repeat("x", 501)}} {
+		e.expect(http.StatusUnprocessableEntity, http.MethodPut, "/v1/inventory/items/"+id+"/status", body)
+	}
 	mv := e.expect(http.StatusOK, http.MethodPost, "/v1/inventory/items/"+id+"/move", map[string]any{"site_id": "strasbourg"}).m()
-	if mv["site_id"] != "strasbourg" || e.authz.Last().Target != "atl:inventory:strasbourg:item/"+id {
-		t.Fatalf("move %v %+v", mv, e.authz.Last())
+	if mv["site_id"] != "strasbourg" || e.lastCheck() != PermCreate+" atl:inventory:strasbourg:item/"+id {
+		t.Fatalf("move %v %s", mv, e.lastCheck())
 	}
 	e.expect(http.StatusBadRequest, http.MethodPost, "/v1/inventory/items/"+id+"/move", "x")
 
@@ -98,13 +95,11 @@ func TestItemsLifecycle(t *testing.T) {
 
 	e.expect(http.StatusOK, http.MethodDelete, "/v1/inventory/items/"+id, nil)
 	e.expect(http.StatusConflict, http.MethodPatch, "/v1/inventory/items/"+id, map[string]any{"name": "x"})
-	e.authz.Allow[PermReadAll] = false
 	e.expect(http.StatusForbidden, http.MethodGet, "/v1/inventory/items?include_deleted=true&limit=5", nil)
-	e.authz.Allow[PermReadAll] = true
-	e.expect(http.StatusOK, http.MethodGet, "/v1/inventory/items?include_deleted=true", nil)
 	e.expect(http.StatusOK, http.MethodPost, "/v1/inventory/items/"+id+"/restore", nil)
 	e.expect(http.StatusForbidden, http.MethodDelete, "/v1/inventory/items/"+id+"?force=true", nil)
-	e.user.AdminMode = true
+	e.user += "!"
+	e.expect(http.StatusOK, http.MethodGet, "/v1/inventory/items?include_deleted=true", nil)
 	e.expect(http.StatusNoContent, http.MethodDelete, "/v1/inventory/items/"+id+"?force=true", nil)
 	e.expect(http.StatusNotFound, http.MethodGet, "/v1/inventory/items/"+id, nil)
 }
@@ -118,8 +113,8 @@ func TestStockAndCosts(t *testing.T) {
 	if r["item"].(map[string]any)["quantity"] != float64(750) || r["movement"].(map[string]any)["delta"] != float64(-250) {
 		t.Fatal(r)
 	}
-	if e.authz.Last().Perm != PermStockAdjust || !strings.Contains(e.authz.Last().Target, ":stock/") {
-		t.Fatalf("stock check %+v", e.authz.Last())
+	if e.lastCheck() != PermStockAdjust+" atl:inventory:paris:stock/"+id {
+		t.Fatal(e.lastCheck())
 	}
 	e.expect(http.StatusConflict, http.MethodPost, "/v1/inventory/items/"+id+"/movements", map[string]any{"type": "out", "quantity": 5000})
 	e.expect(http.StatusUnprocessableEntity, http.MethodPost, "/v1/inventory/items/"+id+"/movements", map[string]any{"type": "x", "quantity": 1})
@@ -155,30 +150,81 @@ func TestStockAndCosts(t *testing.T) {
 
 func TestItemsAuthz(t *testing.T) {
 	e := newAPI(t)
-	id := e.id("/v1/inventory/items", map[string]any{"kind": "tool", "name": "Perceuse", "site_id": "paris"})
-	e.authz.Set()
-	e.expect(http.StatusForbidden, http.MethodGet, "/v1/inventory/items", nil)
-	e.expect(http.StatusForbidden, http.MethodGet, "/v1/inventory/items/"+id, nil)
-	e.expect(http.StatusForbidden, http.MethodPost, "/v1/inventory/items", map[string]any{"kind": "tool", "name": "x", "site_id": "paris"})
-	e.expect(http.StatusForbidden, http.MethodGet, "/v1/inventory/projects/p1/costs", nil)
-	e.expect(http.StatusForbidden, http.MethodPost, "/v1/inventory/items/"+id+"/print-label", nil)
-	e.expect(http.StatusForbidden, http.MethodPost, "/v1/inventory/items/"+id+"/movements", map[string]any{"type": "in", "quantity": 1})
-	e.authz.Set(PermRead, PermUpdate)
-	e.authz.Scopes[PermRead] = authzclient.Scope{Sites: []string{"strasbourg"}}
+	id := e.id(itemsURL, map[string]any{"kind": "tool", "name": "Perceuse", "site_id": "paris"})
+	get, post := http.MethodGet, http.MethodPost
+	e.grant()
+	for _, tc := range []struct {
+		method, path string
+		body         map[string]any
+	}{
+		{get, itemsURL, nil}, {get, itemsURL + "/" + id, nil}, {get, itemsURL + "/" + id + "/history", nil},
+		{post, itemsURL, map[string]any{"kind": "tool", "name": "x", "site_id": "paris"}},
+		{http.MethodPut, itemsURL + "/" + id + "/status", map[string]any{"status": "lost"}},
+		{http.MethodDelete, itemsURL + "/" + id, nil}, {post, itemsURL + "/" + id + "/restore", nil},
+		{get, "/v1/inventory/projects/p1/costs", nil}, {post, itemsURL + "/" + id + "/print-label", nil},
+		{post, itemsURL + "/" + id + "/movements", map[string]any{"type": "in", "quantity": 1}},
+		{post, itemsURL + "/" + id + "/reservations", map[string]any{"key": "k", "quantity": 1}},
+		{post, itemsURL + "/" + id + "/reservations/consume", map[string]any{"key": "k"}},
+		{post, itemsURL + "/" + id + "/reservations/release", map[string]any{"key": "k"}},
+		{get, "/v1/inventory/sites/paris/settings", nil},
+		{http.MethodPut, "/v1/inventory/sites/paris/settings", map[string]any{"low_stock_alerts": true}},
+	} {
+		var body any
+		if tc.body != nil {
+			body = tc.body
+		}
+		e.expect(http.StatusForbidden, tc.method, tc.path, body)
+	}
+	e.authz.Grant("*", PermUpdate, onSite("paris"))
+	e.authz.Grant("*", PermRead, onSite("strasbourg"))
 	var page struct {
 		Items []item.Item `json:"items"`
 	}
-	e.expect(http.StatusOK, http.MethodGet, "/v1/inventory/items", nil).json(&page)
+	e.expect(http.StatusOK, get, itemsURL, nil).json(&page)
 	if len(page.Items) != 0 {
 		t.Fatal("scope ignored")
 	}
-	e.expect(http.StatusForbidden, http.MethodPost, "/v1/inventory/items/"+id+"/move", map[string]any{"site_id": "strasbourg"})
-	e.authz.Targets[PermUpdate] = []string{"atl:inventory:paris:item/other"}
-	e.expect(http.StatusForbidden, http.MethodPatch, "/v1/inventory/items/"+id, map[string]any{"name": "x"})
-	e.authz.Fail = errUnavailable
-	e.expect(http.StatusServiceUnavailable, http.MethodGet, "/v1/inventory/items", nil)
-	e.user.ID = ""
-	e.expect(http.StatusUnauthorized, http.MethodGet, "/v1/inventory/items", nil)
+	e.expect(http.StatusForbidden, post, itemsURL+"/"+id+"/move", map[string]any{"site_id": "strasbourg"})
+	e.authz.Grant("*", PermUpdate, authzclient.Scope{IDs: []string{"other"}})
+	e.expect(http.StatusForbidden, http.MethodPatch, itemsURL+"/"+id, map[string]any{"name": "x"})
+	e.authz.Fail = true
+	e.expect(http.StatusServiceUnavailable, get, itemsURL, nil)
+	e.user = ""
+	e.expect(http.StatusUnauthorized, get, itemsURL, nil)
+}
+
+// TestProjectScope: a permission held through a project covers its items, and giving an item or its
+// costs to another project also needs the permission there.
+func TestProjectScope(t *testing.T) {
+	e := newAPI(t)
+	in := map[string]any{"kind": "consumable", "name": "Fil PLA", "site_id": "paris", "unit": "g", "quantity": 100, "project_id": "p1"}
+	id := e.id(itemsURL, in)
+	e.grant()
+	for _, p := range []string{PermCreate, PermUpdate, PermStockAdjust} {
+		e.authz.Grant(testenv.User, p, onProject("p1"))
+		e.authz.Grant(other, p, onSite("paris"))
+	}
+	e.authz.Grant("both", PermStockAdjust, authzclient.Scope{Projects: []string{"p1", "p2"}})
+	e.id(itemsURL, in)
+	in["project_id"] = "p2"
+	e.expect(http.StatusForbidden, http.MethodPost, itemsURL, in)
+	e.expect(http.StatusOK, http.MethodPatch, itemsURL+"/"+id, map[string]any{"name": "PLA", "project_id": "p1"})
+	e.expect(http.StatusForbidden, http.MethodPatch, itemsURL+"/"+id, map[string]any{"project_id": "p2"})
+
+	for _, tc := range []struct {
+		user, project string
+		status        int
+	}{
+		{testenv.User, "", http.StatusCreated}, {testenv.User, "p1", http.StatusCreated},
+		{testenv.User, "p2", http.StatusForbidden}, {testenv.User, "a b", http.StatusUnprocessableEntity},
+		{"both", "p2", http.StatusCreated}, {other, "p2", http.StatusCreated},
+	} {
+		e.user = tc.user
+		e.expect(tc.status, http.MethodPost, itemsURL+"/"+id+"/movements", map[string]any{"type": "out", "quantity": 1, "project_id": tc.project})
+	}
+	if n := len(e.Audits(t, "inventory.stock.out")); n != 4 {
+		t.Fatalf("%d movements recorded", n)
+	}
 }
 
 func TestReservationsAPI(t *testing.T) {
@@ -191,8 +237,8 @@ func TestReservationsAPI(t *testing.T) {
 	if r["held"] != float64(6) || r["item"].(map[string]any)["reserved"] != float64(6) {
 		t.Fatal(r)
 	}
-	if e.authz.Last().Perm != PermStockReserve || !strings.Contains(e.authz.Last().Target, ":stock/") {
-		t.Fatalf("reserve check %+v", e.authz.Last())
+	if e.lastCheck() != PermStockReserve+" atl:inventory:paris:stock/"+id {
+		t.Fatal(e.lastCheck())
 	}
 	e.expect(http.StatusConflict, http.MethodPost, base, map[string]any{"key": "order/2", "quantity": 6})
 	r = e.expect(http.StatusOK, http.MethodPost, base, map[string]any{"key": "order/2", "quantity": 6, "partial": true}).m()

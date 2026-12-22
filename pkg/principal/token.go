@@ -33,6 +33,11 @@ func (c claims) GetIssuer() (string, error)                   { return c.Issuer,
 func (c claims) GetSubject() (string, error)                  { return c.ID, nil }
 func (c claims) GetAudience() (jwt.ClaimStrings, error)       { return c.Audience, nil }
 
+// TokenSigner issues principal tokens; Signer implements it.
+type TokenSigner interface {
+	Sign(p Principal) (string, error)
+}
+
 // Signer issues principal tokens.
 type Signer struct {
 	key ed25519.PrivateKey

@@ -5,15 +5,17 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/mcp/internal/auth"
 	"github.com/Atelier-Epita/intranet/services/mcp/internal/compact"
 	"github.com/Atelier-Epita/intranet/services/mcp/internal/gateway"
@@ -51,7 +53,7 @@ func (d Deps) stepUpError() *mcp.CallToolResult {
 
 func caller(req *mcp.CallToolRequest) (gateway.Caller, error) {
 	if req.Extra == nil {
-		return gateway.Caller{}, fmt.Errorf("tools: no request context")
+		return gateway.Caller{}, errors.New("tools: no request context")
 	}
 	tok, err := auth.Token(req.Extra.TokenInfo)
 	if err != nil {
@@ -75,15 +77,23 @@ func (d Deps) invoke(ctx context.Context, req *mcp.CallToolRequest, op *openapi.
 		return errResult("%v", err)
 	}
 	r.Body, r.Admin = body, admin
-	c, err := caller(req)
-	if err != nil {
-		return errResult("not authenticated")
-	}
-	res, err := d.Gateway.Do(ctx, c, r)
-	if err != nil {
-		return errResult("intranet unavailable, retry later")
+	res, failure := d.send(ctx, req, r)
+	if failure != nil {
+		return failure
 	}
 	return d.render(res)
+}
+
+// send calls the gateway as the caller of req; failure is the tool result when it gave no answer.
+func (d Deps) send(ctx context.Context, req *mcp.CallToolRequest, r gateway.Request) (res gateway.Response, failure *mcp.CallToolResult) {
+	c, err := caller(req)
+	if err != nil {
+		return res, errResult("not authenticated")
+	}
+	if res, err = d.Gateway.Do(ctx, c, r); err != nil {
+		return res, errResult("intranet unavailable, retry later")
+	}
+	return res, nil
 }
 
 // request maps params onto the path template and the query, rejecting unknown names.
@@ -121,7 +131,7 @@ func names(ps []openapi.Param) string {
 	for _, p := range ps {
 		out = append(out, p.Name)
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	return strings.Join(out, ", ")
 }
 
@@ -143,16 +153,10 @@ func format(v any) string {
 	return fmt.Sprint(v)
 }
 
-type problemBody struct {
-	Code   string            `json:"code"`
-	Detail string            `json:"detail"`
-	Fields map[string]string `json:"fields"`
-}
-
 // render turns a gateway answer into a compact tool result.
 func (d Deps) render(res gateway.Response) *mcp.CallToolResult {
 	if !res.OK() {
-		var p problemBody
+		var p problem.Problem
 		_ = json.Unmarshal(res.Body, &p)
 		switch {
 		case res.Status == http.StatusUnauthorized:

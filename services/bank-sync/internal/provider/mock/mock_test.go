@@ -11,13 +11,9 @@ import (
 )
 
 func TestMock(t *testing.T) {
-	m := New()
 	now := time.Date(2026, 10, 7, 0, 0, 0, 0, time.UTC)
-	m.Now = func() time.Time { return now }
+	m := &Mock{Clock: func() time.Time { return now }}
 	ctx := context.Background()
-	if m.Name() != Name || m.Revoke(ctx, provider.Session{}) != nil {
-		t.Fatal("name")
-	}
 	st, err := m.Start(ctx, provider.Start{ConnectionID: "C1"})
 	if err != nil || st.Session.Secret != "mock-C1" || !st.Session.ExpiresAt.Equal(now.AddDate(0, 0, ConsentDays)) {
 		t.Fatalf("direct %+v %v", st, err)

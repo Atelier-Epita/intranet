@@ -48,7 +48,7 @@ func TestEvents(t *testing.T) {
 	}
 
 	// A description change publishes one event and never carries the description.
-	if _, err := e.Locations.Update(ctx, cab.ID, location.Patch{Description: ptr("secret")}); err != nil {
+	if _, err := e.Locations.Update(ctx, cab.ID, location.Patch{Description: new("secret")}); err != nil {
 		t.Fatal(err)
 	}
 	evs = since(t, e, 3)
@@ -60,7 +60,7 @@ func TestEvents(t *testing.T) {
 	}
 
 	// A rename refreshes every descendant.
-	if _, err := e.Locations.Update(ctx, room.ID, location.Patch{Name: ptr("Salle B"), Type: ptr("bin")}); err != nil {
+	if _, err := e.Locations.Update(ctx, room.ID, location.Patch{Name: new("Salle B"), Type: new("bin")}); err != nil {
 		t.Fatal(err)
 	}
 	evs = since(t, e, 4)
@@ -127,12 +127,12 @@ func TestEventsRollback(t *testing.T) {
 	cab := create(t, e, room.ID, "furniture", "Armoire")
 	other := create(t, e, "", "room", "Salle B")
 	in := item.Input{Fields: item.Fields{Kind: item.KindTool, Name: "Pince", SiteID: "paris", LocationID: cab.ID}}
-	if _, err := e.Items.Create(ctx, in); err != nil {
+	if _, err := e.Create(in); err != nil {
 		t.Fatal(err)
 	}
 	before := len(e.Events(t, topic))
 	reject(t, e, "locations", bson.D{{Key: "name", Value: bson.D{{Key: "$ne", Value: "boom"}}}})
-	if _, err := e.Locations.Update(ctx, cab.ID, location.Patch{Name: ptr("boom")}); err == nil {
+	if _, err := e.Locations.Update(ctx, cab.ID, location.Patch{Name: new("boom")}); err == nil {
 		t.Fatal("rejected update accepted")
 	}
 	reject(t, e, "items", bson.D{{Key: "never", Value: bson.D{{Key: "$exists", Value: true}}}})

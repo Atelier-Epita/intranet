@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -30,38 +31,20 @@ func clean(s string) string {
 	return strings.TrimSpace(strings.NewReplacer("\t", " ", "\r", " ", "\n", " ", "|", " ").Replace(s))
 }
 
-// FECRows returns the FEC rows (without header) of an entry.
-func FECRows(e Entry) [][]string {
-	rows := make([][]string, 0, len(e.Lines))
-	for _, l := range e.Lines {
-		label := l.Label
-		if label == "" {
-			label = e.Label
-		}
-		rows = append(rows, []string{
-			e.Journal, e.JournalLabel, fmt.Sprintf("%s-%d-%06d", strings.ToUpper(e.SiteID), e.FiscalYear, e.Number),
-			fecDate(e.Date), l.Account, clean(l.AccountLabel), l.AuxAccount, clean(l.AuxLabel), clean(e.PieceRef),
-			fecDate(e.PieceDate), clean(label), money.Comma(l.DebitCents), money.Comma(l.CreditCents), "", "",
-			fecDate(e.Date), "", "",
-		})
-	}
-	return rows
-}
-
-// FECWriter writes a FEC file: tab separated, CRLF records, ISO-8859-15 encoded.
-type FECWriter struct {
-	w   *bufio.Writer
+// fecWriter writes a FEC file: tab separated, CRLF records, ISO-8859-15 encoded.
+type fecWriter struct {
+	buf *bufio.Writer
 	enc io.Writer
 }
 
-// NewFECWriter writes the header row to w.
-func NewFECWriter(w io.Writer) (*FECWriter, error) {
-	bw := bufio.NewWriter(w)
-	f := &FECWriter{w: bw, enc: charmap.ISO8859_15.NewEncoder().Writer(bw)}
-	return f, f.row(FECColumns)
+// newFECWriter writes the header row to w.
+func newFECWriter(w io.Writer) (*fecWriter, error) {
+	buf := bufio.NewWriter(w)
+	f := &fecWriter{buf: buf, enc: charmap.ISO8859_15.NewEncoder().Writer(buf)}
+	return f, f.row(FECColumns...)
 }
 
-func (f *FECWriter) row(cols []string) error {
+func (f *fecWriter) row(cols ...string) error {
 	// Characters outside ISO-8859-15 are replaced rather than failing the export.
 	_, err := io.WriteString(f.enc, strings.Map(latin, strings.Join(cols, "\t")+"\r\n"))
 	return err
@@ -74,23 +57,24 @@ func latin(r rune) rune {
 	return '?'
 }
 
-// Entry writes the rows of e.
-func (f *FECWriter) Entry(e Entry) error {
-	for _, r := range FECRows(e) {
-		if err := f.row(r); err != nil {
+// entry writes the rows of e.
+func (f *fecWriter) entry(e Entry) error {
+	number := fmt.Sprintf("%s-%d-%06d", strings.ToUpper(e.SiteID), e.FiscalYear, e.Number)
+	for _, l := range e.Lines {
+		err := f.row(e.Journal, e.JournalLabel, number, fecDate(e.Date), l.Account, clean(l.AccountLabel), l.AuxAccount,
+			clean(l.AuxLabel), clean(e.PieceRef), fecDate(e.PieceDate), clean(cmp.Or(l.Label, e.Label)),
+			money.Comma(l.DebitCents), money.Comma(l.CreditCents), "", "", fecDate(e.Date), "", "")
+		if err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// Flush flushes the buffered output.
-func (f *FECWriter) Flush() error { return f.w.Flush() }
-
 // ExportFEC streams the entries of a site and fiscal year, ordered by entry number, to w and
 // returns the number of entries written.
 func ExportFEC(ctx context.Context, st *store.Store, site string, year int, w io.Writer) (int, error) {
-	fw, err := NewFECWriter(w)
+	fw, err := newFECWriter(w)
 	if err != nil {
 		return 0, err
 	}
@@ -106,7 +90,7 @@ func ExportFEC(ctx context.Context, st *store.Store, site string, year int, w io
 		if err := cur.Decode(&e); err != nil {
 			return n, fmt.Errorf("ledger: decode: %w", err)
 		}
-		if err := fw.Entry(e); err != nil {
+		if err := fw.entry(e); err != nil {
 			return n, err
 		}
 		n++
@@ -114,14 +98,11 @@ func ExportFEC(ctx context.Context, st *store.Store, site string, year int, w io
 	if err := cur.Err(); err != nil {
 		return n, fmt.Errorf("ledger: export: %w", err)
 	}
-	return n, fw.Flush()
+	return n, fw.buf.Flush()
 }
 
 // FECFileName returns the legal file name "<SIREN>FEC<closing date YYYYMMDD>.txt".
 func FECFileName(siren string, year, startMonth int) string {
 	_, end := FiscalYearBounds(year, startMonth)
-	if siren == "" {
-		siren = "000000000"
-	}
-	return siren + "FEC" + end.Format("20060102") + ".txt"
+	return cmp.Or(siren, "000000000") + "FEC" + end.Format("20060102") + ".txt"
 }

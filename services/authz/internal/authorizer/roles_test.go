@@ -40,13 +40,9 @@ func TestRoles(t *testing.T) {
 		}
 	}
 	user := principal.Principal{ID: "u1", Kind: principal.KindUser}
-	d.rerr = errors.New("down")
+	d.err = errors.New("down")
 	if _, _, err := a.Roles(ctx, user); err == nil {
-		t.Fatal("roles error must surface")
-	}
-	d.rerr, d.err = nil, errors.New("down")
-	if _, _, err := a.Roles(ctx, user); err == nil {
-		t.Fatal("assignments error must surface")
+		t.Fatal("store error must surface")
 	}
 }
 

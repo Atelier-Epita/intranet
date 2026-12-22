@@ -36,7 +36,7 @@ func TestSettings(t *testing.T) {
 			t.Fatalf("%s not rejected: %v", k, f)
 		}
 	}
-	empty := &settings.Service{Store: store.New(e.Store.Client, e.Store.Client.Database("finance_empty"))}
+	empty := &settings.Service{Store: store.New(e.Store.Client, e.Store.Client.Database("finance_empty"), nil)}
 	if d, err := empty.Get(ctx); err != nil || d.FiscalYearStartMonth != settings.Defaults().FiscalYearStartMonth {
 		t.Fatalf("defaults %+v %v", d, err)
 	}

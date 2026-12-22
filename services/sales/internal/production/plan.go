@@ -1,6 +1,7 @@
 package production
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -99,8 +100,6 @@ func newTask(o order.Order, projectID, itemID string, l order.Line, t catalog.Ta
 
 func cloneAttrs(m map[string]string) map[string]string {
 	out := make(map[string]string, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
+	maps.Copy(out, m)
 	return out
 }

@@ -22,6 +22,7 @@ var errNoFile = errors.New("api: no file")
 
 // upload reads the multipart file field, bounded by MaxPhotoBytes; errNoFile when absent.
 func (h *Handler) upload(c *gin.Context, field string) ([]byte, error) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, h.MaxPhotoBytes+multipartSlack)
 	fh, err := c.FormFile(field)
 	if errors.Is(err, http.ErrMissingFile) {
 		return nil, errNoFile
@@ -41,20 +42,7 @@ func (h *Handler) upload(c *gin.Context, field string) ([]byte, error) {
 		return nil, problem.BadRequest("invalid_file", "file cannot be read")
 	}
 	defer func() { _ = f.Close() }()
-	data, err := io.ReadAll(io.LimitReader(f, h.MaxPhotoBytes+1))
-	if err != nil || int64(len(data)) > h.MaxPhotoBytes {
-		return nil, problem.PayloadTooLarge("photo is too large")
-	}
-	return data, nil
-}
-
-// limitBody bounds a multipart request.
-func (h *Handler) limitBody(c *gin.Context) {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, h.MaxPhotoBytes+multipartSlack)
-}
-
-func isMultipart(c *gin.Context) bool {
-	return strings.HasPrefix(c.ContentType(), "multipart/form-data")
+	return io.ReadAll(f)
 }
 
 // loadPerson loads :id and checks perm on it.
@@ -68,12 +56,12 @@ func (h *Handler) loadPerson(c *gin.Context, perm string) (person.Person, bool) 
 }
 
 func (h *Handler) listPersons(c *gin.Context) {
-	pg, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
 	ctx := c.Request.Context()
-	scope, err := h.scope(ctx, PermPersonManage)
+	scope, err := h.Authz.Lookup(ctx, PermPersonManage)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
@@ -83,15 +71,14 @@ func (h *Handler) listPersons(c *gin.Context) {
 		httpx.Fail(c, problem.Validation(map[string]string{"status": "oneof"}))
 		return
 	}
-	items, err := h.Persons.List(ctx, f, after, pg.Limit+1)
-	respond(c, items, err, pg.Limit, func(v person.View) string { return v.ID })
+	items, err := h.Persons.List(ctx, f, after, limit+1)
+	httpx.WritePage(c, items, err, limit, func(v person.View) string { return v.ID })
 }
 
 func (h *Handler) createPerson(c *gin.Context) {
 	var in person.Input
 	var photo *person.Photo
-	if isMultipart(c) {
-		h.limitBody(c)
+	if strings.HasPrefix(c.ContentType(), "multipart/form-data") {
 		data, err := h.upload(c, "photo")
 		switch {
 		case err == nil:
@@ -107,11 +94,11 @@ func (h *Handler) createPerson(c *gin.Context) {
 	} else if !httpx.BindJSON(c, &in) {
 		return
 	}
-	if !person.ValidSite(in.SiteID) {
+	if !arn.ValidSlug(in.SiteID) {
 		httpx.Fail(c, problem.Validation(map[string]string{"site_id": "site"}))
 		return
 	}
-	if !h.check(c, PermPersonManage, person.Collection, arn.New("settings", in.SiteID, "site", in.SiteID)) {
+	if !h.check(c, PermPersonManage, person.Collection, arn.Site(in.SiteID)) {
 		return
 	}
 	ctx := c.Request.Context()
@@ -154,7 +141,6 @@ func (h *Handler) replacePhoto(c *gin.Context) {
 	if !ok {
 		return
 	}
-	h.limitBody(c)
 	data, err := h.upload(c, "photo")
 	if errors.Is(err, errNoFile) {
 		err = problem.Validation(map[string]string{"photo": "required"})

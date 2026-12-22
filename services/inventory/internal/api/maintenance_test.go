@@ -2,10 +2,10 @@ package api
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/maintenance"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/testenv"
 )
@@ -15,15 +15,15 @@ func TestMaintenancePlans(t *testing.T) {
 	it := e.id("/v1/inventory/items", map[string]any{"kind": "machine", "name": "Laser", "site_id": "paris"})
 	const base = "/v1/inventory/maintenance"
 	pl := e.id(base+"/plans", map[string]any{"item_id": it, "title": "Nettoyer", "every_days": 7, "assignee_id": "u2"})
-	if last := e.authz.Last(); last.Perm != PermMaintenance || last.Target != "atl:inventory:paris:maintenance/*" {
-		t.Fatalf("create check %+v", last)
+	if e.lastCheck() != PermMaintenance+" atl:inventory:paris:maintenance/*" {
+		t.Fatal(e.lastCheck())
 	}
 	e.expect(http.StatusNotFound, http.MethodPost, base+"/plans", map[string]any{"item_id": "missing", "title": "x", "every_days": 1})
 	e.expect(http.StatusUnprocessableEntity, http.MethodPost, base+"/plans", map[string]any{"item_id": it, "title": "x"})
 	e.expect(http.StatusBadRequest, http.MethodPost, base+"/plans", "{")
 
 	got := e.expect(http.StatusOK, http.MethodGet, base+"/plans/"+pl, nil).m()
-	if got["title"] != "Nettoyer" || e.authz.Last().Perm != PermRead {
+	if got["title"] != "Nettoyer" || !strings.HasPrefix(e.lastCheck(), PermRead+" ") {
 		t.Fatalf("get %v", got)
 	}
 	e.expect(http.StatusNotFound, http.MethodGet, base+"/plans/missing", nil)
@@ -42,7 +42,7 @@ func TestMaintenancePlans(t *testing.T) {
 	}
 	e.expect(http.StatusBadRequest, http.MethodGet, base+"/plans?limit=-1", nil)
 
-	e.Clock.Add(8 * 24 * time.Hour)
+	e.Clock.Advance(8 * 24 * time.Hour)
 	if n, err := e.Maintenance.Generate(testenv.Ctx()); err != nil || n != 1 {
 		t.Fatalf("generate %d %v", n, err)
 	}
@@ -57,22 +57,22 @@ func TestMaintenancePlans(t *testing.T) {
 	task := tasks.Items[0].ID
 	e.expect(http.StatusNotFound, http.MethodPost, base+"/tasks/missing/complete", nil)
 	e.expect(http.StatusBadRequest, http.MethodPost, base+"/tasks/"+task+"/complete", "x")
+	e.expect(http.StatusUnprocessableEntity, http.MethodPost, base+"/tasks/"+task+"/complete", map[string]any{"notes": strings.Repeat("x", 4001)})
 	done := e.expect(http.StatusOK, http.MethodPost, base+"/tasks/"+task+"/complete", map[string]any{"notes": "ok"}).m()
 	if done["open_task"] != nil || done["last_done_at"] == nil {
 		t.Fatalf("complete %v", done)
 	}
 
-	e.authz.Set(PermRead)
+	e.grant(PermRead)
 	e.expect(http.StatusForbidden, http.MethodPatch, base+"/plans/"+pl, map[string]any{"title": "x"})
 	e.expect(http.StatusForbidden, http.MethodDelete, base+"/plans/"+pl, nil)
 	e.expect(http.StatusForbidden, http.MethodPost, base+"/plans", map[string]any{"item_id": it, "title": "x", "every_days": 1})
-	e.authz.Scopes[PermRead] = authzclient.Scope{Sites: []string{"strasbourg"}}
+	e.authz.Grant("*", PermRead, onSite("strasbourg"))
 	e.expect(http.StatusOK, http.MethodGet, base+"/plans", nil).json(&plans)
 	if len(plans.Items) != 0 {
 		t.Fatal("scope ignored")
 	}
-	e.authz.Set(PermMaintenance)
-	e.authz.Scopes = map[string]authzclient.Scope{}
+	e.grant(PermMaintenance)
 	e.expect(http.StatusForbidden, http.MethodGet, base+"/tasks", nil)
 	e.expect(http.StatusNoContent, http.MethodDelete, base+"/plans/"+pl, nil)
 	e.expect(http.StatusNotFound, http.MethodDelete, base+"/plans/"+pl, nil)
@@ -83,8 +83,8 @@ func TestIssues(t *testing.T) {
 	it := e.id("/v1/inventory/items", map[string]any{"kind": "tool", "name": "Scie", "site_id": "paris", "project_id": "p1"})
 	const base = "/v1/inventory/issues"
 	id := e.id(base, map[string]any{"item_id": it, "title": "Lame cassée", "description": "dents"})
-	if last := e.authz.Last(); last.Perm != PermIssueReport || len(last.Parents) != 2 {
-		t.Fatalf("report check %+v", last)
+	if !strings.HasPrefix(e.lastCheck(), PermIssueReport+" atl:inventory:paris:issue/") {
+		t.Fatal(e.lastCheck())
 	}
 	e.expect(http.StatusUnprocessableEntity, http.MethodPost, base, map[string]any{"item_id": "missing", "title": "x"})
 	e.expect(http.StatusUnprocessableEntity, http.MethodPost, base, map[string]any{"item_id": it})
@@ -107,14 +107,14 @@ func TestIssues(t *testing.T) {
 	e.expect(http.StatusBadRequest, http.MethodGet, base+"?limit=x", nil)
 
 	// The reporter edits their own issue without the handle permission, but cannot assign it.
-	e.authz.Set(PermRead, PermIssueReport)
+	e.grant(PermRead, PermIssueReport)
 	e.expect(http.StatusOK, http.MethodPatch, base+"/"+id, map[string]any{"description": "trois dents"})
 	e.expect(http.StatusForbidden, http.MethodPatch, base+"/"+id, map[string]any{"assignee_id": "u3"})
 	e.expect(http.StatusForbidden, http.MethodPut, base+"/"+id+"/status", map[string]any{"status": "in_progress"})
-	e.user.ID = "00000000-0000-4000-8000-000000000009"
+	e.user = other
 	e.expect(http.StatusForbidden, http.MethodPatch, base+"/"+id, map[string]any{"description": "x"})
 
-	e.authz.Set(allPerms...)
+	e.grant(allPerms...)
 	e.expect(http.StatusOK, http.MethodPatch, base+"/"+id, map[string]any{"assignee_id": "u3"})
 	e.expect(http.StatusBadRequest, http.MethodPatch, base+"/"+id, "[")
 	e.expect(http.StatusNotFound, http.MethodPatch, base+"/missing", map[string]any{"title": "x"})
@@ -122,11 +122,16 @@ func TestIssues(t *testing.T) {
 	if st["status"] != "resolved" || st["resolution"] != "lame changée" {
 		t.Fatal(st)
 	}
-	e.expect(http.StatusUnprocessableEntity, http.MethodPut, base+"/"+id+"/status", map[string]any{"status": "x"})
+	for _, body := range []map[string]any{{"status": "x"}, {"status": "open", "resolution": strings.Repeat("x", 4001)}} {
+		e.expect(http.StatusUnprocessableEntity, http.MethodPut, base+"/"+id+"/status", body)
+	}
 	e.expect(http.StatusNotFound, http.MethodPut, base+"/missing/status", map[string]any{"status": "resolved"})
 
-	e.authz.Set()
+	e.grant()
 	e.expect(http.StatusForbidden, http.MethodGet, base, nil)
 	e.expect(http.StatusForbidden, http.MethodPost, base, map[string]any{"item_id": it, "title": "x"})
 	e.expect(http.StatusForbidden, http.MethodGet, base+"/"+id, nil)
+	// A permission held through the project of the item covers its issues.
+	e.authz.Grant("*", PermRead, onProject("p1"))
+	e.expect(http.StatusOK, http.MethodGet, base+"/"+id, nil)
 }

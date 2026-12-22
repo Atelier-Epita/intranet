@@ -3,6 +3,8 @@ package api
 import (
 	"net/http"
 	"testing"
+
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 )
 
 // TestAPIKeyIsNotItsOwner: the inbox, preferences and personal webhooks have no scope, so user
@@ -14,10 +16,10 @@ func TestAPIKeyIsNotItsOwner(t *testing.T) {
 	var w struct {
 		ID string `json:"id"`
 	}
-	x.expect(x.call(http.MethodPost, base+"/webhooks", "u1", hook), http.StatusCreated, &w)
+	x.Expect(x.Call(http.MethodPost, base+"/webhooks", "u1", hook), http.StatusCreated, &w)
 	want := func(method, path string, body any, status int) {
 		t.Helper()
-		if r := x.call(method, base+path, key, body); r.Code != status {
+		if r := x.Call(method, base+path, key, body); r.Code != status {
 			t.Errorf("%s %s: %d %s", method, path, r.Code, r.Body)
 		}
 	}
@@ -34,7 +36,7 @@ func TestAPIKeyIsNotItsOwner(t *testing.T) {
 
 	hook["scope"] = "organization"
 	want(http.MethodPost, "/webhooks", hook, http.StatusForbidden)
-	x.authz.grant(key, PermWebhookManage)
+	x.authz.Grant(key, PermWebhookManage, authzclient.Scope{All: true})
 	want(http.MethodPost, "/webhooks", hook, http.StatusCreated)
 	want(http.MethodGet, "/webhooks?scope=organization", nil, http.StatusOK)
 }

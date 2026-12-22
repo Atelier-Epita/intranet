@@ -46,6 +46,15 @@ func New(service, site string, typeIDs ...string) ARN {
 	return a
 }
 
+// Site returns the ARN of a site, the authz parent of its resources.
+func Site(site string) ARN { return New("settings", site, "site", site) }
+
+// Project returns the ARN of a project.
+func Project(site, id string) ARN { return New("projects", site, "project", id) }
+
+// ValidSlug reports whether s is a valid site or service name.
+func ValidSlug(s string) bool { return segmentRe.MatchString(s) }
+
 // Parse parses s and validates its format.
 func Parse(s string) (ARN, error) {
 	parts := strings.SplitN(s, ":", 4)

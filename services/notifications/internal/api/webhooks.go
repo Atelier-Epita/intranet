@@ -11,17 +11,13 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/delivery"
-	"github.com/Atelier-Epita/intranet/services/notifications/internal/inbox"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
-	"github.com/Atelier-Epita/intranet/services/notifications/internal/store"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/webhooks"
 )
-
-var errWebhookNotFound = problem.NotFound("webhook_not_found", "webhook not found")
 
 // canManage allows the signed-in owner of a user webhook, and holders of notifications.webhook.manage on
 // organisation webhooks. Other users' webhooks are reported as not found.
@@ -30,90 +26,84 @@ func (h *Handler) canManage(ctx context.Context, w model.Webhook) error {
 		if uid := principal.FromContext(ctx).SessionUserID(); uid != "" && w.OwnerID == uid {
 			return nil
 		}
-		return errWebhookNotFound
+		return webhooks.ErrNotFound
 	}
 	return h.Authz.Check(ctx, PermWebhookManage, w.ARN())
 }
 
-// loadWebhook returns the manageable webhook of the path.
-func (h *Handler) loadWebhook(c *gin.Context) (model.Webhook, bool) {
+// loadWebhook returns the webhook id, which the caller must manage.
+func (h *Handler) loadWebhook(c *gin.Context, id string) (model.Webhook, bool) {
 	if !requireUser(c) {
 		return model.Webhook{}, false
 	}
 	ctx := c.Request.Context()
-	w, err := h.Webhooks.Get(ctx, c.Param("id"))
+	w, err := h.Webhooks.Get(ctx, id)
 	if err == nil {
 		err = h.canManage(ctx, w)
 	}
 	if err != nil {
 		httpx.Fail(c, err)
-		return w, false
 	}
-	return w, true
+	return w, err == nil
+}
+
+// webhookOwner authorizes managing the webhooks of scope and returns their owner, empty for the
+// organisation.
+func (h *Handler) webhookOwner(c *gin.Context, scope string) (string, bool) {
+	if scope != model.ScopeOrganization {
+		return sessionUser(c)
+	}
+	err := h.Authz.Check(c.Request.Context(), PermWebhookManage, model.WebhookARN(arn.Wildcard))
+	if err != nil {
+		httpx.Fail(c, err)
+	}
+	return "", err == nil
 }
 
 func (h *Handler) listWebhooks(c *gin.Context) {
 	if !requireUser(c) {
 		return
 	}
-	p, before, ok := params(c)
+	limit, before, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
-	scope, owner := model.ScopeUser, ""
+	scope := model.ScopeUser
 	if c.Query("scope") == model.ScopeOrganization {
-		if err := h.Authz.Check(c.Request.Context(), PermWebhookManage, model.WebhookARN(arn.Wildcard)); err != nil {
-			httpx.Fail(c, err)
-			return
-		}
 		scope = model.ScopeOrganization
-	} else if owner, ok = sessionUser(c); !ok {
+	}
+	owner, ok := h.webhookOwner(c, scope)
+	if !ok {
 		return
 	}
-	vs, err := h.Webhooks.List(c.Request.Context(), scope, owner, before, p.Limit+1)
-	page(c, vs, err, p.Limit, func(v webhooks.View) string { return v.ID })
+	vs, err := h.Webhooks.List(c.Request.Context(), scope, owner, before, limit+1)
+	httpx.WritePage(c, vs, err, limit, func(v webhooks.View) string { return v.ID })
 }
 
 func (h *Handler) createWebhook(c *gin.Context) {
-	if !requireUser(c) {
-		return
-	}
 	var in webhooks.Input
-	if !httpx.BindJSON(c, &in) {
+	if !requireUser(c) || !httpx.BindJSON(c, &in) {
 		return
 	}
-	ctx := c.Request.Context()
-	owner := ""
 	if in.Scope == "" {
 		in.Scope = model.ScopeUser
 	}
-	if in.Scope == model.ScopeOrganization {
-		if err := h.Authz.Check(ctx, PermWebhookManage, model.WebhookARN(arn.Wildcard)); err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-	} else {
-		var ok bool
-		if owner, ok = sessionUser(c); !ok {
-			return
-		}
-	}
-	v, err := h.Webhooks.Create(ctx, in, owner)
-	if err != nil {
-		httpx.Fail(c, err)
+	owner, ok := h.webhookOwner(c, in.Scope)
+	if !ok {
 		return
 	}
-	c.JSON(http.StatusCreated, v)
+	v, err := h.Webhooks.Create(c.Request.Context(), in, owner)
+	httpx.Write(c, http.StatusCreated, v, err)
 }
 
 func (h *Handler) getWebhook(c *gin.Context) {
-	if w, ok := h.loadWebhook(c); ok {
+	if w, ok := h.loadWebhook(c, c.Param("id")); ok {
 		c.JSON(http.StatusOK, webhooks.ViewOf(w))
 	}
 }
 
 func (h *Handler) updateWebhook(c *gin.Context) {
-	w, ok := h.loadWebhook(c)
+	w, ok := h.loadWebhook(c, c.Param("id"))
 	if !ok {
 		return
 	}
@@ -122,27 +112,23 @@ func (h *Handler) updateWebhook(c *gin.Context) {
 		return
 	}
 	v, err := h.Webhooks.Update(c.Request.Context(), w, p)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, v)
+	httpx.Write(c, http.StatusOK, v, err)
 }
 
 func (h *Handler) deleteWebhook(c *gin.Context) {
-	if w, ok := h.loadWebhook(c); ok {
-		noContent(c, h.Webhooks.Delete(c.Request.Context(), w))
+	if w, ok := h.loadWebhook(c, c.Param("id")); ok {
+		httpx.NoContent(c, h.Webhooks.Delete(c.Request.Context(), w))
 	}
 }
 
 // testWebhook sends a test notification synchronously and logs it as a delivery.
 func (h *Handler) testWebhook(c *gin.Context) {
-	w, ok := h.loadWebhook(c)
+	w, ok := h.loadWebhook(c, c.Param("id"))
 	if !ok {
 		return
 	}
 	ctx := c.Request.Context()
-	now := h.Now()
+	now := h.Clock.Now()
 	d := model.Delivery{ID: ids.NewAt(now), Channel: catalog.Channel(w.Kind), UserID: w.OwnerID, WebhookID: w.ID,
 		Message: model.Message{EventID: "test:" + ids.NewAt(now), Type: catalog.WebhookTest, Params: map[string]string{},
 			Link: "/app/notifications", OccurredAt: now},
@@ -152,15 +138,18 @@ func (h *Handler) testWebhook(c *gin.Context) {
 	if err != nil {
 		d.Status, d.SentAt, d.LastError = model.StatusFailed, nil, delivery.Reason(err)
 	}
-	rec := store.Record(ctx, "notifications.webhook.test", w.ARN().String())
-	if err := h.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
+	rec := h.Store.Record(ctx, "notifications.webhook.test", w.ARN().String())
+	err = h.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
 		_, err := h.Store.Deliveries.InsertOne(ctx, d)
 		return err
-	}); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"delivery_id": d.ID, "status": d.Status, "error": d.LastError})
+	})
+	httpx.Write(c, http.StatusOK, gin.H{"delivery_id": d.ID, "status": d.Status, "error": d.LastError}, err)
+}
+
+// deliveryView is a delivery log entry.
+type deliveryView struct {
+	model.Delivery
+	Title string `json:"title"`
 }
 
 // listDeliveries returns the delivery log: the caller's deliveries, or those of one webhook the
@@ -169,19 +158,13 @@ func (h *Handler) listDeliveries(c *gin.Context) {
 	if !requireUser(c) {
 		return
 	}
-	p, before, ok := params(c)
+	limit, before, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
-	ctx := c.Request.Context()
 	var f bson.D
 	if id := c.Query("webhook"); id != "" {
-		w, err := h.Webhooks.Get(ctx, id)
-		if err == nil {
-			err = h.canManage(ctx, w)
-		}
-		if err != nil {
-			httpx.Fail(c, err)
+		if _, ok := h.loadWebhook(c, id); !ok {
 			return
 		}
 		f = bson.D{{Key: "webhook_id", Value: id}}
@@ -195,11 +178,12 @@ func (h *Handler) listDeliveries(c *gin.Context) {
 	if s := c.Query("status"); s != "" {
 		f = append(f, bson.E{Key: "status", Value: s})
 	}
-	ds, err := store.Page[model.Delivery](ctx, h.Store.Deliveries, f, before, p.Limit+1)
+	ds, err := mongox.PageDesc[model.Delivery](c.Request.Context(), h.Store.Deliveries, f, before, limit+1)
 	loc := locale(c)
 	views := make([]deliveryView, len(ds))
 	for i, d := range ds {
-		views[i] = deliveryView{Delivery: d, Title: inbox.Render(model.Notification{Type: d.Message.Type, Params: d.Message.Params}, loc).Title}
+		title, _ := catalog.Render(d.Message.Type, loc, d.Message.Params)
+		views[i] = deliveryView{Delivery: d, Title: title}
 	}
-	page(c, views, err, p.Limit, func(v deliveryView) string { return v.ID })
+	httpx.WritePage(c, views, err, limit, func(v deliveryView) string { return v.ID })
 }

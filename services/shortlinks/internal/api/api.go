@@ -3,7 +3,6 @@
 package api
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -14,15 +13,9 @@ import (
 	"github.com/Atelier-Epita/intranet/services/shortlinks/internal/link"
 )
 
-// Links is the link service used by the handlers.
-type Links interface {
-	Create(ctx context.Context, path string) (link.Link, error)
-	Get(ctx context.Context, id string) (link.Link, error)
-}
-
 // Handler serves the API.
 type Handler struct {
-	Links Links
+	Links *link.Service
 }
 
 // Register mounts the routes.
@@ -37,10 +30,7 @@ func (h *Handler) Register(r gin.IRouter) {
 func requireUser(c *gin.Context) {
 	if principal.FromContext(c.Request.Context()).Kind != principal.KindUser {
 		httpx.Fail(c, problem.Forbidden("a user session is required"))
-		c.Abort()
-		return
 	}
-	c.Next()
 }
 
 type createBody struct {
@@ -62,10 +52,8 @@ func (h *Handler) get(c *gin.Context) {
 }
 
 func respond(c *gin.Context, l link.Link, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
+	if err == nil {
+		c.Header("Cache-Control", "no-store")
 	}
-	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, l)
+	httpx.Write(c, http.StatusOK, l, err)
 }

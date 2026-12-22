@@ -2,17 +2,19 @@ package printing
 
 import (
 	"context"
+	"errors"
 	"regexp"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/stock"
-	"github.com/Atelier-Epita/intranet/services/devices/internal/store"
 )
 
 // ErrNotFound is the answer for unknown or unreadable prints.
@@ -25,7 +27,7 @@ func (s *Service) Get(ctx context.Context, id string) (model.Print, error) {
 	if !ids.Valid(id) {
 		return model.Print{}, ErrNotFound
 	}
-	p, found, err := store.Get[model.Print](ctx, s.Store.Prints, store.ByID(id))
+	p, found, err := mongox.Get[model.Print](ctx, s.Store.Prints, mongox.ByID(id))
 	switch {
 	case err != nil:
 		return p, unavailable(err)
@@ -51,7 +53,7 @@ func (s *Service) List(ctx context.Context, f Filter, before string, limit int) 
 	if f.Unattributed {
 		q = append(q, bson.E{Key: "user_id", Value: nil}, bson.E{Key: "project_id", Value: nil})
 	}
-	ps, err := store.PageDesc[model.Print](ctx, s.Store.Prints, q, before, limit)
+	ps, err := mongox.PageDesc[model.Print](ctx, s.Store.Prints, q, before, limit)
 	if err != nil {
 		return nil, unavailable(err)
 	}
@@ -74,10 +76,7 @@ func (a Attribution) Validate() error {
 	if a.ProjectID != "" && !ids.Valid(a.ProjectID) {
 		f["project_id"] = "invalid"
 	}
-	if len(f) > 0 {
-		return problem.Validation(f)
-	}
-	return nil
+	return problem.Invalid(f)
 }
 
 // Attribute stores the attribution of p and, when asked, posts the filament stock out movement once
@@ -94,7 +93,7 @@ func (s *Service) Attribute(ctx context.Context, d model.Device, p model.Print, 
 		}
 		line = &l
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	p.UserID, p.ProjectID, p.AttributedBy, p.AttributedAt, p.UpdatedAt = a.UserID, a.ProjectID, principal.FromContext(ctx).ID, &now, now
 	set := bson.D{{Key: "attributed_by", Value: p.AttributedBy}, {Key: "attributed_at", Value: now}, {Key: "updated_at", Value: now}}
 	unset := bson.D{}
@@ -109,25 +108,41 @@ func (s *Service) Attribute(ctx context.Context, d model.Device, p model.Print, 
 		p.Stock = line
 		set = append(set, bson.E{Key: "stock", Value: line})
 	}
-	update := bson.D{{Key: "$set", Value: set}}
+	filter, update := mongox.ByID(p.ID), bson.D{{Key: "$set", Value: set}}
 	if len(unset) > 0 {
 		update = append(update, bson.E{Key: "$unset", Value: unset})
 	}
-	rec := store.Record(ctx, "devices.print.attribute", d.ARN().String()).WithRef("print", p.ID)
-	err := s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
-		if _, err := s.Store.Prints.UpdateOne(ctx, store.ByID(p.ID), update); err != nil {
-			return err
-		}
-		return s.Store.Publish(ctx, model.EventPrintAttributed, p.ID, p.SiteID, model.PrintEvent(p))
-	})
-	if err != nil {
-		return p, unavailable(err)
+	if line != nil {
+		filter = append(filter, bson.E{Key: "stock", Value: nil})
 	}
-	if line == nil {
+	eff := docstore.Effects{
+		Events: []docstore.Event{{Type: model.EventPrintAttributed, Subject: p.ID, Site: p.SiteID, Data: model.PrintEvent(p)}},
+		Audit:  []audit.Record{s.Store.Record(ctx, "devices.print.attribute", d.ARN().String()).WithRef("print", p.ID)},
+	}
+	err := s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
+		res, err := s.Store.Prints.UpdateOne(ctx, filter, update)
+		if err == nil && res.MatchedCount == 0 {
+			err = errStockSet
+		}
+		return eff, err
+	})
+	switch {
+	case errors.Is(err, errStockSet):
+		if p, err = s.Get(ctx, p.ID); err != nil {
+			return p, err
+		}
+		a.ConsumeFilament = false
+		return s.Attribute(ctx, d, p, a)
+	case err != nil:
+		return p, unavailable(err)
+	case line == nil:
 		return p, nil
 	}
-	return s.post(ctx, p, false, false)
+	return s.post(ctx, p.ID, false)
 }
+
+// errStockSet reports that a concurrent attribution already stored the stock line of the print.
+var errStockSet = errors.New("printing: stock line already set")
 
 // filament builds the pending stock line of a finished print from the spool mapping of d.
 func (s *Service) filament(ctx context.Context, d model.Device, p model.Print) (model.StockLine, error) {
@@ -151,17 +166,23 @@ func (s *Service) filament(ctx context.Context, d model.Device, p model.Print) (
 	return model.StockLine{ItemID: it.ID, Quantity: qty, Unit: it.Unit, Reference: "devices:print:" + p.ID, Status: model.StockPending}, nil
 }
 
-// post sends the pending filament line of p and stores its new status.
-func (s *Service) post(ctx context.Context, p model.Print, check, asService bool) (model.Print, error) {
-	if p.Stock == nil || p.Stock.Status != model.StockPending {
-		return p, nil
+// post sends the pending filament line of a print, or the failed one when asked, then returns the
+// print as stored: unchanged when another call is already posting the line.
+func (s *Service) post(ctx context.Context, id string, failed bool) (model.Print, error) {
+	err := s.Poster.Exclusive(ctx, id, func(postCtx context.Context) error {
+		p, err := s.Get(ctx, id)
+		if err != nil || p.Stock == nil || p.Stock.Status == model.StockDone || p.Stock.Status == model.StockFailed && !failed {
+			return err
+		}
+		l := s.Poster.Post(postCtx, *p.Stock, p.ProjectID, "Impression 3D : "+p.Filename)
+		// The movement is made: record it even when the caller is gone.
+		_, err = s.Store.Prints.UpdateOne(context.WithoutCancel(ctx), mongox.ByID(id), bson.D{{Key: "$set", Value: bson.D{{Key: "stock", Value: l}}}})
+		return err
+	})
+	if err != nil {
+		return model.Print{}, unavailable(err)
 	}
-	l := s.Poster.Post(ctx, *p.Stock, p.ProjectID, "Impression 3D : "+p.Filename, check, asService)
-	p.Stock = &l
-	if _, err := s.Store.Prints.UpdateOne(ctx, store.ByID(p.ID), bson.D{{Key: "$set", Value: bson.D{{Key: "stock", Value: l}}}}); err != nil {
-		return p, unavailable(err)
-	}
-	return p, nil
+	return s.Get(ctx, id)
 }
 
 // Consume retries a failed or pending filament movement as the caller.
@@ -169,19 +190,17 @@ func (s *Service) Consume(ctx context.Context, p model.Print) (model.Print, erro
 	if p.Stock == nil || p.Stock.Status == model.StockDone {
 		return p, problem.Conflict("nothing_to_consume", "no filament movement to retry")
 	}
-	p.Stock.Status, p.Stock.Error = model.StockPending, ""
-	return s.post(ctx, p, true, false)
+	return s.post(ctx, p.ID, true)
 }
 
-// RetryStock posts the pending filament movements with the service principal (references checked
-// first). It returns the number of prints retried.
+// RetryStock posts the pending filament movements; it returns the number of prints retried.
 func (s *Service) RetryStock(ctx context.Context) (int, error) {
-	ps, err := store.Find[model.Print](ctx, s.Store.Prints, bson.D{{Key: "stock.status", Value: model.StockPending}})
+	ps, err := mongox.Find[model.Print](ctx, s.Store.Prints, bson.D{{Key: "stock.status", Value: model.StockPending}})
 	if err != nil {
 		return 0, unavailable(err)
 	}
 	for _, p := range ps {
-		if _, err := s.post(ctx, p, true, true); err != nil {
+		if _, err := s.post(ctx, p.ID, false); err != nil {
 			return 0, err
 		}
 	}

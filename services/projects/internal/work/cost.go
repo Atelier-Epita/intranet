@@ -73,15 +73,12 @@ func validateCost(c CostEntry) error {
 	if _, err := time.Parse(time.DateOnly, c.Date); err != nil {
 		f["date"] = "date"
 	}
-	if len(f) > 0 {
-		return problem.Validation(f)
-	}
-	return nil
+	return problem.Invalid(f)
 }
 
 // CreateCost adds a manual cost entry to p.
 func (s *Service) CreateCost(ctx context.Context, p project.Project, in CostPatch) (CostEntry, error) {
-	now := s.now()
+	now := s.Clock.Now()
 	pr := principal.FromContext(ctx)
 	by := pr.UserID() //nolint:forbidigo // attribution
 	if by == "" {
@@ -96,16 +93,11 @@ func (s *Service) CreateCost(ctx context.Context, p project.Project, in CostPatc
 
 // UpdateCost patches a manual cost entry of p.
 func (s *Service) UpdateCost(ctx context.Context, p project.Project, id string, in CostPatch) (CostEntry, error) {
-	cur, err := get[CostEntry](ctx, s, TypeCost, p, id)
-	if err != nil {
-		return cur, err
-	}
-	c := in.apply(cur)
-	c.UpdatedAt = s.now()
-	if err := validateCost(c); err != nil {
-		return cur, err
-	}
-	return c, s.write(ctx, TypeCost, "update", p, id, replace(TypeCost, p, id, c))
+	return update(ctx, s, TypeCost, p, id, func(c CostEntry) (CostEntry, error) {
+		c = in.apply(c)
+		c.UpdatedAt = s.Clock.Now()
+		return c, validateCost(c)
+	})
 }
 
 // ListCosts returns a page of the manual cost entries of p.

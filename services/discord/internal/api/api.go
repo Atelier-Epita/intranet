@@ -15,7 +15,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
@@ -36,12 +35,6 @@ const (
 // backgroundTimeout bounds a reconcile triggered by a request.
 const backgroundTimeout = 10 * time.Minute
 
-// Authorizer asks authz for decisions.
-type Authorizer interface {
-	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
-	Lookup(ctx context.Context, permission string) (authzclient.Scope, error)
-}
-
 // Handler serves the API.
 type Handler struct {
 	Enabled       bool
@@ -52,7 +45,7 @@ type Handler struct {
 	Roles         *rolesync.Syncer
 	Events        *eventsync.Syncer
 	Links         *links.Service
-	Authz         Authorizer
+	Authz         authzclient.Authorizer
 	Log           *slog.Logger
 	// Background runs fn after the response (a goroutine by default; tests run it inline).
 	Background func(ctx context.Context, fn func(context.Context) error)
@@ -88,30 +81,24 @@ func (h *Handler) Register(r gin.IRouter) {
 func (h *Handler) requireEnabled(c *gin.Context) {
 	if !h.Enabled {
 		httpx.Fail(c, discordapi.ErrDisabled)
-		c.Abort()
-		return
 	}
-	c.Next()
 }
 
 // requireUser only lets user sessions through (not API keys nor services).
 func requireUser(c *gin.Context) {
 	if principal.FromContext(c.Request.Context()).Kind != principal.KindUser {
 		httpx.Fail(c, problem.Forbidden("a user session is required"))
-		c.Abort()
-		return
 	}
-	c.Next()
 }
 
 // holdsAuthorize reports whether the caller holds discord.guild.authorize on every guild,
 // a missing step-up aside (it is required to act, not to see).
 func (h *Handler) holdsAuthorize(ctx context.Context) (bool, error) {
 	err := h.Authz.Check(ctx, PermAuthorize, store.GuildARN(arn.Wildcard))
-	switch p := problem.From(err); {
-	case err == nil, p.Code == "step_up_required":
+	if err == nil || problem.From(err).Code == "step_up_required" {
 		return true, nil
-	case p.Status == http.StatusForbidden || p.Status == http.StatusUnauthorized:
+	}
+	if authzclient.Denied(err) {
 		return false, nil
 	}
 	return false, err
@@ -135,8 +122,7 @@ func (h *Handler) config(c *gin.Context) {
 			out.InstallURL = discordapi.InstallURL(h.ApplicationID)
 		}
 	}
-	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, out)
+	respond(c, out, nil)
 }
 
 func (h *Handler) background(ctx context.Context, name string, fn func(context.Context) error) {
@@ -153,41 +139,27 @@ func (h *Handler) background(ctx context.Context, name string, fn func(context.C
 	}()
 }
 
-type pageQuery struct {
-	Limit  string `form:"limit"`
-	Cursor string `form:"cursor"`
-}
-
-func params(c *gin.Context) (pagination.Params, bool) {
-	var q pageQuery
-	_ = c.ShouldBindQuery(&q)
-	p, err := pagination.Parse(q.Limit, q.Cursor)
-	if err != nil {
-		httpx.Fail(c, err)
-		return p, false
-	}
-	return p, true
-}
-
-// pageOf paginates an in-memory list by item ID (lists read live from Discord).
-func pageOf[T any](items []T, id func(T) string, p pagination.Params) pagination.Page[T] {
-	start := 0
-	if p.After != nil {
-		if i := slices.IndexFunc(items, func(t T) bool { return id(t) == p.After.ID }); i >= 0 {
-			start = i + 1
-		}
-	}
-	items = items[start:]
-	return pagination.NewPage(items[:min(len(items), p.Limit+1)], p.Limit, func(t T) pagination.Cursor { return pagination.Cursor{ID: id(t)} })
+// after returns the items following the one with the given ID (lists read live from Discord).
+func after[T any](items []T, id func(T) string, last string) []T {
+	i := slices.IndexFunc(items, func(t T) bool { return id(t) == last })
+	return items[i+1:]
 }
 
 func respond(c *gin.Context, v any, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
+	if err == nil {
+		c.Header("Cache-Control", "no-store")
+	}
+	httpx.Write(c, http.StatusOK, v, err)
+}
+
+// respondPage answers the views of a page of up to limit+1 items.
+func respondPage[T, V any](c *gin.Context, items []T, limit int, view func(T) V, id func(V) string) {
+	out := make([]V, len(items))
+	for i, item := range items {
+		out[i] = view(item)
 	}
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, v)
+	httpx.WritePage(c, out, nil, limit, id)
 }
 
 // fail maps the Discord not found error to a guild-level 404.

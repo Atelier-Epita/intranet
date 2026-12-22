@@ -1,6 +1,7 @@
 package production
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,18 +9,17 @@ import (
 	"strings"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/label"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
 
-// Label print limits.
-const (
-	MaxCopies      = 50
-	MaxPrintedItem = 200
-)
+// maxPrintedItems bounds the items printed at once.
+const maxPrintedItems = 200
 
 // QRURL returns the URL encoded in the QR code of a label (the intranet resolves the code).
 func (s *Service) QRURL(code string) string {
@@ -33,38 +33,22 @@ func (s *Service) labelContent(it Item, orderNumber, template string) label.Cont
 	if it.Kind == KindUnit && it.Count > 1 {
 		name = fmt.Sprintf("%s %d/%d", it.Name, it.Index, it.Count)
 	}
-	keys := make([]string, 0, len(it.Attributes))
-	for k := range it.Attributes {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	values := make([]string, 0, len(keys))
-	for _, k := range keys {
-		values = append(values, it.Attributes[k])
-	}
 	return label.Content{Template: template, Code: it.Code, Name: name, Site: it.SiteID, URL: s.QRURL(it.Code),
-		Category: orderNumber, Model: strings.Join(values, " · ")}
+		Category: orderNumber, Model: strings.Join(it.values(), " · ")}
 }
 
-// Label renders the sticker of an item as SVG and returns the template used.
-func (s *Service) Label(ctx context.Context, it Item, template string) ([]byte, string, error) {
-	t, err := label.Resolve(templateOrDefault(template))
+// Label renders the sticker of an item as SVG .
+func (s *Service) Label(ctx context.Context, it Item, template string) ([]byte, error) {
+	t, err := label.Resolve(cmp.Or(template, label.DefaultTemplate))
 	if err != nil {
-		return nil, "", labelError(err)
+		return nil, labelError(err)
 	}
 	o, err := s.Orders.Load(ctx, it.OrderID)
 	if err != nil {
-		return nil, t.ID, err
+		return nil, err
 	}
 	svg, err := label.SVG(s.labelContent(it, o.Number, t.ID))
-	return svg, t.ID, labelError(err)
-}
-
-func templateOrDefault(id string) string {
-	if id == "" {
-		return label.DefaultTemplate
-	}
-	return id
+	return svg, labelError(err)
 }
 
 func labelError(err error) error {
@@ -102,7 +86,7 @@ type PrintInput struct {
 
 // Print queues the label print jobs of items of an order and returns how many were requested.
 func (s *Service) Print(ctx context.Context, orderID string, in PrintInput) (int, error) {
-	t, err := label.Resolve(templateOrDefault(in.Template))
+	t, err := label.Resolve(cmp.Or(in.Template, label.DefaultTemplate))
 	if err != nil {
 		return 0, labelError(err)
 	}
@@ -113,34 +97,31 @@ func (s *Service) Print(ctx context.Context, orderID string, in PrintInput) (int
 	if in.PrinterID != "" && !ids.Valid(in.PrinterID) {
 		f["printer_id"] = "invalid"
 	}
-	if len(f) > 0 {
-		return 0, problem.Validation(f)
+	if err := problem.Invalid(f); err != nil {
+		return 0, err
 	}
-	copies := max(in.Copies, 1)
-	filter := bson.D{{Key: "order_id", Value: orderID}, {Key: "status", Value: bson.D{{Key: "$ne", Value: ItemCancelled}}}}
+	filter := bson.D{{Key: "order_id", Value: orderID}, {Key: "status", Value: store.By("$ne", ItemCancelled)}}
 	if len(in.ItemIDs) > 0 {
-		filter = append(filter, bson.E{Key: "_id", Value: bson.D{{Key: "$in", Value: in.ItemIDs}}})
+		filter = append(filter, bson.E{Key: "_id", Value: store.In(in.ItemIDs)})
 	} else {
-		filter = append(filter, bson.E{Key: "parent_id", Value: bson.D{{Key: "$exists", Value: false}}})
+		filter = append(filter, unset("parent_id"))
 	}
-	items, err := store.Find[Item](ctx, s.Store.Items, filter)
+	items, err := store.Find[Item](ctx, s.Store.Items, filter, options.Find().SetSort(store.By("_id", 1)))
 	if err != nil {
-		return 0, store.Unavailable(err)
+		return 0, err
 	}
 	switch {
 	case len(items) == 0 || len(in.ItemIDs) > 0 && len(items) != len(in.ItemIDs):
 		return 0, itemNotFound()
-	case len(items) > MaxPrintedItem:
+	case len(items) > maxPrintedItems:
 		return 0, problem.Validation(map[string]string{"item_ids": "max"})
 	}
-	slices.SortFunc(items, func(a, b Item) int { return strings.Compare(a.ID, b.ID) })
-	effects := store.Effects{}
+	var eff docstore.Effects
 	for _, it := range items {
-		effects.Events = append(effects.Events, store.Event{Type: "sales.label.print_requested", Subject: it.ID, Site: it.SiteID,
+		eff.Add(s.Store.Effect(ctx, docstore.Event{Type: "sales.label.print_requested", Subject: it.ID, Site: it.SiteID,
 			Data: PrintData{Template: t.ID, ItemID: it.ID, SiteID: it.SiteID, ShortCode: it.Code, QRURL: s.QRURL(it.Code),
-				Copies: copies, PrinterID: in.PrinterID}})
-		effects.Audit = append(effects.Audit, store.Record(ctx, "sales.item.print_label", it.ARN().String()))
+				Copies: max(in.Copies, 1), PrinterID: in.PrinterID}}, "sales.item.print_label", it.ARN().String()))
 	}
-	err = s.write(ctx, "item", func(context.Context) (store.Effects, error) { return effects, nil })
+	err = s.Store.Write(ctx, "item", func(context.Context) (docstore.Effects, error) { return eff, nil })
 	return len(items), err
 }

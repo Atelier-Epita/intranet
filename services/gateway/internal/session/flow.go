@@ -14,23 +14,13 @@ type Flow struct {
 	Verifier string `json:"verifier"`
 	Nonce    string `json:"nonce"`
 	Redirect string `json:"redirect"`
+	// Browser is the login cookie of the browser that started the flow.
+	Browser string `json:"browser"`
 }
 
 // SaveFlow stores f under state for ttl.
 func (st *Store) SaveFlow(ctx context.Context, state string, f Flow, ttl time.Duration) error {
-	b, err := json.Marshal(f)
-	if err != nil {
-		return fmt.Errorf("session: marshal flow: %w", err)
-	}
-	c, err := st.kv.Get()
-	if err != nil {
-		return err
-	}
-	cmd := c.B().Set().Key(hashKey("flow", state)).Value(string(b)).Px(ttl).Build()
-	if err := c.Do(ctx, cmd).Error(); err != nil {
-		return fmt.Errorf("session: save flow: %w", err)
-	}
-	return nil
+	return st.set(ctx, hashKey("flow", state), f, ttl, false)
 }
 
 // TakeFlow returns and deletes the flow stored under state (single use).

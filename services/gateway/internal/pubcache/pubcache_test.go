@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/kv"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/pubcache"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/testutil"
@@ -63,7 +64,7 @@ func get(e *gin.Engine, method, path, lang string) *httptest.ResponseRecorder {
 func TestCaching(t *testing.T) {
 	c, _ := testutil.Valkey(t)
 	var calls atomic.Int32
-	e := engine(pubcache.New(c, 30*time.Second, 50, testutil.Log()), &calls)
+	e := engine(pubcache.New(c, 30*time.Second, 50, testkit.Logger()), &calls)
 	w1 := get(e, http.MethodGet, "/v1/public/settings?a=1", "fr")
 	w2 := get(e, http.MethodGet, "/v1/public/settings?a=1", "fr")
 	if w1.Code != 200 || w2.Code != 200 || calls.Load() != 1 || w1.Body.String() != w2.Body.String() {
@@ -94,26 +95,23 @@ func TestCaching(t *testing.T) {
 			t.Fatalf("%s must not be cached", p)
 		}
 	}
-	if pubcache.Key(httptest.NewRequest(http.MethodGet, "/v1/public/a", nil)) == "" {
-		t.Fatal("empty key")
-	}
 }
 
 func TestDisabledAndDegraded(t *testing.T) {
 	var calls atomic.Int32
-	e := engine(pubcache.New(&kv.Client{}, 30*time.Second, 1<<20, testutil.Log()), &calls)
+	e := engine(pubcache.New(&kv.Client{}, 30*time.Second, 1<<20, testkit.Logger()), &calls)
 	get(e, http.MethodGet, "/v1/public/settings", "")
 	get(e, http.MethodGet, "/v1/public/settings", "")
 	if calls.Load() != 2 {
 		t.Fatal("valkey down must bypass the cache")
 	}
 	c, m := testutil.Valkey(t)
-	e = engine(pubcache.New(c, 0, 1<<20, testutil.Log()), &calls)
+	e = engine(pubcache.New(c, 0, 1<<20, testkit.Logger()), &calls)
 	get(e, http.MethodGet, "/v1/public/settings", "")
 	if len(m.Keys()) != 0 {
 		t.Fatal("ttl 0 must disable the cache")
 	}
-	e = engine(pubcache.New(c, time.Minute, 1<<20, testutil.Log()), &calls)
+	e = engine(pubcache.New(c, time.Minute, 1<<20, testkit.Logger()), &calls)
 	get(e, http.MethodGet, "/v1/public/settings", "")
 	for _, k := range m.Keys() {
 		_ = m.Set(k, "{bad")

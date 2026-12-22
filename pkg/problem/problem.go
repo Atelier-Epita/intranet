@@ -49,6 +49,14 @@ func Validation(fields map[string]string) *Problem {
 	return p
 }
 
+// Invalid returns the validation problem of fields, nil when there are none.
+func Invalid(fields map[string]string) error {
+	if len(fields) == 0 {
+		return nil
+	}
+	return Validation(fields)
+}
+
 // Unauthorized is returned when authentication is missing or invalid.
 func Unauthorized(detail string) *Problem {
 	return newProblem(http.StatusUnauthorized, "unauthenticated", detail)

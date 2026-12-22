@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 )
 
 const (
@@ -13,12 +13,10 @@ const (
 	prole = "01JABCDEFGHJKMNPQRSTVWXYZ2"
 )
 
-func ptr[T any](v T) *T { return &v }
-
 func TestLevel(t *testing.T) {
 	priv := Event{ID: "E1", CreatedBy: "owner", Details: Details{SiteID: "paris", ProjectID: "P1", Visibility: Private,
 		Invitees:                 Invitees{UserIDs: []string{alice}, RoleIDs: []string{role}, ProjectRoleIDs: []string{prole}},
-		InviteReadPrivateHolders: ptr(false)}}
+		InviteReadPrivateHolders: new(false)}}
 	closed := priv
 	closed.Invitees = Invitees{}
 	busy := closed
@@ -26,7 +24,7 @@ func TestLevel(t *testing.T) {
 	legacy := closed
 	legacy.InviteReadPrivateHolders = nil
 	open := closed
-	open.InviteReadPrivateHolders = ptr(true)
+	open.InviteReadPrivateHolders = new(true)
 	pub := closed
 	pub.Visibility = Public
 	cases := []struct {
@@ -44,16 +42,16 @@ func TestLevel(t *testing.T) {
 		{"invited role", Access{RoleIDs: []string{"x", role}}, priv, Full},
 		{"invited project role", Access{ProjectRoleIDs: []string{prole}}, priv, Full},
 		{"other role", Access{RoleIDs: []string{prole}}, priv, Hidden},
-		{"manager by site", Access{Manage: Scope{Sites: []string{"paris"}}}, closed, Full},
-		{"manager by project", Access{Manage: Scope{Projects: []string{"P1"}}}, closed, Full},
-		{"manager by id", Access{Manage: Scope{IDs: []string{"E1"}}}, closed, Full},
-		{"manager everywhere", Access{Manage: Scope{All: true}}, closed, Full},
-		{"manager elsewhere", Access{Manage: Scope{Sites: []string{"lyon"}}}, busy, Busy},
-		{"read_private not invited", Access{ReadPrivate: Scope{All: true}}, closed, Hidden},
-		{"read_private not invited busy", Access{ReadPrivate: Scope{All: true}}, busy, Busy},
-		{"read_private invited", Access{ReadPrivate: Scope{Sites: []string{"paris"}}}, open, Full},
-		{"read_private legacy", Access{ReadPrivate: Scope{Projects: []string{"P1"}}}, legacy, Full},
-		{"read_private out of scope", Access{ReadPrivate: Scope{Sites: []string{"lyon"}}}, open, Hidden},
+		{"manager by site", Access{Manage: authzclient.Scope{Sites: []string{"paris"}}}, closed, Full},
+		{"manager by project", Access{Manage: authzclient.Scope{Projects: []string{"P1"}}}, closed, Full},
+		{"manager by id", Access{Manage: authzclient.Scope{IDs: []string{"E1"}}}, closed, Full},
+		{"manager everywhere", Access{Manage: authzclient.Scope{All: true}}, closed, Full},
+		{"manager elsewhere", Access{Manage: authzclient.Scope{Sites: []string{"lyon"}}}, busy, Busy},
+		{"read_private not invited", Access{ReadPrivate: authzclient.Scope{All: true}}, closed, Hidden},
+		{"read_private not invited busy", Access{ReadPrivate: authzclient.Scope{All: true}}, busy, Busy},
+		{"read_private invited", Access{ReadPrivate: authzclient.Scope{Sites: []string{"paris"}}}, open, Full},
+		{"read_private legacy", Access{ReadPrivate: authzclient.Scope{Projects: []string{"P1"}}}, legacy, Full},
+		{"read_private out of scope", Access{ReadPrivate: authzclient.Scope{Sites: []string{"lyon"}}}, open, Hidden},
 	}
 	for _, c := range cases {
 		if got := c.a.Level(c.e); got != c.want {
@@ -78,25 +76,6 @@ func TestViewAndRedacted(t *testing.T) {
 	e.ShowAsBusy = false
 	if _, ok := (Access{}).View(e); ok {
 		t.Fatal("hidden event viewed")
-	}
-}
-
-func TestFilter(t *testing.T) {
-	if (Access{Manage: Scope{All: true}}).filter() != nil {
-		t.Fatal("manage all must not filter")
-	}
-	full := Access{UserID: "u", RoleIDs: []string{role}, ProjectRoleIDs: []string{prole},
-		Manage: Scope{Sites: []string{"s"}, Projects: []string{"p"}, IDs: []string{"i"}}, ReadPrivate: Scope{Sites: []string{"s"}}}
-	or := full.filter()[0].Value.(bson.A)
-	// public, busy, creator, invited user, role, project role, 3 manage conditions, read_private.
-	if len(or) != 10 {
-		t.Fatalf("conditions %d", len(or))
-	}
-	if n := len((Access{ReadPrivate: Scope{All: true}}).filter()[0].Value.(bson.A)); n != 3 {
-		t.Fatalf("read_private everywhere %d", n)
-	}
-	if n := len((Access{}).filter()[0].Value.(bson.A)); n != 2 {
-		t.Fatalf("anonymous %d", n)
 	}
 }
 

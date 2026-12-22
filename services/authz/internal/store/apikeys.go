@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -36,22 +35,44 @@ func (f KeyFilter) bson() bson.D {
 
 // Key returns an API key by ID.
 func (s *Store) Key(ctx context.Context, id string) (model.APIKey, bool, error) {
-	return findOne[model.APIKey](ctx, s.Keys, bson.D{{Key: "_id", Value: id}})
+	return s.key(ctx, mongox.ByID(id))
 }
 
 // KeyByPrefix returns an API key by its public prefix.
 func (s *Store) KeyByPrefix(ctx context.Context, prefix string) (model.APIKey, bool, error) {
-	return findOne[model.APIKey](ctx, s.Keys, bson.D{{Key: "prefix", Value: prefix}})
+	return s.key(ctx, bson.D{{Key: "prefix", Value: prefix}})
+}
+
+// key loads an API key and whether its owner is suspended.
+func (s *Store) key(ctx context.Context, filter bson.D) (model.APIKey, bool, error) {
+	k, found, err := mongox.Get[model.APIKey](ctx, s.Keys, filter)
+	if err == nil && found && k.OwnerKind == principal.OwnerUser {
+		_, k.Suspended, err = mongox.Get[marker](ctx, s.Settings, mongox.ByID(suspendedID(k.OwnerID)))
+	}
+	return k, found, err
+}
+
+func suspendedID(userID string) string { return "suspended:" + userID }
+
+// SuspendUser disables the API keys of a user, present and future, until ResumeUser.
+func (s *Store) SuspendUser(ctx context.Context, userID string, at time.Time) error {
+	return s.putMarker(ctx, marker{ID: suspendedID(userID), Time: at})
+}
+
+// ResumeUser reverts SuspendUser.
+func (s *Store) ResumeUser(ctx context.Context, userID string) error {
+	_, err := s.Settings.DeleteOne(ctx, mongox.ByID(suspendedID(userID)))
+	return err
 }
 
 // ListKeys returns a page of API keys.
 func (s *Store) ListKeys(ctx context.Context, f KeyFilter, after string, limit int) ([]model.APIKey, error) {
-	return page[model.APIKey](ctx, s.Keys, f.bson(), after, limit)
+	return mongox.Page[model.APIKey](ctx, s.Keys, f.bson(), after, limit)
 }
 
 // FindKeys returns every API key matching f.
 func (s *Store) FindKeys(ctx context.Context, f KeyFilter) ([]model.APIKey, error) {
-	return findAll[model.APIKey](ctx, mongox.Primary(s.Keys), f.bson())
+	return mongox.Find[model.APIKey](ctx, mongox.Primary(s.Keys), f.bson())
 }
 
 // TouchKey records a key use, at most once per minute.
@@ -60,8 +81,5 @@ func (s *Store) TouchKey(ctx context.Context, id string, now time.Time) error {
 		bson.D{{Key: "last_used_at", Value: nil}},
 		bson.D{{Key: "last_used_at", Value: bson.D{{Key: "$lt", Value: now.Add(-time.Minute)}}}},
 	}}}, bson.D{{Key: "$set", Value: bson.D{{Key: "last_used_at", Value: now}}}})
-	if err != nil {
-		return fmt.Errorf("store: touch key: %w", err)
-	}
-	return nil
+	return err
 }

@@ -21,12 +21,12 @@ func (h *Handler) canBroadcast(c *gin.Context) bool {
 }
 
 func (h *Handler) listBroadcasts(c *gin.Context) {
-	p, before, ok := params(c)
+	limit, before, ok := httpx.PageParams(c)
 	if !ok || !h.canBroadcast(c) {
 		return
 	}
-	bs, err := h.Broadcasts.List(c.Request.Context(), before, p.Limit+1)
-	page(c, bs, err, p.Limit, func(b model.Broadcast) string { return b.ID })
+	bs, err := h.Broadcasts.List(c.Request.Context(), before, limit+1)
+	httpx.WritePage(c, bs, err, limit, func(b model.Broadcast) string { return b.ID })
 }
 
 func (h *Handler) createBroadcast(c *gin.Context) {
@@ -39,9 +39,5 @@ func (h *Handler) createBroadcast(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	b, err := h.Broadcasts.Create(ctx, in, principal.FromContext(ctx).UserID()) //nolint:forbidigo // attribution
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusAccepted, b)
+	httpx.Write(c, http.StatusAccepted, b, err)
 }

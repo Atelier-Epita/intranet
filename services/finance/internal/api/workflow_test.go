@@ -23,7 +23,7 @@ func TestPaymentAPI(t *testing.T) {
 	x.do(http.MethodGet, "/v1/finance/payments/"+p["id"].(string), member, nil, http.StatusNotFound)
 	x.do(http.MethodGet, "/v1/finance/payments", treasurer, nil, http.StatusUnprocessableEntity)
 	var page listPage[map[string]any]
-	x.expect(x.call(http.MethodGet, "/v1/finance/payments?site=paris&document="+id, treasurer, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/payments?site=paris&document="+id, treasurer, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("payments %v", page.Items)
 	}
@@ -36,7 +36,7 @@ func TestPaymentAPI(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	x.expect(x.call(http.MethodGet, "/v1/finance/bank-transactions?site=paris&status=suggested", treasurer, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/bank-transactions?site=paris&status=suggested", treasurer, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("transactions %v", page.Items)
 	}
@@ -49,7 +49,7 @@ func TestPaymentAPI(t *testing.T) {
 	if got["status"] != "paid" {
 		t.Fatalf("invoice %v", got["status"])
 	}
-	x.expect(x.call(http.MethodGet, "/v1/finance/payments?site=paris", member, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/payments?site=paris", member, nil), http.StatusOK, &page)
 	if len(page.Items) != 0 {
 		t.Fatalf("member sees site payments %v", page.Items)
 	}
@@ -71,7 +71,7 @@ func TestProjectPayments(t *testing.T) {
 	x.do(http.MethodGet, "/v1/finance/payments/"+p["id"].(string), member, nil, http.StatusOK)
 	x.do(http.MethodGet, "/v1/finance/payments/"+p["id"].(string), stranger, nil, http.StatusNotFound)
 	var page listPage[map[string]any]
-	x.expect(x.call(http.MethodGet, "/v1/finance/payments?site=paris", member, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/payments?site=paris", member, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("member payments %v", page.Items)
 	}
@@ -103,11 +103,11 @@ func TestPurchaseAPI(t *testing.T) {
 	x.do(http.MethodPost, base+"/invoice", member, map[string]any{"reference": "F1", "date": "2026-10-07"}, http.StatusForbidden)
 	x.do(http.MethodPost, base+"/invoice", treasurer, map[string]any{"reference": "F1", "date": "2026-10-07"}, http.StatusOK)
 	var page listPage[map[string]any]
-	x.expect(x.call(http.MethodGet, "/v1/finance/purchases?mine=true", member, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/purchases?mine=true", member, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("mine %v", page.Items)
 	}
-	x.expect(x.call(http.MethodGet, "/v1/finance/purchases?status=invoiced", treasurer, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/purchases?status=invoiced", treasurer, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("scoped %v", page.Items)
 	}
@@ -139,11 +139,11 @@ func TestExpenseAPI(t *testing.T) {
 	x.do(http.MethodPost, base+"/approve", treasurer, map[string]any{"comment": "ok"}, http.StatusOK)
 	x.do(http.MethodPost, "/internal/v1/attachments/authorize", member, owner, http.StatusForbidden)
 	var page listPage[map[string]any]
-	x.expect(x.call(http.MethodGet, "/v1/finance/expenses", member, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/expenses", member, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("own claims %v", page.Items)
 	}
-	x.expect(x.call(http.MethodGet, "/v1/finance/expenses?status=approved", treasurer, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/expenses?status=approved", treasurer, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("approver list %v", page.Items)
 	}
@@ -168,7 +168,7 @@ func TestBudgetsAndAccounting(t *testing.T) {
 	x.do(http.MethodPatch, base, member, map[string]any{"name": "y", "fiscal_year": 2026}, http.StatusForbidden)
 	x.do(http.MethodPatch, base, treasurer, map[string]any{"name": "Robot 2", "fiscal_year": 2026, "amount_cents": 1}, http.StatusOK)
 	var page listPage[map[string]any]
-	x.expect(x.call(http.MethodGet, "/v1/finance/budgets?year=2026", member, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/budgets?year=2026", member, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("member budgets %v", page.Items)
 	}
@@ -177,13 +177,13 @@ func TestBudgetsAndAccounting(t *testing.T) {
 	cust := x.customer()
 	inv := x.do(http.MethodPost, "/v1/finance/invoices", treasurer, map[string]any{"site_id": "paris", "customer_id": cust, "lines": lines()}, http.StatusCreated)
 	x.do(http.MethodPost, "/v1/finance/invoices/"+inv["id"].(string)+"/issue", treasurer, nil, http.StatusOK)
-	x.expect(x.call(http.MethodGet, "/v1/finance/journal?site=paris&year=2026&journal=VE", treasurer, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/journal?site=paris&year=2026&journal=VE", treasurer, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("journal %v", page.Items)
 	}
 	x.do(http.MethodGet, "/v1/finance/journal?site=paris&year=2026", member, nil, http.StatusForbidden)
 	x.do(http.MethodGet, "/v1/finance/journal?site=paris", treasurer, nil, http.StatusUnprocessableEntity)
-	w := x.call(http.MethodGet, "/v1/finance/exports/fec?site=paris&year=2026", treasurer, nil)
+	w := x.Call(http.MethodGet, "/v1/finance/exports/fec?site=paris&year=2026", treasurer, nil)
 	if w.Code != http.StatusOK || !strings.Contains(w.Header().Get("Content-Disposition"), "123456789FEC20261231.txt") ||
 		w.Header().Get("X-Entry-Count") != "1" || !strings.HasPrefix(w.Body.String(), "JournalCode\tJournalLib") {
 		t.Fatalf("fec %d %v", w.Code, w.Header())

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -20,22 +21,24 @@ type fakeDir struct {
 	roles  map[string]model.Role
 	keys   map[string]model.APIKey
 	err    error
-	rerr   error // RolesByIDs error
+	rerr   error // RoleUserIDs error
 	lookup int
+	sites  map[string]string // project id -> real site
+	serr   error             // ProjectSite error
 }
 
-func (d *fakeDir) SubjectRoleIDs(_ context.Context, _ model.SubjectKind, id string) ([]string, error) {
-	return d.assign[id], d.err
+func (d *fakeDir) ProjectSite(_ context.Context, id string) (string, error) {
+	return d.sites[id], d.serr
 }
 
-func (d *fakeDir) RolesByIDs(_ context.Context, ids []string) ([]model.Role, error) {
+func (d *fakeDir) SubjectRoles(_ context.Context, _ model.SubjectKind, id string) ([]model.Role, error) {
 	var out []model.Role
-	for _, id := range ids {
-		if r, ok := d.roles[id]; ok {
+	for _, role := range slices.Compact(slices.Sorted(slices.Values(d.assign[id]))) {
+		if r, ok := d.roles[role]; ok {
 			out = append(out, r)
 		}
 	}
-	return out, d.rerr
+	return out, d.err
 }
 
 func (d *fakeDir) RoleByName(_ context.Context, name, _ string) (model.Role, bool, error) {
@@ -78,6 +81,7 @@ func grant(perm, res string) model.Grant { return model.Grant{Permission: perm, 
 func fixture() (*fakeDir, *fakeEngine, *Authorizer) {
 	exp := time.Now().Add(-time.Hour)
 	d := &fakeDir{
+		sites:  map[string]string{"p1": "paris", "p2": "paris", "p9": "strasbourg"},
 		assign: map[string][]string{"u1": {"lab"}, "k1": {"lab"}},
 		roles: map[string]model.Role{
 			"lab": {ID: "lab", Name: "Lab", Grants: []model.Grant{
@@ -91,11 +95,12 @@ func fixture() (*fakeDir, *fakeEngine, *Authorizer) {
 		keys: map[string]model.APIKey{
 			"k1":  {ID: "k1", OwnerKind: principal.OwnerUser, OwnerID: "u1", Grants: []model.Grant{grant("inventory.item.update", "atl:projects:paris:project/p1/*")}},
 			"k2":  {ID: "k2", OwnerKind: principal.OwnerProject, OwnerID: "p1"},
+			"sus": {ID: "sus", OwnerKind: principal.OwnerUser, OwnerID: "u1", Suspended: true},
 			"old": {ID: "old", OwnerKind: principal.OwnerProject, OwnerID: "p1", ExpiresAt: &exp},
 		},
 	}
 	e := &fakeEngine{allow: map[string]map[string]bool{
-		"update":                  {"user:u1": true, "api_key:k1": true, "api_key:k2": true},
+		"update":                  {"user:u1": true, "api_key:k1": true, "api_key:k2": true, "api_key:sus": true},
 		"inventory_item_read_all": {"user:u1": true},
 		"authz_role_update":       {"user:u1": true},
 		"events_event_create":     {"role:def": true},
@@ -127,6 +132,7 @@ func TestDecide(t *testing.T) {
 		{principal.Principal{ID: "k1", Kind: principal.KindAPIKey}, "inventory.item.update", "atl:inventory:paris:item/i1", authzv1.Reason_REASON_ALLOWED},
 		{principal.Principal{ID: "k2", Kind: principal.KindAPIKey}, "inventory.item.update", "atl:inventory:paris:item/i1", authzv1.Reason_REASON_ALLOWED},
 		{principal.Principal{ID: "old", Kind: principal.KindAPIKey}, "inventory.item.update", "atl:inventory:paris:item/i1", authzv1.Reason_REASON_DENIED},
+		{principal.Principal{ID: "sus", Kind: principal.KindAPIKey}, "inventory.item.update", "atl:inventory:paris:item/i1", authzv1.Reason_REASON_DENIED},
 		{principal.Principal{ID: "missing", Kind: principal.KindAPIKey}, "inventory.item.update", "atl:inventory:paris:item/i1", authzv1.Reason_REASON_DENIED},
 		{principal.Principal{Kind: principal.KindAnonymous}, "inventory.item.update", "atl:inventory:paris:item/i1", authzv1.Reason_REASON_DENIED},
 		{principal.Principal{ID: "events", Kind: principal.KindService}, "finance.export.run", "atl:finance:*:export/*", authzv1.Reason_REASON_ALLOWED},

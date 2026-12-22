@@ -6,8 +6,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/members/internal/store"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 )
 
 // MaxDirectoryIDs caps the number of IDs resolved by one directory request.
@@ -39,9 +38,9 @@ func (f DirectoryFilter) bson() bson.D {
 
 // PublicDirectory returns up to limit directory entries after the given ID (ascending).
 func (s *Service) PublicDirectory(ctx context.Context, f DirectoryFilter, after string, limit int) ([]Entry, error) {
-	ms, err := store.Page[Member](ctx, s.Store.Members, f.bson(), after, limit)
+	ms, err := mongox.Page[Member](ctx, s.Store.Members, f.bson(), after, limit)
 	if err != nil {
-		return nil, problem.Unavailable("member store unavailable").Wrap(err)
+		return nil, unavailable(err)
 	}
 	out := make([]Entry, 0, len(ms))
 	for _, m := range ms {

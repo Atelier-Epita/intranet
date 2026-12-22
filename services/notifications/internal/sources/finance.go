@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"regexp"
 	"strconv"
 	"time"
 
@@ -13,8 +12,6 @@ import (
 )
 
 // Finance, bank and broadcast sources.
-
-var memberRe = regexp.MustCompile(`^[0-9a-f-]{36}$`)
 
 type financeData struct {
 	PurchaseID  string `json:"purchase_id"`
@@ -44,7 +41,7 @@ func approvalRequested(typ, kind, permission string) mapper {
 		if kind == "expense" {
 			id, cents, link = d.ExpenseID, d.AmountCents, "/app/finance/expenses/"
 		}
-		if !validID(id) || !validSite(d.SiteID) {
+		if !validID(id) || !arn.ValidSlug(d.SiteID) {
 			return nil
 		}
 		m := message(ev, typ, d.SiteID, link+id, map[string]string{"amount_cents": amount(cents)})
@@ -101,7 +98,7 @@ func consent(typ string) mapper {
 			Provider     string     `json:"provider"`
 			ExpiresAt    *time.Time `json:"expires_at"`
 		}
-		if !h.decode(ctx, ev, &d) || !validSite(d.SiteID) {
+		if !h.decode(ctx, ev, &d) || !arn.ValidSlug(d.SiteID) {
 			return nil
 		}
 		params := map[string]string{"provider": d.Provider}
@@ -126,21 +123,7 @@ func broadcastCreated(ctx context.Context, h *Handler, ev cloudevent.Event) erro
 	if err != nil {
 		return err
 	}
-	m := message(ev, catalog.Broadcast, "", d.Link, map[string]string{"title": d.Title, "body": d.Body})
+	m := message(ev, catalog.Broadcast, "", d.Link, map[string]string{"title": d.Title})
 	m.Params["body"] = clip(d.Body, 4000)
 	return h.toUsers(ctx, m, users...)
-}
-
-func init() {
-	on("finance.purchase.requested", approvalRequested(catalog.FinancePurchaseReq, "purchase", "finance.purchase.approve"))
-	on("finance.purchase.approved", decided(catalog.FinancePurchaseDone, "purchase", "approved"))
-	on("finance.purchase.refused", decided(catalog.FinancePurchaseDone, "purchase", "rejected"))
-	on("finance.expense.submitted", approvalRequested(catalog.FinanceExpenseReq, "expense", "finance.expense.approve"))
-	on("finance.expense.approved", decided(catalog.FinanceExpenseDone, "expense", "approved"))
-	on("finance.expense.refused", decided(catalog.FinanceExpenseDone, "expense", "rejected"))
-	on("finance.invoice.created", invoiceCreated)
-	on("finance.invoice.payment_applied", invoicePaid)
-	on("bank.connection.consent_expiring", consent(catalog.BankConsentExpiring))
-	on("bank.connection.consent_expired", consent(catalog.BankConsentExpired))
-	on("notifications.broadcast.created", broadcastCreated)
 }

@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
@@ -49,11 +50,13 @@ func notEnrolled() *problem.Problem {
 	return problem.Conflict("mfa_not_enrolled", "register a second factor first")
 }
 
-// stepUpSession returns the session of the request or fails with 401.
-func stepUpSession(c *gin.Context) *session.Session {
+func noSession() *problem.Problem { return problem.Unauthorized("no active session") }
+
+// activeSession returns the session of the request or fails with 401.
+func activeSession(c *gin.Context) *session.Session {
 	s := currentSession(c)
 	if s == nil {
-		httpx.Fail(c, problem.Unauthorized("no active session"))
+		httpx.Fail(c, noSession())
 	}
 	return s
 }
@@ -71,11 +74,16 @@ func (g *Gateway) serviceToken(c *gin.Context) (string, bool) {
 // steppedUp sets the step-up ACR and auth time, rotates the session and emits the session event.
 func (g *Gateway) steppedUp(c *gin.Context, s *session.Session) bool {
 	s.ACR, s.AuthTime = g.Cfg.StepUpACR, time.Now().UTC()
-	if err := g.Sessions.Rotate(c.Request.Context(), s); err != nil {
+	err := g.Sessions.Rotate(c.Request.Context(), s)
+	if errors.Is(err, session.ErrNotFound) { // logged out meanwhile
+		httpx.Fail(c, noSession())
+		return false
+	}
+	if err != nil {
 		httpx.Fail(c, unavailable("session_unavailable", "session store unavailable", err))
 		return false
 	}
-	g.setCookie(c, s.ID, g.Cfg.SessionAbsolute)
+	g.setSession(c, s)
 	g.sessionEvent(c, events.SessionCreated, s.UserID, s.Method, "", true)
 	return true
 }
@@ -93,7 +101,7 @@ func (g *Gateway) devStepUp(c *gin.Context) {
 }
 
 func (g *Gateway) stepUpChallenge(c *gin.Context) {
-	s := stepUpSession(c)
+	s := activeSession(c)
 	if s == nil {
 		return
 	}
@@ -140,14 +148,11 @@ func (in StepUpInput) validate() error {
 			fields["code"] = "required"
 		}
 	}
-	if len(fields) > 0 {
-		return problem.Validation(fields)
-	}
-	return nil
+	return problem.Invalid(fields)
 }
 
 func (g *Gateway) stepUpVerify(c *gin.Context) {
-	s := stepUpSession(c)
+	s := activeSession(c)
 	var in StepUpInput
 	if s == nil || !httpx.BindJSON(c, &in) {
 		return

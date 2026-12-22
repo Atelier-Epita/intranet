@@ -11,9 +11,10 @@ import (
 	"strings"
 	"time"
 
+	"go.mongodb.org/mongo-driver/v2/bson"
+
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
 // Statuses.
@@ -133,7 +134,7 @@ func (s Sheet) Active() bool { return s.Status == StatusOngoing || s.Status == S
 // AcceptsFiles reports whether the borrower may still attach files: checkout photos before
 // checkout, return photos while items are out.
 func (s Sheet) AcceptsFiles() bool {
-	return s.Status == StatusDraft || s.Status == StatusSigning || s.Status == StatusPending || s.Active()
+	return s.Open() || s.Active()
 }
 
 // Open reports whether the sheet is not checked out yet (cancellable).
@@ -160,9 +161,9 @@ func (s Sheet) ARN() arn.ARN { return ARN(s.SiteID, s.ID) }
 
 // Parents returns the authz parents of a sheet of site, optionally linked to a project.
 func Parents(site, project string) []arn.ARN {
-	out := []arn.ARN{arn.New("settings", site, "site", site)}
+	out := []arn.ARN{arn.Site(site)}
 	if project != "" {
-		out = append(out, arn.New("projects", site, "project", project))
+		out = append(out, arn.Project(site, project))
 	}
 	return out
 }
@@ -170,13 +171,19 @@ func Parents(site, project string) []arn.ARN {
 // Parents returns the authz parents of s.
 func (s Sheet) Parents() []arn.ARN { return Parents(s.SiteID, s.ProjectID) }
 
+// IDOf returns the ID of the sheet named by a; ok is false for other resources.
+func IDOf(a arn.ARN) (id string, ok bool) {
+	id = a.Leaf().ID
+	return id, a.Service == "borrowing" && len(a.Path) == 1 && a.Leaf().Type == "sheet" && ids.Valid(id)
+}
+
+// Filters on the statuses of the sheets not checked out yet and of those holding items.
 var (
-	siteRe   = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-	memberRe = regexp.MustCompile(`^[0-9a-f-]{36}$`)
+	openStatus   = bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{StatusDraft, StatusSigning, StatusPending}}}}
+	activeStatus = bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{StatusOngoing, StatusPartial}}}}
 )
 
-// ValidSite reports whether s is a site slug.
-func ValidSite(s string) bool { return siteRe.MatchString(s) }
+var memberRe = regexp.MustCompile(`^[0-9a-f-]{36}$`)
 
 type fieldErrors map[string]string
 
@@ -184,13 +191,6 @@ func (f fieldErrors) check(ok bool, field, tag string) {
 	if !ok {
 		f[field] = tag
 	}
-}
-
-func (f fieldErrors) err() error {
-	if len(f) == 0 {
-		return nil
-	}
-	return problem.Validation(f)
 }
 
 func validIDs(list []string, maxLen int) bool {

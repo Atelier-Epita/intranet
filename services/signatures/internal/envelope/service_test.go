@@ -3,19 +3,15 @@ package envelope
 import (
 	"context"
 	"errors"
-	"io"
-	"log/slog"
 	"net/http"
 	"sync"
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
-	"github.com/Atelier-Epita/intranet/pkg/outbox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/signatures/internal/documenso"
 	"github.com/Atelier-Epita/intranet/services/signatures/internal/store"
 )
@@ -37,8 +33,6 @@ type fakeProvider struct {
 
 func newProvider() *fakeProvider { return &fakeProvider{envs: map[string]documenso.Envelope{}} }
 
-func order(i int) *int { return &i }
-
 func (f *fakeProvider) Create(_ context.Context, in documenso.NewEnvelope) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -50,7 +44,7 @@ func (f *fakeProvider) Create(_ context.Context, in documenso.NewEnvelope) (stri
 	rs := make([]documenso.Recipient, len(in.Recipients))
 	for i := range in.Recipients {
 		tok := "tok" + string(rune('a'+i))
-		rs[i] = documenso.Recipient{ID: i + 1, Token: tok, SigningURL: "https://sign.test/sign/" + tok, SigningOrder: order(i + 1), SigningStatus: "NOT_SIGNED"}
+		rs[i] = documenso.Recipient{ID: i + 1, Token: tok, SigningURL: "https://sign.test/sign/" + tok, SigningOrder: new(i + 1), SigningStatus: "NOT_SIGNED"}
 	}
 	f.envs[id] = documenso.Envelope{ID: id, ExternalID: in.ExternalID, Status: documenso.StatusPending, Recipients: rs,
 		Items: []documenso.Item{{ID: "item_" + id}}}
@@ -142,13 +136,13 @@ func setup(t *testing.T) env {
 	t.Helper()
 	client, db := mongotest.Start(t)
 	st := store.New(client, db)
-	ctx := principal.WithContext(context.Background(), principal.Principal{ID: "borrowing", Kind: principal.KindService})
+	ctx := principal.ServiceContext(context.Background(), "borrowing")
 	if err := st.EnsureIndexes(ctx); err != nil {
 		t.Fatal(err)
 	}
 	p, a := newProvider(), &fakeArchive{}
 	svc := &Service{Store: st, Provider: p, Archive: a, MaxBytes: 1 << 20, DeleteAfterArchive: true,
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+		Log: testkit.Logger()}
 	return env{svc: svc, prov: p, archive: a, st: st, ctx: ctx}
 }
 
@@ -158,21 +152,9 @@ func input() CreateInput {
 		Signers:     []SignerInput{{Name: "Ada", Fields: []FieldInput{{Type: "SIGNATURE", Page: 1, X: 10, Y: 80, Width: 30, Height: 8}}}}}
 }
 
-func (e env) events(t *testing.T) []string {
+func (e env) events(t *testing.T) int {
 	t.Helper()
-	cur, err := e.st.DB.Collection(outbox.Collection).Find(e.ctx, bson.D{{Key: "topic", Value: Topic}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var docs []bson.M
-	if err := cur.All(e.ctx, &docs); err != nil {
-		t.Fatal(err)
-	}
-	out := make([]string, len(docs))
-	for i, d := range docs {
-		out[i] = string(d["value"].(bson.Binary).Data)
-	}
-	return out
+	return len(testkit.Outbox{DB: e.st.DB}.Raw(t, "signatures.envelope.v1"))
 }
 
 func TestCreateAndGet(t *testing.T) {
@@ -190,14 +172,14 @@ func TestCreateAndGet(t *testing.T) {
 	if g, err := e.svc.Get(e.ctx, env.ID); err != nil || g.ID != env.ID {
 		t.Fatalf("get: %v", err)
 	}
-	other := principal.WithContext(context.Background(), principal.Principal{ID: "members", Kind: principal.KindService})
+	other := principal.ServiceContext(context.Background(), "members")
 	if _, err := e.svc.Get(other, env.ID); problem.From(err).Status != http.StatusNotFound {
 		t.Fatalf("other service: %v", err)
 	}
 	if _, err := e.svc.Get(e.ctx, "nope"); problem.From(err).Status != http.StatusNotFound {
 		t.Fatalf("invalid id: %v", err)
 	}
-	if len(e.events(t)) != 1 {
+	if e.events(t) != 1 {
 		t.Fatal("created event missing")
 	}
 }
@@ -268,7 +250,7 @@ func TestSyncSignedThenCompleted(t *testing.T) {
 	if len(e.archive.uploads) != 2 || e.archive.uploads[0] != owner+"|"+PurposeSigned {
 		t.Fatalf("uploads %v", e.archive.uploads)
 	}
-	if n := len(e.events(t)); n != 3 {
+	if n := e.events(t); n != 3 {
 		t.Fatalf("events: %d", n)
 	}
 }
@@ -286,7 +268,7 @@ func TestSyncArchiveFailureKeepsPending(t *testing.T) {
 		t.Fatalf("state after failure: %+v", got)
 	}
 	e.archive.fail = nil
-	if err := e.svc.SyncStale(e.ctx, 0, 10); err != nil {
+	if _, err := e.svc.SyncStale(e.ctx, 0); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ = e.svc.Get(e.ctx, env.ID); got.Status != StatusCompleted {
@@ -334,11 +316,11 @@ func TestSyncLockAndPurgeRetry(t *testing.T) {
 	if got.ProviderDeleted {
 		t.Fatal("delete failed but marked deleted")
 	}
-	if err := e.svc.SyncStale(e.ctx, time.Hour, 10); err == nil {
+	if _, err := e.svc.SyncStale(e.ctx, time.Hour); err == nil {
 		t.Fatal("purge failure must be reported")
 	}
 	e.prov.failDelete = nil
-	if err := e.svc.SyncStale(e.ctx, time.Hour, 10); err != nil {
+	if _, err := e.svc.SyncStale(e.ctx, time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ = e.svc.Get(e.ctx, env.ID); !got.ProviderDeleted {

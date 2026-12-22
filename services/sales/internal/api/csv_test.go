@@ -6,17 +6,27 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Atelier-Epita/intranet/pkg/csvimport"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 )
 
 func TestImportExport(t *testing.T) {
 	x := newHarness(t)
 	var c catalog.Category
-	x.expect(x.call(http.MethodPost, "/v1/sales/categories", seller, categoryBody()), http.StatusCreated, &c)
+	x.expect(x.Call(http.MethodPost, "/v1/sales/categories", seller, categoryBody()), http.StatusCreated, &c)
 	file := "sku;name;price;vat_rate;cost_price;category;active;attributes;kind\n" +
 		"POLO-M;Polo M;15,50;20;8;Vêtements;oui;size=M;\n" +
 		"SRV;Digitalisation;30;5,5;;;non;;service\n"
-	var rep importReport
+	var rep struct {
+		DryRun bool `json:"dry_run"`
+		Valid  int  `json:"valid"`
+		Errors []struct {
+			Line    int    `json:"line"`
+			Column  string `json:"column"`
+			Message string `json:"message"`
+		} `json:"errors"`
+		Lines []csvimport.Line `json:"lines"`
+	}
 	x.expect(x.upload("/v1/sales/products/import?dry_run=true", seller, file), http.StatusOK, &rep)
 	if !rep.DryRun || rep.Valid != 2 || len(rep.Lines) != 0 {
 		t.Fatalf("dry run: %+v", rep)
@@ -26,11 +36,11 @@ func TestImportExport(t *testing.T) {
 		t.Fatalf("import: %+v", rep)
 	}
 	ctx := context.Background()
-	p, found, _ := x.env.Catalog.FindProductBySKU(ctx, "POLO-M")
-	if !found || p.PriceCents != 1550 || *p.CostCents != 800 || p.CategoryID != c.ID || !p.Active || p.Attributes["size"] != "M" {
+	p, err := x.env.Catalog.FindProductBySKU(ctx, "POLO-M")
+	if err != nil || p.PriceCents != 1550 || *p.CostCents != 800 || p.CategoryID != c.ID || !p.Active || p.Attributes["size"] != "M" {
 		t.Fatalf("imported polo: %+v", p)
 	}
-	srv, _, _ := x.env.Catalog.FindProductBySKU(ctx, "SRV")
+	srv, _ := x.env.Catalog.FindProductBySKU(ctx, "SRV")
 	if srv.VATRateBP != 550 || srv.Kind != catalog.KindService || srv.Active || srv.CostCents != nil {
 		t.Fatalf("imported service: %+v", srv)
 	}
@@ -41,7 +51,7 @@ func TestImportExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	x.expect(x.upload("/v1/sales/products/import", seller, "sku,name,price\nPOLO-M,Polo taille M,16\n"), http.StatusOK, &rep)
-	p, _, _ = x.env.Catalog.FindProductBySKU(ctx, "POLO-M")
+	p, _ = x.env.Catalog.FindProductBySKU(ctx, "POLO-M")
 	if rep.Lines[0].Status != "updated" || p.Name != "Polo taille M" || p.PriceCents != 1600 || len(p.Tasks) != 1 ||
 		*p.CostCents != 800 || !p.Active || p.VATRateBP != 2000 || p.CategoryID != c.ID || p.Attributes["size"] != "M" {
 		t.Fatalf("update by import: %+v %+v", rep, p)
@@ -64,9 +74,9 @@ func TestImportExport(t *testing.T) {
 		}
 	}
 	x.expect(x.upload("/v1/sales/products/import", seller, "unknown\nx\n"), http.StatusUnprocessableEntity, nil)
-	x.expect(x.call(http.MethodPost, "/v1/sales/products/import", seller, nil), http.StatusBadRequest, nil)
+	x.expect(x.Call(http.MethodPost, "/v1/sales/products/import", seller, nil), http.StatusBadRequest, nil)
 
-	w := x.call(http.MethodGet, "/v1/sales/products/export.csv", reader, nil)
+	w := x.Call(http.MethodGet, "/v1/sales/products/export.csv", reader, nil)
 	x.expect(w, http.StatusOK, nil)
 	body := w.Body.String()
 	if !strings.HasPrefix(body, "\ufeffid,sku,name") || !strings.Contains(body, "SRV,Digitalisation,service,,30.00,5.5,,,false") ||
@@ -99,11 +109,5 @@ func TestCSVHelpers(t *testing.T) {
 	}
 	if _, err := parseBool("maybe"); err == nil {
 		t.Error("parseBool accepted maybe")
-	}
-	if m, err := parsePairs("b=2| a = 1 |"); err != nil || formatPairs(m) != "a=1|b=2" {
-		t.Errorf("pairs: %v %v", m, err)
-	}
-	if _, err := parsePairs("novalue"); err == nil {
-		t.Error("pair without = accepted")
 	}
 }

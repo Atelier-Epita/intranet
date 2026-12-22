@@ -7,18 +7,12 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/config"
+	"github.com/Atelier-Epita/intranet/services/shortlinks/internal/link"
 )
-
-// MaxIDLength bounds SHORTLINKS_MIN_LENGTH: 22 characters carry 132 random bits.
-const MaxIDLength = 22
 
 // Config is the shortlinks service configuration.
 type Config struct {
-	config.Common
-	KafkaBrokers  []string
-	PrincipalKey  string
-	MongoURI      string
-	MongoDatabase string
+	config.Backend
 	// PublicWebURL is the web origin the short links point to (<PublicWebURL>/s/<id>).
 	PublicWebURL string
 	// TTL is the lifetime of a link, renewed each time the same path is shared again.
@@ -31,20 +25,10 @@ type Config struct {
 func Load() (Config, error) {
 	var l config.Loader
 	c := Config{
-		Common:        config.LoadCommon(&l, "shortlinks"),
-		KafkaBrokers:  l.List("KAFKA_BROKERS", []string{"localhost:19092"}),
-		PrincipalKey:  l.Require("PRINCIPAL_PUBLIC_KEY"),
-		MongoURI:      l.String("MONGO_URI", "mongodb://localhost:27017/?directConnection=true"),
-		MongoDatabase: l.String("MONGO_DATABASE", "shortlinks"),
-		PublicWebURL:  l.String("PUBLIC_WEB_URL", "http://localhost:3000"),
-		TTL:           l.Duration("SHORTLINKS_TTL", 180*24*time.Hour),
-		MinLength:     l.Int("SHORTLINKS_MIN_LENGTH", 6),
-	}
-	if c.HTTPAddr == ":8080" {
-		c.HTTPAddr = l.String("HTTP_ADDR", ":8099")
-	}
-	if c.MetricsAddr == ":9090" {
-		c.MetricsAddr = l.String("METRICS_ADDR", ":9199")
+		Backend:      config.LoadBackend(&l, "shortlinks", ":8099", ":9199"),
+		PublicWebURL: l.String("PUBLIC_WEB_URL", "http://localhost:3000"),
+		TTL:          l.Duration("SHORTLINKS_TTL", 180*24*time.Hour),
+		MinLength:    l.Int("SHORTLINKS_MIN_LENGTH", 6),
 	}
 	return c, errors.Join(l.Err(), c.validate())
 }
@@ -57,7 +41,7 @@ func (c Config) validate() error {
 	if c.TTL < time.Hour {
 		errs = append(errs, errors.New("SHORTLINKS_TTL must be at least 1h"))
 	}
-	if c.MinLength < 4 || c.MinLength > MaxIDLength {
+	if c.MinLength < 4 || c.MinLength > link.MaxLength {
 		errs = append(errs, errors.New("SHORTLINKS_MIN_LENGTH must be between 4 and 22"))
 	}
 	return errors.Join(errs...)

@@ -9,25 +9,21 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/store"
 )
 
-// Keyring seals secrets per subject.
-type Keyring interface {
-	SealString(ctx context.Context, subject, s string) (string, error)
-	OpenString(ctx context.Context, subject, sealed string) (string, error)
-	Shred(ctx context.Context, subject string) error
-}
-
 // Service manages webhooks.
 type Service struct {
 	Store     *store.Store
-	Keys      Keyring
-	Now       func() time.Time
+	Keys      *cryptox.Keyring
+	Clock     clock.Func
 	AllowHTTP bool
 }
 
@@ -79,10 +75,11 @@ func ViewOf(w model.Webhook) View {
 		LastStatus: w.LastStatus, LastAttemptAt: w.LastAttemptAt, FailureCount: w.FailureCount}
 }
 
-var errNotFound = problem.NotFound("webhook_not_found", "webhook not found")
+// ErrNotFound is returned for an unknown webhook.
+var ErrNotFound = problem.NotFound("webhook_not_found", "webhook not found")
 
-func record(ctx context.Context, action string, w model.Webhook) audit.Record {
-	return store.Record(ctx, "notifications.webhook."+action, w.ARN().String()).WithRef("scope", w.Scope)
+func (s *Service) record(ctx context.Context, action string, w model.Webhook) audit.Record {
+	return s.Store.Record(ctx, "notifications.webhook."+action, w.ARN().String()).WithRef("scope", w.Scope)
 }
 
 // Create stores a new webhook owned by owner (empty for the organisation).
@@ -97,10 +94,10 @@ func (s *Service) Create(ctx context.Context, in Input, owner string) (View, err
 			fields[f] = "invalid"
 		}
 	}
-	if len(fields) > 0 {
-		return View{}, problem.Validation(fields)
+	if err := problem.Invalid(fields); err != nil {
+		return View{}, err
 	}
-	now := s.Now()
+	now := s.Clock.Now()
 	by := principal.FromContext(ctx).UserID() //nolint:forbidigo // attribution
 	w := model.Webhook{ID: ids.NewAt(now), Scope: in.Scope, OwnerID: owner, Kind: in.Kind, Name: in.Name, URLHint: hint,
 		Types: uniq(in.Types), Locale: in.Locale, Active: true, Version: 1, CreatedBy: by, CreatedAt: now, UpdatedAt: now}
@@ -114,7 +111,7 @@ func (s *Service) Create(ctx context.Context, in Input, owner string) (View, err
 	if err := s.seal(ctx, &w, in.URL, secret); err != nil {
 		return View{}, err
 	}
-	err := s.Store.Tx(ctx, []audit.Record{record(ctx, "create", w)}, func(ctx context.Context) error {
+	err := s.Store.Tx(ctx, []audit.Record{s.record(ctx, "create", w)}, func(ctx context.Context) error {
 		_, err := s.Store.Webhooks.InsertOne(ctx, w)
 		return err
 	})
@@ -140,9 +137,9 @@ func (s *Service) seal(ctx context.Context, w *model.Webhook, url, secret string
 
 // Get returns a webhook.
 func (s *Service) Get(ctx context.Context, id string) (model.Webhook, error) {
-	w, found, err := store.Get[model.Webhook](ctx, s.Store.Webhooks, store.ByID(id))
+	w, found, err := mongox.Get[model.Webhook](ctx, s.Store.Webhooks, mongox.ByID(id))
 	if err == nil && !found {
-		err = errNotFound
+		err = ErrNotFound
 	}
 	return w, err
 }
@@ -153,7 +150,7 @@ func (s *Service) List(ctx context.Context, scope, owner, before string, limit i
 	if scope == model.ScopeUser {
 		f = append(f, bson.E{Key: "owner_id", Value: owner})
 	}
-	ws, err := store.Page[model.Webhook](ctx, s.Store.Webhooks, f, before, limit)
+	ws, err := mongox.PageDesc[model.Webhook](ctx, s.Store.Webhooks, f, before, limit)
 	out := make([]View, len(ws))
 	for i, w := range ws {
 		out[i] = ViewOf(w)

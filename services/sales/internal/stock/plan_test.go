@@ -57,12 +57,12 @@ func TestPlanFollowsTheOrder(t *testing.T) {
 	}
 	for _, st := range []string{order.StatusInProduction, order.StatusReady} {
 		o.Status = st
-		if !stock.Active(st) || len(stock.Plan(o, nil)) != 2 {
+		if len(stock.Plan(o, nil)) != 2 {
 			t.Fatalf("%s does not hold stock", st)
 		}
 	}
 	o.Status = order.StatusDelivered
-	if got := ops(stock.Plan(o, recs)); got != "con:L1 con:L5 con:L9 " || stock.Active(o.Status) {
+	if got := ops(stock.Plan(o, recs)); got != "con:L1 con:L5 con:L9 " {
 		t.Fatalf("delivered: %q", got)
 	}
 	o.Status = order.StatusClosed

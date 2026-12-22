@@ -14,8 +14,10 @@ const (
 	MaxInvitedRoles = 50
 )
 
-// uuidRe matches Keycloak user IDs.
 var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// ValidUserID reports whether s is a Keycloak user ID (lower case).
+func ValidUserID(s string) bool { return uuidRe.MatchString(s) }
 
 // normalizeInvitees deduplicates the invitee lists and records invalid ones in f.
 func normalizeInvitees(in *Invitees, f map[string]string) {
@@ -26,7 +28,7 @@ func normalizeInvitees(in *Invitees, f map[string]string) {
 		}
 	}
 	in.UserIDs, in.RoleIDs, in.ProjectRoleIDs = users, compact(in.RoleIDs), compact(in.ProjectRoleIDs)
-	if len(users) > MaxInvitedUsers || slices.ContainsFunc(users, func(s string) bool { return !uuidRe.MatchString(s) }) {
+	if len(users) > MaxInvitedUsers || slices.ContainsFunc(users, func(s string) bool { return !ValidUserID(s) }) {
 		f["invitees.user_ids"] = "invalid"
 	}
 	invalid := func(s string) bool { return !ids.Valid(s) }

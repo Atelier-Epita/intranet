@@ -1,7 +1,6 @@
 package item_test
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
@@ -24,17 +23,17 @@ func TestStock(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.Ctx()
 	in := consumable("Fil PLA", 10)
-	in.LowStockThreshold = ptr(3.0)
+	in.LowStockThreshold = new(3.0)
 	c := mustCreate(t, e, in)
 	move := func(m item.Movement) (item.Item, error) {
-		it, _, err := e.Items.MoveStock(ctx, c.ID, m)
-		return it, err
+		out, err := e.Items.MoveStock(ctx, c.ID, m)
+		return out.Item, err
 	}
 	// Alerts are disabled by default: crossing emits no event.
 	if it, err := move(item.Movement{Type: item.MoveOut, Quantity: 8, ProjectID: "p1", Reference: "r1"}); err != nil || !it.LowStock {
 		t.Fatalf("out: %+v %v", it, err)
 	}
-	if _, err := move(item.Movement{Type: item.MoveOut, Quantity: 5}); code(t, err) != "insufficient_stock" {
+	if _, err := move(item.Movement{Type: item.MoveOut, Quantity: 5}); code(err) != "insufficient_stock" {
 		t.Fatal(err)
 	}
 	if _, err := move(item.Movement{Type: item.MoveIn, Quantity: 10}); err != nil {
@@ -51,7 +50,7 @@ func TestStock(t *testing.T) {
 	if err != nil || *it.Quantity != -2 {
 		t.Fatalf("adjust: %+v %v", it, err)
 	}
-	if _, err := move(item.Movement{Type: item.MoveOut, Quantity: 1, Version: ptr(int64(1))}); code(t, err) != "version_mismatch" {
+	if _, err := move(item.Movement{Type: item.MoveOut, Quantity: 1, Version: new(int64(1))}); code(err) != "version_mismatch" {
 		t.Fatal(err)
 	}
 	if _, err := move(item.Movement{Type: "bad"}); err == nil {
@@ -68,7 +67,7 @@ func TestStock(t *testing.T) {
 		t.Fatalf("stock events %v", stock)
 	}
 	tl := mustCreate(t, e, tool("Pince"))
-	if _, _, err := e.Items.MoveStock(ctx, tl.ID, item.Movement{Type: item.MoveIn, Quantity: 1}); code(t, err) != "not_consumable" {
+	if _, err := e.Items.MoveStock(ctx, tl.ID, item.Movement{Type: item.MoveIn, Quantity: 1}); code(err) != "not_consumable" {
 		t.Fatal(err)
 	}
 
@@ -89,7 +88,7 @@ func TestStock(t *testing.T) {
 	if err != nil || none.Total != 0 || len(none.Lines) != 0 {
 		t.Fatalf("scoped costs %+v %v", none, err)
 	}
-	if acts := e.Actions(t); !slices.Contains(acts, "inventory.stock.adjust") || !slices.Contains(acts, "inventory.stock.out") {
-		t.Fatalf("audit %v", acts)
+	if len(e.Audits(t, "inventory.stock.adjust")) != 1 || len(e.Audits(t, "inventory.stock.out")) != 2 || len(e.Audits(t, "inventory.stock.in")) != 1 {
+		t.Fatal("a movement is not audited")
 	}
 }

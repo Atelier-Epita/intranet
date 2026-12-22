@@ -9,10 +9,11 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
-	"github.com/Atelier-Epita/intranet/services/devices/internal/store"
 )
 
 // Load returns a live device.
@@ -20,7 +21,7 @@ func (s *Service) Load(ctx context.Context, id string) (model.Device, error) {
 	if !ids.Valid(id) {
 		return model.Device{}, ErrNotFound
 	}
-	d, found, err := store.Get[model.Device](ctx, s.Store.Devices, bson.D{{Key: "_id", Value: id}, {Key: "deleted_at", Value: nil}})
+	d, found, err := mongox.Get[model.Device](ctx, s.Store.Devices, bson.D{{Key: "_id", Value: id}, {Key: "deleted_at", Value: nil}})
 	switch {
 	case err != nil:
 		return d, unavailable(err)
@@ -57,30 +58,26 @@ func (s *Service) Update(ctx context.Context, d model.Device, p Patch) (model.De
 	if err := in.validate(); err != nil {
 		return d, err
 	}
-	event, before := model.EventDeviceUpdated, d.Status
+	event := model.EventDeviceUpdated
 	d.Name, d.LocationID, d.Model = in.Name, in.LocationID, in.Model
-	switch {
-	case p.Disabled == nil:
-	case *p.Disabled && !d.Disabled():
-		d.Status = model.StatusDisabled
-	case !*p.Disabled && d.Disabled():
-		d.Status = model.StatusOffline
+	if p.Disabled != nil && *p.Disabled != d.Disabled() {
+		event, d.Status = model.EventDeviceStatusChanged, model.StatusOffline
+		if *p.Disabled {
+			d.Status = model.StatusDisabled
+		}
 	}
-	if d.Status != before {
-		event = model.EventDeviceStatusChanged
-	}
-	err := s.save(ctx, d, event, "devices.device.update", s.replace(&d, d.Version))
+	err := s.replace(ctx, &d, event, "devices.device.update")
 	return d, err
 }
 
 // Rotate replaces the API key secret of d (a new key is issued when the old one is gone).
 func (s *Service) Rotate(ctx context.Context, d model.Device) (model.Device, string, error) {
 	var key clients.Key
-	err := errors.New("no key")
+	err := svcclient.ErrNotFound
 	if d.KeyID != "" {
 		key, err = s.Keys.Rotate(ctx, d.ID, d.KeyID)
 	}
-	if errors.Is(err, clients.ErrNotFound) || errors.Is(err, clients.ErrRejected) || d.KeyID == "" {
+	if errors.Is(err, svcclient.ErrNotFound) || errors.Is(err, clients.ErrRejected) {
 		if err := s.Keys.RevokeAll(ctx, d.ID); err != nil {
 			return d, "", err
 		}
@@ -90,7 +87,7 @@ func (s *Service) Rotate(ctx context.Context, d model.Device) (model.Device, str
 		return d, "", err
 	}
 	d.KeyID, d.KeyPrefix = key.ID, key.Prefix
-	if err := s.save(ctx, d, model.EventDeviceRotated, "devices.device.rotate_credentials", s.replace(&d, d.Version)); err != nil {
+	if err := s.replace(ctx, &d, model.EventDeviceRotated, "devices.device.rotate_credentials"); err != nil {
 		return d, "", err
 	}
 	return d, key.Secret, nil
@@ -104,19 +101,19 @@ func (s *Service) Delete(ctx context.Context, d model.Device) error {
 	if err := s.Keyring.Shred(ctx, d.ID); err != nil {
 		return unavailable(err)
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	d.DeletedAt, d.KeyID, d.KeyPrefix = &now, "", ""
 	if d.Moonraker != nil {
 		d.Moonraker.APIKey, d.Moonraker.Enabled = "", false
 	}
-	return s.save(ctx, d, model.EventDeviceDeleted, "devices.device.delete", s.replace(&d, d.Version))
+	return s.replace(ctx, &d, model.EventDeviceDeleted, "devices.device.delete")
 }
 
 // MoonrakerInput sets the Moonraker connection of a 3D printer.
 type MoonrakerInput struct {
 	URL     string `json:"url"`
 	Enabled bool   `json:"enabled"`
-	// APIKey nil keeps the stored key, "" clears it.
+	// APIKey nil keeps the stored key (refused when the URL points to another server), "" clears it.
 	APIKey         *string `json:"api_key"`
 	FilamentItemID string  `json:"filament_item_id"`
 	GramsPerMeter  float64 `json:"grams_per_meter"`
@@ -126,7 +123,8 @@ func (in *MoonrakerInput) validate() error {
 	f := map[string]string{}
 	in.URL = strings.TrimRight(strings.TrimSpace(in.URL), "/")
 	u, err := url.Parse(in.URL)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || len(in.URL) > 300 {
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil ||
+		strings.ContainsAny(in.URL, "?#") || len(in.URL) > 300 {
 		f["url"] = "invalid"
 	}
 	if in.APIKey != nil && len(*in.APIKey) > 200 {
@@ -138,10 +136,14 @@ func (in *MoonrakerInput) validate() error {
 	if in.GramsPerMeter < 0 || in.GramsPerMeter > 100 {
 		f["grams_per_meter"] = "range"
 	}
-	if len(f) > 0 {
-		return problem.Validation(f)
-	}
-	return nil
+	return problem.Invalid(f)
+}
+
+// sameServer reports whether two valid URLs have the same scheme, host and port.
+func sameServer(a, b string) bool {
+	ua, erra := url.Parse(a)
+	ub, errb := url.Parse(b)
+	return erra == nil && errb == nil && ua.Scheme == ub.Scheme && strings.EqualFold(ua.Host, ub.Host)
 }
 
 // SetMoonraker stores the Moonraker settings of a 3D printer, sealing the API key.
@@ -156,6 +158,9 @@ func (s *Service) SetMoonraker(ctx context.Context, d model.Device, in Moonraker
 	if d.Moonraker != nil {
 		m = *d.Moonraker
 	}
+	if in.APIKey == nil && m.APIKey != "" && !sameServer(m.URL, in.URL) {
+		return d, problem.Validation(map[string]string{"api_key": "required"})
+	}
 	m.URL, m.Enabled, m.FilamentItemID, m.GramsPerMeter = in.URL, in.Enabled, in.FilamentItemID, in.GramsPerMeter
 	if in.APIKey != nil {
 		m.APIKey = ""
@@ -168,7 +173,7 @@ func (s *Service) SetMoonraker(ctx context.Context, d model.Device, in Moonraker
 		}
 	}
 	d.Moonraker = &m
-	err := s.save(ctx, d, model.EventDeviceUpdated, "devices.device.update_moonraker", s.replace(&d, d.Version))
+	err := s.replace(ctx, &d, model.EventDeviceUpdated, "devices.device.update_moonraker")
 	return d, err
 }
 

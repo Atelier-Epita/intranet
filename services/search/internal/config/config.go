@@ -20,13 +20,8 @@ type Upstreams struct {
 
 // Config is the search service configuration.
 type Config struct {
-	config.Common
-	KafkaBrokers  []string
-	PrincipalKey  string
+	config.Backend
 	SigningKey    string
-	AuthzURL      string
-	MongoURI      string
-	MongoDatabase string
 	OpenSearchURL []string
 	// IndexName is the OpenSearch index holding the search documents.
 	IndexName string
@@ -41,13 +36,8 @@ type Config struct {
 func Load() (Config, error) {
 	var l config.Loader
 	c := Config{
-		Common:        config.LoadCommon(&l, "search"),
-		KafkaBrokers:  l.List("KAFKA_BROKERS", []string{"localhost:19092"}),
-		PrincipalKey:  l.Require("PRINCIPAL_PUBLIC_KEY"),
+		Backend:       config.LoadBackend(&l, "search", ":8093", ":9193"),
 		SigningKey:    l.Require("PRINCIPAL_SIGNING_KEY"),
-		AuthzURL:      l.String("AUTHZ_URL", "http://localhost:8081"),
-		MongoURI:      l.String("MONGO_URI", "mongodb://localhost:27017/?directConnection=true"),
-		MongoDatabase: l.String("MONGO_DATABASE", "search"),
 		OpenSearchURL: l.List("OPENSEARCH_URL", []string{"http://localhost:9200"}),
 		IndexName:     l.String("SEARCH_INDEX", "atelier-search"),
 		Upstreams: Upstreams{
@@ -60,12 +50,6 @@ func Load() (Config, error) {
 		},
 		ReindexInterval: l.Duration("REINDEX_CHECK_INTERVAL", 30*time.Second),
 		FetchTimeout:    l.Duration("FETCH_TIMEOUT", 10*time.Second),
-	}
-	if c.HTTPAddr == ":8080" {
-		c.HTTPAddr = l.String("HTTP_ADDR", ":8093")
-	}
-	if c.MetricsAddr == ":9090" {
-		c.MetricsAddr = l.String("METRICS_ADDR", ":9193")
 	}
 	err := l.Err()
 	if c.ReindexInterval <= 0 || c.FetchTimeout <= 0 {

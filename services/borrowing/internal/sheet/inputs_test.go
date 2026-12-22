@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
@@ -65,6 +66,21 @@ func TestPatchAndOthers(t *testing.T) {
 	}
 	if fields((ReturnInput{ItemIDs: []string{idB}, ConditionNote: string(make([]rune, 1001))}).Validate(sh))["condition_note"] == "" {
 		t.Fatal("return of a returned item accepted")
+	}
+}
+
+func TestListLimits(t *testing.T) {
+	list := make([]string, MaxItems+1)
+	for i := range list {
+		list[i] = ids.New()
+	}
+	items, photos := list[:MaxItems], list[:MaxPhotos]
+	if err := (Patch{ItemIDs: &items, CheckoutPhotoIDs: &photos}).Validate(time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	items, photos = list, list[:MaxPhotos+1]
+	if f := fields((Patch{ItemIDs: &items, CheckoutPhotoIDs: &photos}).Validate(time.Now())); f["item_ids"] == "" || f["checkout_photo_ids"] == "" {
+		t.Fatalf("limits not enforced: %v", f)
 	}
 }
 

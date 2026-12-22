@@ -3,14 +3,15 @@
 package promotion
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/text"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/pricing"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/text"
 )
 
 // Kinds.
@@ -33,14 +34,8 @@ const (
 	Cumulative = "cumulative"
 )
 
-// Limits.
-const (
-	MaxName        = 200
-	MaxDescription = 2000
-	MaxCode        = 40
-	MaxTargets     = 100
-	MaxFixedCents  = 100_000_000
-)
+// MaxFixedCents bounds a fixed discount.
+const MaxFixedCents = 100_000_000
 
 // Promotion is a reusable discount rule; orders keep a snapshot of the promotions they apply.
 type Promotion struct {
@@ -87,29 +82,20 @@ type Input struct {
 
 func normalizeCode(code string) string { return strings.ToUpper(strings.TrimSpace(code)) }
 
-// Input returns the editable fields of p.
-func (p Promotion) Input() Input {
-	return Input{Name: p.Name, Description: p.Description, Code: p.Code, Kind: p.Kind, Value: p.Value, Scope: p.Scope,
-		ProductIDs: p.ProductIDs, CategoryIDs: p.CategoryIDs, StartsOn: p.StartsOn, EndsOn: p.EndsOn,
-		MinOrderCents: p.MinOrderCents, Stacking: p.Stacking, Active: p.Active}
-}
-
 func validDate(s string) bool {
 	_, err := time.Parse(time.DateOnly, s)
 	return err == nil
 }
 
 func validIDs(list []string) bool {
-	return len(list) <= MaxTargets && !slices.ContainsFunc(list, func(id string) bool { return !ids.Valid(id) })
+	return !slices.ContainsFunc(list, func(id string) bool { return !ids.Valid(id) })
 }
 
 // normalize cleans in and returns the validation errors.
 func (in Input) normalize() (Input, error) {
 	in.Name, in.Description = strings.TrimSpace(in.Name), strings.TrimSpace(in.Description)
 	in.Code = normalizeCode(in.Code)
-	if in.Stacking == "" {
-		in.Stacking = Exclusive
-	}
+	in.Stacking = cmp.Or(in.Stacking, Exclusive)
 	slices.Sort(in.ProductIDs)
 	in.ProductIDs = slices.Compact(in.ProductIDs)
 	slices.Sort(in.CategoryIDs)
@@ -120,8 +106,7 @@ func (in Input) normalize() (Input, error) {
 			f[key] = reason
 		}
 	}
-	check(in.Name != "" && len([]rune(in.Name)) <= MaxName, "name", "required")
-	check(len([]rune(in.Description)) <= MaxDescription, "description", "max")
+	check(in.Name != "", "name", "required")
 	check(in.Code == "" || codeRe.MatchString(in.Code), "code", "code_format")
 	check(in.Kind == KindPercent || in.Kind == KindFixed, "kind", "oneof")
 	check(in.Kind != KindPercent || in.Value > 0 && in.Value <= pricing.FullBP, "value", "range")
@@ -142,10 +127,7 @@ func (in Input) normalize() (Input, error) {
 	if in.Scope != ScopeCategory {
 		in.CategoryIDs = []string{}
 	}
-	if len(f) > 0 {
-		return in, problem.Validation(f)
-	}
-	return in, nil
+	return in, problem.Invalid(f)
 }
 
 func (p *Promotion) apply(in Input) {
@@ -167,18 +149,4 @@ func (p Promotion) Usable(today string) string {
 		return "expired"
 	}
 	return ""
-}
-
-// Targets reports whether a line of product or category is covered by p (line scope: chosen
-// lines only, decided by the caller).
-func (p Promotion) Targets(productID, categoryID string) bool {
-	switch p.Scope {
-	case ScopeOrder:
-		return true
-	case ScopeProduct:
-		return productID != "" && slices.Contains(p.ProductIDs, productID)
-	case ScopeCategory:
-		return categoryID != "" && slices.Contains(p.CategoryIDs, categoryID)
-	}
-	return false
 }

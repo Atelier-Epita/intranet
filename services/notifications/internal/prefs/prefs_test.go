@@ -6,13 +6,14 @@ import (
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/testenv"
 )
 
 func TestPreferences(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Alice)
+	ctx := testkit.As(testenv.Alice)
 	p, err := e.Prefs.Get(ctx, testenv.Alice)
 	if err != nil || len(p.Types) != len(catalog.All()) {
 		t.Fatalf("defaults: %v %v", p, err)

@@ -1,6 +1,8 @@
 package ledger
 
 import (
+	"cmp"
+
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
 )
@@ -67,9 +69,7 @@ func Sale(p Piece, customer Aux, t money.Totals, credit bool) Entry {
 func Purchase(p Piece, supplier Aux, t money.Totals, account string) Entry {
 	s := p.Settings
 	e := p.entry(s.Journals.Purchases, "Achats")
-	if account == "" {
-		account = s.Accounts.Purchases
-	}
+	account = cmp.Or(account, s.Accounts.Purchases)
 	for _, b := range t.Breakdown {
 		e.add(account, Aux{}, p.Label+" HT "+money.Rate(b.RateBP), b.BaseCents)
 	}

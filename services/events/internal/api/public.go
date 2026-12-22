@@ -113,7 +113,7 @@ func (h *Handler) actAs(ctx context.Context, uid string) (context.Context, error
 }
 
 func (h *Handler) writeFeed(c *gin.Context, a event.Access, f event.Filter, name, cache string) {
-	now := h.now()
+	now := h.Clock.Now()
 	events, err := h.Events.Window(c.Request.Context(), now.Add(-feedPast), now.AddDate(1, 0, 0), a, f)
 	if err != nil {
 		httpx.Fail(c, err)

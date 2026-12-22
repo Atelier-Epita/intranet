@@ -1,12 +1,12 @@
 package sheet_test
 
 import (
-	"context"
 	"testing"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/person"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
@@ -15,7 +15,7 @@ import (
 
 func TestDetect(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	a, b, other := e.Item(testenv.Site), e.Item(testenv.Site), e.Item("lyon")
 	sh, err := e.Sheets.Create(ctx, e.MemberInput(a.ID))
 	if err != nil {
@@ -58,7 +58,7 @@ func TestDetect(t *testing.T) {
 
 func TestReminders(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	offsets := sheet.ReminderOffsets{DueSoon: 24 * time.Hour, OverdueAfter: time.Hour}
 	member := e.Ongoing(t, e.MemberInput(e.Items(1)...))
 	p := e.Person(t)
@@ -70,7 +70,7 @@ func TestReminders(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.Ongoing(t, e.ExternalInput(silent.ID, e.Items(1)...))
-	jobCtx := person.ServiceContext(context.Background())
+	jobCtx := testenv.Service()
 	if n, err := e.Sheets.SendReminders(jobCtx, offsets); n != 0 || err != nil {
 		t.Fatalf("early reminders %d %v", n, err)
 	}
@@ -109,14 +109,14 @@ func TestReminders(t *testing.T) {
 
 func TestEraseMember(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	items := e.Items(1)
 	ongoing := e.Ongoing(t, e.MemberInput(items...))
 	draft, err := e.Sheets.Create(ctx, e.MemberInput(e.Items(1)...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	jobCtx := person.ServiceContext(context.Background())
+	jobCtx := testenv.Service()
 	done, err := e.Sheets.EraseMember(jobCtx, testenv.Member)
 	if err != nil || done {
 		t.Fatalf("erasure not deferred: %v", err)
@@ -157,13 +157,13 @@ func TestEraseMember(t *testing.T) {
 
 func TestList(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	mine := e.Ongoing(t, e.MemberInput(e.Items(1)...))
 	p := e.Person(t)
 	lyonItem := e.Item("lyon")
 	in := e.ExternalInput(p.ID, lyonItem.ID)
 	in.SiteID, in.ProjectID = "lyon", "01JPPPPPPPPPPPPPPPPPPPPPPP"
-	if _, err := e.Sheets.Create(testenv.As(testenv.Other), in); err != nil {
+	if _, err := e.Sheets.Create(testkit.As(testenv.Other), in); err != nil {
 		t.Fatal(err)
 	}
 	all := authzclient.Scope{All: true}
@@ -200,8 +200,5 @@ func TestList(t *testing.T) {
 	}
 	if err := e.Sheets.Each(ctx, sheet.Filter{Scope: all}, func(sheet.View) error { return problem.Forbidden("stop") }); err == nil {
 		t.Fatal("callback error swallowed")
-	}
-	if err := e.Sheets.AuditExport(ctx, "atl:borrowing:*:sheet/*"); err != nil || len(e.Audits(t, "borrowing.sheet.export")) != 1 {
-		t.Fatalf("export audit %v", err)
 	}
 }

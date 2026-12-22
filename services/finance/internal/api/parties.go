@@ -20,10 +20,9 @@ type partyQuery struct {
 // registerParties mounts the CRUD of customers or suppliers (global resources: permissions are
 // checked on the organisation-wide pattern atl:finance:*:<role>/*).
 func (h *Handler) registerParties(g *gin.RouterGroup, s *party.Service) {
-	perm := func(action string) string { return "finance." + s.Role + "." + action }
 	all := access.Collection(s.Role, arn.Wildcard)
 	allow := func(c *gin.Context, action string) bool {
-		if err := h.authz(c.Request.Context()).Check(c.Request.Context(), perm(action), all); err != nil {
+		if err := h.authz(c.Request.Context()).Check(c.Request.Context(), "finance."+s.Role+"."+action, all); err != nil {
 			httpx.Fail(c, err)
 			return false
 		}
@@ -41,17 +40,13 @@ func (h *Handler) registerParties(g *gin.RouterGroup, s *party.Service) {
 		return p, true
 	}
 	g.GET("", func(c *gin.Context) {
-		p, after, ok := params(c)
+		limit, after, ok := httpx.PageParams(c)
 		var q partyQuery
 		if !ok || !httpx.BindQuery(c, &q) || !allow(c, "read") {
 			return
 		}
-		items, err := s.List(c.Request.Context(), party.Filter{Query: q.Query, Kind: q.Kind, UserID: q.User}, after, p.Limit+1)
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		page(c, items, p.Limit, func(p party.Party) string { return p.ID })
+		items, err := s.List(c.Request.Context(), party.Filter{Query: q.Query, Kind: q.Kind, UserID: q.User}, after, limit+1)
+		httpx.WritePage(c, items, err, limit, func(p party.Party) string { return p.ID })
 	})
 	g.POST("", func(c *gin.Context) {
 		var in party.Input
@@ -59,7 +54,7 @@ func (h *Handler) registerParties(g *gin.RouterGroup, s *party.Service) {
 			return
 		}
 		p, err := s.Create(c.Request.Context(), in)
-		respond(c, http.StatusCreated, p, err)
+		httpx.Write(c, http.StatusCreated, p, err)
 	})
 	g.GET("/:id", func(c *gin.Context) {
 		if p, ok := load(c, "read"); ok {
@@ -73,16 +68,12 @@ func (h *Handler) registerParties(g *gin.RouterGroup, s *party.Service) {
 		}
 		if p, ok := load(c, "update"); ok {
 			p, err := s.Update(c.Request.Context(), p, in)
-			respond(c, http.StatusOK, p, err)
+			httpx.Write(c, http.StatusOK, p, err)
 		}
 	})
 	g.DELETE("/:id", func(c *gin.Context) {
 		if p, ok := load(c, "delete"); ok {
-			if err := s.Delete(c.Request.Context(), p); err != nil {
-				httpx.Fail(c, err)
-				return
-			}
-			c.Status(http.StatusNoContent)
+			httpx.NoContent(c, s.Delete(c.Request.Context(), p))
 		}
 	})
 }

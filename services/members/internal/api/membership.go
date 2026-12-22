@@ -25,12 +25,12 @@ func (h *Handler) registerMandates(g *gin.RouterGroup) {
 }
 
 func (h *Handler) listStatuses(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
-	ss, err := h.Membership.ListStatuses(c.Request.Context(), after, p.Limit+1)
-	respond(c, ss, err, p.Limit, func(s membership.Status) string { return s.ID })
+	ss, err := h.Membership.ListStatuses(c.Request.Context(), after, limit+1)
+	httpx.WritePage(c, ss, err, limit, func(s membership.Status) string { return s.ID })
 }
 
 func (h *Handler) createStatus(c *gin.Context) {
@@ -53,19 +53,11 @@ func (h *Handler) deleteStatus(c *gin.Context) {
 	if !h.check(c, PermStatus, membership.StatusARN(c.Param("sid"))) {
 		return
 	}
-	noContent(c, h.Membership.DeleteStatus(c.Request.Context(), c.Param("sid")))
-}
-
-func noContent(c *gin.Context, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
+	httpx.NoContent(c, h.Membership.DeleteStatus(c.Request.Context(), c.Param("sid")))
 }
 
 func (h *Handler) terms(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -73,12 +65,12 @@ func (h *Handler) terms(c *gin.Context) {
 	if !ok {
 		return
 	}
-	ts, err := h.Membership.ListTerms(c.Request.Context(), id, after, p.Limit+1)
-	respond(c, ts, err, p.Limit, func(t membership.Term) string { return t.ID })
+	ts, err := h.Membership.ListTerms(c.Request.Context(), id, after, limit+1)
+	httpx.WritePage(c, ts, err, limit, func(t membership.Term) string { return t.ID })
 }
 
 func (h *Handler) listMandates(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -86,8 +78,8 @@ func (h *Handler) listMandates(c *gin.Context) {
 	if !ok {
 		return
 	}
-	ms, err := h.Membership.ListMandates(c.Request.Context(), id, after, p.Limit+1)
-	respond(c, ms, err, p.Limit, func(m membership.Mandate) string { return m.ID })
+	ms, err := h.Membership.ListMandates(c.Request.Context(), id, after, limit+1)
+	httpx.WritePage(c, ms, err, limit, func(m membership.Mandate) string { return m.ID })
 }
 
 func (h *Handler) createMandate(c *gin.Context) {
@@ -112,6 +104,6 @@ func (h *Handler) updateMandate(c *gin.Context) {
 
 func (h *Handler) deleteMandate(c *gin.Context) {
 	if m, ok := h.loadMember(c, PermUpdate, false); ok {
-		noContent(c, h.Membership.DeleteMandate(c.Request.Context(), m.ID, c.Param("mid")))
+		httpx.NoContent(c, h.Membership.DeleteMandate(c.Request.Context(), m.ID, c.Param("mid")))
 	}
 }

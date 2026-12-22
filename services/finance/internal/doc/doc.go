@@ -3,6 +3,7 @@
 package doc
 
 import (
+	"strings"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
@@ -43,7 +44,7 @@ func (p Party) SIRENOrSIRET() string {
 // AddressLines returns the printable address lines.
 func (p Party) AddressLines() []string {
 	out := []string{}
-	for _, l := range []string{p.Line1, p.Line2, joinNonEmpty(p.PostalCode, p.City)} {
+	for _, l := range []string{p.Line1, p.Line2, strings.TrimSpace(p.PostalCode + " " + p.City)} {
 		if l != "" {
 			out = append(out, l)
 		}
@@ -52,16 +53,6 @@ func (p Party) AddressLines() []string {
 		out = append(out, p.Country)
 	}
 	return out
-}
-
-func joinNonEmpty(a, b string) string {
-	switch {
-	case a == "":
-		return b
-	case b == "":
-		return a
-	}
-	return a + " " + b
 }
 
 // Note subject codes (UNTDID 4451) used for the French mandatory mentions.
@@ -92,19 +83,16 @@ type Document struct {
 	Subject     string
 	Seller      Party
 	Buyer       Party
-	// BuyerProfessional enables the B2B mentions (recovery fee).
-	BuyerProfessional bool
-	Lines             []money.Line
-	Totals            money.Totals
-	PaidCents         int64
-	Notes             string
+	Lines       []money.Line
+	Totals      money.Totals
+	PaidCents   int64
+	Notes       string
 	// Mentions are the legal mentions printed at the bottom (and exported as CII notes).
 	Mentions []Note
 	// PrecedingNumber and PrecedingDate reference the invoice a credit note corrects.
 	PrecedingNumber    string
 	PrecedingDate      time.Time
 	VATExemptionReason string
-	OperationCategory  string
 	IBAN               string
 	BIC                string
 	// Draft prints a "BROUILLON" watermark (previews of unissued documents).

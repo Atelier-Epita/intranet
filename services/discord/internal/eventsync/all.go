@@ -7,33 +7,25 @@ import (
 	"sync"
 	"time"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/model"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/store"
 )
 
 // SyncAll reconciles every public event of the window and every synced event.
 func (s *Syncer) SyncAll(ctx context.Context) error {
-	now := s.now()
+	now := s.Clock.Now()
 	ids, err := s.Source.Upcoming(ctx, now, now.Add(s.Window))
 	if err != nil {
 		return err
 	}
-	synced, err := s.Store.SyncedEvents.Distinct(ctx, "intranet_event_id", bson.D{}).Raw()
+	synced, err := store.Distinct(ctx, s.Store.SyncedEvents, "intranet_event_id")
 	if err != nil {
 		return err
 	}
-	vals, _ := synced.Values()
-	for _, v := range vals {
-		if id, ok := v.StringValueOK(); ok {
-			ids = append(ids, id)
-		}
-	}
 	seen := map[string]bool{}
 	var errs []error
-	for _, id := range ids {
+	for _, id := range append(ids, synced...) { // soonest first: Discord caps the events of a guild
 		if seen[id] || ctx.Err() != nil {
 			continue
 		}
@@ -45,7 +37,7 @@ func (s *Syncer) SyncAll(ctx context.Context) error {
 
 // RemoveGuild deletes every Discord event pushed to a guild (revocation, sync disabled).
 func (s *Syncer) RemoveGuild(ctx context.Context, guildID string) error {
-	recs, err := store.Find[model.Synced](ctx, s.Store.SyncedEvents, store.Eq("guild_id", guildID))
+	recs, err := mongox.Find[model.Synced](ctx, s.Store.SyncedEvents, store.Eq("guild_id", guildID))
 	if err != nil {
 		return err
 	}
@@ -62,17 +54,9 @@ func (s *Syncer) ForgetGuild(ctx context.Context, guildID string) error {
 	return err
 }
 
-// Page lists the events synced to a guild.
-func (s *Syncer) Page(ctx context.Context, guildID string, p pagination.Params) (pagination.Page[model.Synced], error) {
-	after := ""
-	if p.After != nil {
-		after = p.After.ID
-	}
-	items, err := store.Page[model.Synced](ctx, s.Store.SyncedEvents, store.Eq("guild_id", guildID), after, p.Limit+1)
-	if err != nil {
-		return pagination.Page[model.Synced]{}, err
-	}
-	return pagination.NewPage(items, p.Limit, func(r model.Synced) pagination.Cursor { return pagination.Cursor{ID: r.ID} }), nil
+// Page returns up to limit events synced to a guild after the given ID.
+func (s *Syncer) Page(ctx context.Context, guildID, after string, limit int) ([]model.Synced, error) {
+	return mongox.Page[model.Synced](ctx, s.Store.SyncedEvents, store.Eq("guild_id", guildID), after, limit)
 }
 
 // Debouncer coalesces the changes of an event: the event is synced once, Delay after its last

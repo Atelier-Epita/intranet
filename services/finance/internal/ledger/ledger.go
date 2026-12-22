@@ -89,6 +89,12 @@ func FiscalYearBounds(year, startMonth int) (time.Time, time.Time) {
 // CounterKey is the gap-free entry number sequence of a site and fiscal year.
 func CounterKey(site string, year int) string { return "journal-" + site + "-" + strconv.Itoa(year) }
 
+// OpenYear returns the fiscal year of date and makes its entry number sequence ready for Post.
+func OpenYear(ctx context.Context, st *store.Store, site string, date time.Time, startMonth int) (int, error) {
+	year := FiscalYear(date, startMonth)
+	return year, store.Problem(st.EnsureCounter(ctx, CounterKey(site, year)), "")
+}
+
 var accountLabels = []struct{ prefix, label string }{
 	{"411", "Clients"}, {"401", "Fournisseurs"}, {"467", "Autres comptes débiteurs ou créditeurs"},
 	{"512", "Banque"}, {"530", "Caisse"}, {"706", "Prestations de services"}, {"707", "Ventes de marchandises"},
@@ -110,25 +116,23 @@ func AccountLabel(account string) string {
 	return "Compte " + account
 }
 
-// Post numbers e and inserts it; call it within the business transaction (after
-// EnsureCounter on the same key, outside the transaction).
-func Post(ctx context.Context, st *store.Store, e Entry) (Entry, error) {
+// Post numbers e and inserts it; call it within the business transaction, after
+// OpenYear outside of it.
+func Post(ctx context.Context, st *store.Store, e Entry) error {
 	if !e.Balanced() || len(e.Lines) < 2 {
 		d, c := e.Totals()
-		return e, fmt.Errorf("ledger: unbalanced entry %s (debit %d, credit %d)", e.PieceRef, d, c)
+		return fmt.Errorf("ledger: unbalanced entry %s (debit %d, credit %d)", e.PieceRef, d, c)
 	}
 	n, err := st.NextSeq(ctx, CounterKey(e.SiteID, e.FiscalYear))
 	if err != nil {
-		return e, err
+		return err
 	}
 	e.ID, e.Number = ids.New(), n
 	for i := range e.Lines {
-		if e.Lines[i].AccountLabel == "" {
-			e.Lines[i].AccountLabel = AccountLabel(e.Lines[i].Account)
-		}
+		e.Lines[i].AccountLabel = AccountLabel(e.Lines[i].Account)
 	}
 	if _, err := st.Journal.InsertOne(ctx, e); err != nil {
-		return e, fmt.Errorf("ledger: insert: %w", err)
+		return fmt.Errorf("ledger: insert: %w", err)
 	}
-	return e, nil
+	return nil
 }

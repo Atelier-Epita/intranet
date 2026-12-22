@@ -34,13 +34,19 @@ func (s *Service) mutate(ctx context.Context, id string, w write, fn func(*Order
 
 func (o Order) docIndex(match func(Document) bool) int { return slices.IndexFunc(o.Documents, match) }
 
-func subject(o Order) string {
+// Title names o in the documents and the project made from it, in at most n characters.
+func (o Order) Title(n int) string {
 	s := "Commande " + o.Number
 	if o.Subject != "" {
 		s += " — " + o.Subject
 	}
-	if r := []rune(s); len(r) > MaxSubject {
-		s = string(r[:MaxSubject])
+	return Truncate(s, n)
+}
+
+// Truncate cuts s to n characters.
+func Truncate(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
 	}
 	return s
 }
@@ -55,13 +61,13 @@ func (s *Service) GenerateQuote(ctx context.Context, o Order) (Order, error) {
 	}
 	d := quoteDraft(o)
 	doc, err := s.Finance.CreateQuote(ctx, DocInput{SiteID: o.SiteID, CustomerID: o.CustomerID, OrderID: o.ID,
-		Subject: subject(o), Notes: o.Notes, Lines: d.lines, ValidUntil: s.local().AddDate(0, 0, 30).Format(time.DateOnly)})
+		Subject: o.Title(MaxSubject), Notes: o.Notes, Lines: d.lines, ValidUntil: s.local().AddDate(0, 0, 30).Format(time.DateOnly)})
 	if err != nil {
 		return o, err
 	}
 	return s.mutate(ctx, o.ID, write{action: "generate_quote", event: "document_added"}, func(o *Order) error {
 		o.Documents = append(o.Documents, Document{Key: ids.New(), ID: doc.ID, Kind: DocQuote, Number: doc.Number,
-			Status: doc.Status, GrossCents: doc.GrossCents, Revision: o.Revision, CreatedAt: s.now()})
+			Status: doc.Status, GrossCents: doc.GrossCents, Revision: o.Revision, CreatedAt: s.Clock.Now()})
 		return nil
 	})
 }
@@ -80,10 +86,7 @@ func (req InvoiceRequest) check() error {
 	if len(req.Lines) > MaxLines {
 		f["lines"] = "count"
 	}
-	if len(f) > 0 {
-		return problem.Validation(f)
-	}
-	return nil
+	return problem.Invalid(f)
 }
 
 // GenerateInvoice creates a draft invoice in finance. The billed quantities are reserved on the
@@ -110,7 +113,7 @@ func (s *Service) GenerateInvoice(ctx context.Context, o Order, req InvoiceReque
 		if err != nil {
 			return err
 		}
-		d.doc.Key, d.doc.Status, d.doc.Revision, d.doc.CreatedAt = key, DocPending, o.Revision, s.now()
+		d.doc.Key, d.doc.Status, d.doc.Revision, d.doc.CreatedAt = key, DocPending, o.Revision, s.Clock.Now()
 		o.Documents = append(o.Documents, d.doc)
 		bill(o, d.doc.Lines, 1)
 		return nil
@@ -119,7 +122,7 @@ func (s *Service) GenerateInvoice(ctx context.Context, o Order, req InvoiceReque
 		return o, err
 	}
 	doc, err := s.Finance.CreateInvoice(ctx, DocInput{SiteID: o.SiteID, CustomerID: o.CustomerID, OrderID: o.ID,
-		Subject: subject(o), Notes: req.Notes, Lines: d.lines, ServiceDate: req.ServiceDate, OperationCategory: operationCategory(o)})
+		Subject: o.Title(MaxSubject), Notes: req.Notes, Lines: d.lines, ServiceDate: req.ServiceDate, OperationCategory: operationCategory(o)})
 	byKey := func(d Document) bool { return d.Key == key }
 	if err != nil {
 		_, _ = s.mutate(context.WithoutCancel(ctx), o.ID, write{action: "release_invoice", event: "invoice_failed"}, func(o *Order) error {

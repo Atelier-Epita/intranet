@@ -15,6 +15,7 @@ import (
 	immu "github.com/codenotary/immudb/pkg/client"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 )
 
 const table = "audit_records"
@@ -128,22 +129,17 @@ func (s *Store) Query(ctx context.Context, f Filter, limit int) ([]audit.Record,
 		where = append(where, cond)
 		params[key] = v
 	}
-	switch {
-	case f.ActorID != "":
-		index = " USE INDEX ON (actor_id)"
-	case f.Resource != "":
-		index = " USE INDEX ON (resource)"
-	case f.Action != "":
-		index = " USE INDEX ON (action)"
-	}
-	if f.ActorID != "" {
-		add("actor_id = @actor_id", "actor_id", f.ActorID)
-	}
-	if f.Resource != "" {
-		add("resource = @resource", "resource", f.Resource)
-	}
-	if f.Action != "" {
-		add("action = @action", "action", f.Action)
+	// The first equality filter picks the index.
+	for _, eq := range []struct{ column, value string }{
+		{"actor_id", f.ActorID}, {"resource", f.Resource}, {"action", f.Action},
+	} {
+		if eq.value == "" {
+			continue
+		}
+		if index == "" {
+			index = " USE INDEX ON (" + eq.column + ")"
+		}
+		add(eq.column+" = @"+eq.column, eq.column, eq.value)
 	}
 	if !f.From.IsZero() {
 		add("time >= @from", "from", f.From.UTC())
@@ -202,10 +198,9 @@ func decode(row *schema.Row) audit.Record {
 	str := func(i int) string { return v[i].GetS() }
 	r := audit.Record{
 		ID: str(0), Time: time.UnixMicro(v[1].GetTs()).UTC(), Service: str(2), Action: str(3), Resource: str(4),
-		Outcome: audit.Outcome(str(5)), ActorID: str(7), OwnerKind: str(8), OwnerID: str(9),
+		Outcome: audit.Outcome(str(5)), ActorKind: principal.Kind(str(6)), ActorID: str(7), OwnerKind: str(8), OwnerID: str(9),
 		AdminMode: v[10].GetB(), IP: str(11), RequestID: str(12), TraceID: str(13),
 	}
-	r.ActorKind = principalKind(str(6))
 	if refs := str(14); refs != "" {
 		_ = json.Unmarshal([]byte(refs), &r.Refs)
 	}

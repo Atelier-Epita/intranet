@@ -2,13 +2,14 @@ package person_test
 
 import (
 	"context"
-	"errors"
+	"net/http"
 	"testing"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/person"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/testenv"
@@ -25,7 +26,7 @@ func load(t *testing.T, e *testenv.Env, id string) person.Person {
 
 func run(t *testing.T, fn func(context.Context) (int, error), want int) {
 	t.Helper()
-	n, err := fn(person.ServiceContext(context.Background()))
+	n, err := fn(testenv.Service())
 	if err != nil || n != want {
 		t.Fatalf("job handled %d (want %d): %v", n, want, err)
 	}
@@ -34,7 +35,7 @@ func run(t *testing.T, fn func(context.Context) (int, error), want int) {
 // TestRetention follows an external borrower from checkout to crypto-shredding.
 func TestRetention(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	p := e.Person(t)
 	items := e.Items(2)
 	sh := e.Ongoing(t, e.ExternalInput(p.ID, items...))
@@ -56,7 +57,7 @@ func TestRetention(t *testing.T) {
 	e.Clock.Advance(2 * time.Hour)
 	run(t, e.Persons.ArchiveDue, 1)
 	archived := load(t, e, p.ID)
-	if archived.Status != person.StatusArchived || archived.PhotoKey != "" || archived.Email != "" || e.Blobs.Len() != 0 {
+	if archived.Status != person.StatusArchived || archived.PhotoKey != "" || archived.Email != "" || len(e.Upstream.Photos()) != 0 {
 		t.Fatalf("archive %+v", archived)
 	}
 	id, err := e.Persons.Identity(ctx, archived)
@@ -83,10 +84,11 @@ func TestRetention(t *testing.T) {
 	if evs := e.Events(t, p.ID); len(evs) != 3 || evs[1] != want[1] || evs[2] != want[2] {
 		t.Fatalf("events %v", evs)
 	}
+	_, err0 := e.Sheets.Create(ctx, e.ExternalInput(p.ID))
 	_, err1 := e.Persons.Hold(ctx, p.ID, "paris")
 	_, err2 := e.Persons.ReplacePhoto(ctx, p.ID, person.Photo{})
 	_, err3 := e.Persons.Update(ctx, p.ID, person.Patch{})
-	for _, err := range []error{err1, err2, err3} {
+	for _, err := range []error{err0, err1, err2, err3} {
 		if problem.From(err).Code != "person_shredded" {
 			t.Fatalf("shredded person changed: %v", err)
 		}
@@ -96,7 +98,7 @@ func TestRetention(t *testing.T) {
 // TestRetentionHeld never archives or shreds a person with an unresolved sheet.
 func TestRetentionHeld(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	p := e.Person(t)
 	e.Ongoing(t, e.ExternalInput(p.ID, e.Items(1)...))
 	past := e.Clock.Now().Add(-time.Hour)
@@ -115,7 +117,7 @@ func TestRetentionHeld(t *testing.T) {
 // TestArchivedReactivated keeps the archived identity when the person borrows again.
 func TestArchivedReactivated(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	p := e.Person(t)
 	e.Clock.Advance(25 * time.Hour)
 	run(t, e.Persons.ArchiveDue, 1)
@@ -140,7 +142,7 @@ func TestArchivedReactivated(t *testing.T) {
 // TestSettleHeld restarts the retention of persons whose settle failed.
 func TestSettleHeld(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	p := e.Person(t)
 	_, err := e.Store.Persons.UpdateOne(ctx, bson.D{{Key: "_id", Value: p.ID}},
 		bson.D{{Key: "$unset", Value: bson.D{{Key: "archive_at", Value: ""}, {Key: "shred_at", Value: ""}}}})
@@ -157,8 +159,8 @@ func TestRetentionStorageDown(t *testing.T) {
 	e := testenv.New(t)
 	p := e.Person(t)
 	e.Clock.Advance(25 * time.Hour)
-	e.Blobs.Fail = errors.New("down")
-	ctx := person.ServiceContext(context.Background())
+	e.Upstream.Force("/"+testenv.Bucket, http.StatusForbidden)
+	ctx := testenv.Service()
 	if n, err := e.Persons.ArchiveDue(ctx); n != 0 || err == nil {
 		t.Fatalf("archive with storage down: %d %v", n, err)
 	}
@@ -169,9 +171,9 @@ func TestRetentionStorageDown(t *testing.T) {
 	if n, err := e.Persons.ShredDue(ctx); n != 0 || err == nil {
 		t.Fatalf("shred with storage down: %d %v", n, err)
 	}
-	e.Blobs.Fail = nil
+	e.Upstream.Force("/"+testenv.Bucket, 0)
 	run(t, e.Persons.ShredDue, 1)
-	if e.Blobs.Len() != 0 {
+	if len(e.Upstream.Photos()) != 0 {
 		t.Fatal("photo kept after shred")
 	}
 }

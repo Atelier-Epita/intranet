@@ -33,12 +33,7 @@ func (k Keycloak) Enabled() bool { return k.URL != "" && k.ClientID != "" && k.C
 
 // Config is the members service configuration.
 type Config struct {
-	config.Common
-	KafkaBrokers    []string
-	PrincipalKey    string
-	AuthzURL        string
-	MongoURI        string
-	MongoDatabase   string
+	config.Backend
 	KEK             cryptox.KEKSettings
 	Google          Google
 	Keycloak        Keycloak
@@ -53,13 +48,8 @@ type Config struct {
 func Load() (Config, error) {
 	var l config.Loader
 	c := Config{
-		Common:        config.LoadCommon(&l, "members"),
-		KafkaBrokers:  l.List("KAFKA_BROKERS", []string{"localhost:19092"}),
-		PrincipalKey:  l.Require("PRINCIPAL_PUBLIC_KEY"),
-		AuthzURL:      l.String("AUTHZ_URL", "http://localhost:8081"),
-		MongoURI:      l.String("MONGO_URI", "mongodb://localhost:27017/?directConnection=true"),
-		MongoDatabase: l.String("MONGO_DATABASE", "members"),
-		KEK:           cryptox.LoadKEKSettings(&l),
+		Backend: config.LoadBackend(&l, "members", ":8082", ":9090"),
+		KEK:     cryptox.LoadKEKSettings(&l),
 		Google: Google{
 			SAJSONFile:   l.String("GOOGLE_SA_JSON_FILE", ""),
 			AdminSubject: l.String("GOOGLE_ADMIN_SUBJECT", ""),
@@ -77,9 +67,6 @@ func Load() (Config, error) {
 		RenewalInterval: l.Duration("MEMBERSHIP_RENEWAL_INTERVAL", 6*time.Hour),
 		TermStartMonth:  l.Int("MEMBERSHIP_TERM_START_MONTH", 9),
 		DefaultStatus:   l.String("MEMBER_DEFAULT_STATUS", "active"),
-	}
-	if c.HTTPAddr == ":8080" {
-		c.HTTPAddr = l.String("HTTP_ADDR", ":8082")
 	}
 	err := l.Err()
 	if c.TermStartMonth < 1 || c.TermStartMonth > 12 {

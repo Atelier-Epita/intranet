@@ -2,11 +2,13 @@ package purchase
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
 
 // ReceiveLine is a quantity received on a purchase line (milli-units).
@@ -51,7 +53,7 @@ func (p Purchase) receipt(in ReceiveInput) ([]ReceiveLine, error) {
 		}
 		return out, nil
 	}
-	f := map[string]string{}
+	f := valid.Fields{}
 	seen := map[string]bool{}
 	out := []ReceiveLine{}
 	for i, rl := range in.Lines {
@@ -67,19 +69,11 @@ func (p Purchase) receipt(in ReceiveInput) ([]ReceiveLine, error) {
 		}
 		seen[rl.LineID] = true
 	}
-	if len(f) > 0 {
-		return nil, problem.Validation(f)
-	}
-	return out, nil
+	return out, f.Err()
 }
 
 func (p Purchase) lineIndex(id string) int {
-	for i, l := range p.Lines {
-		if l.ID == id {
-			return i
-		}
-	}
-	return -1
+	return slices.IndexFunc(p.Lines, func(l Line) bool { return l.ID == id })
 }
 
 // Receive records a (partial) delivery: the status becomes partially_received until every line
@@ -96,7 +90,7 @@ func (s *Service) Receive(ctx context.Context, p Purchase, in ReceiveInput) (Pur
 	if len(lines) == 0 {
 		return p, problem.Validation(map[string]string{"lines": "required"})
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	for _, rl := range lines {
 		p.Lines[p.lineIndex(rl.LineID)].ReceivedMilli += rl.QuantityMilli
 	}

@@ -8,15 +8,16 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
-	"sync"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/audit"
-	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/files/internal/delegate"
 	"github.com/Atelier-Epita/intranet/services/files/internal/media"
 	"github.com/Atelier-Epita/intranet/services/files/internal/storage"
 	"github.com/Atelier-Epita/intranet/services/files/internal/store"
@@ -34,30 +35,21 @@ type Checker interface {
 	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
 }
 
-// Delegate asks the service owning a resource whether the caller may read or write its files.
-type Delegate interface {
-	Handles(service string) bool
-	Authorize(ctx context.Context, service, owner string, parents []string, write bool) error
-}
-
 // Service implements the files use cases.
 type Service struct {
 	Store *store.Store
 	Blobs Blobs
 	Authz Checker
-	// Delegate (optional) is asked when the derived permission is denied.
-	Delegate   Delegate
+	// Delegate is asked when the derived permission is denied.
+	Delegate   *delegate.Client
 	Limits     media.Limits
 	MaxBytes   int64
 	URLTTL     time.Duration
 	PurgeDelay time.Duration
-	// Workers bounds concurrent conversions (default 2).
-	Workers int
+	// Workers bounds concurrent conversions by its capacity.
+	Workers chan struct{}
 	Log     *slog.Logger
-	Now     func() time.Time
-
-	once sync.Once
-	sem  chan struct{}
+	Clock   clock.Func
 }
 
 var purposeRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
@@ -71,23 +63,19 @@ type Upload struct {
 	Data    []byte
 }
 
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
-}
-
-// authorize checks the permission derived from the owner. When it is denied (403, not on
-// authz errors) and the owner service has a delegate, the delegate decides; its denial keeps
-// the original problem.
+// authorize checks the permission derived from the owner on its own site. When it is denied (403, not on
+// authz errors) the delegate of the owner service decides, with the real parents of the owner; its denial
+// keeps the original problem, so that an unknown owner looks like a refused one.
 func (s *Service) authorize(ctx context.Context, a Access, write bool) error {
 	perm, err := Permission(a.Owner, write)
 	if err == nil {
-		err = s.Authz.Check(ctx, perm, a.Owner, a.Parents...)
+		var site []arn.ARN
+		if a.Owner.Site != arn.Wildcard {
+			site = append(site, arn.Site(a.Owner.Site))
+		}
+		err = s.Authz.Check(ctx, perm, a.Owner, site...)
 	}
-	if err == nil || s.Delegate == nil || !s.Delegate.Handles(a.Owner.Service) ||
-		problem.From(err).Status != http.StatusForbidden || !principal.FromContext(ctx).Authenticated() {
+	if err == nil || problem.From(err).Status != http.StatusForbidden || !principal.FromContext(ctx).Authenticated() {
 		return err
 	}
 	derr := s.Delegate.Authorize(ctx, a.Owner.Service, a.Owner.String(), a.Strings(), write)
@@ -127,15 +115,14 @@ func (s *Service) Upload(ctx context.Context, in Upload) (File, error) {
 	if err := s.putAll(ctx, f, variants); err != nil {
 		return File{}, err
 	}
-	rec := store.Record(ctx, ActionUpload, f.ARN()).WithRef("owner", f.Owner)
-	ev, err := cloudevent.New(ctx, store.Service, EventUploaded, f.ID, uploadedData(f))
-	if err == nil {
-		ev.Site = siteOf(f)
-		err = s.Store.Tx(ctx, []audit.Record{rec}, []cloudevent.Event{ev}, func(ctx context.Context) error {
-			_, err := s.Store.Files.InsertOne(ctx, f)
-			return err
-		})
+	eff := docstore.Effects{
+		Events: []docstore.Event{{Type: EventUploaded, Subject: f.ID, Site: siteOf(f), Data: uploadedData(f)}},
+		Audit:  []audit.Record{s.Store.Record(ctx, ActionUpload, f.ARN()).WithRef("owner", f.Owner)},
 	}
+	err = s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
+		_, err := s.Store.Files.InsertOne(ctx, f)
+		return eff, err
+	})
 	if err != nil {
 		s.cleanup(ctx, f)
 		return File{}, errDatabase.Wrap(err)
@@ -145,16 +132,9 @@ func (s *Service) Upload(ctx context.Context, in Upload) (File, error) {
 
 // convert runs media.Process within the worker limit.
 func (s *Service) convert(ctx context.Context, data []byte, f media.Format) ([]media.Variant, error) {
-	s.once.Do(func() {
-		n := s.Workers
-		if n <= 0 {
-			n = 2
-		}
-		s.sem = make(chan struct{}, n)
-	})
 	select {
-	case s.sem <- struct{}{}:
-		defer func() { <-s.sem }()
+	case s.Workers <- struct{}{}:
+		defer func() { <-s.Workers }()
 	case <-ctx.Done():
 		return nil, problem.Unavailable("upload cancelled").Wrap(ctx.Err())
 	}
@@ -179,7 +159,7 @@ func (s *Service) newFile(ctx context.Context, a Access, in Upload, format media
 	}
 	f := File{
 		ID: id, Owner: a.Owner.String(), Parents: a.Strings(), SiteID: a.Owner.Site, Name: media.SafeName(in.Name, ext),
-		Purpose: in.Purpose, UploadedBy: principal.FromContext(ctx).ID, CreatedAt: s.now(),
+		Purpose: in.Purpose, UploadedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now(),
 	}
 	for _, v := range variants {
 		f.Variants = append(f.Variants, Variant{Name: v.Name, Key: prefix + "/" + v.Name, ContentType: v.ContentType,
@@ -210,23 +190,16 @@ func (s *Service) putAll(ctx context.Context, f File, variants []media.Variant) 
 // cleanup removes the objects of a file that could not be recorded; leftovers are logged.
 func (s *Service) cleanup(ctx context.Context, f File) {
 	if err := s.deleteBlobs(context.WithoutCancel(ctx), f); err != nil {
-		log := s.Log
-		if log == nil {
-			log = slog.Default()
-		}
-		log.ErrorContext(ctx, "orphan file objects left in storage", "file_id", f.ID, "err", err)
+		s.Log.ErrorContext(ctx, "orphan file objects left in storage", "file_id", f.ID, "err", err)
 	}
 }
 
-// deleteBlobs removes every variant, returning the first error.
 func (s *Service) deleteBlobs(ctx context.Context, f File) error {
-	var first error
+	var errs []error
 	for _, v := range f.Variants {
-		if err := s.Blobs.Delete(ctx, v.Key); err != nil && first == nil {
-			first = err
-		}
+		errs = append(errs, s.Blobs.Delete(ctx, v.Key))
 	}
-	return first
+	return errors.Join(errs...)
 }
 
 func uploadedData(f File) UploadedData {

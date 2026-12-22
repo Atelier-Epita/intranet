@@ -2,14 +2,20 @@
 //
 // A line is stored as pending before it is posted. Transient failures leave it pending: the
 // maintenance job retries it with the service principal after checking that no movement with the
-// same reference exists (inventory movements are not idempotent by themselves).
+// same reference exists (inventory movements are not idempotent by themselves). Exclusive keeps
+// concurrent calls from posting the same line.
 package stock
 
 import (
 	"context"
 	"errors"
 	"math"
+	"time"
 
+	"go.mongodb.org/mongo-driver/v2/mongo"
+
+	"github.com/Atelier-Epita/intranet/pkg/lease"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
 )
@@ -24,20 +30,38 @@ const (
 // Inventory is the inventory API used to post movements.
 type Inventory interface {
 	Item(ctx context.Context, id string) (clients.Item, error)
-	Move(ctx context.Context, itemID string, m clients.Movement, asService bool) error
+	Move(ctx context.Context, itemID string, m clients.Movement) error
 	HasMovement(ctx context.Context, itemID, reference string) (bool, error)
 }
 
 // Poster posts stock lines.
 type Poster struct {
 	Inventory Inventory
+	// DB holds the locks of Exclusive.
+	DB *mongo.Database
+}
+
+// postTimeout bounds the calls to inventory made under a lock, which expires later if its holder dies.
+const postTimeout = 2 * time.Minute
+
+// Exclusive calls fn while no other request or replica posts the lines of the job or print id;
+// otherwise it does nothing. fn must read the lines again and use its context to post them only.
+func (p *Poster) Exclusive(ctx context.Context, id string, fn func(ctx context.Context) error) error {
+	l := lease.New(p.DB, "devices-stock-"+id, 2*postTimeout)
+	if ok, err := l.Acquire(ctx); err != nil || !ok {
+		return err
+	}
+	defer func() { _ = l.Release(context.WithoutCancel(ctx)) }()
+	ctx, cancel := context.WithTimeout(ctx, postTimeout)
+	defer cancel()
+	return fn(ctx)
 }
 
 // Consumable returns the item when it is a consumable, or a failure code.
 func (p *Poster) Consumable(ctx context.Context, id string) (clients.Item, string, error) {
 	it, err := p.Inventory.Item(ctx, id)
 	switch {
-	case errors.Is(err, clients.ErrNotFound), errors.Is(err, clients.ErrForbidden):
+	case errors.Is(err, svcclient.ErrNotFound), errors.Is(err, svcclient.ErrForbidden):
 		return it, ErrCodeNotFound, nil
 	case err != nil:
 		return it, "", err
@@ -47,37 +71,22 @@ func (p *Poster) Consumable(ctx context.Context, id string) (clients.Item, strin
 	return it, "", nil
 }
 
-// Post sends the movement of a pending line and returns the line with its new status. When check
-// is true (a retry), an existing movement with the same reference completes the line instead.
-// asService posts with the service principal instead of the caller.
-func (p *Poster) Post(ctx context.Context, l model.StockLine, projectID, reason string, check, asService bool) model.StockLine {
-	if check {
-		found, err := p.Inventory.HasMovement(ctx, l.ItemID, l.Reference)
-		if err != nil {
-			return pending(l, err)
-		}
-		if found {
-			l.Status, l.Error = model.StockDone, ""
-			return l
-		}
+// Post sends the movement of a line, unless one with its reference exists, and returns the line with
+// its new status: transient errors leave it pending. Call it within Exclusive.
+func (p *Poster) Post(ctx context.Context, l model.StockLine, projectID, reason string) model.StockLine {
+	found, err := p.Inventory.HasMovement(ctx, l.ItemID, l.Reference)
+	if err == nil && !found {
+		err = p.Inventory.Move(ctx, l.ItemID, clients.Movement{Type: "out", Quantity: Round(l.Quantity), Reason: reason,
+			ProjectID: projectID, Reference: l.Reference})
 	}
-	err := p.Inventory.Move(ctx, l.ItemID, clients.Movement{Type: "out", Quantity: Round(l.Quantity), Reason: reason,
-		ProjectID: projectID, Reference: l.Reference}, asService)
-	if err == nil {
-		l.Status, l.Error = model.StockDone, ""
-		return l
-	}
-	return pending(l, err)
-}
-
-// pending maps an error to a failed line, or keeps it pending for transient errors.
-func pending(l model.StockLine, err error) model.StockLine {
 	switch {
-	case errors.Is(err, clients.ErrForbidden):
+	case err == nil:
+		l.Status, l.Error = model.StockDone, ""
+	case errors.Is(err, svcclient.ErrForbidden):
 		l.Status, l.Error = model.StockFailed, ErrCodeForbidden
 	case errors.Is(err, clients.ErrRejected):
 		l.Status, l.Error = model.StockFailed, ErrCodeRejected
-	case errors.Is(err, clients.ErrNotFound):
+	case errors.Is(err, svcclient.ErrNotFound):
 		l.Status, l.Error = model.StockFailed, ErrCodeNotFound
 	default:
 		l.Status, l.Error = model.StockPending, ""

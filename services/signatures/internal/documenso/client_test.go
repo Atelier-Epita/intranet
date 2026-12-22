@@ -17,7 +17,7 @@ func newClient(t *testing.T, h http.HandlerFunc) *Client {
 	t.Helper()
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	return &Client{BaseURL: srv.URL + "/", Token: "api_test", HTTP: srv.Client()}
+	return New(srv.URL+"/", "api_test")
 }
 
 func TestCreate(t *testing.T) {
@@ -143,7 +143,7 @@ func TestErrors(t *testing.T) {
 	if _, err := c.Get(ctx, "e"); problem.From(err).Status != http.StatusBadGateway {
 		t.Fatalf("invalid JSON: %v", err)
 	}
-	c.BaseURL = "http://127.0.0.1:1"
+	c = New("http://127.0.0.1:1", "")
 	if _, err := c.Get(ctx, "e"); problem.From(err).Status != http.StatusServiceUnavailable {
 		t.Fatalf("down: %v", err)
 	}

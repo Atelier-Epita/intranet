@@ -12,9 +12,6 @@ const (
 	EventCancelled = "signatures.envelope.cancelled"
 )
 
-// Topic is the Kafka topic of envelope events.
-const Topic = "signatures.envelope.v1"
-
 // EventData is the payload of every envelope event (identifiers only, no PII).
 type EventData struct {
 	EnvelopeID        string     `json:"envelope_id"`

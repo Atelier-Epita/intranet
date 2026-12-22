@@ -4,56 +4,27 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
-	"github.com/Atelier-Epita/intranet/services/authz/internal/consumer"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/roles"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/store"
 )
 
-// Source reads Keycloak.
-type Source interface {
-	RoleMembers(ctx context.Context, role string) ([]string, error)
-	LoginEvents(ctx context.Context, since time.Time) ([]Event, error)
-}
-
-// Store reads mapped roles and assignments and stores logins.
-type Store interface {
-	MappedRoles(ctx context.Context) ([]model.Role, error)
-	FindAssignments(ctx context.Context, f store.AssignmentFilter) ([]model.Assignment, error)
-	AddLogin(ctx context.Context, l model.Login) error
-	Watermark(ctx context.Context, name string) (time.Time, error)
-	SetWatermark(ctx context.Context, name string, t time.Time) error
-}
-
-// Assigner changes assignments.
-type Assigner interface {
-	Assign(ctx context.Context, roleID string, subjects []roles.Subject, src model.Source) ([]model.Assignment, error)
-	Unassign(ctx context.Context, roleID string, subjects []roles.Subject, src model.Source) (int, error)
-}
-
 // Sync reconciles Keycloak-sourced assignments and imports login events.
 type Sync struct {
-	Source   Source
-	Store    Store
-	Assigner Assigner
-	Log      *slog.Logger
+	Source *Client
+	Store  *store.Store
+	Roles  *roles.Service
+	Log    *slog.Logger
 	// Logins enables the login events import.
 	Logins bool
 }
 
 const watermark = "keycloak_events"
-
-func chunks(subjects []roles.Subject) [][]roles.Subject {
-	var out [][]roles.Subject
-	for len(subjects) > 0 {
-		n := min(len(subjects), roles.MaxBulk)
-		out, subjects = append(out, subjects[:n]), subjects[n:]
-	}
-	return out
-}
 
 // SyncRoles makes the Keycloak-sourced assignments of every mapped role match Keycloak.
 func (s *Sync) SyncRoles(ctx context.Context) error {
@@ -66,10 +37,6 @@ func (s *Sync) SyncRoles(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("role %s: %w", r.KeycloakRole, err)
 		}
-		want := map[string]bool{}
-		for _, id := range members {
-			want[id] = true
-		}
 		current, err := s.Store.FindAssignments(ctx, store.AssignmentFilter{RoleID: r.ID, SubjectKind: model.SubjectUser})
 		if err != nil {
 			return err
@@ -78,7 +45,7 @@ func (s *Sync) SyncRoles(ctx context.Context) error {
 		var stale []roles.Subject
 		for _, a := range current {
 			have[a.SubjectID] = true
-			if a.Source == model.SourceKeycloak && !want[a.SubjectID] {
+			if a.Source == model.SourceKeycloak && !slices.Contains(members, a.SubjectID) {
 				stale = append(stale, roles.Subject{Kind: model.SubjectUser, ID: a.SubjectID})
 			}
 		}
@@ -88,13 +55,13 @@ func (s *Sync) SyncRoles(ctx context.Context) error {
 				missing = append(missing, roles.Subject{Kind: model.SubjectUser, ID: id})
 			}
 		}
-		for _, batch := range chunks(missing) {
-			if _, err := s.Assigner.Assign(ctx, r.ID, batch, model.SourceKeycloak); err != nil {
+		for batch := range slices.Chunk(missing, roles.MaxBulk) {
+			if _, err := s.Roles.Assign(ctx, r.ID, batch, model.SourceKeycloak); err != nil {
 				return err
 			}
 		}
-		for _, batch := range chunks(stale) {
-			if _, err := s.Assigner.Unassign(ctx, r.ID, batch, model.SourceKeycloak); err != nil {
+		for batch := range slices.Chunk(stale, roles.MaxBulk) {
+			if _, err := s.Roles.Unassign(ctx, r.ID, batch, model.SourceKeycloak); err != nil {
 				return err
 			}
 		}
@@ -124,7 +91,7 @@ func (s *Sync) SyncLogins(ctx context.Context) error {
 		}
 		l := model.Login{
 			ID: ids.NewAt(t), EventID: "keycloak:" + id, UserID: e.UserID, Time: t, IP: e.IPAddress,
-			UserAgent: consumer.ShortUA(e.Details.UserAgent), Outcome: model.LoginSuccess, Source: "keycloak",
+			UserAgent: model.ShortUA(e.Details.UserAgent), Outcome: model.LoginSuccess, Source: "keycloak",
 		}
 		if e.Type == "LOGIN_ERROR" {
 			l.Outcome, l.Reason = model.LoginFailure, e.Error
@@ -141,7 +108,7 @@ func (s *Sync) SyncLogins(ctx context.Context) error {
 
 // Run syncs every interval until ctx ends.
 func (s *Sync) Run(ctx context.Context, interval time.Duration) error {
-	ctx = consumer.ServiceContext(ctx)
+	ctx = principal.ServiceContext(ctx, model.Service)
 	t := time.NewTicker(interval)
 	defer t.Stop()
 	for {

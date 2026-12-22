@@ -1,10 +1,12 @@
 package api
 
 import (
+	"cmp"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/summary"
@@ -17,51 +19,28 @@ type Charts struct {
 	Spending []summary.CategorySpend `json:"spending,omitempty"`
 }
 
-type chartsQuery struct {
-	Site   string `form:"site" binding:"max=64"`
-	Months int    `form:"months" binding:"omitempty,min=1,max=36"`
-}
-
 // charts serves GET /v1/finance/summary/charts: monthly cashflow (finance.payment.read), receivables
 // aging (finance.invoice.read) and approved expense claims by category (finance.expense.approve).
 func (h *Handler) charts(c *gin.Context) {
-	var q chartsQuery
+	q := struct {
+		Site   string `form:"site" binding:"max=64"`
+		Months int    `form:"months" binding:"omitempty,min=1,max=36"`
+	}{}
 	if !httpx.BindQuery(c, &q) {
 		return
 	}
-	if q.Months == 0 {
-		q.Months = 12
-	}
-	ctx := c.Request.Context()
-	today := h.Invoices.Today()
+	ctx, today, months := c.Request.Context(), h.Invoices.Today(), cmp.Or(q.Months, 12)
 	sum := &summary.Service{Store: h.Store}
-	out := Charts{}
-	if s, err := h.Authz.Lookup(ctx, access.PaymentRead); err != nil {
-		httpx.Fail(c, err)
-		return
-	} else if !s.Empty() {
-		if out.Cashflow, err = sum.Cashflow(ctx, s, q.Site, today, q.Months); err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-	}
-	if s, err := h.Authz.Lookup(ctx, access.InvoiceRead); err != nil {
-		httpx.Fail(c, err)
-		return
-	} else if !s.Empty() {
-		if out.Aging, err = sum.Aging(ctx, s, q.Site, today); err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-	}
-	if s, err := h.Authz.Lookup(ctx, access.ExpenseApprove); err != nil {
-		httpx.Fail(c, err)
-		return
-	} else if !s.Empty() {
-		if out.Spending, err = sum.SpendByCategory(ctx, s, q.Site, today, q.Months); err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-	}
-	c.JSON(http.StatusOK, out)
+	var out Charts
+	err := h.fill(ctx, section{access.PaymentRead, func(s authzclient.Scope) (err error) {
+		out.Cashflow, err = sum.Cashflow(ctx, s, q.Site, today, months)
+		return err
+	}}, section{access.InvoiceRead, func(s authzclient.Scope) (err error) {
+		out.Aging, err = sum.Aging(ctx, s, q.Site, today)
+		return err
+	}}, section{access.ExpenseApprove, func(s authzclient.Scope) (err error) {
+		out.Spending, err = sum.SpendByCategory(ctx, s, q.Site, today, months)
+		return err
+	}})
+	httpx.Write(c, http.StatusOK, out, err)
 }

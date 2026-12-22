@@ -31,7 +31,7 @@ type directoryQuery struct {
 // global roles; other principals need authz.role.read. Project roles are only listed for a
 // project the caller can read (projects.project.read) or holds a role of.
 func (h *Handler) directoryRoles(c *gin.Context) {
-	p, ok := pageParams(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -54,22 +54,18 @@ func (h *Handler) directoryRoles(c *gin.Context) {
 	if f.Scope == model.ScopeProject && !h.canReadProject(c, pr, f.ProjectID) {
 		return
 	}
-	rs, err := h.Roles.List(c.Request.Context(), f, after(p), p.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
+	rs, err := h.Roles.List(c.Request.Context(), f, after, limit+1)
 	out := make([]roleEntry, len(rs))
 	for i, r := range rs {
 		out[i] = roleEntry{ID: r.ID, Name: r.Name, Scope: r.Scope, ProjectID: r.ProjectID}
 	}
-	respondPage(c, out, p.Limit, func(e roleEntry) string { return e.ID })
+	httpx.WritePage(c, out, err, limit, func(e roleEntry) string { return e.ID })
 }
 
 // canReadProject allows projects.project.read holders and members of a role of the project.
 func (h *Handler) canReadProject(c *gin.Context, pr principal.Principal, projectID string) bool {
 	ctx := c.Request.Context()
-	err := h.Authz.Check(ctx, "projects.project.read", model.ProjectARN(arn.Wildcard, projectID))
+	err := h.Authz.Check(ctx, "projects.project.read", arn.Project(arn.Wildcard, projectID))
 	if err == nil {
 		return true
 	}

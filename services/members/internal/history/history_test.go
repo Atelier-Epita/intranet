@@ -11,10 +11,10 @@ import (
 
 func TestHistoryMerge(t *testing.T) {
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	a := SourceFunc(func(context.Context, string) ([]Entry, error) {
+	a := Source(func(context.Context, string) ([]Entry, error) {
 		return []Entry{{ID: "a1", At: base}, {ID: "a2", At: base.Add(2 * time.Hour)}}, nil
 	})
-	b := SourceFunc(func(context.Context, string) ([]Entry, error) {
+	b := Source(func(context.Context, string) ([]Entry, error) {
 		return []Entry{{ID: "b1", At: base.Add(time.Hour)}, {ID: "b2", At: base.Add(time.Hour)}}, nil
 	})
 	s := &Service{Sources: []Source{a, b}}
@@ -31,7 +31,7 @@ func TestHistoryMerge(t *testing.T) {
 	if _, err := s.History(ctx, "m", &pagination.Cursor{ID: "x", Key: "bad"}, 1); err == nil {
 		t.Fatal("bad cursor accepted")
 	}
-	failing := &Service{Sources: []Source{SourceFunc(func(context.Context, string) ([]Entry, error) {
+	failing := &Service{Sources: []Source{Source(func(context.Context, string) ([]Entry, error) {
 		return nil, errors.New("down")
 	})}}
 	if _, err := failing.History(ctx, "m", nil, 1); err == nil {

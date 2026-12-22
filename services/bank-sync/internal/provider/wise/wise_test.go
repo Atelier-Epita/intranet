@@ -104,9 +104,6 @@ func setup(t *testing.T, sca bool, key *rsa.PrivateKey) (*Wise, *fake) {
 func TestStartAndAccounts(t *testing.T) {
 	w, _ := setup(t, false, nil)
 	ctx := context.Background()
-	if w.Name() != Name {
-		t.Fatal("name")
-	}
 	if _, err := w.Start(ctx, provider.Start{}); !errors.Is(err, provider.ErrInput) {
 		t.Fatalf("empty token: %v", err)
 	}
@@ -208,12 +205,6 @@ func TestSCA(t *testing.T) {
 	if _, err := broken.Transactions(ctx, s, "11/21/EUR", day, day); err == nil || provider.HTTPStatus(err) != 0 {
 		t.Fatalf("unsignable challenge: %v", err)
 	}
-	challenge := &provider.StatusError{Provider: Name, Status: http.StatusForbidden,
-		Header: http.Header{"X-2fa-Approval-Result": {"REJECTED"}, "X-2fa-Approval": {ott}}}
-	replay := provider.Request{Method: http.MethodGet, URL: w.BaseURL + "/v2/profiles"}
-	if err := w.approve(ctx, replay, challenge, nil); provider.HTTPStatus(err) != http.StatusUnauthorized {
-		t.Fatalf("replay without headers: %v", err)
-	}
 }
 
 func TestConvert(t *testing.T) {
@@ -222,8 +213,5 @@ func TestConvert(t *testing.T) {
 	}
 	if _, err := convert("R", "2026-01-01T00:00:00Z", money{Value: "1.234", Currency: "EUR"}, ""); err == nil {
 		t.Fatal("bad amount")
-	}
-	if first(" ", "", "x") != "x" || first() != "" {
-		t.Fatal("first")
 	}
 }

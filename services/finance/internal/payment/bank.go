@@ -1,6 +1,7 @@
 package payment
 
 import (
+	"cmp"
 	"context"
 	"time"
 
@@ -22,6 +23,9 @@ const (
 	TxReconciled = "matched"
 	TxIgnored    = "ignored"
 )
+
+// openTx is the condition on the status of the transactions not handled yet.
+var openTx = bson.D{{Key: "$in", Value: bson.A{TxNew, TxSuggested}}}
 
 // Statuses of the documents settled by outgoing payments (see packages purchase and expense).
 const (
@@ -66,7 +70,7 @@ type Transaction struct {
 // Ingest stores a bank transaction once (idempotent on its ID) with its suggested matches and
 // categories.
 func (s *Service) Ingest(ctx context.Context, t Transaction) error {
-	if _, found, err := store.Get[Transaction](ctx, s.Store.Transactions, store.ByID(t.ID)); err != nil || found {
+	if _, found, err := mongox.Get[Transaction](ctx, s.Store.Transactions, mongox.ByID(t.ID)); err != nil || found {
 		return err
 	}
 	t.CounterpartyKey = category.Normalize(t.Counterparty)
@@ -74,7 +78,7 @@ func (s *Service) Ingest(ctx context.Context, t Transaction) error {
 	if err != nil {
 		return err
 	}
-	t.Suggestions, t.Status, t.ImportedAt = sg, TxNew, s.now()
+	t.Suggestions, t.Status, t.ImportedAt = sg, TxNew, s.Clock.Now()
 	if len(sg) > 0 {
 		t.Status = TxSuggested
 	}
@@ -84,10 +88,11 @@ func (s *Service) Ingest(ctx context.Context, t Transaction) error {
 	if len(t.CategorySuggestions) > 0 {
 		t.Category = t.CategorySuggestions[0].ID
 	}
-	if _, err := s.Store.Transactions.InsertOne(ctx, t); err != nil && !mongox.IsDuplicate(err) {
-		return err
+	_, err = s.Store.Transactions.InsertOne(ctx, t)
+	if mongox.IsDuplicate(err) {
+		return nil
 	}
-	return nil
+	return err
 }
 
 var errTxNotFound = problem.NotFound("transaction_not_found", "bank transaction not found")
@@ -95,7 +100,7 @@ var errTxNotFound = problem.NotFound("transaction_not_found", "bank transaction 
 // reconcile marks a transaction as reconciled by a payment (within the payment transaction).
 func reconcile(ctx context.Context, st *store.Store, id, paymentID, site string) error {
 	res, err := st.Transactions.UpdateOne(ctx, bson.D{{Key: "_id", Value: id}, {Key: "site_id", Value: site},
-		{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{TxNew, TxSuggested}}}}},
+		{Key: "status", Value: openTx}},
 		bson.D{{Key: "$set", Value: bson.D{{Key: "status", Value: TxReconciled}, {Key: "payment_id", Value: paymentID}}}})
 	if err != nil {
 		return err
@@ -108,14 +113,11 @@ func reconcile(ctx context.Context, st *store.Store, id, paymentID, site string)
 
 // LoadTransaction returns a bank transaction.
 func (s *Service) LoadTransaction(ctx context.Context, id string) (Transaction, error) {
-	t, found, err := store.Get[Transaction](ctx, s.Store.Transactions, store.ByID(id))
-	switch {
-	case err != nil:
-		return t, unavailable(err)
-	case !found:
-		return t, errTxNotFound
+	t, found, err := mongox.Get[Transaction](ctx, s.Store.Transactions, mongox.ByID(id))
+	if err == nil && !found {
+		err = errTxNotFound
 	}
-	return t, nil
+	return t, store.Problem(err, settled)
 }
 
 // Confirm records the payment matching t; without allocations the best suggestion is used.
@@ -127,13 +129,7 @@ func (s *Service) Confirm(ctx context.Context, t Transaction, allocations []Allo
 		best := t.Suggestions[0]
 		allocations = []Allocation{{Kind: best.Kind, ID: best.ID, AmountCents: best.AmountCents}}
 	}
-	if method == "" {
-		method = "transfer"
-	}
-	amount := t.AmountCents
-	if amount < 0 {
-		amount = -amount
-	}
+	amount := max(t.AmountCents, -t.AmountCents)
 	var fees int64
 	if t.AmountCents > 0 {
 		var total int64
@@ -142,54 +138,44 @@ func (s *Service) Confirm(ctx context.Context, t Transaction, allocations []Allo
 		}
 		fees = max(0, total-amount) // grouped payouts: the difference is the provider commission
 	}
-	return s.Record(ctx, Input{SiteID: t.SiteID, Date: t.BookingDate, Method: method, Incoming: t.AmountCents > 0,
+	return s.Record(ctx, Input{SiteID: t.SiteID, Date: t.BookingDate, Method: cmp.Or(method, "transfer"), Incoming: t.AmountCents > 0,
 		AmountCents: amount, FeesCents: fees, Reference: t.ID, BankTransactionID: t.ID, Allocations: allocations})
 }
 
 // Ignore marks t as not to be reconciled (internal transfer, bank fees...).
 func (s *Service) Ignore(ctx context.Context, t Transaction) error {
-	err := s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
-		res, err := s.Store.Transactions.UpdateOne(ctx, bson.D{{Key: "_id", Value: t.ID},
-			{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{TxNew, TxSuggested}}}}},
+	err := s.Store.Tx(ctx, []audit.Record{s.TxRecord(ctx, "finance.payment.ignore_transaction", t)}, func(ctx context.Context) error {
+		res, err := s.Store.Transactions.UpdateOne(ctx, bson.D{{Key: "_id", Value: t.ID}, {Key: "status", Value: openTx}},
 			bson.D{{Key: "$set", Value: bson.D{{Key: "status", Value: TxIgnored}}}})
 		if err == nil && res.MatchedCount == 0 {
 			err = problem.Conflict("transaction_not_open", "the bank transaction is already handled")
 		}
-		return store.Effects{Audit: []audit.Record{store.Record(ctx, "finance.payment.ignore_transaction",
-			access.ARN("account", t.SiteID, t.AccountID).String())}}, err
+		return err
 	})
-	if err != nil {
-		return unavailable(err)
-	}
-	return nil
+	return store.Problem(err, settled)
+}
+
+// TxRecord returns the audit record of an action on t, which targets its bank account.
+func (s *Service) TxRecord(ctx context.Context, action string, t Transaction) audit.Record {
+	return s.Store.Record(ctx, action, access.ARN("account", t.SiteID, t.AccountID).String())
 }
 
 // TxFilter narrows a transaction list. PendingReview keeps the transactions a treasurer still has
 // to look at: not matched yet, or with a category nobody reviewed.
 type TxFilter struct {
-	Sites         []string
+	Site          string
 	Status        string
 	PendingReview bool
 }
 
 // ListTransactions returns a page of transactions matching f.
 func (s *Service) ListTransactions(ctx context.Context, f TxFilter, after string, limit int) ([]Transaction, error) {
-	d := bson.D{}
-	if f.Sites != nil {
-		d = append(d, bson.E{Key: "site_id", Value: bson.D{{Key: "$in", Value: f.Sites}}})
-	}
-	if f.Status != "" {
-		d = append(d, bson.E{Key: "status", Value: f.Status})
-	}
+	d := store.Where([2]string{"site_id", f.Site}, [2]string{"status", f.Status})
 	if f.PendingReview {
 		d = append(d, bson.E{Key: "$or", Value: bson.A{
 			bson.D{{Key: "category_reviewed", Value: bson.D{{Key: "$ne", Value: true}}}},
-			bson.D{{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{TxNew, TxSuggested}}}}},
+			bson.D{{Key: "status", Value: openTx}},
 		}})
 	}
-	out, err := store.Page[Transaction](ctx, s.Store.Transactions, d, after, limit)
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	return out, nil
+	return store.Page[Transaction](ctx, s.Store.Transactions, d, after, limit)
 }

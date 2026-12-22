@@ -6,133 +6,115 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/testenv"
 )
 
-func setup(t *testing.T) (*testenv.Upstream, *clients.Inventory, *clients.Files, *clients.Vision) {
-	up := testenv.NewUpstream(t)
-	hc := clients.NewHTTP(5 * time.Second)
-	return up, &clients.Inventory{BaseURL: up.Server.URL + "/", HTTP: hc}, &clients.Files{BaseURL: up.Server.URL, HTTP: hc},
-		&clients.Vision{BaseURL: up.Server.URL, HTTP: hc, Signer: testenv.Signer(t)}
-}
-
 func status(err error) int { return problem.From(err).Status }
 
+// answering returns the URL of a server always answering body.
+func answering(t *testing.T, body string) string {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(body)) }))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+// asService fails unless the service was last called as the borrowing service principal.
+func asService(t *testing.T, up *testenv.Upstream, service string) {
+	t.Helper()
+	v, err := principal.NewVerifier(testenv.Signer(t).PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok, _ := up.Token(service)
+	if p, err := v.Verify(tok); err != nil || p.Kind != principal.KindService || p.ID != "borrowing" || p.RequestID != "req-1" {
+		t.Fatalf("%s called as %+v: %v", service, p, err)
+	}
+}
+
 func TestInventory(t *testing.T) {
-	up, inv, _, _ := setup(t)
+	up := testenv.NewUpstream(t)
+	inv := clients.NewInventory(up.URL)
 	up.AddItem(clients.Item{ID: "01J0000000000000000000000A", Name: "Scie", SiteID: "paris", Status: "available", ShortCode: "A-XYZ"})
-	ctx := testenv.As(testenv.Member)
+	ctx := testkit.As(testenv.Member)
 	it, err := inv.Item(ctx, "01J0000000000000000000000A")
 	if err != nil || it.Name != "Scie" {
 		t.Fatalf("item %+v %v", it, err)
 	}
-	if up.Token("inventory") != "token-"+testenv.Member {
-		t.Fatal("principal token not forwarded")
+	if tok, _ := up.Token("inventory"); tok != "token-"+testenv.Member {
+		t.Fatal("caller token not forwarded")
 	}
 	if it, err = inv.Resolve(ctx, "A-XYZ"); err != nil || it.ID != "01J0000000000000000000000A" {
 		t.Fatalf("resolve %+v %v", it, err)
 	}
-	if _, err := inv.Item(ctx, "missing"); !errors.Is(err, clients.ErrNotFound) {
-		t.Fatalf("missing: %v", err)
-	}
-	cases := map[int]int{http.StatusForbidden: 0, http.StatusUnauthorized: 0, http.StatusRequestEntityTooLarge: 413,
-		http.StatusUnsupportedMediaType: 415, http.StatusBadRequest: 422, http.StatusTooManyRequests: 503,
-		http.StatusInternalServerError: 503, http.StatusTeapot: 502}
-	for in, want := range cases {
-		up.Force("/v1/inventory", in)
-		_, err := inv.Item(ctx, "x")
-		if want == 0 && !errors.Is(err, clients.ErrForbidden) || want != 0 && status(err) != want {
-			t.Fatalf("status %d: %v", in, err)
-		}
-	}
-	up.Force("/v1/inventory", 0)
-	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("{")) }))
-	defer bad.Close()
-	if _, err := (&clients.Inventory{BaseURL: bad.URL, HTTP: http.DefaultClient}).Item(ctx, "x"); status(err) != 502 {
-		t.Fatalf("invalid body: %v", err)
-	}
-	if _, err := (&clients.Inventory{BaseURL: "http://127.0.0.1:1", HTTP: http.DefaultClient}).Item(ctx, "x"); status(err) != 503 {
-		t.Fatalf("unreachable: %v", err)
-	}
-	if _, err := (&clients.Inventory{BaseURL: "://bad", HTTP: http.DefaultClient}).Item(ctx, "x"); err == nil {
-		t.Fatal("invalid base URL accepted")
-	}
 }
 
 func TestFiles(t *testing.T) {
-	up, _, files, _ := setup(t)
+	up := testenv.NewUpstream(t)
 	up.AddFile("F1", "atl:borrowing:paris:sheet/S", []byte("photo-bytes"))
-	ctx := testenv.As(testenv.Member)
-	f, err := files.Get(ctx, "F1")
-	if err != nil || f.Owner != "atl:borrowing:paris:sheet/S" {
-		t.Fatalf("get %+v %v", f, err)
+	ctx := testkit.As(testenv.Member)
+	files := clients.NewFiles(up.URL, 11)
+	if owner, err := files.Owner(ctx, "F1"); err != nil || owner != "atl:borrowing:paris:sheet/S" {
+		t.Fatalf("owner %q %v", owner, err)
 	}
-	data, err := files.Download(ctx, "F1", 100)
+	data, err := files.Download(ctx, "F1")
 	if err != nil || string(data) != "photo-bytes" {
 		t.Fatalf("download %q %v", data, err)
 	}
-	if _, err := files.Download(ctx, "F1", 3); status(err) != 413 {
+	if tok, _ := up.Token("files"); tok != "token-"+testenv.Member {
+		t.Fatal("caller token not forwarded to files")
+	}
+	if tok, called := up.Token("storage"); !called || tok != "" {
+		t.Fatalf("object storage called %v with token %q", called, tok)
+	}
+	if _, err := clients.NewFiles(up.URL, 10).Download(ctx, "F1"); status(err) != http.StatusRequestEntityTooLarge {
 		t.Fatalf("too large: %v", err)
 	}
-	if _, err := files.Download(ctx, "missing", 3); !errors.Is(err, clients.ErrNotFound) {
+	if _, err := files.Download(ctx, "missing"); !errors.Is(err, svcclient.ErrNotFound) {
 		t.Fatalf("missing: %v", err)
 	}
 	up.Force("/blob/", http.StatusInternalServerError)
-	if _, err := files.Download(ctx, "F1", 100); status(err) != 503 {
+	if _, err := files.Download(ctx, "F1"); status(err) != http.StatusServiceUnavailable {
 		t.Fatalf("storage down: %v", err)
 	}
-	invalid := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"url":"http://127.0.0.1:1/x"}`))
-	}))
-	defer invalid.Close()
-	if _, err := (&clients.Files{BaseURL: invalid.URL, HTTP: http.DefaultClient}).Download(ctx, "F1", 10); status(err) != 503 {
-		t.Fatalf("unreachable storage: %v", err)
-	}
-	broken := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"url":"::"}`))
-	}))
-	defer broken.Close()
-	if _, err := (&clients.Files{BaseURL: broken.URL, HTTP: http.DefaultClient}).Download(ctx, "F1", 10); status(err) != 502 {
+	if _, err := clients.NewFiles(answering(t, `{"url":"::"}`), 10).Download(ctx, "F1"); status(err) != http.StatusBadGateway {
 		t.Fatalf("invalid URL: %v", err)
 	}
 }
 
 func TestVision(t *testing.T) {
-	up, _, _, vision := setup(t)
-	birth := "1999-04-01"
-	up.Identity = clients.Identity{DocumentType: "fr_id_card", FirstName: "Élodie", LastName: "Martin", BirthDate: &birth, Confidence: 0.9}
+	up := testenv.NewUpstream(t)
+	vision := clients.NewVision(up.URL+"/", testenv.Signer(t))
+	up.Identity = clients.Identity{DocumentType: "fr_id_card", FirstName: "Élodie", LastName: "Martin", BirthDate: new("1999-04-01"), Confidence: 0.9}
 	up.Codes = []clients.Code{{ImageIndex: 1, Text: "https://x/q/A-1", Format: "qr"}}
-	ctx := testenv.As(testenv.Member)
-	id, err := vision.ExtractIdentity(ctx, clients.Image{Data: testenv.JPEG}, "auto")
+	ctx := testkit.As(testenv.Member)
+	img := clients.Image{Name: "a", Data: testenv.JPEG}
+	id, err := vision.ExtractIdentity(ctx, img, "auto")
 	if err != nil || id.FirstName != "Élodie" || id.Warnings == nil {
 		t.Fatalf("extract %+v %v", id, err)
 	}
-	v, _ := principal.NewVerifier(testenv.Signer(t).PublicKey())
-	p, err := v.Verify(up.Token("vision"))
-	if err != nil || p.Kind != principal.KindService || p.ID != "borrowing" || p.RequestID != "req-1" {
-		t.Fatalf("service principal %+v %v", p, err)
-	}
-	codes, err := vision.DetectQR(ctx, []clients.Image{{Name: "a", Data: testenv.JPEG}, {Data: testenv.JPEG}})
+	asService(t, up, "vision")
+	codes, err := vision.DetectQR(ctx, []clients.Image{img, img})
 	if err != nil || len(codes) != 1 || codes[0].ImageIndex != 1 {
 		t.Fatalf("detect %+v %v", codes, err)
 	}
-	up.Force("/v1/detect", http.StatusForbidden)
-	if _, err := vision.DetectQR(ctx, nil); status(err) != 502 {
-		t.Fatalf("rejected: %v", err)
+	for answer, want := range map[int]int{
+		http.StatusUnauthorized: 502, http.StatusForbidden: 502, http.StatusNotFound: 502, http.StatusTeapot: 502,
+		http.StatusRequestEntityTooLarge: 413, http.StatusUnsupportedMediaType: 415,
+		http.StatusBadRequest: 422, http.StatusUnprocessableEntity: 422,
+		http.StatusTooManyRequests: 503, http.StatusInternalServerError: 503,
+	} {
+		up.Force("/v1/detect", answer)
+		if _, err := vision.DetectQR(ctx, []clients.Image{img}); status(err) != want {
+			t.Errorf("vision answers %d: %v, want %d", answer, err, want)
+		}
 	}
-	up.Force("/v1/detect", http.StatusServiceUnavailable)
-	if _, err := vision.DetectQR(ctx, nil); status(err) != 503 {
-		t.Fatalf("down: %v", err)
-	}
-	if _, err := (&clients.Vision{BaseURL: up.Server.URL}).DetectQR(context.Background(), nil); status(err) != 503 {
+	if _, err := clients.NewVision(up.URL, nil).DetectQR(context.Background(), nil); status(err) != 503 {
 		t.Fatalf("unconfigured: %v", err)
-	}
-	if _, err := (&clients.Vision{BaseURL: "://bad", Signer: testenv.Signer(t)}).DetectQR(ctx, nil); status(err) != 500 {
-		t.Fatalf("invalid URL: %v", err)
 	}
 }

@@ -6,13 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/text"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/text"
 )
 
 // Category limits.
@@ -50,17 +49,11 @@ func (in CategoryInput) normalize() (CategoryInput, error) {
 	in.Description = strings.TrimSpace(in.Description)
 	in.Attributes = normalizeSchema(in.Attributes)
 	f := map[string]string{}
-	if in.Name == "" || len([]rune(in.Name)) > MaxName {
+	if in.Name == "" {
 		f["name"] = "required"
 	}
-	if len([]rune(in.Description)) > MaxDescription {
-		f["description"] = "max"
-	}
 	validateSchema(in.Attributes, f)
-	if len(f) > 0 {
-		return in, problem.Validation(f)
-	}
-	return in, nil
+	return in, problem.Invalid(f)
 }
 
 func (c *Category) apply(in CategoryInput) {
@@ -68,7 +61,7 @@ func (c *Category) apply(in CategoryInput) {
 }
 
 func (s *Service) putCategory(ctx context.Context, c Category, action string) error {
-	c.UpdatedAt = s.now()
+	c.UpdatedAt = s.Clock.Now()
 	return s.save(ctx, write{coll: s.Store.Categories, typ: TypeCategory, id: c.ID, version: c.Version, doc: c, action: action})
 }
 
@@ -78,14 +71,14 @@ func (s *Service) CreateCategory(ctx context.Context, in CategoryInput) (Categor
 	if err != nil {
 		return Category{}, err
 	}
-	c := Category{ID: ids.New(), Version: 1, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.now()}
+	c := Category{ID: ids.New(), Version: 1, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now()}
 	c.apply(in)
 	return c, s.putCategory(ctx, c, actionCreate)
 }
 
 // LoadCategory returns a live category.
 func (s *Service) LoadCategory(ctx context.Context, id string) (Category, error) {
-	return load[Category](ctx, s.Store.Categories, TypeCategory, id, false)
+	return load[Category](ctx, s.Store.Categories, TypeCategory, id)
 }
 
 // UpdateCategory replaces the editable fields of c. A schema change is refused when it would
@@ -105,10 +98,9 @@ func (s *Service) UpdateCategory(ctx context.Context, c Category, in CategoryInp
 
 // checkSchema verifies that every live product of a category stays valid under schema.
 func (s *Service) checkSchema(ctx context.Context, categoryID string, schema Schema) error {
-	f := bson.D{{Key: "deleted_at", Value: nil}, {Key: "category_id", Value: categoryID}}
-	ps, err := store.Page[Product](ctx, s.Store.Products, f, "", maxSchemaCheck)
+	ps, err := store.Page[Product](ctx, s.Store.Products, mongox.NotDeleted(store.By("category_id", categoryID)), "", maxSchemaCheck)
 	if err != nil {
-		return unavailable(err)
+		return err
 	}
 	var broken []string
 	for _, p := range ps {
@@ -127,27 +119,34 @@ func (s *Service) checkSchema(ctx context.Context, categoryID string, schema Sch
 
 // DeleteCategory soft-deletes c; categories still used by live products cannot be deleted.
 func (s *Service) DeleteCategory(ctx context.Context, c Category) error {
-	n, err := s.Store.Products.CountDocuments(ctx, bson.D{{Key: "deleted_at", Value: nil}, {Key: "category_id", Value: c.ID}})
+	n, err := s.Store.Products.CountDocuments(ctx, mongox.NotDeleted(store.By("category_id", c.ID)))
 	switch {
 	case err != nil:
-		return unavailable(err)
+		return store.Unavailable(err)
 	case n > 0:
 		return problem.Conflict("category_in_use", fmt.Sprintf("%d product(s) still use this category", n))
 	}
-	now := s.now()
-	purge := now.Add(s.PurgeDelay)
-	c.DeletedAt, c.PurgeAt, c.NameKey = &now, &purge, ""
+	now := s.Clock.Now()
+	c.DeletedAt, c.PurgeAt, c.NameKey = &now, new(now.Add(s.PurgeDelay)), ""
 	c.Version++
 	return s.putCategory(ctx, c, actionDelete)
 }
 
+// LoadDeletedCategory returns a soft-deleted category.
+func (s *Service) LoadDeletedCategory(ctx context.Context, id string) (Category, error) {
+	return loadDeleted[Category](ctx, s.Store.Categories, TypeCategory, id)
+}
+
+// RestoreCategory brings back a soft-deleted category (fails when its name was reused).
+func (s *Service) RestoreCategory(ctx context.Context, c Category) (Category, error) {
+	c.DeletedAt, c.PurgeAt, c.NameKey = nil, nil, text.Fold(c.Name)
+	c.Version++
+	return c, s.putCategory(ctx, c, actionRestore)
+}
+
 // ListCategories returns a page of categories (live ones, or only deleted ones).
 func (s *Service) ListCategories(ctx context.Context, deleted bool, after string, limit int) ([]Category, error) {
-	cs, err := store.Page[Category](ctx, s.Store.Categories, deletedFilter(deleted), after, limit)
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	return cs, nil
+	return store.Page[Category](ctx, s.Store.Categories, store.Deleted(deleted), after, limit)
 }
 
 // categoryOf returns the schema of a live category ("" means no category, empty schema).
@@ -162,11 +161,7 @@ func (s *Service) categoryOf(ctx context.Context, id string) (Schema, error) {
 	return c.Attributes, err
 }
 
-// FindCategoryByName returns the live category whose folded name matches name.
-func (s *Service) FindCategoryByName(ctx context.Context, name string) (Category, bool, error) {
-	c, found, err := store.Get[Category](ctx, s.Store.Categories, bson.D{{Key: "name_key", Value: text.Fold(strings.TrimSpace(name))}})
-	if err != nil {
-		return c, false, unavailable(err)
-	}
-	return c, found, nil
+// FindCategoryByName returns the live category whose folded name matches name, or a 404 problem.
+func (s *Service) FindCategoryByName(ctx context.Context, name string) (Category, error) {
+	return store.Load[Category](ctx, s.Store.Categories, store.By("name_key", text.Fold(strings.TrimSpace(name))), notFound(TypeCategory))
 }

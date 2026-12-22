@@ -45,13 +45,7 @@ type Config struct {
 // Load reads and validates the configuration.
 func Load() (Config, error) {
 	var l config.Loader
-	c := Config{Common: config.LoadCommon(&l, "mcp")}
-	if c.HTTPAddr == ":8080" {
-		c.HTTPAddr = l.String("HTTP_ADDR", ":8096")
-	}
-	if c.MetricsAddr == ":9090" {
-		c.MetricsAddr = l.String("METRICS_ADDR", ":9196")
-	}
+	c := Config{Common: config.LoadCommonAt(&l, "mcp", ":8096", ":9196")}
 	c.GatewayURL = strings.TrimSuffix(l.String("GATEWAY_URL", "http://localhost:8080"), "/")
 	c.ResourceURL = l.String("MCP_RESOURCE_URL", "http://localhost:8096/mcp")
 	c.IssuerURL = l.String("OIDC_ISSUER_URL", "")

@@ -26,7 +26,7 @@ type issueQuery struct {
 }
 
 func (h *Handler) listIssues(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -39,8 +39,8 @@ func (h *Handler) listIssues(c *gin.Context) {
 		return
 	}
 	f := issue.Filter{Site: q.Site, ItemID: q.Item, Status: q.Status, Project: q.Project, Scope: s}
-	is, err := h.Issues.List(c.Request.Context(), f, after, p.Limit+1)
-	respond(c, is, err, p.Limit, func(v issue.Issue) string { return v.ID })
+	is, err := h.Issues.List(c.Request.Context(), f, after, limit+1)
+	httpx.WritePage(c, is, err, limit, func(v issue.Issue) string { return v.ID })
 }
 
 func (h *Handler) reportIssue(c *gin.Context) {

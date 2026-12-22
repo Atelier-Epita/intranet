@@ -7,11 +7,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/store"
 )
 
@@ -25,12 +23,6 @@ type TaskView struct {
 	AssigneeID string `json:"assignee_id,omitempty"`
 }
 
-// View returns the open task of a plan.
-func (pl Plan) View() TaskView {
-	return TaskView{Task: *pl.OpenTask, PlanID: pl.ID, ItemID: pl.ItemID, SiteID: pl.SiteID, Title: pl.Title,
-		AssigneeID: pl.AssigneeID}
-}
-
 // Tasks returns up to limit open tasks after the given task ID (ascending task ID).
 func (s *Service) Tasks(ctx context.Context, f Filter, after string, limit int) ([]TaskView, error) {
 	cond := bson.D{{Key: "$exists", Value: true}}
@@ -38,38 +30,21 @@ func (s *Service) Tasks(ctx context.Context, f Filter, after string, limit int) 
 		cond = append(cond, bson.E{Key: "$gt", Value: after})
 	}
 	d := append(f.bson(), bson.E{Key: "open_task.id", Value: cond})
-	cur, err := s.Store.Plans.Find(ctx, d, options.Find().SetSort(bson.D{{Key: "open_task.id", Value: 1}}).SetLimit(int64(limit)))
-	if err != nil {
-		return nil, unavailable(err)
+	pls, err := mongox.Find[Plan](ctx, s.Store.Plans, d, options.Find().SetSort(bson.D{{Key: "open_task.id", Value: 1}}).SetLimit(int64(limit)))
+	out := make([]TaskView, len(pls))
+	for i, pl := range pls {
+		out[i] = TaskView{Task: *pl.OpenTask, PlanID: pl.ID, ItemID: pl.ItemID, SiteID: pl.SiteID, Title: pl.Title, AssigneeID: pl.AssigneeID}
 	}
-	var pls []Plan
-	if err := cur.All(ctx, &pls); err != nil {
-		return nil, unavailable(err)
-	}
-	out := make([]TaskView, 0, len(pls))
-	for _, pl := range pls {
-		out = append(out, pl.View())
-	}
-	return out, nil
+	return out, unavailable(err)
 }
 
 // PlanOfTask returns the plan holding an open task.
 func (s *Service) PlanOfTask(ctx context.Context, taskID string) (Plan, error) {
-	pl, found, err := store.FindOne[Plan](ctx, s.Store.Plans, bson.D{{Key: "open_task.id", Value: taskID}})
-	switch {
-	case err != nil:
-		return pl, unavailable(err)
-	case !found:
-		return pl, errTaskNotFound
-	}
-	return pl, nil
+	return store.Load[Plan](ctx, s.Store.Plans, bson.D{{Key: "open_task.id", Value: taskID}}, errTaskNotFound, unavailable)
 }
 
 // Complete closes an open task; the plan restarts from now and the current use count.
 func (s *Service) Complete(ctx context.Context, taskID, notes string) (Plan, error) {
-	if len([]rune(notes)) > 4000 {
-		return Plan{}, problem.Validation(map[string]string{"notes": "max"})
-	}
 	pl, err := s.PlanOfTask(ctx, taskID)
 	if err != nil {
 		return pl, err
@@ -79,43 +54,36 @@ func (s *Service) Complete(ctx context.Context, taskID, notes string) (Plan, err
 		return pl, err
 	}
 	t := *pl.OpenTask
-	expected, now := pl.Version, s.now()
+	now := s.Clock.Now()
 	pl.OpenTask, pl.LastDoneAt, pl.LastDoneUses = nil, &now, it.UseCount
 	pl.NextDueAt = pl.nextDue()
 	data := TaskData{ItemID: pl.ItemID, TaskID: t.ID, DueAt: t.DueAt, Reason: t.Reason, AssigneeID: pl.AssigneeID,
 		CompletedBy: principal.FromContext(ctx).ID, Notes: notes}
-	err = s.save(ctx, &pl, expected, "task_complete", eventstore.Change{Type: EventTaskCompleted, Data: data})
+	err = s.save(ctx, &pl, "task_complete", EventTaskCompleted, data)
 	return pl, err
 }
 
 // open creates the task of a due plan.
 func (s *Service) open(ctx context.Context, pl Plan, reason string) error {
-	now := s.now()
+	now := s.Clock.Now()
 	due := now
 	if pl.NextDueAt != nil && reason == ReasonDays {
 		due = *pl.NextDueAt
 	}
-	expected := pl.Version
 	pl.OpenTask = &Task{ID: ids.New(), DueAt: due, Reason: reason, CreatedAt: now}
 	pl.NextDueAt = nil
 	data := TaskData{ItemID: pl.ItemID, TaskID: pl.OpenTask.ID, DueAt: due, Reason: reason, AssigneeID: pl.AssigneeID}
-	return s.save(ctx, &pl, expected, "task_due", eventstore.Change{Type: EventTaskDue, Data: data})
+	return s.save(ctx, &pl, "task_due", EventTaskDue, data)
 }
 
 func (s *Service) due(ctx context.Context, filter bson.D) ([]Plan, error) {
 	base := bson.D{{Key: "active", Value: true}, {Key: "open_task", Value: nil}, {Key: "deleted_at", Value: nil}}
-	cur, err := mongox.Primary(s.Store.Plans).Find(ctx, append(filter, base...), options.Find().SetLimit(1000))
-	if err != nil {
-		return nil, err
-	}
-	var out []Plan
-	return out, cur.All(ctx, &out)
+	return mongox.Find[Plan](ctx, mongox.Primary(s.Store.Plans), append(filter, base...), options.Find().SetLimit(1000))
 }
 
 // Generate opens the tasks of plans due by date or by use count; it returns the number opened.
 func (s *Service) Generate(ctx context.Context) (int, error) {
-	ctx = principal.WithContext(ctx, principal.Principal{ID: "inventory", Kind: principal.KindService})
-	byDate, err := s.due(ctx, bson.D{{Key: "next_due_at", Value: bson.D{{Key: "$lte", Value: s.now()}}}})
+	byDate, err := s.due(ctx, bson.D{{Key: "next_due_at", Value: bson.D{{Key: "$lte", Value: s.Clock.Now()}}}})
 	if err != nil {
 		return 0, err
 	}

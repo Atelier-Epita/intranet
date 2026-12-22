@@ -5,18 +5,19 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/lease"
-	"github.com/Atelier-Epita/intranet/pkg/outbox"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/provider"
-	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/store"
 )
 
 const (
@@ -47,7 +48,7 @@ func (s *Service) Sync(ctx context.Context, c Connection) (SyncResult, error) {
 // Backfill imports the transactions booked since from (at most ten years back) that are not known
 // yet, in provider calls of at most periodDays. Banks may limit how far back they answer.
 func (s *Service) Backfill(ctx context.Context, c Connection, from time.Time) (SyncResult, error) {
-	from, today := provider.Day(from), provider.Day(s.now())
+	from, today := provider.Day(from), provider.Day(s.Clock.Now())
 	if from.After(today) || from.Before(today.Add(-maxBackfill)) {
 		return SyncResult{}, problem.Validation(map[string]string{"from": "range"})
 	}
@@ -92,7 +93,7 @@ func syncProblem(err error) error {
 
 func (s *Service) syncAccounts(ctx context.Context, c Connection, backfillFrom *time.Time) (SyncResult, error) {
 	var res SyncResult
-	p, ok := s.Providers.Get(c.Provider)
+	p, ok := s.Providers[c.Provider]
 	if !ok {
 		return res, errProviderDisabled
 	}
@@ -136,7 +137,7 @@ func (s *Service) relink(ctx context.Context, c Connection, pa provider.Account)
 }
 
 func (s *Service) upsertAccount(ctx context.Context, c Connection, pa provider.Account) (Account, error) {
-	now := s.now()
+	now := s.Clock.Now()
 	if err := s.relink(ctx, c, pa); err != nil {
 		return Account{}, unavailable(err)
 	}
@@ -162,7 +163,7 @@ func (s *Service) upsertAccount(ctx context.Context, c Connection, pa provider.A
 // window returns the dates to read: from backfillFrom when set, else from the last synced date
 // minus the overlap, else the lookback.
 func (s *Service) window(a Account, backfillFrom *time.Time) (from, to time.Time) {
-	to = provider.Day(s.now())
+	to = provider.Day(s.Clock.Now())
 	switch {
 	case backfillFrom != nil:
 		from = *backfillFrom
@@ -226,7 +227,7 @@ func (s *Service) unknown(ctx context.Context, a Account, txs []provider.Transac
 	for _, t := range txs {
 		refs = append(refs, t.ID)
 	}
-	known, err := store.Find[struct {
+	known, err := mongox.Find[struct {
 		ProviderID string `bson:"provider_id"`
 	}](ctx, s.Store.Transactions, bson.D{{Key: "account_id", Value: a.ID}, {Key: "provider_id", Value: bson.D{{Key: "$in", Value: refs}}}},
 		options.Find().SetProjection(bson.D{{Key: "provider_id", Value: 1}}))
@@ -237,7 +238,7 @@ func (s *Service) unknown(ctx context.Context, a Account, txs []provider.Transac
 	for _, k := range known {
 		seen[k.ProviderID] = true
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	var out []Transaction
 	for _, t := range txs {
 		if seen[t.ID] || t.ID == "" {
@@ -254,45 +255,29 @@ func (s *Service) unknown(ctx context.Context, a Account, txs []provider.Transac
 		}
 		out = append(out, tx)
 	}
-	slices.SortStableFunc(out, func(x, y Transaction) int {
-		if x.BookingDate < y.BookingDate {
-			return -1
-		}
-		if x.BookingDate > y.BookingDate {
-			return 1
-		}
-		return 0
-	})
+	slices.SortStableFunc(out, func(x, y Transaction) int { return strings.Compare(x.BookingDate, y.BookingDate) })
 	return out, nil
 }
 
 // importBatch inserts txs with their events; the last batch also advances the account sync date.
 func (s *Service) importBatch(ctx context.Context, a Account, txs []Transaction, last bool, until time.Time) error {
-	rec := store.Record(ctx, "bank.account.sync", a.ARN().String()).WithRef("connection", a.ConnectionID)
-	err := s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
+	eff := docstore.Effects{Audit: []audit.Record{
+		s.Store.Record(ctx, "bank.account.sync", a.ARN().String()).WithRef("connection", a.ConnectionID)}}
+	for _, t := range txs {
+		eff.Events = append(eff.Events, docstore.Event{Type: EventTxImported, Subject: t.ID, Site: t.SiteID, Data: imported(t)})
+	}
+	err := s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
 		if len(txs) > 0 {
 			if _, err := s.Store.Transactions.InsertMany(ctx, txs); err != nil {
-				return err
-			}
-			msgs := make([]outbox.Message, 0, len(txs))
-			for _, t := range txs {
-				m, err := store.Message(ctx, EventTxImported, t.ID, t.SiteID, imported(t))
-				if err != nil {
-					return err
-				}
-				msgs = append(msgs, m)
-			}
-			if err := s.Store.Enqueue(ctx, msgs...); err != nil {
-				return err
+				return eff, err
 			}
 		}
 		if !last {
-			return nil
+			return eff, nil
 		}
-		now := s.now()
-		_, err := s.Store.Accounts.UpdateOne(ctx, store.ByID(a.ID), bson.D{{Key: "$set", Value: bson.D{
-			{Key: "synced_until", Value: until}, {Key: "last_sync_at", Value: now}}}})
-		return err
+		_, err := s.Store.Accounts.UpdateOne(ctx, mongox.ByID(a.ID), bson.D{{Key: "$set", Value: bson.D{
+			{Key: "synced_until", Value: until}, {Key: "last_sync_at", Value: s.Clock.Now()}}}})
+		return eff, err
 	})
 	if err != nil {
 		return unavailable(fmt.Errorf("bank: import account %s: %w", a.ID, err))

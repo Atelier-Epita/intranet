@@ -17,8 +17,9 @@ import (
 )
 
 func (h *Handler) history(c *gin.Context) {
-	p, _, ok := params(c)
-	if !ok {
+	p, err := pagination.Parse(c.Query("limit"), c.Query("cursor"))
+	if err != nil {
+		httpx.Fail(c, err)
 		return
 	}
 	id, ok := h.requireSelfOrRead(c)
@@ -50,7 +51,7 @@ func (h *Handler) gdprExport(c *gin.Context) {
 	ctx := c.Request.Context()
 	uid := sessionUser(c)
 	if uid == "" {
-		fail(c, problem.Forbidden("only signed-in users can export their data"))
+		httpx.Fail(c, problem.Forbidden("only signed-in users can export their data"))
 		return
 	}
 	exp, err := h.buildExport(ctx, uid)

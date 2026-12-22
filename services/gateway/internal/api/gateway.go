@@ -3,7 +3,6 @@
 package api
 
 import (
-	"context"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -26,8 +25,12 @@ import (
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/session"
 )
 
-// CookieName is the session cookie.
-const CookieName = "atl_session"
+// Cookies set by the gateway.
+const (
+	CookieName = "atl_session"
+	// LoginCookie binds pending OIDC flows to the browser that started them.
+	LoginCookie = "atl_login"
+)
 
 // DevUserID is the fixed Keycloak-like ID of the dev login user.
 const DevUserID = "00000000-0000-4000-8000-000000000001"
@@ -35,21 +38,11 @@ const DevUserID = "00000000-0000-4000-8000-000000000001"
 // AdminModeHeader enables admin mode when set to "1".
 const AdminModeHeader = "X-Atl-Admin-Mode"
 
-// OIDC is the identity provider client (oidcauth.Provider).
-type OIDC interface {
-	AuthURL(ctx context.Context, state, nonce, verifier string) (string, error)
-	Exchange(ctx context.Context, code, verifier, nonce string) (oidcauth.Identity, error)
-	Refresh(ctx context.Context, t oidcauth.Tokens) (oidcauth.Tokens, error)
-	Revoke(ctx context.Context, refresh string) error
-	EndSessionURL(ctx context.Context, idToken string) string
-	VerifyAccess(ctx context.Context, raw string, audiences []string) (oidcauth.Access, error)
-}
-
 // Gateway holds the dependencies of the HTTP handlers.
 type Gateway struct {
 	Cfg      gwconfig.Config
 	Sessions *session.Store
-	OIDC     OIDC // nil when OIDC is not configured
+	OIDC     *oidcauth.Provider // nil when OIDC is not configured
 	Signer   *principal.Signer
 	Authz    authzv1connect.AuthzServiceClient
 	APIKeys  *apikey.Authenticator
@@ -101,19 +94,28 @@ func (g *Gateway) requireRoute(c *gin.Context) {
 	}
 }
 
-func (g *Gateway) setCookie(c *gin.Context, id string, maxAge time.Duration) {
+// setCookie sets a cookie for path; a negative maxAge deletes it.
+func (g *Gateway) setCookie(c *gin.Context, name, value, path string, maxAge time.Duration) {
 	// Secure is only false in development; config enforces it elsewhere.
 	http.SetCookie(c.Writer, &http.Cookie{ //nolint:gosec // see above
-		Name: CookieName, Value: id, Path: "/", HttpOnly: true, Secure: g.Cfg.CookieSecure,
+		Name: name, Value: value, Path: path, HttpOnly: true, Secure: g.Cfg.CookieSecure,
 		SameSite: http.SameSiteLaxMode, MaxAge: int(maxAge.Seconds()),
 	})
 }
 
-func (g *Gateway) clearCookie(c *gin.Context) {
-	http.SetCookie(c.Writer, &http.Cookie{ //nolint:gosec // Secure is enforced outside development
-		Name: CookieName, Value: "", Path: "/", HttpOnly: true, Secure: g.Cfg.CookieSecure,
-		SameSite: http.SameSiteLaxMode, MaxAge: -1,
-	})
+func (g *Gateway) setSession(c *gin.Context, s *session.Session) {
+	g.setCookie(c, CookieName, s.ID, "/", g.Cfg.SessionAbsolute)
+}
+
+func (g *Gateway) clearSession(c *gin.Context) { g.setCookie(c, CookieName, "", "/", -time.Second) }
+
+// cookie returns the value of a request cookie, "" when missing.
+func cookie(c *gin.Context, name string) string {
+	ck, err := c.Request.Cookie(name)
+	if err != nil {
+		return ""
+	}
+	return ck.Value
 }
 
 // webURL returns an absolute URL of the web app for a relative path.
@@ -134,7 +136,5 @@ func SafeRedirect(v string) string {
 
 // unavailable builds a 503 problem with a specific code.
 func unavailable(code, detail string, err error) *problem.Problem {
-	p := problem.Unavailable(detail).Wrap(err)
-	p.Code = code
-	return p
+	return problem.Unavailable(detail).WithCode(code).Wrap(err)
 }

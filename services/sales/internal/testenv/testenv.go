@@ -1,14 +1,13 @@
-// Package testenv builds a sales environment on a test MongoDB with a fake authorizer.
+// Package testenv wires the sales services on a test MongoDB with fakes of the other services.
 package testenv
 
 import (
 	"context"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/dashboard"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
@@ -31,6 +30,7 @@ const PurgeDelay = 24 * time.Hour
 
 // Env groups the services wired on a fresh database.
 type Env struct {
+	testkit.Outbox
 	Store      *store.Store
 	Catalog    *catalog.Service
 	Promotions *promotion.Service
@@ -42,27 +42,7 @@ type Env struct {
 	Inventory  *Inventory
 	Finance    *Finance
 	Projects   *Projects
-	Clock      *Clock
-}
-
-// Clock is a settable time source.
-type Clock struct {
-	mu sync.Mutex
-	T  time.Time
-}
-
-// Now returns the clock time.
-func (c *Clock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.T
-}
-
-// Advance moves the clock forward.
-func (c *Clock) Advance(d time.Duration) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.T = c.T.Add(d)
+	Clock      *testkit.Clock
 }
 
 // New starts MongoDB (skipped with -short) and wires the services.
@@ -73,23 +53,18 @@ func New(t testing.TB) *Env {
 	if err := st.EnsureIndexes(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	clock := &Clock{T: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)}
-	e := &Env{Store: st, Clock: clock, Catalog: &catalog.Service{Store: st, PurgeDelay: PurgeDelay, Now: clock.Now},
-		Promotions: &promotion.Service{Store: st, Now: clock.Now}, Finance: NewFinance(), Projects: &Projects{}, Inventory: NewInventory()}
 	paris, err := time.LoadLocation("Europe/Paris")
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.Orders = &order.Service{Store: st, Catalog: e.Catalog, Promotions: e.Promotions, Finance: e.Finance, Location: paris, Now: clock.Now}
-	e.Production = &production.Service{Store: st, Orders: e.Orders, Catalog: e.Catalog, Projects: e.Projects,
-		PublicURL: "https://intranet.test", Now: clock.Now}
-	e.Dashboard = &dashboard.Service{Store: st, Now: clock.Now}
-	e.Purchasing = &purchasing.Service{Store: st, Production: e.Production, Purchases: e.Finance, Now: clock.Now}
-	e.Stock = &stock.Service{Store: st, Inventory: e.Inventory, Needs: e.Projects, Links: e.Purchasing, Now: clock.Now}
+	clock := testkit.NewClock(time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC))
+	e := &Env{Outbox: testkit.Outbox{DB: db}, Store: st, Clock: clock, Finance: NewFinance(), Projects: &Projects{}, Inventory: NewInventory()}
+	e.Catalog = &catalog.Service{Store: st, PurgeDelay: PurgeDelay, Clock: clock.Now}
+	e.Promotions = &promotion.Service{Store: st, Clock: clock.Now}
+	e.Orders = &order.Service{Store: st, Catalog: e.Catalog, Promotions: e.Promotions, Finance: e.Finance, Location: paris, Clock: clock.Now}
+	e.Production = &production.Service{Store: st, Orders: e.Orders, Projects: e.Projects, PublicURL: "https://intranet.test", Clock: clock.Now}
+	e.Dashboard = &dashboard.Service{Store: st, Clock: clock.Now}
+	e.Purchasing = &purchasing.Service{Store: st, Production: e.Production, Purchases: e.Finance, Clock: clock.Now}
+	e.Stock = &stock.Service{Store: st, Inventory: e.Inventory, Projects: e.Projects, Purchasing: e.Purchasing, Clock: clock.Now}
 	return e
-}
-
-// As returns ctx carrying a user principal.
-func As(userID string) context.Context {
-	return principal.WithContext(context.Background(), principal.Principal{ID: userID, Kind: principal.KindUser, RequestID: "req-1"})
 }

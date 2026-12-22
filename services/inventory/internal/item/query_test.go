@@ -31,7 +31,7 @@ func TestList(t *testing.T) {
 	a.LocationID, a.Tags, a.Category, a.Brand = shelf.ID, []string{"bois"}, "electro", "Bosch"
 	mustCreate(t, e, a)
 	b := consumable("Fil PLA", 1)
-	b.LocationID, b.ProjectID, b.LowStockThreshold = room.ID, "p1", ptr(2.0)
+	b.LocationID, b.ProjectID, b.LowStockThreshold = room.ID, "p1", new(2.0)
 	mustCreate(t, e, b)
 	c := tool("Scie")
 	c.SiteID, c.Status = "strasbourg", item.StatusBroken

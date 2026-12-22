@@ -2,10 +2,9 @@ package discordapi
 
 import (
 	"context"
-	"errors"
-	"fmt"
+	"maps"
 	"slices"
-	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -106,14 +105,11 @@ func (f *Fake) MemberRoles(guildID, userID string) []string {
 func (f *Fake) Events(guildID string) map[string]ScheduledEvent {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	out := map[string]ScheduledEvent{}
-	for k, v := range f.events[guildID] {
-		out[k] = v
-	}
-	return out
+	return maps.Clone(f.events[guildID])
 }
 
-func (f *Fake) call(name string) error {
+// do counts a call and runs fn under the lock, unless Fail is set.
+func (f *Fake) do(name string, fn func() error) error {
 	if f.Before != nil {
 		f.Before(name)
 	}
@@ -123,213 +119,169 @@ func (f *Fake) call(name string) error {
 	if f.Fail {
 		return problem.Unavailable("Discord unavailable")
 	}
-	return nil
+	return fn()
 }
 
-func (f *Fake) guild(id string) error {
-	if _, ok := f.guilds[id]; !ok {
-		return ErrNotFound
-	}
-	return nil
+// inGuild is do for the calls failing with ErrNotFound in an unknown guild.
+func (f *Fake) inGuild(name, guildID string, fn func()) error {
+	return f.do(name, func() error {
+		if _, ok := f.guilds[guildID]; !ok {
+			return ErrNotFound
+		}
+		fn()
+		return nil
+	})
 }
 
 // BotUserID implements API.
 func (f *Fake) BotUserID(context.Context) (string, error) {
-	return f.BotID, f.call("BotUserID")
+	return f.BotID, f.do("BotUserID", func() error { return nil })
 }
 
 // Guilds implements API.
-func (f *Fake) Guilds(context.Context) ([]Guild, error) {
-	if err := f.call("Guilds"); err != nil {
-		return nil, err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	out := make([]Guild, 0, len(f.guilds))
-	for _, g := range f.guilds {
-		out = append(out, g)
-	}
-	sort.Slice(out, func(i, j int) bool { return less(out[i].ID, out[j].ID) })
-	return out, nil
+func (f *Fake) Guilds(context.Context) (out []Guild, err error) {
+	err = f.do("Guilds", func() error {
+		out = slices.SortedFunc(maps.Values(f.guilds), func(a, b Guild) int { return CompareIDs(a.ID, b.ID) })
+		return nil
+	})
+	return out, err
 }
 
 // Guild implements API.
-func (f *Fake) Guild(_ context.Context, id string) (Guild, error) {
-	if err := f.call("Guild"); err != nil {
-		return Guild{}, err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.guilds[id], f.guild(id)
+func (f *Fake) Guild(_ context.Context, id string) (out Guild, err error) {
+	err = f.inGuild("Guild", id, func() { out = f.guilds[id] })
+	return out, err
 }
 
 // Channels implements API.
-func (f *Fake) Channels(_ context.Context, id string) ([]Channel, error) {
-	if err := f.call("Channels"); err != nil {
-		return nil, err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return slices.Clone(f.channels[id]), f.guild(id)
+func (f *Fake) Channels(_ context.Context, id string) (out []Channel, err error) {
+	err = f.inGuild("Channels", id, func() { out = slices.Clone(f.channels[id]) })
+	return out, err
 }
 
 // Roles implements API.
-func (f *Fake) Roles(_ context.Context, id string) ([]Role, error) {
-	if err := f.call("Roles"); err != nil {
-		return nil, err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return slices.Clone(f.roles[id]), f.guild(id)
+func (f *Fake) Roles(_ context.Context, id string) (out []Role, err error) {
+	err = f.inGuild("Roles", id, func() { out = slices.Clone(f.roles[id]) })
+	return out, err
 }
 
 // Member implements API.
-func (f *Fake) Member(_ context.Context, guildID, userID string) (Member, error) {
-	if err := f.call("Member"); err != nil {
-		return Member{}, err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	m := f.members[guildID][userID]
-	if m == nil {
-		return Member{}, ErrNotFound
-	}
-	out := *m
-	out.RoleIDs = slices.Clone(m.RoleIDs)
-	return out, nil
+func (f *Fake) Member(_ context.Context, guildID, userID string) (out Member, err error) {
+	err = f.do("Member", func() error {
+		m := f.members[guildID][userID]
+		if m == nil {
+			return ErrNotFound
+		}
+		out = *m
+		out.RoleIDs = slices.Clone(m.RoleIDs)
+		return nil
+	})
+	return out, err
 }
 
-func (f *Fake) sorted(guildID string, keep func(Member) bool, limit int) []Member {
-	var out []Member
-	for _, m := range f.members[guildID] {
-		if keep(*m) {
-			out = append(out, *m)
+// list returns up to limit members of a guild matching keep, by user ID.
+func (f *Fake) list(name, guildID string, limit int, keep func(Member) bool) (out []Member, err error) {
+	err = f.inGuild(name, guildID, func() {
+		for _, m := range f.members[guildID] {
+			if keep(*m) {
+				out = append(out, *m)
+			}
 		}
-	}
-	sort.Slice(out, func(i, j int) bool { return less(out[i].User.ID, out[j].User.ID) })
-	return out[:min(limit, len(out))]
+		slices.SortFunc(out, func(a, b Member) int { return CompareIDs(a.User.ID, b.User.ID) })
+		out = out[:min(limit, len(out))]
+	})
+	return out, err
 }
 
 // Members implements API.
 func (f *Fake) Members(_ context.Context, guildID, after string, limit int) ([]Member, error) {
-	if err := f.call("Members"); err != nil {
-		return nil, err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.sorted(guildID, func(m Member) bool { return after == "" || less(after, m.User.ID) }, limit), f.guild(guildID)
+	return f.list("Members", guildID, limit, func(m Member) bool { return CompareIDs(after, m.User.ID) < 0 })
 }
 
 // SearchMembers implements API.
 func (f *Fake) SearchMembers(_ context.Context, guildID, query string, limit int) ([]Member, error) {
-	if err := f.call("SearchMembers"); err != nil {
-		return nil, err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
 	q := strings.ToLower(query)
-	return f.sorted(guildID, func(m Member) bool {
+	return f.list("SearchMembers", guildID, limit, func(m Member) bool {
 		return strings.HasPrefix(strings.ToLower(m.User.Username), q) || strings.HasPrefix(strings.ToLower(m.Nick), q)
-	}, limit), f.guild(guildID)
-}
-
-func (f *Fake) editRoles(guildID, userID, reason string, edit func([]string) []string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	m := f.members[guildID][userID]
-	if m == nil {
-		return ErrNotFound
-	}
-	m.RoleIDs = edit(m.RoleIDs)
-	f.Reasons = append(f.Reasons, reason)
-	return nil
+	})
 }
 
 // AddRole implements API.
 func (f *Fake) AddRole(_ context.Context, guildID, userID, roleID, reason string) error {
-	if err := f.call("AddRole"); err != nil {
-		return err
-	}
-	return f.editRoles(guildID, userID, reason, func(r []string) []string {
-		if slices.Contains(r, roleID) {
-			return r
+	return f.do("AddRole", func() error {
+		m := f.members[guildID][userID]
+		if m == nil {
+			return ErrNotFound
 		}
-		return append(r, roleID)
+		if !slices.Contains(m.RoleIDs, roleID) {
+			m.RoleIDs = append(m.RoleIDs, roleID)
+		}
+		f.Reasons = append(f.Reasons, reason)
+		return nil
 	})
 }
 
 // RemoveRole implements API.
 func (f *Fake) RemoveRole(_ context.Context, guildID, userID, roleID, reason string) error {
-	if err := f.call("RemoveRole"); err != nil {
-		return err
+	return f.do("RemoveRole", func() error {
+		f.removeRole(guildID, userID, roleID)
+		f.Reasons = append(f.Reasons, reason)
+		return nil
+	})
+}
+
+func (f *Fake) removeRole(guildID, userID, roleID string) {
+	if m := f.members[guildID][userID]; m != nil {
+		m.RoleIDs = slices.DeleteFunc(m.RoleIDs, func(s string) bool { return s == roleID })
 	}
-	if err := f.editRoles(guildID, userID, reason, func(r []string) []string {
-		return slices.DeleteFunc(r, func(s string) bool { return s == roleID })
-	}); !errors.Is(err, ErrNotFound) {
-		return err
-	}
-	return nil
 }
 
 // RemoveRoleByHand removes a role as a Discord admin would.
 func (f *Fake) RemoveRoleByHand(guildID, userID, roleID string) {
-	_ = f.editRoles(guildID, userID, "", func(r []string) []string {
-		return slices.DeleteFunc(r, func(s string) bool { return s == roleID })
-	})
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.removeRole(guildID, userID, roleID)
 }
 
 // LeaveGuild implements API.
 func (f *Fake) LeaveGuild(_ context.Context, id string) error {
-	if err := f.call("LeaveGuild"); err != nil {
-		return err
-	}
-	f.RemoveGuild(id)
-	return nil
+	return f.do("LeaveGuild", func() error {
+		delete(f.guilds, id)
+		return nil
+	})
 }
 
 // CreateEvent implements API.
-func (f *Fake) CreateEvent(_ context.Context, guildID string, e ScheduledEvent, _ string) (string, error) {
-	if err := f.call("CreateEvent"); err != nil {
-		return "", err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if err := f.guild(guildID); err != nil {
-		return "", err
-	}
-	f.seq++
-	id := fmt.Sprint(9000 + f.seq)
-	f.events[guildID][id] = e
-	return id, nil
+func (f *Fake) CreateEvent(_ context.Context, guildID string, e ScheduledEvent, _ string) (id string, err error) {
+	err = f.inGuild("CreateEvent", guildID, func() {
+		f.seq++
+		id = strconv.Itoa(9000 + f.seq)
+		f.events[guildID][id] = e
+	})
+	return id, err
 }
 
 // UpdateEvent implements API.
 func (f *Fake) UpdateEvent(_ context.Context, guildID, eventID string, e ScheduledEvent, withTimes bool, _ string) error {
-	if err := f.call("UpdateEvent"); err != nil {
-		return err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	old, ok := f.events[guildID][eventID]
-	if !ok {
-		return ErrNotFound
-	}
-	if !withTimes {
-		e.Start, e.End = old.Start, old.End
-	}
-	f.events[guildID][eventID] = e
-	return nil
+	return f.do("UpdateEvent", func() error {
+		old, ok := f.events[guildID][eventID]
+		if !ok {
+			return ErrNotFound
+		}
+		if !withTimes {
+			e.Start, e.End = old.Start, old.End
+		}
+		f.events[guildID][eventID] = e
+		return nil
+	})
 }
 
 // DeleteEvent implements API.
 func (f *Fake) DeleteEvent(_ context.Context, guildID, eventID, _ string) error {
-	if err := f.call("DeleteEvent"); err != nil {
-		return err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	delete(f.events[guildID], eventID)
-	return nil
+	return f.do("DeleteEvent", func() error {
+		delete(f.events[guildID], eventID)
+		return nil
+	})
 }
 
 // DeleteEventByHand removes a scheduled event as a Discord admin would.
@@ -340,30 +292,27 @@ func (f *Fake) DeleteEventByHand(guildID, eventID string) {
 }
 
 // User implements API.
-func (f *Fake) User(_ context.Context, id string) (User, error) {
-	if err := f.call("User"); err != nil {
-		return User{}, err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	u, ok := f.users[id]
-	if !ok {
-		return User{}, ErrNotFound
-	}
-	return u, nil
+func (f *Fake) User(_ context.Context, id string) (u User, err error) {
+	err = f.do("User", func() error {
+		var ok bool
+		if u, ok = f.users[id]; !ok {
+			return ErrNotFound
+		}
+		return nil
+	})
+	return u, err
 }
 
 // ExchangeCode implements API (codes are single use).
-func (f *Fake) ExchangeCode(_ context.Context, code, verifier, _ string) (string, error) {
-	if err := f.call("ExchangeCode"); err != nil {
-		return "", err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	c, ok := f.codes[code]
-	delete(f.codes, code)
-	if !ok || c[0] != verifier {
-		return "", ErrInvalidGrant
-	}
-	return c[1], nil
+func (f *Fake) ExchangeCode(_ context.Context, code, verifier, _ string) (userID string, err error) {
+	err = f.do("ExchangeCode", func() error {
+		c, ok := f.codes[code]
+		delete(f.codes, code)
+		if !ok || c[0] != verifier {
+			return ErrInvalidGrant
+		}
+		userID = c[1]
+		return nil
+	})
+	return userID, err
 }

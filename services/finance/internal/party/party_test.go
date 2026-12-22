@@ -91,7 +91,7 @@ func TestIndividualEncrypted(t *testing.T) {
 	if bytes.Contains(raw, []byte("Martin")) || bytes.Contains(raw, []byte("elodie")) || bytes.Contains(raw, []byte("Lilas")) {
 		t.Fatal("identity stored in clear")
 	}
-	for _, m := range e.RawOutbox(t) {
+	for _, m := range e.Raw(t, "") {
 		if bytes.Contains(m, []byte("Martin")) {
 			t.Fatal("identity published in clear")
 		}
@@ -102,8 +102,5 @@ func TestIndividualEncrypted(t *testing.T) {
 	}
 	if l, _ := e.Customers.List(ctx, party.Filter{UserID: testenv.Member}, "", 10); len(l) != 0 {
 		t.Fatal("user filter")
-	}
-	if a := (party.Address{Line1: "1 rue", PostalCode: "1000", City: "Bruxelles", Country: "BE"}).Lines(); len(a) != 3 || a[2] != "BE" {
-		t.Fatalf("lines %v", a)
 	}
 }

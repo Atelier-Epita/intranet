@@ -3,8 +3,10 @@
 package api
 
 import (
+	"cmp"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -36,7 +38,8 @@ func (h *Handler) Register(e *gin.Engine) {
 	bearer := sdkauth.RequireBearerToken(h.Verify, &sdkauth.RequireBearerTokenOptions{
 		ResourceMetadataURL: h.Cfg.MetadataURL(), Scopes: h.challengeScopes(),
 	})
-	e.Any(h.endpoint(), h.origin, forward, gin.WrapH(bearer(mcpHandler)))
+	// Without a path in the public URL, a proxy serves it from the local /mcp route.
+	e.Any(cmp.Or(h.path(), "/mcp"), h.origin, forward, gin.WrapH(bearer(mcpHandler)))
 }
 
 func (h *Handler) metadata() *oauthex.ProtectedResourceMetadata {
@@ -58,33 +61,18 @@ func (h *Handler) challengeScopes() []string {
 	return h.Cfg.Scopes
 }
 
+// path is the path of the public resource URL.
 func (h *Handler) path() string {
 	u, _ := url.Parse(h.Cfg.ResourceURL)
 	return strings.TrimSuffix(u.Path, "/")
 }
 
-// endpoint is the local route of the resource; a proxy may serve it under another public path.
-func (h *Handler) endpoint() string {
-	if p := h.path(); p != "" {
-		return p
-	}
-	return "/mcp"
-}
-
 // origin rejects browser requests from unknown origins (DNS rebinding protection).
 func (h *Handler) origin(c *gin.Context) {
 	o := c.GetHeader("Origin")
-	if o == "" {
-		c.Next()
-		return
+	if o != "" && !slices.ContainsFunc(h.Cfg.AllowedOrigins, func(a string) bool { return strings.EqualFold(o, a) }) {
+		httpx.Fail(c, problem.Forbidden("origin not allowed").WithCode("origin_rejected"))
 	}
-	for _, a := range h.Cfg.AllowedOrigins {
-		if strings.EqualFold(o, a) {
-			c.Next()
-			return
-		}
-	}
-	httpx.Fail(c, problem.Forbidden("origin not allowed").WithCode("origin_rejected"))
 }
 
 // forward replaces client-supplied forwarding headers with the values the server trusts, so the
@@ -92,5 +80,4 @@ func (h *Handler) origin(c *gin.Context) {
 func forward(c *gin.Context) {
 	c.Request.Header.Set("X-Forwarded-For", c.ClientIP())
 	c.Request.Header.Set("X-Request-Id", c.GetString(httpx.RequestIDKey))
-	c.Next()
 }

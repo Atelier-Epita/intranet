@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/pricing"
 )
 
 // validateFields checks the fields that need neither the category nor other products.
@@ -29,7 +30,7 @@ func validateFields(p Product, f map[string]string) {
 	if p.PriceCents < 0 || p.PriceCents > MaxPriceCents {
 		f["price_cents"] = "range"
 	}
-	if !slices.Contains(VATRates, p.VATRateBP) {
+	if !slices.Contains(pricing.Rates, p.VATRateBP) {
 		f["vat_rate_bp"] = "oneof"
 	}
 	if p.CostCents != nil && (*p.CostCents < 0 || *p.CostCents > MaxPriceCents) {

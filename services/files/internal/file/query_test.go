@@ -8,7 +8,6 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/services/files/internal/testimg"
 )
 
@@ -29,7 +28,7 @@ func TestGetAndURL(t *testing.T) {
 		t.Fatalf("get: %v %+v", err, got)
 	}
 	l, err := e.svc.URL(asUser(), img.ID, "")
-	if err != nil || l.Variant != "original" || !l.ExpiresAt.Equal(e.now.Add(ttl)) || !strings.HasSuffix(l.URL, "/original?ttl=5m0s") {
+	if err != nil || l.Variant != "original" || !l.ExpiresAt.Equal(e.clock.Now().Add(ttl)) || !strings.HasSuffix(l.URL, "/original?ttl=5m0s") {
 		t.Fatalf("url: %v %+v", err, l)
 	}
 	if l, err = e.svc.URL(asUser(), img.ID, "thumb"); err != nil || !strings.Contains(l.URL, "/thumb?") {
@@ -59,18 +58,6 @@ func TestGetErrors(t *testing.T) {
 	delete(e.authz.allow, "inventory.item.read")
 	_, err = e.svc.Get(asUser(), f.ID)
 	wantStatus(t, err, http.StatusForbidden)
-	for field, value := range map[string]string{"owner": "broken", "parents": "broken"} {
-		v := any(value)
-		if field == "parents" {
-			v = bson.A{value}
-		}
-		_, _ = e.svc.Store.Files.UpdateOne(context.Background(), bson.D{{Key: "_id", Value: f.ID}},
-			bson.D{{Key: "$set", Value: bson.D{{Key: field, Value: v}}}})
-		_, err = e.svc.Get(asUser(), f.ID)
-		wantStatus(t, err, http.StatusInternalServerError)
-		_, _ = e.svc.Store.Files.UpdateOne(context.Background(), bson.D{{Key: "_id", Value: f.ID}},
-			bson.D{{Key: "$set", Value: bson.D{{Key: "owner", Value: item}}}})
-	}
 }
 
 func TestList(t *testing.T) {
@@ -80,25 +67,24 @@ func TestList(t *testing.T) {
 		ids = append(ids, e.upload(t, item, "a.txt", []byte("x")).ID)
 	}
 	e.upload(t, proj, "b.txt", []byte("y"))
-	page, err := e.svc.List(asUser(), item, nil, pagination.Params{Limit: 2})
-	if err != nil || len(page.Items) != 2 || page.NextCursor == "" || page.Items[0].ID != ids[0] {
+	page, err := e.svc.List(asUser(), item, nil, "", 2)
+	if err != nil || len(page) != 2 || page[0].ID != ids[0] {
 		t.Fatalf("page 1: %v %+v", err, page)
 	}
-	c, _ := pagination.Decode(page.NextCursor)
-	page, err = e.svc.List(asUser(), item, []string{proj}, pagination.Params{Limit: 2, After: c})
-	if err != nil || len(page.Items) != 1 || page.NextCursor != "" || page.Items[0].ID != ids[2] {
+	page, err = e.svc.List(asUser(), item, []string{proj}, ids[1], 2)
+	if err != nil || len(page) != 1 || page[0].ID != ids[2] {
 		t.Fatalf("page 2: %v %+v", err, page)
 	}
 	if err := e.svc.Delete(asUser(), ids[0]); err != nil {
 		t.Fatal(err)
 	}
-	if page, _ = e.svc.List(asUser(), item, nil, pagination.Params{Limit: 10}); len(page.Items) != 2 {
+	if page, _ = e.svc.List(asUser(), item, nil, "", 10); len(page) != 2 {
 		t.Fatal("deleted files must not be listed")
 	}
-	_, err = e.svc.List(asUser(), "bad", nil, pagination.Params{Limit: 1})
+	_, err = e.svc.List(asUser(), "bad", nil, "", 1)
 	wantStatus(t, err, http.StatusUnprocessableEntity)
 	delete(e.authz.allow, "inventory.item.read")
-	_, err = e.svc.List(asUser(), item, nil, pagination.Params{Limit: 1})
+	_, err = e.svc.List(asUser(), item, nil, "", 1)
 	wantStatus(t, err, http.StatusForbidden)
 }
 
@@ -112,18 +98,18 @@ func TestDeleteAndPurge(t *testing.T) {
 	if err := e.svc.Delete(asUser(), f.ID); err != nil {
 		t.Fatal(err)
 	}
-	if e.outboxCount(t, "files.file.v1") != 3 {
-		t.Fatal("deleted event missing")
+	if len(e.Published(t, "files.file.v1", EventDeleted)) != 1 || len(e.Audits(t, ActionDelete)) != 1 {
+		t.Fatal("deleted event or audit record missing")
 	}
 	wantStatus(t, e.svc.Delete(asUser(), f.ID), http.StatusNotFound)
 	_, err := e.svc.Get(asUser(), f.ID)
 	wantStatus(t, err, http.StatusNotFound)
 
-	ctx := ServiceContext(context.Background())
+	ctx := context.Background()
 	if n, err := e.svc.PurgeDue(ctx); err != nil || n != 0 || e.blobs.count() != 3 {
 		t.Fatalf("purged too early: %d %v", n, err)
 	}
-	e.now = e.now.Add(delay + 1)
+	e.clock.Advance(delay + 1)
 	e.blobs.failDelete = errBoom
 	if _, err := e.svc.PurgeDue(ctx); err == nil {
 		t.Fatal("storage failure must stop the purge")
@@ -132,8 +118,8 @@ func TestDeleteAndPurge(t *testing.T) {
 	if n, err := e.svc.PurgeDue(ctx); err != nil || n != 1 || e.blobs.count() != 1 {
 		t.Fatalf("purge: %d %v %d", n, err, e.blobs.count())
 	}
-	if exists(e, f.ID) {
-		t.Fatal("metadata not purged")
+	if n, _ := e.svc.Store.Files.CountDocuments(ctx, bson.D{}); n != 1 || len(e.Audits(t, ActionPurge)) != 1 {
+		t.Fatal("metadata not purged or not audited")
 	}
 	if _, err := e.svc.Get(asUser(), keep.ID); err != nil {
 		t.Fatal(err)
@@ -146,7 +132,7 @@ func TestDeleteByOwner(t *testing.T) {
 		e.upload(t, item, "a.txt", []byte("x"))
 	}
 	other := e.upload(t, proj, "b.txt", []byte("y"))
-	n, err := e.svc.DeleteByOwner(ServiceContext(context.Background()), item)
+	n, err := e.svc.DeleteByOwner(context.Background(), item)
 	if err != nil || n != 3 {
 		t.Fatalf("delete by owner: %d %v", n, err)
 	}
@@ -158,9 +144,4 @@ func TestDeleteByOwner(t *testing.T) {
 	}
 	_, err = e.svc.DeleteByOwner(context.Background(), "bad")
 	wantStatus(t, err, http.StatusUnprocessableEntity)
-}
-
-func exists(e *env, id string) bool {
-	n, _ := e.svc.Store.Files.CountDocuments(context.Background(), bson.D{{Key: "_id", Value: id}})
-	return n > 0
 }

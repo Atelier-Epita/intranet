@@ -10,6 +10,8 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/services/inventory/internal/store"
 )
 
 // MovementView is a recorded stock movement (the ID is the event ID).
@@ -22,16 +24,9 @@ type MovementView struct {
 
 // Movements returns up to limit movements of an item, newest first, before the given ID.
 func (s *Service) Movements(ctx context.Context, itemID, before string, limit int) ([]MovementView, error) {
-	f := bson.D{{Key: "aggregate_id", Value: itemID}, {Key: "type", Value: EventStockMoved}}
-	if before != "" {
-		f = append(f, bson.E{Key: "_id", Value: bson.D{{Key: "$lt", Value: before}}})
-	}
-	cur, err := s.Store.EventLog.Find(ctx, f, options.Find().SetSort(bson.D{{Key: "_id", Value: -1}}).SetLimit(int64(limit)))
+	evs, err := mongox.PageDesc[eventstore.Event](ctx, s.Store.EventLog,
+		bson.D{{Key: "aggregate_id", Value: itemID}, {Key: "type", Value: EventStockMoved}}, before, limit)
 	if err != nil {
-		return nil, unavailable(err)
-	}
-	var evs []eventstore.Event
-	if err := cur.All(ctx, &evs); err != nil {
 		return nil, unavailable(err)
 	}
 	out := make([]MovementView, 0, len(evs))
@@ -65,9 +60,7 @@ type Costs struct {
 // ProjectCosts sums the "out" movements of a project visible in scope.
 func (s *Service) ProjectCosts(ctx context.Context, projectID string, scope authzclient.Scope) (Costs, error) {
 	match := bson.D{{Key: "type", Value: EventStockMoved}, {Key: "data.project_id", Value: projectID}, {Key: "data.type", Value: MoveOut}}
-	if e := ScopeFilter(scope, "data.site_id", "data.project_id", "aggregate_id"); e.Key != "" {
-		match = append(match, e)
-	}
+	match = store.InScope(match, scope, "data.site_id", "data.project_id", "aggregate_id")
 	pipeline := bson.A{
 		bson.D{{Key: "$match", Value: match}},
 		bson.D{{Key: "$group", Value: bson.D{
@@ -93,35 +86,24 @@ func (s *Service) ProjectCosts(ctx context.Context, projectID string, scope auth
 		return out, err
 	}
 	for i := range out.Lines {
-		out.Lines[i].Cost = math.Round(out.Lines[i].Cost*100) / 100
-		out.Lines[i].Quantity = round(out.Lines[i].Quantity)
-		out.Lines[i].Name = names[out.Lines[i].ItemID]
-		out.Total += out.Lines[i].Cost
+		l := &out.Lines[i]
+		l.Cost, l.Quantity, l.Name = math.Round(l.Cost*100)/100, round(l.Quantity), names[l.ItemID]
+		out.Total += l.Cost
 	}
 	out.Total = math.Round(out.Total*100) / 100
 	return out, nil
 }
 
 func (s *Service) names(ctx context.Context, lines []CostLine) (map[string]string, error) {
-	idList := make([]string, len(lines))
+	itemIDs := make([]string, len(lines))
 	for i, l := range lines {
-		idList[i] = l.ItemID
+		itemIDs[i] = l.ItemID
 	}
-	cur, err := s.Store.Items.Find(ctx, bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: idList}}}},
+	items, err := mongox.Find[Item](ctx, s.Store.Items, bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: itemIDs}}}},
 		options.Find().SetProjection(bson.D{{Key: "name", Value: 1}}))
-	if err != nil {
-		return nil, unavailable(err)
+	out := make(map[string]string, len(items))
+	for _, it := range items {
+		out[it.ID] = it.Name
 	}
-	var docs []struct {
-		ID   string `bson:"_id"`
-		Name string `bson:"name"`
-	}
-	if err := cur.All(ctx, &docs); err != nil {
-		return nil, unavailable(err)
-	}
-	out := map[string]string{}
-	for _, d := range docs {
-		out[d.ID] = d.Name
-	}
-	return out, nil
+	return out, unavailable(err)
 }

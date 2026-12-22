@@ -6,8 +6,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
-	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
@@ -20,9 +20,6 @@ const (
 	BulkRestore     = "restore"
 	BulkSetCategory = "set_category"
 )
-
-// MaxBulk bounds the products of one bulk request.
-const MaxBulk = 200
 
 // BulkInput applies one action to many products.
 type BulkInput struct {
@@ -83,37 +80,19 @@ func (s *Service) bulkOne(ctx context.Context, in BulkInput, id string) error {
 	return err
 }
 
-// LoadDeletedCategory returns a soft-deleted category.
-func (s *Service) LoadDeletedCategory(ctx context.Context, id string) (Category, error) {
-	c, err := load[Category](ctx, s.Store.Categories, TypeCategory, id, true)
-	if err == nil && c.DeletedAt == nil {
-		err = notFound(TypeCategory)
-	}
-	return c, err
-}
-
-// RestoreCategory brings back a soft-deleted category (fails when its name was reused).
-func (s *Service) RestoreCategory(ctx context.Context, c Category) (Category, error) {
-	c.DeletedAt, c.PurgeAt = nil, nil
-	c.apply(CategoryInput{Name: c.Name, Description: c.Description, Attributes: c.Attributes})
-	c.Version++
-	return c, s.putCategory(ctx, c, actionRestore)
-}
-
 // PurgeDue hard-deletes the products (with their assets) and categories whose purge date has
 // passed, one transaction per document, and returns how many were purged.
 func (s *Service) PurgeDue(ctx context.Context) (int, error) {
 	n := 0
-	for _, c := range []struct {
-		coll *mongo.Collection
-		typ  string
-	}{{s.Store.Products, TypeProduct}, {s.Store.Categories, TypeCategory}} {
-		due, err := store.Find[idDoc](ctx, c.coll, bson.D{{Key: "purge_at", Value: bson.D{{Key: "$lte", Value: s.now()}}}})
+	for typ, coll := range map[string]*mongo.Collection{TypeProduct: s.Store.Products, TypeCategory: s.Store.Categories} {
+		due, err := store.Find[struct {
+			ID string `bson:"_id"`
+		}](ctx, coll, s.purgeable())
 		if err != nil {
 			return n, err
 		}
 		for _, d := range due {
-			if err := s.purge(ctx, c.coll, c.typ, d.ID); err != nil {
+			if err := s.purge(ctx, coll, typ, d.ID); err != nil {
 				return n, err
 			}
 			n++
@@ -122,26 +101,19 @@ func (s *Service) PurgeDue(ctx context.Context) (int, error) {
 	return n, nil
 }
 
-type idDoc struct {
-	ID string `bson:"_id"`
-}
+func (s *Service) purgeable() bson.D { return store.By("purge_at", store.By("$lte", s.Clock.Now())) }
 
 func (s *Service) purge(ctx context.Context, coll *mongo.Collection, typ, id string) error {
-	return s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
-		filter := bson.D{{Key: "_id", Value: id}, {Key: "purge_at", Value: bson.D{{Key: "$lte", Value: s.now()}}}}
-		res, err := coll.DeleteOne(ctx, filter)
+	return s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
+		res, err := coll.DeleteOne(ctx, append(mongox.ByID(id), s.purgeable()...))
 		if err != nil || res.DeletedCount == 0 {
-			return store.Effects{}, err
+			return docstore.Effects{}, err
 		}
 		if typ == TypeProduct {
-			if _, err := s.Store.Assets.DeleteMany(ctx, ownerFilter(TypeProduct, id)); err != nil {
-				return store.Effects{}, err
+			if _, err := s.Store.Assets.DeleteMany(ctx, assetsOf(id)); err != nil {
+				return docstore.Effects{}, err
 			}
 		}
-		return store.Effects{
-			Events: []store.Event{{Type: store.Service + "." + typ + "." + pastTense[actionPurge], Subject: id, Site: arn.Wildcard,
-				Data: map[string]string{"id": id}}},
-			Audit: []audit.Record{store.Record(ctx, store.Service+"."+typ+"."+actionPurge, ARN(typ, id).String())},
-		}, nil
+		return s.effects(ctx, typ, id, actionPurge, map[string]string{"id": id}), nil
 	})
 }

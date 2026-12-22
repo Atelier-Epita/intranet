@@ -1,17 +1,20 @@
 package api
 
 import (
+	"cmp"
 	"context"
+	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/csvimport"
 	"github.com/Atelier-Epita/intranet/pkg/csvx"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
 
 // productRow is one CSV line: the scalar product fields, the category by name and the default
@@ -55,7 +58,7 @@ var productColumns = []csvx.Column[productRow]{
 		return err
 	}},
 	{Name: "category", Get: func(r productRow) string { return r.Category }, Set: set(func(r *productRow, v string) { r.Category = v })},
-	{Name: "active", Get: func(r productRow) string { return map[bool]string{true: "true", false: "false"}[r.Active] },
+	{Name: "active", Get: func(r productRow) string { return strconv.FormatBool(r.Active) },
 		Set: func(r *productRow, v string) (err error) {
 			r.Active, err = parseBool(v)
 			r.hasActive = true
@@ -66,8 +69,8 @@ var productColumns = []csvx.Column[productRow]{
 	{Name: "supplier_ref", Get: func(r productRow) string { return r.SupplierRef }, Set: set(func(r *productRow, v string) { r.SupplierRef = v })},
 	{Name: "inventory_item_id", Get: func(r productRow) string { return r.InventoryItemID },
 		Set: set(func(r *productRow, v string) { r.InventoryItemID = v })},
-	{Name: "attributes", Get: func(r productRow) string { return formatPairs(r.Attributes) },
-		Set: func(r *productRow, v string) (err error) { r.Attributes, err = parsePairs(v); return err }},
+	{Name: "attributes", Get: func(r productRow) string { return csvx.FormatPairs(r.Attributes) },
+		Set: func(r *productRow, v string) (err error) { r.Attributes, err = csvx.ParsePairs(v); return err }},
 }
 
 // withDefaults fills the empty cells of r from cur (an update keeps the current values), or with
@@ -80,17 +83,13 @@ func (r productRow) withDefaults(cur *catalog.ProductInput) catalog.ProductInput
 			{&in.Unit, &def.Unit}, {&in.Description, &def.Description}, {&in.SupplierID, &def.SupplierID},
 			{&in.SupplierRef, &def.SupplierRef}, {&in.InventoryItemID, &def.InventoryItemID}, {&in.CategoryID, &def.CategoryID},
 		} {
-			if *f.dst == "" {
-				*f.dst = *f.src
-			}
+			*f.dst = cmp.Or(*f.dst, *f.src)
 		}
 		if len(in.Attributes) == 0 {
 			in.Attributes = def.Attributes
 		}
 	}
-	if in.Kind == "" {
-		in.Kind = def.Kind
-	}
+	in.Kind = cmp.Or(in.Kind, def.Kind)
 	if !r.hasVAT {
 		in.VATRateBP = def.VATRateBP
 	}
@@ -105,52 +104,47 @@ func (r productRow) withDefaults(cur *catalog.ProductInput) catalog.ProductInput
 
 // productPlan resolves the import rows: target product (by SKU) and category (by name).
 type productPlan struct {
-	h          *Handler
+	catalog    *catalog.Service
 	categories map[string]string
-	skus       map[string]int
+	skus       map[string]bool
 }
 
 // resolve returns the product updated by r (zero for a creation) and the full input to write.
-func (p *productPlan) resolve(ctx context.Context, line int, r productRow) (catalog.Product, catalog.ProductInput, error) {
-	sku := strings.ToUpper(strings.TrimSpace(r.SKU))
-	if prev, dup := p.skus[sku]; dup && prev != line {
-		return catalog.Product{}, r.ProductInput, problem.Validation(map[string]string{"sku": "duplicate_in_file"})
+func (p *productPlan) resolve(ctx context.Context, r productRow) (cur catalog.Product, in catalog.ProductInput, err error) {
+	sku := strings.ToUpper(r.SKU)
+	if p.skus[sku] {
+		return cur, in, problem.Validation(map[string]string{"sku": "duplicate_in_file"})
 	}
-	p.skus[sku] = line
-	var categoryID string
-	if name := strings.TrimSpace(r.Category); name != "" {
-		id, ok := p.categories[name]
+	p.skus[sku] = true
+	if r.Category != "" {
+		id, ok := p.categories[r.Category]
 		if !ok {
-			c, found, err := p.h.Catalog.FindCategoryByName(ctx, name)
-			if err != nil {
-				return catalog.Product{}, r.ProductInput, err
+			c, err := p.catalog.FindCategoryByName(ctx, r.Category)
+			if err != nil && problem.From(err).Status != http.StatusNotFound {
+				return cur, in, err
 			}
-			if found {
-				id = c.ID
-			}
-			p.categories[name] = id
+			id = c.ID
+			p.categories[r.Category] = id
 		}
 		if id == "" {
-			return catalog.Product{}, r.ProductInput, problem.Validation(map[string]string{"category": "not_found"})
+			return cur, in, problem.Validation(map[string]string{"category": "not_found"})
 		}
-		categoryID = id
+		r.CategoryID = id
 	}
-	cur, found, err := p.h.Catalog.FindProductBySKU(ctx, sku)
+	cur, err = p.catalog.FindProductBySKU(ctx, sku)
 	switch {
+	case problem.From(err).Status == http.StatusNotFound:
+		in = r.withDefaults(nil)
+		return cur, in, p.catalog.CheckInput(ctx, "", in)
 	case err != nil:
-		return cur, r.ProductInput, err
-	case !found:
-		r.CategoryID = categoryID
-		in := r.withDefaults(nil)
-		return catalog.Product{}, in, p.h.Catalog.CheckInput(ctx, "", in)
+		return cur, in, err
 	case cur.SKU != sku:
-		return cur, r.ProductInput, problem.Validation(map[string]string{"sku": "variant_sku"})
+		return cur, in, problem.Validation(map[string]string{"sku": "variant_sku"})
 	}
 	keep := cur.Input()
-	r.CategoryID = categoryID
-	in := r.withDefaults(&keep)
+	in = r.withDefaults(&keep)
 	in.VariantAxes, in.Variants, in.Components, in.Tasks = keep.VariantAxes, keep.Variants, keep.Components, keep.Tasks
-	return cur, in, p.h.Catalog.CheckInput(ctx, cur.ID, in)
+	return cur, in, p.catalog.CheckInput(ctx, cur.ID, in)
 }
 
 // importProducts creates or updates (matched by SKU) the products of a CSV file.
@@ -158,25 +152,24 @@ func (h *Handler) importProducts(c *gin.Context) {
 	if !h.allow(c, PermProductCreate, catalog.TypeProduct) || !h.allow(c, PermProductUpdate, catalog.TypeProduct) {
 		return
 	}
-	rows, errs, ok := readUpload(c, productColumns)
+	rows, errs, ok := csvimport.Read(c, productColumns)
 	if !ok {
 		return
 	}
 	ctx := c.Request.Context()
-	plan := &productPlan{h: h, categories: map[string]string{}, skus: map[string]int{}}
+	plan := &productPlan{catalog: h.Catalog, categories: map[string]string{}, skus: map[string]bool{}}
 	targets := make([]catalog.Product, len(rows))
 	inputs := make([]catalog.ProductInput, len(rows))
 	for i, r := range rows {
-		cur, in, err := plan.resolve(ctx, r.Line, r.Value)
-		if err != nil {
-			errs = append(errs, lineErrors(r.Line, err)...)
+		var err error
+		if targets[i], inputs[i], err = plan.resolve(ctx, r.Value); err != nil {
+			errs = append(errs, csvimport.LineErrors(r.Line, err)...)
 		}
-		targets[i], inputs[i] = cur, in
 	}
-	finishImport(c, len(rows), errs, func() []importLine {
-		out := make([]importLine, 0, len(rows))
+	csvimport.Finish(c, len(rows), errs, func() []csvimport.Line {
+		out := make([]csvimport.Line, len(rows))
 		for i, r := range rows {
-			l := importLine{Line: r.Line, Status: "created"}
+			l := csvimport.Line{Line: r.Line, Status: "created"}
 			var p catalog.Product
 			var err error
 			if targets[i].ID == "" {
@@ -189,7 +182,7 @@ func (h *Handler) importProducts(c *gin.Context) {
 				l.Status, l.Error = "", problem.From(err).Code
 			}
 			l.ID = p.ID
-			out = append(out, l)
+			out[i] = l
 		}
 		return out
 	})
@@ -200,16 +193,14 @@ func (h *Handler) exportProducts(c *gin.Context) {
 	if !h.allow(c, PermProductRead, catalog.TypeProduct) {
 		return
 	}
-	ctx := c.Request.Context()
-	rec := store.Record(ctx, "sales.product.export", catalog.Collection(catalog.TypeProduct).String())
-	if err := h.Catalog.Store.Tx(ctx, func(context.Context) (store.Effects, error) {
-		return store.Effects{Audit: []audit.Record{rec}}, nil
-	}); err != nil {
+	ctx, st := c.Request.Context(), h.Catalog.Store
+	rec := st.Record(ctx, "sales.product.export", catalog.Collection(catalog.TypeProduct).String())
+	if err := st.Tx(ctx, []audit.Record{rec}, func(context.Context) error { return nil }); err != nil {
 		httpx.Fail(c, problem.Unavailable("audit unavailable").Wrap(err))
 		return
 	}
 	names := map[string]string{}
-	out, err := startCSV(c, "produits.csv", productColumns)
+	out, err := csvimport.Export(c, "produits.csv", productColumns)
 	after := ""
 	for err == nil {
 		var ps []catalog.Product
@@ -217,14 +208,14 @@ func (h *Handler) exportProducts(c *gin.Context) {
 			break
 		}
 		for _, p := range ps {
-			if err = out.write(h.exportRow(ctx, names, p)); err != nil {
+			if err = out.Write(h.exportRow(ctx, names, p)); err != nil {
 				break
 			}
 		}
 		after = ps[len(ps)-1].ID
 	}
 	if err == nil {
-		err = out.close()
+		err = out.Close()
 	}
 	if err != nil {
 		_ = c.Error(err)
@@ -232,16 +223,10 @@ func (h *Handler) exportProducts(c *gin.Context) {
 }
 
 func (h *Handler) exportRow(ctx context.Context, names map[string]string, p catalog.Product) productRow {
-	r := productRow{ProductInput: p.Input(), ID: p.ID}
-	if p.CategoryID != "" {
-		if _, ok := names[p.CategoryID]; !ok {
-			cat, err := h.Catalog.LoadCategory(ctx, p.CategoryID)
-			names[p.CategoryID] = cat.Name
-			if err != nil {
-				names[p.CategoryID] = ""
-			}
-		}
-		r.Category = names[p.CategoryID]
+	if _, ok := names[p.CategoryID]; !ok && p.CategoryID != "" {
+		// A category that cannot be read leaves the cell empty.
+		cat, _ := h.Catalog.LoadCategory(ctx, p.CategoryID)
+		names[p.CategoryID] = cat.Name
 	}
-	return r
+	return productRow{ProductInput: p.Input(), ID: p.ID, Category: names[p.CategoryID]}
 }

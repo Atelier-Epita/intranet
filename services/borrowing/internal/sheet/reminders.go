@@ -9,7 +9,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
-	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/services/borrowing/internal/store"
 )
 
 const reminderBatch = 500
@@ -25,35 +25,20 @@ type ReminderOffsets struct {
 // SendReminders emits due soon and overdue reminders once per sheet. Sheets whose borrower
 // has no usable contact are marked as handled without event.
 func (s *Service) SendReminders(ctx context.Context, r ReminderOffsets) (int, error) {
-	now := s.now()
-	active := bson.D{{Key: "$in", Value: bson.A{StatusOngoing, StatusPartial}}}
-	soon, err1 := s.remind(ctx, bson.D{{Key: "status", Value: active}, {Key: "reminders.due_soon_at", Value: nil},
-		{Key: "due_at", Value: bson.D{{Key: "$gt", Value: now}, {Key: "$lte", Value: now.Add(r.DueSoon)}}}}, EventDueSoon)
-	late, err2 := s.remind(ctx, bson.D{{Key: "status", Value: active}, {Key: "reminders.overdue_at", Value: nil},
-		{Key: "due_at", Value: bson.D{{Key: "$lte", Value: now.Add(-r.OverdueAfter)}}}}, EventOverdue)
+	now := s.Now.Now()
+	soon, err1 := s.remind(ctx, EventDueSoon, bson.D{activeStatus, {Key: "reminders.due_soon_at", Value: nil},
+		{Key: "due_at", Value: bson.D{{Key: "$gt", Value: now}, {Key: "$lte", Value: now.Add(r.DueSoon)}}}})
+	late, err2 := s.remind(ctx, EventOverdue, bson.D{activeStatus, {Key: "reminders.overdue_at", Value: nil},
+		{Key: "due_at", Value: bson.D{{Key: "$lte", Value: now.Add(-r.OverdueAfter)}}}})
 	return soon + late, errors.Join(err1, err2)
 }
 
-func (s *Service) remind(ctx context.Context, filter bson.D, event string) (int, error) {
-	cur, err := mongox.Primary(s.Store.Sheets).Find(ctx, filter, options.Find().SetLimit(reminderBatch))
+func (s *Service) remind(ctx context.Context, event string, filter bson.D) (int, error) {
+	shs, err := s.find(ctx, filter, options.Find().SetLimit(reminderBatch))
 	if err != nil {
-		return 0, unavailable(err)
+		return 0, err
 	}
-	var shs []Sheet
-	if err := cur.All(ctx, &shs); err != nil {
-		return 0, unavailable(err)
-	}
-	n, errs := 0, []error{}
-	for _, sh := range shs {
-		sent, err := s.remindOne(ctx, sh, event)
-		if err != nil {
-			errs = append(errs, err)
-		}
-		if sent {
-			n++
-		}
-	}
-	return n, errors.Join(errs...)
+	return store.Batch(shs, func(sh Sheet) (bool, error) { return s.remindOne(ctx, sh, event) })
 }
 
 func (s *Service) channels(ctx context.Context, b Borrower) ([]string, error) {
@@ -75,7 +60,7 @@ func (s *Service) remindOne(ctx context.Context, sh Sheet, event string) (bool, 
 	if err != nil {
 		return false, err
 	}
-	now, expected := s.now(), sh.Version
+	now := s.Now.Now()
 	if event == EventDueSoon {
 		sh.Reminders.DueSoonAt = &now
 	} else {
@@ -88,7 +73,7 @@ func (s *Service) remindOne(ctx context.Context, sh Sheet, event string) (bool, 
 			PersonID: sh.Borrower.PersonID, Channels: chans, DueAt: sh.DueAt, ItemIDs: sh.OpenItemIDs(),
 		}})
 	}
-	if err := s.save(ctx, &sh, expected, "remind", changes...); err != nil {
+	if err := s.save(ctx, &sh, sh.Version, "remind", changes...); err != nil {
 		return false, err
 	}
 	return len(changes) > 0, nil

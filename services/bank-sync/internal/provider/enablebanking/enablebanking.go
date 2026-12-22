@@ -11,9 +11,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/provider"
 )
 
@@ -31,20 +33,19 @@ type EnableBanking struct {
 	// PSUType is "business" or "personal".
 	PSUType string
 	Client  *provider.Client
-	Now     func() time.Time
+	Clock   clock.Func
 }
 
 // New returns an Enable Banking provider on baseURL (https://api.enablebanking.com).
 func New(baseURL, appID string, key *rsa.PrivateKey, psuType string, client *provider.Client) *EnableBanking {
-	return &EnableBanking{BaseURL: strings.TrimRight(baseURL, "/"), AppID: appID, Key: key, PSUType: psuType,
-		Client: client, Now: time.Now}
+	return &EnableBanking{BaseURL: strings.TrimRight(baseURL, "/"), AppID: appID, Key: key, PSUType: psuType, Client: client}
 }
 
 // Name implements provider.Provider.
 func (e *EnableBanking) Name() string { return Name }
 
 func (e *EnableBanking) call(ctx context.Context, method, path string, in, out any) error {
-	jwt, err := token(e.AppID, e.Key, e.Now())
+	jwt, err := token(e.AppID, e.Key, e.Clock.Now())
 	if err != nil {
 		return err
 	}
@@ -195,7 +196,7 @@ func (e *EnableBanking) account(ctx context.Context, id string) (provider.Accoun
 		if err != nil {
 			return a, err
 		}
-		at := e.Now().UTC()
+		at := e.Clock.Now()
 		if d, err := time.Parse(time.DateOnly, b.ReferenceDate); err == nil {
 			at = d
 		}
@@ -209,10 +210,8 @@ func (e *EnableBanking) account(ctx context.Context, id string) (provider.Accoun
 var balancePriority = []string{"CLBD", "ITBD", "XPCD", "ITAV", "CLAV", "OPBD"}
 
 func rankOf(typ string) int {
-	for i, t := range balancePriority {
-		if t == typ {
-			return i
-		}
+	if i := slices.Index(balancePriority, typ); i >= 0 {
+		return i
 	}
 	return len(balancePriority) - 1
 }

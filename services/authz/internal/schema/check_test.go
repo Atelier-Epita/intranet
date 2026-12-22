@@ -47,7 +47,7 @@ func TestResolveCheck(t *testing.T) {
 			[]string{"finance_customer:c1#organization@organization:main"}},
 	}
 	for _, c := range cases {
-		q, err := ResolveCheck(perm(t, c.perm), c.target, c.parents)
+		q, err := ResolveCheck(perm(t, c.perm), c.target, c.parents, "paris")
 		if err != nil {
 			t.Errorf("%s on %s: %v", c.perm, c.target, err)
 			continue
@@ -73,8 +73,57 @@ func TestResolveCheck(t *testing.T) {
 		if b[2] != "" {
 			parents = []string{b[2]}
 		}
-		if _, err := ResolveCheck(perm(t, b[0]), b[1], parents); !errors.Is(err, ErrTarget) {
+		if _, err := ResolveCheck(perm(t, b[0]), b[1], parents, "paris"); !errors.Is(err, ErrTarget) {
 			t.Errorf("%s on %s accepted: %v", b[0], b[1], err)
+		}
+	}
+}
+
+// TestResolveCheckForgedSite: p1 is really in paris, the caller claims otherwise.
+func TestResolveCheckForgedSite(t *testing.T) {
+	const org, lyonOrg = "#organization@organization:main", "site:lyon#organization@organization:main"
+	item := []string{"inventory_item:i1" + org, "inventory_item:i1#site@site:lyon", lyonOrg}
+	file := []string{"project:p1" + org, "projects_file:f1" + org, "projects_file:f1#project@project:p1"}
+	cases := []struct {
+		name, perm, target string
+		parents            []string
+		real               string
+		ctx                []string
+	}{
+		{"project of another site", "inventory.item.update", "atl:inventory:lyon:item/i1", []string{"atl:projects:paris:project/p1"}, "paris", item},
+		{"project claiming the site of the resource", "inventory.item.update", "atl:inventory:lyon:item/i1",
+			[]string{"atl:projects:lyon:project/p1"}, "paris", item},
+		{"unknown project", "inventory.item.update", "atl:inventory:lyon:item/i1", []string{"atl:projects:lyon:project/p1"}, "", item},
+		{"resource without site", "inventory.item.update", "atl:inventory:*:item/i1", []string{"atl:projects:paris:project/p1"}, "paris",
+			[]string{"inventory_item:i1" + org}},
+		{"project itself", "projects.project.read", "atl:projects:lyon:project/p1", nil, "paris", []string{"project:p1" + org}},
+		{"unknown project itself", "projects.project.read", "atl:projects:lyon:project/p1", nil, "", []string{"project:p1" + org}},
+		{"file of the project", "projects.file.read", "atl:projects:lyon:project/p1/file/f1", nil, "paris", file},
+	}
+	for _, c := range cases {
+		q, err := ResolveCheck(perm(t, c.perm), c.target, c.parents, c.real)
+		slices.Sort(c.ctx)
+		if err != nil || !slices.Equal(keysOf(q.Context), c.ctx) {
+			t.Errorf("%s: %v %v", c.name, keysOf(q.Context), err)
+		}
+	}
+}
+
+func TestProjectOf(t *testing.T) {
+	parent := []string{"atl:projects:paris:project/p1"}
+	for _, c := range []struct {
+		target  string
+		parents []string
+		want    string
+	}{
+		{"atl:projects:paris:project/p2/file/f1", parent, "p2"},
+		{"atl:inventory:paris:item/i1", parent, "p1"},
+		{"atl:inventory:paris:item/i1", nil, ""},
+		{"atl:projects:paris:project/*", nil, ""},
+		{"garbage", parent, ""},
+	} {
+		if got := ProjectOf(c.target, c.parents); got != c.want {
+			t.Errorf("%s: %q, want %q", c.target, got, c.want)
 		}
 	}
 }

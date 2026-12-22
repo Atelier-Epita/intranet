@@ -5,19 +5,16 @@ import (
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
-	"github.com/Atelier-Epita/intranet/pkg/outbox"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 )
 
 func TestJobs(t *testing.T) {
 	client, db := mongotest.Start(t)
 	s := New(client, db)
 	now := time.Date(2026, 5, 1, 10, 0, 0, 0, time.UTC)
-	s.Now = func() time.Time { return now }
-	ctx := principal.WithContext(context.Background(), principal.Principal{ID: "u1", Kind: principal.KindUser})
+	s.Clock = func() time.Time { return now }
+	ctx := testkit.As("u1")
 
 	if j, err := s.Get(ctx); err != nil || j.Status != StatusIdle {
 		t.Fatalf("idle: %+v %v", j, err)
@@ -29,8 +26,9 @@ func TestJobs(t *testing.T) {
 	if err != nil || j.Status != StatusPending || j.RequestedAt == nil {
 		t.Fatalf("request: %+v %v", j, err)
 	}
-	if n, _ := db.Collection(outbox.Collection).CountDocuments(ctx, bson.D{}); n != 1 {
-		t.Fatalf("audit record: %d", n)
+	recs := testkit.Outbox{DB: db}.Audits(t, "search.index.reindex")
+	if len(recs) != 1 || recs[0].Resource != OrganizationARN.String() {
+		t.Fatalf("audit records: %+v", recs)
 	}
 	if ok, err := s.Start(ctx); !ok || err != nil {
 		t.Fatal("start")

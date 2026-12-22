@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -71,8 +72,9 @@ func (h *Handler) itemFilter(c *gin.Context, kinds ...string) (item.Filter, bool
 }
 
 func (h *Handler) listItems(c *gin.Context) {
-	p, after, ok := params(c)
-	if !ok {
+	p, err := pagination.Parse(c.Query("limit"), c.Query("cursor"))
+	if err != nil {
+		httpx.Fail(c, err)
 		return
 	}
 	f, ok := h.itemFilter(c)
@@ -92,8 +94,12 @@ func (h *Handler) listItems(c *gin.Context) {
 		httpx.Fail(c, problem.BadRequest("invalid_cursor", "cursor does not match ID sorting"))
 		return
 	}
+	after := ""
+	if p.After != nil {
+		after = p.After.ID
+	}
 	items, err := h.Items.List(c.Request.Context(), f, after, p.Limit+1)
-	respond(c, items, err, p.Limit, func(it item.Item) string { return it.ID })
+	httpx.WritePage(c, items, err, p.Limit, func(it item.Item) string { return it.ID })
 }
 
 func (h *Handler) createItem(c *gin.Context) {
@@ -127,11 +133,36 @@ func (h *Handler) updateItem(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if p.ProjectID != nil && *p.ProjectID != it.ProjectID && *p.ProjectID != "" &&
-		!h.check(c, PermUpdate, it.ARN(), item.Parents(it.SiteID, *p.ProjectID)...) {
+	if err := h.checkPatch(c.Request.Context(), it, p); err != nil {
+		httpx.Fail(c, err)
 		return
 	}
 	reply[item.Item](c, http.StatusOK)(h.Items.Update(c.Request.Context(), it.ID, p))
+}
+
+// checkProject checks perm on target, a resource of it, when a write names another project than the
+// one owning the item.
+func (h *Handler) checkProject(ctx context.Context, perm string, target arn.ARN, it item.Item, project string) error {
+	if project == "" || project == it.ProjectID || !item.ValidProject(project) {
+		return nil
+	}
+	return h.Authz.Check(ctx, perm, target, item.Parents(it.SiteID, project)...)
+}
+
+// checkPatch checks the project an update gives the item to.
+func (h *Handler) checkPatch(ctx context.Context, it item.Item, p item.Patch) error {
+	if p.ProjectID == nil {
+		return nil
+	}
+	return h.checkProject(ctx, PermUpdate, it.ARN(), it, *p.ProjectID)
+}
+
+// checkMove requires the creation permission on the site an item moves to.
+func (h *Handler) checkMove(ctx context.Context, it item.Item, site string) error {
+	if site == "" || site == it.SiteID || !arn.ValidSlug(site) {
+		return nil
+	}
+	return h.Authz.Check(ctx, PermCreate, item.ARN(site, it.ID), item.Parents(site, it.ProjectID)...)
 }
 
 type statusBody struct {
@@ -163,8 +194,8 @@ func (h *Handler) moveItem(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if b.SiteID != "" && b.SiteID != it.SiteID && item.ValidSite(b.SiteID) &&
-		!h.check(c, PermCreate, item.ARN(b.SiteID, it.ID), item.Parents(b.SiteID, it.ProjectID)...) {
+	if err := h.checkMove(c.Request.Context(), it, b.SiteID); err != nil {
+		httpx.Fail(c, err)
 		return
 	}
 	reply[item.Item](c, http.StatusOK)(h.Items.Move(c.Request.Context(), it.ID, b.SiteID, b.LocationID))
@@ -185,11 +216,7 @@ func (h *Handler) deleteItem(c *gin.Context) {
 		httpx.Fail(c, problem.Forbidden("admin mode is required").WithCode("admin_mode_required"))
 		return
 	}
-	if err := h.Items.Purge(ctx, it.ID, true); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
+	httpx.NoContent(c, h.Items.Purge(ctx, it.ID, true))
 }
 
 func (h *Handler) restoreItem(c *gin.Context) {

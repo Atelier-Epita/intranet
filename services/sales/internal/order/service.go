@@ -3,17 +3,20 @@ package order
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/text"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/text"
 )
 
 // Service handles orders.
@@ -24,21 +27,14 @@ type Service struct {
 	Finance    Finance
 	// Location is the time zone of order numbers, promotion validity and document dates.
 	Location *time.Location
-	Now      func() time.Time
-}
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
+	Clock    clock.Func
 }
 
 func (s *Service) local() time.Time {
 	if s.Location == nil {
-		return s.now()
+		return s.Clock.Now()
 	}
-	return s.now().In(s.Location)
+	return s.Clock.Now().In(s.Location)
 }
 
 // Today returns the current date in the service time zone (YYYY-MM-DD).
@@ -67,7 +63,7 @@ func (o Order) EventData() Data {
 // Persist writes o (its version already incremented) within the transaction in ctx, for the
 // callers that store related documents with the order.
 func (s *Service) Persist(ctx context.Context, o *Order) error {
-	o.UpdatedAt = s.now()
+	o.UpdatedAt, o.SearchTerms = s.Clock.Now(), text.Terms(o.Number, o.Subject)
 	return store.Put(ctx, s.Store.Orders, o.ID, o.Version, o)
 }
 
@@ -79,30 +75,26 @@ type write struct {
 }
 
 func (s *Service) put(ctx context.Context, o *Order, w write) error {
-	o.UpdatedAt = s.now()
-	o.SearchTerms = text.Terms(o.Number, o.Subject)
-	err := s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
-		if err := store.Put(ctx, s.Store.Orders, o.ID, o.Version, o); err != nil {
-			return store.Effects{}, err
+	return s.Store.Write(ctx, Type, func(ctx context.Context) (docstore.Effects, error) {
+		if err := s.Persist(ctx, o); err != nil {
+			return docstore.Effects{}, err
 		}
 		if w.revision != nil {
-			if _, err := s.Store.Revisions.InsertOne(ctx, w.revision); err != nil {
-				return store.Effects{}, fmt.Errorf("store: insert revision: %w", err)
+			if err := store.Insert(ctx, s.Store.Revisions, w.revision); err != nil {
+				return docstore.Effects{}, err
 			}
 		}
-		rec := store.Record(ctx, "sales.order."+w.action, o.ARN().String())
-		return store.Effects{
-			Events: []store.Event{{Type: "sales.order." + w.event, Subject: o.ID, Site: o.SiteID, Data: o.EventData()}},
-			Audit:  append([]audit.Record{rec}, w.audit...),
-		}, nil
+		eff := s.Store.Effect(ctx, docstore.Event{Type: "sales.order." + w.event, Subject: o.ID, Site: o.SiteID, Data: o.EventData()},
+			"sales.order."+w.action, o.ARN().String())
+		eff.Audit = append(eff.Audit, w.audit...)
+		return eff, nil
 	})
-	return store.WriteError(Type, err)
 }
 
 // Prepare validates in and returns a new draft order (not stored, no number yet).
 func (s *Service) Prepare(ctx context.Context, in Input) (Order, error) {
 	o := Order{ID: ids.New(), Version: 1, Status: StatusDraft, SiteID: in.SiteID, Promotions: []promotion.Applied{},
-		Documents: []Document{}, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.now()}
+		Documents: []Document{}, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now()}
 	return o, s.apply(ctx, &o, in)
 }
 
@@ -111,7 +103,7 @@ func (s *Service) Create(ctx context.Context, o Order) (Order, error) {
 	year := s.local().Year()
 	seq, err := s.Store.Next(ctx, fmt.Sprintf("order:%s:%d", o.SiteID, year))
 	if err != nil {
-		return o, store.Unavailable(err)
+		return o, err
 	}
 	o.Number = fmt.Sprintf("C-%s-%d-%04d", strings.ToUpper(o.SiteID), year, seq)
 	recs := s.applyRecords(ctx, &o, nil)
@@ -141,21 +133,17 @@ func (s *Service) Update(ctx context.Context, o Order, in Input) (Order, error) 
 		return o, s.put(ctx, &o, write{action: "update", event: "updated", audit: recs})
 	}
 	rev := &Revision{ID: ids.New(), OrderID: o.ID, Revision: prev.Revision, Reason: in.Reason, Order: prev,
-		CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.now()}
+		CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now()}
 	o.Revision++
 	return o, s.put(ctx, &o, write{action: "amend", event: "amended", revision: rev, audit: recs})
 }
 
 // applyRecords returns the audit records of the promotions newly applied to o.
 func (s *Service) applyRecords(ctx context.Context, o *Order, before []promotion.Applied) []audit.Record {
-	had := map[string]bool{}
-	for _, a := range before {
-		had[a.PromotionID] = true
-	}
 	var out []audit.Record
 	for _, a := range o.Promotions {
-		if !had[a.PromotionID] {
-			out = append(out, store.Record(ctx, "sales.promotion.apply", promotion.ARN(a.PromotionID).String()).
+		if !slices.ContainsFunc(before, func(b promotion.Applied) bool { return b.PromotionID == a.PromotionID }) {
+			out = append(out, s.Store.Record(ctx, "sales.promotion.apply", promotion.ARN(a.PromotionID).String()).
 				WithRef("order_id", o.ID))
 		}
 	}
@@ -184,8 +172,8 @@ func (s *Service) apply(ctx context.Context, o *Order, in Input) error {
 	}
 	o.Lines, o.Promotions = lines, applied
 	price(o, f)
-	if len(f) > 0 {
-		return problem.Validation(f)
+	if err := problem.Invalid(f); err != nil {
+		return err
 	}
 	o.CustomerID, o.Subject, o.Notes, o.DeliveryDate = in.CustomerID, in.Subject, in.Notes, in.DeliveryDate
 	return nil

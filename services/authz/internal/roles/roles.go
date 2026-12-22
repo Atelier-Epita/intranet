@@ -3,31 +3,27 @@ package roles
 
 import (
 	"context"
-	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/schema"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/store"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/tuples"
 )
-
-// Syncer propagates tuple changes to Permify.
-type Syncer interface {
-	Apply(ctx context.Context, add, del []schema.Tuple)
-}
 
 // Service runs role commands.
 type Service struct {
 	st   *store.Store
-	sync Syncer
-	now  func() time.Time
+	sync *tuples.Syncer
+	now  clock.Func
 }
 
 // New returns a role service.
-func New(st *store.Store, sync Syncer) *Service {
-	return &Service{st: st, sync: sync, now: func() time.Time { return time.Now().UTC() }}
+func New(st *store.Store, sync *tuples.Syncer) *Service {
+	return &Service{st: st, sync: sync}
 }
 
 // roleData is the payload of role events.
@@ -50,7 +46,7 @@ func (s *Service) save(ctx context.Context, r *model.Role, event, action string)
 		AggregateType: "role", AggregateID: r.ID, ExpectedVersion: r.Version,
 		Changes: []eventstore.Change{{Type: "authz.role." + event, Data: dataOf(*r)}},
 		State:   *r, StateColl: s.st.Roles,
-		Audit: []audit.Record{audit.New(ctx, model.Service, "authz.role."+action, r.ARN().String(), audit.Success).
+		Audit: []audit.Record{s.st.Record(ctx, "authz.role."+action, model.RoleARN(r.ID).String()).
 			WithRef("project_id", r.ProjectID)},
 	})
 	if err != nil {
@@ -91,7 +87,7 @@ func (s *Service) Create(ctx context.Context, in Input, system bool) (model.Role
 	if err := s.checkName(ctx, in.Name, in.ProjectID, ""); err != nil {
 		return model.Role{}, err
 	}
-	now := s.now()
+	now := s.now.Now()
 	r := model.Role{
 		ID: eventstore.NewID(), Name: in.Name, Description: in.Description, Scope: in.Scope, ProjectID: in.ProjectID,
 		KeycloakRole: in.KeycloakRole, System: system, Grants: nonNil(in.Grants), CreatedAt: now, UpdatedAt: now,
@@ -139,7 +135,7 @@ func (s *Service) Update(ctx context.Context, id string, p Patch) (model.Role, e
 	if err := s.checkName(ctx, in.Name, r.ProjectID, r.ID); err != nil {
 		return r, err
 	}
-	r.Name, r.Description, r.KeycloakRole, r.UpdatedAt = in.Name, in.Description, in.KeycloakRole, s.now()
+	r.Name, r.Description, r.KeycloakRole, r.UpdatedAt = in.Name, in.Description, in.KeycloakRole, s.now.Now()
 	return r, s.save(ctx, &r, "updated", "update")
 }
 
@@ -153,7 +149,7 @@ func (s *Service) ReplaceGrants(ctx context.Context, id string, grants []model.G
 		return r, err
 	}
 	before := schema.RoleTuples(r)
-	r.Grants, r.UpdatedAt = nonNil(grants), s.now()
+	r.Grants, r.UpdatedAt = nonNil(grants), s.now.Now()
 	if err := s.save(ctx, &r, "grants_replaced", "update"); err != nil {
 		return r, err
 	}
@@ -180,7 +176,7 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 			return err
 		}
 	}
-	now := s.now()
+	now := s.now.Now()
 	r.DeletedAt, r.UpdatedAt = &now, now
 	if err := s.save(ctx, &r, "deleted", "delete"); err != nil {
 		return err

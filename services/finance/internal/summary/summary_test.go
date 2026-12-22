@@ -4,10 +4,8 @@ import (
 	"context"
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
@@ -49,7 +47,7 @@ func TestUnpaid(t *testing.T) {
 	}
 }
 
-func TestPendingAndTopBudgets(t *testing.T) {
+func TestPending(t *testing.T) {
 	e := testenv.New(t)
 	member, treasurer := testenv.As(testenv.Member), testenv.As(testenv.Treasurer)
 	line := money.Line{Description: "PLA", Quantity: 1000, UnitPriceCents: 10000, VATRateBP: 2000}
@@ -85,37 +83,6 @@ func TestPendingAndTopBudgets(t *testing.T) {
 	}
 	if n, err := s.PendingExpenses(bg, paris, "", testenv.Treasurer); err != nil || n != 1 {
 		t.Fatalf("expenses without own %d %v", n, err)
-	}
-
-	mk := func(name string, amount int64) budget.Budget {
-		b, err := e.Budgets.Prepare(treasurer, budget.Input{SiteID: "paris", Name: name, FiscalYear: 2026, AmountCents: amount})
-		if err == nil {
-			b, err = e.Budgets.Create(treasurer, b)
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		return b
-	}
-	small, large, empty := mk("Petit", 10000), mk("Grand", 1000000), mk("Vide", 0)
-	for _, b := range []budget.Budget{small, large} {
-		p, _ := e.Purchases.Prepare(member, purchase.Input{SiteID: "paris", BudgetID: b.ID, Title: "Achat", Lines: []purchase.Line{{Line: line}}})
-		p, _ = e.Purchases.Create(member, p)
-		if _, err := e.Purchases.Move(treasurer, p, purchase.StatusApproved, purchase.Decision{}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if y := e.Budgets.CurrentYear(bg); y != 2026 {
-		t.Fatalf("year %d", y)
-	}
-	e.Clock.Set(time.Date(2026, 10, 8, 0, 0, 0, 0, time.UTC))
-	top, err := e.Budgets.Top(bg, budget.Filter{Scope: paris, Year: 2026}, 2)
-	if err != nil || len(top) != 2 || top[0].ID != small.ID || top[1].ID != large.ID {
-		t.Fatalf("top %v %+v", err, top)
-	}
-	all, _ := e.Budgets.Top(bg, budget.Filter{Scope: paris, Year: 2026}, 10)
-	if len(all) != 3 || all[2].ID != empty.ID {
-		t.Fatalf("all %+v", all)
 	}
 }
 

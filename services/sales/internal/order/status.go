@@ -40,12 +40,20 @@ func TransitionPermission(to string) string {
 	return PermUpdate
 }
 
+// Next returns the next status of the workflow, "" when there is none.
+func (o Order) Next() string {
+	if o.DeletedAt != nil {
+		return ""
+	}
+	return next[o.Status]
+}
+
 // CanMove reports whether o may move to status to.
 func (o Order) CanMove(to string) bool {
 	if to == StatusCancelled {
 		return o.Editable()
 	}
-	return o.DeletedAt == nil && next[o.Status] == to
+	return to != "" && o.Next() == to
 }
 
 // ChangeStatus moves o to status to. Confirming needs a customer and at least one line.
@@ -64,11 +72,10 @@ func (s *Service) ChangeStatus(ctx context.Context, o Order, to string) (Order, 
 		if len(o.Lines) == 0 {
 			f["lines"] = "count"
 		}
-		if len(f) > 0 {
-			return o, problem.Validation(f)
+		if err := problem.Invalid(f); err != nil {
+			return o, err
 		}
-		now := s.now()
-		o.ConfirmedAt = &now
+		o.ConfirmedAt = new(s.Clock.Now())
 	}
 	if to == StatusCancelled && slices.ContainsFunc(o.Documents, func(d Document) bool { return d.Status == DocPending }) {
 		return o, problem.Conflict("document_pending", "a document is being generated, retry in a moment")
@@ -114,8 +121,8 @@ func (s *Service) Receive(ctx context.Context, o Order, lineID string, in Receip
 	if len(in.FileIDs) > MaxFiles || slices.ContainsFunc(in.FileIDs, func(id string) bool { return !ids.Valid(id) }) {
 		f["file_ids"] = "invalid"
 	}
-	if len(f) > 0 {
-		return o, problem.Validation(f)
+	if err := problem.Invalid(f); err != nil {
+		return o, err
 	}
 	l := &o.Lines[i]
 	l.ReceivedQuantity, l.ReceiptNotes, l.ReceiptFileIDs = in.ReceivedQuantity, in.Notes, in.FileIDs

@@ -7,8 +7,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/store"
 )
 
 // Filter narrows a sheet list. Scope restricts results to what the caller may read;
@@ -45,9 +45,9 @@ func (s *Service) bson(f Filter) bson.D {
 		d = append(d, bson.E{Key: "search_terms", Value: bson.D{{Key: "$all", Value: terms}}})
 	}
 	if f.Overdue {
-		d = append(d, bson.E{Key: "due_at", Value: bson.D{{Key: "$lt", Value: s.now()}}})
+		d = append(d, bson.E{Key: "due_at", Value: bson.D{{Key: "$lt", Value: s.Now.Now()}}})
 		if f.Status == "" {
-			d = append(d, bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{StatusOngoing, StatusPartial}}}})
+			d = append(d, activeStatus)
 		}
 	}
 	if f.Scope.All {
@@ -73,7 +73,7 @@ func (s *Service) bson(f Filter) bson.D {
 
 // List returns up to limit sheets after the given ID (ascending).
 func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]View, error) {
-	shs, err := store.Page[Sheet](ctx, s.Store.Sheets, s.bson(f), after, limit)
+	shs, err := mongox.Page[Sheet](ctx, s.Store.Sheets, s.bson(f), after, limit)
 	if err != nil {
 		return nil, unavailable(err)
 	}
@@ -101,12 +101,4 @@ func (s *Service) Each(ctx context.Context, f Filter, fn func(View) error) error
 		}
 	}
 	return cur.Err()
-}
-
-// AuditExport records a sheet export.
-func (s *Service) AuditExport(ctx context.Context, resource string) error {
-	if err := s.Store.Audit(ctx, store.Record(ctx, "borrowing.sheet.export", resource)); err != nil {
-		return problem.Unavailable("audit unavailable").Wrap(err)
-	}
-	return nil
 }

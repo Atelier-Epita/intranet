@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
@@ -60,11 +61,10 @@ func (h *Handler) itemViews(c *gin.Context, vs []production.View) ([]itemView, e
 }
 
 func (h *Handler) sendItem(c *gin.Context, status int, v production.View, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
+	var vs []itemView
+	if err == nil {
+		vs, err = h.itemViews(c, []production.View{v})
 	}
-	vs, err := h.itemViews(c, []production.View{v})
 	if err != nil {
 		httpx.Fail(c, err)
 		return
@@ -72,44 +72,39 @@ func (h *Handler) sendItem(c *gin.Context, status int, v production.View, err er
 	c.JSON(status, vs[0])
 }
 
+// sendDetail answers it with its tasks and children.
+func (h *Handler) sendDetail(c *gin.Context, status int, it production.Item, err error) {
+	var v production.View
+	if err == nil {
+		v, err = h.Production.Detail(c.Request.Context(), it)
+	}
+	h.sendItem(c, status, v, err)
+}
+
 // loadItem loads the item of the path and checks perm on it.
 func (h *Handler) loadItem(c *gin.Context, perm string) (production.Item, bool) {
 	it, err := h.Production.Item(c.Request.Context(), c.Param("id"))
-	if err == nil {
-		err = h.Authz.Check(c.Request.Context(), perm, it.ARN(), it.Parents()...)
-	}
-	if err != nil {
-		httpx.Fail(c, err)
-		return it, false
-	}
-	return it, true
+	return loaded(h, c, perm, it, err)
 }
 
 // loadTask loads the task of the path and checks perm on it.
 func (h *Handler) loadTask(c *gin.Context, perm string) (production.Task, bool) {
 	t, err := h.Production.Task(c.Request.Context(), c.Param("id"))
-	if err == nil {
-		err = h.Authz.Check(c.Request.Context(), perm, t.ARN(), t.Parents()...)
-	}
-	if err != nil {
-		httpx.Fail(c, err)
-		return t, false
-	}
-	return t, true
+	return loaded(h, c, perm, t, err)
 }
+
+// orderProduction is the target of the item permissions on the whole production of an order.
+type orderProduction struct{ site, order, project string }
+
+func (o orderProduction) ARN() arn.ARN       { return production.ItemARN(o.site, o.order) }
+func (o orderProduction) Parents() []arn.ARN { return production.Parents(o.site, o.project) }
 
 // orderItems loads the order of the path and checks an item permission on its production (the
 // order must already have its project, so that project roles apply).
 func (h *Handler) orderItems(c *gin.Context, perm string) (order.Order, bool) {
 	o, err := h.Orders.Load(c.Request.Context(), c.Param("id"))
-	if err == nil {
-		err = h.Authz.Check(c.Request.Context(), perm, production.ItemARN(o.SiteID, o.ID), production.Parents(o.SiteID, o.ProjectID)...)
-	}
-	if err != nil {
-		httpx.Fail(c, err)
-		return o, false
-	}
-	return o, true
+	_, ok := loaded(h, c, perm, orderProduction{o.SiteID, o.ID, o.ProjectID}, err)
+	return o, ok
 }
 
 type itemQuery struct {
@@ -123,28 +118,22 @@ type itemQuery struct {
 }
 
 func (h *Handler) listItems(c *gin.Context) {
-	pg, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	var q itemQuery
 	if !ok || !httpx.BindQuery(c, &q) {
 		return
 	}
-	ctx := c.Request.Context()
-	scope, err := h.Authz.Lookup(ctx, PermItemRead)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
+	scope, err := h.Authz.Lookup(c.Request.Context(), PermItemRead)
+	var list []production.View
+	if err == nil {
+		list, err = h.Production.Items(c.Request.Context(), production.ItemFilter{Scope: scope, OrderID: q.Order, ProjectID: q.Project,
+			LineID: q.Line, ParentID: q.Parent, Status: q.Status, Kind: q.Kind, Roots: q.Roots}, after, limit+1)
 	}
-	items, err := h.Production.Items(ctx, production.ItemFilter{Scope: scope, OrderID: q.Order, ProjectID: q.Project, LineID: q.Line,
-		ParentID: q.Parent, Status: q.Status, Kind: q.Kind, Roots: q.Roots}, after, pg.Limit+1)
 	var vs []itemView
 	if err == nil {
-		vs, err = h.itemViews(c, items)
+		vs, err = h.itemViews(c, list)
 	}
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	page(c, vs, pg.Limit, func(v itemView) string { return v.ID })
+	httpx.WritePage(c, vs, err, limit, func(v itemView) string { return v.ID })
 }
 
 type taskQuery struct {
@@ -156,24 +145,18 @@ type taskQuery struct {
 }
 
 func (h *Handler) listTasks(c *gin.Context) {
-	pg, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	var q taskQuery
 	if !ok || !httpx.BindQuery(c, &q) {
 		return
 	}
-	ctx := c.Request.Context()
-	scope, err := h.Authz.Lookup(ctx, PermItemRead)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
+	scope, err := h.Authz.Lookup(c.Request.Context(), PermItemRead)
+	var ts []production.Task
+	if err == nil {
+		ts, err = h.Production.Tasks(c.Request.Context(), production.TaskFilter{Scope: scope, OrderID: q.Order, ItemID: q.Item,
+			Status: q.Status, Assignee: q.Assignee, OrderLevel: q.OrderLevel}, after, limit+1)
 	}
-	ts, err := h.Production.Tasks(ctx, production.TaskFilter{Scope: scope, OrderID: q.Order, ItemID: q.Item, Status: q.Status,
-		Assignee: q.Assignee, OrderLevel: q.OrderLevel}, after, pg.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	page(c, ts, pg.Limit, func(t production.Task) string { return t.ID })
+	httpx.WritePage(c, ts, err, limit, func(t production.Task) string { return t.ID })
 }
 
 func (h *Handler) progress(c *gin.Context) {
@@ -188,14 +171,17 @@ func (h *Handler) progress(c *gin.Context) {
 		httpx.Fail(c, problem.Validation(map[string]string{"order": "required"}))
 		return
 	}
-	ctx := c.Request.Context()
-	scope, err := h.Authz.Lookup(ctx, PermItemRead)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
+	scope, err := h.Authz.Lookup(c.Request.Context(), PermItemRead)
+	var p production.Progress
+	if err == nil {
+		p, err = h.Production.Progress(c.Request.Context(), scope, q.Order, q.Project)
 	}
-	p, err := h.Production.Progress(ctx, production.ItemFilter{Scope: scope, OrderID: q.Order, ProjectID: q.Project})
-	respond(c, http.StatusOK, p, err)
+	httpx.Write(c, http.StatusOK, p, err)
+}
+
+type taskStatusInput struct {
+	Status  string `json:"status" binding:"required,max=16"`
+	Cascade bool   `json:"cascade"`
 }
 
 func (h *Handler) registerProduction(g *gin.RouterGroup) {
@@ -214,124 +200,34 @@ func (h *Handler) registerProduction(g *gin.RouterGroup) {
 			if err == nil {
 				h.syncStock(c, o)
 			}
-			respond(c, http.StatusOK, res, err)
+			httpx.Write(c, http.StatusOK, res, err)
 		}
 	})
-	g.POST("/orders/:id/groups", func(c *gin.Context) {
-		var in production.GroupInput
-		if !httpx.BindJSON(c, &in) {
-			return
-		}
+	g.POST("/orders/:id/groups", bind(func(c *gin.Context, in production.GroupInput) {
 		if o, ok := h.orderItems(c, PermItemUpdate); ok {
 			it, err := h.Production.Group(c.Request.Context(), o.ID, in)
-			if err != nil {
-				httpx.Fail(c, err)
-				return
-			}
-			v, err := h.Production.Detail(c.Request.Context(), it)
-			h.sendItem(c, http.StatusCreated, v, err)
+			h.sendDetail(c, http.StatusCreated, it, err)
 		}
-	})
-	g.POST("/orders/:id/labels", func(c *gin.Context) {
-		var in production.PrintInput
-		if !httpx.BindJSON(c, &in) {
-			return
-		}
+	}))
+	g.POST("/orders/:id/labels", bind(func(c *gin.Context, in production.PrintInput) {
 		if o, ok := h.orderItems(c, PermItemPrint); ok {
 			n, err := h.Production.Print(c.Request.Context(), o.ID, in)
-			respond(c, http.StatusAccepted, gin.H{"requested": n}, err)
+			httpx.Write(c, http.StatusAccepted, gin.H{"requested": n}, err)
 		}
-	})
+	}))
 	g.GET("/production/progress", h.progress)
 	g.GET("/tasks", h.listTasks)
-	g.POST("/tasks/:id/status", func(c *gin.Context) {
-		var in struct {
-			Status  string `json:"status" binding:"required,max=16"`
-			Cascade bool   `json:"cascade"`
-		}
-		if !httpx.BindJSON(c, &in) {
-			return
-		}
+	g.POST("/tasks/:id/status", bind(func(c *gin.Context, in taskStatusInput) {
 		if t, ok := h.loadTask(c, PermItemUpdateTask); ok {
 			ts, err := h.Production.SetStatus(c.Request.Context(), t, in.Status, in.Cascade)
-			respond(c, http.StatusOK, gin.H{"items": ts}, err)
+			httpx.Write(c, http.StatusOK, listOf(ts), err)
 		}
-	})
-	g.PATCH("/tasks/:id", func(c *gin.Context) {
-		var in production.TaskPatch
-		if !httpx.BindJSON(c, &in) {
-			return
-		}
+	}))
+	g.PATCH("/tasks/:id", bind(func(c *gin.Context, in production.TaskPatch) {
 		if t, ok := h.loadTask(c, PermItemUpdateTask); ok {
 			t, err := h.Production.Update(c.Request.Context(), t, in)
-			respond(c, http.StatusOK, t, err)
+			httpx.Write(c, http.StatusOK, t, err)
 		}
-	})
+	}))
 	h.registerItems(g.Group("/items"))
-}
-
-func (h *Handler) registerItems(g *gin.RouterGroup) {
-	g.GET("", h.listItems)
-	g.GET("/by-code/:code", func(c *gin.Context) {
-		v, err := h.Production.Scanned(c.Request.Context(), c.Param("code"))
-		if err == nil {
-			err = h.Authz.Check(c.Request.Context(), PermItemRead, v.ARN(), v.Parents()...)
-		}
-		h.sendItem(c, http.StatusOK, v, err)
-	})
-	g.GET("/:id", func(c *gin.Context) {
-		if it, ok := h.loadItem(c, PermItemRead); ok {
-			v, err := h.Production.Detail(c.Request.Context(), it)
-			h.sendItem(c, http.StatusOK, v, err)
-		}
-	})
-	g.PATCH("/:id", func(c *gin.Context) {
-		var in production.ItemPatch
-		if !httpx.BindJSON(c, &in) {
-			return
-		}
-		if it, ok := h.loadItem(c, PermItemUpdate); ok {
-			it, err := h.Production.UpdateItem(c.Request.Context(), it, in)
-			if err != nil {
-				httpx.Fail(c, err)
-				return
-			}
-			v, err := h.Production.Detail(c.Request.Context(), it)
-			h.sendItem(c, http.StatusOK, v, err)
-		}
-	})
-	g.POST("/:id/ungroup", func(c *gin.Context) {
-		if it, ok := h.loadItem(c, PermItemUpdate); ok {
-			done(c, h.Production.Ungroup(c.Request.Context(), it))
-		}
-	})
-	g.POST("/:id/tasks", func(c *gin.Context) {
-		var in production.TaskInput
-		if !httpx.BindJSON(c, &in) {
-			return
-		}
-		if it, ok := h.loadItem(c, PermItemUpdateTask); ok {
-			t, err := h.Production.AddTask(c.Request.Context(), it, in)
-			respond(c, http.StatusCreated, t, err)
-		}
-	})
-	g.GET("/:id/history", func(c *gin.Context) {
-		if it, ok := h.loadItem(c, PermItemRead); ok {
-			evs, err := h.Production.History(c.Request.Context(), it)
-			respond(c, http.StatusOK, gin.H{"items": evs}, err)
-		}
-	})
-	g.GET("/:id/label.svg", func(c *gin.Context) {
-		it, ok := h.loadItem(c, PermItemRead)
-		if !ok {
-			return
-		}
-		svg, _, err := h.Production.Label(c.Request.Context(), it, c.Query("template"))
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		c.Header("Cache-Control", "private, no-store")
-		c.Data(http.StatusOK, "image/svg+xml", svg)
-	})
 }

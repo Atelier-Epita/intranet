@@ -9,10 +9,9 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/ids"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
 
 // Statuses.
@@ -91,15 +90,6 @@ func (p Purchase) ARN() arn.ARN { return access.ARN(access.TypePurchase, p.SiteI
 // Parents returns the authz parents of p.
 func (p Purchase) Parents() []arn.ARN { return access.Parents(p.SiteID, p.ProjectID) }
 
-// Committed reports whether p counts in budget consumption (approved and beyond).
-func (p Purchase) Committed() bool {
-	switch p.Status {
-	case StatusApproved, StatusOrdered, StatusPartiallyReceived, StatusReceived, StatusInvoiced, StatusPaid:
-		return true
-	}
-	return false
-}
-
 // Input holds the editable fields of a request.
 type Input struct {
 	SiteID        string `json:"site_id"`
@@ -117,26 +107,21 @@ func (p *Purchase) apply(in Input) error {
 	for i, l := range in.Lines {
 		ml[i] = l.Line
 	}
-	f := money.Validate(ml, true)
+	f := valid.Fields(money.Validate(ml, true))
 	in.Title, in.Justification = strings.TrimSpace(in.Title), strings.TrimSpace(in.Justification)
-	check := func(ok bool, key, reason string) {
-		if !ok {
-			f[key] = reason
-		}
-	}
-	check(access.ValidSite(in.SiteID), "site_id", "invalid")
-	for _, kv := range [][2]string{{"project_id", in.ProjectID}, {"budget_id", in.BudgetID}, {"supplier_id", in.SupplierID}} {
-		check(kv[1] == "" || ids.Valid(kv[1]), kv[0], "invalid")
-	}
-	check(in.Title != "" && len([]rune(in.Title)) <= 200, "title", "required")
-	check(len([]rune(in.Justification)) <= 2000, "justification", "max")
-	check(in.Account == "" || (len(in.Account) >= 3 && len(in.Account) <= 20 && in.Account[0] == '6'), "account", "invalid")
+	f.Check(arn.ValidSlug(in.SiteID), "site_id", "invalid")
+	f.Check(valid.OptionalID(in.ProjectID), "project_id", "invalid")
+	f.Check(valid.OptionalID(in.BudgetID), "budget_id", "invalid")
+	f.Check(valid.OptionalID(in.SupplierID), "supplier_id", "invalid")
+	f.Check(valid.Required(in.Title, 200), "title", "required")
+	f.Check(valid.Max(in.Justification, 2000), "justification", "max")
+	f.Check(in.Account == "" || (len(in.Account) >= 3 && len(in.Account) <= 20 && in.Account[0] == '6'), "account", "invalid")
 	for i, l := range in.Lines {
-		check(l.ItemID == "" || ids.Valid(l.ItemID), "lines["+strconv.Itoa(i)+"].item_id", "invalid")
-		check(l.Kind == "", "lines["+strconv.Itoa(i)+"].kind", "oneof")
+		f.Check(valid.OptionalID(l.ItemID), "lines["+strconv.Itoa(i)+"].item_id", "invalid")
+		f.Check(l.Kind == "", "lines["+strconv.Itoa(i)+"].kind", "oneof")
 	}
-	if len(f) > 0 {
-		return problem.Validation(f)
+	if err := f.Err(); err != nil {
+		return err
 	}
 	totals := money.Compute(ml)
 	p.Lines = make([]Line, len(in.Lines))

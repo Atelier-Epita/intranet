@@ -6,17 +6,13 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
-	"github.com/Atelier-Epita/intranet/services/devices/internal/store"
 )
 
 // ErrDisabled rejects the agent calls of disabled devices.
-func ErrDisabled() error {
-	p := problem.Forbidden("the device is disabled")
-	p.Code = "device_disabled"
-	return p
-}
+var ErrDisabled = problem.Forbidden("the device is disabled").WithCode("device_disabled")
 
 // Heartbeat is the status reported by an agent.
 type Heartbeat struct {
@@ -41,21 +37,18 @@ func (h *Heartbeat) validate() error {
 			f["metadata"] = "invalid"
 		}
 	}
-	if len(f) > 0 {
-		return problem.Validation(f)
-	}
-	return nil
+	return problem.Invalid(f)
 }
 
 // Heartbeat records the contact of an agent; status changes are published and audited.
 func (s *Service) Heartbeat(ctx context.Context, d model.Device, h Heartbeat) (model.Device, error) {
 	if d.Disabled() {
-		return d, ErrDisabled()
+		return d, ErrDisabled
 	}
 	if err := h.validate(); err != nil {
 		return d, err
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	set := bson.D{{Key: "status", Value: h.Status}, {Key: "last_seen_at", Value: now}}
 	if h.Metadata != nil {
 		set = append(set, bson.E{Key: "metadata", Value: h.Metadata})
@@ -85,8 +78,8 @@ func (s *Service) setStatus(ctx context.Context, d *model.Device, status string,
 
 // MarkOffline moves the devices without contact for OfflineAfter to offline; it returns their count.
 func (s *Service) MarkOffline(ctx context.Context) (int, error) {
-	cutoff := s.now().Add(-s.OfflineAfter)
-	ds, err := store.Find[model.Device](ctx, s.Store.Devices, bson.D{
+	cutoff := s.Clock.Now().Add(-s.OfflineAfter)
+	ds, err := mongox.Find[model.Device](ctx, s.Store.Devices, bson.D{
 		{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{model.StatusOnline, model.StatusError}}}},
 		{Key: "last_seen_at", Value: bson.D{{Key: "$lt", Value: cutoff}}}, {Key: "deleted_at", Value: nil},
 	})
@@ -103,9 +96,9 @@ func (s *Service) MarkOffline(ctx context.Context) (int, error) {
 
 // Polled records a Moonraker poll: a printer state on success, an error code otherwise.
 func (s *Service) Polled(ctx context.Context, d model.Device, st *model.PrinterState, errCode string) error {
-	now := s.now()
+	now := s.Clock.Now()
 	if st == nil {
-		_, err := s.Store.Devices.UpdateOne(ctx, store.ByID(d.ID), bson.D{{Key: "$set", Value: bson.D{{Key: "moonraker.last_error", Value: errCode}}}})
+		_, err := s.Store.Devices.UpdateOne(ctx, mongox.ByID(d.ID), bson.D{{Key: "$set", Value: bson.D{{Key: "moonraker.last_error", Value: errCode}}}})
 		if err != nil {
 			return unavailable(err)
 		}
@@ -137,8 +130,8 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 	q := bson.D{{Key: "deleted_at", Value: nil}}
 	if !f.All {
 		q = append(q, bson.E{Key: "$or", Value: bson.A{
-			bson.D{{Key: "site_id", Value: bson.D{{Key: "$in", Value: nonNil(f.Sites)}}}},
-			bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: nonNil(f.IDs)}}}},
+			bson.D{{Key: "site_id", Value: bson.D{{Key: "$in", Value: append([]string{}, f.Sites...)}}}},
+			bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: append([]string{}, f.IDs...)}}}},
 		}})
 	}
 	for k, v := range map[string]string{"site_id": f.Site, "kind": f.Kind, "status": f.Status} {
@@ -146,7 +139,7 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 			q = append(q, bson.E{Key: k, Value: v})
 		}
 	}
-	ds, err := store.Page[model.Device](ctx, s.Store.Devices, q, after, limit)
+	ds, err := mongox.Page[model.Device](ctx, s.Store.Devices, q, after, limit)
 	if err != nil {
 		return nil, unavailable(err)
 	}
@@ -158,17 +151,10 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 
 // Moonrakers returns the live 3D printers with an enabled Moonraker connection.
 func (s *Service) Moonrakers(ctx context.Context) ([]model.Device, error) {
-	ds, err := store.Find[model.Device](ctx, s.Store.Devices, bson.D{{Key: "kind", Value: model.KindPrinter3D},
+	ds, err := mongox.Find[model.Device](ctx, s.Store.Devices, bson.D{{Key: "kind", Value: model.KindPrinter3D},
 		{Key: "moonraker.enabled", Value: true}, {Key: "deleted_at", Value: nil}, {Key: "status", Value: bson.D{{Key: "$ne", Value: model.StatusDisabled}}}})
 	if err != nil {
 		return nil, unavailable(err)
 	}
 	return ds, nil
-}
-
-func nonNil(v []string) []string {
-	if v == nil {
-		return []string{}
-	}
-	return v
 }

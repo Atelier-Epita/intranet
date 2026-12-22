@@ -15,9 +15,6 @@ import (
 // nextHorizon bounds the search for the next occurrence of a series.
 const nextHorizon = 10 * 366 * 24 * time.Hour
 
-// errPublicNotFound matches the problem event.Service.Load returns for missing and deleted events.
-var errPublicNotFound = problem.NotFound("event_not_found", "event not found")
-
 // Slot is the time span of one occurrence.
 type Slot struct {
 	StartsAt time.Time `json:"starts_at"`
@@ -42,12 +39,11 @@ type PublicEventDetail struct {
 // are indistinguishable from missing ones.
 func (h *Handler) publicEvent(c *gin.Context) {
 	e, err := h.Events.Load(c.Request.Context(), c.Param("id"))
-	if err != nil {
-		httpx.Fail(c, err) // event_not_found, as below, or unavailable
-		return
+	if err == nil && e.Visibility != event.Public {
+		err = event.ErrNotFound
 	}
-	if e.Visibility != event.Public {
-		httpx.Fail(c, errPublicNotFound)
+	if err != nil {
+		httpx.Fail(c, err)
 		return
 	}
 	next, err := h.nextSlot(e)
@@ -63,7 +59,7 @@ func (h *Handler) publicEvent(c *gin.Context) {
 
 // nextSlot returns the first occurrence of e whose end is after now, in the event time zone.
 func (h *Handler) nextSlot(e event.Event) (*Slot, error) {
-	now := h.now()
+	now := h.Clock.Now()
 	if e.LastEnd != nil && !e.LastEnd.After(now) {
 		return nil, nil
 	}

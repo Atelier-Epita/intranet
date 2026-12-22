@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
@@ -67,14 +69,12 @@ type AssetInput struct {
 
 func (in AssetInput) normalize(create bool) (AssetInput, error) {
 	in.FileID, in.Name, in.Notes = strings.TrimSpace(in.FileID), strings.TrimSpace(in.Name), strings.TrimSpace(in.Notes)
-	if in.Scope == "" {
-		in.Scope = ScopeOrder
-	}
+	in.Scope = cmp.Or(in.Scope, ScopeOrder)
 	f := map[string]string{}
 	if create && !ids.Valid(in.FileID) {
 		f["file_id"] = "format"
 	}
-	if in.Name == "" || len([]rune(in.Name)) > MaxName {
+	if in.Name == "" {
 		f["name"] = "required"
 	}
 	if !slices.Contains(AssetRoles, in.Role) {
@@ -83,23 +83,17 @@ func (in AssetInput) normalize(create bool) (AssetInput, error) {
 	if !slices.Contains(AssetScopes, in.Scope) {
 		f["scope"] = "oneof"
 	}
-	if len([]rune(in.Notes)) > 2000 {
-		f["notes"] = "max"
-	}
-	if len(f) > 0 {
-		return in, problem.Validation(f)
-	}
-	return in, nil
+	return in, problem.Invalid(f)
 }
 
-func ownerFilter(typ, id string) bson.D {
-	return bson.D{{Key: "owner_type", Value: typ}, {Key: "owner_id", Value: id}}
+// assetsOf selects the assets of a product.
+func assetsOf(productID string) bson.D {
+	return bson.D{{Key: "owner_type", Value: TypeProduct}, {Key: "owner_id", Value: productID}}
 }
 
 func (s *Service) putAsset(ctx context.Context, a Asset, action string) error {
-	a.UpdatedAt = s.now()
-	return s.save(ctx, write{coll: s.Store.Assets, typ: TypeAsset, id: a.ID, version: a.Version, doc: a, action: action,
-		refs: map[string]string{a.OwnerType: ARN(a.OwnerType, a.OwnerID).String()}})
+	a.UpdatedAt = s.Clock.Now()
+	return s.save(ctx, write{coll: s.Store.Assets, typ: TypeAsset, id: a.ID, version: a.Version, doc: a, action: action, product: a.OwnerID})
 }
 
 // CreateAsset attaches a file to a live product.
@@ -108,25 +102,23 @@ func (s *Service) CreateAsset(ctx context.Context, p Product, in AssetInput) (As
 	if err != nil {
 		return Asset{}, err
 	}
-	f := mongoLive(ownerFilter(TypeProduct, p.ID))
-	n, err := s.Store.Assets.CountDocuments(ctx, f)
+	n, err := s.Store.Assets.CountDocuments(ctx, mongox.NotDeleted(assetsOf(p.ID)))
 	switch {
 	case err != nil:
-		return Asset{}, unavailable(err)
+		return Asset{}, store.Unavailable(err)
 	case n >= MaxAssets:
 		return Asset{}, problem.Conflict("too_many_assets", "a product holds at most 100 assets")
 	}
-	now := s.now()
 	a := Asset{
 		ID: ids.New(), Version: 1, OwnerType: TypeProduct, OwnerID: p.ID, FileID: in.FileID, Name: in.Name,
-		Role: in.Role, Scope: in.Scope, Notes: in.Notes, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: now,
+		Role: in.Role, Scope: in.Scope, Notes: in.Notes, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now(),
 	}
 	return a, s.putAsset(ctx, a, actionCreate)
 }
 
 // LoadAsset returns a live asset of the product p.
 func (s *Service) LoadAsset(ctx context.Context, p Product, id string) (Asset, error) {
-	a, err := load[Asset](ctx, s.Store.Assets, TypeAsset, id, false)
+	a, err := load[Asset](ctx, s.Store.Assets, TypeAsset, id)
 	if err == nil && (a.OwnerType != TypeProduct || a.OwnerID != p.ID) {
 		err = notFound(TypeAsset)
 	}
@@ -146,19 +138,12 @@ func (s *Service) UpdateAsset(ctx context.Context, a Asset, in AssetInput) (Asse
 
 // DeleteAsset soft-deletes a (the file itself stays in the files service).
 func (s *Service) DeleteAsset(ctx context.Context, a Asset) error {
-	now := s.now()
-	a.DeletedAt = &now
+	a.DeletedAt = new(s.Clock.Now())
 	a.Version++
 	return s.putAsset(ctx, a, actionDelete)
 }
 
 // ListAssets returns a page of the live assets of p.
 func (s *Service) ListAssets(ctx context.Context, p Product, after string, limit int) ([]Asset, error) {
-	as, err := store.Page[Asset](ctx, s.Store.Assets, mongoLive(ownerFilter(TypeProduct, p.ID)), after, limit)
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	return as, nil
+	return store.Page[Asset](ctx, s.Store.Assets, mongox.NotDeleted(assetsOf(p.ID)), after, limit)
 }
-
-func mongoLive(f bson.D) bson.D { return append(f, bson.E{Key: "deleted_at", Value: nil}) }

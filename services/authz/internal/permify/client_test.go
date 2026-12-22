@@ -15,7 +15,7 @@ func check(t *testing.T, c interface {
 }, perm, target string, parents []string, subj schema.Subject, extra ...schema.Tuple) bool {
 	t.Helper()
 	p, _ := catalog.Get(perm)
-	q, err := schema.ResolveCheck(p, target, parents)
+	q, err := schema.ResolveCheck(p, target, parents, "paris")
 	if err != nil {
 		t.Fatalf("resolve %s %s: %v", perm, target, err)
 	}
@@ -60,8 +60,8 @@ func TestPermify(t *testing.T) {
 		!check(t, c, "inventory.item.read", "atl:inventory:*:item/*", nil, u1) {
 		t.Fatal("organization grant must apply everywhere")
 	}
-	if !check(t, c, "inventory.item.update", "atl:inventory:*:item/i3", []string{"atl:projects:paris:project/p1"}, u2) ||
-		check(t, c, "inventory.item.update", "atl:inventory:*:item/i3", nil, u2) {
+	if !check(t, c, "inventory.item.update", "atl:inventory:paris:item/i3", []string{"atl:projects:paris:project/p1"}, u2) ||
+		check(t, c, "inventory.item.update", "atl:inventory:paris:item/i3", nil, u2) {
 		t.Fatal("project grant must apply only through the project parent")
 	}
 	if !check(t, c, "projects.project.update", "atl:projects:paris:project/p1", nil, u2) {

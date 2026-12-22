@@ -3,7 +3,6 @@ package store
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -12,8 +11,9 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
-	"github.com/Atelier-Epita/intranet/pkg/outbox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/search/internal/model"
 )
@@ -42,15 +42,14 @@ type Job struct {
 
 // Store persists the job state.
 type Store struct {
-	client *mongo.Client
-	jobs   *mongo.Collection
-	outbox *outbox.Outbox
-	Now    func() time.Time
+	*docstore.Store
+	jobs  *mongo.Collection
+	Clock clock.Func
 }
 
 // New returns a store on db.
 func New(client *mongo.Client, db *mongo.Database) *Store {
-	return &Store{client: client, jobs: db.Collection("jobs"), outbox: outbox.New(db), Now: time.Now}
+	return &Store{Store: docstore.New(client, db, model.Service), jobs: db.Collection("jobs")}
 }
 
 func unavailable(err error) error { return problem.Unavailable("job store unavailable").Wrap(err) }
@@ -60,19 +59,12 @@ var OrganizationARN = arn.New("settings", arn.Wildcard, "organization", "main")
 
 // Request marks a reindex as pending (audited). A pending or running job is kept as is.
 func (s *Store) Request(ctx context.Context) (Job, error) {
-	now := s.Now().UTC()
-	err := mongox.WithTransaction(ctx, s.client, func(ctx context.Context) error {
-		_, err := s.jobs.UpdateOne(ctx, bson.D{{Key: "_id", Value: jobID}}, bson.D{{Key: "$set", Value: bson.D{
-			{Key: "status", Value: StatusPending}, {Key: "requested_at", Value: now},
+	rec := s.Record(ctx, "search.index.reindex", OrganizationARN.String())
+	err := s.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
+		_, err := s.jobs.UpdateOne(ctx, mongox.ByID(jobID), bson.D{{Key: "$set", Value: bson.D{
+			{Key: "status", Value: StatusPending}, {Key: "requested_at", Value: s.Clock.Now()},
 		}}}, options.UpdateOne().SetUpsert(true))
-		if err != nil {
-			return err
-		}
-		msg, err := outbox.FromAudit(audit.New(ctx, model.Service, "search.index.reindex", OrganizationARN.String(), audit.Success))
-		if err != nil {
-			return err
-		}
-		return s.outbox.Add(ctx, msg)
+		return err
 	})
 	if err != nil {
 		return Job{}, unavailable(err)
@@ -82,13 +74,12 @@ func (s *Store) Request(ctx context.Context) (Job, error) {
 
 // Get returns the job state (idle when never requested).
 func (s *Store) Get(ctx context.Context) (Job, error) {
-	var j Job
-	err := mongox.Primary(s.jobs).FindOne(ctx, bson.D{{Key: "_id", Value: jobID}}).Decode(&j)
-	if errors.Is(err, mongo.ErrNoDocuments) {
-		return Job{Status: StatusIdle}, nil
-	}
-	if err != nil {
+	j, found, err := mongox.Get[Job](ctx, s.jobs, mongox.ByID(jobID))
+	switch {
+	case err != nil:
 		return j, unavailable(err)
+	case !found:
+		return Job{Status: StatusIdle}, nil
 	}
 	return j, nil
 }
@@ -98,7 +89,7 @@ const staleAfter = time.Hour
 
 // Start moves a pending (or crashed running) job to running; ok is false when nothing is pending.
 func (s *Store) Start(ctx context.Context) (bool, error) {
-	now := s.Now().UTC()
+	now := s.Clock.Now()
 	res, err := s.jobs.UpdateOne(ctx, bson.D{{Key: "_id", Value: jobID}, {Key: "$or", Value: bson.A{
 		bson.D{{Key: "status", Value: StatusPending}},
 		bson.D{{Key: "status", Value: StatusRunning}, {Key: "started_at", Value: bson.D{{Key: "$lt", Value: now.Add(-staleAfter)}}}},
@@ -117,7 +108,7 @@ func (s *Store) Finish(ctx context.Context, indexed int, failed []string) error 
 		status = StatusFailed
 	}
 	_, err := s.jobs.UpdateOne(ctx, bson.D{{Key: "_id", Value: jobID}, {Key: "status", Value: StatusRunning}},
-		bson.D{{Key: "$set", Value: bson.D{{Key: "status", Value: status}, {Key: "finished_at", Value: s.Now().UTC()},
+		bson.D{{Key: "$set", Value: bson.D{{Key: "status", Value: status}, {Key: "finished_at", Value: s.Clock.Now()},
 			{Key: "indexed", Value: indexed}, {Key: "failed_types", Value: failed}}}})
 	if err != nil {
 		return unavailable(err)

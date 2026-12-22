@@ -3,7 +3,6 @@
 package project
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -11,7 +10,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/projects/internal/text"
+	"github.com/Atelier-Epita/intranet/pkg/text"
 )
 
 // Statuses.
@@ -109,11 +108,8 @@ type Project struct {
 	Capabilities    *Capabilities `bson:"-" json:"capabilities,omitempty"`
 }
 
-// ARN returns the resource identifier of a project.
-func ARN(site, id string) arn.ARN { return arn.New("projects", site, "project", id) }
-
 // ARN returns the resource identifier of p.
-func (p Project) ARN() arn.ARN { return ARN(p.SiteID, p.ID) }
+func (p Project) ARN() arn.ARN { return arn.Project(p.SiteID, p.ID) }
 
 // SubARN returns the identifier of a sub-resource (need, product, cost) of p.
 func (p Project) SubARN(typ, id string) arn.ARN {
@@ -121,9 +117,7 @@ func (p Project) SubARN(typ, id string) arn.ARN {
 }
 
 // Parents returns the authz parents of p (its site).
-func (p Project) Parents() []arn.ARN {
-	return []arn.ARN{arn.New("settings", p.SiteID, "site", p.SiteID)}
-}
+func (p Project) Parents() []arn.ARN { return []arn.ARN{arn.Site(p.SiteID)} }
 
 // GrantPattern returns the ARN pattern covering p and its resources (project role grants).
 func (p Project) GrantPattern() string { return p.ARN().String() + "/*" }
@@ -133,14 +127,6 @@ func (p Project) IsOwner(uid string) bool { return uid != "" && uid == p.OwnerID
 
 // IsMember reports whether uid belongs to p (owner or project role holder).
 func (p Project) IsMember(uid string) bool { return uid != "" && slices.Contains(p.MemberIDs, uid) }
-
-// Final reports whether p reached a final status.
-func (p Project) Final() bool { return p.Status == StatusClosed || p.Status == StatusCancelled }
-
-var siteRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-
-// ValidSite reports whether s is a site slug.
-func ValidSite(s string) bool { return siteRe.MatchString(s) }
 
 // normalizeTags trims, folds and deduplicates tags; ok is false when a tag is invalid.
 func normalizeTags(in []string) ([]string, bool) {
@@ -156,9 +142,6 @@ func normalizeTags(in []string) ([]string, bool) {
 	}
 	return out, len(out) <= MaxTags
 }
-
-// searchTerms returns the token index of p.
-func searchTerms(p Project) []string { return text.Terms(append([]string{p.Name}, p.Tags...)...) }
 
 // Input holds the fields of a new project.
 type Input struct {
@@ -189,7 +172,7 @@ func validate(p *Project) error {
 	if len([]rune(p.Description)) > MaxDescription {
 		fields["description"] = "max"
 	}
-	if !ValidSite(p.SiteID) {
+	if !arn.ValidSlug(p.SiteID) {
 		fields["site_id"] = "invalid"
 	}
 	if p.CustomerID != "" && !ids.Valid(p.CustomerID) {
@@ -206,6 +189,6 @@ func validate(p *Project) error {
 	if len(fields) > 0 {
 		return problem.Validation(fields)
 	}
-	p.SearchTerms = searchTerms(*p)
+	p.SearchTerms = text.Terms(append([]string{p.Name}, p.Tags...)...)
 	return nil
 }

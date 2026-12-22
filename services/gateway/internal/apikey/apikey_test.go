@@ -2,16 +2,14 @@ package apikey_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 	"time"
 
-	"github.com/twmb/franz-go/pkg/kgo"
-
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
 	authzv1 "github.com/Atelier-Epita/intranet/pkg/gen/authz/v1"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/apikey"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/kv"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/testutil"
@@ -23,7 +21,7 @@ func setup(t *testing.T) (*apikey.Authenticator, *testutil.Authz) {
 	fake, rpc := testutil.StartAuthz(t)
 	c, _ := testutil.Valkey(t)
 	fake.SetKey(raw, &authzv1.AuthenticateAPIKeyResponse{KeyId: "01KEY", OwnerKind: "user", OwnerId: "u1"})
-	return apikey.New(rpc, c, time.Minute, testutil.Log()), fake
+	return apikey.New(rpc, c, time.Minute, testkit.Logger()), fake
 }
 
 func TestAuthenticateAndCache(t *testing.T) {
@@ -92,7 +90,7 @@ func TestExpiryAndCIDR(t *testing.T) {
 func TestDegradedCache(t *testing.T) {
 	fake, rpc := testutil.StartAuthz(t)
 	fake.SetKey(raw, &authzv1.AuthenticateAPIKeyResponse{KeyId: "01KEY", OwnerKind: "user", OwnerId: "u1"})
-	a := apikey.New(rpc, &kv.Client{}, time.Minute, testutil.Log())
+	a := apikey.New(rpc, &kv.Client{}, time.Minute, testkit.Logger())
 	if _, _, err := a.Authenticate(context.Background(), raw, "192.0.2.1"); err != nil {
 		t.Fatalf("must work without valkey: %v", err)
 	}
@@ -100,7 +98,7 @@ func TestDegradedCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, m := testutil.Valkey(t)
-	a = apikey.New(rpc, c, time.Minute, testutil.Log())
+	a = apikey.New(rpc, c, time.Minute, testkit.Logger())
 	_, _, _ = a.Authenticate(context.Background(), raw, "192.0.2.1")
 	for _, k := range m.Keys() {
 		if m.Exists(k) && k[:6] == "gw:ak:" {
@@ -119,27 +117,21 @@ func TestDegradedCache(t *testing.T) {
 	}
 }
 
-func event(t *testing.T, typ string, data any) *kgo.Record {
-	return eventFor(t, typ, "", data)
-}
-
-func eventFor(t *testing.T, typ, subject string, data any) *kgo.Record {
+func event(t *testing.T, typ, subject string, data any) cloudevent.Event {
 	e, err := cloudevent.New(context.Background(), "authz", typ, subject, data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, _ := json.Marshal(e)
-	return &kgo.Record{Topic: apikey.Topic, Value: b}
+	return e
 }
 
 func TestHandleEvent(t *testing.T) {
 	ctx := context.Background()
 	a, fake := setup(t)
 	_, _, _ = a.Authenticate(ctx, raw, "192.0.2.1")
-	for _, rec := range []*kgo.Record{
-		{Value: []byte("{")},
-		event(t, "authz.apikey.created", map[string]string{"key_id": "01KEY"}),
-		event(t, "authz.apikey.revoked", map[string]string{}),
+	for _, rec := range []cloudevent.Event{
+		event(t, "authz.apikey.created", "", map[string]string{"key_id": "01KEY"}),
+		event(t, "authz.apikey.revoked", "", map[string]string{}),
 	} {
 		if err := a.HandleEvent(ctx, rec); err != nil {
 			t.Fatal(err)
@@ -149,10 +141,10 @@ func TestHandleEvent(t *testing.T) {
 	if fake.KeyCalls.Load() != 1 {
 		t.Fatal("cache dropped by unrelated event")
 	}
-	recs := map[string]*kgo.Record{
-		"authz.apikey.revoked": event(t, "authz.apikey.revoked", map[string]string{"key_id": "01KEY"}),
-		"authz.apikey.rotated": event(t, "authz.apikey.rotated", map[string]string{"id": "01KEY"}),
-		"authz.apikey.deleted": eventFor(t, "authz.apikey.deleted", "01KEY", map[string]string{}),
+	recs := map[string]cloudevent.Event{
+		"authz.apikey.revoked": event(t, "authz.apikey.revoked", "", map[string]string{"key_id": "01KEY"}),
+		"authz.apikey.rotated": event(t, "authz.apikey.rotated", "", map[string]string{"id": "01KEY"}),
+		"authz.apikey.deleted": event(t, "authz.apikey.deleted", "01KEY", map[string]string{}),
 	}
 	for typ, rec := range recs {
 		if err := a.HandleEvent(ctx, rec); err != nil {
@@ -164,8 +156,8 @@ func TestHandleEvent(t *testing.T) {
 			t.Fatalf("%s did not invalidate", typ)
 		}
 	}
-	b := apikey.New(nil, &kv.Client{}, time.Minute, testutil.Log())
-	if err := b.HandleEvent(ctx, event(t, "authz.apikey.deleted", map[string]string{"key_id": "01KEY"})); err != nil {
+	b := apikey.New(nil, &kv.Client{}, time.Minute, testkit.Logger())
+	if err := b.HandleEvent(ctx, event(t, "authz.apikey.deleted", "", map[string]string{"key_id": "01KEY"})); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -86,7 +86,7 @@ type createdKey struct {
 
 func (h *Handler) listOwnKeys(owner keyOwner) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		p, ok := pageParams(c)
+		limit, after, ok := httpx.PageParams(c)
 		if !ok {
 			return
 		}
@@ -94,12 +94,8 @@ func (h *Handler) listOwnKeys(owner keyOwner) gin.HandlerFunc {
 		if !ok {
 			return
 		}
-		ks, err := h.Keys.List(c.Request.Context(), store.KeyFilter{OwnerKind: kind, OwnerID: id}, after(p), p.Limit+1)
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		respondPage(c, ks, p.Limit, func(k model.APIKey) string { return k.ID })
+		ks, err := h.Keys.List(c.Request.Context(), store.KeyFilter{OwnerKind: kind, OwnerID: id}, after, limit+1)
+		httpx.WritePage(c, ks, err, limit, func(k model.APIKey) string { return k.ID })
 	}
 }
 
@@ -111,11 +107,7 @@ func (h *Handler) createKey(owner keyOwner) gin.HandlerFunc {
 			return
 		}
 		k, raw, err := h.Keys.Create(c.Request.Context(), kind, id, in)
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		c.JSON(http.StatusCreated, createdKey{APIKey: k, Key: raw})
+		httpx.Write(c, http.StatusCreated, createdKey{APIKey: k, Key: raw}, err)
 	}
 }
 
@@ -142,11 +134,7 @@ func (h *Handler) revokeOwnKey(owner keyOwner) gin.HandlerFunc {
 		if !ok {
 			return
 		}
-		if _, err := h.Keys.Revoke(c.Request.Context(), k.ID); err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		c.Status(http.StatusNoContent)
+		httpx.NoContent(c, h.Keys.Revoke(c.Request.Context(), k.ID))
 	}
 }
 
@@ -157,27 +145,19 @@ func (h *Handler) rotateKey(owner keyOwner) gin.HandlerFunc {
 			return
 		}
 		k, raw, err := h.Keys.Rotate(c.Request.Context(), k.ID)
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		c.JSON(http.StatusOK, createdKey{APIKey: k, Key: raw})
+		httpx.Write(c, http.StatusOK, createdKey{APIKey: k, Key: raw}, err)
 	}
 }
 
 // listKeys lists every key (elevated).
 func (h *Handler) listKeys(c *gin.Context) {
-	p, ok := pageParams(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok || !h.allow(c, "authz.apikey.read", keysARN) {
 		return
 	}
 	f := store.KeyFilter{OwnerKind: principal.OwnerKind(c.Query("owner_kind")), OwnerID: c.Query("owner_id")}
-	ks, err := h.Keys.List(c.Request.Context(), f, after(p), p.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	respondPage(c, ks, p.Limit, func(k model.APIKey) string { return k.ID })
+	ks, err := h.Keys.List(c.Request.Context(), f, after, limit+1)
+	httpx.WritePage(c, ks, err, limit, func(k model.APIKey) string { return k.ID })
 }
 
 // revokeKey revokes any key (elevated).
@@ -186,9 +166,5 @@ func (h *Handler) revokeKey(c *gin.Context) {
 	if !h.allow(c, "authz.apikey.revoke", model.APIKeyARN(id)) {
 		return
 	}
-	if _, err := h.Keys.Revoke(c.Request.Context(), id); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
+	httpx.NoContent(c, h.Keys.Revoke(c.Request.Context(), id))
 }

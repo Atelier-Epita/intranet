@@ -2,14 +2,9 @@ package testenv
 
 import (
 	"context"
-	"slices"
 	"sync"
 	"time"
 
-	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/authzclient"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/provider"
 )
 
@@ -31,11 +26,6 @@ type Fake struct {
 	LastStart provider.Start
 	Windows   [][2]time.Time
 	Revoked   []string
-}
-
-// NewFake returns a fake provider with no data.
-func NewFake() *Fake {
-	return &Fake{Txs: map[string][]provider.Transaction{}, SessionSecret: "session-secret"}
 }
 
 // Name implements provider.Provider.
@@ -81,69 +71,4 @@ func (f *Fake) Revoke(_ context.Context, s provider.Session) error {
 	defer f.mu.Unlock()
 	f.Revoked = append(f.Revoked, s.Secret)
 	return f.RevokeErr
-}
-
-// Authz is a fake authorizer granting scopes per user and permission.
-type Authz struct {
-	mu     sync.Mutex
-	grants map[string]map[string]authzclient.Scope
-	// Fail makes every call fail with a dependency error.
-	Fail bool
-	// Err, when set, is returned by every Check (e.g. a step-up requirement).
-	Err error
-	// Targets records the checked targets.
-	Targets []string
-}
-
-// NewAuthz returns a fake with no grants.
-func NewAuthz() *Authz { return &Authz{grants: map[string]map[string]authzclient.Scope{}} }
-
-// Grant gives perm on scope to user ("*" for everyone).
-func (a *Authz) Grant(user, perm string, scope authzclient.Scope) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.grants[user] == nil {
-		a.grants[user] = map[string]authzclient.Scope{}
-	}
-	a.grants[user][perm] = scope
-}
-
-func (a *Authz) scope(ctx context.Context, perm string) (authzclient.Scope, bool) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	id := principal.FromContext(ctx).ID
-	if s, ok := a.grants[id][perm]; ok {
-		return s, true
-	}
-	s, ok := a.grants["*"][perm]
-	return s, ok
-}
-
-// Check implements api.Authorizer.
-func (a *Authz) Check(ctx context.Context, perm string, target arn.ARN, _ ...arn.ARN) error {
-	a.mu.Lock()
-	a.Targets = append(a.Targets, target.String())
-	a.mu.Unlock()
-	switch {
-	case a.Fail:
-		return problem.Unavailable("authorization service unavailable")
-	case a.Err != nil:
-		return a.Err
-	case !principal.FromContext(ctx).Authenticated():
-		return problem.Unauthorized("authentication required")
-	}
-	s, ok := a.scope(ctx, perm)
-	if !ok || !s.All && !slices.Contains(s.Sites, target.Site) && !slices.Contains(s.IDs, target.Leaf().ID) {
-		return problem.Forbidden("permission denied")
-	}
-	return nil
-}
-
-// Lookup implements api.Authorizer.
-func (a *Authz) Lookup(ctx context.Context, perm string) (authzclient.Scope, error) {
-	if a.Fail {
-		return authzclient.Scope{}, problem.Unavailable("authorization service unavailable")
-	}
-	s, _ := a.scope(ctx, perm)
-	return s, nil
 }

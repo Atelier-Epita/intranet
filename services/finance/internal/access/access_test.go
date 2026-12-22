@@ -5,6 +5,7 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 )
@@ -16,16 +17,11 @@ func TestIdentifiers(t *testing.T) {
 	if got := access.Collection(access.TypePayment, "paris").String(); got != "atl:finance:paris:payment/*" {
 		t.Fatalf("collection %s", got)
 	}
-	if ps := access.Parents("paris", ""); len(ps) != 1 || ps[0].String() != access.SiteARN("paris").String() {
+	if ps := access.Parents("paris", ""); len(ps) != 1 || ps[0].String() != arn.Site("paris").String() {
 		t.Fatalf("parents %v", ps)
 	}
-	if ps := access.Parents("paris", "P1"); len(ps) != 2 || ps[1].String() != access.ProjectARN("paris", "P1").String() {
+	if ps := access.Parents("paris", "P1"); len(ps) != 2 || ps[1].String() != arn.Project("paris", "P1").String() {
 		t.Fatalf("project parents %v", ps)
-	}
-	for site, ok := range map[string]bool{"paris": true, "le-kb_2": true, "": false, "Paris": false, "-x": false} {
-		if access.ValidSite(site) != ok {
-			t.Fatalf("site %q", site)
-		}
 	}
 }
 

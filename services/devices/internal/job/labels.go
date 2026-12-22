@@ -11,7 +11,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
-	"github.com/Atelier-Epita/intranet/services/devices/internal/store"
 )
 
 // LabelRequest is the payload of inventory.label.print_requested and sales.label.print_requested.
@@ -42,7 +41,7 @@ func (s *Service) LabelRequested(ctx context.Context, eventID string, r LabelReq
 	if err != nil {
 		return model.Job{}, err
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	j := model.Job{ID: ids.New(), DeviceID: dev, SiteID: r.SiteID, Type: model.JobLabel, Status: model.JobQueued,
 		SourceID: eventID, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: now, UpdatedAt: now}
 	j.Payload = bson.M{"item_id": r.ItemID, "short_code": r.ShortCode, "qr_url": r.QRURL, "copies": r.Copies,
@@ -59,9 +58,9 @@ func (s *Service) LabelRequested(ctx context.Context, eventID string, r LabelReq
 
 // online returns the online label printers of a site.
 func (s *Service) online(ctx context.Context, site string) ([]model.Device, error) {
-	ds, err := store.Find[model.Device](ctx, s.Store.Devices, bson.D{{Key: "kind", Value: model.KindLabelPrinter},
+	ds, err := mongox.Find[model.Device](ctx, s.Store.Devices, bson.D{{Key: "kind", Value: model.KindLabelPrinter},
 		{Key: "site_id", Value: site}, {Key: "deleted_at", Value: nil}, {Key: "status", Value: model.StatusOnline},
-		{Key: "last_seen_at", Value: bson.D{{Key: "$gte", Value: s.now().Add(-s.OfflineAfter)}}}},
+		{Key: "last_seen_at", Value: bson.D{{Key: "$gte", Value: s.Clock.Now().Add(-s.OfflineAfter)}}}},
 		options.Find().SetSort(bson.D{{Key: "_id", Value: 1}}))
 	if err != nil {
 		return nil, unavailable(err)
@@ -92,7 +91,7 @@ func (s *Service) claim(ctx context.Context, d model.Device, limit int) error {
 	for range limit {
 		res, err := s.Store.Jobs.UpdateOne(ctx, bson.D{{Key: "site_id", Value: d.SiteID}, {Key: "type", Value: model.JobLabel},
 			{Key: "status", Value: model.JobQueued}, {Key: "device_id", Value: ""}},
-			bson.D{{Key: "$set", Value: bson.D{{Key: "device_id", Value: d.ID}, {Key: "updated_at", Value: s.now()}}}})
+			bson.D{{Key: "$set", Value: bson.D{{Key: "device_id", Value: d.ID}, {Key: "updated_at", Value: s.Clock.Now()}}}})
 		if err != nil {
 			return unavailable(err)
 		}
@@ -106,7 +105,7 @@ func (s *Service) claim(ctx context.Context, d model.Device, limit int) error {
 // Unroute releases the queued label jobs assigned to printers that are no longer online, so that
 // another printer of the site can take them; it returns their count.
 func (s *Service) Unroute(ctx context.Context) (int, error) {
-	gone, err := store.Find[model.Device](ctx, s.Store.Devices, bson.D{{Key: "kind", Value: model.KindLabelPrinter},
+	gone, err := mongox.Find[model.Device](ctx, s.Store.Devices, bson.D{{Key: "kind", Value: model.KindLabelPrinter},
 		{Key: "$or", Value: bson.A{
 			bson.D{{Key: "status", Value: bson.D{{Key: "$ne", Value: model.StatusOnline}}}},
 			bson.D{{Key: "deleted_at", Value: bson.D{{Key: "$ne", Value: nil}}}},
@@ -117,12 +116,12 @@ func (s *Service) Unroute(ctx context.Context) (int, error) {
 	n := 0
 	for _, d := range gone {
 		res, err := s.Store.Jobs.UpdateMany(ctx, bson.D{{Key: "device_id", Value: d.ID}, {Key: "type", Value: model.JobLabel},
-			{Key: "status", Value: model.JobQueued}}, bson.D{{Key: "$set", Value: bson.D{{Key: "device_id", Value: ""}, {Key: "updated_at", Value: s.now()}}}})
+			{Key: "status", Value: model.JobQueued}}, bson.D{{Key: "$set", Value: bson.D{{Key: "device_id", Value: ""}, {Key: "updated_at", Value: s.Clock.Now()}}}})
 		if err != nil {
 			return n, unavailable(err)
 		}
-		if res.ModifiedCount > 0 && s.Notify != nil {
-			s.Notify.Notify(labelKey(d.SiteID))
+		if res.ModifiedCount > 0 {
+			s.agents.wake(labelKey(d.SiteID))
 		}
 		n += int(res.ModifiedCount)
 	}

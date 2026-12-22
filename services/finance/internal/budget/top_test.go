@@ -52,7 +52,4 @@ func TestTop(t *testing.T) {
 	if len(all) != 4 || all[3].ID != idle.ID {
 		t.Fatalf("all %+v", all)
 	}
-	if b := (budget.Budget{SiteID: "paris", ProjectID: "P"}); len(b.Parents()) != 2 {
-		t.Fatal("parents")
-	}
 }

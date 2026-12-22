@@ -4,6 +4,7 @@ package authzclient
 import (
 	"context"
 	"net/http"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -14,6 +15,12 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
+
+// Authorizer is the part of Client most services need.
+type Authorizer interface {
+	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
+	Lookup(ctx context.Context, permission string) (Scope, error)
+}
 
 // Client checks permissions.
 type Client struct {
@@ -60,10 +67,16 @@ func (c *Client) Allowed(ctx context.Context, permission string, target arn.ARN,
 	if err == nil {
 		return true, nil
 	}
-	if p := problem.From(err); p.Status == http.StatusForbidden || p.Status == http.StatusUnauthorized {
+	if Denied(err) {
 		return false, nil
 	}
 	return false, err
+}
+
+// Denied reports whether err is a denial, as opposed to a dependency error.
+func Denied(err error) bool {
+	s := problem.From(err).Status
+	return s == http.StatusForbidden || s == http.StatusUnauthorized
 }
 
 func denial(r *authzv1.CheckResponse) error {
@@ -94,6 +107,12 @@ type Scope struct {
 // Empty reports whether nothing is granted.
 func (s Scope) Empty() bool {
 	return !s.All && len(s.Sites) == 0 && len(s.Projects) == 0 && len(s.IDs) == 0
+}
+
+// Union returns the resources covered by s or o.
+func (s Scope) Union(o Scope) Scope {
+	return Scope{All: s.All || o.All, Sites: slices.Concat(s.Sites, o.Sites),
+		Projects: slices.Concat(s.Projects, o.Projects), IDs: slices.Concat(s.IDs, o.IDs)}
 }
 
 // Lookup returns the scope on which the principal holds permission.

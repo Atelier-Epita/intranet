@@ -13,80 +13,45 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
 )
 
-var errBudgetNotFound = problem.NotFound("budget_not_found", "budget not found")
+func (h *Handler) budgets() docs[budget.Budget] {
+	return docs[budget.Budget]{h: h, load: h.Budgets.Load, read: h.canReadBudget,
+		notFound: problem.NotFound("budget_not_found", "budget not found"), caps: budgetCaps}
+}
 
 func (h *Handler) registerBudgets(g *gin.RouterGroup) {
+	d, manage := h.budgets(), can[budget.Budget](h, access.BudgetManage)
 	g.GET("", h.listBudgets)
-	g.POST("", func(c *gin.Context) {
-		var in budget.Input
-		if !httpx.BindJSON(c, &in) {
-			return
-		}
-		ctx := c.Request.Context()
-		b, err := h.Budgets.Prepare(ctx, in)
-		if err == nil {
-			err = h.authz(ctx).Check(ctx, access.BudgetManage, b.ARN(), b.Parents()...)
-		}
-		if err == nil {
-			b, err = h.Budgets.Create(ctx, b)
-		}
-		sendDoc(h, c, http.StatusCreated, b, err, budgetCaps)
-	})
-	g.GET("/:id", func(c *gin.Context) {
-		if b, ok := h.budget(c, false); ok {
-			sendDoc(h, c, http.StatusOK, b, nil, budgetCaps)
-		}
-	})
-	g.PATCH("/:id", func(c *gin.Context) {
-		var in budget.Input
-		if !httpx.BindJSON(c, &in) {
-			return
-		}
-		if b, ok := h.budget(c, true); ok {
-			b, err := h.Budgets.Update(c.Request.Context(), b, in)
-			sendDoc(h, c, http.StatusOK, b, err, budgetCaps)
-		}
-	})
-	g.DELETE("/:id", func(c *gin.Context) {
-		if b, ok := h.budget(c, true); ok {
-			if err := h.Budgets.Delete(c.Request.Context(), b); err != nil {
-				httpx.Fail(c, err)
-				return
-			}
-			c.Status(http.StatusNoContent)
-		}
-	})
+	g.POST("", create(d, manage, h.Budgets.Prepare,
+		func(ctx context.Context, b budget.Budget, _ budget.Input) (budget.Budget, error) {
+			return h.Budgets.Create(ctx, b)
+		}))
+	g.GET("/:id", d.get)
+	g.PATCH("/:id", change(d, http.StatusOK, required, manage, h.Budgets.Update))
+	g.DELETE("/:id", d.remove(manage, h.Budgets.Delete))
 }
 
 // canReadBudget allows finance.budget.manage holders and, for project budgets, the holders of
 // finance.purchase.read on the project (checked on a purchase of the project).
 func (h *Handler) canReadBudget(ctx context.Context, b budget.Budget) error {
-	return either(func() error { return h.authz(ctx).Check(ctx, access.BudgetManage, b.ARN(), b.Parents()...) }, func() error {
-		if b.ProjectID == "" {
-			return errBudgetNotFound
-		}
-		return h.authz(ctx).Check(ctx, access.PurchaseRead, access.ARN(access.TypePurchase, b.SiteID, b.ID), b.Parents()...)
-	})
+	err := can[budget.Budget](h, access.BudgetManage)(ctx, b)
+	if err == nil || !authzclient.Denied(err) || b.ProjectID == "" {
+		return err
+	}
+	return h.authz(ctx).Check(ctx, access.PurchaseRead, access.ARN(access.TypePurchase, b.SiteID, b.ID), b.Parents()...)
 }
 
-func (h *Handler) budget(c *gin.Context, manage bool) (budget.Budget, bool) {
-	ctx := c.Request.Context()
-	b, err := h.Budgets.Load(ctx, c.Param("id"))
-	if err == nil {
-		err = hidden(h.canReadBudget(ctx, b), errBudgetNotFound)
-	}
-	if err == nil && manage {
-		err = h.authz(ctx).Check(ctx, access.BudgetManage, b.ARN(), b.Parents()...)
-	}
+// budgetScope is the scope of the budgets the caller may read, see canReadBudget.
+func (h *Handler) budgetScope(ctx context.Context) (authzclient.Scope, error) {
+	manage, err := h.Authz.Lookup(ctx, access.BudgetManage)
 	if err != nil {
-		httpx.Fail(c, err)
-		return b, false
+		return manage, err
 	}
-	return b, true
+	read, err := h.Authz.Lookup(ctx, access.PurchaseRead)
+	return manage.Union(authzclient.Scope{Projects: read.Projects}), err
 }
 
 func (h *Handler) listBudgets(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	var q struct {
 		Site    string `form:"site" binding:"max=64"`
 		Project string `form:"project" binding:"max=32"`
@@ -96,21 +61,11 @@ func (h *Handler) listBudgets(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	manage, err := h.Authz.Lookup(ctx, access.BudgetManage)
-	var read authzclient.Scope
-	if err == nil {
-		read, err = h.Authz.Lookup(ctx, access.PurchaseRead)
-	}
+	scope, err := h.budgetScope(ctx)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	scope := authzclient.Scope{All: manage.All, Sites: manage.Sites, IDs: manage.IDs,
-		Projects: append(append([]string{}, manage.Projects...), read.Projects...)}
-	items, err := h.Budgets.List(ctx, budget.Filter{Scope: scope, Site: q.Site, Project: q.Project, Year: q.Year}, after, p.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	sendPage(h, c, items, p.Limit, func(b budget.Budget) string { return b.ID }, budgetCaps)
+	items, err := h.Budgets.List(ctx, budget.Filter{Scope: scope, Site: q.Site, Project: q.Project, Year: q.Year}, after, limit+1)
+	h.budgets().sendPage(c, items, err, limit)
 }

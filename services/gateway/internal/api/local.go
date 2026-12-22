@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -47,9 +48,8 @@ func currentSession(c *gin.Context) *session.Session {
 }
 
 func (g *Gateway) me(c *gin.Context) {
-	s := currentSession(c)
+	s := activeSession(c)
 	if s == nil {
-		httpx.Fail(c, problem.Unauthorized("no active session"))
 		return
 	}
 	ctx := c.Request.Context()
@@ -60,16 +60,12 @@ func (g *Gateway) me(c *gin.Context) {
 		httpx.Fail(c, unavailable("authz_unavailable", "authorization service unavailable", err))
 		return
 	}
-	locale := s.Locale
-	if locale == "" {
-		locale = "fr"
-	}
 	perms := res.Msg.GetPermissions()
 	if perms == nil {
 		perms = []string{}
 	}
 	c.JSON(http.StatusOK, Me{
-		ID: s.UserID, DisplayName: s.DisplayName, Email: s.Email, AvatarURL: s.AvatarURL, Locale: locale,
+		ID: s.UserID, DisplayName: s.DisplayName, Email: s.Email, AvatarURL: s.AvatarURL, Locale: cmp.Or(s.Locale, "fr"),
 		Permissions: perms, CanAdminMode: res.Msg.GetCanAdminMode(),
 	})
 }
@@ -80,7 +76,7 @@ type LogoutResult struct {
 }
 
 func (g *Gateway) logout(c *gin.Context) {
-	g.clearCookie(c)
+	g.clearSession(c)
 	s := currentSession(c)
 	if s == nil {
 		c.Status(http.StatusNoContent)
@@ -135,9 +131,7 @@ func (g *Gateway) devLogin(c *gin.Context) {
 			ratelimit.Reject(c, res)
 			return
 		}
-		p := problem.Unauthorized("invalid username or password")
-		p.Code = "invalid_credentials"
-		httpx.Fail(c, p)
+		httpx.Fail(c, problem.Unauthorized("invalid username or password").WithCode("invalid_credentials"))
 		return
 	}
 	s := &session.Session{

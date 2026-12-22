@@ -10,10 +10,8 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
-	"github.com/Atelier-Epita/intranet/services/notifications/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/inbox"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
-	"github.com/Atelier-Epita/intranet/services/notifications/internal/prefs"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/sources"
 )
 
@@ -22,17 +20,17 @@ func (h *Handler) list(c *gin.Context) {
 	if !ok {
 		return
 	}
-	p, before, ok := params(c)
+	limit, before, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
-	ns, err := h.Inbox.List(c.Request.Context(), uid, c.Query("unread") == "true", before, p.Limit+1)
+	ns, err := h.Inbox.List(c.Request.Context(), uid, c.Query("unread") == "true", before, limit+1)
 	loc := locale(c)
 	views := make([]inbox.View, len(ns))
 	for i, n := range ns {
 		views[i] = inbox.Render(n, loc)
 	}
-	page(c, views, err, p.Limit, func(v inbox.View) string { return v.ID })
+	httpx.WritePage(c, views, err, limit, func(v inbox.View) string { return v.ID })
 }
 
 func (h *Handler) unreadCount(c *gin.Context) {
@@ -41,16 +39,12 @@ func (h *Handler) unreadCount(c *gin.Context) {
 		return
 	}
 	n, err := h.Inbox.UnreadCount(c.Request.Context(), uid)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"count": n})
+	httpx.Write(c, http.StatusOK, gin.H{"count": n}, err)
 }
 
 func (h *Handler) read(c *gin.Context) {
 	if uid, ok := sessionUser(c); ok {
-		noContent(c, h.Inbox.MarkRead(c.Request.Context(), uid, c.Param("id")))
+		httpx.NoContent(c, h.Inbox.MarkRead(c.Request.Context(), uid, c.Param("id")))
 	}
 }
 
@@ -60,11 +54,7 @@ func (h *Handler) readAll(c *gin.Context) {
 		return
 	}
 	n, err := h.Inbox.MarkAllRead(c.Request.Context(), uid)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"updated": n})
+	httpx.Write(c, http.StatusOK, gin.H{"updated": n}, err)
 }
 
 func (h *Handler) getPrefs(c *gin.Context) {
@@ -73,11 +63,7 @@ func (h *Handler) getPrefs(c *gin.Context) {
 		return
 	}
 	p, err := h.Prefs.Get(c.Request.Context(), uid)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, p)
+	httpx.Write(c, http.StatusOK, p, err)
 }
 
 type prefsInput struct {
@@ -99,13 +85,8 @@ func (h *Handler) putPrefs(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	var out prefs.Preferences
 	out, err := h.Prefs.Get(ctx, uid)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, out)
+	httpx.Write(c, http.StatusOK, out, err)
 }
 
 // alerts receives Alertmanager webhooks (never routed by the gateway; optional bearer token).
@@ -121,18 +102,7 @@ func (h *Handler) alerts(c *gin.Context) {
 	if !httpx.BindJSON(c, &b) {
 		return
 	}
-	ctx := principal.WithContext(c.Request.Context(), principal.Principal{ID: clients.ServiceID, Kind: principal.KindService,
-		RequestID: principal.FromContext(c.Request.Context()).RequestID})
+	ctx := principal.ServiceContext(c.Request.Context(), model.Service)
 	n, err := h.Alerts.Handle(ctx, b)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"processed": n})
-}
-
-// deliveryView is a delivery log entry.
-type deliveryView struct {
-	model.Delivery
-	Title string `json:"title"`
+	httpx.Write(c, http.StatusOK, gin.H{"processed": n}, err)
 }

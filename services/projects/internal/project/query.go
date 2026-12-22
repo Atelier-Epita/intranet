@@ -7,8 +7,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
-	"github.com/Atelier-Epita/intranet/services/projects/internal/store"
-	"github.com/Atelier-Epita/intranet/services/projects/internal/text"
+	"github.com/Atelier-Epita/intranet/pkg/text"
 )
 
 // Filter narrows a project list. Scope restricts results to what the caller may read; projects
@@ -63,7 +62,7 @@ func (f Filter) bson() bson.D {
 
 // List returns up to limit projects after the given ID (ascending).
 func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]Project, error) {
-	out, err := store.Page[Project](ctx, s.Store.Projects, f.bson(), after, limit)
+	out, err := mongox.Page[Project](ctx, s.Store.Projects, f.bson(), after, limit)
 	if err != nil {
 		return nil, unavailable(err)
 	}

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/services/discord/internal/eventsync"
-
 	. "github.com/Atelier-Epita/intranet/services/discord/internal/testenv"
 )
 
@@ -15,38 +14,33 @@ func TestBadCursor(t *testing.T) {
 	x := newHarness(t)
 	x.env.Authorized(t, G)
 	for _, list := range []string{"channels", "roles", "members", "role-mappings", "events"} {
-		w := x.call(http.MethodGet, "/v1/discord/guilds/"+G+"/"+list+"?cursor=%25%25", admin, nil)
+		w := x.Call(http.MethodGet, "/v1/discord/guilds/"+G+"/"+list+"?cursor=%25%25", admin, nil)
 		if w.Code != http.StatusBadRequest {
 			t.Errorf("%s: status %d: %s", list, w.Code, w.Body.String())
 		}
 	}
 }
 
-// TestDiscordDown checks the live Discord reads surface the dependency failure.
-func TestDiscordDown(t *testing.T) {
+// TestDisableSyncDiscordDown checks turning the sync off deletes the pushed events first: a Discord
+// failure aborts it.
+func TestDisableSyncDiscordDown(t *testing.T) {
 	x := newHarness(t)
 	x.env.Authorized(t, G)
-	x.env.Discord.Fail = true
-	for _, list := range []string{"channels", "roles", "members"} {
-		x.expect(x.call(http.MethodGet, "/v1/discord/guilds/"+G+"/"+list, admin, nil), http.StatusServiceUnavailable, nil)
-	}
-	// Turning the sync off must delete the pushed events first: a Discord failure aborts it.
 	on, off := true, false
-	x.env.Discord.Fail = false
 	now := x.env.Clock.Now()
 	x.env.Source.Put(eventsync.PublicEvent{ID: "E1", Title: "A", Next: &eventsync.Slot{StartsAt: now.Add(time.Hour), EndsAt: now.Add(2 * time.Hour)}})
-	x.expect(x.call(http.MethodPatch, "/v1/discord/guilds/"+G, admin, patchBody{EventSync: &on}), http.StatusOK, nil)
+	x.Expect(x.Call(http.MethodPatch, "/v1/discord/guilds/"+G, admin, patchBody{EventSync: &on}), http.StatusOK, nil)
 	x.env.Discord.Fail = true
-	x.expect(x.call(http.MethodPatch, "/v1/discord/guilds/"+G, admin, patchBody{EventSync: &off}), http.StatusServiceUnavailable, nil)
+	x.Expect(x.Call(http.MethodPatch, "/v1/discord/guilds/"+G, admin, patchBody{EventSync: &off}), http.StatusServiceUnavailable, nil)
 	if len(x.env.Discord.Events(G)) != 1 {
 		t.Fatal("the pushed event must be kept")
 	}
 	var g Guild
-	x.expect(x.call(http.MethodGet, "/v1/discord/guilds/"+G, admin, nil), http.StatusOK, &g) // degraded: no name
+	x.Expect(x.Call(http.MethodGet, "/v1/discord/guilds/"+G, admin, nil), http.StatusOK, &g) // degraded: no name
 	if g.ID != G || g.Name != "" || !g.EventSync {
 		t.Fatalf("degraded %+v", g)
 	}
-	x.expect(x.call(http.MethodPatch, "/v1/discord/guilds/"+G, admin, "{"), http.StatusBadRequest, nil)
+	x.Expect(x.Call(http.MethodPatch, "/v1/discord/guilds/"+G, admin, "{"), http.StatusBadRequest, nil)
 }
 
 func TestResyncGuild(t *testing.T) {

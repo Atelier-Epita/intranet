@@ -16,6 +16,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/kafkax"
 	"github.com/Atelier-Epita/intranet/pkg/kafkax/kafkatest"
 	"github.com/Atelier-Epita/intranet/pkg/outbox"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/api"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/apikey"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/testutil"
@@ -57,7 +58,7 @@ func TestIntegration(t *testing.T) {
 	if e.authz.KeyCalls.Load() != 1 {
 		t.Fatalf("api key not cached: %d calls", e.authz.KeyCalls.Load())
 	}
-	cons, err := kafkax.NewConsumer(kcfg, "gateway-test-"+ids.New(), []string{apikey.Topic}, e.gw.APIKeys.HandleEvent, testutil.Log())
+	cons, err := kafkax.NewConsumer(kcfg, "gateway-test-"+ids.New(), []string{apikey.Topic}, kafkax.Events("gateway", testkit.Logger(), e.gw.APIKeys.HandleEvent), testkit.Logger())
 	if err != nil {
 		t.Fatal(err)
 	}

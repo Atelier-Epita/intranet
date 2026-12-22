@@ -2,8 +2,6 @@ package indexer
 
 import (
 	"context"
-	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -14,12 +12,18 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/kafkax"
 	"github.com/Atelier-Epita/intranet/pkg/kafkax/kafkatest"
 	"github.com/Atelier-Epita/intranet/pkg/outbox"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/search/internal/config"
 	"github.com/Atelier-Epita/intranet/services/search/internal/index"
 	"github.com/Atelier-Epita/intranet/services/search/internal/model"
 	"github.com/Atelier-Epita/intranet/services/search/internal/sources"
 	"github.com/Atelier-Epita/intranet/services/search/internal/testenv"
 )
+
+type signer struct{}
+
+func (signer) Sign(principal.Principal) (string, error) { return "tok", nil }
 
 // TestConsumerIntegration runs the Kafka consumer against OpenSearch: an event makes the indexer
 // fetch the project from a fake projects service; a deletion removes it.
@@ -45,12 +49,9 @@ func TestConsumerIntegration(t *testing.T) {
 	if _, err := x.Ensure(ctx); err != nil {
 		t.Fatal(err)
 	}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	h := &Handler{Store: x, Log: log, Now: time.Now, Fetcher: SourceFetcher{
-		Client:  &sources.Client{HTTP: http.DefaultClient, Signer: signer{}},
-		Sources: sources.Registry(config.Upstreams{Projects: upstream.URL}),
-	}}
-	consumer, err := kafkax.NewConsumer(kafkax.Config{Brokers: brokers, ClientID: "search-test"}, Group, Topics, h.Handle, log)
+	log := testkit.Logger()
+	h := &Handler{Store: x, Log: log, Fetcher: sources.New(config.Upstreams{Projects: upstream.URL}, signer{}, 10*time.Second)}
+	consumer, err := kafkax.NewConsumer(kafkax.Config{Brokers: brokers, ClientID: "search-test"}, Group, Topics, kafkax.Events(model.Service, log, h.Handle), log)
 	if err != nil {
 		t.Fatal(err)
 	}

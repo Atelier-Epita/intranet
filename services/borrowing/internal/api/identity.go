@@ -11,7 +11,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/person"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/store"
 )
 
 // ExtractKinds lists the document kinds understood by vision.
@@ -30,7 +29,6 @@ func (h *Handler) extract(c *gin.Context) {
 	if !h.check(c, PermPersonManage, person.Collection) {
 		return
 	}
-	h.limitBody(c)
 	data, err := h.upload(c, "image")
 	if errors.Is(err, errNoFile) {
 		err = problem.Validation(map[string]string{"image": "required"})
@@ -49,8 +47,9 @@ func (h *Handler) extract(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	if err := h.Persons.Store.Audit(ctx, store.Record(ctx, "borrowing.identity.extract", person.Collection.String())); err != nil {
-		httpx.Fail(c, problem.Unavailable("audit unavailable").Wrap(err))
+	st := h.Persons.Store
+	if err := st.Audit(ctx, st.Record(ctx, "borrowing.identity.extract", person.Collection.String())); err != nil {
+		httpx.Fail(c, err)
 		return
 	}
 	out, err := h.Vision.ExtractIdentity(ctx, clients.Image{Name: "document", Data: data}, kind)
@@ -77,7 +76,7 @@ func (h *Handler) identity(c *gin.Context) {
 	ctx := c.Request.Context()
 	id, err := h.Persons.Identity(ctx, p)
 	if err == nil {
-		err = h.Persons.AuditRead(ctx, PermIdentityRead, p, map[string]string{"field": "identity"})
+		err = h.Persons.AuditRead(ctx, p, "identity")
 	}
 	if err != nil {
 		httpx.Fail(c, err)
@@ -96,7 +95,7 @@ func (h *Handler) photo(c *gin.Context) {
 	ctx := c.Request.Context()
 	data, ct, err := h.Persons.Photo(ctx, p)
 	if err == nil {
-		err = h.Persons.AuditRead(ctx, PermIdentityRead, p, map[string]string{"field": "photo"})
+		err = h.Persons.AuditRead(ctx, p, "photo")
 	}
 	if err != nil {
 		httpx.Fail(c, err)

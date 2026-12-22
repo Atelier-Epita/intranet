@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"syscall"
 	"time"
 
@@ -38,12 +39,29 @@ func NewHTTPClient(timeout time.Duration, allowPrivate bool) *http.Client {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
+var (
+	// nat64 and sixToFour embed an IPv4 address that a gateway may reach.
+	nat64     = netip.MustParsePrefix("64:ff9b::/96")
+	sixToFour = netip.MustParsePrefix("2002::/16")
+	reserved  = []netip.Prefix{
+		netip.MustParsePrefix("0.0.0.0/8"),      // this network (Linux connects to itself)
+		netip.MustParsePrefix("100.64.0.0/10"),  // carrier-grade NAT
+		netip.MustParsePrefix("64:ff9b:1::/48"), // NAT64 for local use
+	}
+)
+
 // Forbidden reports whether a is not a public unicast address.
 func Forbidden(a netip.Addr) bool {
-	a = a.Unmap()
-	return !a.IsValid() || a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() ||
-		a.IsUnspecified() || a.IsMulticast() || a.IsInterfaceLocalMulticast() ||
-		netip.MustParsePrefix("100.64.0.0/10").Contains(a)
+	if a = a.WithZone("").Unmap(); !a.IsValid() {
+		return true
+	}
+	switch b := a.As16(); {
+	case nat64.Contains(a):
+		return Forbidden(netip.AddrFrom4([4]byte(b[12:16])))
+	case sixToFour.Contains(a):
+		return Forbidden(netip.AddrFrom4([4]byte(b[2:6])))
+	}
+	return !a.IsGlobalUnicast() || a.IsPrivate() || slices.ContainsFunc(reserved, func(p netip.Prefix) bool { return p.Contains(a) })
 }
 
 // post sends body and classifies the answer: 2xx → nil, 408/429/5xx and network errors →

@@ -14,22 +14,21 @@ import (
 )
 
 func (h *Handler) registerWork(g *gin.RouterGroup) {
+	edit, update := h.canEditWork, h.can(PermUpdate)
 	g.GET("/:id/needs", h.listNeeds)
-	g.POST("/:id/needs", h.createNeed)
-	g.PATCH("/:id/needs/:sub", h.updateNeed)
-	g.DELETE("/:id/needs/:sub", h.deleteSub(work.TypeNeed, h.canEditWork))
-	g.GET("/:id/products", h.listProducts)
-	g.POST("/:id/products", h.createProduct)
-	g.PATCH("/:id/products/:sub", h.updateProduct)
-	g.DELETE("/:id/products/:sub", h.deleteSub(work.TypeProduct, h.canEditWork))
+	g.POST("/:id/needs", creation(h, edit, h.Work.CreateNeed))
+	g.PATCH("/:id/needs/:sub", mutation(h, edit, http.StatusOK, h.Work.UpdateNeed))
+	g.DELETE("/:id/needs/:sub", h.deleteSub(work.TypeNeed, edit))
+	g.GET("/:id/products", list(h, h.Work.ListProducts, func(p work.Product) string { return p.ID }))
+	g.POST("/:id/products", creation(h, edit, h.Work.CreateProduct))
+	g.PATCH("/:id/products/:sub", mutation(h, edit, http.StatusOK, h.Work.UpdateProduct))
+	g.DELETE("/:id/products/:sub", h.deleteSub(work.TypeProduct, edit))
 	g.GET("/:id/costs", h.costs)
-	g.GET("/:id/costs/entries", h.listCosts)
-	g.POST("/:id/costs/entries", h.createCost)
-	g.PATCH("/:id/costs/entries/:sub", h.updateCost)
-	g.DELETE("/:id/costs/entries/:sub", h.deleteSub(work.TypeCost, h.can(PermUpdate)))
+	g.GET("/:id/costs/entries", list(h, h.Work.ListCosts, func(e work.CostEntry) string { return e.ID }))
+	g.POST("/:id/costs/entries", creation(h, update, h.Work.CreateCost))
+	g.PATCH("/:id/costs/entries/:sub", mutation(h, update, http.StatusOK, h.Work.UpdateCost))
+	g.DELETE("/:id/costs/entries/:sub", h.deleteSub(work.TypeCost, update))
 }
-
-type checkFn = func(context.Context, project.Project) error
 
 // mutation binds a body of type B, loads the project for check and runs fn.
 func mutation[B, T any](h *Handler, check checkFn, status int, fn func(ctx context.Context, p project.Project, sub string, b B) (T, error)) gin.HandlerFunc {
@@ -38,60 +37,37 @@ func mutation[B, T any](h *Handler, check checkFn, status int, fn func(ctx conte
 		if !httpx.BindJSON(c, &b) {
 			return
 		}
-		p, ok := h.loadFor(c, check)
-		if !ok {
-			return
+		if p, ok := h.load(c, check); ok {
+			out, err := fn(c.Request.Context(), p, c.Param("sub"), b)
+			httpx.Write(c, status, out, err)
 		}
-		out, err := fn(c.Request.Context(), p, c.Param("sub"), b)
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		c.JSON(status, out)
 	}
 }
 
-func (h *Handler) createNeed(c *gin.Context) {
-	mutation(h, h.canEditWork, http.StatusCreated, func(ctx context.Context, p project.Project, _ string, b work.NeedPatch) (work.Need, error) {
-		return h.Work.CreateNeed(ctx, p, b)
-	})(c)
-}
-
-func (h *Handler) updateNeed(c *gin.Context) {
-	mutation(h, h.canEditWork, http.StatusOK, h.Work.UpdateNeed)(c)
-}
-
-func (h *Handler) createProduct(c *gin.Context) {
-	mutation(h, h.canEditWork, http.StatusCreated, func(ctx context.Context, p project.Project, _ string, b work.ProductPatch) (work.Product, error) {
-		return h.Work.CreateProduct(ctx, p, b)
-	})(c)
-}
-
-func (h *Handler) updateProduct(c *gin.Context) {
-	mutation(h, h.canEditWork, http.StatusOK, h.Work.UpdateProduct)(c)
-}
-
-func (h *Handler) createCost(c *gin.Context) {
-	mutation(h, h.can(PermUpdate), http.StatusCreated, func(ctx context.Context, p project.Project, _ string, b work.CostPatch) (work.CostEntry, error) {
-		return h.Work.CreateCost(ctx, p, b)
-	})(c)
-}
-
-func (h *Handler) updateCost(c *gin.Context) {
-	mutation(h, h.can(PermUpdate), http.StatusOK, h.Work.UpdateCost)(c)
+func creation[B, T any](h *Handler, check checkFn, fn func(ctx context.Context, p project.Project, b B) (T, error)) gin.HandlerFunc {
+	return mutation(h, check, http.StatusCreated, func(ctx context.Context, p project.Project, _ string, b B) (T, error) {
+		return fn(ctx, p, b)
+	})
 }
 
 func (h *Handler) deleteSub(typ string, check checkFn) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		p, ok := h.loadFor(c, check)
+		if p, ok := h.load(c, check); ok {
+			httpx.NoContent(c, h.Work.Delete(c.Request.Context(), typ, p, c.Param("sub")))
+		}
+	}
+}
+
+func list[T any](h *Handler, fn func(ctx context.Context, p project.Project, after string, limit int) ([]T, error), id func(T) string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		limit, after, ok := httpx.PageParams(c)
 		if !ok {
 			return
 		}
-		if err := h.Work.Delete(c.Request.Context(), typ, p, c.Param("sub")); err != nil {
-			httpx.Fail(c, err)
-			return
+		if p, ok := h.load(c, nil); ok {
+			items, err := fn(c.Request.Context(), p, after, limit+1)
+			httpx.WritePage(c, items, err, limit, id)
 		}
-		c.Status(http.StatusNoContent)
 	}
 }
 
@@ -101,12 +77,9 @@ type needQuery struct {
 }
 
 func (h *Handler) listNeeds(c *gin.Context) {
-	pg, after, ok := params(c)
-	if !ok {
-		return
-	}
+	limit, after, ok := httpx.PageParams(c)
 	var q needQuery
-	if !httpx.BindQuery(c, &q) {
+	if !ok || !httpx.BindQuery(c, &q) {
 		return
 	}
 	fields := map[string]string{}
@@ -120,61 +93,15 @@ func (h *Handler) listNeeds(c *gin.Context) {
 		httpx.Fail(c, problem.Validation(fields))
 		return
 	}
-	p, ok := h.load(c)
-	if !ok {
-		return
+	if p, ok := h.load(c, nil); ok {
+		items, err := h.Work.ListNeeds(c.Request.Context(), p, work.NeedFilter{Status: q.Status, Kind: q.Kind}, after, limit+1)
+		httpx.WritePage(c, items, err, limit, func(n work.Need) string { return n.ID })
 	}
-	items, err := h.Work.ListNeeds(c.Request.Context(), p, work.NeedFilter{Status: q.Status, Kind: q.Kind}, after, pg.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	page(c, items, pg.Limit, func(n work.Need) string { return n.ID })
-}
-
-func (h *Handler) listProducts(c *gin.Context) {
-	pg, after, ok := params(c)
-	if !ok {
-		return
-	}
-	p, ok := h.load(c)
-	if !ok {
-		return
-	}
-	items, err := h.Work.ListProducts(c.Request.Context(), p, after, pg.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	page(c, items, pg.Limit, func(n work.Product) string { return n.ID })
-}
-
-func (h *Handler) listCosts(c *gin.Context) {
-	pg, after, ok := params(c)
-	if !ok {
-		return
-	}
-	p, ok := h.load(c)
-	if !ok {
-		return
-	}
-	items, err := h.Work.ListCosts(c.Request.Context(), p, after, pg.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	page(c, items, pg.Limit, func(n work.CostEntry) string { return n.ID })
 }
 
 func (h *Handler) costs(c *gin.Context) {
-	p, ok := h.load(c)
-	if !ok {
-		return
+	if p, ok := h.load(c, nil); ok {
+		s, err := h.Work.Costs(c.Request.Context(), p)
+		httpx.Write(c, http.StatusOK, s, err)
 	}
-	s, err := h.Work.Costs(c.Request.Context(), p)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, s)
 }

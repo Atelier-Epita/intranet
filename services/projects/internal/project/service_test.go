@@ -11,6 +11,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/project"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/testenv"
 )
@@ -83,7 +84,7 @@ func TestProvisioningRetries(t *testing.T) {
 
 func TestUpdateStatusDelete(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Owner)
+	ctx := testkit.As(testenv.Owner)
 	p := e.Create(t, testenv.Owner, "Robe")
 	name, tags := "Robe longue", []string{"mode"}
 	p, err := e.Projects.Update(ctx, p, project.Patch{Name: &name, Tags: &tags})
@@ -130,7 +131,7 @@ func TestPrepareRequiresUser(t *testing.T) {
 	if _, err := e.Projects.Prepare(key, project.Input{Name: "x", SiteID: "paris"}); status(err) != http.StatusForbidden {
 		t.Fatalf("project key creation: %v", err)
 	}
-	if _, err := e.Projects.Prepare(testenv.As(testenv.Owner), project.Input{Name: "x", SiteID: "Bad"}); status(err) != http.StatusUnprocessableEntity {
+	if _, err := e.Projects.Prepare(testkit.As(testenv.Owner), project.Input{Name: "x", SiteID: "Bad"}); status(err) != http.StatusUnprocessableEntity {
 		t.Fatalf("bad site: %v", err)
 	}
 }
@@ -177,7 +178,7 @@ func TestList(t *testing.T) {
 
 func TestPurge(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Owner)
+	ctx := testkit.As(testenv.Owner)
 	p := e.Create(t, testenv.Owner, "Ancien")
 	if _, err := e.Work.CreateProduct(ctx, p, productInput("Chaise")); err != nil {
 		t.Fatal(err)
@@ -205,7 +206,7 @@ func TestPurge(t *testing.T) {
 
 func TestProjectCreatedFromAnOrder(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Owner)
+	ctx := testkit.As(testenv.Owner)
 	const order = "01JCQSTM0R0000000000000001"
 	p, err := e.Projects.Prepare(ctx, project.Input{Name: "Commande C-PARIS-2026-0001", SiteID: "paris", OrderID: order})
 	if err == nil {
@@ -226,5 +227,36 @@ func TestProjectCreatedFromAnOrder(t *testing.T) {
 	_, err = e.Projects.Prepare(ctx, project.Input{Name: "x", SiteID: "paris", OrderID: "nope"})
 	if problem.From(err).Fields["order_id"] != "invalid" {
 		t.Fatalf("invalid order accepted: %v", err)
+	}
+}
+
+// TestStoreOutage: a store failure is reported as such, so that events are retried and projects are
+// not taken for missing.
+func TestStoreOutage(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testkit.As(testenv.Owner)
+	p := e.Create(t, testenv.Owner, "Robe")
+	if err := e.Store.Client.Disconnect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	s := e.Projects
+	for name, call := range map[string]func() error{
+		"load":          func() error { _, err := s.Load(ctx, p.ID); return err },
+		"list":          func() error { _, err := s.List(ctx, project.Filter{Mine: true, UserID: p.OwnerID}, "", 10); return err },
+		"create":        func() error { _, err := s.Create(ctx, p); return err },
+		"delete":        func() error { return s.Delete(ctx, p) },
+		"provision job": func() error { _, err := s.ProvisionDue(ctx); return err },
+		"purge job":     func() error { _, err := s.PurgeDue(ctx); return err },
+		"erasure":       func() error { return s.EraseMember(ctx, testenv.Member) },
+		"role":          func() error { return s.RoleChanged(ctx, project.RoleEvent{ID: "R", Scope: "project", ProjectID: p.ID}) },
+		"global role":   func() error { return s.RoleChanged(ctx, project.RoleEvent{ID: "R", Scope: "global"}) },
+		"assignment": func() error {
+			return s.AssignmentChanged(ctx, project.Assignment{ID: "A", RoleID: "R", SubjectKind: "user", SubjectID: testenv.Member})
+		},
+		"members": func() error { return s.SyncMembers(ctx, p.ID) },
+	} {
+		if err := call(); status(err) != http.StatusServiceUnavailable {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

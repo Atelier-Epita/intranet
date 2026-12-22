@@ -3,11 +3,12 @@ package inbox
 
 import (
 	"context"
-	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
@@ -17,7 +18,7 @@ import (
 // Service reads and updates in-app notifications.
 type Service struct {
 	Store *store.Store
-	Now   func() time.Time
+	Clock clock.Func
 }
 
 // View is a notification rendered in a locale.
@@ -43,7 +44,7 @@ func (s *Service) List(ctx context.Context, userID string, unreadOnly bool, befo
 	if unreadOnly {
 		f = unread(userID)
 	}
-	return store.Page[model.Notification](ctx, s.Store.Notifications, f, before, limit)
+	return mongox.PageDesc[model.Notification](ctx, s.Store.Notifications, f, before, limit)
 }
 
 // UnreadCount counts the unread notifications of a user.
@@ -53,7 +54,7 @@ func (s *Service) UnreadCount(ctx context.Context, userID string) (int64, error)
 
 // MarkRead marks one notification of a user as read (idempotent).
 func (s *Service) MarkRead(ctx context.Context, userID, id string) error {
-	n, found, err := store.Get[model.Notification](ctx, s.Store.Notifications, append(mine(userID), bson.E{Key: "_id", Value: id}))
+	n, found, err := mongox.Get[model.Notification](ctx, s.Store.Notifications, append(mine(userID), bson.E{Key: "_id", Value: id}))
 	switch {
 	case err != nil:
 		return err
@@ -62,9 +63,9 @@ func (s *Service) MarkRead(ctx context.Context, userID, id string) error {
 	case n.ReadAt != nil:
 		return nil
 	}
-	rec := store.Record(ctx, "notifications.notification.read", n.ARN().String())
+	rec := s.Store.Record(ctx, "notifications.notification.read", n.ARN().String())
 	return s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
-		_, err := s.Store.Notifications.UpdateOne(ctx, store.ByID(id), bson.D{{Key: "$set", Value: bson.D{{Key: "read_at", Value: s.Now()}}}})
+		_, err := s.Store.Notifications.UpdateOne(ctx, mongox.ByID(id), bson.D{{Key: "$set", Value: bson.D{{Key: "read_at", Value: s.Clock.Now()}}}})
 		return err
 	})
 }
@@ -72,9 +73,9 @@ func (s *Service) MarkRead(ctx context.Context, userID, id string) error {
 // MarkAllRead marks every unread notification of a user as read and returns how many changed.
 func (s *Service) MarkAllRead(ctx context.Context, userID string) (int64, error) {
 	var n int64
-	rec := store.Record(ctx, "notifications.notification.read_all", model.Notification{ID: "*"}.ARN().String())
+	rec := s.Store.Record(ctx, "notifications.notification.read_all", model.Notification{ID: "*"}.ARN().String())
 	err := s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
-		res, err := s.Store.Notifications.UpdateMany(ctx, unread(userID), bson.D{{Key: "$set", Value: bson.D{{Key: "read_at", Value: s.Now()}}}})
+		res, err := s.Store.Notifications.UpdateMany(ctx, unread(userID), bson.D{{Key: "$set", Value: bson.D{{Key: "read_at", Value: s.Clock.Now()}}}})
 		if err == nil {
 			n = res.ModifiedCount
 		}

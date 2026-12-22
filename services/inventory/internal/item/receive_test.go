@@ -11,9 +11,9 @@ func TestReceive(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.Ctx()
 	in := consumable("Fil PLA", 10) // 10 m at 0.50 €
-	in.LowStockThreshold = ptr(12.0)
+	in.LowStockThreshold = new(12.0)
 	c := mustCreate(t, e, in)
-	r := item.Receipt{PurchaseID: "01J9ZQ3V5W6X7Y8Z9A0B1C2D3E", LineID: "1", ProjectID: "p1", Quantity: 30, UnitCost: ptr(0.7)}
+	r := item.Receipt{PurchaseID: "01J9ZQ3V5W6X7Y8Z9A0B1C2D3E", LineID: "1", ProjectID: "p1", Quantity: 30, UnitCost: new(0.7)}
 	cases := []struct {
 		name    string
 		id      string
@@ -65,27 +65,5 @@ func TestReceive(t *testing.T) {
 	}
 	if it, _ := e.Items.Load(ctx, c.ID); *it.Quantity != 47.5 {
 		t.Fatalf("after second receipt %v", *it.Quantity)
-	}
-}
-
-func TestParseReceiptReference(t *testing.T) {
-	cases := []struct {
-		ref, purchase, line string
-		seq                 int
-		ok                  bool
-	}{
-		{"purchase:p:l", "p", "l", 0, true},
-		{"purchase:p:l:3", "p", "l", 3, true},
-		{"purchase:p:l:0", "", "", 0, false},
-		{"purchase:p:l:x", "", "", 0, false},
-		{"purchase:p", "", "", 0, false},
-		{"loan:p:l", "", "", 0, false},
-		{"purchase:p:l:1:2", "", "", 0, false},
-	}
-	for _, tc := range cases {
-		p, l, s, ok := item.ParseReceiptReference(tc.ref)
-		if p != tc.purchase || l != tc.line || s != tc.seq || ok != tc.ok {
-			t.Fatalf("%s: %s %s %d %v", tc.ref, p, l, s, ok)
-		}
 	}
 }

@@ -3,7 +3,6 @@ package discordapi
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -41,8 +40,7 @@ func (d *Disgo) UpdateEvent(ctx context.Context, guildID, eventID string, e Sche
 	if err != nil {
 		return err
 	}
-	desc := e.Description
-	up := discord.GuildScheduledEventUpdate{Name: e.Name, Description: &desc,
+	up := discord.GuildScheduledEventUpdate{Name: e.Name, Description: &e.Description,
 		EntityMetaData: &discord.EntityMetaData{Location: e.Location}}
 	if withTimes {
 		start, end := e.Start.UTC(), e.End.UTC()
@@ -58,17 +56,12 @@ func (d *Disgo) DeleteEvent(ctx context.Context, guildID, eventID, reason string
 	if err != nil {
 		return nil
 	}
-	if err := mapErr(d.rest.DeleteGuildScheduledEvent(gid, eid, ctxOpts(ctx, reason)...)); !errors.Is(err, ErrNotFound) {
-		return err
-	}
-	return nil
+	return ignoreNotFound(d.rest.DeleteGuildScheduledEvent(gid, eid, ctxOpts(ctx, reason)...))
 }
 
 // tokenResponse is the part of the OAuth2 token answer read here.
 type tokenResponse struct {
 	AccessToken string `json:"access_token"`
-	Scope       string `json:"scope"`
-	Error       string `json:"error"`
 }
 
 // ExchangeCode implements API: POST /oauth2/token with the PKCE verifier, then GET /users/@me with

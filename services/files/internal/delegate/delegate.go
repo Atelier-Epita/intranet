@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
@@ -33,32 +34,27 @@ type Request struct {
 
 // Client calls the delegates configured per owner service.
 type Client struct {
-	// URLs maps an owner service to the base URL of its delegate.
-	URLs map[string]string
-	HTTP *http.Client
+	urls map[string]string
+	http *http.Client
 }
 
-// New returns a client for the delegates with the given call timeout.
+// New returns a client with the given call timeout; urls maps an owner service to the base URL of
+// its delegate.
 func New(urls map[string]string, timeout time.Duration) *Client {
-	return &Client{URLs: urls, HTTP: &http.Client{Timeout: timeout}}
+	return &Client{urls: urls, http: &http.Client{Timeout: timeout}}
 }
-
-// Handles reports whether a delegate is configured for service.
-func (c *Client) Handles(service string) bool { return c != nil && c.URLs[service] != "" }
 
 // Authorize returns nil when the delegate of service allows the action, a 403 problem when it
-// denies it (401/403/404) and a 503 problem when it cannot answer.
+// denies it (401/403/404) or is not configured, and a 503 problem when it cannot answer. Only a 204
+// allows the action: a misconfigured URL answering 200 must not grant access.
 func (c *Client) Authorize(ctx context.Context, service, owner string, parents []string, write bool) error {
-	base := c.URLs[service]
+	base := c.urls[service]
 	if base == "" {
 		return problem.Forbidden("permission denied")
 	}
 	action := ActionRead
 	if write {
 		action = ActionWrite
-	}
-	if parents == nil {
-		parents = []string{}
 	}
 	body, err := json.Marshal(Request{Owner: owner, Parents: parents, Action: action})
 	if err != nil {
@@ -71,9 +67,9 @@ func (c *Client) Authorize(ctx context.Context, service, owner string, parents [
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(principal.Header, principal.TokenFromContext(ctx))
 	if rid := principal.FromContext(ctx).RequestID; rid != "" {
-		req.Header.Set("X-Request-Id", rid)
+		req.Header.Set(httpx.RequestIDHeader, rid)
 	}
-	res, err := c.HTTP.Do(req)
+	res, err := c.http.Do(req)
 	if err != nil {
 		return unavailable(err)
 	}

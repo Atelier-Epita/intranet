@@ -4,16 +4,18 @@
 package invoice
 
 import (
-	"regexp"
+	"cmp"
+	"context"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/ids"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
 
 // Kinds.
@@ -64,6 +66,39 @@ type Buyer struct {
 	AccountCode  string        `bson:"account_code" json:"account_code"`
 	Professional bool          `bson:"professional" json:"professional"`
 	Sealed       bool          `bson:"sealed" json:"-"`
+}
+
+// BuyerOf returns the identity of a customer, in clear.
+func BuyerOf(c party.Party) Buyer {
+	b := Buyer{CustomerID: c.ID, Kind: c.Kind, Name: c.Name, SIREN: c.SIREN, SIRET: c.SIRET, VATNumber: c.VATNumber,
+		Address: c.Address, AccountCode: c.AccountCode, Professional: c.Professional(), Sealed: c.Sealed}
+	if len(c.Emails) > 0 {
+		b.Email = c.Emails[0]
+	}
+	return b
+}
+
+// convert applies fn (seal or open) to the fields encrypted for individuals.
+func (b *Buyer) convert(ctx context.Context, fn func(ctx context.Context, subject, s string) (string, error)) error {
+	if !b.Sealed {
+		return nil
+	}
+	a := &b.Address
+	for _, f := range []*string{&b.Name, &b.Email, &a.Line1, &a.Line2, &a.PostalCode, &a.City} {
+		v, err := fn(ctx, b.CustomerID, *f)
+		if err != nil {
+			return err
+		}
+		*f = v
+	}
+	return nil
+}
+
+// Party returns the printable party of b.
+func (b Buyer) Party() doc.Party {
+	a := b.Address
+	return doc.Party{Name: b.Name, SIREN: b.SIREN, SIRET: b.SIRET, VATNumber: b.VATNumber, Line1: a.Line1, Line2: a.Line2,
+		PostalCode: a.PostalCode, City: a.City, Country: a.Country, Email: b.Email}
 }
 
 // Mention is a legal mention with its UNTDID 4451 subject code.
@@ -174,42 +209,24 @@ type Input struct {
 	OrderID string `json:"order_id"`
 }
 
-var dateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-
-// ValidDate reports whether s is an ISO date (YYYY-MM-DD).
-func ValidDate(s string) bool {
-	if !dateRe.MatchString(s) {
-		return false
-	}
-	_, err := time.Parse(time.DateOnly, s)
-	return err == nil
-}
-
 // apply validates in and copies it onto the draft inv.
 func (inv *Invoice) apply(in Input) error {
-	f := money.Validate(in.Lines, false)
+	f := valid.Fields(money.Validate(in.Lines, false))
 	in.Subject, in.Notes = strings.TrimSpace(in.Subject), strings.TrimSpace(in.Notes)
 	in.VATExemptionReason = strings.TrimSpace(in.VATExemptionReason)
-	if in.OperationCategory == "" {
-		in.OperationCategory = "services"
-	}
-	check := func(ok bool, key, reason string) {
-		if !ok {
-			f[key] = reason
-		}
-	}
-	check(access.ValidSite(in.SiteID), "site_id", "invalid")
-	check(in.ProjectID == "" || ids.Valid(in.ProjectID), "project_id", "invalid")
-	check(in.CustomerID == "" || ids.Valid(in.CustomerID), "customer_id", "invalid")
-	check(in.OrderID == "" || ids.Valid(in.OrderID), "order_id", "invalid")
-	check(len([]rune(in.Subject)) <= 300, "subject", "max")
-	check(len([]rune(in.Notes)) <= 2000, "notes", "max")
-	check(in.ServiceDate == "" || ValidDate(in.ServiceDate), "service_date", "date")
-	check(contains(OperationCategories, in.OperationCategory), "operation_category", "oneof")
-	check(len([]rune(in.VATExemptionReason)) <= 300, "vat_exemption_reason", "max")
-	check(in.PaymentTermsDays == nil || (*in.PaymentTermsDays >= 0 && *in.PaymentTermsDays <= 60), "payment_terms_days", "range")
-	if len(f) > 0 {
-		return problem.Validation(f)
+	in.OperationCategory = cmp.Or(in.OperationCategory, "services")
+	f.Check(arn.ValidSlug(in.SiteID), "site_id", "invalid")
+	f.Check(valid.OptionalID(in.ProjectID), "project_id", "invalid")
+	f.Check(valid.OptionalID(in.CustomerID), "customer_id", "invalid")
+	f.Check(valid.OptionalID(in.OrderID), "order_id", "invalid")
+	f.Check(valid.Max(in.Subject, 300), "subject", "max")
+	f.Check(valid.Max(in.Notes, 2000), "notes", "max")
+	f.Check(in.ServiceDate == "" || valid.Date(in.ServiceDate), "service_date", "date")
+	f.Check(slices.Contains(OperationCategories, in.OperationCategory), "operation_category", "oneof")
+	f.Check(valid.Max(in.VATExemptionReason, 300), "vat_exemption_reason", "max")
+	f.Check(in.PaymentTermsDays == nil || (*in.PaymentTermsDays >= 0 && *in.PaymentTermsDays <= 60), "payment_terms_days", "range")
+	if err := f.Err(); err != nil {
+		return err
 	}
 	inv.SiteID, inv.ProjectID, inv.CustomerID, inv.Subject = in.SiteID, in.ProjectID, in.CustomerID, in.Subject
 	inv.Lines, inv.Notes, inv.ServiceDate = in.Lines, in.Notes, in.ServiceDate
@@ -220,13 +237,4 @@ func (inv *Invoice) apply(in Input) error {
 	inv.Totals = money.Compute(inv.Lines)
 	inv.GrossCents = inv.Totals.GrossCents
 	return nil
-}
-
-func contains(list []string, v string) bool {
-	for _, s := range list {
-		if s == v {
-			return true
-		}
-	}
-	return false
 }

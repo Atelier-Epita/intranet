@@ -1,19 +1,17 @@
-// Package store holds the inventory MongoDB collections, indexes and write helpers.
+// Package store holds the inventory MongoDB collections, indexes and query helpers.
 package store
 
 import (
 	"context"
-	"fmt"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	"github.com/Atelier-Epita/intranet/pkg/audit"
-	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
-	"github.com/Atelier-Epita/intranet/pkg/outbox"
 )
 
 // Service is the service name used in events and audit records.
@@ -21,10 +19,8 @@ const Service = "inventory"
 
 // Store gives access to the inventory database.
 type Store struct {
-	Client *mongo.Client
-	DB     *mongo.Database
+	*docstore.Store
 	Events *eventstore.Store
-	outbox *outbox.Outbox
 
 	Items         *mongo.Collection
 	Locations     *mongo.Collection
@@ -38,7 +34,7 @@ type Store struct {
 // New returns a store on db.
 func New(client *mongo.Client, db *mongo.Database) *Store {
 	return &Store{
-		Client: client, DB: db, Events: eventstore.New(client, db, Service), outbox: outbox.New(db),
+		Store: docstore.New(client, db, Service), Events: eventstore.New(client, db, Service),
 		Items: db.Collection("items"), Locations: db.Collection("locations"),
 		LocationTypes: db.Collection("location_types"), SiteSettings: db.Collection("site_settings"),
 		Plans: db.Collection("maintenance_plans"), Issues: db.Collection("issues"),
@@ -46,86 +42,111 @@ func New(client *mongo.Client, db *mongo.Database) *Store {
 	}
 }
 
-// Tx runs fn in a transaction that also enqueues the audit records.
-func (s *Store) Tx(ctx context.Context, recs []audit.Record, fn func(ctx context.Context) error) error {
-	return mongox.WithTransaction(ctx, s.Client, func(ctx context.Context) error {
-		if err := fn(ctx); err != nil {
-			return err
-		}
-		return s.Audit(ctx, recs...)
-	})
+func uniqueWhenSet(key string) mongo.IndexModel {
+	return mongo.IndexModel{Keys: bson.D{{Key: key, Value: 1}}, Options: options.Index().SetUnique(true).
+		SetPartialFilterExpression(bson.D{{Key: key, Value: bson.D{{Key: "$exists", Value: true}}}})}
 }
 
-// Audit enqueues audit records.
-func (s *Store) Audit(ctx context.Context, recs ...audit.Record) error {
-	msgs := make([]outbox.Message, 0, len(recs))
-	for _, r := range recs {
-		m, err := outbox.FromAudit(r)
-		if err != nil {
-			return err
-		}
-		msgs = append(msgs, m)
-	}
-	return s.outbox.Add(ctx, msgs...)
+// recent returns the index of the recent usage sort within keys.
+func recent(keys ...string) mongo.IndexModel {
+	d := mongox.Index(append([]string{"deleted_at"}, keys...)...).Keys.(bson.D)
+	return mongo.IndexModel{Keys: append(d, bson.E{Key: "last_used_at", Value: -1}, bson.E{Key: "_id", Value: -1})}
 }
 
-// Enqueue adds outbox messages; call it with a transaction context.
-func (s *Store) Enqueue(ctx context.Context, msgs ...outbox.Message) error {
-	return s.outbox.Add(ctx, msgs...)
-}
-
-// Message builds an outbox message for an event that is not part of an aggregate stream.
-func Message(ctx context.Context, typ, subject, site string, data any) (outbox.Message, error) {
-	ev, err := cloudevent.New(ctx, Service, typ, subject, data)
-	if err != nil {
-		return outbox.Message{}, err
-	}
-	ev.Site = site
-	return outbox.FromEvent(ev)
-}
-
-// Publish enqueues an event (outside any aggregate stream) and audit records in one transaction.
-func (s *Store) Publish(ctx context.Context, typ, subject, site string, data any, recs ...audit.Record) error {
-	m, err := Message(ctx, typ, subject, site, data)
+// EnsureIndexes creates every index (one per query path; list queries sort on _id).
+func (s *Store) EnsureIndexes(ctx context.Context) error {
+	idx := mongox.Index
+	err := mongox.Indexes{
+		s.Items: {
+			uniqueWhenSet("short_code"), mongox.WhenSet("purge_at"),
+			idx("site_id", "_id"), idx("location_path", "_id"), idx("location_id", "_id"), idx("kind", "_id"),
+			idx("status", "_id"), idx("category", "_id"), idx("tags", "_id"), idx("project_id", "_id"),
+			idx("search_terms", "_id"), idx("deleted_at", "_id"),
+			recent(), recent("site_id"), recent("status"), recent("site_id", "status"),
+			{Keys: bson.D{{Key: "low_stock", Value: 1}, {Key: "_id", Value: 1}},
+				Options: options.Index().SetPartialFilterExpression(bson.D{{Key: "low_stock", Value: true}})},
+		},
+		s.Locations: {
+			mongox.Unique("site_id", "parent_id", "name_key"), idx("path"), idx("site_id", "_id"),
+			idx("parent_id", "_id"), idx("search_terms", "_id"),
+		},
+		s.LocationTypes: {mongox.Unique("site_id", "key"), idx("site_id", "order")},
+		s.Plans: {
+			idx("item_id", "_id"), idx("site_id", "_id"), uniqueWhenSet("open_task.id"), idx("next_due_at"), idx("every_uses"),
+		},
+		s.Issues:   {idx("item_id", "_id"), idx("site_id", "_id"), idx("status", "_id"), idx("project_id", "_id")},
+		s.EventLog: {idx("data.item_id", "_id"), idx("type", "data.project_id"), idx("aggregate_id", "_id")},
+	}.Ensure(ctx)
 	if err != nil {
 		return err
 	}
-	return s.Tx(ctx, recs, func(ctx context.Context) error { return s.Enqueue(ctx, m) })
+	return s.Events.EnsureIndexes(ctx)
 }
 
-// Record returns an audit record for the principal in ctx.
-func Record(ctx context.Context, action, resource string) audit.Record {
-	return audit.New(ctx, Service, action, resource, audit.Success)
+// Emit commits the effects of an action that writes nothing else.
+func (s *Store) Emit(ctx context.Context, eff docstore.Effects) error {
+	return s.TxEffects(ctx, func(context.Context) (docstore.Effects, error) { return eff, nil })
 }
 
-// Page reads up to limit documents matching filter after the given _id, ascending.
-func Page[T any](ctx context.Context, c *mongo.Collection, filter bson.D, after string, limit int) ([]T, error) {
-	cur, err := c.Find(ctx, mongox.AfterID(filter, after),
-		options.Find().SetSort(bson.D{{Key: "_id", Value: 1}}).SetLimit(int64(limit)))
-	if err != nil {
-		return nil, fmt.Errorf("store: find %s: %w", c.Name(), err)
-	}
-	out := []T{}
-	if err := cur.All(ctx, &out); err != nil {
-		return nil, fmt.Errorf("store: decode %s: %w", c.Name(), err)
-	}
-	return out, nil
-}
-
-// Get loads one document by ID from the primary; found is false when missing.
-func Get[T any](ctx context.Context, c *mongo.Collection, id string) (T, bool, error) {
-	return FindOne[T](ctx, c, bson.D{{Key: "_id", Value: id}})
-}
-
-// FindOne loads the first document matching filter from the primary.
-func FindOne[T any](ctx context.Context, c *mongo.Collection, filter bson.D) (T, bool, error) {
-	var v T
-	err := mongox.Primary(c).FindOne(ctx, filter).Decode(&v)
+// Load returns the document matching filter, missing when there is none, or a store error
+// converted by down.
+func Load[T any](ctx context.Context, c *mongo.Collection, filter bson.D, missing error, down func(error) error) (T, error) {
+	v, found, err := mongox.Get[T](ctx, c, filter)
 	switch {
-	case mongox.IsNotFound(err):
-		return v, false, nil
 	case err != nil:
-		return v, false, fmt.Errorf("store: get %s: %w", c.Name(), err)
+		return v, down(err)
+	case !found:
+		return v, missing
 	}
-	return v, true, nil
+	return v, nil
+}
+
+// Where returns the filter of key, value pairs, without those having an empty value.
+func Where(pairs ...string) bson.D {
+	d := bson.D{}
+	for i := 0; i+1 < len(pairs); i += 2 {
+		if pairs[i+1] != "" {
+			d = append(d, bson.E{Key: pairs[i], Value: pairs[i+1]})
+		}
+	}
+	return d
+}
+
+// InScope restricts filter to an authz lookup scope, given the fields holding the site, the project
+// ("" when the resource has none) and the resource ID.
+func InScope(filter bson.D, s authzclient.Scope, site, project, id string) bson.D {
+	if s.All {
+		return filter
+	}
+	in := func(key string, v []string) bson.D {
+		return bson.D{{Key: key, Value: bson.D{{Key: "$in", Value: append([]string{}, v...)}}}}
+	}
+	or := bson.A{in(id, s.IDs)}
+	if len(s.Sites) > 0 {
+		or = append(or, in(site, s.Sites))
+	}
+	if len(s.Projects) > 0 && project != "" {
+		or = append(or, in(project, s.Projects))
+	}
+	return append(filter, bson.E{Key: "$or", Value: or})
+}
+
+// Each calls fn for every document matching filter in the given order (exports). Store errors are
+// converted by down.
+func Each[T any](ctx context.Context, c *mongo.Collection, filter, sort bson.D, down func(error) error, fn func(T) error) error {
+	cur, err := c.Find(ctx, filter, options.Find().SetSort(sort))
+	if err != nil {
+		return down(err)
+	}
+	defer func() { _ = cur.Close(ctx) }()
+	for cur.Next(ctx) {
+		var v T
+		if err := cur.Decode(&v); err != nil {
+			return down(err)
+		}
+		if err := fn(v); err != nil {
+			return err
+		}
+	}
+	return down(cur.Err())
 }

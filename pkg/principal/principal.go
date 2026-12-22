@@ -42,6 +42,9 @@ type Principal struct {
 	OwnerKind OwnerKind `json:"owk,omitempty"`
 	OwnerID   string    `json:"owid,omitempty"`
 	AdminMode bool      `json:"adm,omitempty"`
+	// Bearer marks a user authenticated by a bearer token (OAuth access token of an MCP connector) and
+	// not by a browser session. Tokens signed before this field read as sessions.
+	Bearer    bool      `json:"bearer,omitempty"`
 	ACR       string    `json:"acr,omitempty"`
 	AuthTime  time.Time `json:"auth_time,omitzero"`
 	IP        string    `json:"ip,omitempty"`
@@ -108,4 +111,9 @@ func FromContext(ctx context.Context) Principal {
 		return p
 	}
 	return Principal{Kind: KindAnonymous}
+}
+
+// ServiceContext returns ctx acting as the given service, keeping the request ID.
+func ServiceContext(ctx context.Context, service string) context.Context {
+	return WithContext(ctx, Principal{ID: service, Kind: KindService, RequestID: FromContext(ctx).RequestID})
 }

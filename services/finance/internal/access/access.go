@@ -7,8 +7,6 @@
 package access
 
 import (
-	"regexp"
-
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
@@ -17,14 +15,6 @@ import (
 
 // Permissions (see pkg/catalog).
 const (
-	CustomerRead    = "finance.customer.read"
-	CustomerCreate  = "finance.customer.create"
-	CustomerUpdate  = "finance.customer.update"
-	CustomerDelete  = "finance.customer.delete"
-	SupplierRead    = "finance.supplier.read"
-	SupplierCreate  = "finance.supplier.create"
-	SupplierUpdate  = "finance.supplier.update"
-	SupplierDelete  = "finance.supplier.delete"
 	QuoteRead       = "finance.quote.read"
 	QuoteCreate     = "finance.quote.create"
 	QuoteUpdate     = "finance.quote.update"
@@ -51,8 +41,6 @@ const (
 
 // Resource types.
 const (
-	TypeCustomer = "customer"
-	TypeSupplier = "supplier"
 	TypeQuote    = "quote"
 	TypeInvoice  = "invoice"
 	TypePayment  = "payment"
@@ -73,28 +61,17 @@ func ARN(typ, site, id string) arn.ARN { return arn.New("finance", site, typ, id
 // sites); authz evaluates it at site (or organisation) level.
 func Collection(typ, site string) arn.ARN { return arn.New("finance", site, typ, arn.Wildcard) }
 
-// SiteARN returns the identifier of a site.
-func SiteARN(site string) arn.ARN { return arn.New("settings", site, "site", site) }
-
 // OrganizationARN identifies the organisation settings.
 var OrganizationARN = arn.New("settings", arn.Wildcard, "organization", "main")
 
-// ProjectARN returns the identifier of a project.
-func ProjectARN(site, id string) arn.ARN { return arn.New("projects", site, "project", id) }
-
 // Parents returns the authz parents of a site-scoped document, optionally linked to a project.
 func Parents(site, projectID string) []arn.ARN {
-	ps := []arn.ARN{SiteARN(site)}
+	ps := []arn.ARN{arn.Site(site)}
 	if projectID != "" {
-		ps = append(ps, ProjectARN(site, projectID))
+		ps = append(ps, arn.Project(site, projectID))
 	}
 	return ps
 }
-
-var siteRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-
-// ValidSite reports whether s is a site slug.
-func ValidSite(s string) bool { return siteRe.MatchString(s) }
 
 // ScopeFilter returns the filter restricting a site-scoped collection to a Lookup scope; extra
 // alternatives (e.g. "documents I requested") are OR-ed. nil means no restriction.
@@ -103,14 +80,14 @@ func ScopeFilter(s authzclient.Scope, extra ...bson.D) bson.D {
 		return nil
 	}
 	or := bson.A{}
-	in := func(key string, vs []string) {
-		if len(vs) > 0 {
-			or = append(or, bson.D{{Key: key, Value: bson.D{{Key: "$in", Value: vs}}}})
+	for _, in := range []struct {
+		key    string
+		values []string
+	}{{"site_id", s.Sites}, {"project_id", s.Projects}, {"_id", s.IDs}} {
+		if len(in.values) > 0 {
+			or = append(or, bson.D{{Key: in.key, Value: bson.D{{Key: "$in", Value: in.values}}}})
 		}
 	}
-	in("site_id", s.Sites)
-	in("project_id", s.Projects)
-	in("_id", s.IDs)
 	for _, e := range extra {
 		or = append(or, e)
 	}
@@ -118,4 +95,17 @@ func ScopeFilter(s authzclient.Scope, extra ...bson.D) bson.D {
 		return bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: bson.A{}}}}}
 	}
 	return bson.D{{Key: "$or", Value: or}}
+}
+
+// OwnFilter restricts a collection to the documents of user (whose ID is in field): only theirs
+// when mine is set, otherwise theirs and those of the Lookup scope.
+func OwnFilter(s authzclient.Scope, field, user string, mine bool) bson.D {
+	own := bson.D{{Key: field, Value: user}}
+	switch {
+	case mine:
+		return own
+	case user == "":
+		return ScopeFilter(s)
+	}
+	return ScopeFilter(s, own)
 }

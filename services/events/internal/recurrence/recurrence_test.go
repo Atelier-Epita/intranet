@@ -162,10 +162,4 @@ func TestLastEndLongSeries(t *testing.T) {
 	if end, ok, _ := s.LastEnd(); !ok || !end.Equal(at(2026, 1, 10, 10, 0)) {
 		t.Fatalf("until end %v", end)
 	}
-	if DaysBetween(at(2026, 3, 28, 0, 0), at(2026, 3, 30, 0, 0)) != 2 {
-		t.Fatal("days")
-	}
-	if ExKeyDate(at(2026, 3, 28, 0, 0), paris) != "20260328" {
-		t.Fatal("date key")
-	}
 }

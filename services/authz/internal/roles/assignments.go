@@ -3,6 +3,7 @@ package roles
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
@@ -38,7 +39,7 @@ func (s *Service) saveAssignment(ctx context.Context, a *model.Assignment, event
 			ID: a.ID, RoleID: a.RoleID, SubjectKind: a.SubjectKind, SubjectID: a.SubjectID, Source: a.Source,
 		}}},
 		State: *a, StateColl: s.st.Assignments,
-		Audit: []audit.Record{audit.New(ctx, model.Service, "authz.role."+action, model.AssignmentARN(a.ID).String(), audit.Success).
+		Audit: []audit.Record{s.st.Record(ctx, "authz.role."+action, model.AssignmentARN(a.ID).String()).
 			WithRef("role_id", a.RoleID).WithRef(string(a.SubjectKind), a.SubjectID)},
 	})
 	if err != nil {
@@ -95,7 +96,7 @@ func (s *Service) Assign(ctx context.Context, roleID string, subjects []Subject,
 		}
 		a := model.Assignment{
 			ID: eventstore.NewID(), RoleID: r.ID, SubjectKind: sub.Kind, SubjectID: sub.ID, Source: src,
-			Active: true, CreatedAt: s.now(),
+			Active: true, CreatedAt: s.now.Now(),
 		}
 		if err := s.saveAssignment(ctx, &a, "created", "assign"); err != nil {
 			return out, err
@@ -108,7 +109,7 @@ func (s *Service) Assign(ctx context.Context, roleID string, subjects []Subject,
 
 // remove deactivates one assignment.
 func (s *Service) remove(ctx context.Context, r model.Role, a model.Assignment) error {
-	now := s.now()
+	now := s.now.Now()
 	a.Active, a.RemovedAt = false, &now
 	if err := s.saveAssignment(ctx, &a, "removed", "unassign"); err != nil {
 		return err
@@ -176,18 +177,11 @@ func (s *Service) Assignments(ctx context.Context, f store.AssignmentFilter, aft
 
 // HoldsProjectRole reports whether a subject is actively assigned a role of the project.
 func (s *Service) HoldsProjectRole(ctx context.Context, kind model.SubjectKind, id, projectID string) (bool, error) {
-	ids, err := s.st.SubjectRoleIDs(ctx, kind, id)
-	if err != nil {
-		return false, problem.Unavailable("assignment store unavailable").Wrap(err)
-	}
-	rs, err := s.st.RolesByIDs(ctx, ids)
+	rs, err := s.st.SubjectRoles(ctx, kind, id)
 	if err != nil {
 		return false, problem.Unavailable("role store unavailable").Wrap(err)
 	}
-	for _, r := range rs {
-		if r.Scope == model.ScopeProject && r.ProjectID == projectID {
-			return true, nil
-		}
-	}
-	return false, nil
+	return slices.ContainsFunc(rs, func(r model.Role) bool {
+		return r.Scope == model.ScopeProject && r.ProjectID == projectID
+	}), nil
 }

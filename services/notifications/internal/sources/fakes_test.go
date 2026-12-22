@@ -7,13 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/twmb/franz-go/pkg/kgo"
-
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/dispatch"
-	"github.com/Atelier-Epita/intranet/services/notifications/internal/testenv"
 )
 
 var errDown = errors.New("down")
@@ -48,6 +46,7 @@ type fakeMisc struct {
 	active   []string
 	creators map[string]string
 	erased   []string
+	forgot   []string
 	expiring []clients.Expiring
 	err      error
 }
@@ -57,6 +56,7 @@ func (f *fakeMisc) ActiveIDs(context.Context, int) ([]string, error)  { return f
 func (f *fakeMisc) Creator(_ context.Context, id string) (string, error) {
 	return f.creators[id], f.err
 }
+func (f *fakeMisc) Forget(id string) { f.forgot = append(f.forgot, id) }
 func (f *fakeMisc) Erase(_ context.Context, id string) error {
 	f.erased = append(f.erased, id)
 	return f.err
@@ -73,18 +73,20 @@ func (f *fakeMisc) ExpiringTrainings(context.Context, time.Duration, int) ([]cli
 
 func newHandler() (*Handler, *fakeDispatcher, *fakeHolders, *fakeMisc) {
 	d, h, m := &fakeDispatcher{}, &fakeHolders{users: map[string][]string{}}, &fakeMisc{creators: map[string]string{}}
-	return &Handler{Dispatcher: d, Holders: h, OptIns: m, Directory: m, Creators: m, Eraser: m, MaxBroadcast: 10, Log: testenv.Logger()}, d, h, m
+	return &Handler{Dispatcher: d, Holders: h, OptIns: m, Directory: m, Creators: m, Eraser: m, MaxBroadcast: 10, Log: testkit.Logger()}, d, h, m
 }
 
-// record builds a Kafka record carrying a CloudEvent.
-func record(t *testing.T, typ, subject, site, actor string, data any) *kgo.Record {
+// event builds a source event.
+func event(t *testing.T, typ, subject, site, actor string, data any) cloudevent.Event {
 	t.Helper()
-	raw, _ := json.Marshal(data)
-	ev := cloudevent.Event{SpecVersion: "1.0", ID: "ev-" + typ, Source: "test", Type: typ, Subject: subject, Site: site,
+	raw, err := json.Marshal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := cloudevent.Event{ID: "ev-" + typ, Type: typ, Subject: subject, Site: site,
 		Time: time.Date(2026, 10, 7, 10, 0, 0, 0, time.UTC), Data: raw}
 	if actor != "" {
 		ev.ActorKind, ev.ActorID = "user", actor
 	}
-	b, _ := json.Marshal(ev)
-	return &kgo.Record{Topic: "t", Value: b}
+	return ev
 }

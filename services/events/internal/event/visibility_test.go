@@ -7,6 +7,7 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/services/events/internal/event"
 	"github.com/Atelier-Epita/intranet/services/events/internal/testenv"
 )
@@ -27,7 +28,7 @@ func TestVisibilityQueryMatchesLevel(t *testing.T) {
 		return event.Details{Title: title, StartsAt: at(8, 10), EndsAt: at(8, 11), SiteID: "paris", Location: "Salle 1"}
 	}
 	yes := true
-	mk := func(user string, d event.Details) event.Event { return create(t, env, user, d) }
+	mk := func(user string, d event.Details) event.Event { return env.Create(t, user, d) }
 	pub := base("Public")
 	pub.Visibility = event.Public
 	byUser, byRole, byProjectRole, open, busy, project := base("User"), base("Role"), base("ProjectRole"), base("Open"),
@@ -64,11 +65,11 @@ func TestVisibilityQueryMatchesLevel(t *testing.T) {
 		"alice":           {UserID: alice},
 		"role":            {RoleIDs: []string{role, "01JABCDEFGHJKMNPQRSTVWXYZ9"}},
 		"project role":    {ProjectRoleIDs: []string{prole}},
-		"read_private":    {ReadPrivate: event.Scope{Sites: []string{"paris"}}},
-		"read_private *":  {ReadPrivate: event.Scope{All: true}},
-		"manager project": {Manage: event.Scope{Projects: []string{proj}}},
-		"manager ids":     {Manage: event.Scope{IDs: []string{events[2].ID}}},
-		"manager *":       {Manage: event.Scope{All: true}},
+		"read_private":    {ReadPrivate: authzclient.Scope{Sites: []string{"paris"}}},
+		"read_private *":  {ReadPrivate: authzclient.Scope{All: true}},
+		"manager project": {Manage: authzclient.Scope{Projects: []string{proj}}},
+		"manager ids":     {Manage: authzclient.Scope{IDs: []string{events[2].ID}}},
+		"manager *":       {Manage: authzclient.Scope{All: true}},
 	}
 	for name, a := range readers {
 		var want []string
@@ -91,10 +92,10 @@ func TestVisibilityQueryMatchesLevel(t *testing.T) {
 		}
 	}
 	// Spot checks of the expected rules.
-	if l := (event.Access{ReadPrivate: event.Scope{All: true}}).Level(legacy); l != event.Full {
+	if l := (event.Access{ReadPrivate: authzclient.Scope{All: true}}).Level(legacy); l != event.Full {
 		t.Fatal("legacy events stay visible to read_private holders")
 	}
-	if l := (event.Access{ReadPrivate: event.Scope{All: true}}).Level(events[1]); l != event.Hidden {
+	if l := (event.Access{ReadPrivate: authzclient.Scope{All: true}}).Level(events[1]); l != event.Hidden {
 		t.Fatal("read_private alone must not reveal an invitation-only event")
 	}
 	// Updating a legacy event keeps inviting read_private holders.

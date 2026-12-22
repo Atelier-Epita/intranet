@@ -7,14 +7,12 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"os"
-	"os/signal"
-	"syscall"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/logging"
+	"github.com/Atelier-Epita/intranet/pkg/service"
 	"github.com/Atelier-Epita/intranet/pkg/telemetry"
 	"github.com/Atelier-Epita/intranet/services/mcp/internal/api"
 	"github.com/Atelier-Epita/intranet/services/mcp/internal/auth"
@@ -24,15 +22,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/mcp/internal/tools"
 )
 
-func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	err := run(ctx)
-	stop()
-	if err != nil {
-		slog.Error("mcp stopped", "err", err)
-		os.Exit(1)
-	}
-}
+func main() { service.Main("mcp", run) }
 
 func run(ctx context.Context) error {
 	cfg, err := config.Load()
@@ -82,13 +72,12 @@ func newServer(cfg config.Config, log *slog.Logger) (*httpx.Server, error) {
 
 // gatewayCheck reports the gateway liveness.
 func gatewayCheck(base string) httpx.Check {
-	hc := &http.Client{}
 	return func(ctx context.Context) error {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/healthz", nil)
 		if err != nil {
 			return err
 		}
-		res, err := hc.Do(req)
+		res, err := http.DefaultClient.Do(req)
 		if err != nil {
 			return err
 		}

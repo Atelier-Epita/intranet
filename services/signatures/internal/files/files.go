@@ -4,79 +4,65 @@ package files
 import (
 	"bytes"
 	"context"
-	"encoding/json"
-	"fmt"
+	"errors"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
+	"github.com/Atelier-Epita/intranet/services/signatures/internal/store"
 )
-
-// ServiceID is the principal ID of the signatures service.
-const ServiceID = "signatures"
-
-const maxJSON = 1 << 20
 
 // Client uploads files attached to an owner resource.
 type Client struct {
-	BaseURL string
-	HTTP    *http.Client
-	Signer  *principal.Signer
+	api *svcclient.Client
+	url string
+}
+
+// New returns a client of the files service at baseURL.
+func New(baseURL string, signer principal.TokenSigner) *Client {
+	c := svcclient.New("files", baseURL, svcclient.Service(signer, store.Service))
+	c.HTTP.Timeout = time.Minute
+	return &Client{api: c, url: strings.TrimRight(baseURL, "/") + "/v1/files"}
 }
 
 // Upload stores data attached to owner and returns the file ID.
 func (f *Client) Upload(ctx context.Context, owner string, parents []string, name, purpose string, data []byte) (string, error) {
 	var body bytes.Buffer
 	w := multipart.NewWriter(&body)
-	err := w.WriteField("owner", owner)
-	if err == nil {
-		err = w.WriteField("purpose", purpose)
+	err := errors.Join(w.WriteField("owner", owner), w.WriteField("purpose", purpose))
+	if len(parents) > 0 {
+		err = errors.Join(err, w.WriteField("parents", strings.Join(parents, ",")))
 	}
-	if err == nil && len(parents) > 0 {
-		err = w.WriteField("parents", strings.Join(parents, ","))
-	}
+	var part io.Writer
 	if err == nil {
-		var part io.Writer
-		if part, err = w.CreateFormFile("file", name); err == nil {
-			_, err = part.Write(data)
-		}
+		part, err = w.CreateFormFile("file", name)
 	}
 	if err == nil {
-		err = w.Close()
+		_, err = part.Write(data)
 	}
-	if err != nil {
+	if err = errors.Join(err, w.Close()); err != nil {
 		return "", problem.Internal(err)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(f.BaseURL, "/")+"/v1/files", &body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, f.url, &body)
 	if err != nil {
 		return "", problem.Internal(err)
 	}
 	req.Header.Set("Content-Type", w.FormDataContentType())
-	tok, err := f.Signer.Sign(principal.Principal{ID: ServiceID, Kind: principal.KindService,
-		RequestID: principal.FromContext(ctx).RequestID})
-	if err != nil {
-		return "", problem.Internal(err)
-	}
-	req.Header.Set(principal.Header, tok)
-	res, err := f.HTTP.Do(req)
-	if err != nil {
-		return "", problem.Unavailable("files unavailable").Wrap(err)
-	}
-	defer func() { _ = res.Body.Close() }()
-	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, maxJSON))
-		if res.StatusCode >= 500 || res.StatusCode == http.StatusTooManyRequests {
-			return "", problem.Unavailable("files unavailable").Wrap(fmt.Errorf("status %d", res.StatusCode))
-		}
-		return "", problem.BadGateway("files refused the document").Wrap(fmt.Errorf("status %d", res.StatusCode))
-	}
 	var out struct {
 		ID string `json:"id"`
 	}
-	if err := json.NewDecoder(io.LimitReader(res.Body, maxJSON)).Decode(&out); err != nil || out.ID == "" {
+	err = f.api.Do(req, &out)
+	switch {
+	case errors.Is(err, svcclient.ErrForbidden), errors.Is(err, svcclient.ErrNotFound):
+		return "", problem.BadGateway("files refused the document").Wrap(err)
+	case err != nil:
+		return "", err
+	case out.ID == "":
 		return "", problem.BadGateway("files answered an invalid body")
 	}
 	return out.ID, nil

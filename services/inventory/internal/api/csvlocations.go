@@ -9,38 +9,44 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
+	"github.com/Atelier-Epita/intranet/pkg/csvimport"
 	"github.com/Atelier-Epita/intranet/pkg/csvx"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/location"
-	"github.com/Atelier-Epita/intranet/services/inventory/internal/text"
 )
 
-// locationRow is an imported location: Path is the name path from the site root ("Salle A/Armoire 1").
+// locationRow is a location with its name path from the site root ("Salle A/Armoire 1").
 type locationRow struct {
-	Site        string
-	Path        string
-	Type        string
-	Description string
+	location.Location
+	Names string
 }
 
-func setLoc(fn func(*locationRow) *string) func(*locationRow, string) error {
-	return func(r *locationRow, v string) error { *fn(r) = v; return nil }
+func locCol(name string, field func(*locationRow) *string) csvx.Column[locationRow] {
+	return csvx.Column[locationRow]{Name: name, Get: func(r locationRow) string { return *field(&r) },
+		Set: func(r *locationRow, v string) error { *field(r) = v; return nil }}
 }
 
-// locationImport is the documented locations import format.
-var locationImport = []csvx.Column[locationRow]{
-	{Name: "site", Required: true, Set: setLoc(func(r *locationRow) *string { return &r.Site })},
-	{Name: "path", Required: true, Set: setLoc(func(r *locationRow) *string { return &r.Path })},
-	{Name: "type", Required: true, Set: setLoc(func(r *locationRow) *string { return &r.Type })},
-	{Name: "description", Set: setLoc(func(r *locationRow) *string { return &r.Description })},
-}
+// locationColumns is the documented locations format.
+var locationColumns = func() []csvx.Column[locationRow] {
+	cols := []csvx.Column[locationRow]{
+		locCol("id", func(r *locationRow) *string { return &r.ID }),
+		locCol("site", func(r *locationRow) *string { return &r.SiteID }),
+		locCol("path", func(r *locationRow) *string { return &r.Names }),
+		locCol("type", func(r *locationRow) *string { return &r.Type }),
+		locCol("description", func(r *locationRow) *string { return &r.Description }),
+		locCol("parent_id", func(r *locationRow) *string { return &r.ParentID }),
+	}
+	cols[0].Set, cols[5].Set = nil, nil // set by the server
+	cols[1].Required, cols[2].Required, cols[3].Required = true, true, true
+	return cols
+}()
 
 // pathKey folds a name path for comparisons ("Salle A / Étagère" → "salle a/etagere").
 func pathKey(site string, names []string) string {
 	keys := make([]string, len(names))
 	for i, n := range names {
-		keys[i] = strings.Join(text.Tokens(n), " ")
+		keys[i] = location.NameKey(n)
 	}
 	return site + ":" + strings.Join(keys, "/")
 }
@@ -62,36 +68,36 @@ type locationPlan struct {
 }
 
 func (p *locationPlan) check(ctx context.Context, r locationRow) (status string, err error) {
-	names := splitPath(r.Path)
-	in := location.Input{SiteID: r.Site, Type: r.Type, Name: names[len(names)-1]}
+	names := splitPath(r.Names)
+	in := location.Input{SiteID: r.SiteID, Type: r.Type, Name: names[len(names)-1]}
 	if err := in.Validate(); err != nil {
 		return "", err
 	}
-	if _, ok := p.allowed[r.Site]; !ok {
-		p.allowed[r.Site] = p.h.Authz.Check(ctx, PermLocationCreate, location.ARN(r.Site, arn.Wildcard), siteParent(r.Site))
+	if _, ok := p.allowed[r.SiteID]; !ok {
+		p.allowed[r.SiteID] = p.h.Authz.Check(ctx, PermLocationCreate, location.ARN(r.SiteID, arn.Wildcard), arn.Site(r.SiteID))
 	}
-	if err := p.allowed[r.Site]; err != nil {
+	if err := p.allowed[r.SiteID]; err != nil {
 		return "", err
 	}
-	if _, ok := p.types[r.Site]; !ok {
-		ts, err := p.h.Locations.Types(ctx, r.Site)
+	if _, ok := p.types[r.SiteID]; !ok {
+		ts, err := p.h.Locations.Types(ctx, r.SiteID)
 		if err != nil {
 			return "", err
 		}
 		for _, t := range ts {
-			p.types[r.Site] = append(p.types[r.Site], t.Key)
+			p.types[r.SiteID] = append(p.types[r.SiteID], t.Key)
 		}
 	}
-	if !slices.Contains(p.types[r.Site], r.Type) {
+	if !slices.Contains(p.types[r.SiteID], r.Type) {
 		return "", problem.Validation(map[string]string{"type": "unknown"})
 	}
-	if p.exists(ctx, r.Site, names) {
+	if p.exists(ctx, r.SiteID, names) {
 		return "exists", nil
 	}
-	if len(names) > 1 && !p.exists(ctx, r.Site, names[:len(names)-1]) {
+	if len(names) > 1 && !p.exists(ctx, r.SiteID, names[:len(names)-1]) {
 		return "", problem.Validation(map[string]string{"path": "parent_not_found"})
 	}
-	p.known[pathKey(r.Site, names)] = true
+	p.known[pathKey(r.SiteID, names)] = true
 	return "created", nil
 }
 
@@ -106,7 +112,7 @@ func (p *locationPlan) exists(ctx context.Context, site string, names []string) 
 
 // importLocations creates the missing nodes of the file, parents first (lines are processed in order).
 func (h *Handler) importLocations(c *gin.Context) {
-	rows, errs, ok := readUpload(c, locationImport)
+	rows, errs, ok := csvimport.Read(c, importable(locationColumns))
 	if !ok {
 		return
 	}
@@ -116,14 +122,14 @@ func (h *Handler) importLocations(c *gin.Context) {
 	for i, r := range rows {
 		st, err := plan.check(ctx, r.Value)
 		if err != nil {
-			errs = append(errs, lineErrors(r.Line, err)...)
+			errs = append(errs, csvimport.LineErrors(r.Line, err)...)
 		}
 		statuses[i] = st
 	}
-	finishImport(c, len(rows), errs, func() []importLine {
-		out := make([]importLine, 0, len(rows))
+	csvimport.Finish(c, len(rows), errs, func() []csvimport.Line {
+		out := make([]csvimport.Line, 0, len(rows))
 		for i, r := range rows {
-			l := importLine{Line: r.Line, Status: statuses[i]}
+			l := csvimport.Line{Line: r.Line, Status: statuses[i]}
 			if statuses[i] == "created" {
 				if id, err := h.createPath(ctx, r.Value); err != nil {
 					l.Status, l.Error = "", problem.From(err).Code
@@ -138,33 +144,18 @@ func (h *Handler) importLocations(c *gin.Context) {
 }
 
 func (h *Handler) createPath(ctx context.Context, r locationRow) (string, error) {
-	names := splitPath(r.Path)
+	names := splitPath(r.Names)
 	parent := ""
 	if len(names) > 1 {
-		p, err := h.Locations.Resolve(ctx, r.Site, strings.Join(names[:len(names)-1], "/"))
+		p, err := h.Locations.Resolve(ctx, r.SiteID, strings.Join(names[:len(names)-1], "/"))
 		if err != nil {
 			return "", err
 		}
 		parent = p.ID
 	}
-	l, err := h.Locations.Create(ctx, location.Input{SiteID: r.Site, ParentID: parent, Type: r.Type,
+	l, err := h.Locations.Create(ctx, location.Input{SiteID: r.SiteID, ParentID: parent, Type: r.Type,
 		Name: names[len(names)-1], Description: r.Description})
 	return l.ID, err
-}
-
-// locationOut is an exported location with its name path.
-type locationOut struct {
-	location.Location
-	Names string
-}
-
-var locationExport = []csvx.Column[locationOut]{
-	{Name: "id", Get: func(l locationOut) string { return l.ID }},
-	{Name: "site", Get: func(l locationOut) string { return l.SiteID }},
-	{Name: "path", Get: func(l locationOut) string { return l.Names }},
-	{Name: "type", Get: func(l locationOut) string { return l.Type }},
-	{Name: "description", Get: func(l locationOut) string { return l.Description }},
-	{Name: "parent_id", Get: func(l locationOut) string { return l.ParentID }},
 }
 
 // exportLocations streams the visible locations, parents first (re-importable as is).
@@ -178,7 +169,7 @@ func (h *Handler) exportLocations(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	out, err := startCSV(c, "locations.csv", locationExport)
+	out, err := csvimport.Export(c, "locations.csv", locationColumns)
 	if err != nil {
 		return
 	}
@@ -194,10 +185,10 @@ func (h *Handler) exportLocations(c *gin.Context) {
 			}
 		}
 		names[l.ID] = n
-		return out.write(locationOut{Location: l, Names: n})
+		return out.Write(locationRow{Location: l, Names: n})
 	})
 	if err == nil {
-		err = out.close()
+		err = out.Close()
 	}
 	if err != nil {
 		_ = c.Error(fmt.Errorf("export locations: %w", err))

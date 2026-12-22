@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/members/internal/testenv"
 	"github.com/Atelier-Epita/intranet/services/members/internal/training"
@@ -42,11 +43,11 @@ func TestTrainings(t *testing.T) {
 	if err != nil || !v.Active || v.ExpiresAt == nil || v.ValidatedBy != "validator" || v.TrainingName != "Laser" {
 		t.Fatalf("validate: %v %+v", err, v)
 	}
-	again, err := ts.Validate(ctx, "m1", laser.ID, e.Clock.T.Add(-time.Hour))
+	again, err := ts.Validate(ctx, "m1", laser.ID, e.Clock.Now().Add(-time.Hour))
 	if err != nil || again.ID != v.ID {
 		t.Fatalf("revalidate: %v", err)
 	}
-	if _, err := ts.Validate(ctx, "m1", laser.ID, e.Clock.T.Add(time.Hour)); code(err) != "validation_failed" {
+	if _, err := ts.Validate(ctx, "m1", laser.ID, e.Clock.Now().Add(time.Hour)); code(err) != "validation_failed" {
 		t.Fatalf("future: %v", err)
 	}
 	if _, err := ts.Validate(ctx, "m1", "nope", time.Time{}); code(err) != "training_not_found" {
@@ -60,11 +61,11 @@ func TestTrainings(t *testing.T) {
 	if err != nil || len(list) != 2 {
 		t.Fatalf("list: %v %d", err, len(list))
 	}
-	exp, err := ts.Expiring(ctx, 31*24*time.Hour, "", 10)
+	exp, err := ts.Expiring(ctx, authzclient.Scope{All: true}, 31*24*time.Hour, "", 10)
 	if err != nil || len(exp) != 1 || exp[0].ID != v.ID {
 		t.Fatalf("expiring: %v %+v", err, exp)
 	}
-	if exp, _ := ts.Expiring(ctx, 24*time.Hour, "", 10); len(exp) != 0 {
+	if exp, _ := ts.Expiring(ctx, authzclient.Scope{All: true}, 24*time.Hour, "", 10); len(exp) != 0 {
 		t.Fatal("expiring window")
 	}
 	if _, err := ts.GetValidation(ctx, "m2", v.ID); code(err) != "validation_not_found" {

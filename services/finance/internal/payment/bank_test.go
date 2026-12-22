@@ -2,26 +2,23 @@ package payment_test
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
-	"github.com/twmb/franz-go/pkg/kgo"
-
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/purchase"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
 )
 
-func record(t *testing.T, typ string, data any) *kgo.Record {
+func record(t *testing.T, typ string, data any) cloudevent.Event {
 	t.Helper()
 	ev, err := cloudevent.New(context.Background(), "bank-sync", typ, "tx", data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, _ := json.Marshal(ev)
-	return &kgo.Record{Topic: "bank.transaction.v1", Value: b}
+	return ev
 }
 
 func tx(id string, amount int64, remittance string) map[string]any {
@@ -35,9 +32,8 @@ func TestBankMatching(t *testing.T) {
 	ctx := testenv.As(testenv.Treasurer)
 	a := e.Issued(t, c.ID)                                        // F-PARIS-2026-0001, 141.76
 	b := e.Issued(t, c.ID, testenv.Line("Autre", 1, 50000, 2000)) // F-PARIS-2026-0002, 600.00
-	h := payment.Handler(e.Payments, testenv.Logger())
-	recs := []*kgo.Record{
-		{Value: []byte("garbage")},
+	h := payment.Handler(e.Payments, testkit.Logger())
+	recs := []cloudevent.Event{
 		record(t, "bank.connection.created", map[string]any{}),
 		record(t, payment.EventImported, map[string]any{"transaction_id": ""}),
 		record(t, payment.EventImported, tx("t-amount", 14176, "VIR ACME")),
@@ -87,7 +83,7 @@ func TestBankMatching(t *testing.T) {
 	if err := e.Payments.Ignore(ctx, none); code(err) != "transaction_not_open" {
 		t.Fatal("ignore twice")
 	}
-	list, _ := e.Payments.ListTransactions(ctx, payment.TxFilter{Sites: []string{"paris"}, Status: payment.TxReconciled}, "", 10)
+	list, _ := e.Payments.ListTransactions(ctx, payment.TxFilter{Site: "paris", Status: payment.TxReconciled}, "", 10)
 	if len(list) != 2 {
 		t.Fatalf("reconciled %d", len(list))
 	}

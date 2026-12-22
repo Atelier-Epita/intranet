@@ -77,11 +77,6 @@ type Job struct {
 // ARN returns the job ARN.
 func (j Job) ARN() arn.ARN { return JobARN(j.SiteID, j.ID) }
 
-// Final reports whether the job reached a final status.
-func (j Job) Final() bool {
-	return j.Status == JobDone || j.Status == JobFailed || j.Status == JobCancelled
-}
-
 // Print statuses (Moonraker history).
 const (
 	PrintInProgress  = "in_progress"

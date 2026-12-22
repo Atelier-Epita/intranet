@@ -1,8 +1,9 @@
 package budget
 
 import (
+	"cmp"
 	"context"
-	"sort"
+	"slices"
 
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 )
@@ -12,20 +13,13 @@ const maxTopScan = 200
 
 // CurrentYear returns the fiscal year containing today.
 func (s *Service) CurrentYear(ctx context.Context) int {
-	month := 1
-	if s.StartMonth != nil {
-		month = s.StartMonth(ctx)
-	}
-	return ledger.FiscalYear(s.now(), month)
+	return ledger.FiscalYear(s.Clock.Now(), s.startMonth(ctx))
 }
 
 // ratio returns the consumed share of b in basis points (budgets without amount but with
 // commitments count as fully consumed and beyond).
 func ratio(b Budget) int64 {
-	committed := int64(0)
-	if b.Consumption != nil {
-		committed = b.Consumption.CommittedCents
-	}
+	committed := b.Consumption.CommittedCents
 	switch {
 	case b.AmountCents > 0:
 		return committed * 10_000 / b.AmountCents
@@ -42,6 +36,6 @@ func (s *Service) Top(ctx context.Context, f Filter, n int) ([]Budget, error) {
 	if err != nil {
 		return nil, err
 	}
-	sort.SliceStable(all, func(i, j int) bool { return ratio(all[i]) > ratio(all[j]) })
+	slices.SortStableFunc(all, func(a, b Budget) int { return cmp.Compare(ratio(b), ratio(a)) })
 	return all[:min(n, len(all))], nil
 }

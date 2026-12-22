@@ -38,7 +38,7 @@ func projectARN(c *gin.Context) arn.ARN {
 	if site == "" || !roles.ValidID(site) {
 		site = arn.Wildcard
 	}
-	return model.ProjectARN(site, c.Param("id"))
+	return arn.Project(site, c.Param("id"))
 }
 
 // gate authorizes perm on target, or project role management for project routes.
@@ -71,7 +71,7 @@ func (rr roleRoutes) load(c *gin.Context, perm string) (model.Role, bool) {
 }
 
 func (rr roleRoutes) list(c *gin.Context) {
-	p, ok := pageParams(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok || !rr.gate(c, "authz.role.read", rolesARN) {
 		return
 	}
@@ -79,12 +79,8 @@ func (rr roleRoutes) list(c *gin.Context) {
 	if rr.project {
 		f = store.RoleFilter{Scope: model.ScopeProject, ProjectID: c.Param("id")}
 	}
-	rs, err := rr.h.Roles.List(c.Request.Context(), f, after(p), p.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	respondPage(c, rs, p.Limit, func(r model.Role) string { return r.ID })
+	rs, err := rr.h.Roles.List(c.Request.Context(), f, after, limit+1)
+	httpx.WritePage(c, rs, err, limit, func(r model.Role) string { return r.ID })
 }
 
 func (rr roleRoutes) create(c *gin.Context) {
@@ -97,11 +93,7 @@ func (rr roleRoutes) create(c *gin.Context) {
 		in.Scope, in.ProjectID, in.KeycloakRole = model.ScopeProject, c.Param("id"), ""
 	}
 	r, err := rr.h.Roles.Create(c.Request.Context(), in, false)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, r)
+	httpx.Write(c, http.StatusCreated, r, err)
 }
 
 func (rr roleRoutes) get(c *gin.Context) {
@@ -120,11 +112,7 @@ func (rr roleRoutes) update(c *gin.Context) {
 		p.KeycloakRole = nil
 	}
 	r, err := rr.h.Roles.Update(c.Request.Context(), r.ID, p)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, r)
+	httpx.Write(c, http.StatusOK, r, err)
 }
 
 func (rr roleRoutes) remove(c *gin.Context) {
@@ -132,11 +120,7 @@ func (rr roleRoutes) remove(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := rr.h.Roles.Delete(c.Request.Context(), r.ID); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
+	httpx.NoContent(c, rr.h.Roles.Delete(c.Request.Context(), r.ID))
 }
 
 type grantsBody struct {
@@ -150,15 +134,11 @@ func (rr roleRoutes) grants(c *gin.Context) {
 		return
 	}
 	r, err := rr.h.Roles.ReplaceGrants(c.Request.Context(), r.ID, b.Grants)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, r)
+	httpx.Write(c, http.StatusOK, r, err)
 }
 
 func (rr roleRoutes) listAssignments(c *gin.Context) {
-	p, ok := pageParams(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -166,12 +146,8 @@ func (rr roleRoutes) listAssignments(c *gin.Context) {
 	if !ok {
 		return
 	}
-	as, err := rr.h.Roles.Assignments(c.Request.Context(), store.AssignmentFilter{RoleID: r.ID}, after(p), p.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	respondPage(c, as, p.Limit, func(a model.Assignment) string { return a.ID })
+	as, err := rr.h.Roles.Assignments(c.Request.Context(), store.AssignmentFilter{RoleID: r.ID}, after, limit+1)
+	httpx.WritePage(c, as, err, limit, func(a model.Assignment) string { return a.ID })
 }
 
 type subjectsBody struct {
@@ -185,11 +161,7 @@ func (rr roleRoutes) assign(c *gin.Context) {
 		return
 	}
 	as, err := rr.h.Roles.Assign(c.Request.Context(), r.ID, b.Subjects, model.SourceManual)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"items": as})
+	httpx.Write(c, http.StatusOK, gin.H{"items": as}, err)
 }
 
 func (rr roleRoutes) unassign(c *gin.Context) {
@@ -199,30 +171,22 @@ func (rr roleRoutes) unassign(c *gin.Context) {
 		return
 	}
 	n, err := rr.h.Roles.Unassign(c.Request.Context(), r.ID, b.Subjects, "")
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"removed": n})
+	httpx.Write(c, http.StatusOK, gin.H{"removed": n}, err)
 }
 
 // assignments lists the assignments of any subject.
 func (h *Handler) assignments(c *gin.Context) {
-	p, ok := pageParams(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok || !h.allow(c, "authz.role.read", rolesARN) {
 		return
 	}
 	f := store.AssignmentFilter{SubjectKind: model.SubjectKind(c.Query("subject_kind")), SubjectID: c.Query("subject_id")}
-	as, err := h.Roles.Assignments(c.Request.Context(), f, after(p), p.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	respondPage(c, as, p.Limit, func(a model.Assignment) string { return a.ID })
+	as, err := h.Roles.Assignments(c.Request.Context(), f, after, limit+1)
+	httpx.WritePage(c, as, err, limit, func(a model.Assignment) string { return a.ID })
 }
 
 func (h *Handler) myAssignments(c *gin.Context) {
-	p, ok := pageParams(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -231,10 +195,6 @@ func (h *Handler) myAssignments(c *gin.Context) {
 		return
 	}
 	f := store.AssignmentFilter{SubjectKind: model.SubjectUser, SubjectID: pr.ID}
-	as, err := h.Roles.Assignments(c.Request.Context(), f, after(p), p.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	respondPage(c, as, p.Limit, func(a model.Assignment) string { return a.ID })
+	as, err := h.Roles.Assignments(c.Request.Context(), f, after, limit+1)
+	httpx.WritePage(c, as, err, limit, func(a model.Assignment) string { return a.ID })
 }

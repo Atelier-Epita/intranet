@@ -31,7 +31,11 @@ func (a *Authorizer) Subjects(ctx context.Context, permission, target string, pa
 	if !ok {
 		return Holders{}, ErrUnknownPermission
 	}
-	node, err := schema.ResolveNode(perm, target, parents)
+	site, err := a.projectSite(ctx, schema.ProjectOf(target, parents))
+	if err != nil {
+		return Holders{}, err
+	}
+	node, err := schema.ResolveNode(perm, target, parents, site)
 	if err != nil {
 		return Holders{}, err
 	}

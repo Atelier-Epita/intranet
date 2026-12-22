@@ -28,12 +28,12 @@ func (h *Handler) registerValidations(g *gin.RouterGroup) {
 }
 
 func (h *Handler) listTypes(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
-	ts, err := h.Trainings.ListTypes(c.Request.Context(), after, p.Limit+1)
-	respond(c, ts, err, p.Limit, func(t training.Type) string { return t.ID })
+	ts, err := h.Trainings.ListTypes(c.Request.Context(), after, limit+1)
+	httpx.WritePage(c, ts, err, limit, func(t training.Type) string { return t.ID })
 }
 
 func (h *Handler) getType(c *gin.Context) {
@@ -72,12 +72,12 @@ func (h *Handler) updateType(c *gin.Context) {
 
 func (h *Handler) deleteType(c *gin.Context) {
 	if t, ok := h.loadType(c, PermTraining); ok {
-		noContent(c, h.Trainings.DeleteType(c.Request.Context(), t.ID))
+		httpx.NoContent(c, h.Trainings.DeleteType(c.Request.Context(), t.ID))
 	}
 }
 
 func (h *Handler) memberTrainings(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -85,8 +85,8 @@ func (h *Handler) memberTrainings(c *gin.Context) {
 	if !ok {
 		return
 	}
-	vs, err := h.Trainings.ListForMember(c.Request.Context(), id, after, p.Limit+1)
-	respond(c, vs, err, p.Limit, func(v training.ValidationView) string { return v.ID })
+	vs, err := h.Trainings.ListForMember(c.Request.Context(), id, after, limit+1)
+	httpx.WritePage(c, vs, err, limit, func(v training.ValidationView) string { return v.ID })
 }
 
 type validateBody struct {
@@ -106,7 +106,7 @@ func (h *Handler) validate(c *gin.Context) {
 		return
 	}
 	if m.DeletedAt != nil {
-		fail(c, problem.Conflict("member_deleted", "member is deleted"))
+		httpx.Fail(c, problem.Conflict("member_deleted", "member is deleted"))
 		return
 	}
 	t, err := h.Trainings.GetType(ctx, b.TrainingID)
@@ -131,38 +131,27 @@ func (h *Handler) revoke(c *gin.Context) {
 	if !h.check(c, PermValidate, training.ARN(v.TrainingID), t.Parents()...) {
 		return
 	}
-	noContent(c, h.Trainings.Revoke(ctx, v.MemberID, v.ID))
-}
-
-type expiringQuery struct {
-	Within string `form:"within"`
+	httpx.NoContent(c, h.Trainings.Revoke(ctx, v.MemberID, v.ID))
 }
 
 func (h *Handler) expiring(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
-	var q expiringQuery
-	_ = c.ShouldBindQuery(&q)
 	within := 30 * 24 * time.Hour
-	if q.Within != "" {
-		d, err := time.ParseDuration(q.Within)
+	if q := c.Query("within"); q != "" {
+		d, err := time.ParseDuration(q)
 		if err != nil || d <= 0 || d > 366*24*time.Hour {
-			fail(c, problem.BadRequest("invalid_within", "within must be a positive duration such as 720h"))
+			httpx.Fail(c, problem.BadRequest("invalid_within", "within must be a positive duration such as 720h"))
 			return
 		}
 		within = d
 	}
-	scope, err := h.Authz.Lookup(c.Request.Context(), PermValidate)
-	if err != nil {
-		httpx.Fail(c, err)
+	scope, ok := h.scope(c, PermValidate)
+	if !ok {
 		return
 	}
-	if scope.Empty() {
-		fail(c, problem.Forbidden("permission denied"))
-		return
-	}
-	vs, err := h.Trainings.Expiring(c.Request.Context(), within, after, p.Limit+1)
-	respond(c, vs, err, p.Limit, func(v training.ValidationView) string { return v.ID })
+	vs, err := h.Trainings.Expiring(c.Request.Context(), scope, within, after, limit+1)
+	httpx.WritePage(c, vs, err, limit, func(v training.ValidationView) string { return v.ID })
 }

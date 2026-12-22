@@ -11,13 +11,14 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
 	"github.com/Atelier-Epita/intranet/pkg/outbox"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/events"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/testutil"
 )
 
 func TestPublish(t *testing.T) {
 	pub := &testutil.Publisher{}
-	a := events.NewAsync(pub, 10, testutil.Log())
+	a := events.NewAsync(pub, 10, testkit.Logger())
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error)
 	go func() { done <- a.Run(ctx) }()
@@ -44,14 +45,14 @@ func TestPublish(t *testing.T) {
 	var e cloudevent.Event
 	_ = json.Unmarshal(msgs[0].Value, &e)
 	var d events.SessionData
-	if err := e.Decode(&d); err != nil || e.Type != events.SessionCreated || len(d.UserAgent) != events.MaxUserAgent {
+	if err := e.Decode(&d); err != nil || e.Type != events.SessionCreated || len(d.UserAgent) != 256 {
 		t.Fatalf("event: %+v %+v", e, d)
 	}
 }
 
 func TestDrainOnShutdownAndDrops(t *testing.T) {
 	pub := &testutil.Publisher{}
-	a := events.NewAsync(pub, 2, testutil.Log())
+	a := events.NewAsync(pub, 2, testkit.Logger())
 	a.Enqueue(outbox.Message{Topic: "t"}, outbox.Message{Topic: "t"}, outbox.Message{Topic: "t"})
 	if a.Dropped.Load() != 1 {
 		t.Fatalf("dropped = %d", a.Dropped.Load())
@@ -72,7 +73,7 @@ func TestDrainOnShutdownAndDrops(t *testing.T) {
 
 func TestBatchFlush(t *testing.T) {
 	pub := &testutil.Publisher{}
-	a := events.NewAsync(pub, 500, testutil.Log())
+	a := events.NewAsync(pub, 500, testkit.Logger())
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error)
 	go func() { done <- a.Run(ctx) }()
@@ -87,11 +88,5 @@ func TestBatchFlush(t *testing.T) {
 	<-done
 	if n := len(pub.Messages("t")); n != 250 {
 		t.Fatalf("published %d", n)
-	}
-}
-
-func TestTruncate(t *testing.T) {
-	if events.Truncate("abc") != "abc" {
-		t.Fatal("short user agent changed")
 	}
 }

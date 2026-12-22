@@ -9,9 +9,12 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/store"
 )
+
+// PermIdentityRead is the permission of identity reads, and their audit action.
+const PermIdentityRead = "borrowing.identity.read"
 
 // DisplayName returns "First Last", or a pseudonym once the identity is shredded.
 func (s *Service) DisplayName(ctx context.Context, p Person) string {
@@ -40,7 +43,7 @@ func (s *Service) Identity(ctx context.Context, p Person) (Identity, error) {
 	if p.Status == StatusShredded {
 		return Identity{}, errShredded
 	}
-	v, err := s.open(ctx, p.ID, p.pii())
+	v, err := p.convert(ctx, p.ID, s.Keys.OpenString)
 	if errors.Is(err, cryptox.ErrShredded) {
 		return Identity{}, errShredded
 	}
@@ -51,16 +54,9 @@ func (s *Service) Identity(ctx context.Context, p Person) (Identity, error) {
 		Phone: v.Phone, DocumentType: p.DocumentType, HasPhoto: p.PhotoKey != ""}, nil
 }
 
-// AuditRead records a sensitive read of a person.
-func (s *Service) AuditRead(ctx context.Context, action string, p Person, refs map[string]string) error {
-	r := store.Record(ctx, action, ARN(p.ID).String())
-	for k, v := range refs {
-		r = r.WithRef(k, v)
-	}
-	if err := s.Store.Audit(ctx, r); err != nil {
-		return problem.Unavailable("audit unavailable").Wrap(err)
-	}
-	return nil
+// AuditRead records a read of the identity or photo (field) of a person.
+func (s *Service) AuditRead(ctx context.Context, p Person, field string) error {
+	return s.Store.Audit(ctx, s.Store.Record(ctx, PermIdentityRead, ARN(p.ID).String()).WithRef("field", field))
 }
 
 // Filter narrows a person list. Scope restricts results to the persons of the granted sites or IDs.
@@ -94,7 +90,7 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 	if !f.Scope.All {
 		d = append(d, scopeFilter(f.Scope)...)
 	}
-	ps, err := store.Page[Person](ctx, s.Store.Persons, d, after, limit)
+	ps, err := mongox.Page[Person](ctx, s.Store.Persons, d, after, limit)
 	if err != nil {
 		return nil, unavailable(err)
 	}

@@ -8,7 +8,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/inventory/internal/item"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/location"
 )
 
@@ -46,7 +45,7 @@ func (h *Handler) locationFilter(c *gin.Context) (location.Filter, bool) {
 }
 
 func (h *Handler) listLocations(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -54,8 +53,8 @@ func (h *Handler) listLocations(c *gin.Context) {
 	if !ok {
 		return
 	}
-	ls, err := h.Locations.List(c.Request.Context(), f, after, p.Limit+1)
-	respond(c, ls, err, p.Limit, func(l location.Location) string { return l.ID })
+	ls, err := h.Locations.List(c.Request.Context(), f, after, limit+1)
+	httpx.WritePage(c, ls, err, limit, func(l location.Location) string { return l.ID })
 }
 
 // loadLocation loads :id and checks perm on it.
@@ -65,7 +64,7 @@ func (h *Handler) loadLocation(c *gin.Context, perm string) (location.Location, 
 		httpx.Fail(c, err)
 		return l, false
 	}
-	return l, h.check(c, perm, location.ARN(l.SiteID, l.ID), siteParent(l.SiteID))
+	return l, h.check(c, perm, location.ARN(l.SiteID, l.ID), arn.Site(l.SiteID))
 }
 
 func (h *Handler) createLocation(c *gin.Context) {
@@ -73,11 +72,11 @@ func (h *Handler) createLocation(c *gin.Context) {
 	if !httpx.BindJSON(c, &in) {
 		return
 	}
-	if !item.ValidSite(in.SiteID) {
+	if !arn.ValidSlug(in.SiteID) {
 		httpx.Fail(c, problem.Validation(map[string]string{"site_id": "site"}))
 		return
 	}
-	if h.check(c, PermLocationCreate, location.ARN(in.SiteID, arn.Wildcard), siteParent(in.SiteID)) {
+	if h.check(c, PermLocationCreate, location.ARN(in.SiteID, arn.Wildcard), arn.Site(in.SiteID)) {
 		reply[location.Location](c, http.StatusCreated)(h.Locations.Create(c.Request.Context(), in))
 	}
 }
@@ -99,15 +98,9 @@ func (h *Handler) updateLocation(c *gin.Context) {
 }
 
 func (h *Handler) deleteLocation(c *gin.Context) {
-	l, ok := h.loadLocation(c, PermLocationDelete)
-	if !ok {
-		return
+	if l, ok := h.loadLocation(c, PermLocationDelete); ok {
+		httpx.NoContent(c, h.Locations.Delete(c.Request.Context(), l.ID))
 	}
-	if err := h.Locations.Delete(c.Request.Context(), l.ID); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
 }
 
 type moveLocationBody struct {
@@ -126,50 +119,41 @@ func (h *Handler) moveLocation(c *gin.Context) {
 
 func (h *Handler) listTypes(c *gin.Context) {
 	site, ok := validSiteParam(c)
-	if !ok || !h.check(c, PermLocationRead, location.ARN(site, arn.Wildcard), siteParent(site)) {
+	if !ok || !h.check(c, PermLocationRead, location.ARN(site, arn.Wildcard), arn.Site(site)) {
 		return
 	}
 	ts, err := h.Locations.Types(c.Request.Context(), site)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"items": ts})
+	httpx.Write(c, http.StatusOK, gin.H{"items": ts}, err)
 }
 
 func (h *Handler) createType(c *gin.Context) {
 	var in location.TypeInput
 	site, ok := validSiteParam(c)
-	if !ok || !httpx.BindJSON(c, &in) || !h.check(c, PermLocationUpdate, location.ARN(site, arn.Wildcard), siteParent(site)) {
+	if !ok || !httpx.BindJSON(c, &in) || !h.check(c, PermLocationUpdate, location.ARN(site, arn.Wildcard), arn.Site(site)) {
 		return
 	}
 	reply[location.Type](c, http.StatusCreated)(h.Locations.CreateType(c.Request.Context(), site, in))
 }
 
-// typeSite loads the site of :id and checks location management on it.
-func (h *Handler) typeSite(c *gin.Context) bool {
-	site, err := h.Locations.TypeSite(c.Request.Context(), c.Param("id"))
+// canManageType loads the node type :id and checks location management on it.
+func (h *Handler) canManageType(c *gin.Context) bool {
+	t, err := h.Locations.GetType(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		httpx.Fail(c, err)
 		return false
 	}
-	return h.check(c, PermLocationUpdate, location.ARN(site, arn.Wildcard), siteParent(site))
+	return h.check(c, PermLocationUpdate, location.ARN(t.SiteID, arn.Wildcard), arn.Site(t.SiteID))
 }
 
 func (h *Handler) updateType(c *gin.Context) {
 	var in location.TypeInput
-	if httpx.BindJSON(c, &in) && h.typeSite(c) {
+	if httpx.BindJSON(c, &in) && h.canManageType(c) {
 		reply[location.Type](c, http.StatusOK)(h.Locations.UpdateType(c.Request.Context(), c.Param("id"), in))
 	}
 }
 
 func (h *Handler) deleteType(c *gin.Context) {
-	if !h.typeSite(c) {
-		return
+	if h.canManageType(c) {
+		httpx.NoContent(c, h.Locations.DeleteType(c.Request.Context(), c.Param("id")))
 	}
-	if err := h.Locations.DeleteType(c.Request.Context(), c.Param("id")); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
 }

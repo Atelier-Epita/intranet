@@ -44,10 +44,7 @@ func ValidateGrants(grants []model.Grant, projectID string) error {
 			fields[key] = "project_permission_required"
 		}
 	}
-	if len(fields) > 0 {
-		return problem.Validation(fields)
-	}
-	return nil
+	return problem.Invalid(fields)
 }
 
 // Input holds editable role fields.
@@ -78,8 +75,8 @@ func (in *Input) normalize() error {
 	if in.KeycloakRole != "" && in.Scope != model.ScopeGlobal {
 		fields["keycloak_role"] = "global_role_only"
 	}
-	if len(fields) > 0 {
-		return problem.Validation(fields)
+	if err := problem.Invalid(fields); err != nil {
+		return err
 	}
 	return ValidateGrants(in.Grants, in.ProjectID)
 }

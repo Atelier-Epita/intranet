@@ -96,15 +96,6 @@ func (k *Client) Get() (valkey.Client, error) {
 	return nil, ErrUnavailable
 }
 
-// Ping checks connectivity (readiness probe).
-func (k *Client) Ping(ctx context.Context) error {
-	c, err := k.Get()
-	if err != nil {
-		return err
-	}
-	return c.Do(ctx, c.B().Ping().Build()).Error()
-}
-
 // Close closes the underlying client.
 func (k *Client) Close() {
 	if p := k.c.Load(); p != nil {

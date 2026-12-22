@@ -10,10 +10,9 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
 
 // Statuses.
@@ -36,8 +35,8 @@ const (
 	EventReimbursed = "finance.expense.reimbursed"
 )
 
-// MaxReceipts bounds the receipts of a claim.
-const MaxReceipts = 10
+// maxReceipts bounds the receipts of a claim.
+const maxReceipts = 10
 
 // Expense is an expense claim.
 type Expense struct {
@@ -74,9 +73,6 @@ func (e Expense) Parents() []arn.ARN { return access.Parents(e.SiteID, e.Project
 // Editable reports whether the requester may still change e (and its receipts).
 func (e Expense) Editable() bool { return e.Status == StatusDraft || e.Status == StatusSubmitted }
 
-// Committed reports whether e counts in budget consumption.
-func (e Expense) Committed() bool { return e.Status == StatusApproved || e.Status == StatusReimbursed }
-
 // MemberCode is the auxiliary account of a member in the journal (pseudonymous).
 func MemberCode(userID string) string {
 	id := strings.ReplaceAll(userID, "-", "")
@@ -97,27 +93,22 @@ type Input struct {
 }
 
 func (e *Expense) apply(in Input, today string) error {
-	f := map[string]string{}
+	f := valid.Fields{}
 	in.Title = strings.TrimSpace(in.Title)
-	check := func(ok bool, key, reason string) {
-		if !ok {
-			f[key] = reason
-		}
-	}
-	check(access.ValidSite(in.SiteID), "site_id", "invalid")
-	check(in.ProjectID == "" || ids.Valid(in.ProjectID), "project_id", "invalid")
-	check(in.BudgetID == "" || ids.Valid(in.BudgetID), "budget_id", "invalid")
-	check(in.Title != "" && len([]rune(in.Title)) <= 200, "title", "required")
-	check(invoice.ValidDate(in.Date) && in.Date <= today, "date", "date")
-	check(slices.Contains(settings.ExpenseCategories, in.Category), "category", "oneof")
-	check(in.AmountCents > 0 && in.AmountCents <= 10_000_000, "amount_cents", "range")
-	check(in.VATCents >= 0 && in.VATCents < in.AmountCents, "vat_cents", "range")
-	check(len(in.ReceiptFileIDs) <= MaxReceipts, "receipt_file_ids", "max")
+	f.Check(arn.ValidSlug(in.SiteID), "site_id", "invalid")
+	f.Check(valid.OptionalID(in.ProjectID), "project_id", "invalid")
+	f.Check(valid.OptionalID(in.BudgetID), "budget_id", "invalid")
+	f.Check(valid.Required(in.Title, 200), "title", "required")
+	f.Check(valid.Date(in.Date) && in.Date <= today, "date", "date")
+	f.Check(slices.Contains(settings.ExpenseCategories, in.Category), "category", "oneof")
+	f.Check(in.AmountCents > 0 && in.AmountCents <= 10_000_000, "amount_cents", "range")
+	f.Check(in.VATCents >= 0 && in.VATCents < in.AmountCents, "vat_cents", "range")
+	f.Check(len(in.ReceiptFileIDs) <= maxReceipts, "receipt_file_ids", "max")
 	for _, id := range in.ReceiptFileIDs {
-		check(ids.Valid(id), "receipt_file_ids", "invalid")
+		f.Check(ids.Valid(id), "receipt_file_ids", "invalid")
 	}
-	if len(f) > 0 {
-		return problem.Validation(f)
+	if err := f.Err(); err != nil {
+		return err
 	}
 	if in.ReceiptFileIDs == nil {
 		in.ReceiptFileIDs = []string{}

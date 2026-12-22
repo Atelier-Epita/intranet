@@ -4,12 +4,8 @@ import (
 	"bytes"
 	"context"
 	"net/http"
-	"strings"
 	"testing"
 
-	"github.com/Atelier-Epita/intranet/pkg/audit"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
-	"github.com/Atelier-Epita/intranet/services/files/internal/media"
 	"github.com/Atelier-Epita/intranet/services/files/internal/testimg"
 )
 
@@ -21,12 +17,12 @@ func TestUploadImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	if f.Name != "IMG_0001.webp" || f.ContentType != "image/webp" || f.SiteID != "paris" || f.UploadedBy != user ||
-		len(f.SHA256) != 64 || len(f.Variants) != 2 || f.Purpose != "photo" || !f.CreatedAt.Equal(e.now) {
+		len(f.SHA256) != 64 || len(f.Variants) != 2 || f.Purpose != "photo" || !f.CreatedAt.Equal(e.clock.Now()) {
 		t.Fatalf("file: %+v", f)
 	}
 	c := e.authz.last()
-	if c.perm != "inventory.item.update" || c.target != item || len(c.parents) != 2 ||
-		c.parents[0] != "atl:settings:paris:site/paris" || c.parents[1] != proj {
+	if c.perm != "inventory.item.update" || c.target != item || len(c.parents) != 1 ||
+		c.parents[0] != "atl:settings:paris:site/paris" || len(f.Parents) != 2 || f.Parents[1] != proj {
 		t.Fatalf("check: %+v", c)
 	}
 	key := "inventory/paris/item/01JAAAAAAAAAAAAAAAAAAAAAAA/" + f.ID + "/original"
@@ -34,7 +30,7 @@ func TestUploadImage(t *testing.T) {
 	if !ok || b.obj.Disposition != "inline; filename=IMG_0001.webp" || bytes.Contains(b.data, []byte(testimg.Marker)) {
 		t.Fatalf("stored: %v %+v", ok, b.obj)
 	}
-	if e.blobs.count() != 2 || e.outboxCount(t, "files.file.v1") != 1 || e.outboxCount(t, audit.Topic) != 1 {
+	if e.blobs.count() != 2 || len(e.Published(t, "files.file.v1", EventUploaded)) != 1 || len(e.Audits(t, ActionUpload)) != 1 {
 		t.Fatal("blobs, event or audit record missing")
 	}
 }
@@ -125,7 +121,7 @@ func TestUploadDatabaseFailureCleansUp(t *testing.T) {
 	}
 	_, err = e.svc.Get(asUser(), "01JAAAAAAAAAAAAAAAAAAAAAAA")
 	wantStatus(t, err, http.StatusServiceUnavailable)
-	_, err = e.svc.List(asUser(), item, nil, pagination.Params{Limit: 1})
+	_, err = e.svc.List(asUser(), item, nil, "", 1)
 	wantStatus(t, err, http.StatusServiceUnavailable)
 	_, err = e.svc.DeleteByOwner(asUser(), item)
 	wantStatus(t, err, http.StatusServiceUnavailable)
@@ -133,19 +129,14 @@ func TestUploadDatabaseFailureCleansUp(t *testing.T) {
 	wantStatus(t, err, http.StatusServiceUnavailable)
 }
 
-func TestConvertCancelled(t *testing.T) {
+func TestUploadCancelledWhileWaiting(t *testing.T) {
 	e := newEnv(t)
-	e.svc.Workers = 1
-	if _, err := e.svc.convert(context.Background(), []byte("x"), media.Text); err != nil {
-		t.Fatal(err)
-	}
-	e.svc.sem <- struct{}{}
-	defer func() { <-e.svc.sem }()
+	e.svc.Workers <- struct{}{}
 	ctx, cancel := context.WithCancel(asUser())
 	cancel()
-	_, err := e.svc.convert(ctx, []byte("x"), media.Text)
+	_, err := e.svc.Upload(ctx, Upload{Owner: item, Name: "a.txt", Data: []byte("x")})
 	wantStatus(t, err, http.StatusServiceUnavailable)
-	if !strings.Contains(err.Error(), "cancelled") {
-		t.Fatal(err)
+	if e.blobs.count() != 0 {
+		t.Fatal("cancelled upload stored")
 	}
 }

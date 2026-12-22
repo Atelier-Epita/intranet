@@ -3,11 +3,12 @@ package guilds_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/eventsync"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/guilds"
@@ -30,12 +31,22 @@ func TestLifecycle(t *testing.T) {
 	if _, err := e.Guilds.Get(ctx, "999"); problem.From(err).Status != http.StatusNotFound {
 		t.Fatal("unknown guild")
 	}
-	g, err = e.Guilds.Authorize(As(User1), G)
+	g, err = e.Guilds.Authorize(testkit.As(User1), G)
 	if err != nil || !g.Authorized() || g.AuthorizedBy != User1 || g.AuthorizedAt == nil {
 		t.Fatalf("authorize %+v %v", g, err)
 	}
-	if _, err := e.Guilds.Authorize(As(User1), G); problem.From(err).Status != http.StatusConflict {
+	if _, err := e.Guilds.Authorize(testkit.As(User1), G); problem.From(err).Status != http.StatusConflict {
 		t.Fatal("authorize twice")
+	}
+	// Audit records hold ARNs and IDs only.
+	joins, authorizations := e.Audits(t, "discord.guild.join"), e.Audits(t, "discord.guild.authorize")
+	if len(joins) != 2 || len(authorizations) != 1 || authorizations[0].Resource != "atl:discord:*:guild/100" {
+		t.Fatalf("audits %+v %+v", joins, authorizations)
+	}
+	for _, raw := range e.Raw(t, "") {
+		if strings.Contains(string(raw), "Guild 100") {
+			t.Fatalf("guild name in %s", raw)
+		}
 	}
 	all := guilds.Filter{Authorized: true, AllAuthorized: true, Pending: true}
 	cases := []struct {
@@ -49,9 +60,9 @@ func TestLifecycle(t *testing.T) {
 		{guilds.Filter{Pending: true}, 1},
 	}
 	for _, c := range cases {
-		p, err := e.Guilds.List(ctx, c.f, pagination.Params{Limit: 10})
-		if err != nil || len(p.Items) != c.want {
-			t.Errorf("%+v: %d %v", c.f, len(p.Items), err)
+		p, err := e.Guilds.List(ctx, c.f, "", 10)
+		if err != nil || len(p) != c.want {
+			t.Errorf("%+v: %d %v", c.f, len(p), err)
 		}
 	}
 	// The bot was removed from guild 200 while offline: discovery forgets it.
@@ -68,12 +79,12 @@ func TestAuthorizeGoneGuild(t *testing.T) {
 	e := New(t)
 	e.AddGuild(t, G)
 	e.Discord.RemoveGuild(G)
-	if _, err := e.Guilds.Authorize(As(User1), G); problem.From(err).Status != http.StatusNotFound {
+	if _, err := e.Guilds.Authorize(testkit.As(User1), G); problem.From(err).Status != http.StatusNotFound {
 		t.Fatalf("gone guild: %v", err)
 	}
 	e.AddGuild(t, "300")
 	e.Discord.Fail = true
-	if _, err := e.Guilds.Authorize(As(User1), "300"); err == nil {
+	if _, err := e.Guilds.Authorize(testkit.As(User1), "300"); err == nil {
 		t.Fatal("discord down")
 	}
 	if err := e.Guilds.Discover(Service()); err == nil {
@@ -101,7 +112,7 @@ func TestRevoke(t *testing.T) {
 	if err := e.Events.SyncAll(ctx); err != nil || len(e.Discord.Events(G)) != 1 {
 		t.Fatal(err)
 	}
-	if err := e.Guilds.Revoke(As(User1), G, true); err != nil {
+	if err := e.Guilds.Revoke(testkit.As(User1), G, true); err != nil {
 		t.Fatal(err)
 	}
 	if len(e.Discord.MemberRoles(G, Discord1)) != 0 || len(e.Discord.Events(G)) != 0 || e.Discord.Calls["LeaveGuild"] != 1 {
@@ -157,7 +168,7 @@ func TestRevokeInterrupted(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.Discord.Fail = true
-	if err := e.Guilds.Revoke(As(User1), G, true); err == nil {
+	if err := e.Guilds.Revoke(testkit.As(User1), G, true); err == nil {
 		t.Fatal("discord down")
 	}
 	e.Discord.Fail = false
@@ -167,10 +178,10 @@ func TestRevokeInterrupted(t *testing.T) {
 	}
 	// A revoking guild is neither listed nor acted upon, and cannot be authorized again.
 	all := guilds.Filter{Authorized: true, AllAuthorized: true, Pending: true}
-	if p, err := e.Guilds.List(ctx, all, pagination.Params{Limit: 10}); err != nil || len(p.Items) != 0 {
+	if p, err := e.Guilds.List(ctx, all, "", 10); err != nil || len(p) != 0 {
 		t.Fatalf("listed %+v %v", p, err)
 	}
-	if _, err := e.Guilds.Authorize(As(User1), G); problem.From(err).Status != http.StatusConflict {
+	if _, err := e.Guilds.Authorize(testkit.As(User1), G); problem.From(err).Status != http.StatusConflict {
 		t.Fatalf("authorize revoking: %v", err)
 	}
 	e.Discord.RemoveRoleByHand(G, Discord1, RoleA)

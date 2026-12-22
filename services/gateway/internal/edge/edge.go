@@ -100,9 +100,7 @@ func CSRF(o Origins) gin.HandlerFunc {
 			}
 		}
 		if !o.Allowed(origin) {
-			p := problem.Forbidden("request origin is not allowed")
-			p.Code = "csrf_rejected"
-			httpx.Fail(c, p)
+			httpx.Fail(c, problem.Forbidden("request origin is not allowed").WithCode("csrf_rejected"))
 			return
 		}
 		c.Next()

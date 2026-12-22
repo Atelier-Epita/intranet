@@ -1,11 +1,12 @@
 package discordapi
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -54,16 +55,12 @@ func NewDisgo(o Options) *Disgo {
 		clientID: o.ApplicationID, secret: o.ClientSecret, http: o.HTTP}
 }
 
-// Close releases the client.
-func (d *Disgo) Close(ctx context.Context) { d.rest.Close(ctx) }
-
 // mapErr converts a REST error: 404 to ErrNotFound, other failures to problems.
 func mapErr(err error) error {
 	if err == nil {
 		return nil
 	}
-	var re *rest.Error
-	if errors.As(err, &re) && re.Response != nil {
+	if re, ok := errors.AsType[*rest.Error](err); ok && re.Response != nil {
 		switch s := re.Response.StatusCode; {
 		case s == http.StatusNotFound:
 			return ErrNotFound
@@ -78,6 +75,14 @@ func mapErr(err error) error {
 		return err
 	}
 	return problem.Unavailable("Discord unavailable").Wrap(err)
+}
+
+// ignoreNotFound is mapErr for deletions: what is already gone is not an error.
+func ignoreNotFound(err error) error {
+	if err = mapErr(err); errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
 }
 
 func id(s string) (snowflake.ID, error) {
@@ -229,7 +234,7 @@ func members(ms []discord.Member) []Member {
 	for i, m := range ms {
 		out[i] = member(m)
 	}
-	sort.Slice(out, func(i, j int) bool { return less(out[i].User.ID, out[j].User.ID) })
+	slices.SortFunc(out, func(a, b Member) int { return CompareIDs(a.User.ID, b.User.ID) })
 	return out
 }
 
@@ -301,10 +306,7 @@ func (d *Disgo) RemoveRole(ctx context.Context, guildID, userID, roleID, reason 
 	if err != nil {
 		return nil
 	}
-	if err := mapErr(d.rest.RemoveMemberRole(gid, uid, rid, ctxOpts(ctx, reason)...)); !errors.Is(err, ErrNotFound) {
-		return err
-	}
-	return nil
+	return ignoreNotFound(d.rest.RemoveMemberRole(gid, uid, rid, ctxOpts(ctx, reason)...))
 }
 
 // LeaveGuild implements API; leaving a guild the bot is not in is not an error.
@@ -313,10 +315,7 @@ func (d *Disgo) LeaveGuild(ctx context.Context, guildID string) error {
 	if err != nil {
 		return nil
 	}
-	if err := mapErr(d.rest.LeaveGuild(gid, rest.WithCtx(ctx))); !errors.Is(err, ErrNotFound) {
-		return err
-	}
-	return nil
+	return ignoreNotFound(d.rest.LeaveGuild(gid, rest.WithCtx(ctx)))
 }
 
 // User implements API.
@@ -339,15 +338,12 @@ func deref(s *string) string {
 	return *s
 }
 
-// less orders snowflakes numerically.
-func less(a, b string) bool {
-	if len(a) != len(b) {
-		return len(a) < len(b)
-	}
-	return a < b
+// CompareIDs orders snowflakes numerically.
+func CompareIDs(a, b string) int {
+	return cmp.Or(cmp.Compare(len(a), len(b)), cmp.Compare(a, b))
 }
 
-// InstallURL returns the "Add to Discord" URL of the application: scope bot, permissions VIEW_CHANNEL, MANAGE_ROLES, CREATE_EVENTS, MANAGE_EVENTS.
+// InstallURL returns the "Add to Discord" URL of the application (scope bot).
 func InstallURL(applicationID string) string {
 	perms := discord.PermissionViewChannel | discord.PermissionManageRoles | discord.PermissionCreateEvents |
 		discord.PermissionManageEvents

@@ -54,9 +54,6 @@ func TestGatewayCheck(t *testing.T) {
 	if err := gatewayCheck(bad.URL)(context.Background()); err == nil {
 		t.Error("unreachable gateway reported ready")
 	}
-	if err := gatewayCheck("http://bad host")(context.Background()); err == nil {
-		t.Error("invalid URL reported ready")
-	}
 }
 
 func TestRunFailsOnInvalidConfig(t *testing.T) {

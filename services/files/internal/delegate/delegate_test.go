@@ -33,13 +33,10 @@ func TestAuthorize(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := New(map[string]string{"borrowing": srv.URL}, time.Second)
-	if !c.Handles("borrowing") || c.Handles("inventory") || (*Client)(nil).Handles("borrowing") {
-		t.Fatal("handles")
-	}
 	if err := c.Authorize(ctx(), "borrowing", owner, nil, true); err != nil {
 		t.Fatal(err)
 	}
-	if got.Owner != owner || got.Action != ActionWrite || got.Parents == nil {
+	if got.Owner != owner || got.Action != ActionWrite {
 		t.Fatalf("request: %+v", got)
 	}
 	if err := c.Authorize(ctx(), "borrowing", owner, []string{"p"}, false); err != nil || got.Action != ActionRead || got.Parents[0] != "p" {

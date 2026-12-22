@@ -10,13 +10,12 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/label"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/item"
 )
 
 func (h *Handler) labelTemplates(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -32,7 +31,7 @@ func (h *Handler) labelTemplates(c *gin.Context) {
 		}
 		formats = formats[index+1:]
 	}
-	c.JSON(http.StatusOK, pagination.NewPage(formats, p.Limit, func(t label.Template) pagination.Cursor { return pagination.Cursor{ID: t.ID} }))
+	httpx.WritePage(c, formats, nil, limit, func(t label.Template) string { return t.ID })
 }
 
 func (h *Handler) renderLabel(ctx context.Context, it item.Item, id string) ([]byte, string, error) {

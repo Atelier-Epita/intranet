@@ -16,7 +16,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/members/internal/provision"
-	"github.com/Atelier-Epita/intranet/services/members/internal/store"
 )
 
 // Provisioning states.
@@ -81,7 +80,7 @@ func (s *Service) Create(ctx context.Context, in Input) (Result, error) {
 	if in.Locale == "" {
 		in.Locale = "fr"
 	}
-	now := s.now()
+	now := s.Now.Now()
 	p := Provisioning{
 		ID: ids.New(), State: StatePending, Locale: in.Locale, Poles: nonNil(in.Poles), SiteIDs: nonNil(in.SiteIDs),
 		Status: in.Status, CreatedAt: now, UpdatedAt: now,
@@ -100,7 +99,7 @@ func (s *Service) Create(ctx context.Context, in Input) (Result, error) {
 		if p.WorkspaceEmail, err = s.chooseEmail(ctx, in.FirstName, in.LastName); err != nil {
 			return Result{}, err
 		}
-		rec := store.Record(ctx, "members.provisioning.create", ProvisioningARN(p.ID).String())
+		rec := s.Store.Record(ctx, "members.provisioning.create", ProvisioningARN(p.ID).String())
 		err = s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
 			_, err := s.Store.Provisionings.InsertOne(ctx, p)
 			return err
@@ -109,7 +108,7 @@ func (s *Service) Create(ctx context.Context, in Input) (Result, error) {
 			break
 		}
 		if !mongox.IsDuplicate(err) || attempt >= 3 {
-			return Result{}, problem.Unavailable("member store unavailable").Wrap(err)
+			return Result{}, unavailable(err)
 		}
 	}
 	return s.advance(ctx, p)
@@ -146,7 +145,7 @@ func (s *Service) emailFree(ctx context.Context, email string) (bool, error) {
 	for _, c := range []*mongo.Collection{s.Store.Members, s.Store.Provisionings} {
 		n, err := mongox.Primary(c).CountDocuments(ctx, filter)
 		if err != nil {
-			return false, problem.Unavailable("member store unavailable").Wrap(err)
+			return false, unavailable(err)
 		}
 		if n > 0 {
 			return false, nil
@@ -161,25 +160,25 @@ func (s *Service) emailFree(ctx context.Context, email string) (bool, error) {
 
 // Retry resumes a failed provisioning; completed steps are skipped.
 func (s *Service) Retry(ctx context.Context, id string) (Result, error) {
-	p, found, err := store.Get[Provisioning](ctx, s.Store.Provisionings, id)
-	if err != nil {
-		return Result{}, problem.Unavailable("member store unavailable").Wrap(err)
-	}
-	if !found {
+	p, found, err := mongox.Get[Provisioning](ctx, s.Store.Provisionings, mongox.ByID(id))
+	switch {
+	case err != nil:
+		return Result{}, unavailable(err)
+	case !found:
 		return Result{}, problem.NotFound("provisioning_not_found", "provisioning not found")
 	}
-	rec := store.Record(ctx, "members.provisioning.retry", ProvisioningARN(id).String())
+	rec := s.Store.Record(ctx, "members.provisioning.retry", ProvisioningARN(id).String())
 	if err := s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
 		return s.setProvisioning(ctx, id, bson.D{{Key: "state", Value: StatePending}})
 	}); err != nil {
-		return Result{}, problem.Unavailable("member store unavailable").Wrap(err)
+		return Result{}, unavailable(err)
 	}
 	return s.advance(ctx, p)
 }
 
 func (s *Service) setProvisioning(ctx context.Context, id string, set bson.D) error {
-	set = append(set, bson.E{Key: "updated_at", Value: s.now()})
-	_, err := s.Store.Provisionings.UpdateOne(ctx, bson.D{{Key: "_id", Value: id}}, bson.D{{Key: "$set", Value: set}})
+	set = append(set, bson.E{Key: "updated_at", Value: s.Now.Now()})
+	_, err := s.Store.Provisionings.UpdateOne(ctx, mongox.ByID(id), bson.D{{Key: "$set", Value: set}})
 	return err
 }
 
@@ -221,7 +220,7 @@ func (s *Service) advance(ctx context.Context, p Provisioning) (Result, error) {
 	if err != nil {
 		return s.fail(ctx, p, "store_failed", err)
 	}
-	if _, err := s.Store.Provisionings.DeleteOne(ctx, bson.D{{Key: "_id", Value: p.ID}}); err != nil {
+	if _, err := s.Store.Provisionings.DeleteOne(ctx, mongox.ByID(p.ID)); err != nil {
 		s.Log.WarnContext(ctx, "provisioning record not deleted", "provisioning", p.ID, "err", err)
 	} else if err := s.Keys.Shred(ctx, provSubject(p.ID)); err != nil {
 		s.Log.WarnContext(ctx, "provisioning key not shredded", "provisioning", p.ID, "err", err)
@@ -233,11 +232,11 @@ func (s *Service) advance(ctx context.Context, p Provisioning) (Result, error) {
 // fail records the failed step (error code only, no PII) and returns the provisioning to retry.
 func (s *Service) fail(ctx context.Context, p Provisioning, code string, cause error) (Result, error) {
 	s.Log.ErrorContext(ctx, "member provisioning failed", "provisioning", p.ID, "step", code, "err", cause)
-	p.State, p.Error, p.Attempts, p.UpdatedAt = StateFailed, code, p.Attempts+1, s.now()
+	p.State, p.Error, p.Attempts, p.UpdatedAt = StateFailed, code, p.Attempts+1, s.Now.Now()
 	err := s.setProvisioning(ctx, p.ID, bson.D{{Key: "state", Value: p.State}, {Key: "error", Value: code},
 		{Key: "attempts", Value: p.Attempts}})
 	if err != nil {
-		return Result{}, problem.Unavailable("member store unavailable").Wrap(err)
+		return Result{}, unavailable(err)
 	}
 	v, err := s.provisioningView(ctx, p)
 	if err != nil {
@@ -256,9 +255,9 @@ func (s *Service) provisioningView(ctx context.Context, p Provisioning) (Provisi
 
 // ListProvisionings returns pending and failed provisionings.
 func (s *Service) ListProvisionings(ctx context.Context, after string, limit int) ([]ProvisioningView, error) {
-	ps, err := store.Page[Provisioning](ctx, s.Store.Provisionings, bson.D{}, after, limit)
+	ps, err := mongox.Page[Provisioning](ctx, s.Store.Provisionings, bson.D{}, after, limit)
 	if err != nil {
-		return nil, problem.Unavailable("member store unavailable").Wrap(err)
+		return nil, unavailable(err)
 	}
 	out := make([]ProvisioningView, 0, len(ps))
 	for _, p := range ps {
@@ -273,10 +272,10 @@ func (s *Service) ListProvisionings(ctx context.Context, after string, limit int
 
 // createMember saves a new member aggregate; an existing member with that ID is returned as is.
 func (s *Service) createMember(ctx context.Context, id string, pii PII, d CreatedData) (Member, error) {
-	if m, found, err := store.Get[Member](ctx, s.Store.Members, id); err != nil || found {
+	if m, found, err := mongox.Get[Member](ctx, s.Store.Members, mongox.ByID(id)); err != nil || found {
 		return m, err
 	}
-	now := s.now()
+	now := s.Now.Now()
 	m := Member{
 		ID: id, FirstName: pii.FirstName, LastName: pii.LastName, DisplayName: pii.DisplayName,
 		WorkspaceEmail: pii.WorkspaceEmail, WorkspaceUserID: d.WorkspaceUserID, Pronouns: pii.Pronouns,

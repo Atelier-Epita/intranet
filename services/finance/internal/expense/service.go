@@ -2,14 +2,12 @@ package expense
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
-	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
@@ -18,6 +16,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
 
 // Service handles expense claims.
@@ -25,53 +24,19 @@ type Service struct {
 	Store    *store.Store
 	Settings *settings.Service
 	TZ       *time.Location
-	Now      func() time.Time
+	Clock    clock.Func
 }
 
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
-}
-
-func (s *Service) today() string {
-	tz := s.TZ
-	if tz == nil {
-		tz = time.UTC
-	}
-	return s.now().In(tz).Format(time.DateOnly)
-}
+func (s *Service) today() string { return s.Clock.Now().In(s.TZ).Format(time.DateOnly) }
 
 var (
-	errNotFound   = problem.NotFound("expense_not_found", "expense claim not found")
-	errLocked     = problem.Conflict("expense_locked", "the expense claim can no longer be changed")
-	errConcurrent = problem.Conflict("concurrent_modification", "expense claim was modified concurrently, retry")
+	errNotFound = problem.NotFound("expense_not_found", "expense claim not found")
+	errLocked   = problem.Conflict("expense_locked", "the expense claim can no longer be changed")
 )
-
-func unavailable(err error) error {
-	if errors.Is(err, store.ErrConflict) {
-		return errConcurrent
-	}
-	if p := problem.From(err); p.Status != 500 {
-		return p
-	}
-	return problem.Unavailable("finance store unavailable").Wrap(err)
-}
 
 // Load returns a live claim.
 func (s *Service) Load(ctx context.Context, id string) (Expense, error) {
-	if !ids.Valid(id) {
-		return Expense{}, errNotFound
-	}
-	e, found, err := store.Get[Expense](ctx, s.Store.Expenses, store.ByID(id))
-	switch {
-	case err != nil:
-		return e, unavailable(err)
-	case !found || e.DeletedAt != nil:
-		return e, errNotFound
-	}
-	return e, nil
+	return store.Load[Expense](ctx, s.Store.Expenses, id, errNotFound)
 }
 
 // Prepare validates in and returns a new, unsaved draft of the user in ctx.
@@ -80,7 +45,7 @@ func (s *Service) Prepare(ctx context.Context, in Input) (Expense, error) {
 	if uid == "" {
 		return Expense{}, problem.Forbidden("a user account is required")
 	}
-	e := Expense{ID: ids.New(), Version: 1, Status: StatusDraft, RequesterID: uid, CreatedAt: s.now()}
+	e := Expense{ID: ids.New(), Version: 1, Status: StatusDraft, RequesterID: uid, CreatedAt: s.Clock.Now()}
 	return e, e.apply(in, s.today())
 }
 
@@ -108,7 +73,7 @@ func (s *Service) Delete(ctx context.Context, e Expense) error {
 	if e.Status != StatusDraft && e.Status != StatusRefused {
 		return errLocked
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	e.DeletedAt = &now
 	e.Version++
 	return s.save(ctx, &e, EventDeleted, "delete")
@@ -119,7 +84,7 @@ func (s *Service) Submit(ctx context.Context, e Expense) (Expense, error) {
 	if e.Status != StatusDraft {
 		return e, errLocked
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	e.Status, e.SubmittedAt = StatusSubmitted, &now
 	e.Version++
 	return e, s.save(ctx, &e, EventSubmitted, "submit")
@@ -131,10 +96,10 @@ func (s *Service) Decide(ctx context.Context, e Expense, approve bool, comment s
 		return e, errLocked
 	}
 	comment = strings.TrimSpace(comment)
-	if len([]rune(comment)) > 1000 {
+	if !valid.Max(comment, 1000) {
 		return e, problem.Validation(map[string]string{"comment": "max"})
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	e.ApprovedBy, e.DecidedAt, e.DecisionComment = principal.FromContext(ctx).ID, &now, comment
 	e.Version++
 	if !approve {
@@ -147,66 +112,47 @@ func (s *Service) Decide(ctx context.Context, e Expense, approve bool, comment s
 		return e, err
 	}
 	date, _ := time.Parse(time.DateOnly, e.Date)
-	fy := ledger.FiscalYear(date, cfg.FiscalYearStartMonth)
-	if err := s.Store.EnsureCounter(ctx, ledger.CounterKey(e.SiteID, fy)); err != nil {
-		return e, unavailable(err)
+	fy, err := ledger.OpenYear(ctx, s.Store, e.SiteID, date, cfg.FiscalYearStartMonth)
+	if err != nil {
+		return e, err
 	}
 	code := MemberCode(e.RequesterID)
 	entry := ledger.Expense(ledger.Piece{Site: e.SiteID, Date: e.Date, Year: fy, Ref: "NDF-" + e.ID[len(e.ID)-8:],
 		Label: "Note de frais " + e.Title, Source: ledger.Source{Kind: "expense", ID: e.ID}, Settings: cfg},
 		ledger.Aux{Code: code, Label: "Membre " + code}, e.Category, e.AmountCents, e.VATCents)
 	return e, s.save(ctx, &e, EventApproved, "approve", func(ctx context.Context) error {
-		_, err := ledger.Post(ctx, s.Store, entry)
-		return err
+		return ledger.Post(ctx, s.Store, entry)
 	})
 }
 
 func (s *Service) save(ctx context.Context, e *Expense, typ, action string, extra ...func(context.Context) error) error {
-	e.UpdatedAt = s.now()
-	err := s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
-		if err := store.Put(ctx, s.Store.Expenses, e.ID, e.Version, e); err != nil {
-			return store.Effects{}, err
-		}
-		for _, fn := range extra {
-			if err := fn(ctx); err != nil {
-				return store.Effects{}, err
-			}
-		}
-		return store.Effects{
-			Events: []store.Event{{Type: typ, Subject: e.ID, Site: e.SiteID, Data: dataOf(*e)}},
-			Audit:  []audit.Record{store.Record(ctx, "finance.expense."+action, e.ARN().String())},
-		}, nil
-	})
-	if err != nil {
-		return unavailable(err)
-	}
-	return nil
+	e.UpdatedAt = s.Clock.Now()
+	eff := s.Store.Change(ctx, docstore.Event{Type: typ, Subject: e.ID, Site: e.SiteID, Data: dataOf(*e)}, "finance.expense."+action, e.ARN())
+	return store.Problem(s.Store.Save(ctx, s.Store.Expenses, e.ID, e.Version, e, eff, extra...), "expense claim")
 }
 
 // Settle implements payment.Settler for approved claims (outgoing reimbursements).
-func (s *Service) Settle(ctx context.Context, cfg settings.Settings, id, site string, amountCents int64, incoming bool) (ledger.Settlement, store.Effects, error) {
-	e, found, err := store.Get[Expense](ctx, s.Store.Expenses, store.ByID(id))
-	switch {
-	case err != nil:
-		return ledger.Settlement{}, store.Effects{}, err
-	case !found || e.DeletedAt != nil:
-		return ledger.Settlement{}, store.Effects{}, errNotFound
-	case e.SiteID != site || incoming || e.Status != StatusApproved || amountCents > e.AmountCents-e.PaidCents:
-		return ledger.Settlement{}, store.Effects{}, problem.Conflict("allocation_mismatch", "the expense claim "+e.Title+" cannot take this payment")
+func (s *Service) Settle(ctx context.Context, cfg settings.Settings, id, site string, amountCents int64, incoming bool) (ledger.Settlement, docstore.Effects, error) {
+	e, err := store.Live[Expense](ctx, s.Store.Expenses, id, errNotFound)
+	if err != nil {
+		return ledger.Settlement{}, docstore.Effects{}, err
+	}
+	if e.SiteID != site || incoming || e.Status != StatusApproved || amountCents > e.AmountCents-e.PaidCents {
+		return ledger.Settlement{}, docstore.Effects{}, problem.Conflict("allocation_mismatch", "the expense claim "+e.Title+" cannot take this payment")
 	}
 	e.PaidCents += amountCents
 	if e.PaidCents == e.AmountCents {
 		e.Status = StatusReimbursed
 	}
 	e.Version++
-	e.UpdatedAt = s.now()
+	e.UpdatedAt = s.Clock.Now()
 	if err := store.Put(ctx, s.Store.Expenses, e.ID, e.Version, e); err != nil {
-		return ledger.Settlement{}, store.Effects{}, err
+		return ledger.Settlement{}, docstore.Effects{}, err
 	}
 	code := MemberCode(e.RequesterID)
 	return ledger.Settlement{Account: cfg.Accounts.Members, Aux: ledger.Aux{Code: code, Label: "Membre " + code}, Label: e.Title,
 			AmountCents: amountCents},
-		store.Effects{Events: []store.Event{{Type: EventReimbursed, Subject: e.ID, Site: e.SiteID, Data: dataOf(e)}}}, nil
+		docstore.Effects{Events: []docstore.Event{{Type: EventReimbursed, Subject: e.ID, Site: e.SiteID, Data: dataOf(e)}}}, nil
 }
 
 // Filter narrows a list; requesters always see their own claims.
@@ -222,26 +168,8 @@ type Filter struct {
 
 // List returns a page of claims.
 func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]Expense, error) {
-	d := mongox.NotDeleted(bson.D{})
-	for _, kv := range [][2]string{{"site_id", f.Site}, {"project_id", f.Project}, {"status", f.Status}, {"budget_id", f.Budget}} {
-		if kv[1] != "" {
-			d = append(d, bson.E{Key: kv[0], Value: kv[1]})
-		}
-	}
-	if f.Mine {
-		d = append(d, bson.E{Key: "requester_id", Value: f.UserID})
-	} else {
-		var own []bson.D
-		if f.UserID != "" {
-			own = append(own, bson.D{{Key: "requester_id", Value: f.UserID}})
-		}
-		if sc := access.ScopeFilter(f.Scope, own...); sc != nil {
-			d = append(d, sc...)
-		}
-	}
-	out, err := store.Page[Expense](ctx, s.Store.Expenses, d, after, limit)
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	return out, nil
+	d := store.Where([2]string{"site_id", f.Site}, [2]string{"project_id", f.Project}, [2]string{"status", f.Status},
+		[2]string{"budget_id", f.Budget})
+	d = store.And(mongox.NotDeleted(d), access.OwnFilter(f.Scope, "requester_id", f.UserID, f.Mine))
+	return store.Page[Expense](ctx, s.Store.Expenses, d, after, limit)
 }

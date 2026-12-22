@@ -8,17 +8,16 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/testenv"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/webhooks"
 )
 
-func ptr[T any](v T) *T { return &v }
-
 func TestWebhooks(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Alice)
+	ctx := testkit.As(testenv.Alice)
 	invalid := []webhooks.Input{
 		{Scope: "x", Kind: model.KindWebhook, Name: "n", URL: "https://example.org"},
 		{Scope: model.ScopeUser, Kind: model.KindDiscord, Name: "n", URL: "https://example.org/api/webhooks/1"},
@@ -47,16 +46,16 @@ func TestWebhooks(t *testing.T) {
 	if err != nil || url != "https://example.org/hook?x=1" || secret != v.Secret {
 		t.Fatalf("open: %q %q %v", url, secret, err)
 	}
-	up, err := e.Webhooks.Update(ctx, w, webhooks.Patch{Name: ptr("Renamed"), URL: ptr("https://example.com/h"), Active: ptr(true),
-		Locale: ptr("en"), RotateSecret: true, Types: ptr([]string{})})
+	up, err := e.Webhooks.Update(ctx, w, webhooks.Patch{Name: new("Renamed"), URL: new("https://example.com/h"), Active: new(true),
+		Locale: new("en"), RotateSecret: true, Types: new([]string{})})
 	if err != nil || up.Name != "Renamed" || up.Secret == "" || up.Secret == v.Secret || up.Version != 2 || up.URLHint != "https://example.com" {
 		t.Fatalf("update: %+v %v", up, err)
 	}
-	if _, err := e.Webhooks.Update(ctx, w, webhooks.Patch{Name: ptr("x")}); problem.From(err).Status != http.StatusConflict {
+	if _, err := e.Webhooks.Update(ctx, w, webhooks.Patch{Name: new("x")}); problem.From(err).Status != http.StatusConflict {
 		t.Fatalf("stale version: %v", err)
 	}
 	w, _ = e.Webhooks.Get(ctx, v.ID)
-	bad := webhooks.Patch{Name: ptr(""), URL: ptr("x"), Types: ptr([]string{"nope"}), Locale: ptr("")}
+	bad := webhooks.Patch{Name: new(""), URL: new("x"), Types: new([]string{"nope"}), Locale: new("")}
 	if _, err := e.Webhooks.Update(ctx, w, bad); problem.From(err).Status != http.StatusUnprocessableEntity {
 		t.Fatalf("invalid patch: %v", err)
 	}
@@ -102,9 +101,8 @@ func TestWebhooks(t *testing.T) {
 	if _, _, err := e.Webhooks.Open(ctx, ow); err == nil {
 		t.Fatal("shredded key must not open")
 	}
-	n, err := e.Webhooks.EraseOwner(ctx, testenv.Alice)
-	if err != nil || n != 2 || testenv.Count(t, e.Store.Webhooks, bson.D{}) != 0 {
-		t.Fatalf("erase: %d %v", n, err)
+	if err := e.Webhooks.EraseOwner(ctx, testenv.Alice); err != nil || testenv.Count(t, e.Store.Webhooks, bson.D{}) != 0 {
+		t.Fatalf("erase: %v", err)
 	}
 	if len(e.Audits(t, "notifications.webhook.create")) != 3 || len(e.Audits(t, "notifications.webhook.delete")) != 1 {
 		t.Fatal("audits")

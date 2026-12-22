@@ -9,74 +9,50 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/audit"
-	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
+	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
-	"github.com/Atelier-Epita/intranet/pkg/outbox"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
 // ErrConflict is returned when a document changed since it was loaded.
 var ErrConflict = errors.New("store: concurrent modification")
 
-// Event is a domain event to publish; Type is "finance.<aggregate>.<event>".
-type Event struct {
-	Type    string
-	Subject string
-	Site    string
-	Data    any
+// Problem converts a store error on a document (named what) to the problem returned to clients.
+func Problem(err error, what string) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, ErrConflict) {
+		return problem.Conflict("concurrent_modification", what+" was modified concurrently, retry")
+	}
+	if p := problem.From(err); p.Status != 500 {
+		return p
+	}
+	return problem.Unavailable("finance store unavailable").Wrap(err)
 }
 
-// Effects are the events and audit records committed with a transaction.
-type Effects struct {
-	Events []Event
-	Audit  []audit.Record
+// Change returns the effects of an action on target: its event and its audit record.
+func (s *Store) Change(ctx context.Context, ev docstore.Event, action string, target arn.ARN) docstore.Effects {
+	return docstore.Effects{Events: []docstore.Event{ev}, Audit: []audit.Record{s.Record(ctx, action, target.String())}}
 }
 
-// Add appends the effects of o.
-func (e *Effects) Add(o Effects) {
-	e.Events = append(e.Events, o.Events...)
-	e.Audit = append(e.Audit, o.Audit...)
-}
-
-// Record returns an audit record for the principal in ctx.
-func Record(ctx context.Context, action, resource string) audit.Record {
-	return audit.New(ctx, Service, action, resource, audit.Success)
-}
-
-// Tx runs fn in a transaction (retried on transient errors) and enqueues the effects it returns.
-func (s *Store) Tx(ctx context.Context, fn func(ctx context.Context) (Effects, error)) error {
-	return mongox.WithTransaction(ctx, s.Client, func(ctx context.Context) error {
-		eff, err := fn(ctx)
-		if err != nil {
-			return err
+// Save stores a version of doc (see Put) and its effects in a transaction; extra writes run in it.
+func (s *Store) Save(ctx context.Context, c *mongo.Collection, id string, version int64, doc any, eff docstore.Effects,
+	extra ...func(context.Context) error) error {
+	return s.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
+		if err := Put(ctx, c, id, version, doc); err != nil {
+			return eff, err
 		}
-		return s.Enqueue(ctx, eff)
+		for _, fn := range extra {
+			if err := fn(ctx); err != nil {
+				return eff, err
+			}
+		}
+		return eff, nil
 	})
-}
-
-// Enqueue writes effects to the outbox (call it within a transaction).
-func (s *Store) Enqueue(ctx context.Context, eff Effects) error {
-	msgs := make([]outbox.Message, 0, len(eff.Events)+len(eff.Audit))
-	for _, e := range eff.Events {
-		ev, err := cloudevent.New(ctx, Service, e.Type, e.Subject, e.Data)
-		if err != nil {
-			return err
-		}
-		ev.Site = e.Site
-		m, err := outbox.FromEvent(ev)
-		if err != nil {
-			return err
-		}
-		msgs = append(msgs, m)
-	}
-	for _, r := range eff.Audit {
-		m, err := outbox.FromAudit(r)
-		if err != nil {
-			return err
-		}
-		msgs = append(msgs, m)
-	}
-	return s.outbox.Add(ctx, msgs...)
 }
 
 // Put writes doc with the given version: inserted when version is 1, otherwise replaced only
@@ -104,7 +80,7 @@ func Put(ctx context.Context, c *mongo.Collection, id string, version int64, doc
 // EnsureCounter creates a counter at zero when missing (outside transactions, so that
 // concurrent first uses do not race on the upsert).
 func (s *Store) EnsureCounter(ctx context.Context, key string) error {
-	_, err := s.Counters.UpdateOne(ctx, ByID(key),
+	_, err := s.Counters.UpdateOne(ctx, mongox.ByID(key),
 		bson.D{{Key: "$setOnInsert", Value: bson.D{{Key: "seq", Value: int64(0)}}}}, options.UpdateOne().SetUpsert(true))
 	if err != nil && !mongox.IsDuplicate(err) {
 		return fmt.Errorf("store: counter %s: %w", key, err)
@@ -119,7 +95,7 @@ func (s *Store) NextSeq(ctx context.Context, key string) (int64, error) {
 	var out struct {
 		Seq int64 `bson:"seq"`
 	}
-	err := s.Counters.FindOneAndUpdate(ctx, ByID(key), bson.D{{Key: "$inc", Value: bson.D{{Key: "seq", Value: int64(1)}}}},
+	err := s.Counters.FindOneAndUpdate(ctx, mongox.ByID(key), bson.D{{Key: "$inc", Value: bson.D{{Key: "seq", Value: int64(1)}}}},
 		options.FindOneAndUpdate().SetUpsert(true).SetReturnDocument(options.After)).Decode(&out)
 	if err != nil {
 		return 0, fmt.Errorf("store: counter %s: %w", key, err)
@@ -127,37 +103,61 @@ func (s *Store) NextSeq(ctx context.Context, key string) (int64, error) {
 	return out.Seq, nil
 }
 
-// Find reads the documents matching filter with the given options.
-func Find[T any](ctx context.Context, c *mongo.Collection, filter bson.D, opts ...options.Lister[options.FindOptions]) ([]T, error) {
-	cur, err := c.Find(ctx, filter, opts...)
-	if err != nil {
-		return nil, fmt.Errorf("store: find %s: %w", c.Name(), err)
+// Live loads a document that is not deleted, or returns notFound. Store errors are returned as
+// they are: use it within transactions, which retry on them.
+func Live[T any](ctx context.Context, c *mongo.Collection, id string, notFound error) (T, error) {
+	var zero T
+	if !ids.Valid(id) {
+		return zero, notFound
 	}
-	out := []T{}
-	if err := cur.All(ctx, &out); err != nil {
-		return nil, fmt.Errorf("store: decode %s: %w", c.Name(), err)
+	v, found, err := mongox.Get[T](ctx, c, mongox.NotDeleted(mongox.ByID(id)))
+	if err == nil && !found {
+		err = notFound
 	}
-	return out, nil
+	return v, err
 }
 
-// Page reads up to limit documents matching filter after the given _id, ascending.
+// Load is Live for clients, with store errors as problems.
+func Load[T any](ctx context.Context, c *mongo.Collection, id string, notFound error) (T, error) {
+	v, err := Live[T](ctx, c, id, notFound)
+	return v, Problem(err, "")
+}
+
+// Page is mongox.Page for clients, with store errors as problems.
 func Page[T any](ctx context.Context, c *mongo.Collection, filter bson.D, after string, limit int) ([]T, error) {
-	return Find[T](ctx, c, mongox.AfterID(filter, after),
-		options.Find().SetSort(bson.D{{Key: "_id", Value: 1}}).SetLimit(int64(limit)))
+	out, err := mongox.Page[T](ctx, c, filter, after, limit)
+	return out, Problem(err, "")
 }
 
-// Get loads one document matching filter from the primary; found is false when missing.
-func Get[T any](ctx context.Context, c *mongo.Collection, filter bson.D) (T, bool, error) {
-	var v T
-	err := mongox.Primary(c).FindOne(ctx, filter).Decode(&v)
-	switch {
-	case mongox.IsNotFound(err):
-		return v, false, nil
-	case err != nil:
-		return v, false, fmt.Errorf("store: get %s: %w", c.Name(), err)
+// Where returns the filter on the fields with a non-empty value.
+func Where(fields ...[2]string) bson.D {
+	d := bson.D{}
+	for _, f := range fields {
+		if f[1] != "" {
+			d = append(d, bson.E{Key: f[0], Value: f[1]})
+		}
 	}
-	return v, true, nil
+	return d
 }
 
-// ByID returns the filter on _id.
-func ByID(id string) bson.D { return bson.D{{Key: "_id", Value: id}} }
+// In returns the condition that key has one of values, or nil without values.
+func In(key string, values []string) bson.D {
+	if len(values) == 0 {
+		return nil
+	}
+	return bson.D{{Key: key, Value: bson.D{{Key: "$in", Value: values}}}}
+}
+
+// And adds to d the conditions that are not empty.
+func And(d bson.D, conds ...bson.D) bson.D {
+	and := bson.A{}
+	for _, c := range conds {
+		if len(c) > 0 {
+			and = append(and, c)
+		}
+	}
+	if len(and) == 0 {
+		return d
+	}
+	return append(d, bson.E{Key: "$and", Value: and})
+}

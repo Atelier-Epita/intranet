@@ -3,7 +3,6 @@ package files
 import (
 	"context"
 	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/base64"
 	"io"
 	"net/http"
@@ -14,13 +13,8 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
-func signer(t *testing.T) (*principal.Signer, *principal.Verifier) {
-	t.Helper()
-	_, priv, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, err := principal.NewSigner(base64.StdEncoding.EncodeToString(priv))
+func TestUpload(t *testing.T) {
+	s, err := principal.NewSigner(base64.StdEncoding.EncodeToString(make([]byte, ed25519.SeedSize)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,15 +22,10 @@ func signer(t *testing.T) (*principal.Signer, *principal.Verifier) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s, v
-}
-
-func TestUpload(t *testing.T) {
-	s, v := signer(t)
 	status := http.StatusCreated
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, err := v.Verify(r.Header.Get(principal.Header))
-		if err != nil || p.ID != ServiceID || p.Kind != principal.KindService {
+		if err != nil || p.ID != "signatures" || p.Kind != principal.KindService {
 			t.Errorf("principal %+v %v", p, err)
 		}
 		if err := r.ParseMultipartForm(1 << 20); err != nil {
@@ -51,21 +40,18 @@ func TestUpload(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":"f1"}`))
 	}))
 	defer srv.Close()
-	c := &Client{BaseURL: srv.URL, HTTP: srv.Client(), Signer: s}
-	ctx := context.Background()
+	c, ctx := New(srv.URL, s), context.Background()
 	if id, err := c.Upload(ctx, "o", []string{"a", "b"}, "x.pdf", "p", []byte("%PDF")); err != nil || id != "f1" {
 		t.Fatalf("upload %q %v", id, err)
 	}
-	status = http.StatusForbidden
-	if _, err := c.Upload(ctx, "o", []string{"a", "b"}, "x.pdf", "p", []byte("%PDF")); problem.From(err).Status != http.StatusBadGateway {
-		t.Fatalf("403: %v", err)
-	}
-	status = http.StatusServiceUnavailable
-	if _, err := c.Upload(ctx, "o", []string{"a", "b"}, "x.pdf", "p", []byte("%PDF")); problem.From(err).Status != http.StatusServiceUnavailable {
-		t.Fatalf("503: %v", err)
-	}
-	c.BaseURL = "http://127.0.0.1:1"
-	if _, err := c.Upload(ctx, "o", nil, "x.pdf", "p", []byte("%PDF")); problem.From(err).Status != http.StatusServiceUnavailable {
-		t.Fatalf("down: %v", err)
+	for answer, want := range map[int]int{
+		http.StatusForbidden:           http.StatusBadGateway,
+		http.StatusUnprocessableEntity: http.StatusBadGateway,
+		http.StatusServiceUnavailable:  http.StatusServiceUnavailable,
+	} {
+		status = answer
+		if _, err := c.Upload(ctx, "o", []string{"a", "b"}, "x.pdf", "p", []byte("%PDF")); problem.From(err).Status != want {
+			t.Errorf("%d: %v", answer, err)
+		}
 	}
 }

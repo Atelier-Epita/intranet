@@ -3,14 +3,12 @@ package testenv
 
 import (
 	"context"
-	"io"
-	"log/slog"
 	"testing"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/members/internal/history"
 	"github.com/Atelier-Epita/intranet/services/members/internal/member"
 	"github.com/Atelier-Epita/intranet/services/members/internal/membership"
@@ -23,6 +21,7 @@ const Domain = "test.example"
 
 // Env groups the services wired on a fresh database.
 type Env struct {
+	testkit.Outbox
 	Store      *store.Store
 	Keys       *cryptox.Keyring
 	Members    *member.Service
@@ -31,17 +30,8 @@ type Env struct {
 	History    *history.Service
 	Workspace  *Workspace
 	Directory  *Directory
-	Clock      *Clock
+	Clock      *testkit.Clock
 }
-
-// Clock is a settable time source.
-type Clock struct{ T time.Time }
-
-// Now returns the clock time.
-func (c *Clock) Now() time.Time { return c.T }
-
-// Logger discards logs.
-func Logger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
 // New starts MongoDB (skipped with -short) and wires the services.
 func New(t testing.TB) *Env {
@@ -56,17 +46,17 @@ func New(t testing.TB) *Env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clock := &Clock{T: time.Date(2026, 10, 6, 12, 0, 0, 0, time.UTC)}
+	clock := testkit.NewClock(time.Date(2026, 10, 6, 12, 0, 0, 0, time.UTC))
 	e := &Env{
-		Store: st, Keys: cryptox.NewKeyring(db, kek), Workspace: NewWorkspace(), Directory: NewDirectory(), Clock: clock,
+		Outbox: testkit.Outbox{DB: db}, Store: st, Keys: cryptox.NewKeyring(db, kek), Workspace: NewWorkspace(), Directory: NewDirectory(), Clock: clock,
 	}
-	e.Membership = &membership.Service{Store: st, StartMonth: time.September, Log: Logger(), Now: clock.Now}
+	e.Membership = &membership.Service{Store: st, StartMonth: time.September, Log: testkit.Logger(), Now: clock.Now}
 	if err := e.Membership.Seed(ctx); err != nil {
 		t.Fatal(err)
 	}
 	e.Members = &member.Service{
 		Store: st, Keys: e.Keys, Workspace: e.Workspace, Directory: e.Directory, Membership: e.Membership,
-		Domain: Domain, PurgeDelay: 15 * 24 * time.Hour, DefaultStatus: "active", Log: Logger(), Now: clock.Now,
+		Domain: Domain, PurgeDelay: 15 * 24 * time.Hour, DefaultStatus: "active", Log: testkit.Logger(), Now: clock.Now,
 	}
 	e.Trainings = &training.Service{Store: st, Now: clock.Now}
 	e.History = &history.Service{Sources: history.Sources(st)}
@@ -74,6 +64,4 @@ func New(t testing.TB) *Env {
 }
 
 // As returns ctx carrying a user principal.
-func As(userID string) context.Context {
-	return principal.WithContext(context.Background(), principal.Principal{ID: userID, Kind: principal.KindUser})
-}
+func As(userID string) context.Context { return testkit.As(userID) }

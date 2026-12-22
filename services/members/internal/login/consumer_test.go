@@ -2,15 +2,12 @@ package login_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
-	"github.com/twmb/franz-go/pkg/kgo"
-
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/members/internal/login"
-	"github.com/Atelier-Epita/intranet/services/members/internal/testenv"
 )
 
 type recorder struct {
@@ -23,23 +20,21 @@ func (r *recorder) EnsureFromLogin(_ context.Context, id string) error {
 	return r.err
 }
 
-func event(t *testing.T, typ string, data any) *kgo.Record {
+func event(t *testing.T, typ string, data any) cloudevent.Event {
 	t.Helper()
 	ev, err := cloudevent.New(context.Background(), "gateway", typ, "u1", data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, _ := json.Marshal(ev)
-	return &kgo.Record{Topic: login.SessionTopic, Value: b}
+	return ev
 }
 
 func TestHandler(t *testing.T) {
 	r := &recorder{}
-	h := login.Handler(r, testenv.Logger())
+	h := login.Handler(r, testkit.Logger())
 	created := event(t, "gateway.session.created", map[string]any{"user_id": "u1", "method": "oidc"})
-	for _, rec := range []*kgo.Record{
+	for _, rec := range []cloudevent.Event{
 		created,
-		{Value: []byte("{")},
 		event(t, "gateway.session.created", map[string]any{"method": "oidc"}),
 		event(t, "gateway.session.created", "not an object"),
 		event(t, "gateway.session.failed", map[string]any{"user_id": "u2"}),

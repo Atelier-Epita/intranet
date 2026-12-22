@@ -12,72 +12,56 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
 
-var (
-	errQuoteNotFound   = problem.NotFound("quote_not_found", "quote not found")
-	errInvoiceNotFound = problem.NotFound("invoice_not_found", "invoice not found")
-)
+func (h *Handler) invoices() docs[invoice.Invoice] {
+	return docs[invoice.Invoice]{h: h, load: h.Invoices.Load, read: can[invoice.Invoice](h, access.InvoiceRead),
+		notFound: problem.NotFound("invoice_not_found", "invoice not found"), caps: invoiceCaps}
+}
 
 func (h *Handler) registerInvoices(g *gin.RouterGroup) {
+	d, update := h.invoices(), can[invoice.Invoice](h, access.InvoiceUpdate)
+	issue := can[invoice.Invoice](h, access.InvoiceIssue)
 	g.GET("", h.listInvoices)
-	g.POST("", h.createInvoice)
-	g.POST("/import", h.importInvoice)
+	g.POST("", create(d, can[invoice.Invoice](h, access.InvoiceCreate), h.Invoices.Prepare,
+		func(ctx context.Context, inv invoice.Invoice, _ invoice.Input) (invoice.Invoice, error) {
+			return h.Invoices.Create(ctx, inv)
+		}))
+	g.POST("/import", create(d, can[invoice.Invoice](h, access.InvoiceImport),
+		func(ctx context.Context, in invoice.ImportInput) (invoice.Invoice, error) {
+			if err := in.Validate(); err != nil {
+				return invoice.Invoice{}, err
+			}
+			return h.Invoices.Prepare(ctx, in.Input)
+		}, func(ctx context.Context, inv invoice.Invoice, in invoice.ImportInput) (invoice.Invoice, error) {
+			return h.Invoices.Import(ctx, inv, in.Legacy)
+		}))
 	g.GET("/:id", func(c *gin.Context) {
-		if inv, ok := h.invoice(c, access.InvoiceRead); ok {
-			invs := []invoice.Invoice{inv}
-			if err := h.withProvisional(c.Request.Context(), invs); err != nil {
-				httpx.Fail(c, err)
-				return
+		if inv, ok := d.find(c, nil); ok {
+			one := []invoice.Invoice{inv}
+			err := h.withProvisional(c.Request.Context(), one)
+			d.send(c, http.StatusOK, one[0], err)
+		}
+	})
+	g.PATCH("/:id", change(d, http.StatusOK, required, update, func(ctx context.Context, inv invoice.Invoice, in invoice.Input) (invoice.Invoice, error) {
+		if inv.Kind != invoice.KindCreditNote { // credit notes stay in the project of their invoice
+			moved := inv
+			moved.ProjectID = in.ProjectID
+			if err := move(ctx, update, moved, inv.ProjectID, in.ProjectID); err != nil {
+				return inv, err
 			}
-			sendDoc(h, c, http.StatusOK, invs[0], nil, invoiceCaps)
 		}
-	})
-	g.PATCH("/:id", func(c *gin.Context) {
-		var in invoice.Input
-		if !httpx.BindJSON(c, &in) {
-			return
-		}
-		if inv, ok := h.invoice(c, access.InvoiceUpdate); ok {
-			in.SiteID = inv.SiteID
-			inv, err := h.Invoices.Update(c.Request.Context(), inv, in)
-			sendDoc(h, c, http.StatusOK, inv, err, invoiceCaps)
-		}
-	})
-	g.DELETE("/:id", func(c *gin.Context) {
-		if inv, ok := h.invoice(c, access.InvoiceDelete); ok {
-			if err := h.Invoices.Delete(c.Request.Context(), inv); err != nil {
-				httpx.Fail(c, err)
-				return
-			}
-			c.Status(http.StatusNoContent)
-		}
-	})
-	g.POST("/:id/issue", func(c *gin.Context) {
-		if inv, ok := h.invoice(c, access.InvoiceIssue); ok {
-			inv, err := h.Invoices.Issue(c.Request.Context(), inv)
-			sendDoc(h, c, http.StatusOK, inv, err, invoiceCaps)
-		}
-	})
-	g.POST("/:id/archive", func(c *gin.Context) {
-		if inv, ok := h.invoice(c, access.InvoiceIssue); ok {
-			inv, err := h.Invoices.Archive(c.Request.Context(), inv)
-			sendDoc(h, c, http.StatusOK, inv, err, invoiceCaps)
-		}
-	})
-	g.POST("/:id/credit-notes", func(c *gin.Context) {
-		var in invoice.CreditInput
-		if !httpx.BindJSON(c, &in) {
-			return
-		}
-		if inv, ok := h.invoice(c, access.InvoiceCreate); ok {
-			cn, err := h.Invoices.CreditNote(c.Request.Context(), inv, in)
-			sendDoc(h, c, http.StatusCreated, cn, err, invoiceCaps)
-		}
-	})
+		in.SiteID = inv.SiteID
+		return h.Invoices.Update(ctx, inv, in)
+	}))
+	g.DELETE("/:id", d.remove(can[invoice.Invoice](h, access.InvoiceDelete), h.Invoices.Delete))
+	g.POST("/:id/issue", d.act(issue, h.Invoices.Issue))
+	g.POST("/:id/archive", d.act(issue, h.Invoices.Archive))
+	g.POST("/:id/credit-notes", change(d, http.StatusCreated, required, can[invoice.Invoice](h, access.InvoiceCreate), h.Invoices.CreditNote))
 	g.GET("/:id/pdf", h.invoicePDF)
 	g.GET("/:id/facturx.xml", func(c *gin.Context) {
-		inv, ok := h.invoice(c, access.InvoiceRead)
+		inv, ok := d.find(c, nil)
 		if !ok {
 			return
 		}
@@ -94,31 +78,14 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 	})
 }
 
-// invoice loads the invoice of the path; unreadable invoices are reported as not found.
-func (h *Handler) invoice(c *gin.Context, perm string) (invoice.Invoice, bool) {
-	ctx := c.Request.Context()
-	inv, err := h.Invoices.Load(ctx, c.Param("id"))
-	if err == nil {
-		err = hidden(h.authz(ctx).Check(ctx, access.InvoiceRead, inv.ARN(), inv.Parents()...), errInvoiceNotFound)
-	}
-	if err == nil && perm != access.InvoiceRead {
-		err = h.authz(ctx).Check(ctx, perm, inv.ARN(), inv.Parents()...)
-	}
-	if err != nil {
-		httpx.Fail(c, err)
-		return inv, false
-	}
-	return inv, true
-}
-
 func (h *Handler) listInvoices(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	var q docQuery
 	if !ok || !httpx.BindQuery(c, &q) {
 		return
 	}
 	for k, v := range map[string]string{"due_before": q.DueBefore, "due_after": q.DueAfter} {
-		if v != "" && !invoice.ValidDate(v) {
+		if v != "" && !valid.Date(v) {
 			httpx.Fail(c, problem.Validation(map[string]string{k: "date"}))
 			return
 		}
@@ -131,16 +98,11 @@ func (h *Handler) listInvoices(c *gin.Context) {
 	}
 	f := invoice.Filter{Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Order: q.Order, Statuses: statuses(q.Status), Kind: q.Kind,
 		Overdue: q.Overdue, DueBefore: q.DueBefore, DueAfter: q.DueAfter, Query: q.Q}
-	items, err := h.Invoices.List(ctx, f, after, p.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
+	items, err := h.Invoices.List(ctx, f, after, limit+1)
+	if err == nil {
+		err = h.withProvisional(ctx, items)
 	}
-	if err := h.withProvisional(ctx, items); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	sendPage(h, c, items, p.Limit, func(i invoice.Invoice) string { return i.ID }, invoiceCaps)
+	h.invoices().sendPage(c, items, err, limit)
 }
 
 // withProvisional sets the provisionally settled amount of the open invoices, capped at what is
@@ -162,46 +124,10 @@ func (h *Handler) withProvisional(ctx context.Context, invs []invoice.Invoice) e
 	return nil
 }
 
-func (h *Handler) createInvoice(c *gin.Context) {
-	var in invoice.Input
-	if !httpx.BindJSON(c, &in) {
-		return
-	}
-	ctx := c.Request.Context()
-	inv, err := h.Invoices.Prepare(ctx, in)
-	if err == nil {
-		err = h.authz(ctx).Check(ctx, access.InvoiceCreate, inv.ARN(), inv.Parents()...)
-	}
-	if err == nil {
-		inv, err = h.Invoices.Create(ctx, inv)
-	}
-	sendDoc(h, c, http.StatusCreated, inv, err, invoiceCaps)
-}
-
-func (h *Handler) importInvoice(c *gin.Context) {
-	var in invoice.ImportInput
-	if !httpx.BindJSON(c, &in) {
-		return
-	}
-	ctx := c.Request.Context()
-	err := in.Validate()
-	var inv invoice.Invoice
-	if err == nil {
-		inv, err = h.Invoices.Prepare(ctx, in.Input)
-	}
-	if err == nil {
-		err = h.authz(ctx).Check(ctx, access.InvoiceImport, inv.ARN(), inv.Parents()...)
-	}
-	if err == nil {
-		inv, err = h.Invoices.Import(ctx, inv, in.Legacy)
-	}
-	sendDoc(h, c, http.StatusCreated, inv, err, invoiceCaps)
-}
-
 // invoicePDF serves the watermarked preview of a draft, or the Factur-X PDF of an issued
 // invoice (rendering is deterministic: the bytes equal the archived file, see X-Content-SHA256).
 func (h *Handler) invoicePDF(c *gin.Context) {
-	inv, ok := h.invoice(c, access.InvoiceRead)
+	inv, ok := h.invoices().find(c, nil)
 	if !ok {
 		return
 	}

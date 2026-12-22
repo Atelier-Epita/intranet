@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
@@ -26,15 +25,11 @@ const (
 // DocumentTypes lists the accepted identity documents.
 var DocumentTypes = []string{"fr_id_card", "epita_card", "other"}
 
-// Person is the current-state document. Identity fields hold sealed values.
+// Person is the current-state document. PII holds sealed values.
 type Person struct {
-	ID           string     `bson:"_id"`
-	Version      int64      `bson:"version"`
-	FirstName    string     `bson:"first_name,omitempty"`
-	LastName     string     `bson:"last_name,omitempty"`
-	BirthDate    string     `bson:"birth_date,omitempty"`
-	Email        string     `bson:"email,omitempty"`
-	Phone        string     `bson:"phone,omitempty"`
+	ID           string `bson:"_id"`
+	Version      int64  `bson:"version"`
+	PII          `bson:",inline"`
 	DocumentType string     `bson:"document_type"`
 	MemberID     string     `bson:"member_id,omitempty"`
 	SiteIDs      []string   `bson:"site_ids"`
@@ -119,7 +114,7 @@ var Collection = ARN(arn.Wildcard)
 func (p Person) Parents() []arn.ARN {
 	out := make([]arn.ARN, 0, len(p.SiteIDs))
 	for _, s := range p.SiteIDs {
-		out = append(out, arn.New("settings", s, "site", s))
+		out = append(out, arn.Site(s))
 	}
 	return out
 }
@@ -131,12 +126,8 @@ func Pseudonym(id string) string {
 
 var (
 	phoneRe  = regexp.MustCompile(`^\+?[0-9 ().-]{6,24}$`)
-	siteRe   = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 	memberRe = regexp.MustCompile(`^[0-9a-f-]{36}$`)
 )
-
-// ValidSite reports whether s is a site slug.
-func ValidSite(s string) bool { return siteRe.MatchString(s) }
 
 type fieldErrors map[string]string
 
@@ -144,13 +135,6 @@ func (f fieldErrors) check(ok bool, field, tag string) {
 	if !ok {
 		f[field] = tag
 	}
-}
-
-func (f fieldErrors) err() error {
-	if len(f) == 0 {
-		return nil
-	}
-	return problem.Validation(f)
 }
 
 func validName(s string) bool { s = strings.TrimSpace(s); return s != "" && len([]rune(s)) <= 64 }
@@ -182,8 +166,8 @@ func (in Input) Validate() error {
 	f.check(validName(in.LastName), "last_name", "required")
 	f.check(validBirthDate(in.BirthDate), "birth_date", "date")
 	f.contact(in.Email, in.Phone, in.DocumentType, in.MemberID)
-	f.check(siteRe.MatchString(in.SiteID), "site_id", "site")
-	return f.err()
+	f.check(arn.ValidSlug(in.SiteID), "site_id", "site")
+	return problem.Invalid(f)
 }
 
 func deref(p *string, def string) string {
@@ -206,7 +190,7 @@ func (p Patch) Validate() error {
 		f.check(validBirthDate(*p.BirthDate), "birth_date", "date")
 	}
 	f.contact(deref(p.Email, ""), deref(p.Phone, ""), deref(p.DocumentType, "other"), deref(p.MemberID, ""))
-	return f.err()
+	return problem.Invalid(f)
 }
 
 func channels(email, phone string) []string {
@@ -219,5 +203,3 @@ func channels(email, phone string) []string {
 	}
 	return out
 }
-
-func photoKey(id string) string { return "persons/" + id + "/" + ids.New() }

@@ -5,11 +5,11 @@ import (
 	"context"
 	"time"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/store"
 )
@@ -31,28 +31,20 @@ func ARN(site string) arn.ARN { return arn.New("inventory", site, "item", arn.Wi
 
 // Get returns the settings of a site (defaults when never written).
 func (s *Service) Get(ctx context.Context, site string) (Settings, error) {
-	v, found, err := store.Get[Settings](ctx, s.Store.SiteSettings, site)
+	v, _, err := mongox.Get[Settings](ctx, s.Store.SiteSettings, mongox.ByID(site))
 	if err != nil {
 		return v, problem.Unavailable("settings store unavailable").Wrap(err)
 	}
-	if !found {
-		return Settings{SiteID: site}, nil
-	}
+	v.SiteID = site
 	return v, nil
-}
-
-// LowStockAlerts reports whether low-stock alerts are enabled on a site.
-func (s *Service) LowStockAlerts(ctx context.Context, site string) (bool, error) {
-	v, err := s.Get(ctx, site)
-	return v.LowStockAlerts, err
 }
 
 // Put replaces the settings of a site.
 func (s *Service) Put(ctx context.Context, v Settings) (Settings, error) {
 	v.UpdatedAt = time.Now().UTC()
-	rec := store.Record(ctx, "inventory.settings.update", ARN(v.SiteID).String())
+	rec := s.Store.Record(ctx, "inventory.settings.update", ARN(v.SiteID).String())
 	err := s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
-		_, err := s.Store.SiteSettings.ReplaceOne(ctx, bson.D{{Key: "_id", Value: v.SiteID}}, v, options.Replace().SetUpsert(true))
+		_, err := s.Store.SiteSettings.ReplaceOne(ctx, mongox.ByID(v.SiteID), v, options.Replace().SetUpsert(true))
 		return err
 	})
 	if err != nil {

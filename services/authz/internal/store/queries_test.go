@@ -58,9 +58,6 @@ func TestQueries(t *testing.T) {
 		if all, err := s.AllRoles(ctx); err != nil || len(all) != 3 {
 			t.Fatalf("all roles: %+v %v", all, err)
 		}
-		if rs, err := s.RolesByIDs(ctx, []string{"r1", "r4", "x"}); err != nil || len(rs) != 1 {
-			t.Fatalf("roles by ids: %+v %v", rs, err)
-		}
 	})
 
 	t.Run("keys", func(t *testing.T) {
@@ -115,8 +112,12 @@ func TestQueries(t *testing.T) {
 		if got, _ := s.ListAssignments(ctx, AssignmentFilter{SubjectKind: model.SubjectAPIKey}, "", 10); !sameIDs(got, []string{"a2"}, aID) {
 			t.Fatalf("api key assignments: %+v", got)
 		}
-		if got, _ := s.ListAssignments(ctx, AssignmentFilter{Source: model.SourceKeycloak}, "", 10); len(got) != 0 {
-			t.Fatalf("keycloak assignments: %+v", got)
+		_, _ = s.Assignments.InsertOne(ctx, model.Assignment{ID: "a4", RoleID: "r4", SubjectKind: model.SubjectUser, SubjectID: "u1", Active: true})
+		if rs, err := s.SubjectRoles(ctx, model.SubjectUser, "u1"); err != nil || len(rs) != 1 || rs[0].ID != "r1" {
+			t.Fatalf("roles of the subject (deleted ones excluded): %+v %v", rs, err)
+		}
+		if rs, err := s.SubjectRoles(ctx, model.SubjectUser, "u2"); err != nil || len(rs) != 0 {
+			t.Fatalf("roles of an inactive assignment: %+v %v", rs, err)
 		}
 		if _, err := s.Sites.InsertOne(ctx, model.Site{ID: "s1", Name: "Kremlin"}); err != nil {
 			t.Fatal(err)

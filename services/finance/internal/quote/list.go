@@ -3,8 +3,6 @@ package quote
 import (
 	"context"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
@@ -24,32 +22,12 @@ type Filter struct {
 
 // List returns a page of live quotes within the scope.
 func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]Quote, error) {
-	d := mongox.NotDeleted(bson.D{})
-	for _, kv := range [][2]string{{"site_id", f.Site}, {"project_id", f.Project}, {"customer_id", f.Customer}, {"order_id", f.Order}} {
-		if kv[1] != "" {
-			d = append(d, bson.E{Key: kv[0], Value: kv[1]})
-		}
-	}
-	if len(f.Statuses) > 0 {
-		d = append(d, bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: f.Statuses}}})
-	}
-	and := bson.A{}
-	if sc := access.ScopeFilter(f.Scope); sc != nil {
-		and = append(and, sc)
-	}
-	if f.Query != "" {
-		q, err := s.Store.SearchFilter(ctx, f.Query, s.Store.Customers, "customer_id")
-		if err != nil {
-			return nil, unavailable(err)
-		}
-		and = append(and, q)
-	}
-	if len(and) > 0 {
-		d = append(d, bson.E{Key: "$and", Value: and})
-	}
-	out, err := store.Page[Quote](ctx, s.Store.Quotes, d, after, limit)
+	q, err := s.Store.SearchFilter(ctx, f.Query, s.Store.Customers, "customer_id")
 	if err != nil {
-		return nil, unavailable(err)
+		return nil, err
 	}
-	return out, nil
+	d := store.Where([2]string{"site_id", f.Site}, [2]string{"project_id", f.Project}, [2]string{"customer_id", f.Customer},
+		[2]string{"order_id", f.Order})
+	d = store.And(mongox.NotDeleted(d), store.In("status", f.Statuses), access.ScopeFilter(f.Scope), q)
+	return store.Page[Quote](ctx, s.Store.Quotes, d, after, limit)
 }

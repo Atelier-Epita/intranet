@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
+	"github.com/Atelier-Epita/intranet/services/discord/internal/rolesync"
 )
 
 // Info is what the UI shows of a guild, looked up live on Discord.
@@ -15,15 +16,10 @@ type Info struct {
 	BotTopRolePosition int
 }
 
-// TopRoler returns the position of the bot's highest role in a guild.
-type TopRoler interface {
-	TopRole(ctx context.Context, guildID string) (int, error)
-}
-
 // InfoCache caches the live guild information for TTL.
 type InfoCache struct {
 	API   discordapi.API
-	Roles TopRoler
+	Roles *rolesync.Syncer
 	TTL   time.Duration
 
 	mu sync.Mutex

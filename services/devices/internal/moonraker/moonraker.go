@@ -8,9 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -41,9 +44,44 @@ type Client struct {
 	Backoff time.Duration
 }
 
-// New returns a client with the given per-request timeout, 2 retries and a 500 ms base backoff.
-func New(timeout time.Duration) *Client {
-	return &Client{HTTP: &http.Client{Timeout: timeout}, Retries: 2, Backoff: 500 * time.Millisecond}
+// New returns a client with the given per-request timeout, 2 retries and a 500 ms base backoff. It
+// never follows redirects (they would receive the printer key) and, unless allowLocal (tests only),
+// refuses the addresses of this host and its link.
+func New(timeout time.Duration, allowLocal bool) *Client {
+	d := &net.Dialer{Timeout: timeout}
+	if !allowLocal {
+		d.Control = func(_, address string, _ syscall.RawConn) error {
+			if ap, err := netip.ParseAddrPort(address); err != nil || local(ap.Addr()) {
+				return errLocal
+			}
+			return nil
+		}
+	}
+	return &Client{Retries: 2, Backoff: 500 * time.Millisecond, HTTP: &http.Client{
+		Timeout: timeout, Transport: &http.Transport{DialContext: d.DialContext, IdleConnTimeout: 90 * time.Second},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
+}
+
+var (
+	errLocal = errors.New("moonraker: local address refused")
+	// Linux connects to itself on 0.0.0.0/8; the other networks embed an IPv4 address reached by a gateway.
+	thisNetwork = netip.MustParsePrefix("0.0.0.0/8")
+	nat64       = netip.MustParsePrefix("64:ff9b::/96")
+	sixToFour   = netip.MustParsePrefix("2002::/16")
+)
+
+// local reports whether a is a loopback, link-local, multicast or unspecified address. Private
+// addresses are not: printers live on the workshop network.
+func local(a netip.Addr) bool {
+	a = a.WithZone("").Unmap()
+	switch b := a.As16(); {
+	case nat64.Contains(a):
+		return local(netip.AddrFrom4([4]byte(b[12:16])))
+	case sixToFour.Contains(a):
+		return local(netip.AddrFrom4([4]byte(b[2:6])))
+	}
+	return !a.IsGlobalUnicast() || thisNetwork.Contains(a)
 }
 
 // get decodes the "result" of a GET answer into out.
@@ -79,7 +117,7 @@ func (c *Client) once(ctx context.Context, u, key string, out any) (bool, error)
 	}
 	res, err := c.HTTP.Do(req)
 	if err != nil {
-		return true, fmt.Errorf("moonraker: %w", ErrUnreachable)
+		return !errors.Is(err, errLocal), fmt.Errorf("moonraker: %w", ErrUnreachable)
 	}
 	defer func() { _ = res.Body.Close() }()
 	switch s := res.StatusCode; {

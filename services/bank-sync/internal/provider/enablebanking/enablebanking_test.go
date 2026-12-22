@@ -120,16 +120,13 @@ func setup(t *testing.T) (*EnableBanking, *fake) {
 	c := provider.NewClient(Name, time.Second)
 	c.Retries = 0
 	e := New(srv.URL, "app-1", key, "business", c)
-	e.Now = func() time.Time { return now }
+	e.Clock = func() time.Time { return now }
 	return e, f
 }
 
 func TestFlow(t *testing.T) {
 	e, f := setup(t)
 	ctx := context.Background()
-	if e.Name() != Name {
-		t.Fatal("name")
-	}
 	if _, err := e.Start(ctx, provider.Start{}); !errors.Is(err, provider.ErrInput) {
 		t.Fatal("start input")
 	}

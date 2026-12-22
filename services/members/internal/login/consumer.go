@@ -3,14 +3,10 @@ package login
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 
-	"github.com/twmb/franz-go/pkg/kgo"
-
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
-	"github.com/Atelier-Epita/intranet/services/members/internal/store"
+	"github.com/Atelier-Epita/intranet/pkg/kafkax"
 )
 
 const (
@@ -29,13 +25,8 @@ type Members interface {
 
 // Handler ensures a member exists for each opened session. Unknown or malformed events are
 // skipped; other errors are retried.
-func Handler(members Members, log *slog.Logger) func(context.Context, *kgo.Record) error {
-	return func(ctx context.Context, rec *kgo.Record) error {
-		var ev cloudevent.Event
-		if err := json.Unmarshal(rec.Value, &ev); err != nil {
-			log.WarnContext(ctx, "dropping malformed event", "topic", rec.Topic, "offset", rec.Offset)
-			return nil
-		}
+func Handler(members Members, log *slog.Logger) kafkax.EventFunc {
+	return func(ctx context.Context, ev cloudevent.Event) error {
 		if ev.Type != sessionCreated {
 			return nil
 		}
@@ -46,7 +37,6 @@ func Handler(members Members, log *slog.Logger) func(context.Context, *kgo.Recor
 			log.WarnContext(ctx, "dropping malformed session event", "event", ev.ID)
 			return nil
 		}
-		ctx = principal.WithContext(ev.Context(ctx), principal.Principal{ID: store.Service, Kind: principal.KindService})
 		return members.EnsureFromLogin(ctx, d.UserID)
 	}
 }

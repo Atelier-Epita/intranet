@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
@@ -78,33 +79,29 @@ func (s *Service) Update(ctx context.Context, id string, p Patch) (Item, error) 
 	if !it.IsConsumable() && (p.LowStockThreshold != nil || p.UnitCost != nil) {
 		return it, problem.Validation(map[string]string{"low_stock_threshold": "consumable_only"})
 	}
-	expected := it.Version
 	c := p.apply(&it)
 	if len(c) == 0 {
 		return it, nil
 	}
 	if it.IsConsumable() {
-		it.LowStock = it.LowStockThreshold != nil && *it.Quantity <= *it.LowStockThreshold
+		it.setQuantity(*it.Quantity)
 	}
-	err = s.save(ctx, &it, expected, "update", eventstore.Change{Type: EventUpdated, Data: UpdatedData{Changed: c, Fields: it.Fields}})
+	err = s.save(ctx, &it, "update", eventstore.Change{Type: EventUpdated, Data: UpdatedData{Changed: c, Fields: it.Fields}})
 	return it, err
 }
 
 // ChangeStatus sets the status of an item. Borrowing custody is driven by borrowing events only.
 func (s *Service) ChangeStatus(ctx context.Context, id, status, reason string) (Item, error) {
-	if !slices.Contains(Statuses, status) || status == StatusBorrowed {
+	if !slices.Contains(statuses, status) || status == StatusBorrowed {
 		return Item{}, problem.Validation(map[string]string{"status": "oneof"})
-	}
-	if len([]rune(reason)) > 500 {
-		return Item{}, problem.Validation(map[string]string{"reason": "max"})
 	}
 	it, err := s.loadLive(ctx, id)
 	if err != nil || it.Status == status {
 		return it, err
 	}
-	expected, from := it.Version, it.Status
+	from := it.Status
 	it.Status, it.Custody = status, nil
-	err = s.save(ctx, &it, expected, "status_change",
+	err = s.save(ctx, &it, "status_change",
 		eventstore.Change{Type: EventStatusChanged, Data: StatusChangedData{From: from, To: status, Reason: reason}})
 	return it, err
 }
@@ -118,7 +115,7 @@ func (s *Service) Move(ctx context.Context, id, site, locationID string) (Item, 
 	if site == "" {
 		site = it.SiteID
 	}
-	if !ValidSite(site) {
+	if !arn.ValidSlug(site) {
 		return it, problem.Validation(map[string]string{"site_id": "site"})
 	}
 	loc, err := s.location(ctx, site, locationID)
@@ -128,9 +125,8 @@ func (s *Service) Move(ctx context.Context, id, site, locationID string) (Item, 
 	if site == it.SiteID && locationID == it.LocationID {
 		return it, nil
 	}
-	expected := it.Version
 	data := MovedData{FromSite: it.SiteID, FromLocation: it.LocationID, ToSite: site, ToLocation: locationID}
 	it.SiteID, it.LocationID, it.LocationPath = site, locationID, loc.Path
-	err = s.save(ctx, &it, expected, "move", eventstore.Change{Type: EventMoved, Data: data})
+	err = s.save(ctx, &it, "move", eventstore.Change{Type: EventMoved, Data: data})
 	return it, err
 }

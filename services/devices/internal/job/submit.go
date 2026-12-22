@@ -14,20 +14,23 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
-	"github.com/Atelier-Epita/intranet/services/devices/internal/store"
 )
 
 // maxPayload bounds the JSON payload of a generic job.
 const maxPayload = 16 << 10
 
-func errKind(kinds ...string) error {
+func needKind(d model.Device, kinds ...string) error {
+	if slices.Contains(kinds, d.Kind) {
+		return nil
+	}
 	return problem.Conflict("unsupported_device_kind", "this action needs a device of kind "+strings.Join(kinds, ", "))
 }
 
-func errDisabled() error { return problem.Conflict("device_disabled", "the device is disabled") }
+var errDisabled = problem.Conflict("device_disabled", "the device is disabled")
 
 // SubmitInput queues a generic job.
 type SubmitInput struct {
@@ -37,11 +40,11 @@ type SubmitInput struct {
 
 // Submit queues a generic job for an agent device (raspberry_pi, other).
 func (s *Service) Submit(ctx context.Context, d model.Device, in SubmitInput) (model.Job, error) {
-	if !slices.Contains([]string{model.KindRaspberryPi, model.KindOther}, d.Kind) {
-		return model.Job{}, errKind(model.KindRaspberryPi, model.KindOther)
+	if err := needKind(d, model.KindRaspberryPi, model.KindOther); err != nil {
+		return model.Job{}, err
 	}
 	if d.Disabled() {
-		return model.Job{}, errDisabled()
+		return model.Job{}, errDisabled
 	}
 	f := map[string]string{}
 	if raw, err := json.Marshal(in.Payload); err != nil || in.Payload == nil || len(raw) > maxPayload {
@@ -50,10 +53,10 @@ func (s *Service) Submit(ctx context.Context, d model.Device, in SubmitInput) (m
 	if in.ProjectID != "" && !ids.Valid(in.ProjectID) {
 		f["project_id"] = "invalid"
 	}
-	if len(f) > 0 {
-		return model.Job{}, problem.Validation(f)
+	if err := problem.Invalid(f); err != nil {
+		return model.Job{}, err
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	j := model.Job{ID: ids.New(), DeviceID: d.ID, SiteID: d.SiteID, Type: model.JobGeneric, Status: model.JobQueued,
 		Payload: in.Payload, ProjectID: in.ProjectID, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: now, UpdatedAt: now}
 	return j, s.insert(ctx, j, model.EventJobQueued)
@@ -75,7 +78,7 @@ type LogInput struct {
 	Consumables []Consumable `json:"consumables"`
 }
 
-func (in *LogInput) validate() map[string]string {
+func (in *LogInput) validate() error {
 	f := map[string]string{}
 	in.Notes = strings.TrimSpace(in.Notes)
 	if utf8.RuneCountInString(in.Notes) > 1000 {
@@ -97,19 +100,19 @@ func (in *LogInput) validate() map[string]string {
 			f[fmt.Sprintf("consumables.%d", i)] = "invalid"
 		}
 	}
-	return f
+	return problem.Invalid(f)
 }
 
 // LogManual records a manual job (cutter, embroidery, other) and posts the stock out movements of its
 // consumables with the caller principal.
 func (s *Service) LogManual(ctx context.Context, d model.Device, in LogInput) (model.Job, error) {
-	if !slices.Contains([]string{model.KindCutter, model.KindEmbroidery, model.KindOther}, d.Kind) {
-		return model.Job{}, errKind(model.KindCutter, model.KindEmbroidery, model.KindOther)
+	if err := needKind(d, model.KindCutter, model.KindEmbroidery, model.KindOther); err != nil {
+		return model.Job{}, err
 	}
-	if f := in.validate(); len(f) > 0 {
-		return model.Job{}, problem.Validation(f)
+	if err := in.validate(); err != nil {
+		return model.Job{}, err
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	j := model.Job{ID: ids.New(), DeviceID: d.ID, SiteID: d.SiteID, Type: model.JobManual, Status: model.JobDone,
 		ProjectID: in.ProjectID, FileID: in.FileID, Notes: in.Notes, StartedAt: in.StartedAt, FinishedAt: in.EndedAt,
 		CreatedBy: principal.FromContext(ctx).ID, CreatedAt: now, UpdatedAt: now}
@@ -129,38 +132,45 @@ func (s *Service) LogManual(ctx context.Context, d model.Device, in LogInput) (m
 		j.Consumables = append(j.Consumables, model.StockLine{ItemID: c.ItemID, Quantity: c.Quantity, Unit: it.Unit,
 			Reference: fmt.Sprintf("devices:job:%s:%d", j.ID, i), Status: model.StockPending})
 	}
-	if len(f) > 0 {
-		return j, problem.Validation(f)
-	}
-	if err := s.insert(ctx, j, model.EventJobDone); err != nil {
+	if err := problem.Invalid(f); err != nil {
 		return j, err
 	}
-	return s.post(ctx, j, d.Name, false, false)
+	if err := s.insert(ctx, j, model.EventJobDone); err != nil || len(j.Consumables) == 0 {
+		return j, err
+	}
+	return s.post(ctx, j.ID, d.Name, false)
 }
 
-// post sends the movements of the pending lines and stores their new status.
-func (s *Service) post(ctx context.Context, j model.Job, deviceName string, check, asService bool) (model.Job, error) {
+// post sends the movements of the pending lines of a job, and of the failed ones when asked, then
+// returns the job as stored: unchanged when another call is already posting its lines.
+func (s *Service) post(ctx context.Context, id, deviceName string, failed bool) (model.Job, error) {
 	reason := "Machine"
 	if deviceName != "" {
 		reason += " : " + deviceName
 	}
-	changed := false
-	for i, l := range j.Consumables {
-		if l.Status != model.StockPending {
-			continue
+	err := s.Poster.Exclusive(ctx, id, func(postCtx context.Context) error {
+		j, err := s.Get(ctx, id)
+		if err != nil {
+			return err
 		}
-		j.Consumables[i] = s.Poster.Post(ctx, l, j.ProjectID, reason, check, asService)
-		changed = true
-	}
-	if !changed {
-		return j, nil
-	}
-	_, err := s.Store.Jobs.UpdateOne(ctx, store.ByID(j.ID), bson.D{{Key: "$set", Value: bson.D{
-		{Key: "consumables", Value: j.Consumables}, {Key: "updated_at", Value: s.now()}}}})
+		changed := false
+		for i, l := range j.Consumables {
+			if l.Status == model.StockPending || failed && l.Status == model.StockFailed {
+				j.Consumables[i], changed = s.Poster.Post(postCtx, l, j.ProjectID, reason), true
+			}
+		}
+		if !changed {
+			return nil
+		}
+		// The movements are made: record them even when the caller is gone.
+		_, err = s.Store.Jobs.UpdateOne(context.WithoutCancel(ctx), mongox.ByID(id), bson.D{{Key: "$set", Value: bson.D{
+			{Key: "consumables", Value: j.Consumables}, {Key: "updated_at", Value: s.Clock.Now()}}}})
+		return err
+	})
 	if err != nil {
-		return j, unavailable(err)
+		return model.Job{}, unavailable(err)
 	}
-	return j, nil
+	return s.Get(ctx, id)
 }
 
 // Consume retries the failed or pending stock movements of a manual job, as the caller.
@@ -168,20 +178,13 @@ func (s *Service) Consume(ctx context.Context, j model.Job, deviceName string) (
 	if j.Type != model.JobManual {
 		return j, errState
 	}
-	for i := range j.Consumables {
-		if j.Consumables[i].Status == model.StockFailed {
-			j.Consumables[i].Status, j.Consumables[i].Error = model.StockPending, ""
-		}
-	}
-	return s.post(ctx, j, deviceName, true, false)
+	return s.post(ctx, j.ID, deviceName, true)
 }
 
 // Cancel cancels a queued or delivered agent job.
 func (s *Service) Cancel(ctx context.Context, j model.Job) (model.Job, error) {
-	now := s.now()
-	err := s.transition(ctx, &j, []string{model.JobQueued, model.JobDelivered},
-		bson.D{{Key: "status", Value: model.JobCancelled}, {Key: "finished_at", Value: now}}, model.EventJobCancelled, "devices.job.cancel")
-	return j, err
+	return s.transition(ctx, j, []string{model.JobQueued, model.JobDelivered},
+		bson.D{{Key: "status", Value: model.JobCancelled}, {Key: "finished_at", Value: s.Clock.Now()}}, model.EventJobCancelled, "devices.job.cancel")
 }
 
 // Retry queues a failed or cancelled agent job again; label jobs are routed again.
@@ -198,20 +201,19 @@ func (s *Service) Retry(ctx context.Context, j model.Job) (model.Job, error) {
 		}
 		set = append(set, bson.E{Key: "device_id", Value: dev})
 	}
-	err := s.transition(ctx, &j, []string{model.JobFailed, model.JobCancelled}, set, model.EventJobQueued, "devices.job.retry")
-	return j, err
+	return s.transition(ctx, j, []string{model.JobFailed, model.JobCancelled}, set, model.EventJobQueued, "devices.job.retry")
 }
 
 // CancelDevice cancels the unfinished agent jobs of a deleted device.
 func (s *Service) CancelDevice(ctx context.Context, deviceID string) error {
-	js, err := store.Find[model.Job](ctx, s.Store.Jobs, bson.D{{Key: "device_id", Value: deviceID},
+	js, err := mongox.Find[model.Job](ctx, s.Store.Jobs, bson.D{{Key: "device_id", Value: deviceID},
 		{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{model.JobQueued, model.JobDelivered, model.JobRunning}}}}})
 	if err != nil {
 		return unavailable(err)
 	}
 	for _, j := range js {
-		set := bson.D{{Key: "status", Value: model.JobCancelled}, {Key: "finished_at", Value: s.now()}}
-		if err := s.transition(ctx, &j, []string{j.Status}, set, model.EventJobCancelled, ""); err != nil && !errors.Is(err, errState) {
+		set := bson.D{{Key: "status", Value: model.JobCancelled}, {Key: "finished_at", Value: s.Clock.Now()}}
+		if _, err := s.transition(ctx, j, []string{j.Status}, set, model.EventJobCancelled, ""); err != nil && !errors.Is(err, errState) {
 			return err
 		}
 	}

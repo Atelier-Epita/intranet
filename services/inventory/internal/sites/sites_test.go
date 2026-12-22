@@ -10,20 +10,17 @@ import (
 func TestSettings(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.Ctx()
-	if on, err := e.Sites.LowStockAlerts(ctx, "paris"); err != nil || on {
-		t.Fatalf("alerts must be disabled by default: %v %v", on, err)
+	if s, err := e.Sites.Get(ctx, "paris"); err != nil || s.LowStockAlerts {
+		t.Fatalf("alerts must be disabled by default: %+v %v", s, err)
 	}
 	v, err := e.Sites.Put(ctx, sites.Settings{SiteID: "paris", LowStockAlerts: true})
 	if err != nil || v.UpdatedAt.IsZero() {
 		t.Fatal(err)
 	}
-	if on, _ := e.Sites.LowStockAlerts(ctx, "paris"); !on {
+	if s, _ := e.Sites.Get(ctx, "paris"); !s.LowStockAlerts {
 		t.Fatal("not enabled")
 	}
-	if sites.ARN("paris").String() != "atl:inventory:paris:item/*" {
-		t.Fatal(sites.ARN("paris"))
-	}
-	if acts := e.Actions(t); len(acts) != 1 || acts[0] != "inventory.settings.update" {
-		t.Fatal(acts)
+	if as := e.Audits(t, "inventory.settings.update"); len(as) != 1 || as[0].Resource != "atl:inventory:paris:item/*" {
+		t.Fatal(as)
 	}
 }

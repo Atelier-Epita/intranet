@@ -2,21 +2,16 @@ package consumer
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"sync"
 	"testing"
 	"time"
 
-	"github.com/twmb/franz-go/pkg/kgo"
-
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/testenv"
 )
 
 type recorder struct {
-	mu        sync.Mutex
 	scheduled []string
 	users     []string
 	unlinked  []string
@@ -24,13 +19,7 @@ type recorder struct {
 	err       error
 }
 
-func (r *recorder) Schedule(ctx context.Context, id string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if principal.FromContext(ctx).Kind == principal.KindService {
-		r.scheduled = append(r.scheduled, id)
-	}
-}
+func (r *recorder) Schedule(_ context.Context, id string) { r.scheduled = append(r.scheduled, id) }
 
 func (r *recorder) ReconcileUser(_ context.Context, id string) error {
 	r.users = append(r.users, id)
@@ -47,23 +36,22 @@ func (r *recorder) Unlink(_ context.Context, id string) error {
 	return r.err
 }
 
-func record(t *testing.T, typ, subject string, data any) *kgo.Record {
+func event(t *testing.T, typ, subject string, data any) cloudevent.Event {
 	t.Helper()
 	ev, err := cloudevent.New(context.Background(), "test", typ, subject, data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, _ := json.Marshal(ev)
-	return &kgo.Record{Topic: "t", Value: b}
+	return ev
 }
 
 func TestEvents(t *testing.T) {
 	r := &recorder{}
-	h := Events(r, testenv.Logger())
+	h := Events(r.Schedule)
 	ctx := context.Background()
-	for _, rec := range []*kgo.Record{
-		record(t, "events.event.updated", "E1", nil), record(t, "events.event.created", "", nil),
-		record(t, "other.type", "E2", nil), {Topic: "t", Value: []byte("{")},
+	for _, rec := range []cloudevent.Event{
+		event(t, "events.event.updated", "E1", nil), event(t, "events.event.created", "", nil),
+		event(t, "other.type", "E2", nil),
 	} {
 		if err := h(ctx, rec); err != nil {
 			t.Fatal(err)
@@ -76,22 +64,21 @@ func TestEvents(t *testing.T) {
 
 func TestAuthz(t *testing.T) {
 	r := &recorder{all: make(chan struct{}, 1)}
-	h := Authz(r, testenv.Logger(), 10*time.Millisecond)
+	h := Authz(r, testkit.Logger(), 10*time.Millisecond)
 	ctx := context.Background()
-	if err := h(ctx, record(t, AssignmentCreated, "A1", map[string]string{"subject_kind": "user", "subject_id": "u1"})); err != nil {
+	if err := h(ctx, event(t, "authz.assignment.created", "A1", map[string]string{"subject_kind": "user", "subject_id": "u1"})); err != nil {
 		t.Fatal(err)
 	}
-	_ = h(ctx, record(t, AssignmentRemoved, "A2", map[string]string{"subject_kind": "api_key", "subject_id": "k1"}))
-	_ = h(ctx, &kgo.Record{Value: []byte("x")})
+	_ = h(ctx, event(t, "authz.assignment.removed", "A2", map[string]string{"subject_kind": "api_key", "subject_id": "k1"}))
 	if len(r.users) != 1 || r.users[0] != "u1" {
 		t.Fatalf("users %v", r.users)
 	}
 	r.err = errors.New("down")
-	if err := h(ctx, record(t, AssignmentRemoved, "A3", map[string]string{"subject_kind": "user", "subject_id": "u2"})); err == nil {
+	if err := h(ctx, event(t, "authz.assignment.removed", "A3", map[string]string{"subject_kind": "user", "subject_id": "u2"})); err == nil {
 		t.Fatal("errors are retried")
 	}
-	_ = h(ctx, record(t, "authz.role.updated", "R1", nil))
-	_ = h(ctx, record(t, "authz.role.deleted", "R1", nil))
+	_ = h(ctx, event(t, "authz.role.updated", "R1", nil))
+	_ = h(ctx, event(t, "authz.role.deleted", "R1", nil))
 	select {
 	case <-r.all:
 	case <-time.After(time.Second):
@@ -101,12 +88,12 @@ func TestAuthz(t *testing.T) {
 
 func TestMembers(t *testing.T) {
 	r := &recorder{}
-	h := Members(r, testenv.Logger())
+	h := Members(r.Unlink, testkit.Logger())
 	ctx := context.Background()
 	id := "0B6F6C6E-1111-4C5E-9A3E-000000000001"
-	for _, rec := range []*kgo.Record{
-		record(t, MemberErased, id, nil), record(t, MemberDeleted, "bad", nil),
-		record(t, "members.member.updated", id, nil), {Value: []byte("x")},
+	for _, rec := range []cloudevent.Event{
+		event(t, "members.member.erased", id, nil), event(t, "members.member.deleted", "bad", nil),
+		event(t, "members.member.updated", id, nil),
 	} {
 		if err := h(ctx, rec); err != nil {
 			t.Fatal(err)

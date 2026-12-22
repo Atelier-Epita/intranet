@@ -18,6 +18,8 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/shortlinks/internal/store"
@@ -32,8 +34,8 @@ const (
 // attemptsPerLength is how many colliding IDs of one length are drawn before the length grows.
 const attemptsPerLength = 4
 
-// maxLength bounds the ID length (132 random bits).
-const maxLength = 22
+// MaxLength bounds the ID length (132 random bits).
+const MaxLength = 22
 
 // ErrNotFound is returned for an unknown or expired link.
 var ErrNotFound = problem.NotFound("link_not_found", "short link not found or expired")
@@ -64,16 +66,8 @@ type Service struct {
 	// MinLength is the length of a new ID.
 	MinLength int
 	// Rand is the ID entropy source (crypto/rand by default).
-	Rand io.Reader
-	// Now is the clock (time.Now by default).
-	Now func() time.Time
-}
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
+	Rand  io.Reader
+	Clock clock.Func
 }
 
 func (s *Service) rand() io.Reader {
@@ -100,7 +94,7 @@ func (s *Service) Create(ctx context.Context, rawPath string) (Link, error) {
 	if err != nil {
 		return Link{}, err
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	l, reused, err := s.renew(ctx, p, now)
 	if err != nil || reused {
 		return s.view(l), err
@@ -112,18 +106,20 @@ func (s *Service) Create(ctx context.Context, rawPath string) (Link, error) {
 // renew extends the lifetime of the live link to p, if any.
 func (s *Service) renew(ctx context.Context, p string, now time.Time) (Link, bool, error) {
 	var l Link
-	err := s.Store.Tx(ctx, func(ctx context.Context) ([]audit.Record, error) {
+	err := s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
+		var eff docstore.Effects
 		filter := bson.D{{Key: "path_hash", Value: hashPath(p)}, {Key: "path", Value: p}, {Key: "expires_at", Value: bson.D{{Key: "$gt", Value: now}}}}
 		update := bson.D{{Key: "$set", Value: bson.D{{Key: "expires_at", Value: now.Add(s.TTL)}}}}
 		opts := options.FindOneAndUpdate().SetReturnDocument(options.After).SetSort(bson.D{{Key: "expires_at", Value: -1}})
 		err := s.Store.Links.FindOneAndUpdate(ctx, filter, update, opts).Decode(&l)
 		switch {
 		case mongox.IsNotFound(err):
-			return nil, errNoReuse
+			return eff, errNoReuse
 		case err != nil:
-			return nil, fmt.Errorf("link: renew: %w", err)
+			return eff, fmt.Errorf("link: renew: %w", err)
 		}
-		return []audit.Record{audit.New(ctx, store.Service, ActionRenew, ARN(l.ID).String(), audit.Success)}, nil
+		eff.Audit = []audit.Record{s.Store.Record(ctx, ActionRenew, ARN(l.ID).String())}
+		return eff, nil
 	})
 	if errors.Is(err, errNoReuse) {
 		return Link{}, false, nil
@@ -135,19 +131,18 @@ func (s *Service) renew(ctx context.Context, p string, now time.Time) (Link, boo
 // length grows by one character after attemptsPerLength collisions. An expired ID not yet purged
 // by the TTL index counts as free and is taken over.
 func (s *Service) insert(ctx context.Context, p string, now time.Time) (Link, error) {
-	for n := max(s.MinLength, 1); n <= maxLength; n++ {
+	for n := max(s.MinLength, 1); n <= MaxLength; n++ {
 		for range attemptsPerLength {
 			id, err := newID(s.rand(), n)
 			if err != nil {
 				return Link{}, problem.Internal(err)
 			}
 			l := Link{ID: id, Path: p, PathHash: hashPath(p), CreatedAt: now, ExpiresAt: now.Add(s.TTL)}
-			err = s.Store.Tx(ctx, func(ctx context.Context) ([]audit.Record, error) {
-				filter := bson.D{{Key: "_id", Value: id}, {Key: "expires_at", Value: bson.D{{Key: "$lte", Value: now}}}}
-				if _, err := s.Store.Links.ReplaceOne(ctx, filter, l, options.Replace().SetUpsert(true)); err != nil {
-					return nil, err
-				}
-				return []audit.Record{audit.New(ctx, store.Service, ActionCreate, ARN(id).String(), audit.Success)}, nil
+			recs := []audit.Record{s.Store.Record(ctx, ActionCreate, ARN(id).String())}
+			err = s.Store.Tx(ctx, recs, func(ctx context.Context) error {
+				filter := append(mongox.ByID(id), bson.E{Key: "expires_at", Value: bson.D{{Key: "$lte", Value: now}}})
+				_, err := s.Store.Links.ReplaceOne(ctx, filter, l, options.Replace().SetUpsert(true))
+				return err
 			})
 			switch {
 			case err == nil:
@@ -165,14 +160,13 @@ func (s *Service) Get(ctx context.Context, id string) (Link, error) {
 	if !ValidID(id) {
 		return Link{}, ErrNotFound
 	}
-	var l Link
-	filter := bson.D{{Key: "_id", Value: id}, {Key: "expires_at", Value: bson.D{{Key: "$gt", Value: s.now()}}}}
-	err := mongox.Primary(s.Store.Links).FindOne(ctx, filter).Decode(&l)
+	filter := append(mongox.ByID(id), bson.E{Key: "expires_at", Value: bson.D{{Key: "$gt", Value: s.Clock.Now()}}})
+	l, found, err := mongox.Get[Link](ctx, s.Store.Links, filter)
 	switch {
-	case mongox.IsNotFound(err):
-		return Link{}, ErrNotFound
 	case err != nil:
-		return Link{}, fmt.Errorf("link: get: %w", err)
+		return Link{}, err
+	case !found:
+		return Link{}, ErrNotFound
 	}
 	return s.view(l), nil
 }

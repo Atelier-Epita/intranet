@@ -2,70 +2,48 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+	"errors"
 	"testing"
 	"time"
 
-	"github.com/Atelier-Epita/intranet/pkg/cryptox"
-	"github.com/Atelier-Epita/intranet/pkg/lease"
-	"github.com/Atelier-Epita/intranet/services/devices/internal/config"
-	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
-	"github.com/Atelier-Epita/intranet/services/devices/internal/testenv"
+	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 )
 
-const testKEK = "dGVzdC1vbmx5LWtleS1lbmNyeXB0aW9uLWtleS0zMmI="
-
-func TestRunFailsWithoutRequiredConfiguration(t *testing.T) {
-	t.Setenv("PRINCIPAL_PUBLIC_KEY", "")
-	if err := run(); err == nil {
-		t.Fatal("run() without PRINCIPAL_PUBLIC_KEY succeeded")
-	}
-}
-
-func TestLoadKEK(t *testing.T) {
-	if _, err := loadKEK(context.Background(), cryptox.KEKSettings{Source: "env", EnvKey: testKEK}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := loadKEK(context.Background(), cryptox.KEKSettings{Source: "env", EnvKey: "short"}); err == nil {
-		t.Fatal("an invalid env KEK was accepted")
-	}
-}
-
-func TestMaintainMarksSilentDevicesOffline(t *testing.T) {
-	e := testenv.New(t)
-	// The testenv clock is in the past: the heartbeat is stale for the wired services (real time).
-	d := e.Online(t, model.KindRaspberryPi, "paris")
-	kek, err := loadKEK(context.Background(), cryptox.KEKSettings{EnvKey: testKEK})
+// The service must start with its required settings only, and stop when asked to.
+func TestRun(t *testing.T) {
+	key := base64.StdEncoding.EncodeToString(make([]byte, ed25519.SeedSize))
+	signer, err := principal.NewSigner(key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.Config{OfflineAfter: time.Minute, AckTimeout: time.Minute, MaxAttempts: 2, RunTimeout: time.Hour,
-		HTTPTimeout: time.Second}
-	svc := wire(cfg, e.Store, cryptox.NewKeyring(e.Store.DB, kek), nil, testenv.Logger())
-
-	n, err := svc.maintain(testenv.Service())
-	if err != nil || n != 1 {
-		t.Fatalf("maintain() = %d, %v; want 1 device marked offline", n, err)
+	for k, v := range map[string]string{
+		"APP_ENV": "test", "LOG_LEVEL": "error", "HTTP_ADDR": "127.0.0.1:0", "METRICS_ADDR": "127.0.0.1:0",
+		"MONGO_URI": mongotest.URI(t), "MONGO_DATABASE": "test_" + ids.New(), "KAFKA_BROKERS": "127.0.0.1:1",
+		"PRINCIPAL_PUBLIC_KEY": signer.PublicKey(), "PRINCIPAL_SIGNING_KEY": key, "CRYPTO_KEK": key,
+	} {
+		t.Setenv(k, v)
 	}
-	if got := e.Reload(t, d.ID).Status; got != model.StatusOffline {
-		t.Fatalf("status = %q, want offline", got)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	if err := run(ctx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal(err)
 	}
-	if n, err := svc.maintain(testenv.Service()); err != nil || n != 0 {
-		t.Fatalf("second maintain() = %d, %v; want nothing to do", n, err)
+	t.Setenv("CRYPTO_KEK", "short")
+	if err := run(t.Context()); err == nil {
+		t.Fatal("invalid KEK accepted")
 	}
 }
 
-func TestEveryRunsJobUnderLeaseUntilCancelled(t *testing.T) {
-	e := testenv.New(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	calls := 0
-	every(ctx, lease.New(e.Store.DB, "test", time.Minute), time.Hour, testenv.Logger(), "test job",
-		func(context.Context) (int, error) {
-			calls++
-			cancel()
-			return 3, nil
-		})
-	if calls != 1 {
-		t.Fatalf("job ran %d times, want 1", calls)
+func TestStepsRunAfterAFailure(t *testing.T) {
+	down := errors.New("down")
+	step := func(n int, err error) func(context.Context) (int, error) {
+		return func(context.Context) (int, error) { return n, err }
+	}
+	if n, err := steps(step(1, nil), step(0, down), step(2, nil))(t.Context()); n != 3 || !errors.Is(err, down) {
+		t.Fatalf("steps: %d %v", n, err)
 	}
 }

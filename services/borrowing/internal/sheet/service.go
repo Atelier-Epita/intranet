@@ -5,70 +5,40 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
+	"slices"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/blindindex"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/person"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/search"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/store"
 )
-
-// Inventory reads items with the caller principal.
-type Inventory interface {
-	Item(ctx context.Context, id string) (clients.Item, error)
-	Resolve(ctx context.Context, code string) (clients.Item, error)
-}
-
-// Files reads sheet attachments with the caller principal.
-type Files interface {
-	Get(ctx context.Context, id string) (clients.File, error)
-	Download(ctx context.Context, id string, maxBytes int64) ([]byte, error)
-}
-
-// Vision detects QR codes.
-type Vision interface {
-	DetectQR(ctx context.Context, imgs []clients.Image) ([]clients.Code, error)
-}
-
-// Signatures sends sheets for electronic signature.
-type Signatures interface {
-	Create(ctx context.Context, in clients.NewEnvelope) (clients.Envelope, error)
-	Get(ctx context.Context, id string) (clients.Envelope, error)
-	Sync(ctx context.Context, id string) (clients.Envelope, error)
-	Cancel(ctx context.Context, id string) (clients.Envelope, error)
-}
 
 // Service handles sheet commands and queries.
 type Service struct {
 	Store      *store.Store
-	Keys       person.Keyring
+	Keys       *cryptox.Keyring
 	Persons    *person.Service
-	Inventory  Inventory
-	Files      Files
-	Vision     Vision
-	Signatures Signatures
+	Inventory  *clients.Inventory
+	Files      *clients.Files
+	Vision     *clients.Vision
+	Signatures *clients.Signatures
 	// SignedRedirect is where Documenso sends the signer after signing ({id} = sheet ID); empty
 	// keeps Documenso's own page.
 	SignedRedirect string
-	Index          *search.Index
-	MaxPhotoBytes  int64
+	Index          *blindindex.Index
 	Log            *slog.Logger
-	Now            func() time.Time
-}
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
+	Now            clock.Func
 }
 
 var errNotFound = problem.NotFound("sheet_not_found", "sheet not found")
@@ -80,7 +50,7 @@ func (s *Service) Load(ctx context.Context, id string) (Sheet, error) {
 	if !ids.Valid(id) {
 		return Sheet{}, errNotFound
 	}
-	sh, found, err := store.Get[Sheet](ctx, s.Store.Sheets, id)
+	sh, found, err := mongox.Get[Sheet](ctx, s.Store.Sheets, mongox.ByID(id))
 	switch {
 	case err != nil:
 		return sh, unavailable(err)
@@ -92,16 +62,10 @@ func (s *Service) Load(ctx context.Context, id string) (Sheet, error) {
 
 // save commits events and the new state; sh.Version is updated.
 func (s *Service) save(ctx context.Context, sh *Sheet, expected int64, action string, changes ...eventstore.Change) error {
-	sh.UpdatedAt = s.now()
-	for _, l := range []*[]string{&sh.ItemIDs, &sh.CheckoutPhotoIDs, &sh.SearchTerms} {
-		if *l == nil {
-			*l = []string{}
-		}
-	}
-	if sh.Returns == nil {
-		sh.Returns = []Return{}
-	}
-	rec := store.Record(ctx, "borrowing.sheet."+action, sh.ARN().String())
+	sh.UpdatedAt = s.Now.Now()
+	sh.ItemIDs, sh.CheckoutPhotoIDs, sh.SearchTerms = nonNil(sh.ItemIDs), nonNil(sh.CheckoutPhotoIDs), nonNil(sh.SearchTerms)
+	sh.Returns = nonNil(sh.Returns)
+	rec := s.Store.Record(ctx, "borrowing.sheet."+action, sh.ARN().String())
 	if sh.Borrower.PersonID != "" {
 		rec = rec.WithRef("person", person.ARN(sh.Borrower.PersonID).String())
 	}
@@ -140,16 +104,10 @@ func (s *Service) View(ctx context.Context, sh Sheet) View {
 		ID: sh.ID, Version: sh.Version, SiteID: sh.SiteID, ProjectID: sh.ProjectID,
 		Borrower: BorrowerView{Kind: sh.Borrower.Kind, MemberID: sh.Borrower.MemberID, PersonID: sh.Borrower.PersonID,
 			DisplayName: s.borrowerName(ctx, sh.Borrower, sh.Borrower.Name), Erased: sh.Borrower.Erased},
-		Lines: sh.Lines, DueAt: sh.DueAt, Overdue: sh.Active() && s.now().After(sh.DueAt), Purpose: sh.Purpose,
-		Status: sh.Status, CheckoutPhotoIDs: nonNil(sh.CheckoutPhotoIDs), Returns: sh.Returns, Reminders: sh.Reminders,
+		Lines: nonNil(sh.Lines), DueAt: sh.DueAt, Overdue: sh.Active() && s.Now.Now().After(sh.DueAt), Purpose: sh.Purpose,
+		Status: sh.Status, CheckoutPhotoIDs: nonNil(sh.CheckoutPhotoIDs), Returns: nonNil(sh.Returns), Reminders: sh.Reminders,
 		CreatedBy: sh.CreatedBy, CreatedAt: sh.CreatedAt, UpdatedAt: sh.UpdatedAt, SubmittedAt: sh.SubmittedAt,
 		ApprovedAt: sh.ApprovedAt, ApprovedBy: sh.ApprovedBy, ReturnedAt: sh.ReturnedAt, CancelledAt: sh.CancelledAt,
-	}
-	if v.Lines == nil {
-		v.Lines = []Line{}
-	}
-	if v.Returns == nil {
-		v.Returns = []Return{}
 	}
 	if sig := sh.Signature; sig != nil {
 		v.Signature = &SignatureView{FileID: sig.FileID, CertificateFileID: sig.CertificateFileID,
@@ -169,7 +127,7 @@ func (s *Service) items(ctx context.Context, site string, itemIDs []string) ([]L
 		key := fmt.Sprintf("item_ids.%d", i)
 		it, err := s.Inventory.Item(ctx, id)
 		switch {
-		case errors.Is(err, clients.ErrNotFound), errors.Is(err, clients.ErrForbidden):
+		case errors.Is(err, svcclient.ErrNotFound), errors.Is(err, svcclient.ErrForbidden):
 			fields[key] = "not_found"
 			continue
 		case err != nil:
@@ -184,51 +142,39 @@ func (s *Service) items(ctx context.Context, site string, itemIDs []string) ([]L
 	return lines, fields, nil
 }
 
-// busy returns the items held by another active sheet (inventory status may lag behind events).
-func (s *Service) busy(ctx context.Context, sheetID string, itemIDs []string) (map[string]bool, error) {
-	cur, err := mongox.Primary(s.Store.Sheets).Find(ctx, bson.D{
-		{Key: "item_ids", Value: bson.D{{Key: "$in", Value: itemIDs}}},
-		{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{StatusOngoing, StatusPartial}}}},
-		{Key: "_id", Value: bson.D{{Key: "$ne", Value: sheetID}}},
-	})
+func (s *Service) find(ctx context.Context, filter bson.D, opts ...options.Lister[options.FindOptions]) ([]Sheet, error) {
+	shs, err := mongox.Find[Sheet](ctx, mongox.Primary(s.Store.Sheets), filter, opts...)
 	if err != nil {
 		return nil, unavailable(err)
 	}
-	var others []Sheet
-	if err := cur.All(ctx, &others); err != nil {
-		return nil, unavailable(err)
-	}
-	out := map[string]bool{}
-	for _, o := range others {
-		for _, id := range o.OpenItemIDs() {
-			out[id] = true
-		}
-	}
-	return out, nil
+	return shs, nil
 }
 
-// checkItems validates items, returning lines or a problem built by mk.
-func (s *Service) checkItems(ctx context.Context, sheetID, site string, itemIDs []string, mk func(map[string]string) error) ([]Line, error) {
-	if len(itemIDs) == 0 {
-		return []Line{}, nil
-	}
-	lines, fields, err := s.items(ctx, site, itemIDs)
+// markHeld reports in fields the items held by another active sheet (inventory status may lag
+// behind events).
+func (s *Service) markHeld(ctx context.Context, sheetID string, itemIDs []string, fields map[string]string) error {
+	others, err := s.find(ctx, bson.D{activeStatus, {Key: "item_ids", Value: bson.D{{Key: "$in", Value: itemIDs}}},
+		{Key: "_id", Value: bson.D{{Key: "$ne", Value: sheetID}}}})
 	if err != nil {
-		return nil, err
+		return err
 	}
-	held, err := s.busy(ctx, sheetID, itemIDs)
-	if err != nil {
-		return nil, err
-	}
-	for i, id := range itemIDs {
-		if key := fmt.Sprintf("item_ids.%d", i); held[id] && fields[key] == "" {
-			fields[key] = "unavailable"
+	for _, o := range others {
+		for _, id := range o.OpenItemIDs() {
+			key := fmt.Sprintf("item_ids.%d", slices.Index(itemIDs, id))
+			if slices.Contains(itemIDs, id) && fields[key] == "" {
+				fields[key] = "unavailable"
+			}
 		}
 	}
-	if len(fields) > 0 {
-		return nil, mk(fields)
+	return nil
+}
+
+// checkItems returns the lines of itemIDs, which must be available on site.
+func (s *Service) checkItems(ctx context.Context, sheetID, site string, itemIDs []string) (lines []Line, fields map[string]string, err error) {
+	if lines, fields, err = s.items(ctx, site, itemIDs); err != nil || len(itemIDs) == 0 {
+		return lines, fields, err
 	}
-	return lines, nil
+	return lines, fields, s.markHeld(ctx, sheetID, itemIDs, fields)
 }
 
 // checkFiles verifies that files belong to the sheet.
@@ -236,25 +182,22 @@ func (s *Service) checkFiles(ctx context.Context, sh Sheet, field string, fileID
 	owner := sh.ARN().String()
 	fields := map[string]string{}
 	for i, id := range fileIDs {
-		f, err := s.Files.Get(ctx, id)
+		got, err := s.Files.Owner(ctx, id)
 		switch {
-		case errors.Is(err, clients.ErrNotFound), errors.Is(err, clients.ErrForbidden):
+		case errors.Is(err, svcclient.ErrNotFound), errors.Is(err, svcclient.ErrForbidden):
 			fields[fmt.Sprintf("%s.%d", field, i)] = "not_found"
 		case err != nil:
 			return err
-		case f.Owner != owner:
+		case got != owner:
 			fields[fmt.Sprintf("%s.%d", field, i)] = "owner"
 		}
 	}
-	if len(fields) > 0 {
-		return problem.Validation(fields)
-	}
-	return nil
+	return problem.Invalid(fields)
 }
 
-func nonNil(s []string) []string {
+func nonNil[T any](s []T) []T {
 	if s == nil {
-		return []string{}
+		return []T{}
 	}
 	return s
 }

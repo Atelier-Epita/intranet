@@ -7,12 +7,12 @@ import (
 	"strings"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/category"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 )
 
 const (
@@ -73,7 +73,7 @@ func (s *Service) knownCustomers(ctx context.Context, t Transaction) (map[string
 	if t.CounterpartyKey == "" {
 		return known, nil
 	}
-	txs, err := store.Find[struct {
+	txs, err := mongox.Find[struct {
 		PaymentID string `bson:"payment_id"`
 	}](ctx, s.Store.Transactions, bson.D{{Key: "site_id", Value: t.SiteID}, {Key: "counterparty_key", Value: t.CounterpartyKey},
 		{Key: "status", Value: TxReconciled}}, options.Find().SetProjection(bson.D{{Key: "payment_id", Value: 1}}).SetLimit(20))
@@ -84,7 +84,7 @@ func (s *Service) knownCustomers(ctx context.Context, t Transaction) (map[string
 	for _, x := range txs {
 		pids = append(pids, x.PaymentID)
 	}
-	pays, err := store.Find[Payment](ctx, s.Store.Payments, bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: pids}}}})
+	pays, err := mongox.Find[Payment](ctx, s.Store.Payments, bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: pids}}}})
 	if err != nil {
 		return known, err
 	}
@@ -96,7 +96,7 @@ func (s *Service) knownCustomers(ctx context.Context, t Transaction) (map[string
 			}
 		}
 	}
-	invs, err := store.Find[invoice.Invoice](ctx, s.Store.Invoices, bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: docs}}}})
+	invs, err := mongox.Find[invoice.Invoice](ctx, s.Store.Invoices, bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: docs}}}})
 	for _, inv := range invs {
 		known[inv.CustomerID] = true
 	}
@@ -107,12 +107,12 @@ func (s *Service) knownCustomers(ctx context.Context, t Transaction) (map[string
 // whose number the remittance quotes.
 func (s *Service) openInvoices(ctx context.Context, t Transaction, nums []string) ([]invoice.Invoice, error) {
 	open := bson.D{{Key: "site_id", Value: t.SiteID}, {Key: "kind", Value: invoice.KindInvoice},
-		{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{invoice.StatusIssued, invoice.StatusPartiallyPaid}}}}}
-	invs, err := store.Find[invoice.Invoice](ctx, s.Store.Invoices, open, options.Find().SetSort(bson.D{{Key: "_id", Value: -1}}).SetLimit(candidateLimit))
+		{Key: "status", Value: bson.D{{Key: "$in", Value: invoice.Unpaid}}}}
+	invs, err := mongox.Find[invoice.Invoice](ctx, s.Store.Invoices, open, options.Find().SetSort(bson.D{{Key: "_id", Value: -1}}).SetLimit(candidateLimit))
 	if err != nil || len(nums) == 0 {
 		return invs, err
 	}
-	quoted, err := store.Find[invoice.Invoice](ctx, s.Store.Invoices, append(slices.Clone(open), bson.E{Key: "number", Value: bson.D{{Key: "$in", Value: nums}}}))
+	quoted, err := mongox.Find[invoice.Invoice](ctx, s.Store.Invoices, append(slices.Clone(open), bson.E{Key: "number", Value: bson.D{{Key: "$in", Value: nums}}}))
 	for _, q := range quoted {
 		if !slices.ContainsFunc(invs, func(i invoice.Invoice) bool { return i.ID == q.ID }) {
 			invs = append(invs, q)
@@ -181,7 +181,7 @@ func (s *Service) Suggest(ctx context.Context, t Transaction) ([]Suggestion, err
 				Score: score, Reason: strings.Join(reasons, "+"), CategoryHint: invoiceHint(inv)})
 		}
 	}
-	sortSuggestions(out)
+	slices.SortStableFunc(out, func(a, b Suggestion) int { return b.Score - a.Score })
 	return out[:min(len(out), maxSuggestions)], nil
 }
 
@@ -197,27 +197,17 @@ func (s *Service) suggestOutgoing(ctx context.Context, t Transaction, amount int
 	out := []Suggestion{}
 	for _, q := range []struct {
 		kind, status, field string
-	}{{kind: KindPurchase, status: purchaseInvoiced, field: "gross_cents"}, {kind: KindExpense, status: expenseApproved, field: "amount_cents"}} {
-		c := s.Store.Purchases
-		if q.kind == KindExpense {
-			c = s.Store.Expenses
-		}
-		docs, err := store.Find[doc](ctx, c, mongox.NotDeleted(bson.D{{Key: "site_id", Value: t.SiteID}, {Key: "status", Value: q.status},
+		coll                *mongo.Collection
+	}{{KindPurchase, purchaseInvoiced, "gross_cents", s.Store.Purchases}, {KindExpense, expenseApproved, "amount_cents", s.Store.Expenses}} {
+		docs, err := mongox.Find[doc](ctx, q.coll, mongox.NotDeleted(bson.D{{Key: "site_id", Value: t.SiteID}, {Key: "status", Value: q.status},
 			{Key: q.field, Value: amount}}), options.Find().SetLimit(10))
 		if err != nil {
 			return nil, err
 		}
 		for _, d := range docs {
-			sg := Suggestion{Kind: q.kind, ID: d.ID, Reference: d.Title, AmountCents: amount, Score: 50, Reason: "amount"}
-			if q.kind == KindExpense {
-				sg.CategoryHint = expenseHints[d.Category]
-			}
-			out = append(out, sg)
+			out = append(out, Suggestion{Kind: q.kind, ID: d.ID, Reference: d.Title, AmountCents: amount, Score: 50, Reason: "amount",
+				CategoryHint: expenseHints[d.Category]}) // purchases have no category
 		}
 	}
 	return out, nil
-}
-
-func sortSuggestions(s []Suggestion) {
-	slices.SortStableFunc(s, func(a, b Suggestion) int { return b.Score - a.Score })
 }

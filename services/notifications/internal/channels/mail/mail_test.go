@@ -64,8 +64,7 @@ func TestClassify(t *testing.T) {
 	if delivery.Reason(classify(&textproto.Error{Code: 550})) != "smtp_550" {
 		t.Fatal("5xx")
 	}
-	err := classify(&textproto.Error{Code: 421})
-	if _, ok := errors.AsType[*delivery.TransientError](err); !ok {
+	if e, ok := errors.AsType[*delivery.Error](classify(&textproto.Error{Code: 421})); !ok || e.Permanent {
 		t.Fatal("4xx must be transient")
 	}
 	if delivery.Reason(classify(errors.New("x"))) != "smtp_error" {
@@ -75,10 +74,9 @@ func TestClassify(t *testing.T) {
 
 func TestSender(t *testing.T) {
 	tr := &fakeTransport{}
-	now := time.Now()
 	s := &Sender{Transport: tr, From: "Atelier <noreply@atelier.test>", AlertList: []string{"ops@atelier.test"}, WebURL: "https://x.test/",
-		Now: func() time.Time { return now }, Contacts: fakeContacts{
-			"u1": {Email: "u1@x.test", Locale: "en"}, "gone": {Email: "g@x.test", Erased: true}, "noaddr": {},
+		Contacts: fakeContacts{
+			"u1": {Email: "u1@x.test", Locale: "en"}, "gone": {Email: "g@x.test", Erased: true}, "deleted": {Email: "d@x.test", DeletedAt: new(time.Now())}, "noaddr": {},
 		}}
 	m := model.Message{Type: catalog.InventoryIssue, Params: map[string]string{"title": "Saw"}, Link: "/app/inventory/i1"}
 	if err := s.Send(context.Background(), model.Delivery{UserID: "u1", Message: m}); err != nil {
@@ -91,7 +89,7 @@ func TestSender(t *testing.T) {
 	if err := s.Send(context.Background(), model.Delivery{Target: model.TargetAlertList, Message: m}); err != nil || tr.to[0] != "ops@atelier.test" {
 		t.Fatalf("alert list: %v %v", tr.to, err)
 	}
-	for id, reason := range map[string]string{"gone": "member_unreachable", "missing": "member_unreachable", "noaddr": "no_address", "down": "members_unavailable"} {
+	for id, reason := range map[string]string{"gone": "member_unreachable", "deleted": "member_unreachable", "missing": "member_unreachable", "noaddr": "no_address", "down": "members_unavailable"} {
 		if err := s.Send(context.Background(), model.Delivery{UserID: id, Message: m}); delivery.Reason(err) != reason {
 			t.Errorf("%s: %v", id, err)
 		}

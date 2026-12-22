@@ -9,72 +9,55 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/members/internal/member"
 	"github.com/Atelier-Epita/intranet/services/members/internal/membership"
 	"github.com/Atelier-Epita/intranet/services/members/internal/store"
 	"github.com/Atelier-Epita/intranet/services/members/internal/training"
 )
 
+// perSource bounds the documents read from one source.
 const perSource = 1000
 
-func find[T any](ctx context.Context, c *mongo.Collection, filter bson.D) ([]T, error) {
-	cur, err := c.Find(ctx, filter, options.Find().SetLimit(perSource))
-	if err != nil {
-		return nil, err
+// source maps the documents of a member in c to entries.
+func source[T any](c *mongo.Collection, entries func(T) []Entry) Source {
+	return func(ctx context.Context, id string) ([]Entry, error) {
+		docs, err := mongox.Find[T](ctx, c, bson.D{{Key: "member_id", Value: id}}, options.Find().SetLimit(perSource))
+		var out []Entry
+		for _, d := range docs {
+			out = append(out, entries(d)...)
+		}
+		return out, err
 	}
-	var out []T
-	err = cur.All(ctx, &out)
-	return out, err
 }
-
-func byMember(id string) bson.D { return bson.D{{Key: "member_id", Value: id}} }
 
 // Sources returns the built-in sources: lifecycle events, terms, mandates, trainings and roles.
 func Sources(st *store.Store) []Source {
 	return []Source{
-		SourceFunc(func(ctx context.Context, id string) ([]Entry, error) { return memberEvents(ctx, st, id) }),
-		SourceFunc(func(ctx context.Context, id string) ([]Entry, error) {
-			ts, err := find[membership.Term](ctx, st.Terms, byMember(id))
-			out := make([]Entry, 0, len(ts))
-			for _, t := range ts {
-				out = append(out, Entry{ID: t.ID, Kind: "membership_term", At: t.CreatedAt, Data: map[string]any{
-					"year": t.Year, "starts_at": t.StartsAt, "ends_at": t.EndsAt, "status": t.Status, "source": t.Source}})
-			}
-			return out, err
+		func(ctx context.Context, id string) ([]Entry, error) { return memberEvents(ctx, st, id) },
+		source(st.Terms, func(t membership.Term) []Entry {
+			return []Entry{{ID: t.ID, Kind: "membership_term", At: t.CreatedAt, Data: map[string]any{
+				"year": t.Year, "starts_at": t.StartsAt, "ends_at": t.EndsAt, "status": t.Status, "source": t.Source}}}
 		}),
-		SourceFunc(func(ctx context.Context, id string) ([]Entry, error) {
-			ms, err := find[membership.Mandate](ctx, st.Mandates, byMember(id))
-			out := make([]Entry, 0, len(ms))
-			for _, m := range ms {
-				at, _ := time.Parse(time.DateOnly, m.StartsOn)
-				out = append(out, Entry{ID: m.ID, Kind: "mandate", At: at, Data: map[string]any{
-					"position": m.Position, "starts_on": m.StartsOn, "ends_on": m.EndsOn}})
-			}
-			return out, err
+		source(st.Mandates, func(m membership.Mandate) []Entry {
+			at, _ := time.Parse(time.DateOnly, m.StartsOn)
+			return []Entry{{ID: m.ID, Kind: "mandate", At: at, Data: map[string]any{
+				"position": m.Position, "starts_on": m.StartsOn, "ends_on": m.EndsOn}}}
 		}),
-		SourceFunc(func(ctx context.Context, id string) ([]Entry, error) {
-			vs, err := find[training.Validation](ctx, st.Validations, byMember(id))
-			var out []Entry
-			for _, v := range vs {
-				d := map[string]any{"training_id": v.TrainingID, "expires_at": v.ExpiresAt}
-				out = append(out, Entry{ID: v.ID, Kind: "training_validated", At: v.ValidatedAt, Data: d})
-				if v.RevokedAt != nil {
-					out = append(out, Entry{ID: v.ID + "-r", Kind: "training_revoked", At: *v.RevokedAt, Data: d})
-				}
+		source(st.Validations, func(v training.Validation) []Entry {
+			d := map[string]any{"training_id": v.TrainingID, "expires_at": v.ExpiresAt}
+			out := []Entry{{ID: v.ID, Kind: "training_validated", At: v.ValidatedAt, Data: d}}
+			if v.RevokedAt != nil {
+				out = append(out, Entry{ID: v.ID + "-r", Kind: "training_revoked", At: *v.RevokedAt, Data: d})
 			}
-			return out, err
+			return out
 		}),
-		SourceFunc(func(ctx context.Context, id string) ([]Entry, error) {
-			rs, err := find[RoleChange](ctx, st.RoleHistory, byMember(id))
-			out := make([]Entry, 0, len(rs))
-			for _, r := range rs {
-				d := map[string]any{"role_id": r.RoleID, "role_name": r.RoleName}
-				if r.ProjectID != "" {
-					d["project_id"] = r.ProjectID
-				}
-				out = append(out, Entry{ID: r.ID, Kind: "role_" + r.Action, At: r.At, Data: d})
+		source(st.RoleHistory, func(r RoleChange) []Entry {
+			d := map[string]any{"role_id": r.RoleID, "role_name": r.RoleName}
+			if r.ProjectID != "" {
+				d["project_id"] = r.ProjectID
 			}
-			return out, err
+			return []Entry{{ID: r.ID, Kind: "role_" + r.Action, At: r.At, Data: d}}
 		}),
 	}
 }
@@ -98,8 +81,8 @@ type lifecycle struct {
 }
 
 func memberEvents(ctx context.Context, st *store.Store, id string) ([]Entry, error) {
-	evs, err := find[eventstore.Event](ctx, st.DB.Collection(eventstore.Collection),
-		bson.D{{Key: "aggregate_id", Value: id}, {Key: "aggregate_type", Value: "member"}})
+	evs, err := mongox.Find[eventstore.Event](ctx, st.DB.Collection(eventstore.Collection),
+		bson.D{{Key: "aggregate_id", Value: id}, {Key: "aggregate_type", Value: "member"}}, options.Find().SetLimit(perSource))
 	out := make([]Entry, 0, len(evs))
 	for _, e := range evs {
 		var l lifecycle

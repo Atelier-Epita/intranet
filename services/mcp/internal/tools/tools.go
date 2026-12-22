@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"strings"
 
@@ -36,16 +37,13 @@ func object(props schema, required ...string) schema {
 }
 
 func described(s schema, desc string) schema {
-	out := schema{"description": desc}
-	for k, v := range s {
-		out[k] = v
-	}
+	out := maps.Clone(s)
+	out["description"] = desc
 	return out
 }
 
 func readOnly(title string) *mcp.ToolAnnotations {
-	f := false
-	return &mcp.ToolAnnotations{Title: title, ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: &f}
+	return &mcp.ToolAnnotations{Title: title, ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: new(false)}
 }
 
 // alias is a curated tool backed by one catalog operation; its arguments are the operation params.
@@ -85,20 +83,22 @@ func Register(s *mcp.Server, d Deps) {
 }
 
 func (d Deps) aliasHandler(op *openapi.Operation) mcp.ToolHandler {
-	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		var args map[string]any
-		if err := unmarshal(req.Params.Arguments, &args); err != nil {
-			return errResult("invalid arguments: %v", err), nil
-		}
-		return d.invoke(ctx, req, op, args, nil, false), nil
-	}
+	return handler(func(ctx context.Context, req *mcp.CallToolRequest, args map[string]any) *mcp.CallToolResult {
+		return d.invoke(ctx, req, op, args, nil, false)
+	})
 }
 
-func unmarshal(raw json.RawMessage, v any) error {
-	if len(raw) == 0 || string(raw) == "null" {
-		return nil
+// handler decodes the arguments of a tool call for run.
+func handler[T any](run func(ctx context.Context, req *mcp.CallToolRequest, args T) *mcp.CallToolResult) mcp.ToolHandler {
+	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		var args T
+		if raw := req.Params.Arguments; len(raw) > 0 {
+			if err := json.Unmarshal(raw, &args); err != nil {
+				return errResult("invalid arguments: %v", err), nil
+			}
+		}
+		return run(ctx, req, args), nil
 	}
-	return json.Unmarshal(raw, v)
 }
 
 var whoamiTool = &mcp.Tool{
@@ -115,13 +115,9 @@ type profile struct {
 }
 
 func (d Deps) whoami(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	c, err := caller(req)
-	if err != nil {
-		return errResult("not authenticated"), nil
-	}
-	res, err := d.Gateway.Do(ctx, c, gateway.Request{Method: http.MethodGet, Path: "/v1/members/me"})
-	if err != nil {
-		return errResult("intranet unavailable, retry later"), nil
+	res, failure := d.send(ctx, req, gateway.Request{Method: http.MethodGet, Path: "/v1/members/me"})
+	if failure != nil {
+		return failure, nil
 	}
 	if !res.OK() {
 		return d.render(res), nil

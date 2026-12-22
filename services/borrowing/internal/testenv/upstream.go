@@ -2,13 +2,17 @@ package testenv
 
 import (
 	"encoding/json"
+	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/s3x"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 )
 
@@ -18,30 +22,35 @@ type File struct {
 	Data  []byte
 }
 
-// Upstream fakes inventory, files and vision on one HTTP server.
+// Upstream fakes inventory, files, the object storage, vision and signatures on one HTTP server.
 type Upstream struct {
+	URL      string
 	mu       sync.Mutex
-	Server   *httptest.Server
 	Items    map[string]clients.Item
 	Files    map[string]File
 	Codes    []clients.Code
 	Identity clients.Identity
-	// Status forces an answer status for the paths starting with the key.
-	Status map[string]int
-	// Tokens records the principal header received per path prefix ("inventory", "files",
-	// "vision", "signatures").
-	Tokens map[string]string
-	// Envelopes and Requests fake the signatures service.
-	Envelopes map[string]*clients.Envelope
-	Requests  map[string]clients.NewEnvelope
+	// OnItem is called for every item read, if set.
+	OnItem func()
+
+	// status forces an answer status for the paths starting with the key.
+	status map[string]int
+	// tokens records the principal header last received per service.
+	tokens    map[string]string
+	envelopes map[string]*clients.Envelope
+	requests  map[string]clients.NewEnvelope
+	// photos are the objects of the identity bucket, by path.
+	photos map[string][]byte
 }
 
 // NewUpstream starts the fake server (closed with the test).
 func NewUpstream(t testing.TB) *Upstream {
-	u := &Upstream{Items: map[string]clients.Item{}, Files: map[string]File{}, Status: map[string]int{}, Tokens: map[string]string{},
-		Envelopes: map[string]*clients.Envelope{}, Requests: map[string]clients.NewEnvelope{}}
-	u.Server = httptest.NewServer(http.HandlerFunc(u.serve))
-	t.Cleanup(u.Server.Close)
+	u := &Upstream{Items: map[string]clients.Item{}, Files: map[string]File{}, status: map[string]int{}, tokens: map[string]string{},
+		envelopes: map[string]*clients.Envelope{}, requests: map[string]clients.NewEnvelope{},
+		photos: map[string][]byte{}}
+	srv := httptest.NewServer(http.HandlerFunc(u.serve))
+	t.Cleanup(srv.Close)
+	u.URL = srv.URL
 	return u
 }
 
@@ -63,53 +72,51 @@ func (u *Upstream) AddFile(id, owner string, data []byte) {
 func (u *Upstream) Force(prefix string, status int) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if status == 0 {
-		delete(u.Status, prefix)
-		return
-	}
-	u.Status[prefix] = status
+	u.status[prefix] = status
 }
 
-// Token returns the principal token last received by an upstream.
-func (u *Upstream) Token(name string) string {
+// Token returns the principal token last received by a service, and whether it was called.
+func (u *Upstream) Token(service string) (token string, called bool) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return u.Tokens[name]
+	token, called = u.tokens[service]
+	return token, called
 }
 
 func (u *Upstream) serve(w http.ResponseWriter, r *http.Request) {
+	p := r.URL.Path
+	if u.OnItem != nil && strings.HasPrefix(p, "/v1/inventory/items/") {
+		u.OnItem()
+	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	for prefix, st := range u.Status {
-		if strings.HasPrefix(r.URL.Path, prefix) {
+	for prefix, st := range u.status {
+		if st != 0 && strings.HasPrefix(p, prefix) {
 			w.WriteHeader(st)
 			return
 		}
 	}
-	p := r.URL.Path
+	service := ""
 	switch {
 	case strings.HasPrefix(p, "/v1/inventory/"):
-		u.Tokens["inventory"] = r.Header.Get(principal.Header)
+		service = "inventory"
 		u.inventory(w, p)
 	case strings.HasPrefix(p, "/v1/files/"):
-		u.Tokens["files"] = r.Header.Get(principal.Header)
+		service = "files"
 		u.files(w, p)
 	case strings.HasPrefix(p, "/blob/"):
-		f, ok := u.Files[strings.TrimPrefix(p, "/blob/")]
-		if !ok {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		_, _ = w.Write(f.Data)
-	case strings.HasPrefix(p, "/v1/extract/identity"), strings.HasPrefix(p, "/v1/detect/qr"):
-		u.Tokens["vision"] = r.Header.Get(principal.Header)
-		u.vision(w, r)
+		service = "storage"
+		_, _ = w.Write(u.Files[strings.TrimPrefix(p, "/blob/")].Data)
+	case strings.HasPrefix(p, "/"+Bucket+"/"):
+		u.bucket(w, r)
 	case strings.HasPrefix(p, "/internal/v1/envelopes"):
-		u.Tokens["signatures"] = r.Header.Get(principal.Header)
+		service = "signatures"
 		u.signatures(w, r)
 	default:
-		w.WriteHeader(http.StatusNotFound)
+		service = "vision"
+		u.vision(w, r)
 	}
+	u.tokens[service] = r.Header.Get(principal.Header)
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
@@ -118,18 +125,10 @@ func writeJSON(w http.ResponseWriter, v any) {
 }
 
 func (u *Upstream) inventory(w http.ResponseWriter, p string) {
-	if id, ok := strings.CutPrefix(p, "/v1/inventory/items/"); ok {
-		if it, found := u.Items[id]; found {
+	for _, it := range u.Items {
+		if p == "/v1/inventory/items/"+it.ID || p == "/v1/inventory/resolve/"+it.ShortCode {
 			writeJSON(w, it)
 			return
-		}
-	}
-	if code, ok := strings.CutPrefix(p, "/v1/inventory/resolve/"); ok {
-		for _, it := range u.Items {
-			if it.ShortCode == code {
-				writeJSON(w, it)
-				return
-			}
 		}
 	}
 	w.WriteHeader(http.StatusNotFound)
@@ -143,28 +142,53 @@ func (u *Upstream) files(w http.ResponseWriter, p string) {
 	case !ok:
 		w.WriteHeader(http.StatusNotFound)
 	case sub == "url":
-		writeJSON(w, map[string]string{"url": u.Server.URL + "/blob/" + id})
+		writeJSON(w, map[string]string{"url": u.URL + "/blob/" + id})
 	default:
-		writeJSON(w, clients.File{ID: id, Owner: f.Owner, ContentType: "image/webp", Size: int64(len(f.Data))})
+		writeJSON(w, map[string]any{"id": id, "owner": f.Owner})
 	}
 }
 
 func (u *Upstream) vision(w http.ResponseWriter, r *http.Request) {
-	mr, err := r.MultipartReader()
-	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		return
-	}
-	for {
-		part, err := mr.NextPart()
-		if err != nil {
-			break
+	field := ""
+	if mr, err := r.MultipartReader(); err == nil {
+		if form, err := mr.ReadForm(1 << 20); err == nil {
+			field = strings.Join(slices.Collect(maps.Keys(form.File)), ",")
 		}
-		_ = part.Close()
 	}
-	if strings.HasSuffix(r.URL.Path, "/identity") {
+	switch r.URL.Path + " " + field {
+	case "/v1/extract/identity image":
 		writeJSON(w, u.Identity)
-		return
+	case "/v1/detect/qr images":
+		writeJSON(w, map[string]any{"codes": u.Codes})
+	default:
+		w.WriteHeader(http.StatusUnprocessableEntity)
 	}
-	writeJSON(w, map[string]any{"codes": u.Codes})
+}
+
+// S3 returns a client of the fake object storage.
+func (u *Upstream) S3() *s3x.Client {
+	return s3x.New(s3x.Config{Endpoint: u.URL, Region: "garage", AccessKey: "k", SecretKey: "s"})
+}
+
+// Photos returns the sealed identity photos stored.
+func (u *Upstream) Photos() [][]byte {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return slices.Collect(maps.Values(u.photos))
+}
+
+func (u *Upstream) bucket(w http.ResponseWriter, r *http.Request) {
+	data, found := u.photos[r.URL.Path]
+	switch {
+	case r.Method == http.MethodPut:
+		u.photos[r.URL.Path], _ = io.ReadAll(r.Body)
+	case r.Method == http.MethodDelete:
+		delete(u.photos, r.URL.Path)
+		w.WriteHeader(http.StatusNoContent)
+	case !found:
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = io.WriteString(w, `<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchKey</Code></Error>`)
+	default:
+		_, _ = w.Write(data)
+	}
 }

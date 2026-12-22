@@ -2,15 +2,14 @@
 package api
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
+	"github.com/Atelier-Epita/intranet/pkg/attachment"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/history"
@@ -19,6 +18,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/location"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/maintenance"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/sites"
+	"github.com/Atelier-Epita/intranet/services/inventory/internal/store"
 )
 
 // Permissions (see pkg/catalog).
@@ -33,17 +33,12 @@ const (
 	PermLocationUpdate = "inventory.location.update"
 	PermLocationDelete = "inventory.location.delete"
 	PermStockAdjust    = "inventory.stock.adjust"
+	PermStockReserve   = "inventory.stock.reserve"
 	PermMaintenance    = "inventory.maintenance.manage"
 	PermIssueReport    = "inventory.issue.report"
 	PermIssueHandle    = "inventory.issue.handle"
 	PermLabelPrint     = "inventory.label.print"
 )
-
-// Authorizer asks authz for decisions.
-type Authorizer interface {
-	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
-	Lookup(ctx context.Context, permission string) (authzclient.Scope, error)
-}
 
 // Handler serves the API.
 type Handler struct {
@@ -53,12 +48,12 @@ type Handler struct {
 	Maintenance *maintenance.Service
 	Issues      *issue.Service
 	History     *history.Service
-	Authz       Authorizer
+	Authz       authzclient.Authorizer
 }
 
 // Register mounts routes under /v1/inventory and the internal routes under /internal/v1.
 func (h *Handler) Register(r gin.IRouter) {
-	h.registerInternal(r)
+	attachment.Register(r, store.Service, h.authorizeAttachment)
 	g := r.Group("/v1/inventory", principal.RequireAuth())
 	h.registerItems(g)
 	h.registerReservations(g)
@@ -71,45 +66,9 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.GET("/resolve/:code", h.resolve)
 }
 
-type pageQuery struct {
-	Limit  string `form:"limit"`
-	Cursor string `form:"cursor"`
-}
-
-// params parses pagination; after is the ID cursor ("" for the first page).
-func params(c *gin.Context) (pagination.Params, string, bool) {
-	var q pageQuery
-	_ = c.ShouldBindQuery(&q)
-	p, err := pagination.Parse(q.Limit, q.Cursor)
-	if err != nil {
-		httpx.Fail(c, err)
-		return p, "", false
-	}
-	after := ""
-	if p.After != nil {
-		after = p.After.ID
-	}
-	return p, after, true
-}
-
-// respond writes a page or fails.
-func respond[T any](c *gin.Context, items []T, err error, limit int, id func(T) string) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, pagination.NewPage(items, limit, func(v T) pagination.Cursor { return pagination.Cursor{ID: id(v)} }))
-}
-
 // reply returns a function writing (value, error) results.
 func reply[T any](c *gin.Context, status int) func(T, error) {
-	return func(v T, err error) {
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		c.JSON(status, v)
-	}
+	return func(v T, err error) { httpx.Write(c, status, v, err) }
 }
 
 func (h *Handler) check(c *gin.Context, perm string, target arn.ARN, parents ...arn.ARN) bool {
@@ -136,20 +95,24 @@ func (h *Handler) scope(c *gin.Context, perm string) (authzclient.Scope, bool) {
 
 // loadItem loads :id and checks perm on it.
 func (h *Handler) loadItem(c *gin.Context, perm string) (item.Item, bool) {
+	return h.loadItemAs(c, perm, item.ARN)
+}
+
+// loadItemAs loads the item :id and checks perm on the resource of it named by target (its stock, its
+// label).
+func (h *Handler) loadItemAs(c *gin.Context, perm string, target func(site, id string) arn.ARN) (item.Item, bool) {
 	it, err := h.Items.Load(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		httpx.Fail(c, err)
 		return it, false
 	}
-	return it, h.check(c, perm, it.ARN(), it.Parents()...)
+	return it, h.check(c, perm, target(it.SiteID, it.ID), it.Parents()...)
 }
-
-func siteParent(site string) arn.ARN { return location.SiteParent(site) }
 
 // validSiteParam fails the request when :site is malformed.
 func validSiteParam(c *gin.Context) (string, bool) {
 	site := c.Param("site")
-	if !item.ValidSite(site) {
+	if !arn.ValidSlug(site) {
 		httpx.Fail(c, problem.Validation(map[string]string{"site": "site"}))
 		return site, false
 	}
@@ -158,7 +121,7 @@ func validSiteParam(c *gin.Context) (string, bool) {
 
 func (h *Handler) getSettings(c *gin.Context) {
 	site, ok := validSiteParam(c)
-	if !ok || !h.check(c, PermRead, sites.ARN(site), siteParent(site)) {
+	if !ok || !h.check(c, PermRead, sites.ARN(site), arn.Site(site)) {
 		return
 	}
 	reply[sites.Settings](c, http.StatusOK)(h.Sites.Get(c.Request.Context(), site))
@@ -171,7 +134,7 @@ type settingsBody struct {
 func (h *Handler) putSettings(c *gin.Context) {
 	var b settingsBody
 	site, ok := validSiteParam(c)
-	if !ok || !httpx.BindJSON(c, &b) || !h.check(c, PermUpdate, sites.ARN(site), siteParent(site)) {
+	if !ok || !httpx.BindJSON(c, &b) || !h.check(c, PermUpdate, sites.ARN(site), arn.Site(site)) {
 		return
 	}
 	reply[sites.Settings](c, http.StatusOK)(h.Sites.Put(c.Request.Context(), sites.Settings{SiteID: site, LowStockAlerts: *b.LowStockAlerts}))

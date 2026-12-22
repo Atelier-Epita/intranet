@@ -8,11 +8,12 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/delivery"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/dispatch"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/model"
-	"github.com/Atelier-Epita/intranet/services/notifications/internal/store"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/testenv"
 )
 
@@ -36,9 +37,6 @@ func TestReason(t *testing.T) {
 		delivery.Reason(errors.New("boom")) != "error" {
 		t.Fatal("reasons")
 	}
-	if delivery.Permanent("a").Error() == "" || delivery.Transient("a").Error() == "" {
-		t.Fatal("messages")
-	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if delivery.Sleep(ctx, time.Hour) == nil || delivery.Sleep(context.Background(), time.Millisecond) != nil {
@@ -48,7 +46,7 @@ func TestReason(t *testing.T) {
 
 func load(t *testing.T, e *testenv.Env, key string) model.Delivery {
 	t.Helper()
-	ds, err := store.Find[model.Delivery](context.Background(), e.Store.Deliveries, bson.D{})
+	ds, err := mongox.Find[model.Delivery](context.Background(), e.Store.Deliveries, bson.D{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,10 +66,10 @@ func TestWorker(t *testing.T) {
 	hook := &fakeSender{errs: []error{delivery.Permanent("http_404")}}
 	var slept time.Duration
 	w := &delivery.Worker{Store: e.Store, Senders: map[catalog.Channel]delivery.Sender{catalog.Email: mail, catalog.Webhook: hook},
-		MaxAttempts: 3, Backoff: time.Minute, MaxBackoff: 90 * time.Second, Lease: time.Minute, Batch: 10,
-		Spacing: map[catalog.Channel]time.Duration{catalog.Email: time.Second}, Now: e.Clock.Now,
-		Sleep: func(_ context.Context, d time.Duration) error { slept += d; return nil }, Log: testenv.Logger()}
-	alice := testenv.As(testenv.Alice)
+		Settings: delivery.Settings{MaxAttempts: 3, Backoff: time.Minute, MaxBackoff: 90 * time.Second, Batch: 10}, Lease: time.Minute,
+		Spacing: map[catalog.Channel]time.Duration{catalog.Email: time.Second}, Clock: e.Clock.Now,
+		Sleep: func(_ context.Context, d time.Duration) error { slept += d; return nil }, Log: testkit.Logger()}
+	alice := testkit.As(testenv.Alice)
 	_ = e.Prefs.Set(alice, testenv.Alice, map[string][]catalog.Channel{catalog.BorrowingOverdue: {catalog.Email, catalog.Webhook}})
 	// Alice: e-mail + a webhook delivery that never matches a sender (discord channel disabled).
 	_, _ = e.Store.Webhooks.InsertOne(ctx, model.Webhook{ID: "w1", Scope: model.ScopeUser, OwnerID: testenv.Alice, Kind: model.KindWebhook,

@@ -74,9 +74,9 @@ func TestRelay(t *testing.T) {
 	}
 
 	// A second relay cannot take the lease while the first holds it.
-	ok, err := r.acquire(ctx)
+	ok, err := r.lease.Acquire(ctx)
 	other := NewRelay(db, pub, log)
-	ok2, err2 := other.acquire(ctx)
+	ok2, err2 := other.lease.Acquire(ctx)
 	if !ok || err != nil || ok2 || err2 != nil {
 		t.Fatalf("lease: %v %v %v %v", ok, err, ok2, err2)
 	}

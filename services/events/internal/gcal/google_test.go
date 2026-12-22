@@ -141,8 +141,4 @@ func TestNewGoogle(t *testing.T) {
 	if g, err := NewGoogle(ctx, good, "cal"); err != nil || g.calendarID != "cal" {
 		t.Fatalf("service account: %v", err)
 	}
-	if _, err := NewGoogleWithOptions(ctx, "cal", option.WithEndpoint("::bad"), option.WithAPIKey("k"),
-		option.WithAuthCredentialsJSON(option.ServiceAccount, []byte("{"))); err == nil {
-		t.Fatal("conflicting options")
-	}
 }

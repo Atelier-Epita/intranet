@@ -5,8 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"go.mongodb.org/mongo-driver/v2/bson"
+
 	"github.com/Atelier-Epita/intranet/pkg/ids"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/person"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
@@ -26,7 +28,7 @@ var JPEG = append([]byte("\xff\xd8\xff\xe0\x00\x10JFIF\x00"), make([]byte, 64)..
 // Item registers an available item of site and returns it.
 func (e *Env) Item(site string) clients.Item {
 	id := ids.New()
-	it := clients.Item{ID: id, Kind: "tool", Name: "Perceuse " + id[20:], SiteID: site, Status: clients.StatusAvailable, ShortCode: "A-" + id[16:]}
+	it := clients.Item{ID: id, Name: "Perceuse " + id[20:], SiteID: site, Status: clients.StatusAvailable, ShortCode: "A-" + id[16:]}
 	e.Upstream.AddItem(it)
 	return it
 }
@@ -49,7 +51,7 @@ func PersonInput() person.Input {
 // Person creates an external person with an ID photo.
 func (e *Env) Person(t testing.TB) person.Person {
 	t.Helper()
-	p, err := e.Persons.Create(As(Admin), PersonInput(), &person.Photo{Data: JPEG})
+	p, err := e.Persons.Create(testkit.As(Admin), PersonInput(), &person.Photo{Data: JPEG})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +73,7 @@ func (e *Env) ExternalInput(personID string, items ...string) sheet.Input {
 // Sign sends sh for signature, completes the envelope and applies it: sh is then pending approval.
 func (e *Env) Sign(t testing.TB, sh sheet.Sheet) sheet.Sheet {
 	t.Helper()
-	sh, err := e.Sheets.RequestSignature(As(Admin), sh.ID)
+	sh, err := e.Sheets.RequestSignature(testkit.As(Admin), sh.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,11 +82,6 @@ func (e *Env) Sign(t testing.TB, sh sheet.Sheet) sheet.Sheet {
 		t.Fatal(err)
 	}
 	return sh
-}
-
-// Service returns a context carrying the borrowing service principal.
-func Service() context.Context {
-	return principal.WithContext(context.Background(), principal.Principal{ID: "borrowing", Kind: principal.KindService, RequestID: "req-svc"})
 }
 
 // Photo registers a photo file of sh and returns its ID.
@@ -97,7 +94,7 @@ func (e *Env) Photo(sh sheet.Sheet) string {
 // Ongoing creates, submits and approves a sheet as Admin.
 func (e *Env) Ongoing(t testing.TB, in sheet.Input) sheet.Sheet {
 	t.Helper()
-	ctx := As(Admin)
+	ctx := testkit.As(Admin)
 	sh, err := e.Sheets.Create(ctx, in)
 	if err != nil {
 		t.Fatal(err)
@@ -121,4 +118,19 @@ func (e *Env) Events(t testing.TB, id string) []string {
 		out[i] = ev.Type
 	}
 	return out
+}
+
+// RefuseWrites makes MongoDB reject the documents written to a collection until restore is called.
+func (e *Env) RefuseWrites(t testing.TB, collection string) (restore func()) {
+	t.Helper()
+	ctx := context.Background()
+	_ = e.DB.CreateCollection(ctx, collection) // fails when it exists
+	validate := func(rule bson.D) {
+		t.Helper()
+		if err := e.DB.RunCommand(ctx, bson.D{{Key: "collMod", Value: collection}, {Key: "validator", Value: rule}}).Err(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	validate(bson.D{{Key: "refused", Value: true}})
+	return func() { validate(bson.D{}) }
 }

@@ -53,7 +53,7 @@ func TestInvoiceAndQuoteCapabilities(t *testing.T) {
 		map[string]bool{"credit": true, "record_payment": false})
 	before := x.authz.Batches
 	var page listPage[map[string]any]
-	x.expect(x.call(http.MethodGet, "/v1/finance/invoices", treasurer, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/invoices", treasurer, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 || x.authz.Batches != before+1 {
 		t.Fatalf("list caps: %d items, %d batches", len(page.Items), x.authz.Batches-before)
 	}
@@ -71,7 +71,7 @@ func TestInvoiceAndQuoteCapabilities(t *testing.T) {
 	conv := x.do(http.MethodPost, qbase+"/convert", treasurer, nil, http.StatusCreated)
 	expectCaps(t, "converted quote", caps(t, conv["quote"].(map[string]any)), map[string]bool{"convert": false})
 	expectCaps(t, "converted invoice", caps(t, conv["invoice"].(map[string]any)), map[string]bool{"issue": true})
-	x.expect(x.call(http.MethodGet, "/v1/finance/quotes", treasurer, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/quotes", treasurer, nil), http.StatusOK, &page)
 	expectCaps(t, "listed quote", caps(t, page.Items[0]), map[string]bool{"convert": false})
 }
 
@@ -88,7 +88,7 @@ func TestWorkflowCapabilities(t *testing.T) {
 	p = x.do(http.MethodPost, base+"/receive", member, nil, http.StatusOK)
 	expectCaps(t, "received by requester", caps(t, p), map[string]bool{"receive": false, "cancel": false, "attach_invoice": false})
 	var page listPage[map[string]any]
-	x.expect(x.call(http.MethodGet, "/v1/finance/purchases", treasurer, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/purchases", treasurer, nil), http.StatusOK, &page)
 	expectCaps(t, "listed purchase", caps(t, page.Items[0]), map[string]bool{"attach_invoice": true})
 
 	exp := map[string]any{"site_id": "paris", "title": "Taxi", "date": "2026-10-06", "category": "travel", "amount_cents": 2500}
@@ -102,7 +102,7 @@ func TestWorkflowCapabilities(t *testing.T) {
 	expectCaps(t, "approved claim", caps(t, e), map[string]bool{"approve": false, "record_payment": true})
 	own := x.do(http.MethodPost, "/v1/finance/expenses", treasurer, exp, http.StatusCreated)
 	x.do(http.MethodPost, "/v1/finance/expenses/"+own["id"].(string)+"/submit", treasurer, nil, http.StatusOK)
-	x.expect(x.call(http.MethodGet, "/v1/finance/expenses?mine=true", treasurer, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/expenses?mine=true", treasurer, nil), http.StatusOK, &page)
 	expectCaps(t, "self approval", caps(t, page.Items[0]), map[string]bool{"approve": false, "edit": true})
 
 	b := x.do(http.MethodPost, "/v1/finance/budgets", treasurer, map[string]any{"site_id": "paris", "project_id": project,
@@ -110,7 +110,7 @@ func TestWorkflowCapabilities(t *testing.T) {
 	expectCaps(t, "budget", caps(t, b), map[string]bool{"edit": true, "delete": true})
 	expectCaps(t, "member budget", caps(t, x.do(http.MethodGet, "/v1/finance/budgets/"+b["id"].(string), member, nil, http.StatusOK)),
 		map[string]bool{"edit": false})
-	x.expect(x.call(http.MethodGet, "/v1/finance/budgets", member, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/budgets", member, nil), http.StatusOK, &page)
 	expectCaps(t, "listed budget", caps(t, page.Items[0]), map[string]bool{"delete": false})
 }
 
@@ -141,7 +141,7 @@ func TestDecisionCache(t *testing.T) {
 	inner := testenv.NewAuthz()
 	inner.Grant(treasurer, access.BudgetManage, authzclient.Scope{Sites: []string{"paris"}})
 	next := &countingAuthz{Authz: inner}
-	d := &decisionCache{next: next, m: map[string]error{}}
+	d := &decisionCache{Authorizer: next, m: map[string]error{}}
 	ctx := principal.WithContext(context.Background(), principal.Principal{ID: treasurer, Kind: principal.KindUser})
 	target := access.ARN(access.TypeBudget, "paris", "b1")
 	other := access.ARN(access.TypeBudget, "lyon", "b2")

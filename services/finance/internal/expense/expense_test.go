@@ -2,16 +2,18 @@ package expense_test
 
 import (
 	"context"
+	"net/http"
 	"testing"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
 )
 
@@ -41,12 +43,19 @@ func TestClaimWorkflow(t *testing.T) {
 	}
 	// Editing a submitted claim sends it back to draft.
 	in := input
+	in.AmountCents = 0
+	if _, err := e.Expenses.Update(member, x, in); problem.From(err).Fields["amount_cents"] == "" {
+		t.Fatalf("invalid update: %v", err)
+	}
+	if got, _ := e.Expenses.Load(member, x.ID); got.Version != x.Version || got.AmountCents != input.AmountCents {
+		t.Fatalf("invalid update stored: %+v", got)
+	}
 	in.AmountCents = 3000
 	if x, err = e.Expenses.Update(member, x, in); err != nil || x.Status != expense.StatusDraft {
 		t.Fatalf("edit submitted %v %s", err, x.Status)
 	}
 	x, _ = e.Expenses.Submit(member, x)
-	if x, err = e.Expenses.Decide(treasurer, x, true, "ok"); err != nil || x.Status != expense.StatusApproved || !x.Committed() {
+	if x, err = e.Expenses.Decide(treasurer, x, true, "ok"); err != nil || x.Status != expense.StatusApproved {
 		t.Fatalf("approve %v", err)
 	}
 	if _, err := e.Expenses.Update(member, x, input); code(err) != "expense_locked" {
@@ -63,6 +72,11 @@ func TestClaimWorkflow(t *testing.T) {
 	if _, err := e.Payments.Record(treasurer, bad); code(err) != "allocation_mismatch" {
 		t.Fatalf("overpaid claim: %v", err)
 	}
+	unknown := pay
+	unknown.Allocations = []payment.Allocation{{Kind: payment.KindExpense, ID: ids.New(), AmountCents: 3000}}
+	if _, err := e.Payments.Record(treasurer, unknown); code(err) != "expense_not_found" || problem.From(err).Status != http.StatusNotFound {
+		t.Fatalf("unknown claim: %v", err)
+	}
 	if _, err := e.Payments.Record(treasurer, pay); err != nil {
 		t.Fatal(err)
 	}
@@ -72,10 +86,7 @@ func TestClaimWorkflow(t *testing.T) {
 	if _, err := e.Expenses.Load(treasurer, "bad"); code(err) != "expense_not_found" {
 		t.Fatal("bad id")
 	}
-	if len((expense.Expense{SiteID: "paris", ProjectID: "P"}).Parents()) != 2 {
-		t.Fatal("parents")
-	}
-	entries, _ := store.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{{Key: "source.id", Value: x.ID}})
+	entries, _ := mongox.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{{Key: "source.id", Value: x.ID}})
 	if len(entries) != 1 || !entries[0].Balanced() || entries[0].Journal != "OD" || entries[0].Lines[0].Account != "606400" ||
 		entries[0].Lines[2].AuxAccount != expense.MemberCode(testenv.Member) {
 		t.Fatalf("entry %+v", entries)

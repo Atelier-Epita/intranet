@@ -39,7 +39,7 @@ func TestWriteParsesBack(t *testing.T) {
 	start := time.Date(2026, 10, 6, 18, 0, 0, 0, paris)
 	desc := "Atelier découverte : soudure, impression 3D; apportez vos projets !\nÀ bientôt " + strings.Repeat("é", 80)
 	c := Calendar{Name: "Atelier", TZ: paris, Now: now, Events: []Event{
-		{UID: "01J@x", Summary: "Soirée, makers", Description: desc, Location: "Salle 1", URL: "https://x/e/1",
+		{UID: "01J@x", Summary: "Soirée, makers", Description: desc, Location: "Salle 1",
 			Start: start, End: start.Add(2 * time.Hour), TZ: paris, RRule: "FREQ=WEEKLY;BYDAY=TU",
 			ExDates: []time.Time{start.AddDate(0, 0, 7)}, Created: now, Modified: now, Sequence: 3},
 		{UID: "02J@x", Summary: "Portes ouvertes", Start: time.Date(2026, 10, 10, 0, 0, 0, 0, paris),

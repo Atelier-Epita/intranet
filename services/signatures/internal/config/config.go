@@ -11,13 +11,9 @@ import (
 
 // Config is the signatures service configuration.
 type Config struct {
-	config.Common
-	KafkaBrokers  []string
-	PrincipalKey  string
-	SigningKey    string
-	MongoURI      string
-	MongoDatabase string
-	FilesURL      string
+	config.Backend
+	SigningKey string
+	FilesURL   string
 	// DocumensoURL is the internal base URL of the Documenso API (without /api/v2).
 	DocumensoURL string
 	// DocumensoToken is the team API token (api_...).
@@ -38,12 +34,8 @@ type Config struct {
 func Load() (Config, error) {
 	var l config.Loader
 	c := Config{
-		Common:             config.LoadCommon(&l, "signatures"),
-		KafkaBrokers:       l.List("KAFKA_BROKERS", []string{"localhost:19092"}),
-		PrincipalKey:       l.Require("PRINCIPAL_PUBLIC_KEY"),
+		Backend:            config.LoadBackend(&l, "signatures", ":8097", ":9197"),
 		SigningKey:         l.Require("PRINCIPAL_SIGNING_KEY"),
-		MongoURI:           l.String("MONGO_URI", "mongodb://localhost:27017/?directConnection=true"),
-		MongoDatabase:      l.String("MONGO_DATABASE", "signatures"),
 		FilesURL:           l.String("FILES_URL", "http://localhost:8084"),
 		DocumensoURL:       l.String("DOCUMENSO_URL", "http://localhost:3005"),
 		DocumensoToken:     l.Require("DOCUMENSO_API_TOKEN"),
@@ -52,12 +44,6 @@ func Load() (Config, error) {
 		MaxDocumentBytes:   int64(l.Int("SIGNATURES_MAX_DOCUMENT_BYTES", 10<<20)),
 		SyncInterval:       l.Duration("SIGNATURES_SYNC_INTERVAL", 5*time.Minute),
 		SyncAfter:          l.Duration("SIGNATURES_SYNC_AFTER", 10*time.Minute),
-	}
-	if c.HTTPAddr == ":8080" {
-		c.HTTPAddr = l.String("HTTP_ADDR", ":8097")
-	}
-	if c.MetricsAddr == ":9090" {
-		c.MetricsAddr = l.String("METRICS_ADDR", ":9197")
 	}
 	return c, errors.Join(l.Err(), c.validate())
 }

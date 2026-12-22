@@ -105,9 +105,6 @@ type Totals struct {
 // Rates lists the VAT rates, highest first (same as finance).
 var Rates = []int{2000, 1000, 550, 210, 0}
 
-// VAT returns base × rate, rounded to the cent.
-func VAT(base int64, rateBP int) int64 { return Percent(base, int64(rateBP)) }
-
 // Base is the net amount of one order line.
 type Base struct {
 	LineID     string
@@ -120,21 +117,19 @@ type Base struct {
 // Compute returns the totals of bases minus the per-line discounts.
 func Compute(bases []Base, discounts map[string]int64) Totals {
 	perRate := map[int]int64{}
-	seen := map[int]bool{}
-	var t Totals
+	t := Totals{Breakdown: []RateTotal{}}
 	for _, b := range bases {
 		d := discounts[b.LineID]
 		t.GoodsCents += b.NetCents
 		t.DiscountCents += d
 		perRate[b.VATRateBP] += b.NetCents - d
-		seen[b.VATRateBP] = true
 	}
-	t.Breakdown = []RateTotal{}
 	for _, r := range Rates {
-		if !seen[r] {
+		base, ok := perRate[r]
+		if !ok {
 			continue
 		}
-		rt := RateTotal{RateBP: r, BaseCents: perRate[r], VATCents: VAT(perRate[r], r)}
+		rt := RateTotal{RateBP: r, BaseCents: base, VATCents: Percent(base, int64(r))}
 		t.Breakdown = append(t.Breakdown, rt)
 		t.NetCents += rt.BaseCents
 		t.VATCents += rt.VATCents

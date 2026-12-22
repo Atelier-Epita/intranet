@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/provider"
 )
 
@@ -22,17 +23,14 @@ const ConsentDays = 90
 
 // Mock implements provider.Provider.
 type Mock struct {
-	Now func() time.Time
+	Clock clock.Func
 }
-
-// New returns a mock provider.
-func New() *Mock { return &Mock{Now: time.Now} }
 
 // Name implements provider.Provider.
 func (m *Mock) Name() string { return Name }
 
 func (m *Mock) session(secret string) *provider.Session {
-	exp := m.Now().UTC().Add(ConsentDays * 24 * time.Hour)
+	exp := m.Clock.Now().Add(ConsentDays * 24 * time.Hour)
 	return &provider.Session{Secret: secret, ExpiresAt: &exp}
 }
 
@@ -74,7 +72,7 @@ func (m *Mock) Accounts(_ context.Context, s provider.Session) ([]provider.Accou
 	if !strings.HasPrefix(s.Secret, "mock-") {
 		return nil, provider.ErrCredentials
 	}
-	now := provider.Day(m.Now())
+	now := provider.Day(m.Clock.Now())
 	out := make([]provider.Account, 0, 2)
 	for i, name := range []string{"Compte courant", "Livret A"} {
 		ref := fmt.Sprintf("%s-%d", s.Secret, i)

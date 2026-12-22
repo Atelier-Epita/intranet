@@ -9,8 +9,10 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
-	"github.com/Atelier-Epita/intranet/pkg/outbox"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/provider"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/store"
@@ -46,22 +48,22 @@ type Service struct {
 	Providers provider.Registry
 	Settings  Settings
 	Log       *slog.Logger
-	Now       func() time.Time
+	Clock     clock.Func
 }
 
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
-}
-
+// Errors of missing resources, also returned for those the caller may not read.
 var (
-	errConnNotFound    = problem.NotFound("connection_not_found", "connection not found")
-	errAccountNotFound = problem.NotFound("account_not_found", "account not found")
+	ErrConnNotFound    = problem.NotFound("connection_not_found", "connection not found")
+	ErrAccountNotFound = problem.NotFound("account_not_found", "account not found")
 )
 
-func unavailable(err error) error { return problem.Unavailable("bank store unavailable").Wrap(err) }
+// unavailable maps store errors; nil stays nil.
+func unavailable(err error) error {
+	if err == nil {
+		return nil
+	}
+	return problem.Unavailable("bank store unavailable").Wrap(err)
+}
 
 // providerErr maps provider errors to problems.
 func providerErr(err error) error {
@@ -79,14 +81,14 @@ func providerErr(err error) error {
 // Connection returns a live connection.
 func (s *Service) Connection(ctx context.Context, id string) (Connection, error) {
 	if !ids.Valid(id) {
-		return Connection{}, errConnNotFound
+		return Connection{}, ErrConnNotFound
 	}
-	c, found, err := store.Get[Connection](ctx, s.Store.Connections, bson.D{{Key: "_id", Value: id}, {Key: "deleted_at", Value: nil}})
+	c, found, err := mongox.Get[Connection](ctx, s.Store.Connections, bson.D{{Key: "_id", Value: id}, {Key: "deleted_at", Value: nil}})
 	switch {
 	case err != nil:
 		return c, unavailable(err)
 	case !found:
-		return c, errConnNotFound
+		return c, ErrConnNotFound
 	}
 	return c, nil
 }
@@ -94,14 +96,14 @@ func (s *Service) Connection(ctx context.Context, id string) (Connection, error)
 // Account returns an account.
 func (s *Service) Account(ctx context.Context, id string) (Account, error) {
 	if !ids.Valid(id) {
-		return Account{}, errAccountNotFound
+		return Account{}, ErrAccountNotFound
 	}
-	a, found, err := store.Get[Account](ctx, s.Store.Accounts, store.ByID(id))
+	a, found, err := mongox.Get[Account](ctx, s.Store.Accounts, mongox.ByID(id))
 	switch {
 	case err != nil:
 		return a, unavailable(err)
 	case !found:
-		return a, errAccountNotFound
+		return a, ErrAccountNotFound
 	}
 	return a, nil
 }
@@ -115,40 +117,22 @@ func (s *Service) session(ctx context.Context, c Connection) (provider.Session, 
 	return provider.Session{Secret: secret, ExpiresAt: c.ExpiresAt}, nil
 }
 
-// connEvent builds the outbox message of a connection event.
-func connEvent(ctx context.Context, typ string, c Connection) (outbox.Message, error) {
-	return store.Message(ctx, typ, c.ID, c.SiteID, connectionData(c))
+// event is the event typ of c, none when typ is empty.
+func (c Connection) event(typ string) []docstore.Event {
+	if typ == "" {
+		return nil
+	}
+	return []docstore.Event{{Type: typ, Subject: c.ID, Site: c.SiteID, Data: ConnectionData{
+		ConnectionID: c.ID, SiteID: c.SiteID, Provider: c.Provider, Status: c.Status, ExpiresAt: c.ExpiresAt}}}
 }
 
-// saveConn replaces c and enqueues its event and audit record in one transaction.
-func (s *Service) saveConn(ctx context.Context, c Connection, insert bool, typ, action string, extra ...func(context.Context) error) error {
-	recs := []audit.Record{}
-	if action != "" {
-		recs = append(recs, store.Record(ctx, action, c.ARN().String()))
-	}
-	err := s.Store.Tx(ctx, recs, func(ctx context.Context) error {
-		var err error
-		if insert {
-			_, err = s.Store.Connections.InsertOne(ctx, c)
-		} else {
-			_, err = s.Store.Connections.ReplaceOne(ctx, store.ByID(c.ID), c)
-		}
-		for _, fn := range extra {
-			if err == nil {
-				err = fn(ctx)
-			}
-		}
-		if err != nil || typ == "" {
-			return err
-		}
-		m, err := connEvent(ctx, typ, c)
-		if err != nil {
-			return err
-		}
-		return s.Store.Enqueue(ctx, m)
-	})
-	if err != nil {
-		return unavailable(err)
-	}
-	return nil
+// save runs write with the event typ (if any) and audit record of c in one transaction.
+func (s *Service) save(ctx context.Context, c Connection, typ, action string, write func(ctx context.Context) error) error {
+	eff := docstore.Effects{Events: c.event(typ), Audit: []audit.Record{s.Store.Record(ctx, action, c.ARN().String())}}
+	return unavailable(s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) { return eff, write(ctx) }))
+}
+
+func (s *Service) replace(ctx context.Context, c Connection) error {
+	_, err := s.Store.Connections.ReplaceOne(ctx, mongox.ByID(c.ID), c)
+	return err
 }

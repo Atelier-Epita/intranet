@@ -2,17 +2,21 @@ package payment_test
 
 import (
 	"context"
+	"net/http"
+	"reflect"
 	"testing"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 
+	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/outbox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
 )
 
@@ -55,7 +59,7 @@ func TestSumUpGroupedPayout(t *testing.T) {
 			t.Fatalf("invoice %s %s", inv.Number, inv.Status)
 		}
 	}
-	entries, _ := store.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{{Key: "source.id", Value: p.ID}})
+	entries, _ := mongox.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{{Key: "source.id", Value: p.ID}})
 	if len(entries) != 1 || !entries[0].Balanced() || entries[0].Journal != "BQ" || entries[0].Lines[1].Account != "627000" {
 		t.Fatalf("bank entry %+v", entries)
 	}
@@ -83,35 +87,44 @@ func TestSumUpGroupedPayout(t *testing.T) {
 	}
 }
 
-func TestReimburseExpense(t *testing.T) {
+// TestFailedPaymentRollsBack: when the audit record, written last, is refused, nothing of the
+// payment remains: settled invoice, payment, journal entry and number, event.
+func TestFailedPaymentRollsBack(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.As(testenv.Treasurer)
-	x, err := e.Expenses.Prepare(testenv.As(testenv.Member), expense.Input{SiteID: "paris", Title: "Train", Date: "2026-10-01",
-		Category: "travel", AmountCents: 4800, VATCents: 436})
-	if err == nil {
-		x, err = e.Expenses.Create(ctx, x)
+	inv := e.Issued(t, e.Company(t).ID)
+	in := payment.Input{SiteID: "paris", Date: "2026-10-08", Method: "transfer", Incoming: true, AmountCents: 1000,
+		Allocations: []payment.Allocation{{Kind: payment.KindInvoice, ID: inv.ID, AmountCents: 1000}}}
+	rejectAudit := func(validator bson.M) {
+		t.Helper()
+		if err := e.DB.RunCommand(ctx, bson.D{{Key: "collMod", Value: outbox.Collection}, {Key: "validator", Value: validator}}).Err(); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err == nil {
-		x, err = e.Expenses.Submit(ctx, x)
+	state := func() map[string][]bson.M {
+		t.Helper()
+		out := map[string][]bson.M{}
+		for _, c := range []*mongo.Collection{e.Store.Invoices, e.Store.Payments, e.Store.Journal, e.Store.Counters, e.DB.Collection(outbox.Collection)} {
+			docs, err := mongox.Find[bson.M](ctx, c, bson.D{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			out[c.Name()] = docs
+		}
+		return out
 	}
-	if err == nil {
-		x, err = e.Expenses.Decide(ctx, x, true, "")
+	before := state()
+	rejectAudit(bson.M{"topic": bson.M{"$ne": audit.Topic}})
+	if _, err := e.Payments.Record(ctx, in); problem.From(err).Status != http.StatusServiceUnavailable {
+		t.Fatalf("payment without audit: %v", err)
 	}
-	if err != nil {
-		t.Fatal(err)
+	for name, docs := range state() {
+		if !reflect.DeepEqual(docs, before[name]) {
+			t.Errorf("%s changed: %d documents, %d before", name, len(docs), len(before[name]))
+		}
 	}
-	pay := func(amount int64) error {
-		_, err := e.Payments.Record(ctx, payment.Input{SiteID: "paris", Date: "2026-10-09", Method: "transfer", AmountCents: amount,
-			Allocations: []payment.Allocation{{Kind: payment.KindExpense, ID: x.ID, AmountCents: amount}}})
-		return err
-	}
-	if err := pay(5000); code(err) != "allocation_mismatch" {
-		t.Fatalf("overpay: %v", err)
-	}
-	if err := pay(4800); err != nil {
-		t.Fatal(err)
-	}
-	if x, _ = e.Expenses.Load(ctx, x.ID); x.Status != expense.StatusReimbursed {
-		t.Fatalf("status %s", x.Status)
+	rejectAudit(bson.M{})
+	if _, err := e.Payments.Record(ctx, in); err != nil {
+		t.Fatalf("same payment once audited: %v", err)
 	}
 }

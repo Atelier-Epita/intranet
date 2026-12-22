@@ -3,17 +3,16 @@ package api
 
 import (
 	"context"
-	"net/http"
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Atelier-Epita/intranet/pkg/arn"
+	"github.com/Atelier-Epita/intranet/pkg/attachment"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/project"
+	"github.com/Atelier-Epita/intranet/services/projects/internal/store"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/work"
 )
 
@@ -30,17 +29,11 @@ const (
 	PermFileWrite   = "projects.file.write"
 )
 
-// Authorizer asks authz for decisions.
-type Authorizer interface {
-	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
-	Lookup(ctx context.Context, permission string) (authzclient.Scope, error)
-}
-
 // Handler serves the API.
 type Handler struct {
 	Projects *project.Service
 	Work     *work.Service
-	Authz    Authorizer
+	Authz    authzclient.Authorizer
 }
 
 // Register mounts the routes under /v1/projects and the internal ones under /internal/v1.
@@ -54,35 +47,11 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.POST("/:id/status", h.status)
 	g.POST("/:id/provision", h.provision)
 	h.registerWork(g)
-	r.Group("/internal/v1", principal.RequireAuth()).POST("/attachments/authorize", h.authorizeAttachment)
-}
-
-// params parses the pagination query parameters; after is the last ID seen.
-func params(c *gin.Context) (pagination.Params, string, bool) {
-	p, err := pagination.Parse(c.Query("limit"), c.Query("cursor"))
-	if err != nil {
-		httpx.Fail(c, err)
-		return p, "", false
-	}
-	after := ""
-	if p.After != nil {
-		after = p.After.ID
-	}
-	return p, after, true
-}
-
-// page writes a page of items fetched with limit+1.
-func page[T any](c *gin.Context, items []T, limit int, id func(T) string) {
-	c.JSON(http.StatusOK, pagination.NewPage(items, limit, func(v T) pagination.Cursor { return pagination.Cursor{ID: id(v)} }))
+	attachment.Register(r, store.Service, h.authorizeAttachment)
 }
 
 // uid returns the signed-in user, whose own projects need no permission ("" for API keys).
 func uid(ctx context.Context) string { return principal.FromContext(ctx).SessionUserID() }
-
-func denied(err error) bool {
-	s := problem.From(err).Status
-	return s == http.StatusForbidden || s == http.StatusUnauthorized
-}
 
 // canRead allows owners, members, projects.project.read holders and read_all in admin mode.
 // Unreadable projects are reported as not found.
@@ -91,11 +60,11 @@ func (h *Handler) canRead(ctx context.Context, p project.Project) error {
 		return nil
 	}
 	err := h.Authz.Check(ctx, PermRead, p.ARN(), p.Parents()...)
-	if err == nil || !denied(err) {
+	if err == nil || !authzclient.Denied(err) {
 		return err
 	}
 	if principal.FromContext(ctx).AdminMode {
-		if aerr := h.Authz.Check(ctx, PermReadAll, p.ARN(), p.Parents()...); aerr == nil || !denied(aerr) {
+		if aerr := h.Authz.Check(ctx, PermReadAll, p.ARN(), p.Parents()...); aerr == nil || !authzclient.Denied(aerr) {
 			return aerr
 		}
 	}
@@ -118,12 +87,17 @@ func (h *Handler) canEditWork(ctx context.Context, p project.Project) error {
 	return h.authorize(ctx, PermUpdate, p)
 }
 
-// load returns the readable project of the path.
-func (h *Handler) load(c *gin.Context) (project.Project, bool) {
+type checkFn = func(context.Context, project.Project) error
+
+// load returns the readable project of the path when the caller also passes check (nil to only read).
+func (h *Handler) load(c *gin.Context, check checkFn) (project.Project, bool) {
 	ctx := c.Request.Context()
 	p, err := h.Projects.Load(ctx, c.Param("id"))
 	if err == nil {
 		err = h.canRead(ctx, p)
+	}
+	if err == nil && check != nil {
+		err = check(ctx, p)
 	}
 	if err != nil {
 		httpx.Fail(c, err)
@@ -132,20 +106,7 @@ func (h *Handler) load(c *gin.Context) (project.Project, bool) {
 	return p, true
 }
 
-// loadFor returns the readable project of the path when the caller passes check.
-func (h *Handler) loadFor(c *gin.Context, check func(context.Context, project.Project) error) (project.Project, bool) {
-	p, ok := h.load(c)
-	if !ok {
-		return p, false
-	}
-	if err := check(c.Request.Context(), p); err != nil {
-		httpx.Fail(c, err)
-		return p, false
-	}
-	return p, true
-}
-
-func (h *Handler) can(perm string) func(context.Context, project.Project) error {
+func (h *Handler) can(perm string) checkFn {
 	return func(ctx context.Context, p project.Project) error { return h.authorize(ctx, perm, p) }
 }
 

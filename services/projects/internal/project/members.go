@@ -9,9 +9,10 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
-	"github.com/Atelier-Epita/intranet/services/projects/internal/clients"
-	"github.com/Atelier-Epita/intranet/services/projects/internal/store"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 )
 
 // Membership mirrors one authz assignment of a project role to a user.
@@ -26,20 +27,20 @@ type Membership struct {
 
 // RoleEvent is an authz role change.
 type RoleEvent struct {
-	ID        string
-	Name      string
-	Scope     string
-	ProjectID string
-	Deleted   bool
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Scope     string `json:"scope"`
+	ProjectID string `json:"project_id"`
+	Deleted   bool   `json:"-"`
 }
 
 // Assignment is an authz assignment change.
 type Assignment struct {
-	ID          string
-	RoleID      string
-	SubjectKind string
-	SubjectID   string
-	Active      bool
+	ID          string `json:"id"`
+	RoleID      string `json:"role_id"`
+	SubjectKind string `json:"subject_kind"`
+	SubjectID   string `json:"subject_id"`
+	Active      bool   `json:"-"`
 }
 
 // RoleChanged records the project of a role; deleting a role ends its memberships.
@@ -54,7 +55,7 @@ func (s *Service) RoleChanged(ctx context.Context, r RoleEvent) error {
 		return nil
 	}
 	if _, err := s.Store.Memberships.UpdateMany(ctx, bson.D{{Key: "role_id", Value: r.ID}},
-		bson.D{{Key: "$set", Value: bson.D{{Key: "active", Value: false}, {Key: "updated_at", Value: s.now()}}}}); err != nil {
+		bson.D{{Key: "$set", Value: bson.D{{Key: "active", Value: false}, {Key: "updated_at", Value: s.Clock.Now()}}}}); err != nil {
 		return unavailable(err)
 	}
 	return s.SyncMembers(ctx, r.ProjectID)
@@ -63,7 +64,7 @@ func (s *Service) RoleChanged(ctx context.Context, r RoleEvent) error {
 // roleProject returns the project of a role ("" for global or unknown roles), asking authz once
 // for roles not seen yet.
 func (s *Service) roleProject(ctx context.Context, roleID string) (string, error) {
-	m, found, err := store.Get[RoleMapping](ctx, s.Store.Roles, store.ByID(roleID))
+	m, found, err := mongox.Get[RoleMapping](ctx, s.Store.Roles, mongox.ByID(roleID))
 	if err != nil {
 		return "", unavailable(err)
 	}
@@ -72,7 +73,7 @@ func (s *Service) roleProject(ctx context.Context, roleID string) (string, error
 	}
 	r, err := s.Roles.Role(ctx, roleID)
 	switch {
-	case errors.Is(err, clients.ErrNotFound):
+	case errors.Is(err, svcclient.ErrNotFound):
 		return "", nil
 	case err != nil:
 		return "", err
@@ -93,8 +94,8 @@ func (s *Service) AssignmentChanged(ctx context.Context, a Assignment) error {
 	if err != nil || pid == "" {
 		return err
 	}
-	m := Membership{ID: a.ID, ProjectID: pid, RoleID: a.RoleID, UserID: a.SubjectID, Active: a.Active, UpdatedAt: s.now()}
-	if _, err := s.Store.Memberships.ReplaceOne(ctx, store.ByID(a.ID), m, options.Replace().SetUpsert(true)); err != nil {
+	m := Membership{ID: a.ID, ProjectID: pid, RoleID: a.RoleID, UserID: a.SubjectID, Active: a.Active, UpdatedAt: s.Clock.Now()}
+	if _, err := s.Store.Memberships.ReplaceOne(ctx, mongox.ByID(a.ID), m, options.Replace().SetUpsert(true)); err != nil {
 		return unavailable(err)
 	}
 	return s.SyncMembers(ctx, pid)
@@ -107,12 +108,8 @@ func (s *Service) SyncMembers(ctx context.Context, projectID string) error {
 		bson.D{{Key: "project_id", Value: projectID}, {Key: "active", Value: true}}).Decode(&holders); err != nil {
 		return unavailable(err)
 	}
-	_, err := s.mutate(ctx, projectID, func(p *Project) (string, []eventstore.Change, error) {
-		changes := applyMembers(p, holders)
-		if len(changes) == 0 {
-			return "", nil, nil
-		}
-		return "member_sync", changes, nil
+	_, err := s.mutate(ctx, projectID, "member_sync", audit.Success, func(p *Project) []eventstore.Change {
+		return applyMembers(p, holders)
 	})
 	if errors.Is(err, errNotFound) {
 		return nil
@@ -152,17 +149,17 @@ func applyMembers(p *Project, holders []string) []eventstore.Change {
 // assignments); owned projects are kept and flagged owner_erased.
 func (s *Service) EraseMember(ctx context.Context, uid string) error {
 	if _, err := s.Store.Memberships.UpdateMany(ctx, bson.D{{Key: "user_id", Value: uid}},
-		bson.D{{Key: "$set", Value: bson.D{{Key: "active", Value: false}, {Key: "updated_at", Value: s.now()}}}}); err != nil {
+		bson.D{{Key: "$set", Value: bson.D{{Key: "active", Value: false}, {Key: "updated_at", Value: s.Clock.Now()}}}}); err != nil {
 		return unavailable(err)
 	}
-	found, err := store.Find[Project](ctx, s.Store.Projects, bson.D{{Key: "deleted_at", Value: nil}, {Key: "$or", Value: bson.A{
+	found, err := mongox.Find[Project](ctx, s.Store.Projects, bson.D{{Key: "deleted_at", Value: nil}, {Key: "$or", Value: bson.A{
 		bson.D{{Key: "member_ids", Value: uid}}, bson.D{{Key: "owner_id", Value: uid}, {Key: "owner_erased", Value: bson.D{{Key: "$ne", Value: true}}}},
 	}}}, options.Find().SetProjection(bson.D{{Key: "_id", Value: 1}}))
 	if err != nil {
 		return unavailable(err)
 	}
 	for _, f := range found {
-		_, err := s.mutate(ctx, f.ID, func(p *Project) (string, []eventstore.Change, error) {
+		_, err := s.mutate(ctx, f.ID, "erase_member", audit.Success, func(p *Project) []eventstore.Change {
 			var changes []eventstore.Change
 			if p.OwnerID == uid && !p.OwnerErased {
 				p.OwnerErased = true
@@ -171,11 +168,7 @@ func (s *Service) EraseMember(ctx context.Context, uid string) error {
 				}})
 			}
 			members := slices.DeleteFunc(slices.Clone(p.MemberIDs), func(m string) bool { return m == uid || m == p.OwnerID })
-			changes = append(changes, applyMembers(p, members)...)
-			if len(changes) == 0 {
-				return "", nil, nil
-			}
-			return "erase_member", changes, nil
+			return append(changes, applyMembers(p, members)...)
 		})
 		if err != nil && !errors.Is(err, errNotFound) {
 			return err

@@ -4,18 +4,16 @@ package testenv
 
 import (
 	"context"
-	"io"
-	"log/slog"
 	"slices"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/eventsync"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/guilds"
@@ -26,39 +24,17 @@ import (
 
 // Env groups the services wired on a fresh database.
 type Env struct {
+	testkit.Outbox
 	Store   *store.Store
 	Discord *discordapi.Fake
 	Authz   *Authz
 	Source  *Source
-	Clock   *Clock
+	Clock   *testkit.Clock
 	Guilds  *guilds.Service
 	Roles   *rolesync.Syncer
 	Events  *eventsync.Syncer
 	Links   *links.Service
 }
-
-// Clock is a settable time source.
-type Clock struct {
-	mu sync.Mutex
-	T  time.Time
-}
-
-// Now returns the clock time.
-func (c *Clock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.T
-}
-
-// Set moves the clock.
-func (c *Clock) Set(t time.Time) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.T = t
-}
-
-// Logger discards logs.
-func Logger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
 // New starts MongoDB (skipped with -short) and wires the services.
 func New(t testing.TB) *Env {
@@ -68,26 +44,22 @@ func New(t testing.TB) *Env {
 	if err := st.EnsureIndexes(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	clock := &Clock{T: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)}
-	fake, az, src := discordapi.NewFake(), NewAuthz(), &Source{Events: map[string]eventsync.PublicEvent{}}
-	roles := &rolesync.Syncer{Store: st, API: fake, Roles: az, Log: Logger(), Now: clock.Now}
+	clock := testkit.NewClock(time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC))
+	fake, src := discordapi.NewFake(), &Source{Events: map[string]eventsync.PublicEvent{}}
+	az := &Authz{Authz: testkit.NewAuthz(), roles: map[string][]string{}}
+	roles := &rolesync.Syncer{Store: st, API: fake, Roles: az, Clock: clock.Now}
 	events := &eventsync.Syncer{Store: st, API: fake, Source: src, PublicURL: "https://atelier.test", Window: 15 * 24 * time.Hour,
-		Log: Logger(), Now: clock.Now}
+		Clock: clock.Now}
 	return &Env{
-		Store: st, Discord: fake, Authz: az, Source: src, Clock: clock, Roles: roles, Events: events,
-		Guilds: &guilds.Service{Store: st, API: fake, Roles: roles, Events: events, Log: Logger(), Now: clock.Now},
+		Outbox: testkit.Outbox{DB: db}, Store: st, Discord: fake, Authz: az, Source: src, Clock: clock, Roles: roles, Events: events,
+		Guilds: &guilds.Service{Store: st, API: fake, Roles: roles, Events: events, Clock: clock.Now},
 		Links: &links.Service{Store: st, API: fake, Roles: roles, ClientID: "42", RedirectURL: "https://atelier.test/app/profile/discord/callback",
-			Now: clock.Now},
+			Clock: clock.Now},
 	}
 }
 
-// As returns ctx carrying a user principal.
-func As(userID string) context.Context {
-	return principal.WithContext(context.Background(), principal.Principal{ID: userID, Kind: principal.KindUser})
-}
-
 // Service returns ctx carrying the discord service principal.
-func Service() context.Context { return store.ServiceContext(context.Background()) }
+func Service() context.Context { return principal.ServiceContext(context.Background(), store.Service) }
 
 // Source is a fake public events API.
 type Source struct {
@@ -138,30 +110,12 @@ func (s *Source) Upcoming(_ context.Context, from, to time.Time) ([]string, erro
 	return out, nil
 }
 
-// Authz is a fake authorizer: grants per user and permission, roles per user.
+// Authz adds to the shared fake the global roles of users and the step-up that
+// discord.guild.authorize requires (users in admin mode have one).
 type Authz struct {
-	mu     sync.Mutex
-	grants map[string]map[string]authzclient.Scope
-	roles  map[string][]string
-	// StepUp lists the users with a fresh step-up.
-	StepUp map[string]bool
-	// Fail makes every call fail with a dependency error.
-	Fail bool
-}
-
-// NewAuthz returns a fake with no grants; every user holds the "DEF" role.
-func NewAuthz() *Authz {
-	return &Authz{grants: map[string]map[string]authzclient.Scope{}, roles: map[string][]string{}, StepUp: map[string]bool{}}
-}
-
-// Grant gives perm on scope to user.
-func (a *Authz) Grant(user, perm string, s authzclient.Scope) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.grants[user] == nil {
-		a.grants[user] = map[string]authzclient.Scope{}
-	}
-	a.grants[user][perm] = s
+	*testkit.Authz
+	mu    sync.Mutex
+	roles map[string][]string
 }
 
 // SetRoles sets the global roles of a user (the default role "DEF" is always added).
@@ -185,33 +139,11 @@ func (a *Authz) UserRoles(_ context.Context, ids []string) (map[string][]string,
 	return out, nil
 }
 
-// Check implements api.Authorizer (discord.guild.authorize is sensitive).
-func (a *Authz) Check(ctx context.Context, perm string, target arn.ARN, _ ...arn.ARN) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	p := principal.FromContext(ctx)
-	switch {
-	case a.Fail:
-		return problem.Unavailable("authorization service unavailable")
-	case !p.Authenticated():
-		return problem.Unauthorized("authentication required")
-	}
-	s, ok := a.grants[p.ID][perm]
-	if !ok || !s.All && !slices.Contains(s.IDs, target.Leaf().ID) {
-		return problem.Forbidden("permission denied")
-	}
-	if perm == "discord.guild.authorize" && !a.StepUp[p.ID] {
+// Check implements authzclient.Authorizer.
+func (a *Authz) Check(ctx context.Context, perm string, target arn.ARN, parents ...arn.ARN) error {
+	err := a.Authz.Check(ctx, perm, target, parents...)
+	if err == nil && perm == "discord.guild.authorize" && !principal.FromContext(ctx).AdminMode {
 		return problem.Forbidden("a recent passkey validation is required").WithCode("step_up_required")
 	}
-	return nil
-}
-
-// Lookup implements api.Authorizer.
-func (a *Authz) Lookup(ctx context.Context, perm string) (authzclient.Scope, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.Fail {
-		return authzclient.Scope{}, problem.Unavailable("authorization service unavailable")
-	}
-	return a.grants[principal.FromContext(ctx).ID][perm], nil
+	return err
 }

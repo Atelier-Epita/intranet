@@ -130,13 +130,13 @@ func TestScanning(t *testing.T) {
 	o := s.produced(t, 1, 0)
 	v := s.units(t, o)[0]
 	for _, typed := range []string{v.Code, " " + v.Code + " ", "p-" + v.Code[2:]} {
-		got, err := s.Production.Scanned(ctx, typed)
-		if err != nil || got.ID != v.ID || len(got.Tasks) != 2 || len(got.Children) != 0 {
+		got, err := s.Production.ByCode(ctx, typed)
+		if err != nil || got.ID != v.ID {
 			t.Fatalf("scan %q: %+v %v", typed, got, err)
 		}
 	}
 	for _, bad := range []string{"", "A-7K3QZ0MD", "P-ZZZZZZZZ", "nope"} {
-		code(t, mustFail(s.Production.Scanned(ctx, bad)), "item_not_found")
+		code(t, mustFail(s.Production.ByCode(ctx, bad)), "item_not_found")
 	}
 	code(t, mustFail(s.Production.Item(ctx, "nope")), "item_not_found")
 	code(t, mustFail(s.Production.Task(ctx, "nope")), "task_not_found")
@@ -145,7 +145,7 @@ func TestScanning(t *testing.T) {
 func TestProgress(t *testing.T) {
 	s := newShop(t)
 	o := s.produced(t, 3, 1)
-	p, err := s.Production.Progress(ctx, production.ItemFilter{Scope: everything, OrderID: o.ID})
+	p, err := s.Production.Progress(ctx, everything, o.ID, "")
 	if err != nil || p.Items != 4 || p.Done != 0 || p.Percent != 0 || p.TasksTotal != 7 || p.Tasks["todo"] != 7 {
 		t.Fatalf("initial progress %+v %v", p, err)
 	}
@@ -157,11 +157,11 @@ func TestProgress(t *testing.T) {
 	if _, err := s.Production.UpdateItem(ctx, bag.Item, production.ItemPatch{Status: &done}); err != nil {
 		t.Fatal(err)
 	}
-	p, err = s.Production.Progress(ctx, production.ItemFilter{Scope: everything, ProjectID: o.ProjectID})
+	p, err = s.Production.Progress(ctx, everything, "", o.ProjectID)
 	if err != nil || p.Items != 4 || p.Done != 2 || p.Percent != 50 || p.Tasks["done"] != 2 || p.Tasks["todo"] != 5 {
 		t.Fatalf("progress %+v %v", p, err)
 	}
-	p, err = s.Production.Progress(ctx, production.ItemFilter{Scope: authzclient.Scope{Sites: []string{"lyon"}}, OrderID: o.ID})
+	p, err = s.Production.Progress(ctx, authzclient.Scope{Sites: []string{"lyon"}}, o.ID, "")
 	if err != nil || p.Items != 0 || p.TasksTotal != 0 {
 		t.Fatalf("out of scope %+v %v", p, err)
 	}

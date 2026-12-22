@@ -7,6 +7,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
@@ -28,23 +30,20 @@ func (s *Service) Convert(ctx context.Context, q Quote) (Quote, invoice.Invoice,
 	if err != nil {
 		return q, inv, err
 	}
-	inv.QuoteID, inv.UpdatedAt = q.ID, s.now()
-	inv.SearchTerms = s.Store.Terms(inv.Texts()...)
+	inv.QuoteID, inv.UpdatedAt = q.ID, s.Clock.Now()
+	inv.SearchTerms = s.Store.Index.Terms(inv.Texts()...)
 	q.InvoiceID = inv.ID
 	q.Version++
-	q.UpdatedAt = s.now()
-	err = s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
+	q.UpdatedAt = s.Clock.Now()
+	err = s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
 		if err := store.Put(ctx, s.Store.Invoices, inv.ID, inv.Version, inv); err != nil {
-			return store.Effects{}, err
+			return docstore.Effects{}, err
 		}
-		eff := invoice.CreatedEffects(ctx, inv)
-		eff.Add(effects(ctx, q, EventConverted, "convert"))
+		eff := s.Invoices.Effects(ctx, inv, invoice.EventCreated, "create")
+		eff.Add(s.effects(ctx, q, EventConverted, "convert"))
 		return eff, store.Put(ctx, s.Store.Quotes, q.ID, q.Version, q)
 	})
-	if err != nil {
-		return q, inv, unavailable(err)
-	}
-	return q, inv, nil
+	return q, inv, store.Problem(err, "quote")
 }
 
 // Render returns the PDF of q with the current seller and customer details.
@@ -62,16 +61,15 @@ func (s *Service) Render(ctx context.Context, q Quote) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		d.Buyer = doc.Party{Name: c.Name, SIREN: c.SIREN, SIRET: c.SIRET, VATNumber: c.VATNumber, Line1: c.Address.Line1,
-			Line2: c.Address.Line2, PostalCode: c.Address.PostalCode, City: c.Address.City, Country: c.Address.Country}
+		d.Buyer = invoice.BuyerOf(c).Party()
 	}
 	return pdf.Render(d)
 }
 
 // ExpireDue marks sent quotes past their validity date as expired.
 func (s *Service) ExpireDue(ctx context.Context) (int, error) {
-	due, err := store.Find[Quote](ctx, s.Store.Quotes, bson.D{{Key: "status", Value: StatusSent},
-		{Key: "valid_until", Value: bson.D{{Key: "$lt", Value: s.today()}}}, {Key: "deleted_at", Value: nil}},
+	due, err := mongox.Find[Quote](ctx, s.Store.Quotes, mongox.NotDeleted(bson.D{{Key: "status", Value: StatusSent},
+		{Key: "valid_until", Value: bson.D{{Key: "$lt", Value: s.today()}}}}),
 		options.Find().SetLimit(200))
 	if err != nil {
 		return 0, err

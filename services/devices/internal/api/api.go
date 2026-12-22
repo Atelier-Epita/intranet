@@ -9,9 +9,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
+	"github.com/Atelier-Epita/intranet/pkg/attachment"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/device"
@@ -30,12 +30,6 @@ const (
 	PermFileManage = "devices.file.manage"
 )
 
-// Authorizer asks authz for decisions.
-type Authorizer interface {
-	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
-	Lookup(ctx context.Context, permission string) (authzclient.Scope, error)
-}
-
 // Labels renders item labels.
 type Labels interface {
 	LabelSVG(ctx context.Context, itemID, template string) ([]byte, error)
@@ -49,7 +43,7 @@ type Handler struct {
 	Labels  Labels
 	// SalesLabels renders the labels of production items (jobs whose source is "sales").
 	SalesLabels Labels
-	Authz       Authorizer
+	Authz       authzclient.Authorizer
 }
 
 // Register mounts the routes.
@@ -84,7 +78,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	u.POST("/:id/logs", h.logJob)
 	u.GET("/:id/prints", h.listPrints)
 
-	r.POST("/internal/v1/attachments/authorize", principal.RequireAuth(), h.authorizeAttachment)
+	attachment.Register(r, "devices", h.authorizeAttachment)
 }
 
 // isDevice reports whether the principal is a device API key.
@@ -96,31 +90,7 @@ func isDevice(p principal.Principal) bool {
 func (h *Handler) usersOnly(c *gin.Context) {
 	if isDevice(principal.FromContext(c.Request.Context())) {
 		httpx.Fail(c, problem.Forbidden("device keys may only call the agent API"))
-		return
 	}
-	c.Next()
-}
-
-// params parses the pagination query parameters and returns the cursor ID.
-func params(c *gin.Context) (pagination.Params, string, bool) {
-	p, err := pagination.Parse(c.Query("limit"), c.Query("cursor"))
-	if err != nil {
-		httpx.Fail(c, err)
-		return p, "", false
-	}
-	if p.After == nil {
-		return p, "", true
-	}
-	return p, p.After.ID, true
-}
-
-// page writes a page of items fetched with limit+1, or fails.
-func page[T any](c *gin.Context, items []T, err error, limit int, id func(T) string) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, pagination.NewPage(items, limit, func(t T) pagination.Cursor { return pagination.Cursor{ID: id(t)} }))
 }
 
 // plainDenial reports a plain permission denial (not step-up, admin mode or dependency errors).
@@ -152,11 +122,11 @@ func (h *Handler) loadDevice(c *gin.Context, perm string) (model.Device, bool) {
 	ctx := c.Request.Context()
 	d, err := h.Devices.Load(ctx, c.Param("id"))
 	if err == nil {
-		err = h.Authz.Check(ctx, PermRead, d.ARN(), model.SiteARN(d.SiteID))
+		err = h.Authz.Check(ctx, PermRead, d.ARN(), arn.Site(d.SiteID))
 		err = readable(err, device.ErrNotFound)
 	}
 	if err == nil && perm != PermRead {
-		err = h.Authz.Check(ctx, perm, d.ARN(), model.SiteARN(d.SiteID))
+		err = h.Authz.Check(ctx, perm, d.ARN(), arn.Site(d.SiteID))
 	}
 	if err != nil {
 		httpx.Fail(c, err)
@@ -167,9 +137,9 @@ func (h *Handler) loadDevice(c *gin.Context, perm string) (model.Device, bool) {
 
 // submitParents are the parents of a devices.job.submit check.
 func submitParents(site, project string) []arn.ARN {
-	ps := []arn.ARN{model.SiteARN(site)}
+	ps := []arn.ARN{arn.Site(site)}
 	if project != "" {
-		ps = append(ps, model.ProjectARN(site, project))
+		ps = append(ps, arn.Project(site, project))
 	}
 	return ps
 }

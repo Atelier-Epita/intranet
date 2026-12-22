@@ -28,22 +28,9 @@ func (a *Authorizer) Roles(ctx context.Context, p principal.Principal) (global, 
 	default:
 		return nil, nil, nil
 	}
-	ids, err := a.dir.SubjectRoleIDs(ctx, kind, p.ID)
+	roles, err := a.roles(ctx, kind, p.ID)
 	if err != nil {
 		return nil, nil, err
-	}
-	roles, err := a.dir.RolesByIDs(ctx, ids)
-	if err != nil {
-		return nil, nil, err
-	}
-	if kind == model.SubjectUser {
-		r, err := a.defaultRole(ctx)
-		if err != nil {
-			return nil, nil, err
-		}
-		if r != nil {
-			roles = append(roles, *r)
-		}
 	}
 	for _, r := range roles {
 		switch {

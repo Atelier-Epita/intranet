@@ -2,7 +2,6 @@ package outbox
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -11,7 +10,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/lease"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 )
 
@@ -22,25 +21,24 @@ type Publisher interface {
 
 const (
 	lockID    = "outbox-relay"
+	lockTTL   = 15 * time.Second
 	batchSize = 200
 )
 
 // Relay publishes outbox messages while holding a lease.
 type Relay struct {
 	coll     *mongo.Collection
-	locks    *mongo.Collection
+	lease    *lease.Lease
 	pub      Publisher
 	log      *slog.Logger
-	owner    string
 	Interval time.Duration
-	Lease    time.Duration
 }
 
 // NewRelay returns a relay for db.
 func NewRelay(db *mongo.Database, pub Publisher, log *slog.Logger) *Relay {
 	return &Relay{
-		coll: mongox.Primary(db.Collection(Collection)), locks: db.Collection("locks"),
-		pub: pub, log: log, owner: ids.New(), Interval: 250 * time.Millisecond, Lease: 15 * time.Second,
+		coll: mongox.Primary(db.Collection(Collection)), lease: lease.New(db, lockID, lockTTL),
+		pub: pub, log: log, Interval: 250 * time.Millisecond,
 	}
 }
 
@@ -49,7 +47,7 @@ func (r *Relay) Run(ctx context.Context) error {
 	t := time.NewTicker(r.Interval)
 	defer t.Stop()
 	for {
-		leader, err := r.acquire(ctx)
+		leader, err := r.lease.Acquire(ctx)
 		if err != nil && ctx.Err() == nil {
 			r.log.WarnContext(ctx, "outbox lease failed", "err", err)
 		}
@@ -68,24 +66,6 @@ func (r *Relay) Run(ctx context.Context) error {
 		case <-t.C:
 		}
 	}
-}
-
-// acquire takes or renews the relay lease.
-func (r *Relay) acquire(ctx context.Context) (bool, error) {
-	now := time.Now()
-	filter := bson.D{{Key: "_id", Value: lockID}, {Key: "$or", Value: bson.A{
-		bson.D{{Key: "owner", Value: r.owner}},
-		bson.D{{Key: "expires_at", Value: bson.D{{Key: "$lt", Value: now}}}},
-	}}}
-	update := bson.D{{Key: "$set", Value: bson.D{{Key: "owner", Value: r.owner}, {Key: "expires_at", Value: now.Add(r.Lease)}}}}
-	err := r.locks.FindOneAndUpdate(ctx, filter, update, options.FindOneAndUpdate().SetUpsert(true)).Err()
-	switch {
-	case err == nil, errors.Is(err, mongo.ErrNoDocuments):
-		return true, nil
-	case mongox.IsDuplicate(err):
-		return false, nil
-	}
-	return false, err
 }
 
 // Flush publishes one batch and deletes it; it returns the number of messages sent.

@@ -8,11 +8,10 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/inventory/internal/store"
 )
 
 // Delete soft-deletes an item; it is purged after the purge delay.
@@ -21,11 +20,10 @@ func (s *Service) Delete(ctx context.Context, id string) (Item, error) {
 	if err != nil {
 		return it, err
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	purge := now.Add(s.PurgeDelay)
-	expected := it.Version
 	it.DeletedAt, it.PurgeAt = &now, &purge
-	err = s.save(ctx, &it, expected, "delete", eventstore.Change{Type: EventDeleted, Data: DeletedData{PurgeAt: purge}})
+	err = s.save(ctx, &it, "delete", eventstore.Change{Type: EventDeleted, Data: DeletedData{PurgeAt: purge}})
 	return it, err
 }
 
@@ -44,9 +42,8 @@ func (s *Service) Restore(ctx context.Context, id string) (Item, error) {
 		}
 		it.LocationID, it.LocationPath = "", ""
 	}
-	expected := it.Version
 	it.DeletedAt, it.PurgeAt = nil, nil
-	err = s.save(ctx, &it, expected, "restore", eventstore.Change{Type: EventRestored, Data: RestoredData{}})
+	err = s.save(ctx, &it, "restore", eventstore.Change{Type: EventRestored, Data: RestoredData{}})
 	return it, err
 }
 
@@ -56,27 +53,22 @@ func (s *Service) Purge(ctx context.Context, id string, forced bool) error {
 	if err != nil {
 		return err
 	}
-	rec := store.Record(ctx, "inventory.item.purge", it.ARN().String())
-	msg, err := store.Message(ctx, EventPurged, it.ID, it.SiteID,
-		PurgedData{ItemID: it.ID, SiteID: it.SiteID, ARN: it.ARN().String(), Forced: forced})
-	if err != nil {
-		return problem.Internal(err)
-	}
-	err = s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
+	rec := s.Store.Record(ctx, "inventory.item.purge", it.ARN().String())
+	eff := docstore.Effects{Audit: []audit.Record{rec}, Events: []docstore.Event{{Type: EventPurged, Subject: it.ID, Site: it.SiteID,
+		Data: PurgedData{ItemID: it.ID, SiteID: it.SiteID, ARN: it.ARN().String(), Forced: forced}}}}
+	err = s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
 		res, err := s.Store.Items.DeleteOne(ctx, bson.D{{Key: "_id", Value: id}, {Key: "version", Value: it.Version}})
 		if err != nil {
-			return err
+			return eff, err
 		}
 		if res.DeletedCount == 0 {
-			return errConcurrent
+			return eff, errConcurrent
 		}
 		if _, err := s.Store.EventLog.DeleteMany(ctx, bson.D{{Key: "aggregate_id", Value: id}}); err != nil {
-			return err
+			return eff, err
 		}
-		if _, err := s.Store.Plans.DeleteMany(ctx, bson.D{{Key: "item_id", Value: id}}); err != nil {
-			return err
-		}
-		return s.Store.Enqueue(ctx, msg)
+		_, err = s.Store.Plans.DeleteMany(ctx, bson.D{{Key: "item_id", Value: id}})
+		return eff, err
 	})
 	if err != nil && !errors.Is(err, errConcurrent) {
 		return unavailable(err)
@@ -86,26 +78,15 @@ func (s *Service) Purge(ctx context.Context, id string, forced bool) error {
 
 // PurgeDue purges items whose purge delay has elapsed; it returns the number purged.
 func (s *Service) PurgeDue(ctx context.Context) (int, error) {
-	ctx = principal.WithContext(ctx, principal.Principal{ID: "inventory", Kind: principal.KindService})
-	cur, err := mongox.Primary(s.Store.Items).Find(ctx, bson.D{{Key: "purge_at", Value: bson.D{{Key: "$lte", Value: s.now()}}}},
+	due, err := mongox.Find[Item](ctx, mongox.Primary(s.Store.Items), bson.D{{Key: "purge_at", Value: bson.D{{Key: "$lte", Value: s.Clock.Now()}}}},
 		options.Find().SetProjection(bson.D{{Key: "_id", Value: 1}}).SetLimit(500))
-	if err != nil {
-		return 0, err
-	}
-	var due []struct {
-		ID string `bson:"_id"`
-	}
-	if err := cur.All(ctx, &due); err != nil {
-		return 0, err
-	}
 	n := 0
-	var errs []error
-	for _, d := range due {
-		if err := s.Purge(ctx, d.ID, false); err != nil {
-			errs = append(errs, err)
+	for _, it := range due {
+		if perr := s.Purge(ctx, it.ID, false); perr != nil {
+			err = errors.Join(err, perr)
 			continue
 		}
 		n++
 	}
-	return n, errors.Join(errs...)
+	return n, err
 }

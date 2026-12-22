@@ -2,19 +2,13 @@ package rpc
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	authzv1 "github.com/Atelier-Epita/intranet/pkg/gen/authz/v1"
-	"github.com/Atelier-Epita/intranet/pkg/gen/authz/v1/authzv1connect"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/authorizer"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/schema"
@@ -34,19 +28,10 @@ func (f *fakeDecider) Subjects(_ context.Context, perm, target string, parents [
 }
 
 func TestLookupSubjects(t *testing.T) {
-	seed := make([]byte, ed25519.SeedSize)
-	_, _ = rand.Read(seed)
-	signer, _ := principal.NewSigner(base64.StdEncoding.EncodeToString(seed))
-	verifier, _ := principal.NewVerifier(signer.PublicKey())
 	d := &fakeDecider{}
-	path, h := authzv1connect.NewAuthzServiceHandler(&Handler{Decider: d, Keys: fakeKeys{}, Verifier: verifier})
-	mux := http.NewServeMux()
-	mux.Handle(path, h)
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-	c := authzv1connect.NewAuthzServiceClient(srv.Client(), srv.URL)
-	svc, _ := signer.Sign(principal.Principal{ID: "notifications", Kind: principal.KindService})
-	user, _ := signer.Sign(principal.Principal{ID: "u1", Kind: principal.KindUser})
+	c, sign := serve(t, &Handler{Decider: d})
+	svc := sign("notifications", principal.KindService)
+	user := sign("u1", principal.KindUser)
 	ctx := context.Background()
 	call := func(tok, perm string) (*connect.Response[authzv1.LookupSubjectsResponse], error) {
 		return c.LookupSubjects(ctx, connect.NewRequest(&authzv1.LookupSubjectsRequest{PrincipalToken: tok, Permission: perm,

@@ -21,7 +21,7 @@ func TestAPIKeyIsNotItsOwner(t *testing.T) {
 	ePath, pPath := "/v1/finance/expenses/"+e["id"].(string), "/v1/finance/purchases/"+p["id"].(string)
 	want := func(method, path string, body any, status int) {
 		t.Helper()
-		if w := x.call(method, path, key, body); w.Code != status {
+		if w := x.Call(method, path, key, body); w.Code != status {
 			t.Errorf("%s %s: %d %s", method, path, w.Code, w.Body)
 		}
 	}
@@ -39,7 +39,7 @@ func TestAPIKeyIsNotItsOwner(t *testing.T) {
 	for _, path := range []string{"/v1/finance/expenses", "/v1/finance/purchases"} {
 		want(http.MethodGet, path+"?mine=true", nil, http.StatusForbidden)
 		var page listPage[map[string]any]
-		x.expect(x.call(http.MethodGet, path, key, nil), http.StatusOK, &page)
+		x.Expect(x.Call(http.MethodGet, path, key, nil), http.StatusOK, &page)
 		if len(page.Items) != 0 {
 			t.Errorf("%s: %d items", path, len(page.Items))
 		}
@@ -54,7 +54,7 @@ func TestAPIKeyIsNotItsOwner(t *testing.T) {
 	want(http.MethodPost, ePath+"/submit", nil, http.StatusOK)
 
 	x.authz.Grant(key, access.ExpenseApprove, paris)
-	if w := x.call(http.MethodPost, ePath+"/approve", key, nil); w.Code != http.StatusForbidden {
+	if w := x.Call(http.MethodPost, ePath+"/approve", key, nil); w.Code != http.StatusForbidden {
 		t.Fatalf("self approval through a key: %d", w.Code)
 	}
 }

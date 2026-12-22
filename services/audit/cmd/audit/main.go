@@ -3,10 +3,6 @@ package main
 
 import (
 	"context"
-	"log/slog"
-	"os"
-	"os/signal"
-	"syscall"
 
 	"golang.org/x/sync/errgroup"
 
@@ -16,6 +12,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/kafkax"
 	"github.com/Atelier-Epita/intranet/pkg/logging"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/service"
 	"github.com/Atelier-Epita/intranet/pkg/telemetry"
 	"github.com/Atelier-Epita/intranet/services/audit/internal/api"
 	"github.com/Atelier-Epita/intranet/services/audit/internal/config"
@@ -23,15 +20,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/audit/internal/store"
 )
 
-func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	err := run(ctx)
-	stop()
-	if err != nil {
-		slog.Error("audit stopped", "err", err)
-		os.Exit(1)
-	}
-}
+func main() { service.Main("audit", run) }
 
 // run wires the service from env vars and serves until ctx is cancelled.
 func run(ctx context.Context) error {

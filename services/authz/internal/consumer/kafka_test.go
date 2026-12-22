@@ -17,6 +17,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/authz/internal/apikeys"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/consumer"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/roles"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/store"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/testenv"
 )
@@ -81,9 +82,10 @@ func TestKafka(t *testing.T) {
 		return found
 	})
 
-	// Consumed: gateway sessions and member erasure.
-	erasure := consumer.Erasure{Keys: e.Keys, Roles: e.Roles, Logins: e.Store, MFA: e.MFA}
-	cons, err := kafkax.NewConsumer(cfg, "authz-test-"+ids.New(), consumer.Topics, consumer.Handler(e.Store, erasure, e.Log), e.Log)
+	// Consumed: gateway sessions and member events.
+	members := consumer.Lifecycle{Keys: e.Keys, Roles: e.Roles, Store: e.Store, MFA: e.MFA}
+	cons, err := kafkax.NewConsumer(cfg, "authz-test-"+ids.New(), consumer.Topics,
+		kafkax.Events("authz", e.Log, consumer.Handler(e.Store, members, e.Log)), e.Log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,15 +99,34 @@ func TestKafka(t *testing.T) {
 		ls, _ := e.Store.ListLogins(ctx, "victim", "", 10)
 		return len(ls) == 1 && ls[0].IP == "10.0.0.1"
 	})
-	if err := prod.Publish(ctx, []outbox.Message{eventMsg(t, consumer.MemberErased, "victim", map[string]string{"id": "victim"})}); err != nil {
+	role, err := e.Roles.Create(ctx, roles.Input{Name: "Lab"}, false)
+	if err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "erasure", func() bool {
-		active, _ := e.Store.FindKeys(ctx, store.KeyFilter{OwnerID: "victim", Active: true})
-		ls, _ := e.Store.ListLogins(ctx, "victim", "", 10)
-		return len(active) == 0 && len(ls) == 0
-	})
-	if as, _ := e.Store.FindAssignments(ctx, store.AssignmentFilter{SubjectKind: model.SubjectUser, SubjectID: "victim"}); len(as) != 0 {
-		t.Fatalf("assignments left: %+v", as)
+	if _, err := e.Roles.Assign(ctx, role.ID, []roles.Subject{{Kind: model.SubjectUser, ID: "victim"}}, model.SourceManual); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Store.InsertFactor(ctx, model.Factor{ID: "f1", UserID: "victim", Kind: model.FactorTOTP}); err != nil {
+		t.Fatal(err)
+	}
+	member := func(typ, what string, cond func(k model.APIKey) bool) {
+		t.Helper()
+		if err := prod.Publish(ctx, []outbox.Message{eventMsg(t, typ, "victim", map[string]string{})}); err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, what, func() bool {
+			got, _, err := e.Store.Key(ctx, k.ID)
+			return err == nil && cond(got)
+		})
+	}
+	member(consumer.MemberDeleted, "suspension", func(k model.APIKey) bool { return k.Suspended })
+	member(consumer.MemberRestored, "resumption", func(k model.APIKey) bool { return !k.Suspended })
+	member(consumer.MemberDeleted, "second suspension", func(k model.APIKey) bool { return k.Suspended })
+	// The erasure removes the suspension last.
+	member(consumer.MemberErased, "erasure", func(k model.APIKey) bool { return k.RevokedAt != nil && !k.Suspended })
+	ls, _ := e.Store.ListLogins(ctx, "victim", "", 10)
+	as, _ := e.Store.FindAssignments(ctx, store.AssignmentFilter{SubjectKind: model.SubjectUser, SubjectID: "victim"})
+	if n, _ := e.MFA.Count(ctx, "victim"); len(ls) != 0 || len(as) != 0 || n != 0 {
+		t.Fatalf("left after the erasure: logins %+v, assignments %+v, %d factors", ls, as, n)
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"net/http"
 
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/provider"
 )
@@ -34,12 +33,8 @@ func (w *Wise) approve(ctx context.Context, req provider.Request, cause error, o
 	if err != nil {
 		return err
 	}
-	h := req.Header.Clone()
-	if h == nil {
-		h = http.Header{}
-	}
-	h.Set(headerApproval, ott)
-	h.Set(headerSignature, base64.StdEncoding.EncodeToString(sig))
-	req.Header = h
+	req.Header = req.Header.Clone()
+	req.Header.Set(headerApproval, ott)
+	req.Header.Set(headerSignature, base64.StdEncoding.EncodeToString(sig))
 	return w.Client.Do(ctx, req, out)
 }

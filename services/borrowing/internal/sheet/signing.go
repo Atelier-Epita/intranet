@@ -11,9 +11,9 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
-	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/document"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/person"
@@ -54,7 +54,7 @@ func (s *Service) RequestSignature(ctx context.Context, id string) (Sheet, error
 	}
 	fields := make([]clients.EnvelopeField, len(doc.Fields))
 	for i, f := range doc.Fields {
-		fields[i] = clients.EnvelopeField{Type: f.Type, Page: f.Page, X: f.X, Y: f.Y, Width: f.Width, Height: f.Height}
+		fields[i] = clients.EnvelopeField(f)
 	}
 	parents := make([]string, 0, 2)
 	for _, p := range sh.Parents() {
@@ -69,10 +69,10 @@ func (s *Service) RequestSignature(ctx context.Context, id string) (Sheet, error
 	if err != nil {
 		return sh, err
 	}
-	now, expected := s.now(), sh.Version
+	now := s.Now.Now()
 	sh.Status = StatusSigning
 	sh.Signing = &Signing{EnvelopeID: env.ID, RequestedBy: principal.FromContext(ctx).ID, RequestedAt: now}
-	err = s.save(ctx, &sh, expected, "request_signature",
+	err = s.save(ctx, &sh, sh.Version, "request_signature",
 		eventstore.Change{Type: EventSignRequested, Data: SigningData{SheetID: sh.ID, EnvelopeID: env.ID}})
 	if err != nil {
 		s.dropEnvelope(ctx, env.ID)
@@ -84,11 +84,11 @@ func (s *Service) RequestSignature(ctx context.Context, id string) (Sheet, error
 func (s *Service) checkSubmittable(ctx context.Context, sh Sheet) error {
 	switch {
 	case sh.Status != StatusDraft:
-		return wrongStatus("sheet_not_draft", "only drafts can be sent for signature")
+		return problem.Conflict("sheet_not_draft", "only drafts can be sent for signature")
 	case len(sh.ItemIDs) == 0:
-		return validation(map[string]string{"item_ids": "required"})
-	case !sh.DueAt.After(s.now()):
-		return validation(map[string]string{"due_at": "future"})
+		return problem.Validation(map[string]string{"item_ids": "required"})
+	case !sh.DueAt.After(s.Now.Now()):
+		return problem.Validation(map[string]string{"due_at": "future"})
 	}
 	if sh.Borrower.Kind == KindExternal {
 		p, err := s.Persons.Load(ctx, sh.Borrower.PersonID)
@@ -96,7 +96,7 @@ func (s *Service) checkSubmittable(ctx context.Context, sh Sheet) error {
 			return err
 		}
 		if p.PhotoKey == "" || p.Status != person.StatusActive {
-			return wrongStatus("identity_photo_required", "an identity document photo is required")
+			return problem.Conflict("identity_photo_required", "an identity document photo is required")
 		}
 	}
 	return nil
@@ -115,7 +115,7 @@ func (s *Service) documentOf(sh Sheet, name string) document.Sheet {
 // signatures reconciliation keeps it pending until it expires or is cancelled by hand).
 func (s *Service) dropEnvelope(ctx context.Context, envelopeID string) {
 	_, err := s.Signatures.Cancel(context.WithoutCancel(ctx), envelopeID)
-	if err != nil && !errors.Is(err, clients.ErrNotFound) && problem.From(err).Code != "envelope_closed" {
+	if err != nil && !errors.Is(err, svcclient.ErrNotFound) && problem.From(err).Code != "envelope_closed" {
 		s.Log.WarnContext(ctx, "signature request not cancelled", "envelope", envelopeID, "err", err)
 	}
 }
@@ -123,14 +123,14 @@ func (s *Service) dropEnvelope(ctx context.Context, envelopeID string) {
 // Session returns the signing session of a sheet awaiting signature.
 func (s *Service) Session(ctx context.Context, sh Sheet) (Session, error) {
 	if sh.Status != StatusSigning || sh.Signing == nil {
-		return Session{}, wrongStatus("sheet_not_signing", "the sheet is not awaiting signature")
+		return Session{}, problem.Conflict("sheet_not_signing", "the sheet is not awaiting signature")
 	}
 	env, err := s.Signatures.Get(ctx, sh.Signing.EnvelopeID)
 	if err != nil {
 		return Session{}, err
 	}
 	if env.Status != clients.EnvelopePending || len(env.Signers) == 0 || env.Signers[0].Token == "" {
-		return Session{}, wrongStatus("signature_closed", "the signature request is closed; refresh the sheet")
+		return Session{}, problem.Conflict("signature_closed", "the signature request is closed; refresh the sheet")
 	}
 	signer := env.Signers[0]
 	png, err := qrcode.Encode(signer.SigningURL, qrcode.Medium, 512)
@@ -148,7 +148,7 @@ func (s *Service) Refresh(ctx context.Context, id string) (Sheet, error) {
 		return sh, err
 	}
 	env, err := s.Signatures.Sync(ctx, sh.Signing.EnvelopeID)
-	if errors.Is(err, clients.ErrNotFound) {
+	if errors.Is(err, svcclient.ErrNotFound) {
 		env, err = clients.Envelope{ID: sh.Signing.EnvelopeID, Owner: sh.ARN().String(), Status: clients.EnvelopeCancelled}, nil
 	}
 	if err != nil {
@@ -164,7 +164,7 @@ func (s *Service) Withdraw(ctx context.Context, id string) (Sheet, error) {
 		return sh, err
 	}
 	if sh.Status != StatusSigning || sh.Signing == nil {
-		return sh, wrongStatus("sheet_not_signing", "the sheet is not awaiting signature")
+		return sh, problem.Conflict("sheet_not_signing", "the sheet is not awaiting signature")
 	}
 	envelopeID := sh.Signing.EnvelopeID
 	if err := s.decline(ctx, &sh, ReasonWithdrawn); err != nil {
@@ -177,12 +177,16 @@ func (s *Service) Withdraw(ctx context.Context, id string) (Sheet, error) {
 // Apply records the outcome of the signature request of a sheet. Envelopes of other owners,
 // stale envelopes and sheets no longer awaiting signature are ignored (idempotent).
 func (s *Service) Apply(ctx context.Context, env clients.Envelope) (Sheet, error) {
-	site, id, ok := SheetOf(env.Owner)
+	owner, err := arn.Parse(env.Owner)
+	if err != nil {
+		return Sheet{}, nil
+	}
+	id, ok := IDOf(owner)
 	if !ok {
 		return Sheet{}, nil
 	}
 	sh, err := s.Load(ctx, id)
-	if problem.From(err).Code == "sheet_not_found" || (err == nil && sh.SiteID != site) {
+	if problem.From(err).Code == "sheet_not_found" || (err == nil && sh.SiteID != owner.Site) {
 		return sh, nil
 	}
 	if err != nil || sh.Status != StatusSigning || sh.Signing == nil || sh.Signing.EnvelopeID != env.ID {
@@ -203,7 +207,7 @@ func (s *Service) signed(ctx context.Context, sh *Sheet, env clients.Envelope) e
 	if env.SignedFileID == "" {
 		return problem.BadGateway("completed envelope without signed document")
 	}
-	now, expected := s.now(), sh.Version
+	now := s.Now.Now()
 	at := now
 	if env.CompletedAt != nil {
 		at = env.CompletedAt.UTC().Truncate(time.Millisecond)
@@ -212,21 +216,12 @@ func (s *Service) signed(ctx context.Context, sh *Sheet, env clients.Envelope) e
 		SignerName: sh.Borrower.Name, SignedAt: at}
 	sh.Status, sh.SubmittedAt, sh.Signing = StatusPending, &now, nil
 	data := SubmittedData{SheetID: sh.ID, EnvelopeID: env.ID, SignatureFileID: env.SignedFileID, SignedAt: at}
-	return s.save(ctx, sh, expected, "submit", eventstore.Change{Type: EventSubmitted, Data: data})
+	return s.save(ctx, sh, sh.Version, "submit", eventstore.Change{Type: EventSubmitted, Data: data})
 }
 
 func (s *Service) decline(ctx context.Context, sh *Sheet, reason string) error {
-	expected, envelopeID := sh.Version, sh.Signing.EnvelopeID
+	envelopeID := sh.Signing.EnvelopeID
 	sh.Status, sh.Signing = StatusDraft, nil
-	return s.save(ctx, sh, expected, "decline_signature", eventstore.Change{Type: EventSignDeclined,
+	return s.save(ctx, sh, sh.Version, "decline_signature", eventstore.Change{Type: EventSignDeclined,
 		Data: SigningData{SheetID: sh.ID, EnvelopeID: envelopeID, Reason: reason}})
-}
-
-// SheetOf returns the site and ID of the sheet named by an owner ARN.
-func SheetOf(owner string) (site, id string, ok bool) {
-	o, err := arn.Parse(owner)
-	if err != nil || o.Service != "borrowing" || len(o.Path) != 1 || o.Leaf().Type != "sheet" || !ids.Valid(o.Leaf().ID) {
-		return "", "", false
-	}
-	return o.Site, o.Leaf().ID, true
 }

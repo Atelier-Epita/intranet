@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/store"
 	. "github.com/Atelier-Epita/intranet/services/discord/internal/testenv"
@@ -17,7 +18,7 @@ import (
 // start opens a linking and returns the state and the verifier stored server-side.
 func start(t *testing.T, e *Env, user string) (string, string) {
 	t.Helper()
-	raw, err := e.Links.Start(As(user), user)
+	raw, err := e.Links.Start(testkit.As(user), user)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,14 +39,14 @@ func start(t *testing.T, e *Env, user string) (string, string) {
 
 func TestLinkFlow(t *testing.T) {
 	e := New(t)
-	ctx := As(User1)
+	ctx := testkit.As(User1)
 	if v, err := e.Links.Get(ctx, User1); err != nil || v.Linked {
 		t.Fatalf("unlinked %+v %v", v, err)
 	}
 	state, verifier := start(t, e, User1)
 	e.Discord.AddCode("code1", verifier, discordapi.User{ID: Discord1, Username: "alice", AvatarURL: "https://cdn/a.png"})
 	// The state belongs to User1 only.
-	if _, err := e.Links.Callback(As("other"), "other", "code1", state); problem.From(err).Code != "invalid_state" {
+	if _, err := e.Links.Callback(testkit.As("other"), "other", "code1", state); problem.From(err).Code != "invalid_state" {
 		t.Fatalf("foreign state: %v", err)
 	}
 	v, err := e.Links.Callback(ctx, User1, "code1", state)
@@ -59,7 +60,7 @@ func TestLinkFlow(t *testing.T) {
 	// Another user cannot link the same Discord account.
 	state2, verifier2 := start(t, e, "u2")
 	e.Discord.AddCode("code2", verifier2, discordapi.User{ID: Discord1})
-	if _, err := e.Links.Callback(As("u2"), "u2", "code2", state2); problem.From(err).Status != http.StatusConflict {
+	if _, err := e.Links.Callback(testkit.As("u2"), "u2", "code2", state2); problem.From(err).Status != http.StatusConflict {
 		t.Fatalf("duplicate: %v", err)
 	}
 	// Relinking to another account replaces the link.
@@ -81,7 +82,7 @@ func TestLinkFlow(t *testing.T) {
 
 func TestCallbackErrors(t *testing.T) {
 	e := New(t)
-	ctx := As(User1)
+	ctx := testkit.As(User1)
 	state, _ := start(t, e, User1)
 	if _, err := e.Links.Callback(ctx, User1, "bad", state); problem.From(err).Code != "invalid_code" {
 		t.Fatalf("bad code: %v", err)

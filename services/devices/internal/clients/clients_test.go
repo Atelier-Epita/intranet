@@ -12,13 +12,16 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 )
 
-type signer struct{ err error }
+type signer struct{}
 
-func (s signer) Sign(p principal.Principal) (string, error) {
-	return "svc-" + p.ID + "-" + string(p.Kind), s.err
+func (signer) Sign(p principal.Principal) (string, error) {
+	return "svc-" + p.ID + "-" + string(p.Kind), nil
 }
+
+const serviceToken = "svc-devices-service"
 
 type request struct{ method, path, token, body string }
 
@@ -37,8 +40,8 @@ func fake(t *testing.T, status int, answer string) (string, *[]request) {
 
 func TestKeys(t *testing.T) {
 	url, calls := fake(t, http.StatusCreated, `{"id":"k1","prefix":"abc","key":"atl_abc_x"}`)
-	k := &Keys{BaseURL: url, HTTP: NewHTTP(time.Second), Signer: signer{}}
-	ctx := context.Background()
+	k := NewKeys(url, time.Second, signer{})
+	ctx := principal.WithToken(context.Background(), "user-token")
 	key, err := k.Create(ctx, "d1", "device d1")
 	if err != nil || key.Secret != "atl_abc_x" || key.Prefix != "abc" {
 		t.Fatalf("create: %+v %v", key, err)
@@ -51,27 +54,23 @@ func TestKeys(t *testing.T) {
 	}
 	want := []string{"POST /internal/v1/devices/d1/api-keys", "POST /internal/v1/devices/d1/api-keys/k1/rotate", "DELETE /internal/v1/devices/d1/api-keys"}
 	for i, c := range *calls {
-		if c.method+" "+c.path != want[i] || c.token != "svc-devices-service" {
+		if c.method+" "+c.path != want[i] || c.token != serviceToken {
 			t.Errorf("call %d: %+v", i, c)
 		}
-	}
-	k.Signer = signer{err: errors.New("no key")}
-	if _, err := k.Create(ctx, "d1", "x"); problem.From(err).Status != 500 {
-		t.Fatalf("signer failure: %v", err)
 	}
 }
 
 func TestInventory(t *testing.T) {
 	url, calls := fake(t, http.StatusOK, `{"id":"i1","kind":"consumable","unit":"g","items":[{"reference":"r1"}]}`)
-	inv := &Inventory{BaseURL: url, HTTP: NewHTTP(time.Second), Signer: signer{}}
+	inv := NewInventory(url, time.Second, signer{})
 	user := principal.WithToken(context.Background(), "user-token")
 	if it, err := inv.Item(user, "i1"); err != nil || it.Unit != "g" {
 		t.Fatalf("item: %+v %v", it, err)
 	}
-	if err := inv.Move(user, "i1", Movement{Type: "out", Quantity: 1, Reference: "r1"}, false); err != nil {
+	if err := inv.Move(user, "i1", Movement{Type: "out", Quantity: 1, Reference: "r1"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := inv.Move(user, "i1", Movement{Type: "out", Quantity: 1, Reference: "r2"}, true); err != nil {
+	if err := inv.Move(context.Background(), "i1", Movement{Type: "out", Quantity: 1, Reference: "r2"}); err != nil {
 		t.Fatal(err)
 	}
 	if found, err := inv.HasMovement(user, "i1", "r1"); err != nil || !found {
@@ -86,7 +85,7 @@ func TestInventory(t *testing.T) {
 	cs := *calls
 	var m Movement
 	_ = json.Unmarshal([]byte(cs[1].body), &m)
-	if cs[0].token != "svc-devices-service" || cs[1].token != "user-token" || cs[2].token != "svc-devices-service" ||
+	if cs[0].token != serviceToken || cs[1].token != "user-token" || cs[2].token != serviceToken || cs[3].token != serviceToken ||
 		cs[1].path != "/v1/inventory/items/i1/movements" || m.Reference != "r1" || cs[3].path != "/v1/inventory/items/i1/movements?limit=200" ||
 		cs[5].path != "/v1/inventory/items/i1/label.svg?template=large" {
 		t.Fatalf("calls %+v", cs)
@@ -94,52 +93,24 @@ func TestInventory(t *testing.T) {
 }
 
 func TestStatusErrors(t *testing.T) {
-	ctx := context.Background()
+	is := func(want error) func(error) bool { return func(err error) bool { return errors.Is(err, want) } }
 	for status, check := range map[int]func(error) bool{
-		http.StatusNotFound:            func(err error) bool { return errors.Is(err, ErrNotFound) },
-		http.StatusForbidden:           func(err error) bool { return errors.Is(err, ErrForbidden) },
-		http.StatusConflict:            func(err error) bool { return errors.Is(err, ErrRejected) },
-		http.StatusServiceUnavailable:  func(err error) bool { return problem.From(err).Status == 503 },
-		http.StatusTeapot:              func(err error) bool { return problem.From(err).Status == 502 },
-		http.StatusUnprocessableEntity: func(err error) bool { return errors.Is(err, ErrRejected) },
+		http.StatusNotFound:            is(svcclient.ErrNotFound),
+		http.StatusForbidden:           is(svcclient.ErrForbidden),
+		http.StatusConflict:            is(ErrRejected),
+		http.StatusUnprocessableEntity: is(ErrRejected),
+		http.StatusServiceUnavailable:  func(err error) bool { return problem.From(err).Status == 503 && !errors.Is(err, ErrRejected) },
 	} {
 		url, _ := fake(t, status, "")
-		inv := &Inventory{BaseURL: url, HTTP: NewHTTP(time.Second), Signer: signer{}}
-		if _, err := inv.Item(ctx, "x"); !check(err) {
+		if err := NewInventory(url, time.Second, signer{}).Move(context.Background(), "x", Movement{}); !check(err) {
 			t.Errorf("%d: %v", status, err)
 		}
-	}
-	url, _ := fake(t, http.StatusOK, "not json")
-	inv := &Inventory{BaseURL: url, HTTP: NewHTTP(time.Second), Signer: signer{}}
-	if _, err := inv.Item(ctx, "x"); problem.From(err).Status != 502 {
-		t.Fatalf("invalid body: %v", err)
-	}
-	if _, err := inv.HasMovement(ctx, "x", "r"); problem.From(err).Status != 502 {
-		t.Fatalf("invalid page: %v", err)
-	}
-	inv.BaseURL = "http://127.0.0.1:1"
-	if err := inv.Move(ctx, "x", Movement{}, true); problem.From(err).Status != 503 {
-		t.Fatalf("unreachable: %v", err)
-	}
-	inv.Signer = signer{err: errors.New("no key")}
-	for _, err := range []error{inv.Move(ctx, "x", Movement{}, true), func() error { _, err := inv.LabelSVG(ctx, "x", ""); return err }(),
-		func() error { _, err := inv.HasMovement(ctx, "x", "r"); return err }()} {
-		if problem.From(err).Status != 500 {
-			t.Errorf("signer failure: %v", err)
-		}
-	}
-	inv.BaseURL = "http://[::1"
-	if _, err := call(ctx, inv.HTTP, "x", http.MethodGet, inv.BaseURL, "", nil); problem.From(err).Status != 500 {
-		t.Fatalf("bad url: %v", err)
-	}
-	if _, err := call(ctx, inv.HTTP, "x", http.MethodPost, "http://x", "", func() {}); problem.From(err).Status != 500 {
-		t.Fatalf("bad body: %v", err)
 	}
 }
 
 func TestSalesLabelSVG(t *testing.T) {
 	url, calls := fake(t, http.StatusOK, `<svg/>`)
-	s := &Sales{BaseURL: url, HTTP: NewHTTP(time.Second), Signer: signer{}}
+	s := NewSales(url, time.Second, signer{})
 	ctx := context.Background()
 	if svg, err := s.LabelSVG(ctx, "i1", "small"); err != nil || string(svg) != "<svg/>" {
 		t.Fatalf("label: %q %v", svg, err)
@@ -148,16 +119,7 @@ func TestSalesLabelSVG(t *testing.T) {
 		t.Fatal(err)
 	}
 	cs := *calls
-	if cs[0].path != "/v1/sales/items/i1/label.svg?template=small" || cs[1].path != "/v1/sales/items/i1/label.svg" || cs[0].token != "svc-devices-service" {
+	if cs[0].path != "/v1/sales/items/i1/label.svg?template=small" || cs[1].path != "/v1/sales/items/i1/label.svg" || cs[0].token != serviceToken {
 		t.Fatalf("calls %+v", cs)
-	}
-	s.Signer = signer{err: errors.New("no key")}
-	if _, err := s.LabelSVG(ctx, "i1", ""); problem.From(err).Status != 500 {
-		t.Fatalf("signer failure: %v", err)
-	}
-	missing, _ := fake(t, http.StatusNotFound, "")
-	s = &Sales{BaseURL: missing, HTTP: NewHTTP(time.Second), Signer: signer{}}
-	if _, err := s.LabelSVG(ctx, "gone", ""); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("missing item: %v", err)
 	}
 }

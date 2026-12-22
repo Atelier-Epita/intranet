@@ -45,14 +45,8 @@ func (h *Handler) views(c *gin.Context, orders ...order.Order) ([]orderView, err
 	}
 	out := make([]orderView, len(orders))
 	for i, o := range orders {
-		next := ""
-		for _, s := range order.Statuses {
-			if s != order.StatusCancelled && o.CanMove(s) {
-				next = s
-			}
-		}
+		next := o.Next()
 		can := func(perm string, ok bool) bool { return ok && allows(scopes[perm], o) }
-		invoiceable := o.Status != order.StatusDraft && o.Editable()
 		out[i] = orderView{Order: o, NextStatus: next, Capabilities: map[string]bool{
 			"edit":    can(order.PermUpdate, o.Editable()),
 			"delete":  can(order.PermDelete, o.Status == order.StatusDraft),
@@ -60,7 +54,7 @@ func (h *Handler) views(c *gin.Context, orders ...order.Order) ([]orderView, err
 			"cancel":  can(order.PermCancel, o.CanMove(order.StatusCancelled)),
 			"advance": can(order.PermUpdate, next != "" && next != order.StatusConfirmed),
 			"quote":   can(order.PermUpdate, o.Editable() && len(o.Lines) > 0),
-			"invoice": can(order.PermUpdate, invoiceable),
+			"invoice": can(order.PermUpdate, o.Status != order.StatusDraft && o.Editable()),
 			"receive": can(order.PermUpdate, o.Editable()),
 			"project": can(order.PermUpdate, o.ProjectID == "" && o.CanProduce()),
 			"sync":    can(order.PermUpdate, o.ProjectID != "" && o.Editable()),
@@ -70,42 +64,30 @@ func (h *Handler) views(c *gin.Context, orders ...order.Order) ([]orderView, err
 }
 
 func (h *Handler) sendOrder(c *gin.Context, status int, o order.Order, err error) {
+	var vs []orderView
+	if err == nil {
+		vs, err = h.views(c, o)
+	}
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	vs, err := h.views(c, o)
-	respond(c, status, firstView(vs), err)
-}
-
-func firstView(vs []orderView) any {
-	if len(vs) == 0 {
-		return nil
-	}
-	return vs[0]
+	c.JSON(status, vs[0])
 }
 
 // loadOrder loads the order of the path and checks perm on it.
 func (h *Handler) loadOrder(c *gin.Context, perm string) (order.Order, bool) {
 	o, err := h.Orders.Load(c.Request.Context(), c.Param("id"))
-	if err == nil {
-		err = h.Authz.Check(c.Request.Context(), perm, o.ARN(), o.Parents()...)
-	}
-	if err != nil {
-		httpx.Fail(c, err)
-		return o, false
-	}
-	return o, true
+	return loaded(h, c, perm, o, err)
 }
 
 func (h *Handler) listOrders(c *gin.Context) {
-	pg, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	var q orderQuery
 	if !ok || !httpx.BindQuery(c, &q) {
 		return
 	}
-	ctx := c.Request.Context()
-	scope, err := h.Authz.Lookup(ctx, order.PermRead)
+	scope, err := h.Authz.Lookup(c.Request.Context(), order.PermRead)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
@@ -114,50 +96,29 @@ func (h *Handler) listOrders(c *gin.Context) {
 	if q.Status != "" {
 		f.Statuses = strings.Split(q.Status, ",")
 	}
-	items, err := h.Orders.List(ctx, f, after, pg.Limit+1)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
+	var vs []orderView
+	list, err := h.Orders.List(c.Request.Context(), f, after, limit+1)
+	if err == nil {
+		vs, err = h.views(c, list...)
 	}
-	hasMore := len(items) > pg.Limit
-	vs, err := h.views(c, items[:min(len(items), pg.Limit)]...)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	if hasMore {
-		vs = append(vs, orderView{Order: items[pg.Limit]})
-	}
-	page(c, vs, pg.Limit, func(v orderView) string { return v.ID })
+	httpx.WritePage(c, vs, err, limit, func(v orderView) string { return v.ID })
 }
 
 func (h *Handler) registerOrders(g *gin.RouterGroup) {
 	g.GET("", h.listOrders)
-	g.POST("", func(c *gin.Context) {
-		var in order.Input
-		if !httpx.BindJSON(c, &in) {
-			return
+	g.POST("", bind(func(c *gin.Context, in order.Input) {
+		o, err := h.Orders.Prepare(c.Request.Context(), in)
+		if o, ok := loaded(h, c, order.PermCreate, o, err); ok {
+			o, err := h.Orders.Create(c.Request.Context(), o)
+			h.sendOrder(c, http.StatusCreated, o, err)
 		}
-		ctx := c.Request.Context()
-		o, err := h.Orders.Prepare(ctx, in)
-		if err == nil {
-			err = h.Authz.Check(ctx, order.PermCreate, o.ARN(), o.Parents()...)
-		}
-		if err == nil {
-			o, err = h.Orders.Create(ctx, o)
-		}
-		h.sendOrder(c, http.StatusCreated, o, err)
-	})
+	}))
 	g.GET("/:id", func(c *gin.Context) {
 		if o, ok := h.loadOrder(c, order.PermRead); ok {
 			h.sendOrder(c, http.StatusOK, o, nil)
 		}
 	})
-	g.PUT("/:id", func(c *gin.Context) {
-		var in order.Input
-		if !httpx.BindJSON(c, &in) {
-			return
-		}
+	g.PUT("/:id", bind(func(c *gin.Context, in order.Input) {
 		if o, ok := h.loadOrder(c, order.PermUpdate); ok {
 			o, err := h.Orders.Update(c.Request.Context(), o, in)
 			if err == nil {
@@ -165,10 +126,10 @@ func (h *Handler) registerOrders(g *gin.RouterGroup) {
 			}
 			h.sendOrder(c, http.StatusOK, o, err)
 		}
-	})
+	}))
 	g.DELETE("/:id", func(c *gin.Context) {
 		if o, ok := h.loadOrder(c, order.PermDelete); ok {
-			done(c, h.Orders.Delete(c.Request.Context(), o))
+			httpx.NoContent(c, h.Orders.Delete(c.Request.Context(), o))
 		}
 	})
 	h.registerOrderActions(g)

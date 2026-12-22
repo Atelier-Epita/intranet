@@ -2,18 +2,12 @@ package rpc
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	authzv1 "github.com/Atelier-Epita/intranet/pkg/gen/authz/v1"
-	"github.com/Atelier-Epita/intranet/pkg/gen/authz/v1/authzv1connect"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/mfa"
 )
@@ -36,28 +30,18 @@ func (f *fakeMFA) Verify(_ context.Context, _ string, p mfa.Proof) error {
 }
 
 func TestStepUp(t *testing.T) {
-	seed := make([]byte, ed25519.SeedSize)
-	_, _ = rand.Read(seed)
-	signer, _ := principal.NewSigner(base64.StdEncoding.EncodeToString(seed))
-	verifier, _ := principal.NewVerifier(signer.PublicKey())
 	m := &fakeMFA{}
-	path, h := authzv1connect.NewAuthzServiceHandler(&Handler{Verifier: verifier, MFA: m})
-	mux := http.NewServeMux()
-	mux.Handle(path, h)
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-	c := authzv1connect.NewAuthzServiceClient(srv.Client(), srv.URL)
+	c, sign := serve(t, &Handler{MFA: m})
 	ctx := context.Background()
-	sign := func(p principal.Principal) string { tok, _ := signer.Sign(p); return tok }
-	gw := sign(principal.Principal{ID: StepUpIssuer, Kind: principal.KindService})
+	gw := sign(StepUpIssuer, principal.KindService)
 
 	res, err := c.StepUpChallenge(ctx, connect.NewRequest(&authzv1.StepUpChallengeRequest{PrincipalToken: gw, UserId: "u1"}))
 	if err != nil || !res.Msg.GetHasFactors() || !res.Msg.GetTotp() || res.Msg.GetWebauthnChallengeId() != "c1" || res.Msg.GetWebauthnOptionsJson() != `{"challenge":"x"}` {
 		t.Fatalf("challenge: %v %v", res, err)
 	}
 	for name, tok := range map[string]string{
-		"user":          sign(principal.Principal{ID: "u1", Kind: principal.KindUser}),
-		"other service": sign(principal.Principal{ID: "members", Kind: principal.KindService}),
+		"user":          sign("u1", principal.KindUser),
+		"other service": sign("members", principal.KindService),
 	} {
 		if _, err := c.StepUpChallenge(ctx, connect.NewRequest(&authzv1.StepUpChallengeRequest{PrincipalToken: tok, UserId: "u1"})); connect.CodeOf(err) != connect.CodePermissionDenied {
 			t.Fatalf("%s: %v", name, err)

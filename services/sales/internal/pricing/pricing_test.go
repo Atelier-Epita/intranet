@@ -31,7 +31,7 @@ func TestPercentProrateVAT(t *testing.T) {
 	if Prorate(1000, 1, 3) != 333 || Prorate(1000, 2, 3) != 667 || Prorate(1000, 1, 0) != 0 {
 		t.Error("Prorate")
 	}
-	if VAT(1000, 2000) != 200 || VAT(33, 2000) != 7 || VAT(1000, 0) != 0 {
+	if Percent(1000, 2000) != 200 || Percent(33, 2000) != 7 || Percent(1000, 0) != 0 {
 		t.Error("VAT")
 	}
 }

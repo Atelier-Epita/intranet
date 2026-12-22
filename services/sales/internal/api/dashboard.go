@@ -19,8 +19,7 @@ func (h *Handler) registerDashboard(g *gin.RouterGroup) {
 		if !httpx.BindQuery(c, &q) {
 			return
 		}
-		ctx := c.Request.Context()
-		sc, err := h.Authz.Lookup(ctx, PermDashboardRead)
+		sc, err := h.Authz.Lookup(c.Request.Context(), PermDashboardRead)
 		if err == nil && sc.Empty() {
 			err = problem.Forbidden("the dashboard is not available to you")
 		}
@@ -28,7 +27,7 @@ func (h *Handler) registerDashboard(g *gin.RouterGroup) {
 			httpx.Fail(c, err)
 			return
 		}
-		ov, err := h.Dashboard.Overview(ctx, sc, q.Site)
-		respond(c, http.StatusOK, ov, err)
+		ov, err := h.Dashboard.Overview(c.Request.Context(), sc, q.Site)
+		httpx.Write(c, http.StatusOK, ov, err)
 	})
 }

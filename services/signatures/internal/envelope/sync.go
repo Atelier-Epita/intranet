@@ -11,11 +11,13 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/signatures/internal/documenso"
-	"github.com/Atelier-Epita/intranet/services/signatures/internal/store"
 )
 
 // lockTTL bounds one synchronisation (provider reads, downloads and archive uploads).
 const lockTTL = 3 * time.Minute
+
+// staleBatch bounds the envelopes refreshed per run of the reconciliation job.
+const staleBatch = 100
 
 // File purposes in the files service.
 const (
@@ -29,7 +31,7 @@ func (s *Service) SyncProvider(ctx context.Context, providerID string) error {
 	if providerID == "" {
 		return nil
 	}
-	e, found, err := store.Get[Envelope](ctx, s.Store.Envelopes, bson.D{{Key: "provider_id", Value: providerID}})
+	e, found, err := mongox.Get[Envelope](ctx, s.Store.Envelopes, bson.D{{Key: "provider_id", Value: providerID}})
 	if err != nil {
 		return unavailable(err)
 	}
@@ -40,23 +42,20 @@ func (s *Service) SyncProvider(ctx context.Context, providerID string) error {
 }
 
 // SyncStale refreshes pending envelopes unchanged for at least age (missed webhooks) and
-// retries the removal of archived documents from the provider.
-func (s *Service) SyncStale(ctx context.Context, age time.Duration, limit int) error {
+// retries the removal of archived documents from the provider; it returns how many were processed.
+func (s *Service) SyncStale(ctx context.Context, age time.Duration) (int, error) {
 	closed := bson.A{StatusRejected, StatusCancelled}
 	if s.DeleteAfterArchive {
 		closed = append(closed, StatusCompleted)
 	}
 	filter := bson.D{{Key: "$or", Value: bson.A{
-		bson.D{{Key: "status", Value: StatusPending}, {Key: "updated_at", Value: bson.D{{Key: "$lte", Value: s.now().Add(-age)}}}},
+		bson.D{{Key: "status", Value: StatusPending}, {Key: "updated_at", Value: bson.D{{Key: "$lte", Value: s.Clock.Now().Add(-age)}}}},
 		bson.D{{Key: "status", Value: bson.D{{Key: "$in", Value: closed}}}, {Key: "provider_deleted", Value: bson.D{{Key: "$ne", Value: true}}}},
 	}}}
-	cur, err := s.Store.Envelopes.Find(ctx, filter, options.Find().SetSort(bson.D{{Key: "updated_at", Value: 1}}).SetLimit(int64(limit)))
+	list, err := mongox.Find[Envelope](ctx, s.Store.Envelopes, filter,
+		options.Find().SetSort(bson.D{{Key: "updated_at", Value: 1}}).SetLimit(staleBatch))
 	if err != nil {
-		return unavailable(err)
-	}
-	var list []Envelope
-	if err := cur.All(ctx, &list); err != nil {
-		return unavailable(err)
+		return 0, unavailable(err)
 	}
 	var errs []error
 	for _, e := range list {
@@ -64,7 +63,7 @@ func (s *Service) SyncStale(ctx context.Context, age time.Duration, limit int) e
 			errs = append(errs, fmt.Errorf("envelope %s: %w", e.ID, err))
 		}
 	}
-	return errors.Join(errs...)
+	return len(list) - len(errs), errors.Join(errs...)
 }
 
 // Sync reads the provider state of an envelope and applies it: new signatures, completion (with
@@ -93,7 +92,7 @@ func (s *Service) Sync(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	changed := applySigners(&e, pe.Recipients)
+	changed := applySigners(&e, pe.Recipients, s.Clock.Now())
 	switch pe.Status {
 	case documenso.StatusCompleted:
 		err = s.complete(ctx, e, pe)
@@ -116,7 +115,7 @@ func (s *Service) Sync(ctx context.Context, id string) error {
 }
 
 // applySigners copies the signing state of recipients; it reports whether something changed.
-func applySigners(e *Envelope, rs []documenso.Recipient) bool {
+func applySigners(e *Envelope, rs []documenso.Recipient, now time.Time) bool {
 	changed := false
 	for _, r := range rs {
 		if r.SigningOrder == nil || *r.SigningOrder < 1 || *r.SigningOrder > len(e.Signers) {
@@ -124,7 +123,7 @@ func applySigners(e *Envelope, rs []documenso.Recipient) bool {
 		}
 		sg := &e.Signers[*r.SigningOrder-1]
 		if r.SigningStatus == documenso.SigningSigned && sg.SignedAt == nil {
-			at := time.Now().UTC()
+			at := now
 			if r.SignedAt != nil {
 				at = r.SignedAt.UTC()
 			}
@@ -156,7 +155,7 @@ func (s *Service) complete(ctx context.Context, e Envelope, pe documenso.Envelop
 	if e.CertificateFileID, err = s.Archive.Upload(ctx, e.Owner, e.Parents, "certificate-"+e.ID+".pdf", PurposeCertificate, cert); err != nil {
 		return err
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	e.CompletedAt = &now
 	_, err = s.transition(ctx, e, StatusCompleted, "complete", EventCompleted)
 	return err
@@ -173,7 +172,7 @@ func (s *Service) purge(ctx context.Context, e Envelope) error {
 	if err == nil {
 		set = append(set, bson.E{Key: "provider_deleted", Value: true})
 	}
-	if _, uerr := s.Store.Envelopes.UpdateOne(ctx, bson.D{{Key: "_id", Value: e.ID}}, bson.D{{Key: "$set", Value: set}}); uerr != nil {
+	if _, uerr := s.Store.Envelopes.UpdateOne(ctx, mongox.ByID(e.ID), bson.D{{Key: "$set", Value: set}}); uerr != nil {
 		return unavailable(uerr)
 	}
 	return err
@@ -181,7 +180,7 @@ func (s *Service) purge(ctx context.Context, e Envelope) error {
 
 // claim takes the synchronisation lock of an envelope; ok is false when another worker holds it.
 func (s *Service) claim(ctx context.Context, id string) (Envelope, bool, error) {
-	now := s.now()
+	now := s.Clock.Now()
 	filter := bson.D{{Key: "_id", Value: id}, {Key: "$or", Value: bson.A{
 		bson.D{{Key: "lock_until", Value: nil}},
 		bson.D{{Key: "lock_until", Value: bson.D{{Key: "$lt", Value: now}}}},
@@ -202,7 +201,7 @@ func (s *Service) claim(ctx context.Context, id string) (Envelope, bool, error) 
 // release frees the lock after a failed or no-op synchronisation.
 func (s *Service) release(ctx context.Context, id string) {
 	ctx = context.WithoutCancel(ctx)
-	_, err := s.Store.Envelopes.UpdateOne(ctx, bson.D{{Key: "_id", Value: id}}, bson.D{{Key: "$set", Value: bson.D{{Key: "lock_until", Value: nil}}}})
+	_, err := s.Store.Envelopes.UpdateOne(ctx, mongox.ByID(id), bson.D{{Key: "$set", Value: bson.D{{Key: "lock_until", Value: nil}}}})
 	if err != nil {
 		s.Log.WarnContext(ctx, "envelope lock not released", "envelope", id, "err", err)
 	}

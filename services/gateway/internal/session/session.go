@@ -85,25 +85,39 @@ func hashKey(kind, id string) string {
 func (st *Store) Create(ctx context.Context, s *Session) error {
 	now := st.Now()
 	s.ID, s.CreatedAt, s.LastSeen = NewID(), now, now
-	return st.Save(ctx, s)
+	return st.save(ctx, s, false)
 }
 
-// Rotate moves s to a new ID, keeping its creation time.
+// Rotate moves s to a new ID, keeping its creation time. It returns ErrNotFound when the session
+// ended meanwhile.
 func (st *Store) Rotate(ctx context.Context, s *Session) error {
-	if err := st.Delete(ctx, s.ID); err != nil {
+	deleted, err := st.remove(ctx, s.ID)
+	if err != nil {
 		return err
 	}
+	if !deleted {
+		return ErrNotFound
+	}
 	s.ID, s.LastSeen = NewID(), st.Now()
-	return st.Save(ctx, s)
+	return st.save(ctx, s, false)
 }
 
-// Save writes s with a TTL bounded by the idle timeout and the absolute lifetime.
-func (st *Store) Save(ctx context.Context, s *Session) error {
+// Update writes a changed session. It returns ErrNotFound, without creating it again, when the
+// session ended meanwhile (logout in a concurrent request).
+func (st *Store) Update(ctx context.Context, s *Session) error { return st.save(ctx, s, true) }
+
+// save writes s with a TTL bounded by the idle timeout and the absolute lifetime.
+func (st *Store) save(ctx context.Context, s *Session, existing bool) error {
 	ttl := min(st.idle, s.CreatedAt.Add(st.absolute).Sub(st.Now()))
 	if ttl <= 0 {
 		return ErrNotFound
 	}
-	b, err := json.Marshal(s) //nolint:gosec // tokens are stored server-side in Valkey on purpose (BFF)
+	return st.set(ctx, hashKey("sess", s.ID), s, ttl, existing)
+}
+
+// set stores v as JSON; with existing, it returns ErrNotFound unless key is already set.
+func (st *Store) set(ctx context.Context, key string, v any, ttl time.Duration, existing bool) error {
+	b, err := json.Marshal(v)
 	if err != nil {
 		return fmt.Errorf("session: marshal: %w", err)
 	}
@@ -111,8 +125,16 @@ func (st *Store) Save(ctx context.Context, s *Session) error {
 	if err != nil {
 		return err
 	}
-	cmd := c.B().Set().Key(hashKey("sess", s.ID)).Value(string(b)).Px(ttl).Build()
-	if err := c.Do(ctx, cmd).Error(); err != nil {
+	cmd := c.B().Set().Key(key).Value(string(b))
+	if existing {
+		err = c.Do(ctx, cmd.Xx().Px(ttl).Build()).Error()
+	} else {
+		err = c.Do(ctx, cmd.Px(ttl).Build()).Error()
+	}
+	if valkey.IsValkeyNil(err) {
+		return ErrNotFound
+	}
+	if err != nil {
 		return fmt.Errorf("session: save: %w", err)
 	}
 	return nil
@@ -146,7 +168,7 @@ func (st *Store) Get(ctx context.Context, id string) (*Session, error) {
 	}
 	if now.Sub(s.LastSeen) > touchEvery {
 		s.LastSeen = now
-		if err := st.Save(ctx, &s); err != nil {
+		if err := st.Update(ctx, &s); err != nil {
 			return nil, err
 		}
 	}
@@ -155,14 +177,20 @@ func (st *Store) Get(ctx context.Context, id string) (*Session, error) {
 
 // Delete removes a session; unknown IDs are ignored.
 func (st *Store) Delete(ctx context.Context, id string) error {
+	_, err := st.remove(ctx, id)
+	return err
+}
+
+// remove reports whether the session existed.
+func (st *Store) remove(ctx context.Context, id string) (bool, error) {
 	if id == "" {
-		return nil
+		return false, nil
 	}
 	c, err := st.kv.Get()
 	if err != nil {
-		return err
+		return false, err
 	}
-	return c.Do(ctx, c.B().Del().Key(hashKey("sess", id)).Build()).Error()
+	return c.Do(ctx, c.B().Del().Key(hashKey("sess", id)).Build()).AsBool()
 }
 
 // TryLock acquires a short exclusive lock named name for the session (e.g. token refresh).

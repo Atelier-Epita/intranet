@@ -8,7 +8,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/files/internal/file"
 )
@@ -17,7 +16,7 @@ import (
 type Files interface {
 	Upload(ctx context.Context, in file.Upload) (file.File, error)
 	Get(ctx context.Context, id string) (file.File, error)
-	List(ctx context.Context, owner string, parents []string, p pagination.Params) (pagination.Page[file.File], error)
+	List(ctx context.Context, owner string, parents []string, after string, limit int) ([]file.File, error)
 	URL(ctx context.Context, id, variant string) (file.Link, error)
 	Delete(ctx context.Context, id string) error
 }
@@ -42,8 +41,6 @@ func (h *Handler) Register(r gin.IRouter) {
 type listQuery struct {
 	Owner   string   `form:"owner" binding:"required,max=512"`
 	Parents []string `form:"parents" binding:"max=4,dive,max=512"`
-	Limit   string   `form:"limit"`
-	Cursor  string   `form:"cursor"`
 }
 
 func (h *Handler) list(c *gin.Context) {
@@ -51,26 +48,17 @@ func (h *Handler) list(c *gin.Context) {
 	if !httpx.BindQuery(c, &q) {
 		return
 	}
-	p, err := pagination.Parse(q.Limit, q.Cursor)
-	if err != nil {
-		httpx.Fail(c, err)
+	limit, after, ok := httpx.PageParams(c)
+	if !ok {
 		return
 	}
-	page, err := h.Files.List(c.Request.Context(), q.Owner, q.Parents, p)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, page)
+	files, err := h.Files.List(c.Request.Context(), q.Owner, q.Parents, after, limit+1)
+	httpx.WritePage(c, files, err, limit, func(f file.File) string { return f.ID })
 }
 
 func (h *Handler) get(c *gin.Context) {
 	f, err := h.Files.Get(c.Request.Context(), c.Param("id"))
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, f)
+	httpx.Write(c, http.StatusOK, f, err)
 }
 
 type urlQuery struct {
@@ -83,18 +71,10 @@ func (h *Handler) url(c *gin.Context) {
 		return
 	}
 	l, err := h.Files.URL(c.Request.Context(), c.Param("id"), q.Variant)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, l)
+	httpx.Write(c, http.StatusOK, l, err)
 }
 
 func (h *Handler) delete(c *gin.Context) {
-	if err := h.Files.Delete(c.Request.Context(), c.Param("id")); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
+	httpx.NoContent(c, h.Files.Delete(c.Request.Context(), c.Param("id")))
 }

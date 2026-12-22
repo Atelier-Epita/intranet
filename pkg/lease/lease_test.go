@@ -1,10 +1,12 @@
 package lease
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
 	"log/slog"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -50,5 +52,21 @@ func TestLease(t *testing.T) {
 	<-done
 	if ok, _ := New(db, "loop", time.Minute).Acquire(ctx); !ok {
 		t.Fatal("lease not released on stop")
+	}
+}
+
+func TestEvery(t *testing.T) {
+	_, db := mongotest.Start(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	var logs bytes.Buffer
+	runs := 0
+	Every(ctx, db, "count", 10*time.Millisecond, slog.New(slog.NewTextHandler(&logs, nil)), "things purged", func(context.Context) (int, error) {
+		if runs++; runs == 2 {
+			cancel()
+		}
+		return 3 * (runs % 2), nil
+	})
+	if runs != 2 || strings.Count(logs.String(), "things purged") != 1 || !strings.Contains(logs.String(), "count=3") {
+		t.Fatalf("%d runs: %s", runs, logs.String())
 	}
 }

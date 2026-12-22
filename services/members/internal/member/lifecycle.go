@@ -9,7 +9,6 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/members/internal/provision"
 )
@@ -36,7 +35,7 @@ func (s *Service) Delete(ctx context.Context, id string) (View, error) {
 	if err := s.setAccounts(ctx, m, false); err != nil {
 		return View{}, err
 	}
-	now := s.now()
+	now := s.Now.Now()
 	purge := now.Add(s.PurgeDelay)
 	expected := m.Version
 	m.DeletedAt, m.PurgeAt = &now, &purge
@@ -103,7 +102,7 @@ func (s *Service) Erase(ctx context.Context, id string, forced bool) (View, erro
 	if err := s.Keys.Shred(ctx, id); err != nil {
 		return View{}, problem.Unavailable("keyring unavailable").Wrap(err)
 	}
-	now := s.now()
+	now := s.Now.Now()
 	deleted := m.DeletedAt
 	if deleted == nil {
 		deleted = &now
@@ -120,17 +119,10 @@ func (s *Service) Erase(ctx context.Context, id string, forced bool) (View, erro
 
 // PurgeDue erases members whose purge delay has elapsed; it returns the number erased.
 func (s *Service) PurgeDue(ctx context.Context) (int, error) {
-	ctx = principal.WithContext(ctx, principal.Principal{ID: "members", Kind: principal.KindService})
-	filter := bson.D{{Key: "purge_at", Value: bson.D{{Key: "$lte", Value: s.now()}}}, {Key: "erased_at", Value: nil}}
-	cur, err := mongox.Primary(s.Store.Members).Find(ctx, filter,
+	filter := bson.D{{Key: "purge_at", Value: bson.D{{Key: "$lte", Value: s.Now.Now()}}}, {Key: "erased_at", Value: nil}}
+	due, err := mongox.Find[Member](ctx, mongox.Primary(s.Store.Members), filter,
 		options.Find().SetProjection(bson.D{{Key: "_id", Value: 1}}).SetLimit(500))
 	if err != nil {
-		return 0, err
-	}
-	var due []struct {
-		ID string `bson:"_id"`
-	}
-	if err := cur.All(ctx, &due); err != nil {
 		return 0, err
 	}
 	n := 0

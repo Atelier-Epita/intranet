@@ -8,13 +8,13 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/purchase"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
 )
 
@@ -73,7 +73,7 @@ func TestWorkflow(t *testing.T) {
 	if p, err = e.Purchases.Receive(ctx, p, purchase.ReceiveInput{Lines: []purchase.ReceiveLine{{LineID: "1", QuantityMilli: 1000}}}); err != nil {
 		t.Fatal(err)
 	}
-	if p.Status != purchase.StatusPartiallyReceived || p.Lines[0].ReceivedMilli != 1000 || !p.Committed() || p.ReceivedAt != nil {
+	if p.Status != purchase.StatusPartiallyReceived || p.Lines[0].ReceivedMilli != 1000 || p.ReceivedAt != nil {
 		t.Fatalf("partial %+v", p)
 	}
 	if _, err := e.Purchases.AttachInvoice(ctx, p, purchase.InvoiceInput{Reference: "FAC-1", Date: "2026-10-07"}); code(err) != "invalid_transition" {
@@ -105,11 +105,11 @@ func TestWorkflow(t *testing.T) {
 	if p, err = e.Purchases.AttachInvoice(ctx, p, purchase.InvoiceInput{Reference: "FAC-1", Date: "2026-10-07"}); err != nil {
 		t.Fatal(err)
 	}
-	entries, _ := store.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{{Key: "source.id", Value: p.ID}})
+	entries, _ := mongox.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{{Key: "source.id", Value: p.ID}})
 	if len(entries) != 1 || !entries[0].Balanced() || entries[0].Journal != "AC" {
 		t.Fatalf("purchase entry %+v", entries)
 	}
-	if !p.Committed() || p.Status != purchase.StatusInvoiced || p.SupplierCode != sup.AccountCode {
+	if p.Status != purchase.StatusInvoiced || p.SupplierCode != sup.AccountCode {
 		t.Fatalf("invoiced %+v", p)
 	}
 	pay := payment.Input{SiteID: "paris", Date: "2026-10-08", Method: "transfer", AmountCents: p.GrossCents,
@@ -120,7 +120,7 @@ func TestWorkflow(t *testing.T) {
 	if _, err := e.Payments.Record(ctx, pay); code(err) != "allocation_mismatch" {
 		t.Fatalf("paid twice: %v", err)
 	}
-	if got, _ := e.Purchases.Load(ctx, p.ID); got.Status != purchase.StatusPaid || len(got.Parents()) != 1 {
+	if got, _ := e.Purchases.Load(ctx, p.ID); got.Status != purchase.StatusPaid {
 		t.Fatalf("paid %+v", got)
 	}
 	for _, query := range []string{"sa", "fac 1"} { // supplier name, supplier invoice reference
@@ -170,7 +170,7 @@ func TestRefuseCancelAndList(t *testing.T) {
 	if _, err := e.Purchases.Move(ctx, a, purchase.StatusRefused, purchase.Decision{Comment: "Budget épuisé"}); err != nil {
 		t.Fatal(err)
 	}
-	if b, err := e.Purchases.Move(ctx, b, purchase.StatusCancelled, purchase.Decision{}); err != nil || b.Committed() {
+	if b, err := e.Purchases.Move(ctx, b, purchase.StatusCancelled, purchase.Decision{}); err != nil || b.Status != purchase.StatusCancelled {
 		t.Fatal(err)
 	}
 	mine, err := e.Purchases.List(ctx, purchase.Filter{UserID: testenv.Member, Mine: true}, "", 10)

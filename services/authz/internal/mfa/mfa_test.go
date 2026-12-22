@@ -112,6 +112,53 @@ func TestLockout(t *testing.T) {
 	}
 }
 
+// TestLockoutUnderParallelAttempts guesses codes concurrently: at most MaxFailures may be evaluated.
+func TestLockoutUnderParallelAttempts(t *testing.T) {
+	e := testenv.New(t, "")
+	s, ctx := e.MFA, testenv.As("u1", principal.KindUser)
+	enrollTOTP(t, s, "u1")
+	const attempts = 40
+	errs := make(chan error, attempts)
+	for range attempts {
+		go func() { errs <- s.Verify(ctx, "u1", mfa.Proof{Kind: model.FactorTOTP, Code: "12345x"}) }()
+	}
+	evaluated := 0
+	for range attempts {
+		switch err := <-errs; {
+		case errors.Is(err, mfa.ErrInvalid):
+			evaluated++
+		case !errors.Is(err, mfa.ErrLocked):
+			t.Error(err)
+		}
+	}
+	if evaluated > mfa.MaxFailures {
+		t.Fatalf("%d codes evaluated, limit %d", evaluated, mfa.MaxFailures)
+	}
+}
+
+// TestSuccessResetsFailures checks that a valid code forgets the failures, and that attempts which
+// cannot be evaluated are not counted.
+func TestSuccessResetsFailures(t *testing.T) {
+	e := testenv.New(t, "")
+	s, ctx := e.MFA, testenv.As("u1", principal.KindUser)
+	_, secret := enrollTOTP(t, s, "u1")
+	for range mfa.MaxFailures - 1 {
+		_ = s.Verify(ctx, "u1", mfa.Proof{Kind: model.FactorTOTP, Code: "12345x"})
+	}
+	if err := s.Verify(ctx, "u1", mfa.Proof{Kind: "sms"}); !errors.Is(err, mfa.ErrKind) {
+		t.Fatalf("kind: %v", err)
+	}
+	if n, _ := e.Store.CountMFAFailures(ctx, "u1", time.Now()); n != mfa.MaxFailures-1 {
+		t.Fatalf("failures: %d", n)
+	}
+	if err := s.Verify(ctx, "u1", mfa.Proof{Kind: model.FactorTOTP, Code: code(t, secret, time.Now().Add(30*time.Second))}); err != nil {
+		t.Fatalf("last allowed attempt: %v", err)
+	}
+	if n, _ := e.Store.CountMFAFailures(ctx, "u1", time.Now()); n != 0 {
+		t.Fatalf("failures after a success: %d", n)
+	}
+}
+
 func TestWebAuthn(t *testing.T) {
 	e := testenv.New(t, "")
 	s, ctx := e.MFA, testenv.As("u1", principal.KindUser)

@@ -43,3 +43,12 @@ func TestWithCode(t *testing.T) {
 		t.Fatal("WithCode must copy")
 	}
 }
+
+func TestInvalid(t *testing.T) {
+	if err := Invalid(map[string]string{}); err != nil {
+		t.Fatalf("no field: %v", err)
+	}
+	if p := From(Invalid(map[string]string{"name": "required"})); p.Status != 422 || p.Fields["name"] != "required" {
+		t.Fatalf("problem %+v", p)
+	}
+}

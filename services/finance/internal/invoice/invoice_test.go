@@ -12,11 +12,11 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
 )
 
@@ -61,7 +61,7 @@ func TestIssueLifecycle(t *testing.T) {
 	if len(out.Mentions) < 3 || out.Mentions[2].Code != "PMT" {
 		t.Fatalf("mentions %+v", out.Mentions)
 	}
-	if out.PDF == nil || out.PDF.State != invoice.PDFReady || e.Files.Count() != 1 || !bytes.Contains(e.Files.Uploads[0].Data, []byte("factur-x.xml")) {
+	if out.PDF == nil || out.PDF.State != invoice.PDFReady || len(e.Files.Uploads) != 1 || !bytes.Contains(e.Files.Uploads[0].Data, []byte("factur-x.xml")) {
 		t.Fatalf("pdf %+v", out.PDF)
 	}
 	if e.Files.Uploads[0].Owner != "atl:finance:paris:invoice/"+out.ID {
@@ -78,7 +78,7 @@ func TestIssueLifecycle(t *testing.T) {
 		t.Fatalf("reissue: %v", err)
 	}
 	// The sales entry is balanced: 411 D 141.76, 706 C 90.00 + 32.00, 44571 C 18.00 + 1.76.
-	entries, _ := store.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{})
+	entries, _ := mongox.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{})
 	if len(entries) != 1 || !entries[0].Balanced() || entries[0].Number != 1 || entries[0].Lines[0].DebitCents != 14176 {
 		t.Fatalf("journal %+v", entries)
 	}
@@ -139,7 +139,7 @@ func TestConcurrentIssuanceIsGapFree(t *testing.T) {
 	for err := range errs {
 		t.Fatal(err)
 	}
-	all, err := store.Find[invoice.Invoice](context.Background(), e.Store.Invoices, bson.D{})
+	all, err := mongox.Find[invoice.Invoice](context.Background(), e.Store.Invoices, bson.D{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestConcurrentIssuanceIsGapFree(t *testing.T) {
 			t.Fatalf("numbers %v: position %d is %s, want %s", numbers, i, got, want)
 		}
 	}
-	entries, _ := store.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{})
+	entries, _ := mongox.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{})
 	nums := []int64{}
 	for _, en := range entries {
 		nums = append(nums, en.Number)

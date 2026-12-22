@@ -12,11 +12,13 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
+	authzv1 "github.com/Atelier-Epita/intranet/pkg/gen/authz/v1"
 	"github.com/Atelier-Epita/intranet/pkg/outbox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/apikeys"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/roles"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/store"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/testenv"
 )
@@ -73,10 +75,10 @@ func TestKeys(t *testing.T) {
 	if _, err := e.Keys.Authenticate(ctx, raw2); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.Keys.Revoke(ctx, k.ID); err != nil {
+	if err := e.Keys.Revoke(ctx, k.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.Keys.Revoke(ctx, k.ID); err != nil {
+	if err := e.Keys.Revoke(ctx, k.ID); err != nil {
 		t.Fatal("revoking twice is a no-op")
 	}
 	if _, err := e.Keys.Authenticate(ctx, raw2); !errors.Is(err, apikeys.ErrInvalid) {
@@ -106,6 +108,72 @@ func TestKeys(t *testing.T) {
 		if ev.Subject != k.ID || d.KeyID != k.ID || d.Hash != "" || !strings.HasPrefix(ev.Type, "authz.apikey.") {
 			t.Errorf("event %s: subject %s data %+v", ev.Type, ev.Subject, d)
 		}
+	}
+}
+
+// TestSuspendedOwner covers the soft-delete delay of a member.
+func TestSuspendedOwner(t *testing.T) {
+	e := testenv.New(t, "")
+	ctx := testenv.Admin()
+	grants := []model.Grant{{Permission: "inventory.item.read", Resource: "atl:inventory:*:item/*"}}
+	role, err := e.Roles.Create(ctx, roles.Input{Name: "Lab", Grants: grants}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Roles.Assign(ctx, role.ID, []roles.Subject{{Kind: model.SubjectUser, ID: "u1"}}, model.SourceManual); err != nil {
+		t.Fatal(err)
+	}
+	k, raw, _ := e.Keys.Create(ctx, principal.OwnerUser, "u1", apikeys.Input{Name: "mine", Grants: grants})
+	revoked, rawRevoked, _ := e.Keys.Create(ctx, principal.OwnerUser, "u1", apikeys.Input{Name: "revoked"})
+	_, rawOther, _ := e.Keys.Create(ctx, principal.OwnerUser, "u2", apikeys.Input{Name: "other"})
+	_, rawProject, _ := e.Keys.Create(ctx, principal.OwnerProject, "u1", apikeys.Input{Name: "project"})
+	if err := e.Keys.Revoke(ctx, revoked.ID); err != nil {
+		t.Fatal(err)
+	}
+	works := func(raw string) bool {
+		t.Helper()
+		_, err := e.Keys.Authenticate(ctx, raw)
+		if err != nil && !errors.Is(err, apikeys.ErrInvalid) {
+			t.Fatal(err)
+		}
+		return err == nil
+	}
+	allowed := func() bool {
+		t.Helper()
+		// The gateway may still hold the key in its cache: decisions must refuse it too.
+		r, err := e.Authz.Decide(ctx, principal.Principal{ID: k.ID, Kind: principal.KindAPIKey, OwnerKind: principal.OwnerUser, OwnerID: "u1"},
+			"inventory.item.read", "atl:inventory:paris:item/i1", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r == authzv1.Reason_REASON_ALLOWED
+	}
+	if !works(raw) || !allowed() {
+		t.Fatal("key refused before the deletion")
+	}
+	for range 2 { // events may be delivered twice
+		if err := e.Keys.SuspendUser(ctx, "u1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, rawLate, err := e.Keys.Create(ctx, principal.OwnerUser, "u1", apikeys.Input{Name: "late"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if works(raw) || allowed() || works(rawLate) {
+		t.Fatal("key of a deleted member accepted")
+	}
+	if !works(rawOther) || !works(rawProject) {
+		t.Fatal("suspension reached the key of another owner")
+	}
+	if err := e.Keys.ResumeUser(ctx, "u1"); err != nil {
+		t.Fatal(err)
+	}
+	if !works(raw) || !allowed() {
+		t.Fatal("key refused after the restoration")
+	}
+	if works(rawRevoked) {
+		t.Fatal("restoration revived a revoked key")
 	}
 }
 

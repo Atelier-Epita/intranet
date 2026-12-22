@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/config"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/kv"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/ratelimit"
@@ -20,7 +21,7 @@ var cfg = config.RateLimits{Enabled: true, Window: time.Minute, Auth: 2, Public:
 
 func TestAllowWindows(t *testing.T) {
 	c, _ := testutil.Valkey(t)
-	l := ratelimit.New(c, cfg, testutil.Log())
+	l := ratelimit.New(c, cfg, testkit.Logger())
 	now := time.Date(2026, 1, 1, 10, 0, 10, 0, time.UTC)
 	l.Now = func() time.Time { return now }
 	ctx := context.Background()
@@ -46,27 +47,27 @@ func TestAllowWindows(t *testing.T) {
 }
 
 func TestFailOpen(t *testing.T) {
-	l := ratelimit.New(&kv.Client{}, cfg, testutil.Log())
+	l := ratelimit.New(&kv.Client{}, cfg, testkit.Logger())
 	for range 10 {
 		if !l.Allow(context.Background(), "r", "ip", 1).Allowed {
 			t.Fatal("must fail open")
 		}
 	}
 	c, m := testutil.Valkey(t)
-	l = ratelimit.New(c, cfg, testutil.Log())
+	l = ratelimit.New(c, cfg, testkit.Logger())
 	m.Close()
 	if !l.Allow(context.Background(), "r", "ip", 1).Allowed {
 		t.Fatal("must fail open on errors")
 	}
 	off := cfg
 	off.Enabled = false
-	if !ratelimit.New(&kv.Client{}, off, testutil.Log()).Allow(context.Background(), "r", "ip", 1).Allowed {
+	if !ratelimit.New(&kv.Client{}, off, testkit.Logger()).Allow(context.Background(), "r", "ip", 1).Allowed {
 		t.Fatal("disabled")
 	}
 }
 
 func TestRule(t *testing.T) {
-	l := ratelimit.New(&kv.Client{}, cfg, testutil.Log())
+	l := ratelimit.New(&kv.Client{}, cfg, testkit.Logger())
 	user := principal.Principal{ID: "u", Kind: principal.KindUser}
 	cases := []struct {
 		path  string
@@ -90,7 +91,7 @@ func TestRule(t *testing.T) {
 func TestMiddleware(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	c, _ := testutil.Valkey(t)
-	l := ratelimit.New(c, cfg, testutil.Log())
+	l := ratelimit.New(c, cfg, testkit.Logger())
 	e := gin.New()
 	e.Use(l.Middleware())
 	e.Any("/v1/auth/x", func(c *gin.Context) { c.Status(http.StatusNoContent) })

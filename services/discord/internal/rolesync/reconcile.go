@@ -10,6 +10,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/model"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/store"
@@ -33,7 +34,7 @@ func (s *Syncer) targets(ctx context.Context, guildIDs ...string) ([]target, err
 	if len(guildIDs) > 0 {
 		filter = append(filter, bson.E{Key: "_id", Value: bson.D{{Key: "$in", Value: guildIDs}}})
 	}
-	guilds, err := store.Find[model.Guild](ctx, s.Store.Guilds, filter)
+	guilds, err := mongox.Find[model.Guild](ctx, s.Store.Guilds, filter)
 	if err != nil {
 		return nil, err
 	}
@@ -72,8 +73,7 @@ func (s *Syncer) reconcile(ctx context.Context, ts []target, links []model.Link)
 		return nil
 	}
 	var errs []error
-	for start := 0; start < len(links); start += batch {
-		part := links[start:min(start+batch, len(links))]
+	for part := range slices.Chunk(links, batch) {
 		ids := make([]string, len(part))
 		for i, l := range part {
 			ids[i] = l.UserID
@@ -84,9 +84,7 @@ func (s *Syncer) reconcile(ctx context.Context, ts []target, links []model.Link)
 		}
 		for _, l := range part {
 			for _, t := range ts {
-				if err := s.apply(ctx, t.id, l, t.desired(roles[l.UserID])); err != nil {
-					errs = append(errs, err)
-				}
+				errs = append(errs, s.apply(ctx, t.id, l, t.desired(roles[l.UserID])))
 			}
 		}
 	}
@@ -96,7 +94,7 @@ func (s *Syncer) reconcile(ctx context.Context, ts []target, links []model.Link)
 // apply makes the managed roles of a member match desired. Roles the member already holds
 // without the bot having added them are left alone (and not recorded).
 func (s *Syncer) apply(ctx context.Context, guildID string, l model.Link, desired map[string]bool) error {
-	defer s.lock(guildID + ":" + l.DiscordUserID)()
+	defer s.locks.Lock(guildID + ":" + l.DiscordUserID)()
 	m, err := s.API.Member(ctx, guildID, l.DiscordUserID)
 	if errors.Is(err, discordapi.ErrNotFound) {
 		return s.forget(ctx, guildID, l.DiscordUserID) // left the guild: Discord dropped the roles
@@ -132,12 +130,12 @@ func (s *Syncer) apply(ctx context.Context, guildID string, l model.Link, desire
 }
 
 func (s *Syncer) managed(ctx context.Context, guildID, discordUserID string) ([]model.Managed, error) {
-	return store.Find[model.Managed](ctx, s.Store.ManagedRoles,
+	return mongox.Find[model.Managed](ctx, s.Store.ManagedRoles,
 		bson.D{{Key: "guild_id", Value: guildID}, {Key: "discord_user_id", Value: discordUserID}})
 }
 
-func roleRecord(ctx context.Context, action, guildID, userID, roleID string) audit.Record {
-	r := store.Record(ctx, action, store.GuildARN(guildID)).WithRef("discord_role_id", roleID)
+func (s *Syncer) roleRecord(ctx context.Context, action, guildID, userID, roleID string) audit.Record {
+	r := s.Store.Record(ctx, action, store.GuildARN(guildID).String()).WithRef("discord_role_id", roleID)
 	if userID != "" {
 		r = r.WithRef("link", store.LinkARN(userID).String())
 	}
@@ -157,15 +155,15 @@ func roleRecord(ctx context.Context, action, guildID, userID, roleID string) aud
 // an undo failing midway leaves behind.
 func (s *Syncer) add(ctx context.Context, guildID string, l model.Link, roleID string) error {
 	doc := model.Managed{ID: model.ManagedID(guildID, l.DiscordUserID, roleID), GuildID: guildID,
-		DiscordUserID: l.DiscordUserID, DiscordRoleID: roleID, CreatedAt: s.now()}
-	rec := roleRecord(ctx, "discord.member_role.add", guildID, l.UserID, roleID)
+		DiscordUserID: l.DiscordUserID, DiscordRoleID: roleID, CreatedAt: s.Clock.Now()}
+	rec := s.roleRecord(ctx, "discord.member_role.add", guildID, l.UserID, roleID)
 	err := s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
 		if ok, err := s.authorized(ctx, guildID); err != nil {
 			return err
 		} else if !ok {
 			return errNotAuthorized
 		}
-		_, err := s.Store.ManagedRoles.UpdateOne(ctx, store.ByID(doc.ID),
+		_, err := s.Store.ManagedRoles.UpdateOne(ctx, mongox.ByID(doc.ID),
 			bson.D{{Key: "$setOnInsert", Value: doc}}, options.UpdateOne().SetUpsert(true))
 		return err
 	})
@@ -187,14 +185,13 @@ func (s *Syncer) add(ctx context.Context, guildID string, l model.Link, roleID s
 // remove removes a managed role on Discord (when held) then forgets it.
 func (s *Syncer) remove(ctx context.Context, r model.Managed, userID string, held bool) error {
 	if held {
-		err := s.API.RemoveRole(ctx, r.GuildID, r.DiscordUserID, r.DiscordRoleID, Reason)
-		if err != nil && !errors.Is(err, discordapi.ErrNotFound) {
+		if err := s.API.RemoveRole(ctx, r.GuildID, r.DiscordUserID, r.DiscordRoleID, Reason); err != nil {
 			return err
 		}
 	}
-	rec := roleRecord(ctx, "discord.member_role.remove", r.GuildID, userID, r.DiscordRoleID)
+	rec := s.roleRecord(ctx, "discord.member_role.remove", r.GuildID, userID, r.DiscordRoleID)
 	return s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
-		_, err := s.Store.ManagedRoles.DeleteOne(ctx, store.ByID(r.ID))
+		_, err := s.Store.ManagedRoles.DeleteOne(ctx, mongox.ByID(r.ID))
 		return err
 	})
 }

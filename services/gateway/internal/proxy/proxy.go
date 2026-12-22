@@ -73,9 +73,6 @@ func rewrite(pr *httputil.ProxyRequest) {
 	h.Set("X-Forwarded-Proto", proto)
 }
 
-// Match reports whether path has a configured upstream.
-func (p *Proxy) Match(path string) bool { return p.find(path) != nil }
-
 func (p *Proxy) find(path string) *httputil.ReverseProxy {
 	for _, r := range p.routes {
 		if path == r.prefix || strings.HasPrefix(path, r.prefix+"/") {
@@ -89,9 +86,7 @@ func (p *Proxy) find(path string) *httputil.ReverseProxy {
 func (p *Proxy) Handler(c *gin.Context) {
 	rp := p.find(c.Request.URL.Path)
 	if rp == nil {
-		pr := problem.Unavailable("no upstream is configured for this path")
-		pr.Code = "upstream_unavailable"
-		httpx.Fail(c, pr)
+		httpx.Fail(c, problem.Unavailable("no upstream is configured for this path").WithCode("upstream_unavailable"))
 		return
 	}
 	rp.ServeHTTP(c.Writer, c.Request)
@@ -108,14 +103,9 @@ func (p *Proxy) fail(w http.ResponseWriter, r *http.Request, err error) {
 		status, code = http.StatusGatewayTimeout, "upstream_timeout"
 	}
 	p.log.WarnContext(r.Context(), "upstream error", "path", r.URL.Path, "err", err)
-	WriteProblem(w, r, &problem.Problem{Title: http.StatusText(status), Status: status, Code: code})
-}
-
-// WriteProblem writes p as problem+json outside of Gin's error flow.
-func WriteProblem(w http.ResponseWriter, r *http.Request, p *problem.Problem) {
-	out := *p
-	out.Instance = r.Header.Get(httpx.RequestIDHeader)
+	// The error happens outside of Gin's error flow.
 	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(p.Status)
-	_ = json.NewEncoder(w).Encode(out)
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(problem.Problem{Title: http.StatusText(status), Status: status, Code: code,
+		Instance: r.Header.Get(httpx.RequestIDHeader)})
 }

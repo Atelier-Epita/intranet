@@ -159,7 +159,7 @@ func TestProjectRolesAndKeys(t *testing.T) {
 	if decide(t, e, "u1", "projects.file.write", file) != authzv1.Reason_REASON_DENIED {
 		t.Fatal("removed subject still allowed")
 	}
-	if _, err := e.Keys.Revoke(ctx, k.ID); err != nil {
+	if err := e.Keys.Revoke(ctx, k.ID); err != nil {
 		t.Fatal(err)
 	}
 	if as, _ := e.Store.FindAssignments(ctx, store.AssignmentFilter{SubjectKind: model.SubjectAPIKey}); len(as) != 0 {

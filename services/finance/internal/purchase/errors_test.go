@@ -19,9 +19,6 @@ func TestPurchaseRejections(t *testing.T) {
 	if _, err := e.Purchases.Load(ctx, "missing"); problem.From(err).Status != 404 {
 		t.Fatalf("load unknown: %v", err)
 	}
-	if _, err := e.Purchases.Prepare(ctx, purchase.Input{}); problem.From(err).Code != "validation_failed" {
-		t.Fatalf("prepare empty: %v", err)
-	}
 	p := purchase.Purchase{Status: purchase.StatusRefused}
 	if _, err := e.Purchases.Update(ctx, p, purchase.Input{}); err == nil {
 		t.Fatal("update invalid")

@@ -16,9 +16,6 @@ const (
 	ScopeItems = "items" // a selection
 )
 
-// MaxMapping bounds the entries of a design mapping.
-const MaxMapping = 5000
-
 // DesignType is the resource type of designs (audit and ARN).
 const DesignType = "design"
 
@@ -77,19 +74,22 @@ type DesignPatch struct {
 	ItemIDs []string `json:"item_ids" binding:"max=5000,dive,len=26"`
 }
 
-func scopeErrors(scope, line string, itemIDs []string) map[string]string {
-	f := map[string]string{}
+// rescope sets the scope of d and its target; the line or the items not used by the scope are dropped.
+func (d *Design) rescope(scope, line string, itemIDs []string) error {
+	d.Scope, d.LineID, d.ItemIDs = scope, "", nil
 	switch scope {
 	case ScopeLine:
 		if !ids.Valid(line) {
-			f["line_id"] = "required"
+			return problem.Validation(map[string]string{"line_id": "required"})
 		}
+		d.LineID = line
 	case ScopeItems:
 		if len(itemIDs) == 0 {
-			f["item_ids"] = "required"
+			return problem.Validation(map[string]string{"item_ids": "required"})
 		}
+		d.ItemIDs = itemIDs
 	}
-	return f
+	return nil
 }
 
 func mappedDesigns(base Design, items []Item, mapping []MapEntry) ([]Design, error) {

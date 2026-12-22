@@ -17,7 +17,7 @@ func TestPostAndExport(t *testing.T) {
 	e.Issued(t, c.ID)
 	ctx := context.Background()
 	bad := ledger.Entry{SiteID: "paris", FiscalYear: 2026, Lines: []ledger.Line{{Account: "411000", DebitCents: 1}}}
-	if _, err := ledger.Post(ctx, e.Store, bad); err == nil {
+	if err := ledger.Post(ctx, e.Store, bad); err == nil {
 		t.Fatal("unbalanced entry posted")
 	}
 	var buf bytes.Buffer

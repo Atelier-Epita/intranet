@@ -44,15 +44,18 @@ func Snapshot(p Promotion, lineIDs []string) Applied {
 	return a
 }
 
-func (a Applied) rule() Promotion {
-	return Promotion{Scope: a.Scope, ProductIDs: a.ProductIDs, CategoryIDs: a.CategoryIDs}
-}
-
 func (a Applied) covers(b pricing.Base) bool {
-	if a.Scope == ScopeLine {
+	switch a.Scope {
+	case ScopeOrder:
+		return true
+	case ScopeLine:
 		return slices.Contains(a.LineIDs, b.LineID)
+	case ScopeProduct:
+		return b.ProductID != "" && slices.Contains(a.ProductIDs, b.ProductID)
+	case ScopeCategory:
+		return b.CategoryID != "" && slices.Contains(a.CategoryIDs, b.CategoryID)
 	}
-	return a.rule().Targets(b.ProductID, b.CategoryID)
+	return false
 }
 
 // Check validates the combination of applied promotions on an order whose goods amount (before
@@ -114,10 +117,9 @@ func Apply(bases []pricing.Base, applied []Applied) map[string]int64 {
 
 // Allocated returns the discount of a on a line.
 func (a Applied) Allocated(lineID string) int64 {
-	for _, al := range a.Allocations {
-		if al.LineID == lineID {
-			return al.Cents
-		}
+	i := slices.IndexFunc(a.Allocations, func(al Allocation) bool { return al.LineID == lineID })
+	if i < 0 {
+		return 0
 	}
-	return 0
+	return a.Allocations[i].Cents
 }

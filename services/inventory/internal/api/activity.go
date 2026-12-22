@@ -6,42 +6,34 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/history"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/item"
-	"github.com/Atelier-Epita/intranet/services/inventory/internal/store"
 )
 
 func (h *Handler) itemHistory(c *gin.Context) {
-	p, before, ok := params(c)
+	limit, before, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
-	it, ok := h.loadItem(c, PermRead)
-	if !ok {
-		return
+	if it, ok := h.loadItem(c, PermRead); ok {
+		es, err := h.History.Item(c.Request.Context(), it.ID, before, limit+1)
+		httpx.WritePage(c, es, err, limit, func(e history.Entry) string { return e.ID })
 	}
-	es, err := h.History.Item(c.Request.Context(), it.ID, before, p.Limit+1)
-	respond(c, es, err, p.Limit, func(e history.Entry) string { return e.ID })
 }
 
 func (h *Handler) listMovements(c *gin.Context) {
-	p, before, ok := params(c)
+	limit, before, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
-	it, ok := h.loadItem(c, PermRead)
-	if !ok {
-		return
+	if it, ok := h.loadItem(c, PermRead); ok {
+		ms, err := h.Items.Movements(c.Request.Context(), it.ID, before, limit+1)
+		httpx.WritePage(c, ms, err, limit, func(m item.MovementView) string { return m.ID })
 	}
-	ms, err := h.Items.Movements(c.Request.Context(), it.ID, before, p.Limit+1)
-	respond(c, ms, err, p.Limit, func(m item.MovementView) string { return m.ID })
-}
-
-type movementResult struct {
-	Item     item.Item           `json:"item"`
-	Movement item.StockMovedData `json:"movement"`
 }
 
 func (h *Handler) addMovement(c *gin.Context) {
@@ -49,21 +41,16 @@ func (h *Handler) addMovement(c *gin.Context) {
 	if !httpx.BindJSON(c, &m) {
 		return
 	}
+	it, ok := h.loadItemAs(c, PermStockAdjust, item.StockARN)
+	if !ok {
+		return
+	}
 	ctx := c.Request.Context()
-	it, err := h.Items.Load(ctx, c.Param("id"))
-	if err != nil {
+	if err := h.checkProject(ctx, PermStockAdjust, item.StockARN(it.SiteID, it.ID), it, m.ProjectID); err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	if !h.check(c, PermStockAdjust, item.StockARN(it.SiteID, it.ID), it.Parents()...) {
-		return
-	}
-	it, mv, err := h.Items.MoveStock(ctx, it.ID, m)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, movementResult{Item: it, Movement: mv})
+	reply[item.Moved](c, http.StatusCreated)(h.Items.MoveStock(ctx, it.ID, m))
 }
 
 func (h *Handler) labelSVG(c *gin.Context) {
@@ -93,7 +80,7 @@ type printBody struct {
 	PrinterID string `json:"printer_id" binding:"max=64"`
 }
 
-// printLabel queues a print job for the devices service (mocked by the event for now).
+// printLabel queues a print job for the devices service.
 func (h *Handler) printLabel(c *gin.Context) {
 	var b printBody
 	if c.Request.ContentLength != 0 && !httpx.BindJSON(c, &b) {
@@ -102,16 +89,11 @@ func (h *Handler) printLabel(c *gin.Context) {
 	if b.Copies == 0 {
 		b.Copies = 1
 	}
+	it, ok := h.loadItemAs(c, PermLabelPrint, item.LabelARN)
+	if !ok {
+		return
+	}
 	ctx := c.Request.Context()
-	it, err := h.Items.Load(ctx, c.Param("id"))
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	target := item.LabelARN(it.SiteID, it.ID)
-	if !h.check(c, PermLabelPrint, target, it.Parents()...) {
-		return
-	}
 	// Validate the same physical layout used by the preview before queuing a print.
 	_, template, err := h.renderLabel(ctx, it, b.Template)
 	if err != nil {
@@ -120,8 +102,10 @@ func (h *Handler) printLabel(c *gin.Context) {
 	}
 	data := item.LabelPrintData{ItemID: it.ID, SiteID: it.SiteID, ShortCode: it.ShortCode,
 		QRURL: h.Items.QRURL(it.ShortCode), Copies: b.Copies, PrinterID: b.PrinterID, Template: template}
-	rec := store.Record(ctx, PermLabelPrint, target.String()).WithRef("item", it.ARN().String()).WithRef("template", template)
-	if err := h.Items.Store.Publish(ctx, item.EventLabelPrint, it.ID, it.SiteID, data, rec); err != nil {
+	rec := h.Items.Store.Record(ctx, PermLabelPrint, item.LabelARN(it.SiteID, it.ID).String()).
+		WithRef("item", it.ARN().String()).WithRef("template", template)
+	if err := h.Items.Store.Emit(ctx, docstore.Effects{Audit: []audit.Record{rec}, Events: []docstore.Event{
+		{Type: item.EventLabelPrint, Subject: it.ID, Site: it.SiteID, Data: data}}}); err != nil {
 		httpx.Fail(c, problem.Unavailable("print queue unavailable").Wrap(err))
 		return
 	}

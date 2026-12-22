@@ -8,7 +8,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/events/internal/store"
@@ -46,17 +48,13 @@ type Service struct {
 	Store      *store.Store
 	DefaultTZ  string
 	PurgeDelay time.Duration
-	Now        func() time.Time
+	Clock      clock.Func
 }
 
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
-}
+// ErrNotFound is returned for missing, deleted and hidden events.
+var ErrNotFound = problem.NotFound("event_not_found", "event not found")
 
-var errNotFound = problem.NotFound("event_not_found", "event not found")
+func unavailable(err error) error { return problem.Unavailable("event store unavailable").Wrap(err) }
 
 // ErrVersionConflict is returned when the expected version of a write is stale.
 var ErrVersionConflict = problem.Conflict("version_conflict", "event was modified since it was loaded, reload it")
@@ -71,12 +69,12 @@ func CheckVersion(e Event, expected *int64) error {
 
 // Load returns a live event or a not found problem.
 func (s *Service) Load(ctx context.Context, id string) (Event, error) {
-	e, found, err := store.Get[Event](ctx, s.Store.Calendar, store.ByID(id))
+	e, found, err := mongox.Get[Event](ctx, s.Store.Calendar, mongox.ByID(id))
 	switch {
 	case err != nil:
-		return e, problem.Unavailable("event store unavailable").Wrap(err)
+		return e, unavailable(err)
 	case !found || e.DeletedAt != nil:
-		return e, errNotFound
+		return e, ErrNotFound
 	}
 	return e, nil
 }
@@ -95,7 +93,7 @@ func (s *Service) Prepare(ctx context.Context, d Details) (Event, error) {
 	if e.CreatedBy == "" {
 		e.CreatedBy = p.ID
 	}
-	e.CreatedAt = s.now()
+	e.CreatedAt = s.Clock.Now()
 	return e, nil
 }
 
@@ -132,8 +130,7 @@ func (s *Service) Apply(e Event, p Patch) (Event, []string, error) {
 		return e, nil, err
 	}
 	if e.InviteReadPrivateHolders == nil {
-		legacy := true
-		e.InviteReadPrivateHolders = &legacy
+		e.InviteReadPrivateHolders = new(true)
 	}
 	d, fields := p.Apply(e.Details)
 	next := e
@@ -156,7 +153,7 @@ func (s *Service) Update(ctx context.Context, next Event, fields []string) (Even
 
 // Delete soft-deletes e; the state is purged after the purge delay.
 func (s *Service) Delete(ctx context.Context, e Event) error {
-	now := s.now()
+	now := s.Clock.Now()
 	purge := now.Add(s.PurgeDelay)
 	e.DeletedAt, e.PurgeAt = &now, &purge
 	return s.save(ctx, &e, e.Version, "delete", eventstore.Change{Type: EventDeleted,
@@ -164,11 +161,11 @@ func (s *Service) Delete(ctx context.Context, e Event) error {
 }
 
 func (s *Service) save(ctx context.Context, e *Event, expected int64, action string, ch eventstore.Change) error {
-	e.UpdatedAt = s.now()
+	e.UpdatedAt = s.Clock.Now()
 	if e.ItemIDs == nil {
 		e.ItemIDs = []string{}
 	}
-	rec := store.Record(ctx, "events.event."+action, e.ARN().String())
+	rec := s.Store.Record(ctx, "events.event."+action, e.ARN().String())
 	if e.ProjectID != "" {
 		rec = rec.WithRef("project", e.ProjectID)
 	}
@@ -180,7 +177,7 @@ func (s *Service) save(ctx context.Context, e *Event, expected int64, action str
 		return problem.Conflict("concurrent_modification", "event was modified concurrently, retry")
 	}
 	if err != nil {
-		return problem.Unavailable("event store unavailable").Wrap(err)
+		return unavailable(err)
 	}
 	e.Version = v
 	return nil
@@ -188,14 +185,14 @@ func (s *Service) save(ctx context.Context, e *Event, expected int64, action str
 
 // PurgeDue removes the state of events deleted before their purge date; the event log is kept.
 func (s *Service) PurgeDue(ctx context.Context) (int, error) {
-	due, err := store.Find[Event](ctx, s.Store.Calendar,
-		bson.D{{Key: "purge_at", Value: bson.D{{Key: "$lte", Value: s.now()}}}})
+	due, err := mongox.Find[Event](ctx, s.Store.Calendar,
+		bson.D{{Key: "purge_at", Value: bson.D{{Key: "$lte", Value: s.Clock.Now()}}}})
 	if err != nil {
 		return 0, err
 	}
 	n := 0
 	for _, e := range due {
-		rec := store.Record(ctx, "events.event.purge", e.ARN().String())
+		rec := s.Store.Record(ctx, "events.event.purge", e.ARN().String())
 		err := s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
 			_, err := s.Store.Calendar.DeleteOne(ctx, bson.D{{Key: "_id", Value: e.ID}, {Key: "version", Value: e.Version}})
 			return err

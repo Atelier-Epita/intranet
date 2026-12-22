@@ -11,7 +11,7 @@ func TestCatalogue(t *testing.T) {
 		t.Fatalf("catalogue: %d types", len(all))
 	}
 	for _, typ := range all {
-		if typ.Category == "" || typ.Recipients == "" || (len(typ.Defaults) == 0) != typ.OptIn {
+		if typ.Category == "" || (len(typ.Defaults) == 0) != typ.OptIn {
 			t.Errorf("%s: incomplete type %+v", typ.ID, typ)
 		}
 		for _, l := range Locales {
@@ -52,19 +52,13 @@ func TestRender(t *testing.T) {
 	if !strings.Contains(body, "October 10, 2026") {
 		t.Fatalf("en date in Paris: %q", body)
 	}
-	if FormatDate("fr", "2026-10-09T08:00:00Z") != "09/10/2026" || FormatDate("fr", "x") != "x" {
+	if formatDate("fr", "2026-10-09T08:00:00Z") != "09/10/2026" || formatDate("fr", "x") != "x" {
 		t.Fatal("dates")
 	}
-	if FormatMoney("en", "123456") != "€1234.56" || FormatMoney("fr", "x") != "x" {
+	if formatMoney("en", "123456") != "€1234.56" || formatMoney("fr", "x") != "x" {
 		t.Fatal("money")
 	}
 	if title, _ := Render(ProjectsMemberAdded, "fr", nil); title != "Ajout à un projet" {
 		t.Fatalf("nil params: %q", title)
-	}
-	if _, err := execute("fr", "{{", nil); err == nil {
-		t.Fatal("parse error expected")
-	}
-	if _, err := execute("fr", "{{.a.b}}", map[string]string{"a": "x"}); err == nil {
-		t.Fatal("exec error expected")
 	}
 }

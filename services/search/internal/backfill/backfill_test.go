@@ -3,17 +3,11 @@ package backfill
 import (
 	"context"
 	"errors"
-	"io"
-	"log/slog"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
-	"github.com/Atelier-Epita/intranet/pkg/principal"
-	"github.com/Atelier-Epita/intranet/services/search/internal/config"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/search/internal/model"
-	"github.com/Atelier-Epita/intranet/services/search/internal/sources"
 )
 
 type lister struct{ fail string }
@@ -66,7 +60,7 @@ func (j *jobs) Finish(_ context.Context, n int, failed []string) error {
 func TestRun(t *testing.T) {
 	w, j := &writer{}, &jobs{}
 	b := &Backfill{Lister: lister{fail: model.TypeQuote}, Writer: w, Jobs: j, Types: []string{model.TypeItem, model.TypeQuote, model.TypeEvent},
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: time.Now}
+		Log: testkit.Logger()}
 	ctx := context.Background()
 	if n, err := b.Run(ctx); n != 0 || err != nil || j.finished {
 		t.Fatal("nothing pending")
@@ -77,7 +71,7 @@ func TestRun(t *testing.T) {
 		t.Fatalf("run: %d %v %+v %+v", n, err, j, w)
 	}
 	w.fail = true
-	if _, err := b.Type(ctx, model.TypeItem); err == nil {
+	if _, err := b.reindex(ctx, model.TypeItem); err == nil {
 		t.Fatal("write errors stop the type")
 	}
 	cancelled, cancel := context.WithCancel(ctx)
@@ -85,24 +79,5 @@ func TestRun(t *testing.T) {
 	b.Lister = lister{fail: model.TypeItem}
 	if _, err := b.Run(cancelled); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled: %v", err)
-	}
-}
-
-type signer struct{}
-
-func (signer) Sign(principal.Principal) (string, error) { return "tok", nil }
-
-func TestSourceLister(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"items":[{"id":"S1","kind":"company","name":"ACME"}]}`))
-	}))
-	defer srv.Close()
-	l := SourceLister{Client: &sources.Client{HTTP: http.DefaultClient, Signer: signer{}}, Sources: sources.Registry(config.Upstreams{Finance: srv.URL})}
-	docs, next, err := l.List(context.Background(), model.TypeSupplier, "")
-	if err != nil || len(docs) != 1 || next != "" {
-		t.Fatalf("list: %+v %v", docs, err)
-	}
-	if docs, _, _ := l.List(context.Background(), "unknown", ""); docs != nil {
-		t.Fatal("unknown type")
 	}
 }

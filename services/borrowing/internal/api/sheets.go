@@ -8,6 +8,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
+	"github.com/Atelier-Epita/intranet/pkg/attachment"
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
@@ -26,7 +28,8 @@ func own(uid string, sh sheet.Sheet) bool {
 }
 
 // authorizeSheet returns nil when the caller may act on sh with perm; its member borrower and
-// its creator always pass when signed in (not through an API key). Reads fall back to read_all (elevated) and approve (approvers).
+// its creator always pass when signed in (not through an API key). Reads fall back to read_all
+// (elevated) and approve (approvers).
 func (h *Handler) authorizeSheet(ctx context.Context, sh sheet.Sheet, perm string) error {
 	if own(principal.FromContext(ctx).SessionUserID(), sh) {
 		return nil
@@ -40,6 +43,27 @@ func (h *Handler) authorizeSheet(ctx context.Context, sh sheet.Sheet, perm strin
 		}
 	}
 	return err
+}
+
+// authorizeFiles answers the files service about the files of a sheet. The member borrower and the
+// creator attach files while the sheet accepts them; otherwise borrowing.sheet.update is required.
+func (h *Handler) authorizeFiles(ctx context.Context, req attachment.Request) error {
+	id, ok := sheet.IDOf(req.Owner)
+	if !ok {
+		return attachment.ErrUnknownOwner
+	}
+	sh, err := h.Sheets.Load(ctx, id)
+	switch {
+	case err != nil:
+		return err
+	case sh.SiteID != req.Owner.Site:
+		return attachment.ErrUnknownOwner
+	case !req.Write:
+		return h.authorizeSheet(ctx, sh, PermRead)
+	case sh.AcceptsFiles():
+		return h.authorizeSheet(ctx, sh, PermUpdate)
+	}
+	return h.Authz.Check(ctx, PermUpdate, sh.ARN(), sh.Parents()...)
 }
 
 // loadSheet loads :id and authorizes perm on it (see authorizeSheet).
@@ -71,7 +95,7 @@ func (h *Handler) sheetFilter(c *gin.Context) (sheet.Filter, bool) {
 		}
 	}
 	check(f.Status == "" || slices.Contains(Statuses, f.Status), "status")
-	check(f.Site == "" || sheet.ValidSite(f.Site), "site")
+	check(f.Site == "" || arn.ValidSlug(f.Site), "site")
 	check(f.BorrowerKind == "" || f.BorrowerKind == sheet.KindMember || f.BorrowerKind == sheet.KindExternal, "borrower_kind")
 	for field, v := range map[string]string{"project_id": f.ProjectID, "person_id": f.PersonID, "item_id": f.ItemID} {
 		check(v == "" || ids.Valid(v), field)
@@ -83,12 +107,14 @@ func (h *Handler) sheetFilter(c *gin.Context) (sheet.Filter, bool) {
 	if c.Query("mine") == "true" {
 		return f, true
 	}
-	perms := []string{PermRead}
-	if principal.FromContext(ctx).AdminMode {
-		perms = append(perms, PermReadAll)
-	}
 	var err error
-	if f.Scope, err = h.scope(ctx, perms...); err != nil {
+	f.Scope, err = h.Authz.Lookup(ctx, PermRead)
+	if err == nil && principal.FromContext(ctx).AdminMode {
+		var all authzclient.Scope
+		all, err = h.Authz.Lookup(ctx, PermReadAll)
+		f.Scope = f.Scope.Union(all)
+	}
+	if err != nil {
 		httpx.Fail(c, err)
 		return f, false
 	}
@@ -96,7 +122,7 @@ func (h *Handler) sheetFilter(c *gin.Context) (sheet.Filter, bool) {
 }
 
 func (h *Handler) listSheets(c *gin.Context) {
-	pg, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -104,8 +130,8 @@ func (h *Handler) listSheets(c *gin.Context) {
 	if !ok {
 		return
 	}
-	items, err := h.Sheets.List(c.Request.Context(), f, after, pg.Limit+1)
-	respond(c, items, err, pg.Limit, func(v sheet.View) string { return v.ID })
+	items, err := h.Sheets.List(c.Request.Context(), f, after, limit+1)
+	httpx.WritePage(c, items, err, limit, func(v sheet.View) string { return v.ID })
 }
 
 func (h *Handler) createSheet(c *gin.Context) {
@@ -113,7 +139,7 @@ func (h *Handler) createSheet(c *gin.Context) {
 	if !httpx.BindJSON(c, &in) {
 		return
 	}
-	if !sheet.ValidSite(in.SiteID) {
+	if !arn.ValidSlug(in.SiteID) {
 		httpx.Fail(c, problem.Validation(map[string]string{"site_id": "site"}))
 		return
 	}
@@ -144,7 +170,7 @@ func (h *Handler) getSheet(c *gin.Context) {
 	if !ok {
 		return
 	}
-	c.JSON(http.StatusOK, h.Sheets.View(c.Request.Context(), sh))
+	h.reply(c, sh, nil)
 }
 
 // reply writes the sheet returned by a command or fails.

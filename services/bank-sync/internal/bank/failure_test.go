@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/bank"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/provider"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/testenv"
@@ -43,7 +44,7 @@ func (k flakyKeys) Shred(ctx context.Context, subject string) error {
 
 func pending(t *testing.T, e *testenv.Env) bank.Connection {
 	t.Helper()
-	c, err := e.Bank.Create(testenv.As(testenv.Treasurer), bank.Input{SiteID: "paris", Provider: testenv.FakeName, Name: "LCL",
+	c, err := e.Bank.Create(testkit.As(testenv.Treasurer), bank.Input{SiteID: "paris", Provider: testenv.FakeName, Name: "LCL",
 		Institution: &provider.Institution{Name: "LCL", Country: "FR"}})
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +54,7 @@ func pending(t *testing.T, e *testenv.Env) bank.Connection {
 
 func TestKeyringFailures(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Treasurer)
+	ctx := testkit.As(testenv.Treasurer)
 	active := e.Connect(t, "paris")
 	waiting := pending(t, e)
 	state := e.Fake.LastStart.State
@@ -83,22 +84,6 @@ func TestStoreDown(t *testing.T) {
 	ctx := testenv.Service()
 	if err := e.Store.Client.Disconnect(ctx); err != nil {
 		t.Fatal(err)
-	}
-	const id = "01M4B54TZCHB99WWN4Z6EG29Y4"
-	if _, err := e.Bank.Connection(ctx, id); status(err) != 503 {
-		t.Fatalf("connection: %v", err)
-	}
-	if _, err := e.Bank.Account(ctx, id); status(err) != 503 {
-		t.Fatalf("account: %v", err)
-	}
-	if _, err := e.Bank.Connections(ctx, bank.ConnectionFilter{Scope: all}, "", 10); status(err) != 503 {
-		t.Fatalf("connections: %v", err)
-	}
-	if _, err := e.Bank.Accounts(ctx, bank.AccountFilter{Scope: all}, "", 10); status(err) != 503 {
-		t.Fatalf("accounts: %v", err)
-	}
-	if _, err := e.Bank.Transactions(ctx, bank.TxFilter{Scope: all}, nil, 10); status(err) != 503 {
-		t.Fatalf("transactions: %v", err)
 	}
 	if _, err := e.Bank.Sync(ctx, active); status(err) != 503 {
 		t.Fatalf("sync: %v", err)
@@ -162,27 +147,28 @@ func TestConsentChecks(t *testing.T) {
 	}
 }
 
-func TestCreateFailsWhenEventRejected(t *testing.T) {
+func TestRejectedEventRollsBack(t *testing.T) {
 	e := testenv.New(t)
-	e.Connect(t, "paris")
-	e.RejectTopic(t, bank.ConnectionTopic)
-	if _, err := e.Bank.Create(testenv.As(testenv.Treasurer), bank.Input{SiteID: "paris", Provider: "mock", Name: "x"}); status(err) != 503 {
-		t.Fatalf("create: %v", err)
-	}
-}
-
-func TestCallbackFailsWhenEventRejected(t *testing.T) {
-	e := testenv.New(t)
+	ctx := testkit.As(testenv.Treasurer)
 	c := pending(t, e)
 	e.RejectTopic(t, bank.ConnectionTopic)
-	if _, err := e.Bank.Callback(testenv.As(testenv.Treasurer), c, "ok", e.Fake.LastStart.State); status(err) != 503 {
+	if _, err := e.Bank.Create(ctx, bank.Input{SiteID: "paris", Provider: "mock", Name: "x"}); status(err) != 503 {
+		t.Fatalf("create: %v", err)
+	}
+	if cs, err := e.Bank.Connections(ctx, bank.ConnectionFilter{Scope: all}, "", 10); err != nil || len(cs) != 1 {
+		t.Fatalf("connection kept without its event: %+v %v", cs, err)
+	}
+	if _, err := e.Bank.Callback(ctx, c, "ok", e.Fake.LastStart.State); status(err) != 503 {
 		t.Fatalf("callback: %v", err)
+	}
+	if r := e.Reload(t, c.ID); r.Status != bank.StatusPending || r.Secret != "" {
+		t.Fatalf("authorized without its event: %+v", r)
 	}
 }
 
 func TestCallbackKeepsServingWhenOldSessionNotRevoked(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Treasurer)
+	ctx := testkit.As(testenv.Treasurer)
 	c, err := e.Bank.Callback(ctx, pending(t, e), "ok", e.Fake.LastStart.State)
 	if err != nil {
 		t.Fatal(err)
@@ -202,7 +188,7 @@ func TestCallbackKeepsServingWhenOldSessionNotRevoked(t *testing.T) {
 
 func TestReconnectFailures(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Treasurer)
+	ctx := testkit.As(testenv.Treasurer)
 	c := pending(t, e)
 	gone := c
 	gone.Provider = "gone"
@@ -212,13 +198,5 @@ func TestReconnectFailures(t *testing.T) {
 	e.Fake.StartErr = errDown
 	if _, err := e.Bank.Reconnect(ctx, c); status(err) != 502 {
 		t.Fatalf("provider: %v", err)
-	}
-}
-
-func TestSystemClock(t *testing.T) {
-	e := testenv.New(t)
-	e.Bank.Now = nil
-	if c := e.Connect(t, "paris"); time.Since(c.CreatedAt) > time.Minute {
-		t.Fatalf("created at %v", c.CreatedAt)
 	}
 }

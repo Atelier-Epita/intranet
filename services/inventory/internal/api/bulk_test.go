@@ -53,7 +53,7 @@ func TestBulk(t *testing.T) {
 		t.Fatalf("restore %+v", rs)
 	}
 	e.expect(http.StatusForbidden, http.MethodPost, "/v1/inventory/items/bulk", map[string]any{"ids": ids, "action": "delete", "force": true})
-	e.user.AdminMode = true
+	e.user += "!"
 	rs = e.bulk(map[string]any{"ids": ids[1:2], "action": "delete", "force": true})
 	if !rs[0].OK {
 		t.Fatalf("force delete %+v", rs)
@@ -68,22 +68,22 @@ func TestBulk(t *testing.T) {
 		{"ids": ids, "action": "update", "patch": map[string]any{"version": 1}},
 		{"ids": ids, "action": "update", "patch": map[string]any{"name": ""}},
 		{"ids": ids, "action": "status"},
+		{"ids": []string{}, "action": "delete"},
 	} {
 		e.expect(http.StatusUnprocessableEntity, http.MethodPost, "/v1/inventory/items/bulk", body)
 	}
-	e.expect(http.StatusUnprocessableEntity, http.MethodPost, "/v1/inventory/items/bulk", map[string]any{"ids": []string{}, "action": "delete"})
 
-	e.authz.DenyParents["atl:projects:strasbourg:project/p2"] = true
+	e.authz.Grant("*", PermUpdate, onProject("p1"))
 	rs = e.bulk(map[string]any{"ids": []string{a}, "action": "update", "patch": map[string]any{"project_id": "p2"}})
-	if rs[0].OK {
+	if rs[0].Error != "forbidden" {
 		t.Fatalf("project change without permission %+v", rs)
 	}
-	e.authz.Targets[PermCreate] = []string{"none"}
+	e.authz.Grant("*", PermCreate, onSite("strasbourg"))
 	rs = e.bulk(map[string]any{"ids": []string{a}, "action": "move", "site_id": "paris"})
 	if rs[0].Error != "forbidden" {
 		t.Fatalf("cross-site move %+v", rs)
 	}
-	e.authz.Set()
+	e.grant()
 	if rs = e.bulk(map[string]any{"ids": []string{a}, "action": "delete"}); rs[0].Error != "forbidden" {
 		t.Fatalf("denied %+v", rs)
 	}

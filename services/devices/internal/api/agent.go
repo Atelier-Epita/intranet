@@ -11,7 +11,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/devices/internal/clients"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/device"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/job"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
@@ -36,11 +36,10 @@ func (h *Handler) agent(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	case d.Disabled():
-		httpx.Fail(c, device.ErrDisabled())
+		httpx.Fail(c, device.ErrDisabled)
 		return
 	}
 	c.Set(ctxDevice, d)
-	c.Next()
 }
 
 func current(c *gin.Context) model.Device { return c.MustGet(ctxDevice).(model.Device) }
@@ -58,12 +57,8 @@ func (h *Handler) heartbeat(c *gin.Context) {
 		return
 	}
 	d, err := h.Devices.Heartbeat(c.Request.Context(), current(c), in)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"device": agentDevice{ID: d.ID, Kind: d.Kind, Name: d.Name, SiteID: d.SiteID},
-		"poll_wait_s": int(job.MaxWait / time.Second)})
+	httpx.Write(c, http.StatusOK, gin.H{"device": agentDevice{ID: d.ID, Kind: d.Kind, Name: d.Name, SiteID: d.SiteID},
+		"poll_wait_s": int(job.MaxWait / time.Second)}, err)
 }
 
 // bounded parses an optional integer query parameter within [lo, hi].
@@ -90,11 +85,7 @@ func (h *Handler) agentJobs(c *gin.Context) {
 		return
 	}
 	js, err := h.Jobs.Poll(c.Request.Context(), current(c), time.Duration(wait)*time.Second, limit)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"items": js})
+	httpx.Write(c, http.StatusOK, gin.H{"items": js}, err)
 }
 
 // ownJob returns the job of the path when it belongs to the calling device.
@@ -110,7 +101,7 @@ func (h *Handler) ownJob(c *gin.Context) (model.Job, bool) {
 func (h *Handler) agentAck(c *gin.Context) {
 	if j, ok := h.ownJob(c); ok {
 		j, err := h.Jobs.Ack(c.Request.Context(), j)
-		respond(c, j, err)
+		httpx.Write(c, http.StatusOK, j, err)
 	}
 }
 
@@ -123,7 +114,7 @@ func (h *Handler) agentDone(c *gin.Context) {
 	}
 	if j, ok := h.ownJob(c); ok {
 		j, err := h.Jobs.Done(c.Request.Context(), j, in.Result)
-		respond(c, j, err)
+		httpx.Write(c, http.StatusOK, j, err)
 	}
 }
 
@@ -136,7 +127,7 @@ func (h *Handler) agentFail(c *gin.Context) {
 	}
 	if j, ok := h.ownJob(c); ok {
 		j, err := h.Jobs.Fail(c.Request.Context(), j, in.Error)
-		respond(c, j, err)
+		httpx.Write(c, http.StatusOK, j, err)
 	}
 }
 
@@ -153,12 +144,12 @@ func (h *Handler) agentLabel(c *gin.Context) {
 	}
 	template, _ := j.Payload["template"].(string)
 	labels := h.Labels
-	if src, _ := j.Payload["source"].(string); src == "sales" && h.SalesLabels != nil {
+	if src, _ := j.Payload["source"].(string); src == "sales" {
 		labels = h.SalesLabels
 	}
 	svg, err := labels.LabelSVG(c.Request.Context(), item, template)
 	switch {
-	case errors.Is(err, clients.ErrNotFound):
+	case errors.Is(err, svcclient.ErrNotFound):
 		httpx.Fail(c, problem.NotFound("item_not_found", "the labelled item no longer exists"))
 		return
 	case err != nil:

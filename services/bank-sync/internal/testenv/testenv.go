@@ -1,24 +1,20 @@
-// Package testenv builds a bank-sync environment on a test MongoDB with the mock provider, a
-// scriptable fake provider and a fake authorizer.
+// Package testenv builds a bank-sync environment on a test MongoDB with the mock provider and a
+// scriptable fake one.
 package testenv
 
 import (
 	"context"
-	"encoding/json"
-	"io"
-	"log/slog"
-	"sync"
 	"testing"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	"github.com/Atelier-Epita/intranet/pkg/audit"
-	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
 	"github.com/Atelier-Epita/intranet/pkg/outbox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/bank"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/provider"
 	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/provider/mock"
@@ -37,35 +33,13 @@ const testKEK = "dGVzdC1vbmx5LWtleS1lbmNyeXB0aW9uLWtleS0zMmI="
 
 // Env groups the services wired on a fresh database.
 type Env struct {
+	testkit.Outbox
 	Store *store.Store
 	Bank  *bank.Service
 	Keys  *cryptox.Keyring
 	Fake  *Fake
-	Clock *Clock
+	Clock *testkit.Clock
 }
-
-// Clock is a settable time source.
-type Clock struct {
-	mu sync.Mutex
-	T  time.Time
-}
-
-// Now returns the clock time.
-func (c *Clock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.T
-}
-
-// Advance moves the clock forward.
-func (c *Clock) Advance(d time.Duration) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.T = c.T.Add(d)
-}
-
-// Logger discards logs.
-func Logger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
 // Settings are the synchronisation settings of the environment.
 var Settings = bank.Settings{
@@ -85,33 +59,23 @@ func New(t testing.TB) *Env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clock := &Clock{T: time.Date(2026, 10, 7, 10, 0, 0, 0, time.UTC)}
-	m := mock.New()
-	m.Now = clock.Now
-	fake := NewFake()
+	clock := testkit.NewClock(time.Date(2026, 10, 7, 10, 0, 0, 0, time.UTC))
+	fake := &Fake{Txs: map[string][]provider.Transaction{}, SessionSecret: "session-secret"}
 	keys := cryptox.NewKeyring(db, kek)
 	return &Env{
-		Store: st, Keys: keys, Fake: fake, Clock: clock,
-		Bank: &bank.Service{Store: st, Keys: keys, Providers: provider.NewRegistry(m, fake), Settings: Settings,
-			Log: Logger(), Now: clock.Now},
+		Outbox: testkit.Outbox{DB: db}, Store: st, Keys: keys, Fake: fake, Clock: clock,
+		Bank: &bank.Service{Store: st, Keys: keys, Providers: provider.NewRegistry(&mock.Mock{Clock: clock.Now}, fake), Settings: Settings,
+			Log: testkit.Logger(), Clock: clock.Now},
 	}
 }
 
-// As returns ctx carrying a user principal and a forwarded token.
-func As(userID string) context.Context {
-	ctx := principal.WithContext(context.Background(), principal.Principal{ID: userID, Kind: principal.KindUser, RequestID: "req-1"})
-	return principal.WithToken(ctx, "token-"+userID)
-}
-
 // Service returns ctx carrying the bank-sync service principal.
-func Service() context.Context {
-	return principal.WithContext(context.Background(), principal.Principal{ID: "bank-sync", Kind: principal.KindService})
-}
+func Service() context.Context { return principal.ServiceContext(context.Background(), store.Service) }
 
 // Connect creates an active mock connection in site.
 func (e *Env) Connect(t testing.TB, site string) bank.Connection {
 	t.Helper()
-	c, err := e.Bank.Create(As(Treasurer), bank.Input{SiteID: site, Provider: mock.Name, Name: "Banque " + site})
+	c, err := e.Bank.Create(testkit.As(Treasurer), bank.Input{SiteID: site, Provider: mock.Name, Name: "Banque " + site})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +85,7 @@ func (e *Env) Connect(t testing.TB, site string) bank.Connection {
 // Reload returns the stored connection.
 func (e *Env) Reload(t testing.TB, id string) bank.Connection {
 	t.Helper()
-	c, found, err := store.Get[bank.Connection](context.Background(), e.Store.Connections, store.ByID(id))
+	c, found, err := mongox.Get[bank.Connection](context.Background(), e.Store.Connections, mongox.ByID(id))
 	if err != nil || !found {
 		t.Fatalf("reload %s: %v %v", id, found, err)
 	}
@@ -144,63 +108,4 @@ func (e *Env) Reject(t testing.TB, collection string, validator bson.D) {
 func (e *Env) RejectTopic(t testing.TB, topic string) {
 	t.Helper()
 	e.Reject(t, outbox.Collection, bson.D{{Key: "topic", Value: bson.D{{Key: "$ne", Value: topic}}}})
-}
-
-func (e *Env) values(t testing.TB, topic string) [][]byte {
-	t.Helper()
-	filter := bson.D{}
-	if topic != "" {
-		filter = bson.D{{Key: "topic", Value: topic}}
-	}
-	cur, err := e.Store.DB.Collection(outbox.Collection).Find(context.Background(), filter)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var msgs []outbox.Message
-	if err := cur.All(context.Background(), &msgs); err != nil {
-		t.Fatal(err)
-	}
-	out := make([][]byte, len(msgs))
-	for i, m := range msgs {
-		out[i] = m.Value
-	}
-	return out
-}
-
-// Audits returns the audit records enqueued with the given action.
-func (e *Env) Audits(t testing.TB, action string) []audit.Record {
-	t.Helper()
-	var out []audit.Record
-	for _, v := range e.values(t, audit.Topic) {
-		var r audit.Record
-		if err := json.Unmarshal(v, &r); err != nil {
-			t.Fatal(err)
-		}
-		if r.Action == action {
-			out = append(out, r)
-		}
-	}
-	return out
-}
-
-// Published returns the CloudEvents enqueued on topic with the given type.
-func (e *Env) Published(t testing.TB, topic, typ string) []cloudevent.Event {
-	t.Helper()
-	var out []cloudevent.Event
-	for _, v := range e.values(t, topic) {
-		var ev cloudevent.Event
-		if err := json.Unmarshal(v, &ev); err != nil {
-			t.Fatal(err)
-		}
-		if ev.Type == typ {
-			out = append(out, ev)
-		}
-	}
-	return out
-}
-
-// RawOutbox returns every outbox payload (to check that no secret leaks).
-func (e *Env) RawOutbox(t testing.TB) [][]byte {
-	t.Helper()
-	return e.values(t, "")
 }

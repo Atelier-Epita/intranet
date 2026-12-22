@@ -24,10 +24,6 @@ type PII struct {
 	Phone     string `bson:"phone,omitempty" json:"phone,omitempty"`
 }
 
-func (p *PII) fields() []*string {
-	return []*string{&p.FirstName, &p.LastName, &p.BirthDate, &p.Email, &p.Phone}
-}
-
 // CreatedData is the payload of borrowing.person.created.
 type CreatedData struct {
 	PII          PII      `bson:"pii" json:"pii"`
@@ -45,12 +41,6 @@ type UpdatedData struct {
 	MemberID     string   `bson:"member_id,omitempty" json:"member_id,omitempty"`
 }
 
-// PhotoReplacedData is the payload of borrowing.person.photo_replaced.
-type PhotoReplacedData struct{}
-
-// ReactivatedData is the payload of borrowing.person.reactivated.
-type ReactivatedData struct{}
-
 // ArchivedData is the payload of borrowing.person.archived (photo and contact deleted).
 type ArchivedData struct {
 	PhotoDeleted bool       `bson:"photo_deleted" json:"photo_deleted"`
@@ -62,32 +52,14 @@ type ShreddedData struct {
 	ShreddedAt time.Time `bson:"shredded_at" json:"shredded_at"`
 }
 
-func (s *Service) seal(ctx context.Context, subject string, p PII) (PII, error) {
-	for _, f := range p.fields() {
-		v, err := s.Keys.SealString(ctx, subject, *f)
+// convert applies fn, SealString or OpenString of the keyring, to every field of p.
+func (p PII) convert(ctx context.Context, subject string, fn func(ctx context.Context, subject, v string) (string, error)) (PII, error) {
+	for _, f := range []*string{&p.FirstName, &p.LastName, &p.BirthDate, &p.Email, &p.Phone} {
+		v, err := fn(ctx, subject, *f)
 		if err != nil {
 			return PII{}, err
 		}
 		*f = v
 	}
 	return p, nil
-}
-
-func (s *Service) open(ctx context.Context, subject string, p PII) (PII, error) {
-	for _, f := range p.fields() {
-		v, err := s.Keys.OpenString(ctx, subject, *f)
-		if err != nil {
-			return PII{}, err
-		}
-		*f = v
-	}
-	return p, nil
-}
-
-func (p Person) pii() PII {
-	return PII{FirstName: p.FirstName, LastName: p.LastName, BirthDate: p.BirthDate, Email: p.Email, Phone: p.Phone}
-}
-
-func (p *Person) setPII(v PII) {
-	p.FirstName, p.LastName, p.BirthDate, p.Email, p.Phone = v.FirstName, v.LastName, v.BirthDate, v.Email, v.Phone
 }

@@ -9,7 +9,6 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 
-	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
@@ -52,14 +51,14 @@ func (s *Service) saveCeremony(ctx context.Context, userID, purpose, name string
 	if err != nil {
 		return "", err
 	}
-	c := model.Ceremony{ID: ids.New(), UserID: userID, Purpose: purpose, Name: name, Session: string(raw), ExpiresAt: s.now().Add(CeremonyTTL)}
+	c := model.Ceremony{ID: ids.New(), UserID: userID, Purpose: purpose, Name: name, Session: string(raw), ExpiresAt: s.now.Now().Add(CeremonyTTL)}
 	return c.ID, s.st.InsertCeremony(ctx, c)
 }
 
 // takeCeremony consumes a live ceremony and decodes its session.
 func (s *Service) takeCeremony(ctx context.Context, userID, id, purpose string) (model.Ceremony, webauthn.SessionData, bool, error) {
 	var sess webauthn.SessionData
-	c, found, err := s.st.TakeCeremony(ctx, id, userID, purpose, s.now())
+	c, found, err := s.st.TakeCeremony(ctx, id, userID, purpose, s.now.Now())
 	if err != nil || !found {
 		return c, sess, false, err
 	}
@@ -118,10 +117,9 @@ func (s *Service) FinishWebAuthn(ctx context.Context, userID, challengeID string
 	if err != nil {
 		return model.Factor{}, problem.Internal(err)
 	}
-	f := model.Factor{ID: ids.New(), UserID: userID, Kind: model.FactorWebAuthn, Name: c.Name, CreatedAt: s.now(),
+	f := model.Factor{ID: ids.New(), UserID: userID, Kind: model.FactorWebAuthn, Name: c.Name, CreatedAt: s.now.Now(),
 		CredentialID: credentialID(cred.ID), Credential: string(raw)}
-	err = s.st.Audited(ctx, func(ctx context.Context) error { return s.st.InsertFactor(ctx, f) },
-		record(ctx, "create", userID, f.ID, f.Kind, audit.Success))
+	err = s.insert(ctx, f)
 	switch {
 	case mongox.IsDuplicate(err):
 		return f, problem.Conflict("mfa_factor_exists", "this security key is already registered")

@@ -11,16 +11,10 @@ import (
 )
 
 func (h *Handler) getToken(c *gin.Context) {
-	uid, ok := sessionUser(c)
-	if !ok {
-		return
+	if uid, ok := sessionUser(c); ok {
+		t, err := h.Tokens.Get(c.Request.Context(), uid)
+		httpx.Write(c, http.StatusOK, t, err)
 	}
-	t, err := h.Tokens.Get(c.Request.Context(), uid)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, t)
 }
 
 // issueToken creates (or rotates) the caller's feed token; the token is only shown here.
@@ -39,15 +33,9 @@ func (h *Handler) issueToken(c *gin.Context) {
 }
 
 func (h *Handler) revokeToken(c *gin.Context) {
-	uid, ok := sessionUser(c)
-	if !ok {
-		return
+	if uid, ok := sessionUser(c); ok {
+		httpx.NoContent(c, h.Tokens.Revoke(c.Request.Context(), uid))
 	}
-	if err := h.Tokens.Revoke(c.Request.Context(), uid); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
 }
 
 // calendarARN is the target of events.calendar.manage checks.

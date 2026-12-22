@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/store"
 )
@@ -44,26 +44,23 @@ type Service struct {
 	Store *store.Store
 }
 
-// kindOf classifies an event type.
+// kindOf classifies an event type ("inventory.<aggregate>.<event>").
 func kindOf(typ string, data map[string]any) string {
-	parts := strings.SplitN(typ, ".", 3)
-	if len(parts) != 3 {
-		return KindLifecycle
+	_, rest, _ := strings.Cut(typ, ".")
+	aggregate, event, _ := strings.Cut(rest, ".")
+	switch aggregate {
+	case "maintenance", "issue", "stock":
+		return aggregate
 	}
-	switch {
-	case parts[1] == "maintenance":
-		return KindMaintenance
-	case parts[1] == "issue":
-		return KindIssue
-	case parts[1] == "stock":
-		return KindStock
-	case parts[2] == "moved":
+	switch event {
+	case "moved":
 		return KindMove
-	case parts[2] == "updated":
+	case "updated":
 		return KindEdit
-	case parts[2] == "status_changed" && data["sheet_id"] != nil:
-		return KindBorrow
-	case parts[2] == "status_changed":
+	case "status_changed":
+		if data["sheet_id"] != nil {
+			return KindBorrow
+		}
 		return KindStatus
 	}
 	return KindLifecycle
@@ -81,19 +78,11 @@ func decode(raw bson.Raw) (map[string]any, error) {
 
 // Item returns up to limit entries of an item, newest first, before the given event ID.
 func (s *Service) Item(ctx context.Context, itemID, before string, limit int) ([]Entry, error) {
-	f := bson.D{{Key: "$or", Value: bson.A{
+	evs, err := mongox.PageDesc[eventstore.Event](ctx, s.Store.EventLog, bson.D{{Key: "$or", Value: bson.A{
 		bson.D{{Key: "aggregate_id", Value: itemID}},
 		bson.D{{Key: "data.item_id", Value: itemID}},
-	}}}
-	if before != "" {
-		f = append(f, bson.E{Key: "_id", Value: bson.D{{Key: "$lt", Value: before}}})
-	}
-	cur, err := s.Store.EventLog.Find(ctx, f, options.Find().SetSort(bson.D{{Key: "_id", Value: -1}}).SetLimit(int64(limit)))
+	}}}, before, limit)
 	if err != nil {
-		return nil, problem.Unavailable("history unavailable").Wrap(err)
-	}
-	var evs []eventstore.Event
-	if err := cur.All(ctx, &evs); err != nil {
 		return nil, problem.Unavailable("history unavailable").Wrap(err)
 	}
 	out := make([]Entry, 0, len(evs))

@@ -1,8 +1,6 @@
 package model
 
-import (
-	"testing"
-)
+import "testing"
 
 func TestIDs(t *testing.T) {
 	cases := map[string]string{

@@ -9,6 +9,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/dispatch"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/inbox"
@@ -17,13 +18,9 @@ import (
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/webhooks"
 )
 
-type forgetter struct{ ids []string }
-
-func (f *forgetter) Forget(id string) { f.ids = append(f.ids, id) }
-
 func TestInbox(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Alice)
+	ctx := testkit.As(testenv.Alice)
 	for _, id := range []string{"e1", "e2", "e3"} {
 		e.Clock.Advance(time.Second)
 		m := model.Message{EventID: id, Type: catalog.InventoryIssue, Params: map[string]string{"title": id}}
@@ -71,8 +68,7 @@ func TestInbox(t *testing.T) {
 	_ = e.Store.SetCreator(context.Background(), "F1", testenv.Alice)
 	_, _ = e.Dispatcher.Dispatch(testenv.Service(), dispatch.Request{Message: model.Message{EventID: "e9", Type: catalog.BorrowingOverdue},
 		Users: []string{testenv.Alice}})
-	f := &forgetter{}
-	er := &inbox.Eraser{Store: e.Store, Webhooks: e.Webhooks, Cache: f}
+	er := &inbox.Eraser{Store: e.Store, Webhooks: e.Webhooks}
 	if err := er.Erase(testenv.Service(), testenv.Alice); err != nil {
 		t.Fatal(err)
 	}
@@ -81,8 +77,8 @@ func TestInbox(t *testing.T) {
 		testenv.Count(t, e.Store.Deliveries, mine)+testenv.Count(t, e.Store.Webhooks, bson.D{})+testenv.Count(t, e.Store.Creators, mine) != 0 {
 		t.Fatal("erasure left data")
 	}
-	if testenv.Count(t, e.Store.Notifications, bson.D{{Key: "user_id", Value: testenv.Bob}}) != 3 || f.ids[0] != testenv.Alice {
-		t.Fatal("other users kept, cache forgotten")
+	if testenv.Count(t, e.Store.Notifications, bson.D{{Key: "user_id", Value: testenv.Bob}}) != 3 {
+		t.Fatal("notifications of other users erased")
 	}
 	if len(e.Audits(t, "notifications.member.erase")) != 1 {
 		t.Fatal("erasure audited")

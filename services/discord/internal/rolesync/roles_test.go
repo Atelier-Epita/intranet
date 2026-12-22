@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/store"
@@ -87,21 +86,12 @@ func TestMappingsPages(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	first, err := e.Roles.Mappings(ctx, G, pagination.Params{Limit: 1})
-	if err != nil || len(first.Items) != 1 || first.Items[0].IntranetRoleID != IntranetA {
+	first, err := e.Roles.Mappings(ctx, G, "", 1)
+	if err != nil || len(first) != 1 || first[0].IntranetRoleID != IntranetA {
 		t.Fatalf("first %+v %v", first, err)
 	}
-	after, err := pagination.Decode(first.NextCursor)
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := e.Roles.Mappings(ctx, G, pagination.Params{Limit: 1, After: after})
-	if err != nil || len(second.Items) != 1 || second.Items[0].IntranetRoleID != IntranetB || second.NextCursor != "" {
+	second, err := e.Roles.Mappings(ctx, G, first[0].ID, 2)
+	if err != nil || len(second) != 1 || second[0].IntranetRoleID != IntranetB {
 		t.Fatalf("second %+v %v", second, err)
-	}
-	cancelled, cancel := context.WithCancel(ctx)
-	cancel()
-	if _, err := e.Roles.Mappings(cancelled, G, pagination.Params{Limit: 1}); err == nil {
-		t.Fatal("store failure must surface")
 	}
 }

@@ -4,6 +4,8 @@
 package production
 
 import (
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
@@ -47,10 +49,6 @@ var TaskStatuses = []string{TaskTodo, TaskInProgress, TaskDone, TaskFailed, Task
 const (
 	MaxUnitsPerLine  = 1000
 	MaxItemsPerOrder = 5000
-	MaxGroupSize     = 200
-	MaxName          = 200
-	MaxText          = 2000
-	MaxTaskAssets    = 50
 )
 
 // Item is one produced unit of an order line, or a group (batch) of units.
@@ -136,9 +134,6 @@ const (
 // ItemARN returns the identifier of an item.
 func ItemARN(site, id string) arn.ARN { return arn.New(store.Service, site, ItemType, id) }
 
-// Collection is the pattern covering the items of a site ("*" for all sites).
-func Collection(site string) arn.ARN { return arn.New(store.Service, site, ItemType, arn.Wildcard) }
-
 // ARN returns the identifier of i.
 func (i Item) ARN() arn.ARN { return ItemARN(i.SiteID, i.ID) }
 
@@ -147,9 +142,9 @@ func (i Item) Parents() []arn.ARN { return Parents(i.SiteID, i.ProjectID) }
 
 // Parents returns the authz parents of the items of a project.
 func Parents(site, project string) []arn.ARN {
-	out := []arn.ARN{arn.New("settings", site, "site", site)}
+	out := []arn.ARN{arn.Site(site)}
 	if project != "" {
-		out = append(out, arn.New("projects", site, "project", project))
+		out = append(out, arn.Project(site, project))
 	}
 	return out
 }
@@ -164,8 +159,14 @@ func (t Task) Parents() []arn.ARN { return Parents(t.SiteID, t.ProjectID) }
 // Live reports whether the item still has to be produced.
 func (i Item) Live() bool { return i.Status != ItemCancelled && i.Status != ItemFailed }
 
-// Terminal reports whether the status ends the task.
-func Terminal(status string) bool { return status == TaskDone || status == TaskSkipped }
+// values returns the attribute values of i, sorted by key.
+func (i Item) values() []string {
+	out := make([]string, 0, len(i.Attributes))
+	for _, k := range slices.Sorted(maps.Keys(i.Attributes)) {
+		out = append(out, i.Attributes[k])
+	}
+	return out
+}
 
 // Derive returns the status of an item from its tasks: done when every task is done or skipped,
 // in progress as soon as one started, todo otherwise.
@@ -175,12 +176,8 @@ func Derive(current string, tasks []Task) string {
 	}
 	all, any := true, false
 	for _, t := range tasks {
-		if !Terminal(t.Status) {
-			all = false
-		}
-		if t.Status != TaskTodo {
-			any = true
-		}
+		all = all && (t.Status == TaskDone || t.Status == TaskSkipped)
+		any = any || t.Status != TaskTodo
 	}
 	switch {
 	case all:

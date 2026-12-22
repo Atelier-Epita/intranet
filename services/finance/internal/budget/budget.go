@@ -4,21 +4,23 @@ package budget
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
 
 // Event types published on finance.budget.v1.
@@ -71,28 +73,16 @@ type Input struct {
 }
 
 func (b *Budget) apply(in Input) error {
-	f := map[string]string{}
+	f := valid.Fields{}
 	in.Name, in.Notes = strings.TrimSpace(in.Name), strings.TrimSpace(in.Notes)
-	if !access.ValidSite(in.SiteID) {
-		f["site_id"] = "invalid"
-	}
-	if in.ProjectID != "" && !ids.Valid(in.ProjectID) {
-		f["project_id"] = "invalid"
-	}
-	if in.Name == "" || len([]rune(in.Name)) > 200 {
-		f["name"] = "required"
-	}
-	if in.FiscalYear < 2000 || in.FiscalYear > 2200 {
-		f["fiscal_year"] = "range"
-	}
-	if in.AmountCents < 0 || in.AmountCents > 1e12 {
-		f["amount_cents"] = "range"
-	}
-	if len([]rune(in.Notes)) > 2000 {
-		f["notes"] = "max"
-	}
-	if len(f) > 0 {
-		return problem.Validation(f)
+	f.Check(arn.ValidSlug(in.SiteID), "site_id", "invalid")
+	f.Check(valid.OptionalID(in.ProjectID), "project_id", "invalid")
+	f.Check(valid.Required(in.Name, 200), "name", "required")
+	f.Check(in.FiscalYear >= 2000 && in.FiscalYear <= 2200, "fiscal_year", "range")
+	f.Check(in.AmountCents >= 0 && in.AmountCents <= 1e12, "amount_cents", "range")
+	f.Check(valid.Max(in.Notes, 2000), "notes", "max")
+	if err := f.Err(); err != nil {
+		return err
 	}
 	b.SiteID, b.ProjectID, b.Name, b.FiscalYear, b.AmountCents, b.Notes = in.SiteID, in.ProjectID, in.Name, in.FiscalYear, in.AmountCents, in.Notes
 	return nil
@@ -100,46 +90,25 @@ func (b *Budget) apply(in Input) error {
 
 // Service handles budgets.
 type Service struct {
-	Store *store.Store
-	// StartMonth returns the first month of the fiscal year.
-	StartMonth func(ctx context.Context) int
-	Now        func() time.Time
-}
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
+	Store    *store.Store
+	Settings *settings.Service
+	Clock    clock.Func
 }
 
 var errNotFound = problem.NotFound("budget_not_found", "budget not found")
 
-func unavailable(err error) error {
-	if errors.Is(err, store.ErrConflict) {
-		return problem.Conflict("concurrent_modification", "budget was modified concurrently, retry")
-	}
-	return problem.Unavailable("finance store unavailable").Wrap(err)
-}
-
 // Load returns a live budget with its consumption.
 func (s *Service) Load(ctx context.Context, id string) (Budget, error) {
-	if !ids.Valid(id) {
-		return Budget{}, errNotFound
+	b, err := store.Load[Budget](ctx, s.Store.Budgets, id, errNotFound)
+	if err != nil {
+		return b, err
 	}
-	b, found, err := store.Get[Budget](ctx, s.Store.Budgets, store.ByID(id))
-	switch {
-	case err != nil:
-		return b, unavailable(err)
-	case !found || b.DeletedAt != nil:
-		return b, errNotFound
-	}
-	return b, s.consume(ctx, &b)
+	return b, s.consume(ctx, &b, s.startMonth(ctx))
 }
 
 // Prepare validates in and returns a new, unsaved budget.
 func (s *Service) Prepare(ctx context.Context, in Input) (Budget, error) {
-	b := Budget{ID: ids.New(), Version: 1, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.now()}
+	b := Budget{ID: ids.New(), Version: 1, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now()}
 	return b, b.apply(in)
 }
 
@@ -160,25 +129,18 @@ func (s *Service) Update(ctx context.Context, b Budget, in Input) (Budget, error
 
 // Delete soft-deletes b.
 func (s *Service) Delete(ctx context.Context, b Budget) error {
-	now := s.now()
+	now := s.Clock.Now()
 	b.DeletedAt = &now
 	b.Version++
 	return s.save(ctx, &b, EventDeleted, "delete")
 }
 
 func (s *Service) save(ctx context.Context, b *Budget, typ, action string) error {
-	b.UpdatedAt = s.now()
-	err := s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
-		return store.Effects{
-			Events: []store.Event{{Type: typ, Subject: b.ID, Site: b.SiteID, Data: map[string]any{"budget_id": b.ID,
-				"site_id": b.SiteID, "project_id": b.ProjectID, "fiscal_year": b.FiscalYear, "amount_cents": b.AmountCents}}},
-			Audit: []audit.Record{store.Record(ctx, "finance.budget."+action, b.ARN().String())},
-		}, store.Put(ctx, s.Store.Budgets, b.ID, b.Version, b)
-	})
-	if err != nil {
-		return unavailable(err)
-	}
-	return nil
+	b.UpdatedAt = s.Clock.Now()
+	ev := docstore.Event{Type: typ, Subject: b.ID, Site: b.SiteID, Data: map[string]any{"budget_id": b.ID,
+		"site_id": b.SiteID, "project_id": b.ProjectID, "fiscal_year": b.FiscalYear, "amount_cents": b.AmountCents}}
+	eff := s.Store.Change(ctx, ev, "finance.budget."+action, b.ARN())
+	return store.Problem(s.Store.Save(ctx, s.Store.Budgets, b.ID, b.Version, b, eff), "budget")
 }
 
 // Filter narrows a list.
@@ -191,25 +153,17 @@ type Filter struct {
 
 // List returns a page of budgets with their consumption.
 func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]Budget, error) {
-	d := mongox.NotDeleted(bson.D{})
-	if f.Site != "" {
-		d = append(d, bson.E{Key: "site_id", Value: f.Site})
-	}
-	if f.Project != "" {
-		d = append(d, bson.E{Key: "project_id", Value: f.Project})
-	}
+	d := mongox.NotDeleted(store.Where([2]string{"site_id", f.Site}, [2]string{"project_id", f.Project}))
 	if f.Year != 0 {
 		d = append(d, bson.E{Key: "fiscal_year", Value: f.Year})
 	}
-	if sc := access.ScopeFilter(f.Scope); sc != nil {
-		d = append(d, sc...)
+	out, err := store.Page[Budget](ctx, s.Store.Budgets, store.And(d, access.ScopeFilter(f.Scope)), after, limit)
+	if err != nil || len(out) == 0 {
+		return out, err
 	}
-	out, err := store.Page[Budget](ctx, s.Store.Budgets, d, after, limit)
-	if err != nil {
-		return nil, unavailable(err)
-	}
+	month := s.startMonth(ctx)
 	for i := range out {
-		if err := s.consume(ctx, &out[i]); err != nil {
+		if err := s.consume(ctx, &out[i], month); err != nil {
 			return nil, err
 		}
 	}

@@ -8,7 +8,7 @@ import (
 	"io/fs"
 	"path"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -85,7 +85,7 @@ func Load() (*Catalog, error) {
 		}
 		c.add(strings.TrimSuffix(path.Base(f), ".yaml"), doc)
 	}
-	sort.Slice(c.ops, func(i, j int) bool { return c.ops[i].ID < c.ops[j].ID })
+	slices.SortFunc(c.ops, func(a, b *Operation) int { return strings.Compare(a.ID, b.ID) })
 	return c, nil
 }
 
@@ -173,13 +173,9 @@ func params(doc map[string]any, raw any) []Param {
 
 // merge appends operation params to path-level ones, the operation winning on name clashes.
 func merge(shared, own []Param) []Param {
-	out := append([]Param{}, own...)
+	out := slices.Clone(own)
 	for _, s := range shared {
-		dup := false
-		for _, o := range own {
-			dup = dup || o.Name == s.Name
-		}
-		if !dup {
+		if !slices.ContainsFunc(own, func(o Param) bool { return o.Name == s.Name }) {
 			out = append(out, s)
 		}
 	}

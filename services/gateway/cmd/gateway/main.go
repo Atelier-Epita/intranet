@@ -3,10 +3,6 @@ package main
 
 import (
 	"context"
-	"log/slog"
-	"os"
-	"os/signal"
-	"syscall"
 
 	"golang.org/x/sync/errgroup"
 
@@ -15,6 +11,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/kafkax"
 	"github.com/Atelier-Epita/intranet/pkg/logging"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/service"
 	"github.com/Atelier-Epita/intranet/pkg/telemetry"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/api"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/apikey"
@@ -28,15 +25,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/session"
 )
 
-func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	err := run(ctx)
-	stop()
-	if err != nil {
-		slog.Error("gateway stopped", "err", err)
-		os.Exit(1)
-	}
-}
+func main() { service.Main("gateway", run) }
 
 // run wires the gateway from env vars and serves until ctx is cancelled.
 func run(ctx context.Context) error {
@@ -69,7 +58,7 @@ func run(ctx context.Context) error {
 
 	authz := authzclient.New(cfg.AuthzURL).RPC()
 	keys := apikey.New(authz, store, cfg.APIKeyCacheTTL, log)
-	cons, err := kafkax.NewConsumer(kcfg, "gateway", []string{apikey.Topic}, keys.HandleEvent, log)
+	cons, err := kafkax.NewConsumer(kcfg, "gateway", []string{apikey.Topic}, kafkax.Events(cfg.Service, log, keys.HandleEvent), log)
 	if err != nil {
 		return err
 	}

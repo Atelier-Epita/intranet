@@ -13,21 +13,6 @@ func TestSubjectKindValid(t *testing.T) {
 	}
 }
 
-func TestARNs(t *testing.T) {
-	for _, tc := range []struct{ got, want string }{
-		{Role{ID: "r1"}.ARN().String(), "atl:authz:*:role/r1"},
-		{AssignmentARN("a1").String(), "atl:authz:*:assignment/a1"},
-		{FactorARN("f1").String(), "atl:authz:*:mfa/f1"},
-		{APIKeyARN("k1").String(), "atl:authz:*:apikey/k1"},
-		{SiteARN("s1").String(), "atl:settings:s1:site/s1"},
-		{ProjectARN("*", "p1").String(), "atl:projects:*:project/p1"},
-	} {
-		if tc.got != tc.want {
-			t.Errorf("got %q, want %q", tc.got, tc.want)
-		}
-	}
-}
-
 func TestAPIKeyUsable(t *testing.T) {
 	now := time.Now()
 	past, future := now.Add(-time.Hour), now.Add(time.Hour)
@@ -39,6 +24,7 @@ func TestAPIKeyUsable(t *testing.T) {
 		"not expired": {APIKey{ExpiresAt: &future}, true},
 		"expired":     {APIKey{ExpiresAt: &past}, false},
 		"revoked":     {APIKey{RevokedAt: &past}, false},
+		"suspended":   {APIKey{Suspended: true}, false},
 		"expires now": {APIKey{ExpiresAt: &now}, false},
 	} {
 		if got := tc.key.Usable(now); got != tc.want {

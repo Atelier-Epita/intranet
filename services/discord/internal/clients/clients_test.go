@@ -17,7 +17,10 @@ import (
 
 func eventsServer(t *testing.T) *httptest.Server {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /v1/public/events/E1", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /v1/public/events/E1", func(w http.ResponseWriter, r *http.Request) {
+		if tok := r.Header.Get(principal.Header); tok != "" {
+			t.Errorf("the public API must be called without identity, got %q", tok)
+		}
 		_, _ = w.Write([]byte(`{"id":"E1","title":"A","next":{"starts_at":"2026-12-05T18:00:00+01:00","ends_at":"2026-12-05T20:00:00+01:00"}}`))
 	})
 	mux.HandleFunc("GET /v1/public/events/E2", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) })
@@ -42,7 +45,7 @@ func eventsServer(t *testing.T) *httptest.Server {
 
 func TestEvents(t *testing.T) {
 	srv := eventsServer(t)
-	e := &Events{BaseURL: srv.URL + "/", HTTP: srv.Client()}
+	e := NewEvents(srv.URL + "/")
 	ctx := context.Background()
 	ev, found, err := e.Event(ctx, "E1")
 	if err != nil || !found || ev.Title != "A" || ev.Next == nil || ev.Next.EndsAt.Sub(ev.Next.StartsAt) != 2*time.Hour {
@@ -60,13 +63,8 @@ func TestEvents(t *testing.T) {
 	if err != nil || len(ids) != 2 || ids[0] != "E1" || ids[1] != "E9" {
 		t.Fatalf("upcoming %v %v", ids, err)
 	}
-	down := &Events{BaseURL: "http://127.0.0.1:1", HTTP: srv.Client()}
-	if _, err := down.Upcoming(ctx, time.Now(), time.Now()); problem.From(err).Status != http.StatusServiceUnavailable {
+	if _, err := NewEvents("http://127.0.0.1:1").Upcoming(ctx, time.Now(), time.Now()); problem.From(err).Status != http.StatusServiceUnavailable {
 		t.Fatal(err)
-	}
-	bad := &Events{BaseURL: "://", HTTP: srv.Client()}
-	if _, _, err := bad.Event(ctx, "E1"); err == nil {
-		t.Fatal("bad url")
 	}
 }
 

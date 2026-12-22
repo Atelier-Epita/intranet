@@ -9,9 +9,11 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
+	"github.com/Atelier-Epita/intranet/pkg/attachment"
+	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
@@ -29,8 +31,7 @@ import (
 
 // Authorizer asks authz for decisions.
 type Authorizer interface {
-	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
-	Lookup(ctx context.Context, permission string) (authzclient.Scope, error)
+	authzclient.Authorizer
 	CheckMany(ctx context.Context, items []authzclient.Item) ([]error, error)
 }
 
@@ -50,7 +51,7 @@ type Handler struct {
 	Authz      Authorizer
 }
 
-// Register mounts the routes under /v1/finance and the internal ones under /internal/v1.
+// Register mounts the routes under /v1/finance and the attachment delegate.
 func (h *Handler) Register(r gin.IRouter) {
 	g := r.Group("/v1/finance", principal.RequireAuth(), h.cacheDecisions)
 	g.GET("/settings", h.getSettings)
@@ -67,35 +68,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.GET("/summary/charts", h.charts)
 	g.GET("/journal", h.journal)
 	g.GET("/exports/fec", h.fec)
-	r.Group("/internal/v1", principal.RequireAuth()).POST("/attachments/authorize", h.authorizeAttachment)
-}
-
-// params parses the pagination query parameters; after is the last ID seen.
-func params(c *gin.Context) (pagination.Params, string, bool) {
-	p, err := pagination.Parse(c.Query("limit"), c.Query("cursor"))
-	if err != nil {
-		httpx.Fail(c, err)
-		return p, "", false
-	}
-	after := ""
-	if p.After != nil {
-		after = p.After.ID
-	}
-	return p, after, true
-}
-
-// page writes a page of items fetched with limit+1.
-func page[T any](c *gin.Context, items []T, limit int, id func(T) string) {
-	c.JSON(http.StatusOK, pagination.NewPage(items, limit, func(v T) pagination.Cursor { return pagination.Cursor{ID: id(v)} }))
-}
-
-// respond writes v with status, or fails with err.
-func respond(c *gin.Context, status int, v any, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(status, v)
+	attachment.Register(r, "finance", h.authorizeAttachment)
 }
 
 // session returns the signed-in user, "" for API keys.
@@ -103,33 +76,40 @@ func session(ctx context.Context) string { return principal.FromContext(ctx).Ses
 
 // owns reports whether the caller may act as the requester of a document: the signed-in requester,
 // or one of their API keys holding perm (the permission to make such requests) on it.
-func (h *Handler) owns(ctx context.Context, requester, perm string, target arn.ARN, parents ...arn.ARN) bool {
+func (h *Handler) owns(ctx context.Context, requester, perm string, doc document) bool {
 	if requester == "" || requester != principal.FromContext(ctx).UserID() { //nolint:forbidigo // keys also need perm, below
 		return false
 	}
-	return requester == session(ctx) || h.authz(ctx).Check(ctx, perm, target, parents...) == nil
-}
-
-func denied(err error) bool {
-	s := problem.From(err).Status
-	return s == http.StatusForbidden || s == http.StatusUnauthorized
+	return requester == session(ctx) || h.authz(ctx).Check(ctx, perm, doc.ARN(), doc.Parents()...) == nil
 }
 
 // hidden turns a denial into a not found problem (unreadable documents are not disclosed).
 func hidden(err error, notFound error) error {
-	if err != nil && denied(err) {
+	if err != nil && authzclient.Denied(err) {
 		return notFound
 	}
 	return err
 }
 
-// either allows when the first check passes, else returns the second check result.
-func either(first, second func() error) error {
-	err := first()
-	if err == nil || !denied(err) {
+// audited records the read of sensitive data before it is answered: err is the outcome of the
+// read, and the request fails when the record cannot be written.
+func (h *Handler) audited(ctx context.Context, err error, rec audit.Record) error {
+	if err != nil {
 		return err
 	}
-	return second()
+	if err := h.Store.Enqueue(ctx, docstore.Effects{Audit: []audit.Record{rec}}); err != nil {
+		return problem.Unavailable("audit unavailable").Wrap(err)
+	}
+	return nil
+}
+
+// auditSite keeps free text out of audit records: a value that is not a site slug matches no
+// document and is recorded as "*".
+func auditSite(site string) string {
+	if arn.ValidSlug(site) {
+		return site
+	}
+	return arn.Wildcard
 }
 
 // statuses splits a comma-separated status filter (empty items ignored).
@@ -173,7 +153,7 @@ func (h *Handler) getSettings(c *gin.Context) {
 		return
 	}
 	s, err := h.Settings.Get(ctx)
-	respond(c, http.StatusOK, s, err)
+	httpx.Write(c, http.StatusOK, s, err)
 }
 
 func (h *Handler) putSettings(c *gin.Context) {
@@ -187,5 +167,5 @@ func (h *Handler) putSettings(c *gin.Context) {
 		return
 	}
 	s, err := h.Settings.Put(ctx, in)
-	respond(c, http.StatusOK, s, err)
+	httpx.Write(c, http.StatusOK, s, err)
 }

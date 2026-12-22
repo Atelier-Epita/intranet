@@ -33,7 +33,7 @@ func TestParseCents(t *testing.T) {
 	}
 }
 
-func TestHelpers(t *testing.T) {
+func TestMaskIBANAndDay(t *testing.T) {
 	if MaskIBAN("fr76 3000 2005 5000 0015 7845 Z02") != "•••• 5Z02" || MaskIBAN("123") != "" {
 		t.Fatal("mask")
 	}
@@ -41,27 +41,7 @@ func TestHelpers(t *testing.T) {
 	if d.Format(time.RFC3339) != "2026-03-04T00:00:00Z" {
 		t.Fatal(d)
 	}
-	r := NewRegistry(stub("b"), stub("a"))
-	if p, ok := r.Get("a"); !ok || p.Name() != "a" || len(r.Names()) != 2 || r.Names()[0] != "a" {
-		t.Fatal("registry")
-	}
-	if _, ok := r.Get("z"); ok {
-		t.Fatal("unknown provider")
-	}
 }
-
-type stub string
-
-func (s stub) Name() string                                    { return string(s) }
-func (stub) Start(context.Context, Start) (Started, error)     { return Started{}, nil }
-func (stub) Complete(context.Context, string) (Session, error) { return Session{}, nil }
-func (stub) Accounts(context.Context, Session) ([]Account, error) {
-	return nil, nil
-}
-func (stub) Transactions(context.Context, Session, string, time.Time, time.Time) ([]Transaction, error) {
-	return nil, nil
-}
-func (stub) Revoke(context.Context, Session) error { return nil }
 
 func TestKeys(t *testing.T) {
 	k, err := rsa.GenerateKey(rand.Reader, 2048)

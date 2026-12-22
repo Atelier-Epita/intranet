@@ -35,16 +35,8 @@ type SessionData struct {
 	StepUp    bool   `json:"step_up,omitempty"`
 }
 
-// MaxUserAgent bounds the user agent length kept in events.
-const MaxUserAgent = 256
-
-// Truncate shortens a user agent to MaxUserAgent bytes.
-func Truncate(ua string) string {
-	if len(ua) > MaxUserAgent {
-		return ua[:MaxUserAgent]
-	}
-	return ua
-}
+// maxUserAgent bounds the user agent length kept in events.
+const maxUserAgent = 256
 
 // Publisher sends messages to Kafka (kafkax.Producer).
 type Publisher interface {
@@ -94,7 +86,7 @@ func (a *Async) Audit(r audit.Record) {
 
 // Session enqueues a session event keyed by the user ID.
 func (a *Async) Session(ctx context.Context, typ string, d SessionData) {
-	d.UserAgent = Truncate(d.UserAgent)
+	d.UserAgent = d.UserAgent[:min(len(d.UserAgent), maxUserAgent)]
 	e, err := cloudevent.New(ctx, Source, typ, d.UserID, d)
 	if err != nil {
 		a.log.Error("session event dropped", "err", err)

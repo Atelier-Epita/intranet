@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/testenv"
@@ -36,13 +37,13 @@ func keys(m map[string]any) []string {
 // TestMemberLifecycle goes draft → pending → ongoing → partial → returned.
 func TestMemberLifecycle(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	items := e.Items(3)
 	sh, err := e.Sheets.Create(ctx, e.MemberInput(items[:2]...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sh.Status != sheet.StatusDraft || len(sh.Lines) != 2 || e.Upstream.Token("inventory") != "token-"+testenv.Admin {
+	if sh.Status != sheet.StatusDraft || len(sh.Lines) != 2 {
 		t.Fatalf("create %+v", sh)
 	}
 	photo, purpose, due := e.Photo(sh), " outillage ", e.Clock.Now().Add(96*time.Hour)
@@ -99,7 +100,7 @@ func TestMemberLifecycle(t *testing.T) {
 
 func TestCreateValidation(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	lyon := e.Item("lyon").ID
 	broken := e.Item(testenv.Site)
 	broken.Status = "in_maintenance"
@@ -109,6 +110,16 @@ func TestCreateValidation(t *testing.T) {
 	f := problem.From(err).Fields
 	if f["item_ids.0"] != "site" || f["item_ids.1"] != "unavailable" || f["item_ids.2"] != "not_found" {
 		t.Fatalf("fields %v", f)
+	}
+	draft, err := e.Sheets.Create(ctx, e.MemberInput())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Sheets.Update(ctx, draft.ID, sheet.Patch{ItemIDs: &[]string{lyon}}); problem.From(err).Fields["item_ids.0"] != "site" {
+		t.Fatalf("update with an item of another site: %v", err)
+	}
+	if _, err := e.Sheets.Update(ctx, missing, sheet.Patch{}); code(err) != "sheet_not_found" {
+		t.Fatalf("update of an unknown sheet: %v", err)
 	}
 	if _, err := e.Sheets.Create(ctx, sheet.Input{}); code(err) != "validation_failed" {
 		t.Fatalf("empty: %v", err)
@@ -124,7 +135,7 @@ func TestCreateValidation(t *testing.T) {
 
 func TestApprovalChecks(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	items := e.Items(2)
 	held := e.Ongoing(t, e.MemberInput(items[0]))
 	if _, err := e.Sheets.Create(ctx, e.MemberInput(items[0])); problem.From(err).Fields["item_ids.0"] != "unavailable" {
@@ -175,7 +186,7 @@ func TestApprovalChecks(t *testing.T) {
 
 func TestSubmitPastDue(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Admin)
+	ctx := testkit.As(testenv.Admin)
 	sh, err := e.Sheets.Create(ctx, e.MemberInput(e.Items(1)...))
 	if err != nil {
 		t.Fatal(err)
@@ -183,5 +194,35 @@ func TestSubmitPastDue(t *testing.T) {
 	e.Clock.Advance(100 * time.Hour)
 	if _, err := e.Sheets.RequestSignature(ctx, sh.ID); problem.From(err).Fields["due_at"] != "future" {
 		t.Fatalf("submit after due: %v", err)
+	}
+}
+
+// TestEmptyDraft creates a draft without items (QR detection comes later) and requires items on submit.
+func TestEmptyDraft(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testkit.As(testenv.Admin)
+	sh, err := e.Sheets.Create(ctx, e.MemberInput())
+	if err != nil || sh.Status != sheet.StatusDraft || len(sh.Lines) != 0 || len(sh.ItemIDs) != 0 {
+		t.Fatalf("create %+v %v", sh, err)
+	}
+	if v := e.Sheets.View(ctx, sh); v.Lines == nil || len(v.Lines) != 0 {
+		t.Fatalf("view lines %+v", v.Lines)
+	}
+	if _, err := e.Sheets.RequestSignature(ctx, sh.ID); problem.From(err).Fields["item_ids"] != "required" {
+		t.Fatalf("submit without items: %v", err)
+	}
+	items := e.Items(1)
+	if sh, err = e.Sheets.Update(ctx, sh.ID, sheet.Patch{ItemIDs: &items}); err != nil || len(sh.Lines) != 1 {
+		t.Fatalf("add items %v", err)
+	}
+	none := []string{}
+	if sh, err = e.Sheets.Update(ctx, sh.ID, sheet.Patch{ItemIDs: &none}); err != nil || len(sh.Lines) != 0 {
+		t.Fatalf("clear items %v", err)
+	}
+	if sh, err = e.Sheets.Update(ctx, sh.ID, sheet.Patch{ItemIDs: &items}); err != nil {
+		t.Fatal(err)
+	}
+	if sh = e.Sign(t, sh); sh.Status != sheet.StatusPending {
+		t.Fatalf("signed %s", sh.Status)
 	}
 }

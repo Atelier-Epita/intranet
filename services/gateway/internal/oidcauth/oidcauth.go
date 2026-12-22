@@ -43,12 +43,6 @@ type Identity struct {
 // ErrInvalidAccessToken is returned when a bearer access token is not acceptable.
 var ErrInvalidAccessToken = errors.New("oidcauth: invalid access token")
 
-// Access is a verified bearer access token.
-type Access struct {
-	Subject string
-	Expiry  time.Time
-}
-
 type discovered struct {
 	oauth      oauth2.Config
 	verifier   *oidc.IDTokenVerifier
@@ -180,22 +174,20 @@ func (p *Provider) Refresh(ctx context.Context, t Tokens) (Tokens, error) {
 }
 
 // VerifyAccess validates a JWT access token of the issuer (signature, expiry) whose audience
-// includes one of audiences, e.g. the MCP server resource URL.
-func (p *Provider) VerifyAccess(ctx context.Context, raw string, audiences []string) (Access, error) {
+// includes one of audiences, e.g. the MCP server resource URL, and returns its subject.
+func (p *Provider) VerifyAccess(ctx context.Context, raw string, audiences []string) (string, error) {
 	d, err := p.discover(ctx)
 	if err != nil {
-		return Access{}, err
+		return "", err
 	}
 	t, err := d.access.Verify(p.ctx(ctx), raw)
 	if err != nil {
-		return Access{}, fmt.Errorf("%w: %w", ErrInvalidAccessToken, err)
+		return "", fmt.Errorf("%w: %w", ErrInvalidAccessToken, err)
 	}
-	for _, a := range t.Audience {
-		if slices.Contains(audiences, a) {
-			return Access{Subject: t.Subject, Expiry: t.Expiry}, nil
-		}
+	if !slices.ContainsFunc(t.Audience, func(a string) bool { return slices.Contains(audiences, a) }) {
+		return "", fmt.Errorf("%w: audience not accepted", ErrInvalidAccessToken)
 	}
-	return Access{}, fmt.Errorf("%w: audience not accepted", ErrInvalidAccessToken)
+	return t.Subject, nil
 }
 
 // IsInvalidGrant reports whether err means the refresh token is no longer valid.

@@ -39,32 +39,53 @@ const bom = "\ufeff"
 
 // Write writes a header and one line per row. A BOM is added for spreadsheet compatibility.
 func Write[T any](w io.Writer, cols []Column[T], rows []T) error {
-	if _, err := io.WriteString(w, bom); err != nil {
-		return err
-	}
-	cw := csv.NewWriter(w)
-	var header []string
-	for _, c := range cols {
-		if c.Get != nil {
-			header = append(header, c.Name)
-		}
-	}
-	if err := cw.Write(header); err != nil {
+	s, err := NewStream(w, cols)
+	if err != nil {
 		return err
 	}
 	for _, r := range rows {
-		var rec []string
-		for _, c := range cols {
-			if c.Get != nil {
-				rec = append(rec, sanitize(c.Get(r)))
-			}
-		}
-		if err := cw.Write(rec); err != nil {
+		if err := s.Write(r); err != nil {
 			return err
 		}
 	}
-	cw.Flush()
-	return cw.Error()
+	return s.Close()
+}
+
+// Stream writes rows one by one, for large exports.
+type Stream[T any] struct {
+	w    *csv.Writer
+	cols []Column[T]
+}
+
+// NewStream writes the BOM and the header of the exported columns.
+func NewStream[T any](w io.Writer, cols []Column[T]) (*Stream[T], error) {
+	if _, err := io.WriteString(w, bom); err != nil {
+		return nil, err
+	}
+	s := &Stream[T]{w: csv.NewWriter(w)}
+	var header []string
+	for _, c := range cols {
+		if c.Get != nil {
+			s.cols = append(s.cols, c)
+			header = append(header, c.Name)
+		}
+	}
+	return s, s.w.Write(header)
+}
+
+// Write appends one row.
+func (s *Stream[T]) Write(v T) error {
+	rec := make([]string, len(s.cols))
+	for i, c := range s.cols {
+		rec[i] = sanitize(c.Get(v))
+	}
+	return s.w.Write(rec)
+}
+
+// Close flushes the rows; it does not close the underlying writer.
+func (s *Stream[T]) Close() error {
+	s.w.Flush()
+	return s.w.Error()
 }
 
 // sanitize prevents spreadsheet formula injection.

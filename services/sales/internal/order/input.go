@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/pricing"
 )
@@ -60,7 +61,7 @@ func (in *Input) normalize(f map[string]string) {
 			f[key] = reason
 		}
 	}
-	check(siteRe.MatchString(in.SiteID), "site_id", "invalid")
+	check(arn.ValidSlug(in.SiteID), "site_id", "invalid")
 	check(in.CustomerID == "" || ids.Valid(in.CustomerID), "customer_id", "invalid")
 	check(len([]rune(in.Subject)) <= MaxSubject, "subject", "max")
 	check(len([]rune(in.Notes)) <= MaxText, "notes", "max")

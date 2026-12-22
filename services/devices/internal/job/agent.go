@@ -9,9 +9,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
-	"github.com/Atelier-Epita/intranet/services/devices/internal/store"
 )
 
 // MaxWait bounds the long poll of agents; pollEvery is the store polling period while waiting.
@@ -31,12 +31,10 @@ func (s *Service) Poll(ctx context.Context, d model.Device, wait time.Duration, 
 		if ctx.Err() != nil {
 			return []model.Job{}, nil
 		}
-		var woke, labels <-chan struct{}
-		if s.Notify != nil {
-			woke = s.Notify.Wait(d.ID)
-			if d.Kind == model.KindLabelPrinter {
-				labels = s.Notify.Wait(labelKey(d.SiteID))
-			}
+		woke := s.agents.wait(d.ID)
+		var labels <-chan struct{}
+		if d.Kind == model.KindLabelPrinter {
+			labels = s.agents.wait(labelKey(d.SiteID))
 		}
 		js, err := s.deliver(ctx, d, limit)
 		if err != nil || len(js) > 0 || wait == 0 {
@@ -61,14 +59,14 @@ func (s *Service) deliver(ctx context.Context, d model.Device, limit int) ([]mod
 			return nil, err
 		}
 	}
-	queued, err := store.Find[model.Job](ctx, s.Store.Jobs, bson.D{{Key: "device_id", Value: d.ID}, {Key: "status", Value: model.JobQueued}},
+	queued, err := mongox.Find[model.Job](ctx, s.Store.Jobs, bson.D{{Key: "device_id", Value: d.ID}, {Key: "status", Value: model.JobQueued}},
 		options.Find().SetSort(bson.D{{Key: "_id", Value: 1}}).SetLimit(int64(limit)))
 	if err != nil {
 		return nil, unavailable(err)
 	}
 	out := []model.Job{}
 	for _, j := range queued {
-		now := s.now()
+		now := s.Clock.Now()
 		res, err := s.Store.Jobs.UpdateOne(ctx, bson.D{{Key: "_id", Value: j.ID}, {Key: "status", Value: model.JobQueued}, {Key: "device_id", Value: d.ID}},
 			bson.D{{Key: "$set", Value: bson.D{{Key: "status", Value: model.JobDelivered}, {Key: "delivered_at", Value: now}, {Key: "updated_at", Value: now}}},
 				{Key: "$inc", Value: bson.D{{Key: "attempts", Value: 1}}}})
@@ -94,10 +92,8 @@ func (s *Service) Own(ctx context.Context, d model.Device, id string) (model.Job
 
 // Ack marks a delivered job running.
 func (s *Service) Ack(ctx context.Context, j model.Job) (model.Job, error) {
-	now := s.now()
-	err := s.transition(ctx, &j, []string{model.JobDelivered}, bson.D{{Key: "status", Value: model.JobRunning}, {Key: "started_at", Value: now}},
-		"", "devices.job.start")
-	return j, err
+	return s.transition(ctx, j, []string{model.JobDelivered},
+		bson.D{{Key: "status", Value: model.JobRunning}, {Key: "started_at", Value: s.Clock.Now()}}, "", "devices.job.start")
 }
 
 // Done completes a delivered or running job with an optional result (max 16 KiB).
@@ -105,12 +101,11 @@ func (s *Service) Done(ctx context.Context, j model.Job, result map[string]any) 
 	if size(result) > maxPayload {
 		return j, problem.Validation(map[string]string{"result": "max"})
 	}
-	set := bson.D{{Key: "status", Value: model.JobDone}, {Key: "finished_at", Value: s.now()}}
+	set := bson.D{{Key: "status", Value: model.JobDone}, {Key: "finished_at", Value: s.Clock.Now()}}
 	if result != nil {
 		set = append(set, bson.E{Key: "result", Value: result})
 	}
-	err := s.transition(ctx, &j, []string{model.JobDelivered, model.JobRunning}, set, model.EventJobDone, "devices.job.complete")
-	return j, err
+	return s.transition(ctx, j, []string{model.JobDelivered, model.JobRunning}, set, model.EventJobDone, "devices.job.complete")
 }
 
 // Fail fails a delivered or running job with an error message (max 500 characters).
@@ -122,9 +117,8 @@ func (s *Service) Fail(ctx context.Context, j model.Job, msg string) (model.Job,
 	if msg == "" {
 		msg = "agent_error"
 	}
-	set := bson.D{{Key: "status", Value: model.JobFailed}, {Key: "error", Value: msg}, {Key: "finished_at", Value: s.now()}}
-	err := s.transition(ctx, &j, []string{model.JobDelivered, model.JobRunning}, set, model.EventJobFailed, "devices.job.fail")
-	return j, err
+	set := bson.D{{Key: "status", Value: model.JobFailed}, {Key: "error", Value: msg}, {Key: "finished_at", Value: s.Clock.Now()}}
+	return s.transition(ctx, j, []string{model.JobDelivered, model.JobRunning}, set, model.EventJobFailed, "devices.job.fail")
 }
 
 func size(v map[string]any) int {

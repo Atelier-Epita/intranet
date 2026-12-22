@@ -88,3 +88,20 @@ func TestLoadCommon(t *testing.T) {
 		t.Fatal("expected env error")
 	}
 }
+
+func TestLoadBackend(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("PRINCIPAL_PUBLIC_KEY", "pk")
+	t.Setenv("METRICS_ADDR", ":9001")
+	t.Setenv("KAFKA_BROKERS", "a:1,b:2")
+	var l Loader
+	c := LoadBackend(&l, "svc", ":8088", ":9188")
+	if l.Err() != nil || c.Service != "svc" || c.HTTPAddr != ":8088" || c.MetricsAddr != ":9001" || c.MongoDatabase != "svc" ||
+		c.PrincipalKey != "pk" || len(c.KafkaBrokers) != 2 || c.AuthzURL != "http://localhost:8081" {
+		t.Fatalf("unexpected %+v %v", c, l.Err())
+	}
+	t.Setenv("PRINCIPAL_PUBLIC_KEY", "")
+	if LoadBackend(&l, "svc", ":8088", ":9188"); l.Err() == nil {
+		t.Fatal("missing principal key accepted")
+	}
+}

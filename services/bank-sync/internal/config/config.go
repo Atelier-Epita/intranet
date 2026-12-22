@@ -2,6 +2,7 @@
 package config
 
 import (
+	"crypto/rsa"
 	"errors"
 	"fmt"
 	"slices"
@@ -20,13 +21,8 @@ const day = 24 * time.Hour
 
 // Config is the bank-sync service configuration.
 type Config struct {
-	config.Common
-	KafkaBrokers  []string
-	PrincipalKey  string
-	AuthzURL      string
-	MongoURI      string
-	MongoDatabase string
-	KEK           cryptox.KEKSettings
+	config.Backend
+	KEK cryptox.KEKSettings
 	// Providers lists the enabled providers (BANK_PROVIDERS: mock, wise, enablebanking).
 	Providers []string
 	// SyncInterval is the period of the synchronisation job; ConsentInterval the consent check one.
@@ -48,12 +44,7 @@ type Config struct {
 func Load() (Config, error) {
 	var l config.Loader
 	c := Config{
-		Common:          config.LoadCommon(&l, "bank-sync"),
-		KafkaBrokers:    l.List("KAFKA_BROKERS", []string{"localhost:19092"}),
-		PrincipalKey:    l.Require("PRINCIPAL_PUBLIC_KEY"),
-		AuthzURL:        l.String("AUTHZ_URL", "http://localhost:8081"),
-		MongoURI:        l.String("MONGO_URI", "mongodb://localhost:27017/?directConnection=true"),
-		MongoDatabase:   l.String("MONGO_DATABASE", "bank"),
+		Backend:         config.LoadBackend(&l, "bank-sync", ":8092", ":9192"),
 		KEK:             cryptox.LoadKEKSettings(&l),
 		Providers:       l.List("BANK_PROVIDERS", []string{mock.Name}),
 		SyncInterval:    l.Duration("BANK_SYNC_INTERVAL", 6*time.Hour),
@@ -74,12 +65,7 @@ func Load() (Config, error) {
 		EnableBankingKey:   l.String("ENABLEBANKING_PRIVATE_KEY", ""),
 		EnableBankingPSU:   l.String("ENABLEBANKING_PSU_TYPE", "business"),
 	}
-	if c.HTTPAddr == ":8080" {
-		c.HTTPAddr = l.String("HTTP_ADDR", ":8092")
-	}
-	if c.MetricsAddr == ":9090" {
-		c.MetricsAddr = l.String("METRICS_ADDR", ":9192")
-	}
+	c.MongoDatabase = l.String("MONGO_DATABASE", "bank")
 	return c, errors.Join(l.Err(), c.validate())
 }
 
@@ -110,36 +96,26 @@ func (c Config) validate() error {
 func (c Config) Registry() (provider.Registry, error) {
 	var ps []provider.Provider
 	for _, name := range c.Providers {
+		client := provider.NewClient(name, c.HTTPTimeout)
 		switch name {
 		case mock.Name:
-			ps = append(ps, mock.New())
+			ps = append(ps, &mock.Mock{})
 		case wise.Name:
-			p, err := c.wise()
-			if err != nil {
-				return nil, err
+			var key *rsa.PrivateKey
+			if c.WiseSCAKey != "" {
+				var err error
+				if key, err = provider.ParseRSAPrivateKey(c.WiseSCAKey); err != nil {
+					return nil, fmt.Errorf("WISE_SCA_PRIVATE_KEY: %w", err)
+				}
 			}
-			ps = append(ps, p)
+			ps = append(ps, wise.New(c.WiseURL, client, key))
 		case enablebanking.Name:
 			key, err := provider.ParseRSAPrivateKey(c.EnableBankingKey)
 			if err != nil {
 				return nil, fmt.Errorf("ENABLEBANKING_PRIVATE_KEY: %w", err)
 			}
-			ps = append(ps, enablebanking.New(c.EnableBankingURL, c.EnableBankingAppID, key, c.EnableBankingPSU,
-				provider.NewClient(name, c.HTTPTimeout)))
+			ps = append(ps, enablebanking.New(c.EnableBankingURL, c.EnableBankingAppID, key, c.EnableBankingPSU, client))
 		}
 	}
 	return provider.NewRegistry(ps...), nil
-}
-
-func (c Config) wise() (*wise.Wise, error) {
-	w := wise.New(c.WiseURL, provider.NewClient(wise.Name, c.HTTPTimeout), nil)
-	if c.WiseSCAKey == "" {
-		return w, nil
-	}
-	key, err := provider.ParseRSAPrivateKey(c.WiseSCAKey)
-	if err != nil {
-		return nil, fmt.Errorf("WISE_SCA_PRIVATE_KEY: %w", err)
-	}
-	w.SCAKey = key
-	return w, nil
 }

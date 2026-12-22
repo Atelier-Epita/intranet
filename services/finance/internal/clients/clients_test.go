@@ -26,21 +26,21 @@ func TestOrganization(t *testing.T) {
 			return
 		}
 		p, err := verifier.Verify(r.Header.Get(principal.Header))
-		if err != nil || p.Kind != principal.KindService || p.ID != ServiceID {
+		if err != nil || p.Kind != principal.KindService || p.ID != "finance" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
 		_, _ = io.WriteString(w, `{"legal_name":"Atelier","siret":"12345678900012","contact_email":"contact@example.org"}`)
 	}))
 	defer srv.Close()
-	org, err := (&Authz{BaseURL: srv.URL, HTTP: NewHTTP(0), Signer: signer}).Organization(context.Background())
+	org, err := NewAuthz(srv.URL, signer).Organization(context.Background())
 	if err != nil || org.LegalName != "Atelier" || org.SIRET != "12345678900012" || org.ContactEmail != "contact@example.org" {
 		t.Fatalf("%+v %v", org, err)
 	}
-	if _, err := (&Authz{BaseURL: srv.URL + "/x", HTTP: NewHTTP(0), Signer: signer}).Organization(context.Background()); problem.From(err).Status != http.StatusBadGateway {
+	if _, err := NewAuthz(srv.URL+"/x", signer).Organization(context.Background()); problem.From(err).Status != http.StatusBadGateway {
 		t.Fatalf("404: %v", err)
 	}
-	if _, err := (&Authz{BaseURL: "http://127.0.0.1:1", HTTP: NewHTTP(0), Signer: signer}).Organization(context.Background()); problem.From(err).Status != http.StatusServiceUnavailable {
+	if _, err := NewAuthz("http://127.0.0.1:1", signer).Organization(context.Background()); problem.From(err).Status != http.StatusServiceUnavailable {
 		t.Fatalf("down: %v", err)
 	}
 }
@@ -54,7 +54,7 @@ func TestUpload(t *testing.T) {
 	status := http.StatusCreated
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, err := verifier.Verify(r.Header.Get(principal.Header))
-		if err != nil || p.Kind != principal.KindService || p.ID != ServiceID {
+		if err != nil || p.Kind != principal.KindService || p.ID != "finance" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -77,7 +77,7 @@ func TestUpload(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	f := &Files{BaseURL: srv.URL, HTTP: NewHTTP(0), Signer: signer}
+	f := NewFiles(srv.URL, signer)
 	id, err := f.Upload(context.Background(), "atl:finance:paris:invoice/x", []string{"a", "b"}, "F-1.pdf", "invoice", []byte("%PDF"))
 	if err != nil || id != "01J9ZQ3V5W6X7Y8Z9A0B1C2D3E" {
 		t.Fatalf("%s %v", id, err)

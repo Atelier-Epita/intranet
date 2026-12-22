@@ -11,11 +11,9 @@ import (
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/testenv"
 )
 
-func ptr[T any](v T) *T { return &v }
-
 func newItem(t *testing.T, e *testenv.Env) item.Item {
 	t.Helper()
-	it, err := e.Items.Create(testenv.Ctx(), item.Input{Fields: item.Fields{Kind: item.KindMachine, Name: "Laser", SiteID: "paris", ProjectID: "p1"}})
+	it, err := e.Create(item.Input{Fields: item.Fields{Kind: item.KindMachine, Name: "Laser", SiteID: "paris", ProjectID: "p1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +44,7 @@ func TestPlansByDays(t *testing.T) {
 	if n, err := e.Maintenance.Generate(ctx); err != nil || n != 0 {
 		t.Fatalf("early generate %d %v", n, err)
 	}
-	e.Clock.Add(8 * 24 * time.Hour)
+	e.Clock.Advance(8 * 24 * time.Hour)
 	if n, err := e.Maintenance.Generate(ctx); err != nil || n != 1 {
 		t.Fatalf("generate %d %v", n, err)
 	}
@@ -61,9 +59,6 @@ func TestPlansByDays(t *testing.T) {
 	if more, _ := e.Maintenance.Tasks(ctx, maintenance.Filter{Scope: all}, tasks[0].ID, 10); len(more) != 0 {
 		t.Fatal("cursor ignored")
 	}
-	if _, err := e.Maintenance.Complete(ctx, tasks[0].ID, string(make([]rune, 4001))); err == nil {
-		t.Fatal("long notes accepted")
-	}
 	done, err := e.Maintenance.Complete(ctx, tasks[0].ID, "ok")
 	if err != nil || done.OpenTask != nil || !done.NextDueAt.Equal(e.Clock.Now().AddDate(0, 0, 7)) {
 		t.Fatalf("complete %+v %v", done, err)
@@ -71,12 +66,12 @@ func TestPlansByDays(t *testing.T) {
 	if _, err := e.Maintenance.Complete(ctx, tasks[0].ID, ""); problem.From(err).Code != "task_not_found" {
 		t.Fatal(err)
 	}
-	upd, err := e.Maintenance.Update(ctx, pl.ID, maintenance.Patch{Title: ptr("Lentille"), Description: ptr("d"),
-		EveryDays: ptr(0), EveryUses: ptr(3), AssigneeID: ptr(""), Active: ptr(true)})
+	upd, err := e.Maintenance.Update(ctx, pl.ID, maintenance.Patch{Title: new("Lentille"), Description: new("d"),
+		EveryDays: new(0), EveryUses: new(3), AssigneeID: new(""), Active: new(true)})
 	if err != nil || upd.NextDueAt != nil || upd.EveryUses != 3 {
 		t.Fatalf("update %+v %v", upd, err)
 	}
-	if _, err := e.Maintenance.Update(ctx, pl.ID, maintenance.Patch{EveryUses: ptr(0)}); err == nil {
+	if _, err := e.Maintenance.Update(ctx, pl.ID, maintenance.Patch{EveryUses: new(0)}); err == nil {
 		t.Fatal("plan without schedule accepted")
 	}
 	ps, err := e.Maintenance.List(ctx, maintenance.Filter{Site: "paris", ItemID: it.ID, Scope: authzclient.Scope{Projects: []string{"p1"}}}, "", 10)

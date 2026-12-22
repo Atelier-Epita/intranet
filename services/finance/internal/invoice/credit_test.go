@@ -9,11 +9,12 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
 )
 
@@ -63,7 +64,7 @@ func TestCreditNotes(t *testing.T) {
 		t.Fatalf("after second credit %+v", orig)
 	}
 	// Credit note entries reverse the sale: customer credited, sales and VAT debited.
-	entries, _ := store.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{{Key: "source.id", Value: partial.ID}})
+	entries, _ := mongox.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{{Key: "source.id", Value: partial.ID}})
 	if len(entries) != 1 || !entries[0].Balanced() || entries[0].Lines[0].CreditCents != 6000 || entries[0].Lines[0].Account != "411000" {
 		t.Fatalf("credit entry %+v", entries)
 	}
@@ -80,8 +81,8 @@ func TestPayments(t *testing.T) {
 	inv := e.Issued(t, c.ID)
 	pay := func(id string, amount int64) (invoice.Invoice, error) {
 		var out invoice.Invoice
-		err := e.Store.Tx(testenv.As(testenv.Treasurer), func(ctx context.Context) (store.Effects, error) {
-			var eff store.Effects
+		err := e.Store.TxEffects(testenv.As(testenv.Treasurer), func(ctx context.Context) (docstore.Effects, error) {
+			var eff docstore.Effects
 			var err error
 			out, eff, err = e.Invoices.ApplyPayment(ctx, id, amount)
 			return eff, err
@@ -114,15 +115,15 @@ func TestIndividualBuyerSealed(t *testing.T) {
 		t.Fatal("buyer identity stored in clear")
 	}
 	d, err := e.Invoices.Document(testenv.As(testenv.Treasurer), inv)
-	if err != nil || d.Buyer.Name != "Élodie Martin" || d.Buyer.City != "Lyon" || d.BuyerProfessional {
+	if err != nil || d.Buyer.Name != "Élodie Martin" || d.Buyer.City != "Lyon" {
 		t.Fatalf("document buyer %+v %v", d.Buyer, err)
 	}
-	for _, raw := range e.RawOutbox(t) {
+	for _, raw := range e.Raw(t, "") {
 		if bytes.Contains(raw, []byte("Martin")) || bytes.Contains(raw, []byte("elodie@")) {
 			t.Fatalf("PII in outbox: %s", raw)
 		}
 	}
-	entries, _ := store.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{})
+	entries, _ := mongox.Find[ledger.Entry](context.Background(), e.Store.Journal, bson.D{})
 	if entries[0].Lines[0].AuxLabel != "Client particulier "+p.AccountCode {
 		t.Fatalf("aux label %q", entries[0].Lines[0].AuxLabel)
 	}

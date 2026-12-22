@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
+	"strings"
 	"testing"
 	"time"
 )
@@ -17,7 +19,7 @@ func server(t *testing.T, h http.HandlerFunc) string {
 }
 
 func fast() *Client {
-	c := New(time.Second)
+	c := New(time.Second, true)
 	c.Backoff = time.Millisecond
 	return c
 }
@@ -98,5 +100,41 @@ func TestErrors(t *testing.T) {
 	c.Backoff = time.Hour
 	if _, err := c.Job(ctx, down, "", "x"); err == nil {
 		t.Fatal("cancelled retry")
+	}
+}
+
+func TestRedirectsNeverReceiveTheKey(t *testing.T) {
+	var got []string
+	target := server(t, func(_ http.ResponseWriter, r *http.Request) { got = append(got, r.Header.Get("X-Api-Key")) })
+	url := server(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target, http.StatusTemporaryRedirect)
+	})
+	if _, err := fast().Status(context.Background(), url, "secret"); !errors.Is(err, ErrInvalid) || len(got) != 0 {
+		t.Fatalf("redirect followed: %v, keys %q", err, got)
+	}
+}
+
+func TestLocalAddressesAreRefused(t *testing.T) {
+	calls := 0
+	url := server(t, func(http.ResponseWriter, *http.Request) { calls++ })
+	c := New(time.Second, false)
+	c.Backoff = time.Hour // a refused address is not retried
+	_, port, _ := strings.Cut(strings.TrimPrefix(url, "http://"), ":")
+	for _, u := range []string{url, "http://localhost:" + port, "http://0.0.0.0:" + port, "http://[::ffff:127.0.0.1]:" + port} {
+		if _, err := c.Status(context.Background(), u, "k"); Code(err) != "unreachable" {
+			t.Errorf("%s: %v", u, err)
+		}
+	}
+	if calls != 0 {
+		t.Fatalf("%d calls reached this host", calls)
+	}
+	for addr, want := range map[string]bool{
+		"127.8.0.1": true, "::1": true, "::": true, "0.1.2.3": true, "169.254.169.254": true, "fe80::1%eth0": true, "224.0.0.1": true,
+		"::ffff:169.254.169.254": true, "64:ff9b::a9fe:a9fe": true, "2002:7f00:1::": true,
+		"192.168.1.20": false, "10.0.0.5": false, "172.17.0.1": false, "100.64.0.7": false, "fd12::7": false, "8.8.8.8": false,
+	} {
+		if got := local(netip.MustParseAddr(addr)); got != want {
+			t.Errorf("local(%s) = %v", addr, got)
+		}
 	}
 }

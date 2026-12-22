@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/delivery"
@@ -24,10 +25,11 @@ const SignatureHeader = "X-Atl-Signature"
 // Sender delivers to the webhook referenced by a delivery (Discord or generic).
 type Sender struct {
 	Webhooks *webhooks.Service
+	Contacts delivery.Contacts
 	HTTP     *http.Client
 	// WebURL prefixes notification links (e.g. https://intranet.example.org).
 	WebURL string
-	Now    func() time.Time
+	Clock  clock.Func
 }
 
 // Data is the data of the CloudEvent posted to generic webhooks.
@@ -61,7 +63,7 @@ func Sign(secret string, body []byte) string {
 	return "sha256=" + hex.EncodeToString(m.Sum(nil))
 }
 
-// Send implements delivery.Sender.
+// Send implements delivery.Sender. The webhooks of a deleted member are silent until they are restored.
 func (s *Sender) Send(ctx context.Context, d model.Delivery) error {
 	w, err := s.Webhooks.Get(ctx, d.WebhookID)
 	switch {
@@ -71,6 +73,11 @@ func (s *Sender) Send(ctx context.Context, d model.Delivery) error {
 		return delivery.Transient("store_error")
 	case !w.Active:
 		return delivery.Permanent("webhook_inactive")
+	}
+	if w.Scope == model.ScopeUser {
+		if _, err := delivery.Reach(ctx, s.Contacts, w.OwnerID); err != nil {
+			return err
+		}
 	}
 	return s.Deliver(ctx, w, d.ID, d.Message)
 }
@@ -91,7 +98,7 @@ func (s *Sender) Deliver(ctx context.Context, w model.Webhook, deliveryID string
 		status, err = s.discord(ctx, url, title, body, link)
 	} else {
 		ev := Event{SpecVersion: "1.0", ID: deliveryID, Source: "atelier/notifications", Type: "atl.notification." + m.Type,
-			Time: s.Now().UTC(), DataContentType: "application/json", Data: Data{EventID: m.EventID, Type: m.Type,
+			Time: s.Clock.Now(), DataContentType: "application/json", Data: Data{EventID: m.EventID, Type: m.Type,
 				Title: title, Body: body, Link: link, SiteID: m.SiteID, Locale: w.Locale, Params: m.Params, OccurredAt: m.OccurredAt}}
 		raw, _ := json.Marshal(ev)
 		h := http.Header{}

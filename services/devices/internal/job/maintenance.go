@@ -6,16 +6,16 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
-	"github.com/Atelier-Epita/intranet/services/devices/internal/store"
 )
 
 // Redeliver queues again the delivered jobs not acknowledged within AckTimeout (failing them after
 // MaxAttempts deliveries) and fails the running jobs older than RunTimeout. It returns the number of
 // jobs changed.
 func (s *Service) Redeliver(ctx context.Context) (int, error) {
-	now := s.now()
-	stale, err := store.Find[model.Job](ctx, s.Store.Jobs, bson.D{{Key: "$or", Value: bson.A{
+	now := s.Clock.Now()
+	stale, err := mongox.Find[model.Job](ctx, s.Store.Jobs, bson.D{{Key: "$or", Value: bson.A{
 		bson.D{{Key: "status", Value: model.JobDelivered}, {Key: "delivered_at", Value: bson.D{{Key: "$lt", Value: now.Add(-s.AckTimeout)}}}},
 		bson.D{{Key: "status", Value: model.JobRunning}, {Key: "started_at", Value: bson.D{{Key: "$lt", Value: now.Add(-s.RunTimeout)}}}},
 	}}})
@@ -34,7 +34,7 @@ func (s *Service) Redeliver(ctx context.Context) (int, error) {
 		default:
 			set, event = bson.D{{Key: "status", Value: model.JobQueued}, {Key: "delivered_at", Value: nil}}, ""
 		}
-		if err := s.transition(ctx, &j, []string{j.Status}, set, event, ""); err != nil && !errors.Is(err, errState) {
+		if _, err := s.transition(ctx, j, []string{j.Status}, set, event, ""); err != nil && !errors.Is(err, errState) {
 			return n, err
 		}
 		n++
@@ -42,15 +42,14 @@ func (s *Service) Redeliver(ctx context.Context) (int, error) {
 	return n, nil
 }
 
-// RetryStock posts the pending stock lines of manual jobs with the service principal (the
-// references are checked first). It returns the number of jobs retried.
+// RetryStock posts the pending stock lines of manual jobs; it returns the number of jobs retried.
 func (s *Service) RetryStock(ctx context.Context) (int, error) {
-	js, err := store.Find[model.Job](ctx, s.Store.Jobs, bson.D{{Key: "consumables.status", Value: model.StockPending}})
+	js, err := mongox.Find[model.Job](ctx, s.Store.Jobs, bson.D{{Key: "consumables.status", Value: model.StockPending}})
 	if err != nil {
 		return 0, unavailable(err)
 	}
 	for _, j := range js {
-		if _, err := s.post(ctx, j, "", true, true); err != nil {
+		if _, err := s.post(ctx, j.ID, "", false); err != nil {
 			return 0, err
 		}
 	}

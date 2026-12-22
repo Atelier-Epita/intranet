@@ -39,24 +39,24 @@ func (h *Handler) maintenanceFilter(c *gin.Context) (maintenance.Filter, bool) {
 }
 
 func (h *Handler) listPlans(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
 	if f, ok := h.maintenanceFilter(c); ok {
-		ps, err := h.Maintenance.List(c.Request.Context(), f, after, p.Limit+1)
-		respond(c, ps, err, p.Limit, func(pl maintenance.Plan) string { return pl.ID })
+		ps, err := h.Maintenance.List(c.Request.Context(), f, after, limit+1)
+		httpx.WritePage(c, ps, err, limit, func(pl maintenance.Plan) string { return pl.ID })
 	}
 }
 
 func (h *Handler) listTasks(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
 	if f, ok := h.maintenanceFilter(c); ok {
-		ts, err := h.Maintenance.Tasks(c.Request.Context(), f, after, p.Limit+1)
-		respond(c, ts, err, p.Limit, func(t maintenance.TaskView) string { return t.ID })
+		ts, err := h.Maintenance.Tasks(c.Request.Context(), f, after, limit+1)
+		httpx.WritePage(c, ts, err, limit, func(t maintenance.TaskView) string { return t.ID })
 	}
 }
 
@@ -71,7 +71,7 @@ func (h *Handler) createPlan(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	if h.check(c, PermMaintenance, maintenance.ARN(it.SiteID, arn.Wildcard), siteParent(it.SiteID)) {
+	if h.check(c, PermMaintenance, maintenance.ARN(it.SiteID, arn.Wildcard), arn.Site(it.SiteID)) {
 		reply[maintenance.Plan](c, http.StatusCreated)(h.Maintenance.Create(ctx, in))
 	}
 }
@@ -84,7 +84,7 @@ func (h *Handler) loadPlan(c *gin.Context, manage bool) (maintenance.Plan, bool)
 		return pl, false
 	}
 	if manage {
-		return pl, h.check(c, PermMaintenance, maintenance.ARN(pl.SiteID, pl.ID), siteParent(pl.SiteID))
+		return pl, h.check(c, PermMaintenance, maintenance.ARN(pl.SiteID, pl.ID), arn.Site(pl.SiteID))
 	}
 	return pl, h.check(c, PermRead, item.ARN(pl.SiteID, pl.ItemID), item.Parents(pl.SiteID, pl.ProjectID)...)
 }
@@ -106,15 +106,9 @@ func (h *Handler) updatePlan(c *gin.Context) {
 }
 
 func (h *Handler) deletePlan(c *gin.Context) {
-	pl, ok := h.loadPlan(c, true)
-	if !ok {
-		return
+	if pl, ok := h.loadPlan(c, true); ok {
+		httpx.NoContent(c, h.Maintenance.Delete(c.Request.Context(), pl.ID))
 	}
-	if err := h.Maintenance.Delete(c.Request.Context(), pl.ID); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
 }
 
 type completeBody struct {
@@ -132,7 +126,7 @@ func (h *Handler) completeTask(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	if h.check(c, PermMaintenance, maintenance.ARN(pl.SiteID, pl.ID), siteParent(pl.SiteID)) {
+	if h.check(c, PermMaintenance, maintenance.ARN(pl.SiteID, pl.ID), arn.Site(pl.SiteID)) {
 		reply[maintenance.Plan](c, http.StatusOK)(h.Maintenance.Complete(ctx, c.Param("id"), b.Notes))
 	}
 }

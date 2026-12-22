@@ -3,7 +3,6 @@ package order
 import (
 	"strings"
 
-	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/pricing"
 )
 
@@ -11,9 +10,6 @@ import (
 // minus the deposits invoiced so far, in proportion to the amount billed (all of what is left on
 // the invoice that completes the order).
 func invoiceDraft(o Order, req InvoiceRequest) (draft, error) {
-	if req.Mode != ModeFull && req.Mode != ModeDelivery {
-		return draft{}, problem.Validation(map[string]string{"mode": "oneof"})
-	}
 	billed, err := billing(o, req)
 	if err != nil {
 		return draft{}, err

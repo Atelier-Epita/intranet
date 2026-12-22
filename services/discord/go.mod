@@ -6,9 +6,7 @@ require (
 	github.com/disgoorg/disgo v0.20.0
 	github.com/disgoorg/snowflake/v2 v2.0.3
 	github.com/gin-gonic/gin v1.12.0
-	github.com/twmb/franz-go v1.22.1
 	go.mongodb.org/mongo-driver/v2 v2.9.1
-	golang.org/x/sync v0.23.0
 )
 
 require (

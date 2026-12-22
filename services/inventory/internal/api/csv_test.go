@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/Atelier-Epita/intranet/pkg/csvimport"
 )
 
 type importReply struct {
@@ -15,17 +17,13 @@ type importReply struct {
 		Column  string `json:"column"`
 		Message string `json:"message"`
 	} `json:"errors"`
-	Lines []importLine `json:"lines"`
+	Lines []csvimport.Line `json:"lines"`
 }
 
 func (e *apiEnv) importCSV(path, body string, status int) importReply {
 	e.t.Helper()
-	r := e.upload(path, body)
-	if r.Code != status {
-		e.t.Fatalf("POST %s: status %d, want %d: %s", path, r.Code, status, r.Body.String())
-	}
 	var rep importReply
-	r.json(&rep)
+	e.upload(status, path, body).json(&rep)
 	return rep
 }
 
@@ -71,12 +69,12 @@ func TestLocationsCSV(t *testing.T) {
 	if len(recs) != 5 || recs[0][2] != "path" || recs[4][2] != "Salle A/Armoire/Bac 1" {
 		t.Fatalf("export %v", recs)
 	}
-	e.authz.Set(PermLocationRead)
+	e.grant(PermLocationRead)
 	rep = e.importCSV("/v1/inventory/locations/import", "site,path,type\nparis,New,room\n", http.StatusUnprocessableEntity)
 	if rep.Errors[0].Message != "forbidden" {
 		t.Fatalf("forbidden %+v", rep)
 	}
-	e.authz.Set()
+	e.grant()
 	e.expect(http.StatusForbidden, http.MethodGet, "/v1/inventory/locations/export.csv", nil)
 }
 
@@ -97,8 +95,10 @@ func TestItemsCSV(t *testing.T) {
 		t.Fatalf("errors %+v", rep)
 	}
 	e.expect(http.StatusBadRequest, http.MethodPost, "/v1/inventory/items/import", nil)
-	if r := e.upload("/v1/inventory/items/import", ""); r.Code != http.StatusBadRequest {
-		t.Fatalf("empty file %d", r.Code)
+	e.upload(http.StatusBadRequest, "/v1/inventory/items/import", "")
+	rep = e.importCSV("/v1/inventory/items/import", "id,name,site\nx,A,paris\n", http.StatusUnprocessableEntity)
+	if len(rep.Errors) != 1 || rep.Errors[0].Column != "id" {
+		t.Fatalf("read-only column %+v", rep)
 	}
 
 	const cons = "name;site;unit;quantity;unit_cost;low_stock_threshold\nFil PLA;paris;g;1000;0,02;100\n"
@@ -137,11 +137,11 @@ func TestItemsCSV(t *testing.T) {
 	}
 	e.expect(http.StatusUnprocessableEntity, http.MethodGet, "/v1/inventory/items/export.csv?kind=consumable", nil)
 	e.expect(http.StatusUnprocessableEntity, http.MethodGet, "/v1/inventory/consumables/export.csv?kind=tool", nil)
-	e.authz.Set(PermRead)
+	e.grant(PermRead)
 	rep = e.importCSV("/v1/inventory/items/import", "name,site\nA,paris\n", http.StatusUnprocessableEntity)
 	if rep.Errors[0].Message != "forbidden" {
 		t.Fatalf("forbidden %+v", rep)
 	}
-	e.authz.Set()
+	e.grant()
 	e.expect(http.StatusForbidden, http.MethodGet, "/v1/inventory/items/export.csv", nil)
 }

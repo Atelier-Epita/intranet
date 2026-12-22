@@ -2,15 +2,11 @@
 package api
 
 import (
-	"context"
-	"net/http"
-
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/members/internal/history"
@@ -33,19 +29,13 @@ const (
 	PermValidate    = "members.training.validate"
 )
 
-// Authorizer asks authz for decisions.
-type Authorizer interface {
-	Check(ctx context.Context, permission string, target arn.ARN, parents ...arn.ARN) error
-	Lookup(ctx context.Context, permission string) (authzclient.Scope, error)
-}
-
 // Handler serves the API.
 type Handler struct {
 	Members    *member.Service
 	Membership *membership.Service
 	Trainings  *training.Service
 	History    *history.Service
-	Authz      Authorizer
+	Authz      authzclient.Authorizer
 }
 
 // Register mounts routes under /v1/members and the files delegate.
@@ -76,40 +66,6 @@ func (h *Handler) Register(r gin.IRouter) {
 	h.registerMandates(g)
 	h.registerValidations(g)
 	r.Group("/internal/v1", principal.RequireAuth()).POST("/attachments/authorize", h.authorizeAttachment)
-}
-
-type pageQuery struct {
-	Limit  string `form:"limit"`
-	Cursor string `form:"cursor"`
-}
-
-// params parses pagination; after is the ID cursor ("" for the first page).
-func params(c *gin.Context) (pagination.Params, string, bool) {
-	var q pageQuery
-	_ = c.ShouldBindQuery(&q)
-	p, err := pagination.Parse(q.Limit, q.Cursor)
-	if err != nil {
-		httpx.Fail(c, err)
-		return p, "", false
-	}
-	after := ""
-	if p.After != nil {
-		after = p.After.ID
-	}
-	return p, after, true
-}
-
-func byID[T any](id func(T) string) func(T) pagination.Cursor {
-	return func(v T) pagination.Cursor { return pagination.Cursor{ID: id(v)} }
-}
-
-// respond writes a page or fails.
-func respond[T any](c *gin.Context, items []T, err error, limit int, id func(T) string) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, pagination.NewPage(items, limit, byID(id)))
 }
 
 // sessionUser returns the signed-in user, "" for other principals. An API key is not its owner: it
@@ -150,4 +106,20 @@ func (h *Handler) requireSelfOrRead(c *gin.Context) (string, bool) {
 	return m.ID, ok
 }
 
-func fail(c *gin.Context, p *problem.Problem) { httpx.Fail(c, p) }
+// scope returns the caller's scope for perm and fails the request when it is empty.
+func (h *Handler) scope(c *gin.Context, perm string) (authzclient.Scope, bool) {
+	scope, err := h.Authz.Lookup(c.Request.Context(), perm)
+	if err == nil && scope.Empty() {
+		err = problem.Forbidden("permission denied")
+	}
+	if err != nil {
+		httpx.Fail(c, err)
+		return scope, false
+	}
+	return scope, true
+}
+
+// reply returns a function writing (value, error) results.
+func reply(c *gin.Context, status int) func(any, error) {
+	return func(v any, err error) { httpx.Write(c, status, v, err) }
+}

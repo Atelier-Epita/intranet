@@ -4,11 +4,9 @@ package rolesync
 
 import (
 	"context"
-	"log/slog"
 	"slices"
-	"sync"
-	"time"
 
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/store"
 )
@@ -23,25 +21,9 @@ type Syncer struct {
 	Store *store.Store
 	API   discordapi.API
 	Roles RoleSource
-	Log   *slog.Logger
-	Now   func() time.Time
+	Clock clock.Func
 
-	locks sync.Map
-}
-
-func (s *Syncer) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
-}
-
-// lock serialises the reconciles of one key in this process.
-func (s *Syncer) lock(key string) func() {
-	v, _ := s.locks.LoadOrStore(key, &sync.Mutex{})
-	m := v.(*sync.Mutex)
-	m.Lock()
-	return m.Unlock
+	locks store.Locks
 }
 
 // Role is a guild role with its assignability by the bot.
@@ -85,7 +67,7 @@ func (s *Syncer) GuildRoles(ctx context.Context, guildID string) ([]Role, int, e
 		if a.Position != b.Position {
 			return b.Position - a.Position
 		}
-		return compareIDs(a.ID, b.ID)
+		return discordapi.CompareIDs(a.ID, b.ID)
 	})
 	return out, top, nil
 }
@@ -103,19 +85,6 @@ func (s *Syncer) assignable(ctx context.Context, guildID string) (map[string]boo
 		}
 	}
 	return out, nil
-}
-
-// compareIDs orders snowflakes numerically.
-func compareIDs(a, b string) int {
-	switch {
-	case len(a) != len(b):
-		return len(a) - len(b)
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
 }
 
 // TopRole returns the position of the bot's highest role in a guild.

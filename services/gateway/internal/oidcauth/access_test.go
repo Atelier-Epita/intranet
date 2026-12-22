@@ -16,9 +16,9 @@ func TestVerifyAccess(t *testing.T) {
 	ctx := context.Background()
 	p, f := setup(t)
 	auds := []string{"https://mcp.example.org/mcp"}
-	a, err := p.VerifyAccess(ctx, f.AccessToken(auds[0], time.Hour), auds)
-	if err != nil || a.Subject != f.Subject || a.Expiry.Before(time.Now()) {
-		t.Fatalf("access = %+v, err = %v", a, err)
+	sub, err := p.VerifyAccess(ctx, f.AccessToken(auds[0], time.Hour), auds)
+	if err != nil || sub != f.Subject {
+		t.Fatalf("subject = %q, err = %v", sub, err)
 	}
 	for name, tok := range map[string]string{
 		"other audience": f.AccessToken("intranet", time.Hour),

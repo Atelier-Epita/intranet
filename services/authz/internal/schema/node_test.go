@@ -23,12 +23,12 @@ func TestResolveNode(t *testing.T) {
 		{read, "atl:projects:paris:project/p1/file/f1", nil, Target{Level: LevelResource, Site: "paris", Project: "p1", ID: "f1"}},
 	}
 	for _, c := range cases {
-		got, err := ResolveNode(c.p, c.target, c.parents)
+		got, err := ResolveNode(c.p, c.target, c.parents, "paris")
 		if err != nil || got != c.want {
 			t.Errorf("%s: %+v %v, want %+v", c.target, got, err, c.want)
 		}
 	}
-	if _, err := ResolveNode(issue, "bad", nil); err == nil {
+	if _, err := ResolveNode(issue, "bad", nil, ""); err == nil {
 		t.Fatal("bad target accepted")
 	}
 }

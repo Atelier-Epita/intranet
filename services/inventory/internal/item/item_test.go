@@ -12,10 +12,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/testenv"
 )
 
-func ptr[T any](v T) *T { return &v }
-
-func code(t *testing.T, err error) string {
-	t.Helper()
+func code(err error) string {
 	if err == nil {
 		return ""
 	}
@@ -28,12 +25,12 @@ func tool(name string) item.Input {
 
 func consumable(name string, qty float64) item.Input {
 	return item.Input{Fields: item.Fields{Kind: item.KindConsumable, Name: name, SiteID: "paris", Unit: "m",
-		UnitCost: ptr(0.5)}, Quantity: &qty}
+		UnitCost: new(0.5)}, Quantity: &qty}
 }
 
 func mustCreate(t *testing.T, e *testenv.Env, in item.Input) item.Item {
 	t.Helper()
-	it, err := e.Items.Create(testenv.Ctx(), in)
+	it, err := e.Create(in)
 	if err != nil {
 		t.Fatalf("create %s: %v", in.Name, err)
 	}
@@ -74,7 +71,7 @@ func TestValidate(t *testing.T) {
 		{Fields: item.Fields{Kind: item.KindTool, Name: "n", SiteID: "paris", Purchase: &item.Purchase{Date: "06/10/2026"}}},
 		{Fields: item.Fields{Kind: item.KindTool, Name: "n", SiteID: "paris", RequiredTrainingTypeIDs: []string{"a b"}}},
 		{Fields: item.Fields{Kind: item.KindTool, Name: "n", SiteID: "paris"}, Status: "casse"},
-		{Fields: item.Fields{Kind: item.KindConsumable, Name: "n", SiteID: "paris", Unit: "m"}, Quantity: ptr(-1.0)},
+		{Fields: item.Fields{Kind: item.KindConsumable, Name: "n", SiteID: "paris", Unit: "m"}, Quantity: new(-1.0)},
 	}
 	for i, in := range bad {
 		if err := in.Validate(); problem.From(err).Status != 422 {
@@ -82,14 +79,14 @@ func TestValidate(t *testing.T) {
 		}
 	}
 	ok := item.Input{Fields: item.Fields{Kind: item.KindTool, Name: "Perceuse", SiteID: "paris",
-		Purchase:     &item.Purchase{Price: ptr(120.0), Date: "2026-01-02", Supplier: "Leroy"},
+		Purchase:     &item.Purchase{Price: new(120.0), Date: "2026-01-02", Supplier: "Leroy"},
 		CustomFields: map[string]string{"couleur": "bleu"}, RequiredTrainingTypeIDs: []string{"perceuse"}}}
 	if err := ok.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	patches := []item.Patch{{Name: ptr("")}, {Brand: ptr(strings.Repeat("x", 101))}, {ProjectID: ptr("a b")},
+	patches := []item.Patch{{Name: new("")}, {Brand: new(strings.Repeat("x", 101))}, {ProjectID: new("a b")},
 		{Photos: &[]string{"x"}}, {Tags: &[]string{""}}, {CustomFields: &map[string]string{"": ""}},
-		{RequiredTrainingTypeIDs: &[]string{"a b"}}, {UnitCost: ptr(-1.0)}}
+		{RequiredTrainingTypeIDs: &[]string{"a b"}}, {UnitCost: new(-1.0)}}
 	for i, p := range patches {
 		if err := p.Validate(); err == nil {
 			t.Errorf("patch %d accepted", i)
@@ -99,7 +96,6 @@ func TestValidate(t *testing.T) {
 
 func TestCreate(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.Ctx()
 	room := mustLocation(t, e, "", "Salle A")
 	in := tool("  Perceuse à percussion ")
 	in.LocationID, in.Tags, in.Brand = room.ID, []string{"Électro portatif", "électro-portatif", "bois"}, "Bosch"
@@ -119,27 +115,27 @@ func TestCreate(t *testing.T) {
 		t.Fatalf("consumable %+v", c)
 	}
 	low := consumable("Vis", 0)
-	low.Quantity, low.LowStockThreshold = nil, ptr(5.0)
+	low.Quantity, low.LowStockThreshold = nil, new(5.0)
 	if v := mustCreate(t, e, low); *v.Quantity != 0 || !v.LowStock {
 		t.Fatalf("low %+v", v)
 	}
 	bad := tool("x")
 	bad.LocationID = "missing"
-	if _, err := e.Items.Create(ctx, bad); problem.From(err).Fields["location_id"] != "not_found" {
+	if _, err := e.Create(bad); problem.From(err).Fields["location_id"] != "not_found" {
 		t.Fatalf("missing location: %v", err)
 	}
 	bad.SiteID, bad.LocationID = "strasbourg", room.ID
-	if _, err := e.Items.Create(ctx, bad); problem.From(err).Fields["location_id"] != "not_found" {
+	if _, err := e.Create(bad); problem.From(err).Fields["location_id"] != "not_found" {
 		t.Fatalf("other site location: %v", err)
 	}
-	if _, err := e.Items.Create(ctx, item.Input{}); err == nil {
+	if _, err := e.Create(item.Input{}); err == nil {
 		t.Fatal("invalid input accepted")
 	}
 	if got := e.EventTypes(t, "inventory.item.v1"); len(got) != 3 || got[0] != item.EventCreated {
 		t.Fatalf("events %v", got)
 	}
-	if acts := e.Actions(t); !slices.Contains(acts, "inventory.item.create") {
-		t.Fatalf("audit %v", acts)
+	if n := len(e.Audits(t, "inventory.item.create")); n != 3 {
+		t.Fatalf("%d audit records", n)
 	}
 }
 
@@ -155,7 +151,7 @@ func TestCodeCollision(t *testing.T) {
 	if err != nil || got.ID != b.ID {
 		t.Fatalf("by code: %v", err)
 	}
-	if _, err := e.Items.ByCode(context.Background(), "A-ZZZZZZZZ"); code(t, err) != "item_not_found" {
+	if _, err := e.Items.ByCode(context.Background(), "A-ZZZZZZZZ"); code(err) != "item_not_found" {
 		t.Fatal(err)
 	}
 }

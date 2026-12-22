@@ -7,8 +7,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	"github.com/Atelier-Epita/intranet/pkg/outbox"
-	"github.com/Atelier-Epita/intranet/services/inventory/internal/store"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 )
 
 // Event types published on inventory.location.v1 (subject = location ID).
@@ -59,29 +59,20 @@ type DeletedData struct {
 	ParentID string `json:"parent_id,omitempty"`
 }
 
-// publish enqueues location events; call it with a transaction context.
-func (s *Service) publish(ctx context.Context, typ string, ls []Location, data func(Location) any) error {
-	msgs := make([]outbox.Message, 0, len(ls))
-	for _, l := range ls {
-		m, err := store.Message(ctx, typ, l.ID, l.SiteID, data(l))
-		if err != nil {
-			return err
-		}
-		msgs = append(msgs, m)
+// events returns one event of type typ per location.
+func events(typ string, ls []Location, data func(Location) any) []docstore.Event {
+	out := make([]docstore.Event, len(ls))
+	for i, l := range ls {
+		out[i] = docstore.Event{Type: typ, Subject: l.ID, Site: l.SiteID, Data: data(l)}
 	}
-	return s.Store.Enqueue(ctx, msgs...)
+	return out
 }
 
 // descendants returns the nodes strictly under path.
 func (s *Service) descendants(ctx context.Context, path string) ([]Location, error) {
-	cur, err := s.Store.Locations.Find(ctx, bson.D{{Key: "path", Value: bson.Regex{Pattern: "^" + regexp.QuoteMeta(path) + "."}}},
+	return mongox.Find[Location](ctx, s.Store.Locations, bson.D{{Key: "path", Value: bson.Regex{Pattern: "^" + regexp.QuoteMeta(path) + "."}}},
 		options.Find().SetSort(bson.D{{Key: "depth", Value: 1}, {Key: "_id", Value: 1}}).
 			SetProjection(bson.D{{Key: "site_id", Value: 1}, {Key: "type", Value: 1}, {Key: "name", Value: 1}, {Key: "depth", Value: 1}}))
-	if err != nil {
-		return nil, err
-	}
-	out := []Location{}
-	return out, cur.All(ctx, &out)
 }
 
 // changes lists the fields of next that differ from prev.

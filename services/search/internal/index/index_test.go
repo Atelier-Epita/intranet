@@ -2,7 +2,6 @@ package index
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -22,6 +21,7 @@ type fakeOS struct {
 		body   string
 	}
 	bodies map[string]string
+	srv    *httptest.Server
 }
 
 func (f *fakeOS) on(route string, status int, body string) {
@@ -36,7 +36,7 @@ func newFake(t *testing.T) (*Index, *fakeOS) {
 		status int
 		body   string
 	}{}, bodies: map[string]string{}}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		route := r.Method + " " + r.URL.Path
 		b, _ := io.ReadAll(r.Body)
 		f.bodies[route] = string(b)
@@ -48,8 +48,8 @@ func newFake(t *testing.T) (*Index, *fakeOS) {
 		}
 		_, _ = w.Write([]byte(`{}`))
 	}))
-	t.Cleanup(srv.Close)
-	x, err := New([]string{srv.URL}, "idx")
+	t.Cleanup(f.srv.Close)
+	x, err := New([]string{f.srv.URL}, "idx")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,10 +61,6 @@ func TestNewInvalidAddress(t *testing.T) {
 		t.Fatal("invalid address must fail")
 	}
 }
-
-type failing struct{}
-
-func (failing) Perform(*http.Request) (*http.Response, error) { return nil, errors.New("down") }
 
 func TestEnsure(t *testing.T) {
 	ctx := context.Background()
@@ -92,7 +88,7 @@ func TestEnsure(t *testing.T) {
 func TestWrites(t *testing.T) {
 	ctx := context.Background()
 	x, f := newFake(t)
-	x.Now = func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }
+	x.Clock = func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }
 	d := model.Document{Type: model.TypeItem, ID: "I1", Title: "Perceuse"}
 	if err := x.Upsert(ctx, d, 5); err != nil || !strings.Contains(f.bodies["PUT /idx/_doc/item:I1"], `"key":"item:I1"`) {
 		t.Fatalf("upsert: %v %s", err, f.bodies["PUT /idx/_doc/item:I1"])
@@ -129,12 +125,9 @@ func TestWrites(t *testing.T) {
 	if err := x.PurgeStale(ctx, model.TypeItem, time.Now()); err == nil {
 		t.Fatal("purge error expected")
 	}
-	x.Client = failing{}
+	f.srv.Close()
 	if err := x.Ping(ctx); err == nil {
 		t.Fatal("ping error expected")
-	}
-	if err := x.do(ctx, http.MethodPost, "/", func() {}, nil); err == nil {
-		t.Fatal("unmarshalable body accepted")
 	}
 }
 

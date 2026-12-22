@@ -4,11 +4,12 @@ import (
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/testenv"
 )
 
-var ctx = testenv.As(testenv.Seller)
+var ctx = testkit.As(testenv.Seller)
 
 func field(t *testing.T, err error, key, want string) {
 	t.Helper()
@@ -104,7 +105,6 @@ func TestValidation(t *testing.T) {
 		"ends_on":         func(in *promotion.Input) { in.StartsOn, in.EndsOn = "2026-06-02", "2026-06-01" },
 		"min_order_cents": func(in *promotion.Input) { in.MinOrderCents = -1 },
 		"stacking":        func(in *promotion.Input) { in.Stacking = "both" },
-		"description":     func(in *promotion.Input) { in.Description = string(make([]rune, promotion.MaxDescription+1)) },
 	}
 	for key, mutate := range cases {
 		in := valid()

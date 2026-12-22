@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/clients"
@@ -31,14 +33,7 @@ type Service struct {
 	Roles      RoleAdmin
 	PurgeDelay time.Duration
 	Log        *slog.Logger
-	Now        func() time.Time
-}
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
+	Clock      clock.Func
 }
 
 var errNotFound = problem.NotFound("project_not_found", "project not found")
@@ -50,7 +45,7 @@ func (s *Service) load(ctx context.Context, id string) (Project, bool, error) {
 	if !ids.Valid(id) {
 		return Project{}, false, nil
 	}
-	p, found, err := store.Get[Project](ctx, s.Store.Projects, store.ByID(id))
+	p, found, err := mongox.Get[Project](ctx, s.Store.Projects, mongox.ByID(id))
 	if err != nil {
 		return p, false, unavailable(err)
 	}
@@ -75,7 +70,7 @@ func (s *Service) Prepare(ctx context.Context, in Input) (Project, error) {
 	if uid == "" {
 		return Project{}, problem.Forbidden("a user account is required")
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	p := Project{
 		ID: eventstore.NewID(), SiteID: in.SiteID, Name: in.Name, Description: in.Description, OwnerID: uid,
 		Status: StatusDraft, CustomerID: in.CustomerID, OrderID: in.OrderID, Tags: in.Tags, MemberIDs: []string{uid},
@@ -145,7 +140,7 @@ func (s *Service) ChangeStatus(ctx context.Context, p Project, to string) (Proje
 		return p, problem.Conflict("invalid_transition", "the project cannot move from "+p.Status+" to "+to)
 	}
 	next := p
-	now := s.now()
+	now := s.Clock.Now()
 	next.Status, next.StatusChangedAt = to, &now
 	err := s.save(ctx, &next, p.Version, "status", eventstore.Change{Type: EventStatusChanged,
 		Data: StatusChangedData{ProjectID: p.ID, From: p.Status, To: to}})
@@ -154,7 +149,7 @@ func (s *Service) ChangeStatus(ctx context.Context, p Project, to string) (Proje
 
 // Delete soft-deletes p; it is purged after the purge delay.
 func (s *Service) Delete(ctx context.Context, p Project) error {
-	now := s.now()
+	now := s.Clock.Now()
 	purge := now.Add(s.PurgeDelay)
 	p.DeletedAt, p.PurgeAt = &now, &purge
 	return s.save(ctx, &p, p.Version, "delete", eventstore.Change{Type: EventDeleted,
@@ -167,7 +162,7 @@ func (s *Service) save(ctx context.Context, p *Project, expected int64, action s
 }
 
 func (s *Service) saveOutcome(ctx context.Context, p *Project, expected int64, action string, outcome audit.Outcome, changes ...eventstore.Change) error {
-	p.UpdatedAt = s.now()
+	p.UpdatedAt = s.Clock.Now()
 	if p.Tags == nil {
 		p.Tags = []string{}
 	}
@@ -194,20 +189,20 @@ func (s *Service) saveOutcome(ctx context.Context, p *Project, expected int64, a
 
 var errConcurrent = problem.Conflict("concurrent_modification", "project was modified concurrently, retry")
 
-// mutate reloads a live project and applies fn, retrying on concurrent modifications (background
-// flows). fn returns the action to audit ("" to skip saving) and the changes.
-func (s *Service) mutate(ctx context.Context, id string, fn func(p *Project) (string, []eventstore.Change, error)) (Project, error) {
+// mutate reloads a live project and saves what fn changes, retrying on concurrent modifications
+// (background flows). A successful action without changes is not saved.
+func (s *Service) mutate(ctx context.Context, id, action string, outcome audit.Outcome, fn func(p *Project) []eventstore.Change) (Project, error) {
 	for range 5 {
 		p, err := s.Load(ctx, id)
 		if err != nil {
 			return p, err
 		}
 		expected := p.Version
-		action, changes, err := fn(&p)
-		if err != nil || action == "" {
-			return p, err
+		changes := fn(&p)
+		if len(changes) == 0 && outcome == audit.Success {
+			return p, nil
 		}
-		err = s.save(ctx, &p, expected, action, changes...)
+		err = s.saveOutcome(ctx, &p, expected, action, outcome, changes...)
 		if !errors.Is(err, errConcurrent) {
 			return p, err
 		}

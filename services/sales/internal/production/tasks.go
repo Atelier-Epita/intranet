@@ -6,8 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
@@ -46,13 +45,13 @@ func (s *Service) SetStatus(ctx context.Context, t Task, status string, cascade 
 		return nil, err
 	}
 	var changed []Task
-	err := s.write(ctx, "task", func(ctx context.Context) (store.Effects, error) {
+	err := s.Store.Write(ctx, "task", func(ctx context.Context) (docstore.Effects, error) {
 		changed = changed[:0]
 		targets, err := s.targets(ctx, t, cascade)
 		if err != nil {
-			return store.Effects{}, err
+			return docstore.Effects{}, err
 		}
-		now := s.now()
+		now := s.Clock.Now()
 		var evs []Event
 		touched := map[string]bool{}
 		for _, x := range targets {
@@ -70,7 +69,7 @@ func (s *Service) SetStatus(ctx context.Context, t Task, status string, cascade 
 			}
 			x.Version++
 			if err := store.Put(ctx, s.Store.Tasks, x.ID, x.Version, x); err != nil {
-				return store.Effects{}, err
+				return docstore.Effects{}, err
 			}
 			changed = append(changed, x)
 			touched[x.ItemID] = true
@@ -78,19 +77,13 @@ func (s *Service) SetStatus(ctx context.Context, t Task, status string, cascade 
 				map[string]string{"name": x.Name, "from": prev, "to": status}))
 		}
 		if len(changed) == 0 {
-			return store.Effects{}, nil
+			return docstore.Effects{}, nil
 		}
 		if err := s.refresh(ctx, touched); err != nil {
-			return store.Effects{}, err
+			return docstore.Effects{}, err
 		}
-		if err := s.insertEvents(ctx, evs); err != nil {
-			return store.Effects{}, err
-		}
-		return store.Effects{
-			Events: []store.Event{{Type: "sales.task.status_changed", Subject: t.ID, Site: t.SiteID, Data: Data{OrderID: t.OrderID,
-				SiteID: t.SiteID, ProjectID: t.ProjectID, ItemID: t.ItemID, TaskID: t.ID, Status: status, Count: len(changed)}}},
-			Audit: audits(ctx, "sales.task.update_status", t.ARN().String()),
-		}, nil
+		return s.taskEffect(ctx, "status_changed", "sales.task.update_status", t, Data{Status: status, Count: len(changed)}),
+			store.Insert(ctx, s.Store.ItemEvents, evs...)
 	})
 	return changed, err
 }
@@ -101,39 +94,37 @@ func (s *Service) targets(ctx context.Context, t Task, cascade bool) ([]Task, er
 	if err != nil {
 		return nil, err
 	}
-	if cur.ItemID != "" {
-		it, err := s.Item(ctx, cur.ItemID)
-		if err != nil {
-			return nil, err
-		}
-		if !it.Live() {
-			return nil, problem.Conflict("item_inactive", "the item is failed or cancelled")
-		}
-		if cascade && it.Kind == KindGroup {
-			kids, err := store.Find[Item](ctx, s.Store.Items, bson.D{{Key: "parent_id", Value: it.ID}})
-			if err != nil {
-				return nil, store.Unavailable(err)
-			}
-			kidIDs := []string{}
-			for _, k := range kids {
-				if k.Live() {
-					kidIDs = append(kidIDs, k.ID)
-				}
-			}
-			more, err := store.Find[Task](ctx, s.Store.Tasks, bson.D{{Key: "item_id", Value: bson.D{{Key: "$in", Value: kidIDs}}}})
-			if err != nil {
-				return nil, store.Unavailable(err)
-			}
-			out := []Task{cur}
-			for _, m := range more {
-				if strings.EqualFold(m.Name, cur.Name) && m.Status != TaskFailed {
-					out = append(out, m)
-				}
-			}
-			return out, nil
+	out := []Task{cur}
+	if cur.ItemID == "" {
+		return out, nil
+	}
+	it, err := s.Item(ctx, cur.ItemID)
+	if err != nil {
+		return nil, err
+	}
+	if !it.Live() {
+		return nil, problem.Conflict("item_inactive", "the item is failed or cancelled")
+	}
+	if !cascade || it.Kind != KindGroup {
+		return out, nil
+	}
+	kids, err := s.itemsBy(ctx, "parent_id", it.ID)
+	if err != nil {
+		return nil, err
+	}
+	list := []string{}
+	for _, k := range kids {
+		if k.Live() {
+			list = append(list, k.ID)
 		}
 	}
-	return []Task{cur}, nil
+	more, err := store.Find[Task](ctx, s.Store.Tasks, store.By("item_id", store.In(list)))
+	for _, m := range more {
+		if strings.EqualFold(m.Name, cur.Name) && m.Status != TaskFailed {
+			out = append(out, m)
+		}
+	}
+	return out, err
 }
 
 // refresh recomputes the status of the items whose tasks changed, then of their groups (a group
@@ -181,21 +172,21 @@ func (s *Service) restatus(ctx context.Context, it Item) error {
 	if err != nil || next == it.Status {
 		return err
 	}
-	it.Status, it.UpdatedAt = next, s.now()
+	it.Status, it.UpdatedAt = next, s.Clock.Now()
 	it.Version++
 	return store.Put(ctx, s.Store.Items, it.ID, it.Version, it)
 }
 
 // derive returns the status of an item from its tasks and, for a group, from its children.
 func (s *Service) derive(ctx context.Context, it Item) (string, error) {
-	tasks, err := store.Find[Task](ctx, s.Store.Tasks, bson.D{{Key: "item_id", Value: it.ID}})
+	tasks, err := s.tasksBy(ctx, "item_id", it.ID)
 	if err != nil {
-		return "", store.Unavailable(err)
+		return "", err
 	}
 	if it.Kind == KindGroup {
-		kids, err := store.Find[Item](ctx, s.Store.Items, bson.D{{Key: "parent_id", Value: it.ID}})
+		kids, err := s.itemsBy(ctx, "parent_id", it.ID)
 		if err != nil {
-			return "", store.Unavailable(err)
+			return "", err
 		}
 		for _, k := range kids {
 			if k.Live() {
@@ -229,35 +220,26 @@ func (s *Service) Update(ctx context.Context, t Task, in TaskPatch) (Task, error
 	}
 	if in.Text != nil {
 		t.Text = strings.TrimSpace(*in.Text)
-		if len([]rune(t.Text)) > MaxText {
-			f["text"] = "max"
-		}
 		detail["text"] = "changed"
 	}
 	if in.AssetIDs != nil {
 		t.AssetIDs = slices.Clone(*in.AssetIDs)
-		if len(t.AssetIDs) > MaxTaskAssets || slices.ContainsFunc(t.AssetIDs, func(id string) bool { return !ids.Valid(id) }) {
+		if slices.ContainsFunc(t.AssetIDs, func(id string) bool { return !ids.Valid(id) }) {
 			f["asset_ids"] = "invalid"
 		}
 		detail["assets"] = "changed"
 	}
-	if len(f) > 0 {
-		return t, problem.Validation(f)
+	if err := problem.Invalid(f); err != nil {
+		return t, err
 	}
-	t.UpdatedAt = s.now()
+	t.UpdatedAt = s.Clock.Now()
 	t.Version++
-	err := s.write(ctx, "task", func(ctx context.Context) (store.Effects, error) {
+	err := s.Store.Write(ctx, "task", func(ctx context.Context) (docstore.Effects, error) {
 		if err := store.Put(ctx, s.Store.Tasks, t.ID, t.Version, t); err != nil {
-			return store.Effects{}, err
+			return docstore.Effects{}, err
 		}
-		if err := s.insertEvents(ctx, []Event{s.event(ctx, t.OrderID, t.ItemID, t.ID, ActTaskUpdate, detail)}); err != nil {
-			return store.Effects{}, err
-		}
-		return store.Effects{
-			Events: []store.Event{{Type: "sales.task.updated", Subject: t.ID, Site: t.SiteID, Data: Data{OrderID: t.OrderID,
-				SiteID: t.SiteID, ProjectID: t.ProjectID, ItemID: t.ItemID, TaskID: t.ID, Status: t.Status}}},
-			Audit: audits(ctx, "sales.task.update", t.ARN().String()),
-		}, nil
+		return s.taskEffect(ctx, "updated", "sales.task.update", t, Data{Status: t.Status}),
+			store.Insert(ctx, s.Store.ItemEvents, s.event(ctx, t.OrderID, t.ItemID, t.ID, ActTaskUpdate, detail))
 	})
 	return t, err
 }
@@ -276,50 +258,36 @@ func (s *Service) AddTask(ctx context.Context, it Item, in TaskInput) (Task, err
 	}
 	in.Name, in.Text = strings.TrimSpace(in.Name), strings.TrimSpace(in.Text)
 	f := map[string]string{}
-	if in.Name == "" || len([]rune(in.Name)) > MaxName {
+	if in.Name == "" {
 		f["name"] = "required"
 	}
 	if in.AssigneeID != "" && !userRe.MatchString(in.AssigneeID) {
 		f["assignee_id"] = "invalid"
 	}
-	if len(f) > 0 {
-		return Task{}, problem.Validation(f)
+	if err := problem.Invalid(f); err != nil {
+		return Task{}, err
 	}
 	if !it.Live() {
 		return Task{}, problem.Conflict("item_inactive", "the item is failed or cancelled")
 	}
 	var t Task
-	err := s.write(ctx, "task", func(ctx context.Context) (store.Effects, error) {
-		existing, err := store.Find[Task](ctx, s.Store.Tasks, bson.D{{Key: "item_id", Value: it.ID}})
+	err := s.Store.Write(ctx, "task", func(ctx context.Context) (docstore.Effects, error) {
+		existing, err := s.tasksBy(ctx, "item_id", it.ID)
 		if err != nil {
-			return store.Effects{}, store.Unavailable(err)
+			return docstore.Effects{}, err
 		}
 		pos := 0
 		for _, x := range existing {
 			pos = max(pos, x.Position+1)
 		}
-		now := s.now()
+		now := s.Clock.Now()
 		t = Task{ID: ids.New(), Version: 1, OrderID: it.OrderID, SiteID: it.SiteID, ProjectID: it.ProjectID, ItemID: it.ID,
 			LineID: it.LineID, ProductID: it.ProductID, Name: in.Name, Mode: catalog.TaskPerUnit, Position: pos, Status: TaskTodo,
 			AssigneeID: in.AssigneeID, AssetIDs: []string{}, Text: in.Text, CreatedAt: now, UpdatedAt: now}
-		if err := s.insertItems(ctx, nil, []Task{t}); err != nil {
-			return store.Effects{}, err
+		if err := s.insert(ctx, nil, []Task{t}, []Event{s.event(ctx, it.OrderID, it.ID, t.ID, ActTaskAdded, map[string]string{"name": t.Name})}); err != nil {
+			return docstore.Effects{}, err
 		}
-		cur, err := s.Item(ctx, it.ID)
-		if err != nil {
-			return store.Effects{}, err
-		}
-		if err := s.refresh(ctx, map[string]bool{cur.ID: true}); err != nil {
-			return store.Effects{}, err
-		}
-		if err := s.insertEvents(ctx, []Event{s.event(ctx, it.OrderID, it.ID, t.ID, ActTaskAdded, map[string]string{"name": t.Name})}); err != nil {
-			return store.Effects{}, err
-		}
-		return store.Effects{
-			Events: []store.Event{{Type: "sales.task.created", Subject: t.ID, Site: t.SiteID, Data: Data{OrderID: t.OrderID,
-				SiteID: t.SiteID, ProjectID: t.ProjectID, ItemID: it.ID, TaskID: t.ID}}},
-			Audit: audits(ctx, "sales.task.create", t.ARN().String()),
-		}, nil
+		return s.taskEffect(ctx, "created", "sales.task.create", t, Data{}), s.refresh(ctx, map[string]bool{it.ID: true})
 	})
 	return t, err
 }

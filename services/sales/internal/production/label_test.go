@@ -16,21 +16,21 @@ func TestLabel(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := s.units(t, o)[1]
-	svg, template, err := s.Production.Label(ctx, v.Item, "")
-	if err != nil || template != "medium" || !strings.Contains(string(svg), v.Code) || !strings.Contains(string(svg), "Hoodie 2/3") {
-		t.Fatalf("label %q %v: %s", template, err, svg)
+	svg, err := s.Production.Label(ctx, v.Item, "")
+	if err != nil || !strings.Contains(string(svg), v.Code) || !strings.Contains(string(svg), "Hoodie 2/3") {
+		t.Fatalf("label %v: %s", err, svg)
 	}
-	large, template, err := s.Production.Label(ctx, v.Item, "large")
-	if err != nil || template != "large" || !strings.Contains(string(large), "C-PARIS-2026-0001") || !strings.Contains(string(large), "marine · M") {
-		t.Fatalf("large label %q %v: %s", template, err, large)
+	large, err := s.Production.Label(ctx, v.Item, "large")
+	if err != nil || !strings.Contains(string(large), "C-PARIS-2026-0001") || !strings.Contains(string(large), "marine · M") {
+		t.Fatalf("large label %v: %s", err, large)
 	}
-	_, _, err = s.Production.Label(ctx, v.Item, "huge")
+	_, err = s.Production.Label(ctx, v.Item, "huge")
 	field(t, err, "template", "oneof")
 	if got := s.Production.QRURL(v.Code); got != "https://intranet.test/q/"+v.Code {
 		t.Fatalf("QR URL %s", got)
 	}
 	g := groupOf(t, s, "Carton de 3", s.units(t, o)...)
-	if svg, _, err = s.Production.Label(ctx, g, "small"); err != nil || strings.Contains(string(svg), "1/") {
+	if svg, err = s.Production.Label(ctx, g, "small"); err != nil || strings.Contains(string(svg), "1/") {
 		t.Fatalf("group label: %v %s", err, svg)
 	}
 }

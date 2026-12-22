@@ -39,11 +39,7 @@ func (h *Handler) upload(c *gin.Context) {
 		return
 	}
 	f, err := h.Files.Upload(c.Request.Context(), in)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, f)
+	httpx.Write(c, http.StatusCreated, f, err)
 }
 
 func (h *Handler) readForm(r *http.Request) (file.Upload, error) {
@@ -102,7 +98,7 @@ func (h *Handler) readPart(part *multipart.Part, in *file.Upload, seenFile *bool
 	case "purpose":
 		in.Purpose = v
 	case "parents":
-		for _, p := range strings.Split(v, ",") {
+		for p := range strings.SplitSeq(v, ",") {
 			if p = strings.TrimSpace(p); p != "" {
 				in.Parents = append(in.Parents, p)
 			}

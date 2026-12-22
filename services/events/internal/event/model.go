@@ -114,8 +114,7 @@ func (e Event) View() Event {
 	e.ItemIDs = orEmpty(e.ItemIDs)
 	e.Invitees = Invitees{UserIDs: orEmpty(e.Invitees.UserIDs), RoleIDs: orEmpty(e.Invitees.RoleIDs),
 		ProjectRoleIDs: orEmpty(e.Invitees.ProjectRoleIDs)}
-	invite := e.InvitesReadPrivate()
-	e.InviteReadPrivateHolders = &invite
+	e.InviteReadPrivateHolders = new(e.InvitesReadPrivate())
 	return e
 }
 
@@ -126,17 +125,14 @@ func orEmpty(s []string) []string {
 	return s
 }
 
-// ARN returns the resource identifier of an event.
-func ARN(site, id string) arn.ARN { return arn.New("events", site, "event", id) }
-
 // ARN returns the resource identifier of the event.
-func (e Event) ARN() arn.ARN { return ARN(e.SiteID, e.ID) }
+func (e Event) ARN() arn.ARN { return arn.New("events", e.SiteID, "event", e.ID) }
 
 // Parents returns the site and project ARNs passed to authorization checks.
 func (d Details) Parents() []arn.ARN {
-	out := []arn.ARN{arn.New("settings", d.SiteID, "site", d.SiteID)}
+	out := []arn.ARN{arn.Site(d.SiteID)}
 	if d.ProjectID != "" {
-		out = append(out, arn.New("projects", d.SiteID, "project", d.ProjectID))
+		out = append(out, arn.Project(d.SiteID, d.ProjectID))
 	}
 	return out
 }

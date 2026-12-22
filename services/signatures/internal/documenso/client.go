@@ -21,7 +21,6 @@ import (
 
 // Envelope statuses.
 const (
-	StatusDraft     = "DRAFT"
 	StatusPending   = "PENDING"
 	StatusCompleted = "COMPLETED"
 	StatusRejected  = "REJECTED"
@@ -98,47 +97,46 @@ type Envelope struct {
 
 // Client calls the Documenso API with a team token.
 type Client struct {
-	BaseURL string
-	Token   string
-	HTTP    *http.Client
+	url   string
+	token string
+	http  *http.Client
 }
 
-func (c *Client) url(path string) string { return strings.TrimRight(c.BaseURL, "/") + "/api/v2" + path }
+// New returns a client of the Documenso instance at baseURL.
+func New(baseURL, token string) *Client {
+	return &Client{url: strings.TrimRight(baseURL, "/") + "/api/v2", token: token, http: &http.Client{Timeout: time.Minute}}
+}
 
 // Create uploads the PDF with its recipients and fields; it returns the envelope ID.
 func (c *Client) Create(ctx context.Context, in NewEnvelope) (string, error) {
-	payload := map[string]any{
-		"title": in.Title, "type": "DOCUMENT", "externalId": in.ExternalID, "recipients": in.Recipients,
-		"meta": map[string]any{
-			"distributionMethod": "NONE", "language": in.Language, "redirectUrl": in.RedirectURL,
-			"timezone": "Europe/Paris", "drawSignatureEnabled": true, "typedSignatureEnabled": true,
-			"uploadSignatureEnabled": false,
-		},
+	meta := map[string]any{
+		"distributionMethod": "NONE", "language": in.Language, "timezone": "Europe/Paris",
+		"drawSignatureEnabled": true, "typedSignatureEnabled": true, "uploadSignatureEnabled": false,
 	}
-	if in.RedirectURL == "" {
-		delete(payload["meta"].(map[string]any), "redirectUrl")
+	if in.RedirectURL != "" {
+		meta["redirectUrl"] = in.RedirectURL
 	}
-	raw, err := json.Marshal(payload)
+	raw, err := json.Marshal(map[string]any{
+		"title": in.Title, "type": "DOCUMENT", "externalId": in.ExternalID, "recipients": in.Recipients, "meta": meta,
+	})
 	if err != nil {
 		return "", problem.Internal(err)
 	}
 	var body bytes.Buffer
 	w := multipart.NewWriter(&body)
 	err = w.WriteField("payload", string(raw))
+	// CreateFormFile would send application/octet-stream, which Documenso rejects.
+	h := textproto.MIMEHeader{}
+	h.Set("Content-Disposition", multipart.FileContentDisposition("files", in.FileName))
+	h.Set("Content-Type", "application/pdf")
+	var part io.Writer
 	if err == nil {
-		var part io.Writer
-		// CreateFormFile would send application/octet-stream, which Documenso rejects.
-		h := textproto.MIMEHeader{}
-		h.Set("Content-Disposition", multipart.FileContentDisposition("files", in.FileName))
-		h.Set("Content-Type", "application/pdf")
-		if part, err = w.CreatePart(h); err == nil {
-			_, err = part.Write(in.PDF)
-		}
+		part, err = w.CreatePart(h)
 	}
 	if err == nil {
-		err = w.Close()
+		_, err = part.Write(in.PDF)
 	}
-	if err != nil {
+	if err = errors.Join(err, w.Close()); err != nil {
 		return "", problem.Internal(err)
 	}
 	var out struct {
@@ -201,15 +199,15 @@ func (c *Client) postJSON(ctx context.Context, path string, in, out any) error {
 }
 
 func (c *Client) request(ctx context.Context, method, path, contentType string, body io.Reader) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, method, c.url(path), body)
+	req, err := http.NewRequestWithContext(ctx, method, c.url+path, body)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	req.Header.Set("Authorization", "Bearer "+c.Token)
+	req.Header.Set("Authorization", "Bearer "+c.token)
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
-	res, err := c.HTTP.Do(req)
+	res, err := c.http.Do(req)
 	if err != nil {
 		return nil, problem.Unavailable("documenso unavailable").Wrap(err)
 	}

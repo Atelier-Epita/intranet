@@ -61,6 +61,22 @@ func TestRun(t *testing.T) {
 	}
 }
 
+// TestIdentityDocumentGrants keeps the ID documents of borrowers away from the lab managers.
+func TestIdentityDocumentGrants(t *testing.T) {
+	for _, in := range seed.Roles() {
+		got := map[string]bool{}
+		for _, g := range in.Grants {
+			got[g.Permission] = true
+		}
+		if in.Name == "Lab Manager" && (got["borrowing.identity.read"] || !got["borrowing.sheet.approve"]) {
+			t.Errorf("Lab Manager: identity.read=%v sheet.approve=%v", got["borrowing.identity.read"], got["borrowing.sheet.approve"])
+		}
+		if in.Name == "Bureau" && !got["borrowing.identity.read"] {
+			t.Error("Bureau lost borrowing.identity.read")
+		}
+	}
+}
+
 func TestPaymentGrants(t *testing.T) {
 	want := map[string]bool{"Bureau": true, "Trésorier": true}
 	for _, in := range seed.Roles() {

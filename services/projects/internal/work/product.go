@@ -61,15 +61,12 @@ func validateProduct(p Product) error {
 	if len([]rune(p.Notes)) > 2000 {
 		f["notes"] = "max"
 	}
-	if len(f) > 0 {
-		return problem.Validation(f)
-	}
-	return nil
+	return problem.Invalid(f)
 }
 
 // CreateProduct adds a product to p.
 func (s *Service) CreateProduct(ctx context.Context, p project.Project, in ProductPatch) (Product, error) {
-	now := s.now()
+	now := s.Clock.Now()
 	pr := in.apply(Product{ID: ids.New(), ProjectID: p.ID, CreatedAt: now, UpdatedAt: now})
 	if err := validateProduct(pr); err != nil {
 		return pr, err
@@ -79,16 +76,11 @@ func (s *Service) CreateProduct(ctx context.Context, p project.Project, in Produ
 
 // UpdateProduct patches a product of p.
 func (s *Service) UpdateProduct(ctx context.Context, p project.Project, id string, in ProductPatch) (Product, error) {
-	cur, err := get[Product](ctx, s, TypeProduct, p, id)
-	if err != nil {
-		return cur, err
-	}
-	pr := in.apply(cur)
-	pr.UpdatedAt = s.now()
-	if err := validateProduct(pr); err != nil {
-		return cur, err
-	}
-	return pr, s.write(ctx, TypeProduct, "update", p, id, replace(TypeProduct, p, id, pr))
+	return update(ctx, s, TypeProduct, p, id, func(pr Product) (Product, error) {
+		pr = in.apply(pr)
+		pr.UpdatedAt = s.Clock.Now()
+		return pr, validateProduct(pr)
+	})
 }
 
 // ListProducts returns a page of the products of p.

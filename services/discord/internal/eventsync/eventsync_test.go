@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Atelier-Epita/intranet/pkg/pagination"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/discordapi"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/eventsync"
 	"github.com/Atelier-Epita/intranet/services/discord/internal/model"
@@ -90,8 +90,8 @@ func TestSyncLifecycle(t *testing.T) {
 	if id3, ev := only(t, e); id3 == id || !ev.Start.Equal(now.Add(8*24*time.Hour)) {
 		t.Fatalf("next occurrence %s %+v", id3, ev)
 	}
-	page, err := e.Events.Page(ctx, G, pagination.Params{Limit: 10})
-	if err != nil || len(page.Items) != 1 || page.Items[0].IntranetEventID != "E1" {
+	page, err := e.Events.Page(ctx, G, "", 10)
+	if err != nil || len(page) != 1 || page[0].IntranetEventID != "E1" {
 		t.Fatalf("page %+v %v", page, err)
 	}
 	// Made private: removed.
@@ -173,7 +173,7 @@ func TestStaleMapping(t *testing.T) {
 func TestDebouncer(t *testing.T) {
 	var n atomic.Int32
 	done := make(chan string, 4)
-	d := &eventsync.Debouncer{Delay: 20 * time.Millisecond, Log: Logger(), Sync: func(_ context.Context, id string) error {
+	d := &eventsync.Debouncer{Delay: 20 * time.Millisecond, Log: testkit.Logger(), Sync: func(_ context.Context, id string) error {
 		n.Add(1)
 		done <- id
 		return context.Canceled
@@ -210,5 +210,31 @@ func TestCreateUndoneWhenRevokedInFlight(t *testing.T) {
 	}
 	if n, _ := e.Store.SyncedEvents.CountDocuments(context.Background(), map[string]string{}); n != 0 || len(e.Discord.Events(G)) != 0 {
 		t.Fatalf("event must be undone: %v", e.Discord.Events(G))
+	}
+}
+
+func TestPage(t *testing.T) {
+	e := New(t)
+	e.Authorized(t, G)
+	ctx := Service()
+	if _, err := e.Guilds.SetEventSync(ctx, G, true); err != nil {
+		t.Fatal(err)
+	}
+	now := e.Clock.Now()
+	for _, id := range []string{"E1", "E2", "E3"} {
+		e.Source.Put(eventsync.PublicEvent{ID: id, Title: id, Next: slot(now.Add(time.Hour), time.Hour)})
+	}
+	if err := e.Events.SyncAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	first, err := e.Events.Page(ctx, G, "", 2)
+	if err != nil || len(first) != 2 || first[0].IntranetEventID != "E1" {
+		t.Fatalf("first %+v %v", first, err)
+	}
+	if second, err := e.Events.Page(ctx, G, first[1].ID, 2); err != nil || len(second) != 1 || second[0].IntranetEventID != "E3" {
+		t.Fatalf("second %+v %v", second, err)
+	}
+	if other, err := e.Events.Page(ctx, "999", "", 2); err != nil || len(other) != 0 {
+		t.Fatalf("other guild %+v %v", other, err)
 	}
 }

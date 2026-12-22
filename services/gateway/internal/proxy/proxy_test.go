@@ -13,6 +13,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/config"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/proxy"
 	"github.com/Atelier-Epita/intranet/services/gateway/internal/testutil"
@@ -41,16 +42,13 @@ func engine(t *testing.T) *gin.Engine {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := proxy.New(routes, 100*time.Millisecond, testutil.Log())
+	p := proxy.New(routes, 100*time.Millisecond, testkit.Logger())
 	gin.SetMode(gin.TestMode)
 	e := gin.New()
-	e.Use(httpx.RequestID(), httpx.Problems(testutil.Log()), func(c *gin.Context) {
+	e.Use(httpx.RequestID(), httpx.Problems(testkit.Logger()), func(c *gin.Context) {
 		c.Request = c.Request.WithContext(principal.WithContext(c.Request.Context(), principal.Anonymous("203.0.113.9", "")))
 	})
 	e.NoRoute(p.Handler)
-	if !p.Match("/v1/a/x") || p.Match("/v1/ab") {
-		t.Fatal("match")
-	}
 	return e
 }
 

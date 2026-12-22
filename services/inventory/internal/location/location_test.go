@@ -81,11 +81,11 @@ func TestTree(t *testing.T) {
 			t.Errorf("resolve %q succeeded", ref)
 		}
 	}
-	upd, err := e.Locations.Update(ctx, cab.ID, location.Patch{Name: ptr("Armoire bleue"), Type: ptr("bin"), Description: ptr("d")})
+	upd, err := e.Locations.Update(ctx, cab.ID, location.Patch{Name: new("Armoire bleue"), Type: new("bin"), Description: new("d")})
 	if err != nil || upd.Name != "Armoire bleue" || upd.Type != "bin" {
 		t.Fatalf("update %v", err)
 	}
-	if _, err := e.Locations.Update(ctx, cab.ID, location.Patch{Type: ptr("nope")}); err == nil {
+	if _, err := e.Locations.Update(ctx, cab.ID, location.Patch{Type: new("nope")}); err == nil {
 		t.Fatal("unknown type accepted")
 	}
 	if _, err := e.Locations.Update(ctx, "missing", location.Patch{}); code(err) != "location_not_found" {
@@ -94,7 +94,7 @@ func TestTree(t *testing.T) {
 
 	// Move the cabinet (and its shelf, and the items they hold) under another room.
 	in := item.Input{Fields: item.Fields{Kind: item.KindTool, Name: "Pince", SiteID: "paris", LocationID: shelf.ID}}
-	it, err := e.Items.Create(ctx, in)
+	it, err := e.Create(in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,14 +213,8 @@ func TestTypes(t *testing.T) {
 	if _, err := e.Locations.CreateType(ctx, "paris", location.TypeInput{Key: "tiroir", Name: "x"}); code(err) != "location_type_exists" {
 		t.Fatal(err)
 	}
-	if _, err := e.Locations.CreateType(ctx, "Bad!", location.TypeInput{Key: "k", Name: "x"}); err == nil {
-		t.Fatal("bad site accepted")
-	}
 	if _, err := e.Locations.CreateType(ctx, "paris", location.TypeInput{Key: "K", Name: ""}); err == nil {
 		t.Fatal("bad type accepted")
-	}
-	if site, err := e.Locations.TypeSite(ctx, typ.ID); err != nil || site != "paris" {
-		t.Fatal(site, err)
 	}
 	upd, err := e.Locations.UpdateType(ctx, typ.ID, location.TypeInput{Key: "ignored", Name: "Tiroirs", Order: 5})
 	if err != nil || upd.Key != "tiroir" || upd.Order != 5 {
@@ -244,5 +238,3 @@ func TestTypes(t *testing.T) {
 		t.Fatal("missing type updated")
 	}
 }
-
-func ptr[T any](v T) *T { return &v }

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -82,16 +83,7 @@ func Detect(data []byte, filename string) (Format, error) {
 }
 
 func isHEIF(data []byte) bool {
-	if len(data) < 12 || string(data[4:8]) != "ftyp" {
-		return false
-	}
-	brand := string(data[8:12])
-	for _, b := range heifBrands {
-		if brand == b {
-			return true
-		}
-	}
-	return false
+	return len(data) >= 12 && string(data[4:8]) == "ftyp" && slices.Contains(heifBrands, string(data[8:12]))
 }
 
 // detectByExtension handles text, embroidery and 3D model formats, which have weak or no magic

@@ -5,15 +5,16 @@ import (
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/broadcasts"
 	"github.com/Atelier-Epita/intranet/services/notifications/internal/testenv"
 )
 
 func TestBroadcasts(t *testing.T) {
 	e := testenv.New(t)
-	ctx := testenv.As(testenv.Alice)
+	ctx := testkit.As(testenv.Alice)
 	for _, in := range []broadcasts.Input{{Title: "", Body: "b"}, {Title: "t", Body: ""}, {Title: "t", Body: "b", Link: "//evil.test"},
-		{Title: "t", Body: "b", Link: "https://evil.test"}} {
+		{Title: "t", Body: "b", Link: "https://evil.test"}, {Title: "t", Body: "b", Link: "/a b"}} {
 		if _, err := e.Broadcasts.Create(ctx, in, testenv.Alice); problem.From(err).Status != http.StatusUnprocessableEntity {
 			t.Fatalf("invalid %+v: %v", in, err)
 		}
@@ -27,8 +28,5 @@ func TestBroadcasts(t *testing.T) {
 	}
 	if bs, err := e.Broadcasts.List(ctx, "", 10); err != nil || len(bs) != 1 {
 		t.Fatalf("list: %v %v", bs, err)
-	}
-	if !broadcasts.ValidLink("") || broadcasts.ValidLink("/a b") {
-		t.Fatal("links")
 	}
 }

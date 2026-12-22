@@ -15,7 +15,7 @@ import (
 func (u *Upstream) Envelope(id string) (clients.Envelope, clients.NewEnvelope) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return *u.Envelopes[id], u.Requests[id]
+	return *u.envelopes[id], u.requests[id]
 }
 
 // CloseEnvelope sets the status of an envelope; completing it registers the signed document and
@@ -23,7 +23,7 @@ func (u *Upstream) Envelope(id string) (clients.Envelope, clients.NewEnvelope) {
 func (u *Upstream) CloseEnvelope(id, status string) clients.Envelope {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	e := u.Envelopes[id]
+	e := u.envelopes[id]
 	e.Status = status
 	if status == clients.EnvelopeCompleted {
 		at := time.Date(2026, 10, 6, 10, 5, 0, 0, time.UTC)
@@ -39,19 +39,16 @@ func (u *Upstream) signatures(w http.ResponseWriter, r *http.Request) {
 	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/internal/v1/envelopes"), "/")
 	if rest == "" && r.Method == http.MethodPost {
 		var in clients.NewEnvelope
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || len(in.Signers) == 0 {
-			w.WriteHeader(http.StatusUnprocessableEntity)
-			return
-		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
 		id := ids.New()
-		u.Requests[id] = in
-		u.Envelopes[id] = &clients.Envelope{ID: id, Owner: in.Owner, Status: clients.EnvelopePending,
+		u.requests[id] = in
+		u.envelopes[id] = &clients.Envelope{ID: id, Owner: in.Owner, Status: clients.EnvelopePending,
 			Signers: []clients.EnvelopeSignerState{{Index: 0, Token: "tok-" + id, SigningURL: "https://sign.example.org/sign/tok-" + id}}}
-		writeJSON(w, u.Envelopes[id])
+		writeJSON(w, u.envelopes[id])
 		return
 	}
 	id, action, _ := strings.Cut(rest, "/")
-	e, ok := u.Envelopes[id]
+	e, ok := u.envelopes[id]
 	switch {
 	case !ok:
 		w.WriteHeader(http.StatusNotFound)

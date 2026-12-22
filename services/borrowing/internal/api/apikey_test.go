@@ -11,7 +11,7 @@ import (
 
 // TestAPIKeyIsNotItsOwner: a user key needs scopes, even on the sheets of its owner.
 func TestAPIKeyIsNotItsOwner(t *testing.T) {
-	x := newHarness(t)
+	x := newAPI(t)
 	const key = "ukey:" + testenv.Member
 	site := authzclient.Scope{Sites: []string{testenv.Site}}
 	x.authz.Grant(testenv.Member, PermCreate, site)
@@ -19,7 +19,7 @@ func TestAPIKeyIsNotItsOwner(t *testing.T) {
 	path := "/v1/borrowing/sheets/" + v.ID
 	denied := func(method, path string, body any) {
 		t.Helper()
-		if w := x.call(method, path, key, body); w.Code != http.StatusForbidden {
+		if w := x.Call(method, path, key, body); w.Code != http.StatusForbidden {
 			t.Errorf("%s %s: %d", method, path, w.Code)
 		}
 	}
@@ -27,7 +27,7 @@ func TestAPIKeyIsNotItsOwner(t *testing.T) {
 	denied(http.MethodPatch, path, map[string]string{"purpose": "x"})
 	denied(http.MethodPost, path+"/submit", nil)
 	denied(http.MethodPost, path+"/cancel", nil)
-	for _, action := range []string{ActionRead, ActionWrite} {
+	for _, action := range []string{"read", "write"} {
 		if got := x.authorize(key, sheet.ARN(testenv.Site, v.ID).String(), action); got != http.StatusForbidden {
 			t.Errorf("attachment %s: %d", action, got)
 		}
@@ -41,10 +41,10 @@ func TestAPIKeyIsNotItsOwner(t *testing.T) {
 	denied(http.MethodPost, path+"/approve", nil)
 
 	x.authz.Grant(key, PermRead, site)
-	x.expect(x.call(http.MethodGet, path, key, nil), http.StatusOK, nil)
+	x.Expect(x.Call(http.MethodGet, path, key, nil), http.StatusOK, nil)
 	if n := len(x.list(key, "").Items); n != 1 {
 		t.Errorf("list with scope: %d", n)
 	}
 	x.authz.Grant(key, PermApprove, site)
-	x.expect(x.call(http.MethodPost, path+"/approve", key, nil), http.StatusOK, nil)
+	x.Expect(x.Call(http.MethodPost, path+"/approve", key, nil), http.StatusOK, nil)
 }

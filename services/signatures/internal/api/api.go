@@ -17,7 +17,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/signatures/internal/envelope"
-	"github.com/Atelier-Epita/intranet/services/signatures/internal/files"
+	"github.com/Atelier-Epita/intranet/services/signatures/internal/store"
 )
 
 // WebhookPath receives the Documenso webhook calls.
@@ -65,10 +65,7 @@ func requireService() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if p := principal.FromContext(c.Request.Context()); p.Kind != principal.KindService || p.ID == "" {
 			httpx.Fail(c, problem.Forbidden("internal API reserved to services"))
-			c.Abort()
-			return
 		}
-		c.Next()
 	}
 }
 
@@ -80,41 +77,35 @@ func (h *Handler) create(c *gin.Context) {
 		return
 	}
 	e, err := h.Envelopes.Create(c.Request.Context(), in)
-	h.respond(c, http.StatusCreated, e, err)
+	respond(c, http.StatusCreated, e, err)
 }
 
 func (h *Handler) get(c *gin.Context) {
 	e, err := h.Envelopes.Get(c.Request.Context(), c.Param("id"))
-	h.respond(c, http.StatusOK, e, err)
+	respond(c, http.StatusOK, e, err)
 }
 
 func (h *Handler) cancel(c *gin.Context) {
 	e, err := h.Envelopes.Cancel(c.Request.Context(), c.Param("id"))
-	h.respond(c, http.StatusOK, e, err)
+	respond(c, http.StatusOK, e, err)
 }
 
 // sync refreshes an envelope now (the signing page reported a completion).
 func (h *Handler) sync(c *gin.Context) {
 	ctx := c.Request.Context()
-	if _, err := h.Envelopes.Get(ctx, c.Param("id")); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	if err := h.Envelopes.Sync(ctx, c.Param("id")); err != nil {
-		httpx.Fail(c, err)
-		return
-	}
 	e, err := h.Envelopes.Get(ctx, c.Param("id"))
-	h.respond(c, http.StatusOK, e, err)
+	if err == nil {
+		err = h.Envelopes.Sync(ctx, e.ID)
+	}
+	if err == nil {
+		e, err = h.Envelopes.Get(ctx, e.ID)
+	}
+	respond(c, http.StatusOK, e, err)
 }
 
-func (h *Handler) respond(c *gin.Context, status int, e envelope.Envelope, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
+func respond(c *gin.Context, status int, e envelope.Envelope, err error) {
 	c.Header("Cache-Control", "no-store")
-	c.JSON(status, e)
+	httpx.Write(c, status, e, err)
 }
 
 type webhookBody struct {
@@ -144,8 +135,7 @@ func (h *Handler) webhook(c *gin.Context) {
 	}
 	select {
 	case h.inflight <- struct{}{}:
-		ctx := principal.WithContext(context.WithoutCancel(c.Request.Context()),
-			principal.Principal{ID: files.ServiceID, Kind: principal.KindService, RequestID: principal.FromContext(c.Request.Context()).RequestID})
+		ctx := principal.ServiceContext(context.WithoutCancel(c.Request.Context()), store.Service)
 		go h.syncProvider(ctx, body.Payload.EnvelopeID, body.Event)
 	default:
 		h.Log.WarnContext(c.Request.Context(), "webhook sync skipped, left to the reconciliation job", "event", body.Event)

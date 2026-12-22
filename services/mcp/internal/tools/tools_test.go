@@ -73,13 +73,13 @@ func tool(t *testing.T, d Deps, name string) mcp.ToolHandler {
 	case "whoami":
 		return d.whoami
 	case "search_operations":
-		return d.searchOperations
+		return handler(d.searchOperations)
 	case "describe_operation":
-		return d.describeOperation
+		return handler(d.describeOperation)
 	case "read_operation":
-		return d.operation(true)
+		return handler(d.readOperation)
 	case "call_operation":
-		return d.operation(false)
+		return handler(d.callOperation)
 	}
 	t.Fatalf("unknown tool %s", name)
 	return nil

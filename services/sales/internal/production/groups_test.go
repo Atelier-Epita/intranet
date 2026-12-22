@@ -39,10 +39,10 @@ func TestGroupAndCascade(t *testing.T) {
 		t.Fatal("events or audit")
 	}
 
-	// Scanning the group lists its children with their tasks.
-	scanned, err := s.Production.Scanned(ctx, g.Code)
-	if err != nil || len(scanned.Children) != 3 || len(scanned.Children[0].Tasks) != 2 || scanned.ID != g.ID {
-		t.Fatalf("scan %+v %v", scanned, err)
+	// The detail of the group lists its children with their tasks.
+	detail, err := s.Production.Detail(ctx, g)
+	if err != nil || len(detail.Children) != 3 || len(detail.Children[0].Tasks) != 2 || detail.ID != g.ID {
+		t.Fatalf("detail %+v %v", detail, err)
 	}
 
 	// A task of the group acts on the same-named task of every child with cascade...

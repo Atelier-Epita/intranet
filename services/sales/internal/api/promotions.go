@@ -21,65 +21,44 @@ func (h *Handler) registerPromotions(g *gin.RouterGroup) {
 			return promotion.Promotion{}, false
 		}
 		p, err := h.Promotions.Load(c.Request.Context(), c.Param("id"), deleted)
-		if err != nil {
-			httpx.Fail(c, err)
-			return p, false
-		}
-		return p, true
+		return found(c, p, err)
 	}
 	g.GET("", func(c *gin.Context) {
-		pg, after, ok := params(c)
+		limit, after, ok := httpx.PageParams(c)
 		var q promotionQuery
-		if !ok || !httpx.BindQuery(c, &q) || !h.allow(c, PermPromotionRead, promotion.Type) {
+		if !ok || !httpx.BindQuery(c, &q) || !h.allowList(c, PermPromotionRead, PermPromotionDelete, promotion.Type, q.Deleted) {
 			return
 		}
-		if q.Deleted && !h.allow(c, PermPromotionDelete, promotion.Type) {
-			return
-		}
-		f := promotion.Filter{Query: q.Query, Deleted: q.Deleted}
-		if q.Active != "" {
-			active := q.Active == "true"
-			f.Active = &active
-		}
-		items, err := h.Promotions.List(c.Request.Context(), f, after, pg.Limit+1)
-		if err != nil {
-			httpx.Fail(c, err)
-			return
-		}
-		page(c, items, pg.Limit, func(p promotion.Promotion) string { return p.ID })
+		ps, err := h.Promotions.List(c.Request.Context(), promotion.Filter{Query: q.Query, Active: flag(q.Active), Deleted: q.Deleted},
+			after, limit+1)
+		httpx.WritePage(c, ps, err, limit, func(p promotion.Promotion) string { return p.ID })
 	})
-	g.POST("", func(c *gin.Context) {
-		var in promotion.Input
-		if !httpx.BindJSON(c, &in) || !h.allow(c, PermPromotionCreate, promotion.Type) {
-			return
+	g.POST("", bind(func(c *gin.Context, in promotion.Input) {
+		if h.allow(c, PermPromotionCreate, promotion.Type) {
+			p, err := h.Promotions.Create(c.Request.Context(), in)
+			httpx.Write(c, http.StatusCreated, p, err)
 		}
-		p, err := h.Promotions.Create(c.Request.Context(), in)
-		respond(c, http.StatusCreated, p, err)
-	})
+	}))
 	g.GET("/:id", func(c *gin.Context) {
 		if p, ok := load(c, PermPromotionRead, false); ok {
 			c.JSON(http.StatusOK, p)
 		}
 	})
-	g.PUT("/:id", func(c *gin.Context) {
-		var in promotion.Input
-		if !httpx.BindJSON(c, &in) {
-			return
-		}
+	g.PUT("/:id", bind(func(c *gin.Context, in promotion.Input) {
 		if p, ok := load(c, PermPromotionUpdate, false); ok {
 			p, err := h.Promotions.Update(c.Request.Context(), p, in)
-			respond(c, http.StatusOK, p, err)
+			httpx.Write(c, http.StatusOK, p, err)
 		}
-	})
+	}))
 	g.DELETE("/:id", func(c *gin.Context) {
 		if p, ok := load(c, PermPromotionDelete, false); ok {
-			done(c, h.Promotions.Delete(c.Request.Context(), p))
+			httpx.NoContent(c, h.Promotions.Delete(c.Request.Context(), p))
 		}
 	})
 	g.POST("/:id/restore", func(c *gin.Context) {
 		if p, ok := load(c, PermPromotionDelete, true); ok {
 			p, err := h.Promotions.Restore(c.Request.Context(), p)
-			respond(c, http.StatusOK, p, err)
+			httpx.Write(c, http.StatusOK, p, err)
 		}
 	})
 }

@@ -16,11 +16,12 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/facturx"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/pdf"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
 )
 
 func sample(t *testing.T) (doc.Document, []byte, []byte) {
 	t.Helper()
-	d := doc.Sample()
+	d := testenv.Document()
 	base, err := pdf.Render(d)
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +69,7 @@ func TestXMLWellFormedAndComplete(t *testing.T) {
 }
 
 func TestCreditNoteReference(t *testing.T) {
-	d := doc.Sample()
+	d := testenv.Document()
 	d.TypeCode, d.PrecedingNumber, d.PrecedingDate, d.PaidCents = doc.TypeCreditNote, "F-PARIS-2026-0001", d.IssueDate, 100
 	s := string(facturx.XML(d))
 	for _, want := range []string{"<ram:TypeCode>381</ram:TypeCode>", "<ram:IssuerAssignedID>F-PARIS-2026-0001</ram:IssuerAssignedID>",
@@ -81,8 +82,6 @@ func TestCreditNoteReference(t *testing.T) {
 		t.Error("unit codes")
 	}
 }
-
-var objRe = regexp.MustCompile(`(?s)(\d+) 0 obj\n(<<.*?>>)\nstream\n`)
 
 func TestEmbed(t *testing.T) {
 	_, x, out := sample(t)
@@ -127,11 +126,10 @@ func TestEmbed(t *testing.T) {
 			t.Fatalf("startxref %d wrong", off)
 		}
 	}
-	_ = objRe
 }
 
 func TestEmbedRejectsUnexpectedStructure(t *testing.T) {
-	base, err := pdf.Render(doc.Sample())
+	base, err := pdf.Render(testenv.Document())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +151,7 @@ func TestEmbedRejectsUnexpectedStructure(t *testing.T) {
 }
 
 func TestEndpointsAndDelivery(t *testing.T) {
-	d := doc.Sample()
+	d := testenv.Document()
 	d.Seller.Email, d.Buyer.SIRET, d.Buyer.Email, d.Buyer.Country = "", "", "achats@example.org", "DE"
 	d.ServiceDate = ""
 	s := string(facturx.XML(d))
@@ -167,12 +165,6 @@ func TestEndpointsAndDelivery(t *testing.T) {
 	s = string(facturx.XML(d))
 	if strings.Count(s, "<ram:URIUniversalCommunication>") != 1 || !strings.Contains(s, `format="102">20261001<`) {
 		t.Error("buyer without address or service date")
-	}
-}
-
-func TestEmbedRejectsGarbage(t *testing.T) {
-	if _, err := facturx.Embed([]byte("not a pdf"), nil, facturx.Meta{}); err == nil {
-		t.Fatal("garbage accepted")
 	}
 }
 

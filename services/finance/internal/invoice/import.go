@@ -7,9 +7,11 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
 
 // Legacy is the identity an invoice already had in the system it is migrated from.
@@ -31,20 +33,11 @@ var legacyNumberRe = regexp.MustCompile(`^F-\d{4}-\d{4,}$`)
 
 // Validate checks the legacy identity of an imported invoice.
 func (l Legacy) Validate() error {
-	f := map[string]string{}
-	if !legacyNumberRe.MatchString(l.Number) {
-		f["number"] = "invalid"
-	}
-	if !ValidDate(l.IssueDate) {
-		f["issue_date"] = "date"
-	}
-	if l.DueDate != "" && !ValidDate(l.DueDate) {
-		f["due_date"] = "date"
-	}
-	if len(f) > 0 {
-		return problem.Validation(f)
-	}
-	return nil
+	f := valid.Fields{}
+	f.Check(legacyNumberRe.MatchString(l.Number), "number", "invalid")
+	f.Check(valid.Date(l.IssueDate), "issue_date", "date")
+	f.Check(l.DueDate == "" || valid.Date(l.DueDate), "due_date", "date")
+	return f.Err()
 }
 
 // Import issues the prepared draft inv with the legacy number and dates of leg: the sales entry
@@ -55,50 +48,27 @@ func (s *Service) Import(ctx context.Context, inv Invoice, leg Legacy) (Invoice,
 	if err := leg.Validate(); err != nil {
 		return inv, err
 	}
-	if err := checkIssuable(inv); err != nil {
-		return inv, err
-	}
-	cfg, err := s.Settings.Get(ctx)
+	date, _ := time.ParseInLocation(time.DateOnly, leg.IssueDate, s.TZ)
+	is, err := s.prepareIssue(ctx, inv, s.Clock.Now(), date)
 	if err != nil {
 		return inv, err
 	}
-	seller, err := s.seller(ctx, cfg)
-	if err != nil {
-		return inv, err
-	}
-	buyer, customerTerms, err := s.buyer(ctx, inv.CustomerID)
-	if err != nil {
-		return inv, err
-	}
-	date, _ := time.ParseInLocation(time.DateOnly, leg.IssueDate, s.tz())
-	fy := ledger.FiscalYear(date, cfg.FiscalYearStartMonth)
-	if err := s.Store.EnsureCounter(ctx, ledger.CounterKey(inv.SiteID, fy)); err != nil {
-		return inv, unavailable(err)
-	}
-	is := issuance{number: leg.Number, date: date, due: leg.DueDate, terms: termsOf(cfg, customerTerms, inv.PaymentTermsDays),
-		fy: fy, cfg: cfg, seller: seller, buyer: buyer, now: s.now(), imported: true}
+	is.number, is.due, is.imported = leg.Number, leg.DueDate, true
 	inv.Version = 0
 	var out Invoice
-	err = s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
-		_, taken, err := store.Get[Invoice](ctx, s.Store.Invoices, bson.D{{Key: "number", Value: leg.Number}})
+	err = s.Store.TxEffects(ctx, func(ctx context.Context) (eff docstore.Effects, err error) {
+		_, taken, err := mongox.Get[Invoice](ctx, s.Store.Invoices, bson.D{{Key: "number", Value: leg.Number}})
 		if err != nil {
-			return store.Effects{}, err
-		}
-		if taken {
-			return store.Effects{}, problem.Conflict("number_taken", "an invoice already has the number "+leg.Number)
-		}
-		var eff store.Effects
-		if out, eff, err = s.freeze(ctx, inv, is); err != nil {
 			return eff, err
 		}
-		return eff, nil
+		if taken {
+			return eff, problem.Conflict("number_taken", "an invoice already has the number "+leg.Number)
+		}
+		out, eff, err = s.freeze(ctx, inv, is)
+		return eff, err
 	})
 	if err != nil {
-		return inv, unavailable(err)
+		return inv, store.Problem(err, "invoice")
 	}
-	out, err = s.Archive(ctx, out)
-	if err != nil && s.Log != nil {
-		s.Log.WarnContext(ctx, "invoice archiving deferred", "invoice", out.ID, "err", err)
-	}
-	return out, nil
+	return s.archiveNew(ctx, out), nil
 }

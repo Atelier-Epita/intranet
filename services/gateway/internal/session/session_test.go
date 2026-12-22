@@ -42,7 +42,7 @@ func TestLifecycle(t *testing.T) {
 	if _, err := st.Get(ctx, s.ID); !errors.Is(err, session.ErrNotFound) {
 		t.Fatalf("absolute: %v", err)
 	}
-	if err := st.Save(ctx, s); !errors.Is(err, session.ErrNotFound) {
+	if err := st.Update(ctx, s); !errors.Is(err, session.ErrNotFound) {
 		t.Fatalf("save expired: %v", err)
 	}
 }
@@ -68,6 +68,39 @@ func TestIdleAndRotate(t *testing.T) {
 	}
 	if err := st.Delete(ctx, ""); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestConcurrentLogout: a request that loaded a session before its logout never brings it back.
+func TestConcurrentLogout(t *testing.T) {
+	ctx := context.Background()
+	for name, use := range map[string]func(*session.Store, *session.Session) error{
+		"update": func(st *session.Store, s *session.Session) error { return st.Update(ctx, s) },
+		"rotate": func(st *session.Store, s *session.Session) error { return st.Rotate(ctx, s) },
+	} {
+		c, m := testutil.Valkey(t)
+		st := session.NewStore(c, time.Hour, time.Hour)
+		s := &session.Session{UserID: "u1"}
+		_ = st.Create(ctx, s)
+		_ = st.Delete(ctx, s.ID)
+		if err := use(st, s); !errors.Is(err, session.ErrNotFound) || len(m.Keys()) != 0 {
+			t.Errorf("%s: %v, keys %v", name, err, m.Keys())
+		}
+	}
+
+	// Get reads the clock between loading the session and writing its last activity.
+	st, now := newStore(t)
+	s := &session.Session{UserID: "u1"}
+	_ = st.Create(ctx, s)
+	*now = now.Add(5 * time.Minute)
+	st.Now = func() time.Time {
+		_ = st.Delete(ctx, s.ID)
+		return *now
+	}
+	for range 2 {
+		if _, err := st.Get(ctx, s.ID); !errors.Is(err, session.ErrNotFound) {
+			t.Fatalf("touch: %v", err)
+		}
 	}
 }
 

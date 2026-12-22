@@ -5,10 +5,10 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
 )
 
@@ -39,10 +39,10 @@ func TestImportKeepsLegacyIdentity(t *testing.T) {
 	if err != nil || stored.Number != "F-2024-0003" || stored.Buyer == nil || stored.Buyer.Name != "ACME SAS" {
 		t.Fatalf("stored %+v %v", stored, err)
 	}
-	if out.PDF == nil || out.PDF.State != invoice.PDFReady || out.PDF.PlatformState != "" || e.Files.Count() != 1 {
+	if out.PDF == nil || out.PDF.State != invoice.PDFReady || out.PDF.PlatformState != "" || len(e.Files.Uploads) != 1 {
 		t.Fatalf("pdf %+v", out.PDF)
 	}
-	entries, _ := store.Find[ledger.Entry](t.Context(), e.Store.Journal, bson.D{})
+	entries, _ := mongox.Find[ledger.Entry](t.Context(), e.Store.Journal, bson.D{})
 	if len(entries) != 1 || !entries[0].Balanced() || entries[0].Date != "2024-03-05" || entries[0].FiscalYear != 2024 ||
 		entries[0].PieceRef != "F-2024-0003" || entries[0].Lines[0].DebitCents != 14176 {
 		t.Fatalf("journal %+v", entries)

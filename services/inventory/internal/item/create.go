@@ -1,6 +1,7 @@
 package item
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"strings"
@@ -48,48 +49,32 @@ func (s *Service) Prepare(ctx context.Context, in Input) (Item, error) {
 	if err != nil {
 		return Item{}, err
 	}
-	now := s.now()
-	it := Item{ID: eventstore.NewID(), Fields: in.Fields, Status: in.Status, LocationPath: loc.Path,
+	now := s.Clock.Now()
+	it := Item{ID: eventstore.NewID(), Fields: in.Fields, Status: cmp.Or(in.Status, StatusAvailable), LocationPath: loc.Path,
 		CreatedAt: now, UpdatedAt: now}
-	if it.Status == "" {
-		it.Status = StatusAvailable
-	}
 	it.Name = strings.TrimSpace(it.Name)
 	it.Tags = normTags(it.Tags)
-	if it.Kind == KindConsumable {
+	if it.IsConsumable() {
 		q := 0.0
 		if in.Quantity != nil {
 			q = *in.Quantity
 		}
-		it.Quantity = &q
-		it.LowStock = it.LowStockThreshold != nil && q <= *it.LowStockThreshold
+		it.setQuantity(q)
 	}
 	return it, nil
-}
-
-// Create validates and stores a new item.
-func (s *Service) Create(ctx context.Context, in Input) (Item, error) {
-	it, err := s.Prepare(ctx, in)
-	if err != nil {
-		return it, err
-	}
-	return s.Insert(ctx, it)
 }
 
 // Insert stores a prepared item with a fresh short code; a code collision (the only possible
 // conflict on a new ID) is retried with another code.
 func (s *Service) Insert(ctx context.Context, it Item) (Item, error) {
-	err := retry(func() error {
-		it.ShortCode = s.newCode()
-		data := CreatedData{Fields: it.Fields, Status: it.Status, ShortCode: it.ShortCode, Quantity: it.Quantity}
-		return s.save(ctx, &it, 0, "create", eventstore.Change{Type: EventCreated, Data: data})
-	})
-	return it, err
-}
-
-func (s *Service) newCode() string {
-	if s.Codes != nil {
-		return s.Codes()
+	code := s.Codes
+	if code == nil {
+		code = NewCode
 	}
-	return NewCode()
+	return retry(func() (Item, error) {
+		it.ShortCode = code()
+		data := CreatedData{Fields: it.Fields, Status: it.Status, ShortCode: it.ShortCode, Quantity: it.Quantity}
+		err := s.save(ctx, &it, "create", eventstore.Change{Type: EventCreated, Data: data})
+		return it, err
+	})
 }

@@ -50,7 +50,7 @@ func TestReportFailureOpensAReplacement(t *testing.T) {
 	}
 
 	// Progress ignores the failed unit and counts the replacement; a sync adds nothing.
-	p, err := s.Production.Progress(ctx, production.ItemFilter{Scope: everything, OrderID: o.ID})
+	p, err := s.Production.Progress(ctx, everything, o.ID, "")
 	if err != nil || p.Items != 3 {
 		t.Fatalf("progress %+v %v", p, err)
 	}

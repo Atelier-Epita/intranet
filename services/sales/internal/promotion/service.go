@@ -2,17 +2,18 @@ package promotion
 
 import (
 	"context"
-	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/text"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/text"
 )
 
 // Type is the resource type of promotions (ARN segment, event and audit names).
@@ -21,14 +22,7 @@ const Type = "promotion"
 // Service handles promotions. They are global (site "*") and soft deleted.
 type Service struct {
 	Store *store.Store
-	Now   func() time.Time
-}
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
+	Clock clock.Func
 }
 
 // ARN returns the identifier of a promotion.
@@ -40,17 +34,11 @@ var Collection = arn.New(store.Service, arn.Wildcard, Type, arn.Wildcard)
 func notFound() error { return problem.NotFound("promotion_not_found", "promotion not found") }
 
 func (s *Service) put(ctx context.Context, p Promotion, action, event string) error {
-	p.UpdatedAt = s.now()
-	err := s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
-		if err := store.Put(ctx, s.Store.Promotions, p.ID, p.Version, p); err != nil {
-			return store.Effects{}, err
-		}
-		return store.Effects{
-			Events: []store.Event{{Type: "sales.promotion." + event, Subject: p.ID, Site: arn.Wildcard, Data: p}},
-			Audit:  []audit.Record{store.Record(ctx, "sales.promotion."+action, ARN(p.ID).String())},
-		}, nil
+	p.UpdatedAt = s.Clock.Now()
+	return s.Store.Write(ctx, Type, func(ctx context.Context) (docstore.Effects, error) {
+		return s.Store.Effect(ctx, docstore.Event{Type: "sales.promotion." + event, Subject: p.ID, Site: arn.Wildcard, Data: p},
+			"sales.promotion."+action, ARN(p.ID).String()), store.Put(ctx, s.Store.Promotions, p.ID, p.Version, p)
 	})
-	return store.WriteError(Type, err)
 }
 
 // Create validates and stores a new promotion.
@@ -59,7 +47,7 @@ func (s *Service) Create(ctx context.Context, in Input) (Promotion, error) {
 	if err != nil {
 		return Promotion{}, err
 	}
-	p := Promotion{ID: ids.New(), Version: 1, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.now()}
+	p := Promotion{ID: ids.New(), Version: 1, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now()}
 	p.apply(in)
 	return p, s.put(ctx, p, "create", "created")
 }
@@ -77,8 +65,7 @@ func (s *Service) Update(ctx context.Context, p Promotion, in Input) (Promotion,
 
 // Delete soft-deletes p and frees its code; orders keep their snapshot.
 func (s *Service) Delete(ctx context.Context, p Promotion) error {
-	now := s.now()
-	p.DeletedAt, p.CodeKey = &now, ""
+	p.DeletedAt, p.CodeKey = new(s.Clock.Now()), ""
 	p.Version++
 	return s.put(ctx, p, "delete", "deleted")
 }
@@ -95,18 +82,11 @@ func (s *Service) Load(ctx context.Context, id string, withDeleted bool) (Promot
 	if !ids.Valid(id) {
 		return Promotion{}, notFound()
 	}
-	f := store.ByID(id)
+	f := mongox.ByID(id)
 	if !withDeleted {
-		f = append(f, bson.E{Key: "deleted_at", Value: nil})
+		f = mongox.NotDeleted(f)
 	}
-	p, found, err := store.Get[Promotion](ctx, s.Store.Promotions, f)
-	switch {
-	case err != nil:
-		return p, store.Unavailable(err)
-	case !found:
-		return p, notFound()
-	}
-	return p, nil
+	return store.Load[Promotion](ctx, s.Store.Promotions, f, notFound())
 }
 
 // ByCode returns the live promotion holding code (case insensitive).
@@ -115,14 +95,7 @@ func (s *Service) ByCode(ctx context.Context, code string) (Promotion, error) {
 	if key == "" {
 		return Promotion{}, notFound()
 	}
-	p, found, err := store.Get[Promotion](ctx, s.Store.Promotions, bson.D{{Key: "code_key", Value: key}, {Key: "deleted_at", Value: nil}})
-	switch {
-	case err != nil:
-		return p, store.Unavailable(err)
-	case !found:
-		return p, notFound()
-	}
-	return p, nil
+	return store.Load[Promotion](ctx, s.Store.Promotions, mongox.NotDeleted(store.By("code_key", key)), notFound())
 }
 
 // Filter narrows a promotion list.
@@ -134,19 +107,12 @@ type Filter struct {
 
 // List returns a page of promotions.
 func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]Promotion, error) {
-	d := bson.D{{Key: "deleted_at", Value: nil}}
-	if f.Deleted {
-		d = bson.D{{Key: "deleted_at", Value: bson.D{{Key: "$ne", Value: nil}}}}
-	}
+	d := store.Deleted(f.Deleted)
 	if f.Active != nil {
 		d = append(d, bson.E{Key: "active", Value: *f.Active})
 	}
 	if m := text.Match(f.Query); m != nil {
 		d = append(d, bson.E{Key: "search_terms", Value: m})
 	}
-	ps, err := store.Page[Promotion](ctx, s.Store.Promotions, d, after, limit)
-	if err != nil {
-		return nil, store.Unavailable(err)
-	}
-	return ps, nil
+	return store.Page[Promotion](ctx, s.Store.Promotions, d, after, limit)
 }

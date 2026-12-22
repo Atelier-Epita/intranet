@@ -3,46 +3,63 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
-	"github.com/gin-gonic/gin"
-
-	"github.com/Atelier-Epita/intranet/pkg/httpx"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/testenv"
 )
 
-var errUnavailable = problem.Unavailable("authorization service unavailable")
-
-// allPerms grants every inventory permission.
+// allPerms lists every inventory permission.
 var allPerms = []string{PermRead, PermCreate, PermUpdate, PermDelete, PermReadAll, PermLocationRead, PermLocationCreate,
 	PermLocationUpdate, PermLocationDelete, PermStockAdjust, PermStockReserve, PermMaintenance, PermIssueReport, PermIssueHandle, PermLabelPrint}
 
+const (
+	other    = "00000000-0000-4000-8000-000000000009"
+	itemsURL = "/v1/inventory/items"
+)
+
 type apiEnv struct {
 	*testenv.Env
-	t      *testing.T
-	authz  *testenv.Authz
-	router *gin.Engine
-	user   principal.Principal
+	*testkit.API
+	t     *testing.T
+	h     *Handler
+	authz *testkit.Authz
+	user  string // user argument of testkit.API.Call
 }
 
+// newAPI serves the API to testenv.User, with every permission.
 func newAPI(t *testing.T) *apiEnv {
 	t.Helper()
-	gin.SetMode(gin.TestMode)
-	e := &apiEnv{Env: testenv.New(t), t: t, authz: testenv.NewAuthz(allPerms...),
-		user: principal.Principal{ID: testenv.User, Kind: principal.KindUser}}
-	r := gin.New()
-	r.Use(httpx.Problems(testenv.Logger()), func(c *gin.Context) {
-		c.Request = c.Request.WithContext(principal.WithContext(c.Request.Context(), e.user))
-	})
-	(&Handler{Items: e.Items, Locations: e.Locations, Sites: e.Sites, Maintenance: e.Maintenance, Issues: e.Issues,
-		History: e.History, Authz: e.authz}).Register(r)
-	e.router = r
+	e := &apiEnv{Env: testenv.New(t), t: t, user: testenv.User}
+	e.h = &Handler{Items: e.Items, Locations: e.Locations, Sites: e.Sites, Maintenance: e.Maintenance, Issues: e.Issues, History: e.History}
+	e.grant(allPerms...)
+	e.API = testkit.NewAPI(t, e.h.Register)
 	return e
+}
+
+// grant replaces every permission by perms, granted everywhere.
+func (e *apiEnv) grant(perms ...string) {
+	e.authz = testkit.NewAuthz(PermReadAll)
+	e.h.Authz = e.authz
+	for _, p := range perms {
+		e.authz.Grant("*", p, authzclient.Scope{All: true})
+	}
+}
+
+func onSite(site string) authzclient.Scope { return authzclient.Scope{Sites: []string{site}} }
+
+func onProject(id string) authzclient.Scope { return authzclient.Scope{Projects: []string{id}} }
+
+// lastCheck returns the "permission target" of the last authorization check.
+func (e *apiEnv) lastCheck() string {
+	cs := e.authz.Checks()
+	return cs[len(cs)-1]
 }
 
 type response struct {
@@ -54,61 +71,40 @@ type response struct {
 func (r response) json(v any) {
 	r.t.Helper()
 	if err := json.Unmarshal(r.Body.Bytes(), v); err != nil {
-		r.t.Fatalf("decode %s: %v", r.Body.String(), err)
+		r.t.Fatalf("decode %s: %v", r.Body, err)
 	}
 }
 
 // m decodes the body as an object.
 func (r response) m() map[string]any {
+	r.t.Helper()
 	var v map[string]any
 	r.json(&v)
 	return v
 }
 
-func (e *apiEnv) send(req *http.Request) response {
-	w := httptest.NewRecorder()
-	e.router.ServeHTTP(w, req)
+// expect sends body (raw when it is a string) and fails unless the status matches.
+func (e *apiEnv) expect(status int, method, path string, body any, headers ...string) response {
+	e.t.Helper()
+	if s, ok := body.(string); ok {
+		body = strings.NewReader(s)
+	}
+	w := e.Call(method, path, e.user, body, headers...)
+	if w.Code != status {
+		e.t.Fatalf("%s %s: status %d, want %d: %s", method, path, w.Code, status, w.Body)
+	}
 	return response{ResponseRecorder: w, t: e.t}
 }
 
-func (e *apiEnv) do(method, path string, body any) response {
-	var rd *bytes.Reader
-	switch b := body.(type) {
-	case nil:
-		rd = bytes.NewReader(nil)
-	case string:
-		rd = bytes.NewReader([]byte(b))
-	default:
-		raw, _ := json.Marshal(b)
-		rd = bytes.NewReader(raw)
-	}
-	req := httptest.NewRequest(method, path, rd)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	return e.send(req)
-}
-
-// expect performs a request and fails unless the status matches.
-func (e *apiEnv) expect(status int, method, path string, body any) response {
-	e.t.Helper()
-	r := e.do(method, path, body)
-	if r.Code != status {
-		e.t.Fatalf("%s %s: status %d, want %d: %s", method, path, r.Code, status, r.Body.String())
-	}
-	return r
-}
-
 // upload posts a CSV file as multipart field "file".
-func (e *apiEnv) upload(path, csv string) response {
+func (e *apiEnv) upload(status int, path, csv string) response {
+	e.t.Helper()
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
 	f, _ := w.CreateFormFile("file", "data.csv")
-	_, _ = f.Write([]byte(csv))
+	_, _ = io.WriteString(f, csv)
 	_ = w.Close()
-	req := httptest.NewRequest(http.MethodPost, path, &buf)
-	req.Header.Set("Content-Type", w.FormDataContentType())
-	return e.send(req)
+	return e.expect(status, http.MethodPost, path, &buf, "Content-Type", w.FormDataContentType())
 }
 
 // id creates a resource and returns its ID.

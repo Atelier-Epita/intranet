@@ -3,8 +3,6 @@ package purchase
 import (
 	"context"
 
-	"go.mongodb.org/mongo-driver/v2/bson"
-
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
@@ -27,40 +25,12 @@ type Filter struct {
 
 // List returns a page of purchases.
 func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]Purchase, error) {
-	d := mongox.NotDeleted(bson.D{})
-	for _, kv := range [][2]string{{"site_id", f.Site}, {"project_id", f.Project}, {"budget_id", f.Budget}, {"requested_by", f.Requester}} {
-		if kv[1] != "" {
-			d = append(d, bson.E{Key: kv[0], Value: kv[1]})
-		}
-	}
-	if len(f.Statuses) > 0 {
-		d = append(d, bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: f.Statuses}}})
-	}
-	and := bson.A{}
-	if f.Mine {
-		d = append(d, bson.E{Key: "requested_by", Value: f.UserID})
-	} else {
-		var own []bson.D
-		if f.UserID != "" {
-			own = append(own, bson.D{{Key: "requested_by", Value: f.UserID}})
-		}
-		if sc := access.ScopeFilter(f.Scope, own...); sc != nil {
-			and = append(and, sc)
-		}
-	}
-	if f.Query != "" {
-		q, err := s.Store.SearchFilter(ctx, f.Query, s.Store.Suppliers, "supplier_id")
-		if err != nil {
-			return nil, unavailable(err)
-		}
-		and = append(and, q)
-	}
-	if len(and) > 0 {
-		d = append(d, bson.E{Key: "$and", Value: and})
-	}
-	out, err := store.Page[Purchase](ctx, s.Store.Purchases, d, after, limit)
+	q, err := s.Store.SearchFilter(ctx, f.Query, s.Store.Suppliers, "supplier_id")
 	if err != nil {
-		return nil, unavailable(err)
+		return nil, err
 	}
-	return out, nil
+	d := store.Where([2]string{"site_id", f.Site}, [2]string{"project_id", f.Project}, [2]string{"budget_id", f.Budget},
+		[2]string{"requested_by", f.Requester})
+	d = store.And(mongox.NotDeleted(d), store.In("status", f.Statuses), access.OwnFilter(f.Scope, "requested_by", f.UserID, f.Mine), q)
+	return store.Page[Purchase](ctx, s.Store.Purchases, d, after, limit)
 }

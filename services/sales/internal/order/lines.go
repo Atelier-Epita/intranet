@@ -1,9 +1,9 @@
 package order
 
 import (
+	"cmp"
 	"context"
 	"maps"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -12,8 +12,6 @@ import (
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/pricing"
 )
-
-var siteRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 
 // builder turns line inputs into priced order lines, loading each product once.
 type builder struct {
@@ -73,13 +71,9 @@ func (b *builder) build(ctx context.Context, in []LineInput) ([]Line, error) {
 			b.f[key+"id"] = "not_found"
 		}
 		kept[li.ID] = existed
-		b.inputIDs = append(b.inputIDs, "")
-		l := Line{ID: li.ID, Description: li.Description, Quantity: li.Quantity, Unit: li.Unit, DiscountBP: li.DiscountBP,
+		l := Line{ID: cmp.Or(li.ID, ids.New()), Description: li.Description, Quantity: li.Quantity, Unit: li.Unit, DiscountBP: li.DiscountBP,
 			Sourcing: li.Sourcing, Attributes: map[string]string{}, FileIDs: li.FileIDs}
-		if l.ID == "" {
-			l.ID = ids.New()
-		}
-		b.inputIDs[i] = l.ID
+		b.inputIDs = append(b.inputIDs, l.ID)
 		var p *catalog.Product
 		if li.ProductID != "" {
 			var err error
@@ -98,9 +92,7 @@ func (b *builder) build(ctx context.Context, in []LineInput) ([]Line, error) {
 		if li.VATRateBP != nil {
 			l.VATRateBP = *li.VATRateBP
 		}
-		if l.Sourcing == "" {
-			l.Sourcing = SourcingServiceOnly
-		}
+		l.Sourcing = cmp.Or(l.Sourcing, SourcingServiceOnly)
 		if l.FileIDs == nil {
 			l.FileIDs = []string{}
 		}
@@ -132,15 +124,8 @@ func (b *builder) fromProduct(ctx context.Context, l *Line, p catalog.Product, l
 	}
 	l.ProductID, l.CategoryID, l.SKU, l.InventoryItemID = p.ID, p.CategoryID, p.SKU, p.InventoryItemID
 	l.UnitPriceCents, l.VATRateBP = p.PriceCents, p.VATRateBP
-	if l.Description == "" {
-		l.Description = p.Name
-	}
-	if l.Unit == "" {
-		l.Unit = p.Unit
-	}
-	if l.Sourcing == "" {
-		l.Sourcing = defaultSourcing(p.Kind)
-	}
+	l.Description, l.Unit = cmp.Or(l.Description, p.Name), cmp.Or(l.Unit, p.Unit)
+	l.Sourcing = cmp.Or(l.Sourcing, defaultSourcing(p.Kind))
 	values := maps.Clone(p.Attributes)
 	if values == nil {
 		values = map[string]string{}

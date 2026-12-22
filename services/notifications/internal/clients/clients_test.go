@@ -2,9 +2,6 @@ package clients
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -17,26 +14,17 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 )
 
-func signer(t *testing.T) *principal.Signer {
-	t.Helper()
-	seed := make([]byte, ed25519.SeedSize)
-	_, _ = rand.Read(seed)
-	s, err := principal.NewSigner(base64.StdEncoding.EncodeToString(seed))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s
+type fakeSigner struct{ err error }
+
+func (s fakeSigner) Sign(p principal.Principal) (string, error) {
+	return string(p.Kind) + ":" + p.ID, s.err
 }
-
-type badSigner struct{}
-
-func (badSigner) Sign(principal.Principal) (string, error) { return "", errors.New("no key") }
 
 func TestMembers(t *testing.T) {
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		if r.Header.Get(principal.Header) == "" {
+		if r.Header.Get(principal.Header) != "service:notifications" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -47,8 +35,6 @@ func TestMembers(t *testing.T) {
 			_, _ = w.Write([]byte(`{`))
 		case r.URL.Path == "/v1/members/down":
 			w.WriteHeader(http.StatusServiceUnavailable)
-		case r.URL.Path == "/v1/members/teapot":
-			w.WriteHeader(http.StatusTeapot)
 		case r.URL.Path == "/v1/members/directory" && r.URL.Query().Get("cursor") == "":
 			_, _ = w.Write([]byte(`{"items":[{"id":"a"},{"id":"b"}],"next_cursor":"c1"}`))
 		case r.URL.Path == "/v1/members/directory":
@@ -60,7 +46,7 @@ func TestMembers(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	m := &Members{BaseURL: srv.URL + "/", HTTP: srv.Client(), Signer: signer(t), TTL: time.Minute}
+	m := NewMembers(srv.URL+"/", fakeSigner{}, time.Minute)
 	ctx := context.Background()
 	c, found, err := m.Contact(ctx, "u1")
 	if err != nil || !found || c.Email != "u1@x.test" || !c.Reachable() {
@@ -74,10 +60,17 @@ func TestMembers(t *testing.T) {
 	if calls != 2 {
 		t.Fatal("forget drops the cache")
 	}
+	uncached := NewMembers(srv.URL, fakeSigner{}, 0)
+	for range 2 {
+		_, _, _ = uncached.Contact(ctx, "u1")
+	}
+	if calls != 4 {
+		t.Fatal("a zero TTL reads the member each time")
+	}
 	if _, found, err := m.Contact(ctx, "nobody"); found || err != nil {
 		t.Fatalf("unknown: %v %v", found, err)
 	}
-	for _, id := range []string{"broken", "down", "teapot"} {
+	for _, id := range []string{"broken", "down"} {
 		if _, _, err := m.Contact(ctx, id); err == nil {
 			t.Errorf("%s: error expected", id)
 		}
@@ -93,17 +86,9 @@ func TestMembers(t *testing.T) {
 	if err != nil || len(vs) != 1 || vs[0].TrainingName != "Laser" {
 		t.Fatalf("expiring: %+v %v", vs, err)
 	}
-	m.Signer = badSigner{}
-	m.TTL = 0
-	if _, _, err := m.Contact(ctx, "u1"); err == nil {
-		t.Fatal("signer error")
-	}
-	m.Signer, m.BaseURL = signer(t), "http://127.0.0.1:1"
+	srv.Close()
 	if _, err := m.ActiveIDs(ctx, 1); err == nil {
-		t.Fatal("network error")
-	}
-	if _, err := m.ExpiringTrainings(ctx, time.Hour, 1); err == nil {
-		t.Fatal("network error")
+		t.Fatal("network error lost")
 	}
 }
 
@@ -119,7 +104,7 @@ func (f *fakeLookup) Subjects(ctx context.Context, perm string, _ arn.ARN, _ ...
 
 func TestHolders(t *testing.T) {
 	f := &fakeLookup{}
-	h := &Holders{Authz: f, Signer: signer(t)}
+	h := &Holders{Authz: f, Signer: fakeSigner{}}
 	users, err := h.Of(context.Background(), "inventory.issue.handle", arn.New("inventory", "paris", "issue", "*"))
 	if err != nil || len(users) != 1 || f.kind != principal.KindService {
 		t.Fatalf("holders: %v %v", users, err)
@@ -127,7 +112,7 @@ func TestHolders(t *testing.T) {
 	if _, err := h.Of(context.Background(), "fail", arn.ARN{}); err == nil {
 		t.Fatal("error expected")
 	}
-	h.Signer = badSigner{}
+	h.Signer = fakeSigner{errors.New("no key")}
 	if _, err := h.Of(context.Background(), "x", arn.ARN{}); err == nil {
 		t.Fatal("signer error expected")
 	}

@@ -106,13 +106,11 @@ func (h *Handler) returnItems(c *gin.Context) {
 	h.reply(c, sh, err)
 }
 
-type detectInput struct {
-	FileIDs []string `json:"file_ids"`
-}
-
 // detect finds QR codes in sheet photos and suggests the matching items.
 func (h *Handler) detect(c *gin.Context) {
-	var in detectInput
+	var in struct {
+		FileIDs []string `json:"file_ids"`
+	}
 	if !httpx.BindJSON(c, &in) {
 		return
 	}
@@ -131,11 +129,7 @@ func (h *Handler) detect(c *gin.Context) {
 		return
 	}
 	d, err := h.Sheets.Detect(ctx, sh, imgs)
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, d)
+	httpx.Write(c, http.StatusOK, d, err)
 }
 
 func stamp(t time.Time) string { return t.Format(time.RFC3339) }
@@ -185,7 +179,7 @@ func (h *Handler) exportSheets(c *gin.Context) {
 		return nil
 	})
 	if err == nil {
-		err = h.Sheets.AuditExport(ctx, SheetCollection.String())
+		err = h.Sheets.Store.Audit(ctx, h.Sheets.Store.Record(ctx, "borrowing.sheet.export", SheetCollection.String()))
 	}
 	if err != nil {
 		httpx.Fail(c, err)

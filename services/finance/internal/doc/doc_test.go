@@ -26,10 +26,3 @@ func TestParty(t *testing.T) {
 		}
 	}
 }
-
-func TestSample(t *testing.T) {
-	d := doc.Sample()
-	if d.Number == "" || len(d.Lines) == 0 || d.DueCents() != d.Totals.GrossCents-d.PaidCents {
-		t.Fatalf("sample %+v", d)
-	}
-}

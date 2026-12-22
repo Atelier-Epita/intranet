@@ -8,8 +8,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/bank-sync/internal/store"
 )
 
 // scoped restricts d to the sites of scope, or to the given IDs matched on idKey.
@@ -47,11 +48,8 @@ type ConnectionFilter struct {
 // Connections returns up to limit live connections after the given ID.
 func (s *Service) Connections(ctx context.Context, f ConnectionFilter, after string, limit int) ([]Connection, error) {
 	d := add(add(bson.D{{Key: "deleted_at", Value: nil}}, "site_id", f.Site), "status", f.Status)
-	out, err := store.Page[Connection](ctx, s.Store.Connections, scoped(d, f.Scope, ""), after, limit)
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	return out, nil
+	out, err := mongox.Page[Connection](ctx, s.Store.Connections, scoped(d, f.Scope, ""), after, limit)
+	return out, unavailable(err)
 }
 
 // AccountFilter narrows an account list.
@@ -65,11 +63,8 @@ type AccountFilter struct {
 // Accounts returns up to limit accounts after the given ID.
 func (s *Service) Accounts(ctx context.Context, f AccountFilter, after string, limit int) ([]Account, error) {
 	d := add(add(add(bson.D{}, "site_id", f.Site), "connection_id", f.Connection), "status", f.Status)
-	out, err := store.Page[Account](ctx, s.Store.Accounts, scoped(d, f.Scope, "_id"), after, limit)
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	return out, nil
+	out, err := mongox.Page[Account](ctx, s.Store.Accounts, scoped(d, f.Scope, "_id"), after, limit)
+	return out, unavailable(err)
 }
 
 // TxFilter narrows a transaction list. From and To are inclusive ISO dates; Direction is
@@ -81,12 +76,6 @@ type TxFilter struct {
 	From      string
 	To        string
 	Direction string
-}
-
-// TxCursor is the position after the last returned transaction (newest first).
-type TxCursor struct {
-	BookingDate string
-	ID          string
 }
 
 func validDate(s string) bool {
@@ -122,28 +111,23 @@ func (f TxFilter) bson() (bson.D, error) {
 	default:
 		fields["direction"] = "credit or debit"
 	}
-	if len(fields) > 0 {
-		return nil, problem.Validation(fields)
-	}
-	return scoped(d, f.Scope, "account_id"), nil
+	return scoped(d, f.Scope, "account_id"), problem.Invalid(fields)
 }
 
-// Transactions returns up to limit transactions after the cursor, newest booking date first.
-func (s *Service) Transactions(ctx context.Context, f TxFilter, after *TxCursor, limit int) ([]Transaction, error) {
+// Transactions returns up to limit transactions after the cursor (Key is the booking date), newest
+// booking date first.
+func (s *Service) Transactions(ctx context.Context, f TxFilter, after *pagination.Cursor, limit int) ([]Transaction, error) {
 	d, err := f.bson()
 	if err != nil {
 		return nil, err
 	}
 	if after != nil {
 		d = append(d, bson.E{Key: "$and", Value: bson.A{bson.D{{Key: "$or", Value: bson.A{
-			bson.D{{Key: "booking_date", Value: bson.D{{Key: "$lt", Value: after.BookingDate}}}},
-			bson.D{{Key: "booking_date", Value: after.BookingDate}, {Key: "_id", Value: bson.D{{Key: "$lt", Value: after.ID}}}},
+			bson.D{{Key: "booking_date", Value: bson.D{{Key: "$lt", Value: after.Key}}}},
+			bson.D{{Key: "booking_date", Value: after.Key}, {Key: "_id", Value: bson.D{{Key: "$lt", Value: after.ID}}}},
 		}}}}})
 	}
-	out, err := store.Find[Transaction](ctx, s.Store.Transactions, d, options.Find().
+	out, err := mongox.Find[Transaction](ctx, s.Store.Transactions, d, options.Find().
 		SetSort(bson.D{{Key: "booking_date", Value: -1}, {Key: "_id", Value: -1}}).SetLimit(int64(limit)))
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	return out, nil
+	return out, unavailable(err)
 }

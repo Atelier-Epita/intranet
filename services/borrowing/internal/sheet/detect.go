@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 )
 
@@ -50,15 +51,15 @@ func ShortCode(text string) (string, bool) {
 
 // Images downloads sheet photos (files of the sheet) for detection.
 func (s *Service) Images(ctx context.Context, sh Sheet, fileIDs []string) ([]clients.Image, error) {
-	if len(fileIDs) == 0 || len(fileIDs) > MaxDetectImages || !validIDs(fileIDs, MaxDetectImages) {
-		return nil, validation(map[string]string{"file_ids": "files"})
+	if len(fileIDs) == 0 || !validIDs(fileIDs, MaxDetectImages) {
+		return nil, problem.Invalid(map[string]string{"file_ids": "files"})
 	}
 	if err := s.checkFiles(ctx, sh, "file_ids", fileIDs); err != nil {
 		return nil, err
 	}
 	out := make([]clients.Image, 0, len(fileIDs))
 	for _, id := range fileIDs {
-		data, err := s.Files.Download(ctx, id, s.MaxPhotoBytes)
+		data, err := s.Files.Download(ctx, id)
 		if err != nil {
 			return nil, err
 		}
@@ -73,22 +74,20 @@ func (s *Service) Detect(ctx context.Context, sh Sheet, imgs []clients.Image) (D
 	if err != nil {
 		return Detection{}, err
 	}
-	d := Detection{Codes: codes, Suggestions: []Suggestion{}, Unresolved: []string{}}
-	if d.Codes == nil {
-		d.Codes = []clients.Code{}
-	}
+	d := Detection{Codes: nonNil(codes), Suggestions: []Suggestion{}, Unresolved: []string{}}
 	seen := map[string]bool{}
 	for _, c := range codes {
 		code, ok := ShortCode(c.Text)
-		if !ok || seen[code] {
-			if !ok {
-				d.Unresolved = append(d.Unresolved, c.Text)
-			}
+		if !ok {
+			d.Unresolved = append(d.Unresolved, c.Text)
+			continue
+		}
+		if seen[code] {
 			continue
 		}
 		seen[code] = true
 		it, err := s.Inventory.Resolve(ctx, code)
-		if errors.Is(err, clients.ErrNotFound) || errors.Is(err, clients.ErrForbidden) {
+		if errors.Is(err, svcclient.ErrNotFound) || errors.Is(err, svcclient.ErrForbidden) {
 			d.Unresolved = append(d.Unresolved, code)
 			continue
 		}

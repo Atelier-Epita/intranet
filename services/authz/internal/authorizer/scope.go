@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/Atelier-Epita/intranet/pkg/catalog"
+	authzv1 "github.com/Atelier-Epita/intranet/pkg/gen/authz/v1"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/schema"
@@ -92,20 +93,9 @@ func (s Scope) Sorted() (sites, projects, ids []string) {
 
 // grantsOf returns every grant held by a subject (role grants, default role, key grants).
 func (a *Authorizer) grantsOf(ctx context.Context, h holder) ([]model.Grant, error) {
-	ids, err := a.dir.SubjectRoleIDs(ctx, h.kind, h.id)
+	roles, err := a.roles(ctx, h.kind, h.id)
 	if err != nil {
 		return nil, err
-	}
-	roles, err := a.dir.RolesByIDs(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	if h.kind == model.SubjectUser {
-		if r, err := a.defaultRole(ctx); err != nil {
-			return nil, err
-		} else if r != nil {
-			roles = append(roles, *r)
-		}
 	}
 	var out []model.Grant
 	for _, r := range roles {
@@ -131,7 +121,7 @@ func (a *Authorizer) Lookup(ctx context.Context, p principal.Principal, permissi
 	if p.Kind == principal.KindService && p.ID != "" {
 		return Scope{All: true}, nil
 	}
-	if a.gate(perm, p) != allowed {
+	if a.gate(perm, p) != authzv1.Reason_REASON_ALLOWED {
 		return newScope(), nil
 	}
 	hs, err := a.holders(ctx, p)
@@ -149,9 +139,17 @@ func (a *Authorizer) Lookup(ctx context.Context, p principal.Principal, permissi
 			if g.Permission != permission {
 				continue
 			}
-			if t, err := schema.Resolve(perm, g.Resource); err == nil {
-				s.add(t)
+			t, err := schema.Resolve(perm, g.Resource)
+			if err != nil {
+				continue
 			}
+			// Whoever wrote the grant chose its site, which decides the intersection of a key and its owner.
+			if t.Project != "" && len(hs) > 1 {
+				if t.Site, err = a.projectSite(ctx, t.Project); err != nil {
+					return newScope(), err
+				}
+			}
+			s.add(t)
 		}
 		if i == 0 {
 			out = s

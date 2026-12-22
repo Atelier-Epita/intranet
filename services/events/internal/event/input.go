@@ -2,12 +2,12 @@ package event
 
 import (
 	"errors"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/events/internal/recurrence"
@@ -23,8 +23,6 @@ const (
 	// MaxDuration bounds one occurrence.
 	MaxDuration = 92 * 24 * time.Hour
 )
-
-var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 
 // Patch is a partial update; nil fields are left unchanged. An empty recurrence rule
 // turns a recurring event into a single one.
@@ -72,10 +70,7 @@ func (p Patch) Apply(d Details) (Details, []string) {
 	set("external_guests_allowed", p.ExternalGuestsAllowed != nil, func() { d.ExternalGuestsAllowed = *p.ExternalGuestsAllowed })
 	set("recurrence", p.Recurrence != nil, func() { d.Recurrence = p.Recurrence })
 	set("invitees", p.Invitees != nil, func() { d.Invitees = *p.Invitees })
-	set("invite_read_private_holders", p.InviteReadPrivate != nil, func() {
-		v := *p.InviteReadPrivate
-		d.InviteReadPrivateHolders = &v
-	})
+	set("invite_read_private_holders", p.InviteReadPrivate != nil, func() { d.InviteReadPrivateHolders = p.InviteReadPrivate })
 	set("show_as_busy", p.ShowAsBusy != nil, func() { d.ShowAsBusy = *p.ShowAsBusy })
 	return d, fields
 }
@@ -93,7 +88,7 @@ func normalize(d *Details, defaultTZ string) (recurrence.Series, error) {
 	textLen("title", d.Title, 1, MaxTitle)
 	textLen("description", d.Description, 0, MaxDescription)
 	textLen("location", d.Location, 0, MaxLocation)
-	if !slugRe.MatchString(d.SiteID) {
+	if !arn.ValidSlug(d.SiteID) {
 		f["site_id"] = "invalid"
 	}
 	if d.ProjectID != "" && !ids.Valid(d.ProjectID) {
@@ -129,10 +124,7 @@ func normalize(d *Details, defaultTZ string) (recurrence.Series, error) {
 	if err := normalizeRecurrence(d, &s); err != nil {
 		f["recurrence"] = err.Error()
 	}
-	if len(f) > 0 {
-		return s, problem.Validation(f)
-	}
-	return s, nil
+	return s, problem.Invalid(f)
 }
 
 // alignTimes truncates to the second; all-day events span whole local days.

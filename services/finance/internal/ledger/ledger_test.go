@@ -105,11 +105,11 @@ func TestFECWriter(t *testing.T) {
 		e.Lines[i].AccountLabel = AccountLabel(e.Lines[i].Account)
 	}
 	var buf bytes.Buffer
-	w, err := NewFECWriter(&buf)
+	w, err := newFECWriter(&buf)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.Entry(e); err != nil || w.Flush() != nil {
+	if err := w.entry(e); err != nil || w.buf.Flush() != nil {
 		t.Fatal(err)
 	}
 	out, _ := charmap.ISO8859_15.NewDecoder().Bytes(buf.Bytes())

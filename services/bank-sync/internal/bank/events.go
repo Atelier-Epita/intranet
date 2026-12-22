@@ -40,7 +40,3 @@ type ConnectionData struct {
 	Status       string     `json:"status"`
 	ExpiresAt    *time.Time `json:"expires_at,omitempty"`
 }
-
-func connectionData(c Connection) ConnectionData {
-	return ConnectionData{ConnectionID: c.ID, SiteID: c.SiteID, Provider: c.Provider, Status: c.Status, ExpiresAt: c.ExpiresAt}
-}

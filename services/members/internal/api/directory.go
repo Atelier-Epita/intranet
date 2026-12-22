@@ -1,6 +1,7 @@
 package api
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -23,7 +24,7 @@ type directoryQuery struct {
 // directory lists the public cards of active members. Users need no grant (pickers, names);
 // other principals (API keys, services) need members.member.read and only see their scope.
 func (h *Handler) directory(c *gin.Context) {
-	p, after, ok := params(c)
+	limit, after, ok := httpx.PageParams(c)
 	if !ok {
 		return
 	}
@@ -33,7 +34,7 @@ func (h *Handler) directory(c *gin.Context) {
 	}
 	f := member.DirectoryFilter{Query: q.Query, IDs: splitIDs(q.IDs)}
 	if len(f.IDs) > member.MaxDirectoryIDs {
-		fail(c, problem.Validation(map[string]string{"ids": "max"}))
+		httpx.Fail(c, problem.Validation(map[string]string{"ids": "max"}))
 		return
 	}
 	scope, ok := h.directoryScope(c)
@@ -41,35 +42,23 @@ func (h *Handler) directory(c *gin.Context) {
 		return
 	}
 	f.Scope = scope
-	limit := min(p.Limit, directoryMaxLimit)
+	limit = min(limit, directoryMaxLimit)
 	es, err := h.Members.PublicDirectory(c.Request.Context(), f, after, limit+1)
-	respond(c, es, err, limit, func(e member.Entry) string { return e.ID })
+	httpx.WritePage(c, es, err, limit, func(e member.Entry) string { return e.ID })
 }
 
 func (h *Handler) directoryScope(c *gin.Context) (authzclient.Scope, bool) {
-	ctx := c.Request.Context()
-	if principal.FromContext(ctx).Kind == principal.KindUser {
+	if principal.FromContext(c.Request.Context()).Kind == principal.KindUser {
 		return authzclient.Scope{All: true}, true
 	}
-	scope, err := h.Authz.Lookup(ctx, PermRead)
-	if err != nil {
-		httpx.Fail(c, err)
-		return scope, false
-	}
-	if scope.Empty() {
-		fail(c, problem.Forbidden("permission denied"))
-		return scope, false
-	}
-	return scope, true
+	return h.scope(c, PermRead)
 }
 
 // splitIDs parses a comma-separated ID list, dropping blanks and duplicates.
 func splitIDs(s string) []string {
 	var out []string
-	seen := map[string]bool{}
 	for _, id := range strings.Split(s, ",") {
-		if id = strings.TrimSpace(id); id != "" && !seen[id] {
-			seen[id] = true
+		if id = strings.TrimSpace(id); id != "" && !slices.Contains(out, id) {
 			out = append(out, id)
 		}
 	}

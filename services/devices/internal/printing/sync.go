@@ -5,12 +5,14 @@ package printing
 import (
 	"context"
 	"log/slog"
-	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/device"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
@@ -22,28 +24,14 @@ import (
 // historyLimit is the number of history jobs read per poll (upserts are idempotent).
 const historyLimit = 50
 
-// Moonraker reads printers.
-type Moonraker interface {
-	Status(ctx context.Context, base, key string) (moonraker.Status, error)
-	History(ctx context.Context, base, key string, limit int) ([]moonraker.Job, error)
-	Job(ctx context.Context, base, key, uid string) (moonraker.Job, error)
-}
-
 // Service runs the print commands, queries and the synchronisation.
 type Service struct {
 	Store     *store.Store
 	Devices   *device.Service
-	Moonraker Moonraker
+	Moonraker *moonraker.Client
 	Poster    *stock.Poster
 	Log       *slog.Logger
-	Now       func() time.Time
-}
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
+	Clock     clock.Func
 }
 
 func unavailable(err error) error { return problem.Unavailable("print store unavailable").Wrap(err) }
@@ -109,14 +97,12 @@ func (s *Service) failed(ctx context.Context, d model.Device, err error) error {
 	if perr := s.Devices.Polled(ctx, d, nil, code); perr != nil {
 		return perr
 	}
-	p := problem.BadGateway("Moonraker answered with an error")
-	p.Code = "moonraker_" + code
-	return p.Wrap(err)
+	return problem.BadGateway("Moonraker answered with an error").WithCode("moonraker_" + code).Wrap(err)
 }
 
 // refresh reads the in-progress prints that left the latest history page.
 func (s *Service) refresh(ctx context.Context, d model.Device, base, key string, seen map[string]bool) int {
-	open, err := store.Find[model.Print](ctx, s.Store.Prints, bson.D{{Key: "device_id", Value: d.ID}, {Key: "status", Value: model.PrintInProgress}})
+	open, err := mongox.Find[model.Print](ctx, s.Store.Prints, bson.D{{Key: "device_id", Value: d.ID}, {Key: "status", Value: model.PrintInProgress}})
 	if err != nil {
 		return 0
 	}
@@ -153,41 +139,37 @@ func (s *Service) upsert(ctx context.Context, d model.Device, j moonraker.Job) (
 	if j.JobID == "" {
 		return false, nil
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	p := model.Print{DeviceID: d.ID, SiteID: d.SiteID, MoonrakerJobID: j.JobID, Filename: j.Filename, Status: status(j.Status),
 		StartedAt: moonraker.Time(j.StartTime), PrintDuration: j.PrintDuration, FilamentUsedMM: j.FilamentUsed, UpdatedAt: now}
 	if j.EndTime != nil {
 		p.EndedAt = moonraker.Time(*j.EndTime)
 	}
-	old, found, err := store.Get[model.Print](ctx, s.Store.Prints, bson.D{{Key: "device_id", Value: d.ID}, {Key: "moonraker_job_id", Value: j.JobID}})
+	old, found, err := mongox.Get[model.Print](ctx, s.Store.Prints, bson.D{{Key: "device_id", Value: d.ID}, {Key: "moonraker_job_id", Value: j.JobID}})
 	if err != nil {
 		return false, unavailable(err)
 	}
 	if found && old.Status == p.Status && old.FilamentUsedMM == p.FilamentUsedMM && old.PrintDuration == p.PrintDuration {
 		return false, nil
 	}
-	recorded := p.Final() && (!found || !old.Final())
-	rec := store.Record(ctx, "devices.print.record", model.DeviceARN(d.SiteID, d.ID).String())
-	err = s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
-		if found {
-			p.ID = old.ID
-			_, err := s.Store.Prints.UpdateOne(ctx, store.ByID(old.ID), bson.D{{Key: "$set", Value: bson.D{
-				{Key: "filename", Value: p.Filename}, {Key: "status", Value: p.Status}, {Key: "started_at", Value: p.StartedAt},
-				{Key: "ended_at", Value: p.EndedAt}, {Key: "print_duration_s", Value: p.PrintDuration},
-				{Key: "filament_used_mm", Value: p.FilamentUsedMM}, {Key: "updated_at", Value: now}}}})
-			if err != nil {
-				return err
-			}
-		} else {
-			p.ID, p.CreatedAt = ids.New(), now
-			if _, err := s.Store.Prints.InsertOne(ctx, p); err != nil {
-				return err
-			}
+	p.ID = old.ID
+	if !found {
+		p.ID, p.CreatedAt = ids.New(), now
+	}
+	eff := docstore.Effects{Audit: []audit.Record{s.Store.Record(ctx, "devices.print.record", d.ARN().String())}}
+	if p.Final() && (!found || !old.Final()) {
+		eff.Events = []docstore.Event{{Type: model.EventPrintRecorded, Subject: p.ID, Site: p.SiteID, Data: model.PrintEvent(p)}}
+	}
+	err = s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
+		if !found {
+			_, err := s.Store.Prints.InsertOne(ctx, p)
+			return eff, err
 		}
-		if !recorded {
-			return nil
-		}
-		return s.Store.Publish(ctx, model.EventPrintRecorded, p.ID, p.SiteID, model.PrintEvent(p))
+		_, err := s.Store.Prints.UpdateOne(ctx, mongox.ByID(p.ID), bson.D{{Key: "$set", Value: bson.D{
+			{Key: "filename", Value: p.Filename}, {Key: "status", Value: p.Status}, {Key: "started_at", Value: p.StartedAt},
+			{Key: "ended_at", Value: p.EndedAt}, {Key: "print_duration_s", Value: p.PrintDuration},
+			{Key: "filament_used_mm", Value: p.FilamentUsedMM}, {Key: "updated_at", Value: now}}}})
+		return eff, err
 	})
 	if err != nil {
 		return false, unavailable(err)

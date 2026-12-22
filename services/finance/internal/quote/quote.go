@@ -4,14 +4,14 @@ package quote
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
-	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
+	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
@@ -19,6 +19,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
 
 // Statuses.
@@ -40,9 +41,6 @@ var transitions = map[string][]string{
 
 // Transitions lists the statuses q may move to.
 func (q Quote) Transitions() []string { return transitions[q.Status] }
-
-// ValidStatus reports whether s is a known status.
-func ValidStatus(s string) bool { _, ok := transitions[s]; return ok }
 
 // Event types published on finance.quote.v1.
 const (
@@ -97,22 +95,17 @@ type Input struct {
 }
 
 func (q *Quote) apply(in Input, today string) error {
-	f := money.Validate(in.Lines, false)
+	f := valid.Fields(money.Validate(in.Lines, false))
 	in.Subject, in.Notes = strings.TrimSpace(in.Subject), strings.TrimSpace(in.Notes)
-	check := func(ok bool, key, reason string) {
-		if !ok {
-			f[key] = reason
-		}
-	}
-	check(access.ValidSite(in.SiteID), "site_id", "invalid")
-	check(in.ProjectID == "" || ids.Valid(in.ProjectID), "project_id", "invalid")
-	check(in.CustomerID == "" || ids.Valid(in.CustomerID), "customer_id", "invalid")
-	check(in.OrderID == "" || ids.Valid(in.OrderID), "order_id", "invalid")
-	check(len([]rune(in.Subject)) <= 300, "subject", "max")
-	check(len([]rune(in.Notes)) <= 2000, "notes", "max")
-	check(invoice.ValidDate(in.ValidUntil) && in.ValidUntil >= today, "valid_until", "date")
-	if len(f) > 0 {
-		return problem.Validation(f)
+	f.Check(arn.ValidSlug(in.SiteID), "site_id", "invalid")
+	f.Check(valid.OptionalID(in.ProjectID), "project_id", "invalid")
+	f.Check(valid.OptionalID(in.CustomerID), "customer_id", "invalid")
+	f.Check(valid.OptionalID(in.OrderID), "order_id", "invalid")
+	f.Check(valid.Max(in.Subject, 300), "subject", "max")
+	f.Check(valid.Max(in.Notes, 2000), "notes", "max")
+	f.Check(valid.Date(in.ValidUntil) && in.ValidUntil >= today, "valid_until", "date")
+	if err := f.Err(); err != nil {
+		return err
 	}
 	q.SiteID, q.ProjectID, q.CustomerID, q.Subject = in.SiteID, in.ProjectID, in.CustomerID, in.Subject
 	q.Lines, q.Notes, q.ValidUntil = in.Lines, in.Notes, in.ValidUntil
@@ -128,58 +121,24 @@ type Service struct {
 	Store    *store.Store
 	Invoices *invoice.Service
 	TZ       *time.Location
-	Now      func() time.Time
+	Clock    clock.Func
 }
 
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
-}
-
-func (s *Service) today() string {
-	tz := s.TZ
-	if tz == nil {
-		tz = time.UTC
-	}
-	return s.now().In(tz).Format(time.DateOnly)
-}
+func (s *Service) today() string { return s.Clock.Now().In(s.TZ).Format(time.DateOnly) }
 
 var (
-	errNotFound   = problem.NotFound("quote_not_found", "quote not found")
-	errNotDraft   = problem.Conflict("quote_not_draft", "only draft quotes can be edited or deleted")
-	errConcurrent = problem.Conflict("concurrent_modification", "quote was modified concurrently, retry")
+	errNotFound = problem.NotFound("quote_not_found", "quote not found")
+	errNotDraft = problem.Conflict("quote_not_draft", "only draft quotes can be edited or deleted")
 )
-
-func unavailable(err error) error {
-	if errors.Is(err, store.ErrConflict) {
-		return errConcurrent
-	}
-	if p := problem.From(err); p.Status != 500 {
-		return p
-	}
-	return problem.Unavailable("finance store unavailable").Wrap(err)
-}
 
 // Load returns a live quote.
 func (s *Service) Load(ctx context.Context, id string) (Quote, error) {
-	if !ids.Valid(id) {
-		return Quote{}, errNotFound
-	}
-	q, found, err := store.Get[Quote](ctx, s.Store.Quotes, store.ByID(id))
-	switch {
-	case err != nil:
-		return q, unavailable(err)
-	case !found || q.DeletedAt != nil:
-		return q, errNotFound
-	}
-	return q, nil
+	return store.Load[Quote](ctx, s.Store.Quotes, id, errNotFound)
 }
 
 // Prepare validates in and returns a new, unsaved draft quote.
 func (s *Service) Prepare(ctx context.Context, in Input) (Quote, error) {
-	q := Quote{ID: ids.New(), Version: 1, Status: StatusDraft, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.now(),
+	q := Quote{ID: ids.New(), Version: 1, Status: StatusDraft, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now(),
 		OrderID: in.OrderID}
 	return q, q.apply(in, s.today())
 }
@@ -189,22 +148,19 @@ func (s *Service) Create(ctx context.Context, q Quote) (Quote, error) {
 	year := s.today()[:4]
 	key := "quote-" + q.SiteID + "-" + year
 	if err := s.Store.EnsureCounter(ctx, key); err != nil {
-		return q, unavailable(err)
+		return q, store.Problem(err, "quote")
 	}
-	q.UpdatedAt = s.now()
-	err := s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
+	q.UpdatedAt = s.Clock.Now()
+	err := s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
 		n, err := s.Store.NextSeq(ctx, key)
 		if err != nil {
-			return store.Effects{}, err
+			return docstore.Effects{}, err
 		}
 		q.Number = fmt.Sprintf("D-%s-%s-%04d", strings.ToUpper(q.SiteID), year, n)
-		q.SearchTerms = s.Store.Terms(q.Number, q.Subject)
-		return effects(ctx, q, EventCreated, "create"), store.Put(ctx, s.Store.Quotes, q.ID, q.Version, q)
+		q.SearchTerms = s.Store.Index.Terms(q.Number, q.Subject)
+		return s.effects(ctx, q, EventCreated, "create"), store.Put(ctx, s.Store.Quotes, q.ID, q.Version, q)
 	})
-	if err != nil {
-		return q, unavailable(err)
-	}
-	return q, nil
+	return q, store.Problem(err, "quote")
 }
 
 // Update replaces the editable fields of a draft.
@@ -223,14 +179,14 @@ func (s *Service) Delete(ctx context.Context, q Quote) error {
 	if q.Status != StatusDraft {
 		return errNotDraft
 	}
-	now := s.now()
+	now := s.Clock.Now()
 	q.DeletedAt = &now
 	return s.save(ctx, &q, EventDeleted, "delete")
 }
 
 // ChangeStatus moves q to status to.
 func (s *Service) ChangeStatus(ctx context.Context, q Quote, to string) (Quote, error) {
-	if !ValidStatus(to) {
+	if _, ok := transitions[to]; !ok {
 		return q, problem.Validation(map[string]string{"status": "invalid"})
 	}
 	if !slices.Contains(transitions[q.Status], to) {
@@ -245,15 +201,10 @@ func (s *Service) ChangeStatus(ctx context.Context, q Quote, to string) (Quote, 
 
 func (s *Service) save(ctx context.Context, q *Quote, typ, action string) error {
 	q.Version++
-	q.UpdatedAt = s.now()
-	q.SearchTerms = s.Store.Terms(q.Number, q.Subject)
-	err := s.Store.Tx(ctx, func(ctx context.Context) (store.Effects, error) {
-		return effects(ctx, *q, typ, action), store.Put(ctx, s.Store.Quotes, q.ID, q.Version, q)
-	})
-	if err != nil {
-		return unavailable(err)
-	}
-	return nil
+	q.UpdatedAt = s.Clock.Now()
+	q.SearchTerms = s.Store.Index.Terms(q.Number, q.Subject)
+	err := s.Store.Save(ctx, s.Store.Quotes, q.ID, q.Version, q, s.effects(ctx, *q, typ, action))
+	return store.Problem(err, "quote")
 }
 
 // Data is the payload of the finance.quote events.
@@ -269,11 +220,8 @@ type Data struct {
 	InvoiceID  string `json:"invoice_id,omitempty"`
 }
 
-func effects(ctx context.Context, q Quote, typ, action string) store.Effects {
-	return store.Effects{
-		Events: []store.Event{{Type: typ, Subject: q.ID, Site: q.SiteID, Data: Data{QuoteID: q.ID, SiteID: q.SiteID,
-			ProjectID: q.ProjectID, CustomerID: q.CustomerID, OrderID: q.OrderID, Number: q.Number, Status: q.Status,
-			GrossCents: q.Totals.GrossCents, InvoiceID: q.InvoiceID}}},
-		Audit: []audit.Record{store.Record(ctx, "finance.quote."+action, q.ARN().String())},
-	}
+func (s *Service) effects(ctx context.Context, q Quote, typ, action string) docstore.Effects {
+	return s.Store.Change(ctx, docstore.Event{Type: typ, Subject: q.ID, Site: q.SiteID, Data: Data{QuoteID: q.ID, SiteID: q.SiteID,
+		ProjectID: q.ProjectID, CustomerID: q.CustomerID, OrderID: q.OrderID, Number: q.Number, Status: q.Status,
+		GrossCents: q.Totals.GrossCents, InvoiceID: q.InvoiceID}}, "finance.quote."+action, q.ARN())
 }

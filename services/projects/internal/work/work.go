@@ -5,13 +5,14 @@ package work
 import (
 	"context"
 	"log/slog"
-	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
+	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/project"
@@ -35,14 +36,7 @@ type Service struct {
 	Store     *store.Store
 	Inventory Inventory
 	Log       *slog.Logger
-	Now       func() time.Time
-}
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
+	Clock     clock.Func
 }
 
 func unavailable(err error) error { return problem.Unavailable("project store unavailable").Wrap(err) }
@@ -69,7 +63,7 @@ func get[T any](ctx context.Context, s *Service, typ string, p project.Project, 
 	if !ids.Valid(id) {
 		return zero, notFound(typ)
 	}
-	v, found, err := store.Get[T](ctx, s.coll(typ), scoped(p, id))
+	v, found, err := mongox.Get[T](ctx, s.coll(typ), scoped(p, id))
 	switch {
 	case err != nil:
 		return v, unavailable(err)
@@ -82,7 +76,7 @@ func get[T any](ctx context.Context, s *Service, typ string, p project.Project, 
 // list returns a page of sub-resources of p matching extra filters.
 func list[T any](ctx context.Context, s *Service, typ string, p project.Project, extra bson.D, after string, limit int) ([]T, error) {
 	f := append(bson.D{{Key: "project_id", Value: p.ID}}, extra...)
-	out, err := store.Page[T](ctx, s.coll(typ), f, after, limit)
+	out, err := mongox.Page[T](ctx, s.coll(typ), f, after, limit)
 	if err != nil {
 		return nil, unavailable(err)
 	}
@@ -91,7 +85,7 @@ func list[T any](ctx context.Context, s *Service, typ string, p project.Project,
 
 // write runs fn in a transaction with the audit record of action on the sub-resource id.
 func (s *Service) write(ctx context.Context, typ, action string, p project.Project, id string, fn func(ctx context.Context, c *mongo.Collection) error) error {
-	rec := audit.New(ctx, store.Service, "projects."+typ+"."+action, p.SubARN(typ, id).String(), audit.Success).
+	rec := s.Store.Record(ctx, "projects."+typ+"."+action, p.SubARN(typ, id).String()).
 		WithRef("project", p.ARN().String())
 	err := s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error { return fn(ctx, s.coll(typ)) })
 	if err != nil {
@@ -110,14 +104,23 @@ func insert(doc any) func(context.Context, *mongo.Collection) error {
 	}
 }
 
-func replace(typ string, p project.Project, id string, doc any) func(context.Context, *mongo.Collection) error {
-	return func(ctx context.Context, c *mongo.Collection) error {
-		res, err := c.ReplaceOne(ctx, scoped(p, id), doc)
+// update changes a sub-resource of p with fn, which also validates it.
+func update[T any](ctx context.Context, s *Service, typ string, p project.Project, id string, fn func(T) (T, error)) (T, error) {
+	cur, err := get[T](ctx, s, typ, p, id)
+	if err != nil {
+		return cur, err
+	}
+	next, err := fn(cur)
+	if err != nil {
+		return cur, err
+	}
+	return next, s.write(ctx, typ, "update", p, id, func(ctx context.Context, c *mongo.Collection) error {
+		res, err := c.ReplaceOne(ctx, scoped(p, id), next)
 		if err == nil && res.MatchedCount == 0 {
 			return notFound(typ)
 		}
 		return err
-	}
+	})
 }
 
 // Delete removes a sub-resource of p.

@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
+	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/device"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
@@ -27,7 +29,7 @@ func printer(t *testing.T, e *testenv.Env, m *testenv.Moonraker, item string) mo
 	t.Helper()
 	key := "mr-key"
 	m.Key = key
-	d, err := e.Devices.SetMoonraker(testenv.As(testenv.Manager), e.Register(t, model.KindPrinter3D, "paris"),
+	d, err := e.Devices.SetMoonraker(testkit.As(testenv.Manager), e.Register(t, model.KindPrinter3D, "paris"),
 		device.MoonrakerInput{URL: m.URL, Enabled: true, APIKey: &key, FilamentItemID: item})
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +105,7 @@ func TestAttribution(t *testing.T) {
 	}
 	ps, _ := e.Prints.List(testenv.Service(), printing.Filter{DeviceID: d.ID, Unattributed: true}, "", 10)
 	running, done := ps[0], ps[1]
-	ctx := testenv.As(testenv.Member)
+	ctx := testkit.As(testenv.Member)
 	for _, a := range []printing.Attribution{{UserID: "nope"}, {ProjectID: "nope"}} {
 		if _, err := e.Prints.Attribute(ctx, d, done, a); status(err) != 422 {
 			t.Fatalf("%+v accepted: %v", a, err)
@@ -116,13 +118,19 @@ func TestAttribution(t *testing.T) {
 	if err != nil || p.UserID != testenv.Member || p.AttributedBy != testenv.Member || p.Stock == nil || p.Stock.Status != model.StockDone {
 		t.Fatalf("attribute: %+v %v", p, err)
 	}
-	moves := e.Inventory.Moved()
+	moves := e.Inventory.Moves
 	if len(moves) != 1 || moves[0].Movement.Quantity != 2.98 || moves[0].Movement.ProjectID != project ||
-		moves[0].Movement.Reference != "devices:print:"+p.ID || moves[0].AsService {
+		moves[0].Movement.Reference != "devices:print:"+p.ID || moves[0].Token != "token-"+testenv.Member {
 		t.Fatalf("moves %+v", moves)
 	}
+	if n, err := e.Prints.EraseUser(testenv.Service(), testenv.Member); err != nil || n != 1 {
+		t.Fatalf("erase: %d %v", n, err)
+	}
+	if got, _ := e.Prints.Get(ctx, p.ID); got.UserID != "" || got.ProjectID != project {
+		t.Fatalf("erased member still attributed: %+v", got)
+	}
 	// Re-attributing never posts the filament twice; clearing fields unsets them.
-	if p, err = e.Prints.Attribute(ctx, d, p, printing.Attribution{ConsumeFilament: true}); err != nil || p.UserID != "" || len(e.Inventory.Moved()) != 1 {
+	if p, err = e.Prints.Attribute(ctx, d, p, printing.Attribution{ConsumeFilament: true}); err != nil || p.UserID != "" || len(e.Inventory.Moves) != 1 {
 		t.Fatalf("re-attribute: %+v %v", p, err)
 	}
 	if p, _ = e.Prints.Get(ctx, p.ID); p.ProjectID != "" || p.UserID != "" {
@@ -134,9 +142,6 @@ func TestAttribution(t *testing.T) {
 	if len(e.Published(t, "devices.print.v1", model.EventPrintAttributed)) != 2 || len(e.Audits(t, "devices.print.attribute")) != 2 {
 		t.Fatal("attribution events or audits")
 	}
-	if n, err := e.Prints.EraseUser(ctx, testenv.Member); err != nil || n != 0 {
-		t.Fatalf("erase: %d %v", n, err)
-	}
 	if _, err := e.Prints.Get(ctx, "bad"); status(err) != 404 {
 		t.Fatal("bad id")
 	}
@@ -146,7 +151,7 @@ func TestFilamentFailures(t *testing.T) {
 	e := testenv.New(t)
 	m := testenv.NewMoonraker(t)
 	e.Inventory.Add(clients.Item{ID: pla, Kind: "consumable", Unit: "piece"})
-	ctx := testenv.As(testenv.Member)
+	ctx := testkit.As(testenv.Member)
 	unmapped := printer(t, e, m, "")
 	d := printer(t, e, m, pla)
 	m.Set("standby", moonraker.Job{JobID: "a", Status: "cancelled", StartTime: 1.69e9, FilamentUsed: 500},
@@ -166,7 +171,7 @@ func TestFilamentFailures(t *testing.T) {
 		t.Fatalf("pieces: %v", err)
 	}
 	e.Inventory.Add(clients.Item{ID: pla, Kind: "consumable", Unit: "kg"})
-	e.Inventory.MoveErr = clients.ErrForbidden
+	e.Inventory.MoveErr = svcclient.ErrForbidden
 	p, err := e.Prints.Attribute(ctx, d, ps[0], printing.Attribution{ConsumeFilament: true})
 	if err != nil || p.Stock.Status != model.StockFailed || p.Stock.Error != "forbidden" {
 		t.Fatalf("forbidden: %+v %v", p.Stock, err)
@@ -181,5 +186,75 @@ func TestFilamentFailures(t *testing.T) {
 	}
 	if p, _ = e.Prints.Get(ctx, p.ID); p.Stock.Status != model.StockDone || p.Stock.Quantity != 0.00149 {
 		t.Fatalf("retried line %+v", p.Stock)
+	}
+}
+
+// Concurrent attributions and retries of a print deduct its filament once.
+func TestFilamentIsPostedOnce(t *testing.T) {
+	e := testenv.New(t)
+	m := testenv.NewMoonraker(t)
+	e.Inventory.Add(clients.Item{ID: pla, Kind: "consumable", Unit: "g"})
+	d := printer(t, e, m, pla)
+	m.Set("standby", moonraker.Job{JobID: "a", Status: "completed", StartTime: 1.69e9, FilamentUsed: 1000},
+		moonraker.Job{JobID: "b", Status: "completed", StartTime: 1.7e9, FilamentUsed: 1000})
+	if _, err := e.Prints.Sync(testenv.Service(), d); err != nil {
+		t.Fatal(err)
+	}
+	ctx := testkit.As(testenv.Member)
+	ps, _ := e.Prints.List(ctx, printing.Filter{DeviceID: d.ID}, "", 10)
+	consume := printing.Attribution{ConsumeFilament: true}
+
+	e.Inventory.During = func() { // While the filament item is read, before the line is stored.
+		if _, err := e.Prints.Attribute(ctx, d, ps[0], printing.Attribution{UserID: testenv.Manager, ConsumeFilament: true}); err != nil {
+			t.Error(err)
+		}
+	}
+	p, err := e.Prints.Attribute(ctx, d, ps[0], consume)
+	if err != nil || p.UserID != "" || p.Stock == nil || p.Stock.Status != model.StockDone || len(e.Inventory.Moves) != 1 {
+		t.Fatalf("concurrent attributions: %+v %v, %d movements", p, err, len(e.Inventory.Moves))
+	}
+	if n := len(e.Audits(t, "devices.print.attribute")); n != 2 {
+		t.Fatalf("%d attributions audited", n)
+	}
+
+	e.Inventory.MoveErr = svcclient.ErrForbidden
+	if p, err = e.Prints.Attribute(ctx, d, ps[1], consume); err != nil || p.Stock.Status != model.StockFailed {
+		t.Fatalf("attribute: %+v %v", p.Stock, err)
+	}
+	e.Inventory.MoveErr = nil
+	e.Inventory.During = func() {
+		if _, err := e.Prints.Consume(ctx, p); err != nil {
+			t.Error(err)
+		}
+	}
+	if p, err = e.Prints.Consume(ctx, p); err != nil || p.Stock.Status != model.StockDone || len(e.Inventory.Moves) != 2 {
+		t.Fatalf("concurrent retries: %+v %v, %d movements", p.Stock, err, len(e.Inventory.Moves))
+	}
+}
+
+func TestStoreOutage(t *testing.T) {
+	e := testenv.New(t)
+	m := testenv.NewMoonraker(t)
+	ctx := testenv.Service()
+	e.Inventory.Add(clients.Item{ID: pla, Kind: "consumable", Unit: "g"})
+	d := printer(t, e, m, pla)
+	m.Set("standby", moonraker.Job{JobID: "a", Status: "completed", StartTime: 1.69e9, FilamentUsed: 1000})
+	if _, err := e.Prints.Sync(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	ps, _ := e.Prints.List(ctx, printing.Filter{DeviceID: d.ID}, "", 10)
+	e.Down(t)
+	for name, call := range map[string]func() error{
+		"get":       func() error { _, err := e.Prints.Get(ctx, ps[0].ID); return err },
+		"list":      func() error { _, err := e.Prints.List(ctx, printing.Filter{}, "", 10); return err },
+		"attribute": func() error { _, err := e.Prints.Attribute(ctx, d, ps[0], printing.Attribution{}); return err },
+		"stock":     func() error { _, err := e.Prints.RetryStock(ctx); return err },
+		"erase":     func() error { _, err := e.Prints.EraseUser(ctx, testenv.Member); return err },
+		"sync":      func() error { _, err := e.Prints.Sync(ctx, d); return err },
+		"sync all":  func() error { _, err := e.Prints.SyncDue(ctx); return err },
+	} {
+		if err := call(); status(err) != 503 {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

@@ -12,16 +12,15 @@ import (
 // FinanceEvent is the data of a finance.quote.* or finance.invoice.* event about a document
 // linked to an order.
 type FinanceEvent struct {
-	Type       string
-	OrderID    string
-	QuoteID    string
-	InvoiceID  string
-	Kind       string
-	Status     string
-	Number     string
-	CreditedID string
-	GrossCents int64
-	PaidCents  int64
+	Type       string `json:"-"`
+	OrderID    string `json:"order_id"`
+	QuoteID    string `json:"quote_id"`
+	InvoiceID  string `json:"invoice_id"`
+	Kind       string `json:"kind"`
+	Status     string `json:"status"`
+	Number     string `json:"number"`
+	GrossCents int64  `json:"gross_cents"`
+	PaidCents  int64  `json:"paid_cents"`
 }
 
 func (e FinanceEvent) deleted() bool { return strings.HasSuffix(e.Type, ".deleted") }
@@ -83,13 +82,13 @@ func (s *Service) syncInvoice(o *Order, e FinanceEvent) error {
 		return errSkip
 	case e.Kind == DocCreditNote:
 		o.Documents = append(o.Documents, Document{Key: ids.New(), ID: e.InvoiceID, Kind: DocCreditNote, Number: e.Number,
-			Status: e.Status, GrossCents: e.GrossCents, Revision: o.Revision, CreatedAt: s.now()})
+			Status: e.Status, GrossCents: e.GrossCents, Revision: o.Revision, CreatedAt: s.Clock.Now()})
 		return nil
 	case e.QuoteID != "" && o.docIndex(func(d Document) bool { return d.Kind == DocQuote && d.ID == e.QuoteID }) >= 0:
 		lines := remainder(*o)
 		bill(o, lines, 1)
 		o.Documents = append(o.Documents, Document{Key: ids.New(), ID: e.InvoiceID, Kind: DocInvoice, Mode: ModeQuote,
-			Number: e.Number, Status: e.Status, GrossCents: e.GrossCents, Lines: lines, Revision: o.Revision, CreatedAt: s.now()})
+			Number: e.Number, Status: e.Status, GrossCents: e.GrossCents, Lines: lines, Revision: o.Revision, CreatedAt: s.Clock.Now()})
 		return nil
 	}
 	return errSkip
