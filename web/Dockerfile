@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # --- Build: install deps, build client assets and a self-contained SSR bundle.
-FROM node:22-alpine AS build
+# The output is plain JavaScript, so it is built once on the native platform for every target.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /src
 RUN npm install -g pnpm@11.28.3
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
