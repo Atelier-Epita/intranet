@@ -15,12 +15,16 @@ func TestNew(t *testing.T) {
 }
 
 func TestNormalize(t *testing.T) {
-	for in, want := range map[string]string{
-		"l-7k3qz0md": "L-7K3QZ0MD", "L7K3QZOMD": "L-7K3QZ0MD", " 7k3qz0md ": "L-7K3QZ0MD", "L-LI3QZ0MD": "L-113QZ0MD",
-		"LK3QZ0MD": "L-1K3QZ0MD", "A-7K3QZ0MD": "L-A-7K3QZ0MD",
+	for _, c := range []struct{ in, want string }{
+		{"l-7k3qz0md", "L-7K3QZ0MD"},
+		{"L7K3QZOMD", "L-7K3QZ0MD"},
+		{" 7k3qz0md ", "L-7K3QZ0MD"},
+		{"L-LI3QZ0MD", "L-113QZ0MD"},
+		{"LK3QZ0MD", "L-1K3QZ0MD"},
+		{"A-7K3QZ0MD", "L-A-7K3QZ0MD"},
 	} {
-		if got := Normalize(Location, in); got != want {
-			t.Errorf("Normalize(%q) = %q, want %q", in, got, want)
+		if got := Normalize(Location, c.in); got != c.want {
+			t.Errorf("Normalize(%q) = %q, want %q", c.in, got, c.want)
 		}
 	}
 }
