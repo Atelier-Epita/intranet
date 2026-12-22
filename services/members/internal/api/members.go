@@ -74,6 +74,7 @@ func (h *Handler) create(c *gin.Context) {
 	}
 }
 
+// me returns the caller's profile; API keys get their owner's, without private fields.
 func (h *Handler) me(c *gin.Context) {
 	ctx := c.Request.Context()
 	uid := principal.FromContext(ctx).UserID()
@@ -84,6 +85,10 @@ func (h *Handler) me(c *gin.Context) {
 	m, err := h.Members.EnsureSelf(ctx, uid)
 	if err != nil {
 		httpx.Fail(c, err)
+		return
+	}
+	if !isSelf(c, m.ID) {
+		c.JSON(http.StatusOK, member.ViewOf(m))
 		return
 	}
 	reply(c, http.StatusOK)(h.Members.PrivateView(ctx, m))

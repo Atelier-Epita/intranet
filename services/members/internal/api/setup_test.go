@@ -79,6 +79,9 @@ func newHarness(t *testing.T) *harness {
 				kind = principal.Kind(k)
 			}
 			p := principal.Principal{ID: u, Kind: kind}
+			if o := c.GetHeader("X-Test-Owner"); o != "" {
+				p.Kind, p.OwnerKind, p.OwnerID = principal.KindAPIKey, principal.OwnerUser, o
+			}
 			c.Request = c.Request.WithContext(principal.WithContext(c.Request.Context(), p))
 		}
 		c.Next()

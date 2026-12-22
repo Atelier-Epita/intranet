@@ -9,7 +9,6 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
-	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/members/internal/history"
 	"github.com/Atelier-Epita/intranet/services/members/internal/member"
@@ -49,9 +48,9 @@ type Export struct {
 
 func (h *Handler) gdprExport(c *gin.Context) {
 	ctx := c.Request.Context()
-	uid := principal.FromContext(ctx).UserID()
+	uid := sessionUser(c)
 	if uid == "" {
-		fail(c, problem.Forbidden("only users have a member profile"))
+		fail(c, problem.Forbidden("only signed-in users can export their data"))
 		return
 	}
 	exp, err := h.buildExport(ctx, uid)

@@ -13,9 +13,9 @@ import (
 )
 
 func (h *Handler) completeOnboarding(c *gin.Context) {
-	uid := principal.FromContext(c.Request.Context()).UserID()
+	uid := sessionUser(c)
 	if uid == "" {
-		fail(c, problem.Forbidden("only users have a member profile"))
+		fail(c, problem.Forbidden("only signed-in users can fill their onboarding form"))
 		return
 	}
 	var in member.Onboarding
@@ -48,7 +48,7 @@ func (h *Handler) authorizeAttachment(c *gin.Context) {
 		return
 	}
 	uid := principal.FromContext(c.Request.Context()).UserID()
-	if uid == "" || (in.Action == "write" && uid != o.Leaf().ID) {
+	if uid == "" || (in.Action == "write" && !isSelf(c, o.Leaf().ID)) {
 		fail(c, problem.Forbidden("permission denied"))
 		return
 	}

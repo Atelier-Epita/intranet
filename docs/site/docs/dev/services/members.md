@@ -65,6 +65,9 @@ attach a confidential file to this owner.
   and the exports. Names, pronouns and the Workspace address
   are stored in clear in the state document (search index) but sealed in events. See
   [encryption](../architecture/encryption.md).
+- An API key is not its owner: rights on one's own profile are for signed-in users. A key gets its owner's public
+  profile from `/v1/members/me`, and needs the matching scopes for anything else; the GDPR export and the
+  onboarding form are refused.
 - A member may patch their own profile except `first_name`, `last_name`, `poles`, `site_ids` (needs
   `members.member.update`).
 - Search (`q`): up to 5 accent-folded word prefixes, all required, matched against `search_terms`.

@@ -51,3 +51,47 @@ func TestWritesNeverRevealPrivateData(t *testing.T) {
 		t.Fatalf("members see their own private data: %+v", own)
 	}
 }
+
+// TestAPIKeyIsNotItsOwner: self access is for sessions, keys only have their scopes.
+func TestAPIKeyIsNotItsOwner(t *testing.T) {
+	h := newHarness(t)
+	h.authz.grant(admin, api.PermCreate)
+	jean := h.create(member.Input{FirstName: "Jean", LastName: "Dupont", Phone: "0612345678"})
+	path := "/v1/members/" + jean.ID
+	call := func(method, path string, body any, status int) member.View {
+		t.Helper()
+		var v member.View
+		w := h.req(method, path, "key", body, "X-Test-Owner", jean.ID)
+		h.expect(w, status, nil)
+		if status != http.StatusOK {
+			return v
+		}
+		h.expect(w, status, &v)
+		if !strings.Contains(path, "private=true") && strings.Contains(w.Body.String(), "0612345678") {
+			t.Errorf("%s %s reveals private data", method, path)
+		}
+		return v
+	}
+
+	if v := call(http.MethodGet, "/v1/members/me", nil, http.StatusOK); v.ID != jean.ID || v.DisplayName != "Jean Dupont" {
+		t.Fatalf("me: %+v", v)
+	}
+	onboarding := member.Onboarding{FirstName: "X", LastName: "Y", PersonalEmail: "x@y.org", Phone: "0102030405"}
+	owner := "atl:members:*:member/" + jean.ID
+	call(http.MethodGet, "/v1/members/me/export", nil, http.StatusForbidden)
+	call(http.MethodPut, "/v1/members/me/onboarding", onboarding, http.StatusForbidden)
+	call(http.MethodPost, "/internal/v1/attachments/authorize", map[string]string{"owner": owner, "action": "write"}, http.StatusForbidden)
+	call(http.MethodPatch, path, map[string]string{"pronouns": "il"}, http.StatusForbidden)
+	for _, sub := range []string{"", "?private=true", "/history", "/terms", "/mandates", "/trainings"} {
+		call(http.MethodGet, path+sub, nil, http.StatusForbidden)
+	}
+
+	h.authz.grant("key", api.PermRead, api.PermUpdate)
+	call(http.MethodGet, path, nil, http.StatusOK)
+	call(http.MethodPatch, path, map[string]string{"pronouns": "il"}, http.StatusOK)
+	call(http.MethodGet, path+"?private=true", nil, http.StatusForbidden)
+	h.authz.grant("key", api.PermReadPrivate)
+	if v := call(http.MethodGet, path+"?private=true", nil, http.StatusOK); v.Private == nil {
+		t.Fatal("read_private scope")
+	}
+}

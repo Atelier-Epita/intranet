@@ -35,7 +35,9 @@ Elevated and sensitive flags are declared in the permission catalogue (`pkg/cata
 exists, adding or deleting one needs a step-up),
 `GET /v1/members/me`, `GET /v1/members/me/export` (GDPR export of the caller's own data),
 `PUT /v1/members/me/onboarding` (only while the onboarding form is requested). Members can also
-read and partly update their own profile (`GET`/`PATCH /v1/members/{id}` on themselves).
+read and partly update their own profile (`GET`/`PATCH /v1/members/{id}` on themselves). API keys only get their
+owner's public profile from `GET /v1/members/me`; they need
+the matching scopes to read or update them otherwise, and cannot use the export or the onboarding form.
 
 ## Elevated permissions (admin mode)
 

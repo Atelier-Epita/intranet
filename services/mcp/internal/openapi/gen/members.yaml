@@ -10,7 +10,8 @@ info:
     `members.member.read_private` (sensitive), `members.member.export` (sensitive),
     `members.member.force_delete` (sensitive), `members.status.manage`, `members.training.manage`,
     `members.training.validate`. A member can always read their own profile (with private fields) and update
-    its basic fields (display name, pronouns, locale, personal e-mail, phone, birth date, avatar).
+    its basic fields (display name, pronouns, locale, personal e-mail, phone, birth date, avatar). API keys do not
+    have these rights on their owner: they need the permissions above.
     Resource ARNs: `atl:members:*:member/<id>` (site parents passed from `site_ids`), `atl:members:*:training/<id>`,
     `atl:members:*:status/<id>`.
 servers:
@@ -79,13 +80,14 @@ paths:
     get:
       operationId: getMe
       summary: Profile of the caller (created from Keycloak at first login), with private fields
+      description: API keys get the profile of their owner without the private fields.
       responses:
         '200': {$ref: '#/components/responses/Member'}
         default: {$ref: '#/components/responses/Problem'}
   /v1/members/me/onboarding:
     put:
       operationId: completeOnboarding
-      summary: Submit the caller's onboarding form (409 onboarding_not_required unless onboarding_required is set)
+      summary: Submit the caller's onboarding form (users only, not API keys; 409 onboarding_not_required unless onboarding_required is set)
       requestBody:
         required: true
         content:
@@ -106,7 +108,7 @@ paths:
   /v1/members/me/export:
     get:
       operationId: exportMyData
-      summary: GDPR export of the caller's own data (never other people's data)
+      summary: GDPR export of the caller's own data (never other people's data; users only, not API keys)
       responses:
         '200':
           description: JSON export

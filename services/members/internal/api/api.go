@@ -112,8 +112,17 @@ func respond[T any](c *gin.Context, items []T, err error, limit int, id func(T) 
 	c.JSON(http.StatusOK, pagination.NewPage(items, limit, byID(id)))
 }
 
+// sessionUser returns the signed-in user, "" for other principals. An API key is not its owner: it
+// is limited to its scopes, so rights held on one's own profile never apply to it.
+func sessionUser(c *gin.Context) string {
+	if p := principal.FromContext(c.Request.Context()); p.Kind == principal.KindUser {
+		return p.ID
+	}
+	return ""
+}
+
 func isSelf(c *gin.Context, id string) bool {
-	uid := principal.FromContext(c.Request.Context()).UserID()
+	uid := sessionUser(c)
 	return uid != "" && uid == id
 }
 
