@@ -105,10 +105,10 @@
   stroke-width: 16;
 }
 .pole-switcher button[aria-pressed="true"] {
-  color: #222838;
+  color: var(--color-neutral-950);
 }
 .pole-switcher button[aria-pressed="true"] > span {
-  --stool-ink: #222838;
+  --stool-ink: var(--color-neutral-950);
 }
 .pole-switcher button[aria-pressed="true"] .gear-planet {
   fill: var(--color-brand-500);

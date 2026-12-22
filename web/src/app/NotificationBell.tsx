@@ -33,7 +33,7 @@ export function NotificationBell() {
       label={t('notifications.label')}
       isOpen={open}
       onOpenChange={setOpen}
-      triggerClassName={`${iconButton} relative outline-focus-ring focus-visible:outline-2`}
+      triggerClassName={`${iconButton} outline-focus-ring focus-visible:outline-2`}
       trigger={
         <>
           <Bell01 className="size-5" aria-hidden="true" />

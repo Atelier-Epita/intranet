@@ -81,7 +81,7 @@ export function PhotoGallery({ fileIds, alt, onRemove }: PhotoGalleryProps) {
             {onRemove && (
               <button
                 type="button"
-                className="absolute top-1.5 right-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-primary/90 text-fg-secondary shadow-sm ring-1 ring-secondary hover:text-fg-error-primary focus-visible:outline-2 focus-visible:outline-focus-ring"
+                className="touch-target absolute top-1.5 right-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-primary/90 text-fg-secondary shadow-sm ring-1 ring-secondary hover:text-fg-error-primary focus-visible:outline-2 focus-visible:outline-focus-ring"
                 aria-label={t('photos.removeOne', { label })}
                 title={t('photos.removeOne', { label })}
                 onClick={() => onRemove(id)}

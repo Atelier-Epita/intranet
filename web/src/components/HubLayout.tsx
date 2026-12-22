@@ -1,5 +1,6 @@
-import { Link, Outlet } from '@tanstack/react-router';
+import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { cx } from '@ui/utils/cx';
+import { STRIP_FADE, useTabStrip } from './useTabStrip';
 
 const TAB =
   '-mb-px inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-transparent border-b-2 px-3 py-2 font-semibold text-quaternary text-sm outline-focus-ring hover:text-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 aria-[current=page]:border-brand-500 aria-[current=page]:text-primary';
@@ -20,11 +21,15 @@ export interface HubNavProps {
 
 /** Sub-navigation of a module. */
 export function HubNav({ label, tabs, className }: HubNavProps) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const strip = useTabStrip<HTMLElement>(pathname);
   return (
     <nav
+      ref={strip}
       aria-label={label}
       className={cx(
         'scrollbar-hide flex gap-1 overflow-x-auto border-secondary border-b',
+        STRIP_FADE,
         className,
       )}
       data-ui

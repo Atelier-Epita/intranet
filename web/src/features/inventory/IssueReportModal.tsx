@@ -132,7 +132,7 @@ function PendingPhoto(props: { photo: File; alt: string; onRemove: () => void })
       )}
       <button
         type="button"
-        className="absolute top-1.5 right-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-primary/90 text-fg-secondary shadow-sm ring-1 ring-secondary hover:text-fg-error-primary"
+        className="touch-target absolute top-1.5 right-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-primary/90 text-fg-secondary shadow-sm ring-1 ring-secondary hover:text-fg-error-primary"
         aria-label={label}
         title={label}
         onClick={props.onRemove}

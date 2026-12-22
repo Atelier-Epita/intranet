@@ -43,7 +43,7 @@ export function NarrowSearch({
         <input
           id={id}
           type="search"
-          className="h-10 w-full rounded-lg bg-primary py-2 pr-3 pl-10 text-md text-primary shadow-xs outline-hidden ring-1 ring-primary ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand sm:text-sm"
+          className="h-10 pointer-coarse:h-11 w-full rounded-lg bg-primary py-2 pr-3 pl-10 text-md text-primary shadow-xs outline-hidden ring-1 ring-primary ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand sm:text-sm"
           value={value}
           placeholder={placeholder ?? t('narrowSearch.placeholder')}
           autoComplete="off"

@@ -60,7 +60,7 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
 
                   <div className="flex min-h-dvh flex-col lg:pl-sidebar">
                     <header
-                      className="sticky top-0 z-20 flex h-topbar items-center gap-2 border-secondary border-b bg-primary px-2 sm:gap-3 sm:px-4 lg:px-6"
+                      className="sticky top-0 z-20 flex min-h-topbar flex-wrap items-center gap-2 border-secondary border-b bg-primary px-2 py-2 sm:gap-3 sm:px-4 lg:px-6"
                       data-ui
                     >
                       <Link
@@ -70,10 +70,10 @@ export function AppShell({ me, can }: { me: Me; can: (p?: string) => boolean }) 
                       >
                         <Logo className="block h-auto w-24" title={t('common.logoAlt')} />
                       </Link>
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-[1_1_8rem]">
                         <SearchBar />
                       </div>
-                      <div className="flex shrink-0 items-center gap-1">
+                      <div className="ml-auto flex shrink-0 items-center gap-1">
                         <ShareButton />
                         <NotificationBell />
                         <UserMenu me={me} />

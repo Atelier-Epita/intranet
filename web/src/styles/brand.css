@@ -64,6 +64,11 @@
   --color-text-brand-secondary_hover: var(--color-neutral-950);
   --color-text-brand-tertiary: var(--color-neutral-800);
   --color-text-brand-tertiary_alt: var(--color-neutral-800);
+  /* Untitled's lighter greys miss AA here: 4.5:1 for text, 3:1 for icon-only controls. */
+  --color-text-placeholder: var(--color-neutral-600);
+  --color-text-quaternary: var(--color-neutral-600);
+  --color-fg-quaternary: var(--color-neutral-500);
+  --color-fg-quaternary_hover: var(--color-neutral-600);
   --color-border-brand: var(--color-neutral-950);
   --color-focus-ring: var(--color-neutral-950);
   --color-fg-brand-primary: var(--color-brand-600);
@@ -101,6 +106,9 @@
     --color-text-brand-secondary_hover: var(--color-brand-300);
     --color-text-brand-tertiary: var(--color-brand-400);
     --color-text-brand-tertiary_alt: var(--color-brand-400);
+    --color-text-placeholder: var(--color-neutral-400);
+    --color-fg-quaternary: var(--color-neutral-500);
+    --color-fg-quaternary_hover: var(--color-neutral-400);
     --color-border-brand: var(--color-brand-500);
     --color-focus-ring: var(--color-brand-500);
     --color-bg-brand-solid: var(--color-brand-500);

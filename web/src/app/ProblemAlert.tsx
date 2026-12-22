@@ -26,7 +26,7 @@ export function useProblemMessage(): (err: unknown) => string {
 }
 
 const BUTTON =
-  'inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-1.5 font-semibold text-sm shadow-xs outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2';
+  'touch-target relative inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-1.5 font-semibold text-sm shadow-xs outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2';
 const PRIMARY = `${BUTTON} bg-brand-solid text-black hover:bg-brand-solid_hover`;
 const SECONDARY = `${BUTTON} bg-primary text-secondary ring-1 ring-primary ring-inset hover:bg-primary_hover`;
 

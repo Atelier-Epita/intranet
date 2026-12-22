@@ -46,6 +46,7 @@
   .public-nav [data-item="poles"] {
     display: block;
     flex: 1;
+    min-width: 0;
   }
   .public-nav a {
     width: 100%;
@@ -54,6 +55,8 @@
     justify-content: center;
     gap: 0.25rem;
     font-size: 0.75rem;
+    text-align: center;
+    overflow-wrap: anywhere;
   }
   .public-nav a[aria-current="page"] {
     border-top-color: var(--color-brand-500);

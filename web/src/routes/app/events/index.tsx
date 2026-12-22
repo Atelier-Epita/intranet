@@ -3,10 +3,12 @@ import { guard } from '../../../app/guard';
 import { PlanningPage, type PlanningSearch } from '../../../features/events/PlanningPage';
 import { EVENT_MODALS, VIEWS } from '../../../features/events/search';
 import { isIsoDay } from '../../../lib/dates';
+import { memberHead } from '../../../lib/head';
 import { Permissions } from '../../../lib/permissions';
 import { searchText } from '../../../lib/searchText';
 
 export const Route = createFileRoute('/app/events/')({
+  head: memberHead('eventsApp.title'),
   beforeLoad: guard(Permissions.eventsRead),
   validateSearch: (search: Record<string, unknown>): PlanningSearch => ({
     view: VIEWS.find((v) => v === search.view),

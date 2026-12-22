@@ -26,7 +26,7 @@ export function InventoryTab({ project }: { project: Project }) {
         {can(Permissions.inventoryCreate) && (
           <Link
             to="/app/inventory/new"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 font-semibold text-secondary text-sm shadow-xs outline-focus-ring ring-1 ring-primary ring-inset hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="touch-target relative inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 font-semibold text-secondary text-sm shadow-xs outline-focus-ring ring-1 ring-primary ring-inset hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <Plus className="size-4" aria-hidden="true" />
             {t('projects.inventory.add')}

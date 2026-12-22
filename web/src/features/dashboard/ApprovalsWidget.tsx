@@ -65,6 +65,7 @@ export function ApprovalsWidget() {
       icon={ClipboardCheck}
       query={query}
       empty={t('dashboard.approvals.empty')}
+      loadingRows={1}
       row={(row) => (
         <WidgetRow
           key={row.key}

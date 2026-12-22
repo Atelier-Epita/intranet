@@ -1,9 +1,11 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { parseSalesSearch, SALES_SECTIONS } from '../../../features/sales/access';
 import { ProductsPage } from '../../../features/sales/ProductsPage';
+import { memberHead } from '../../../lib/head';
 import { Permissions } from '../../../lib/permissions';
 
 export const Route = createFileRoute('/app/sales/')({
+  head: memberHead('sales.sections.products'),
   // The menu links here: users who cannot read products land on their first section.
   beforeLoad: ({ context: { can } }) => {
     if (can(Permissions.salesProductRead)) return;

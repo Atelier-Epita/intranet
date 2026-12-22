@@ -132,7 +132,8 @@ export const Avatar = ({
     }
 
     if (initials) {
-      return <span className={cx('text-quaternary', styles[size].initials)}>{initials}</span>;
+      // Atelier: secondary instead of quaternary, for AA contrast on the grey disc.
+      return <span className={cx('text-secondary', styles[size].initials)}>{initials}</span>;
     }
 
     if (PlaceholderIcon) {

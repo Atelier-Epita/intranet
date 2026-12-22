@@ -32,7 +32,7 @@ export function RecruitmentPage() {
           >
             <span
               aria-hidden="true"
-              className="absolute flex size-9 items-center justify-center rounded-full bg-brand-500 font-bold font-mono text-[#222838] text-sm max-md:top-0 max-md:-left-[1.2rem] md:-top-[1.2rem] md:left-0"
+              className="absolute flex size-9 items-center justify-center rounded-full bg-brand-500 font-bold font-mono text-neutral-950 text-sm max-md:top-0 max-md:-left-[1.2rem] md:-top-[1.2rem] md:left-0"
             >
               {index + 1}
             </span>

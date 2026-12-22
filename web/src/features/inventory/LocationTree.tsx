@@ -163,7 +163,7 @@ function NodeRow(props: {
           aria-label={t(`inventory.locations.${isExpanded ? 'collapse' : 'expand'}`, {
             name: node.name,
           })}
-          className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-quaternary hover:bg-secondary"
+          className="touch-target relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-quaternary hover:bg-secondary"
         >
           <ChevronRight
             className={cx('size-4 transition-transform', isExpanded && 'rotate-90')}
