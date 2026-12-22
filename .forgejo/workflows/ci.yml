@@ -96,12 +96,23 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.forgejo/actions/go
+      # Build cache and test results of this module: Go skips the packages whose inputs did not change.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/gotest
+          key: gotest-${{ runner.os }}-${{ needs.cfg.outputs.long == 'true' && 'race' || 'fast' }}-${{ matrix.m }}-${{ hashFiles(format('{0}/**', matrix.m), 'pkg/**', 'go.work', 'go.work.sum') }}
+          restore-keys: gotest-${{ runner.os }}-${{ needs.cfg.outputs.long == 'true' && 'race' || 'fast' }}-${{ matrix.m }}-
       - working-directory: ${{ matrix.m }}
         env:
           M: ${{ matrix.m }}
-          FLAGS: ${{ needs.cfg.outputs.long == 'true' && '-race' || '-count=1' }}
+          RACE: ${{ needs.cfg.outputs.long == 'true' }}
+          FRESH: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
-          go test "$FLAGS" -covermode=atomic -coverprofile=c.out ./...
+          export GOCACHE="$HOME/.cache/gotest"
+          flags=("-race=$RACE")
+          # Manual runs ignore cached results. So does mcp: it reads the specs of the other modules, which Go does not track.
+          if [ "$FRESH" = true ] || [ "$M" = services/mcp ]; then flags+=(-count=1); fi
+          go test "${flags[@]}" -covermode=atomic -coverprofile=c.out ./...
           t=$(go tool cover -func=c.out | awk '/^total:/{print substr($3, 1, length($3) - 1)}')
           echo "$M: $t%" >> "$GITHUB_STEP_SUMMARY"
           awk -v t="$t" -v m="$COV" 'BEGIN{exit !(t >= m)}' || { echo "::error::$M coverage $t% < $COV%"; exit 1; }
