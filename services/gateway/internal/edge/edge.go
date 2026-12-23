@@ -66,7 +66,7 @@ func CORS(o Origins) gin.HandlerFunc {
 		if ok {
 			h.Set("Access-Control-Allow-Origin", origin)
 			h.Set("Access-Control-Allow-Credentials", "true")
-			h.Set("Access-Control-Expose-Headers", "X-Request-Id, Retry-After, X-Cache")
+			h.Set("Access-Control-Expose-Headers", "Content-Disposition, X-Request-Id, Retry-After, X-Cache")
 		}
 		if c.Request.Method == http.MethodOptions && c.GetHeader("Access-Control-Request-Method") != "" {
 			if ok {

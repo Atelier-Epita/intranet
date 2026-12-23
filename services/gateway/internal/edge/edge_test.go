@@ -62,6 +62,7 @@ func TestCORS(t *testing.T) {
 	w := do(e, http.MethodOptions, "/v1/x", "", map[string]string{"Origin": "http://localhost:3000", "Access-Control-Request-Method": "POST"})
 	if w.Code != 204 || w.Header().Get("Access-Control-Allow-Origin") != "http://localhost:3000" ||
 		w.Header().Get("Access-Control-Allow-Credentials") != "true" ||
+		!strings.Contains(w.Header().Get("Access-Control-Expose-Headers"), "Content-Disposition") || // names of the downloads
 		!strings.Contains(w.Header().Get("Access-Control-Allow-Headers"), "X-Atl-Admin-Mode") {
 		t.Fatalf("preflight: %d %v", w.Code, w.Header())
 	}
