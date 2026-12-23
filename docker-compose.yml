@@ -271,6 +271,8 @@ services:
       MONGO_DATABASE: projects
       AUTHZ_URL: http://authz:8081
       INVENTORY_URL: http://inventory:8085
+      SALES_URL: http://sales:8095
+      PROJECTS_PUBLIC_URL: http://${PUBLIC_HOST:-localhost}:3000
     depends_on: {mongo: {condition: service_healthy}, kafka: {condition: service_healthy}}
 
   sales:
@@ -286,6 +288,7 @@ services:
       FINANCE_URL: http://finance:8091
       PROJECTS_URL: http://projects:8088
       INVENTORY_URL: http://inventory:8085
+      FILES_URL: http://files:8084
     depends_on: {mongo: {condition: service_healthy}, kafka: {condition: service_healthy}}
 
   finance:
@@ -455,7 +458,7 @@ services:
       MONGO_DATABASE: devices
       AUTHZ_URL: http://authz:8081
       INVENTORY_URL: http://inventory:8085
-      SALES_URL: http://sales:8095
+      PROJECTS_URL: http://projects:8088
     depends_on: {mongo: {condition: service_healthy}, kafka: {condition: service_healthy}}
 
   # Discord bot (docs/specs/discord.md). Disabled (routes 503, /config enabled=false) until DISCORD_BOT_TOKEN is set.
