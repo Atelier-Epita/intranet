@@ -17,6 +17,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/facturx"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/layout"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/pdf"
 )
 
@@ -44,7 +45,7 @@ func day(iso string) time.Time {
 // Document returns the printable document of an issued invoice (buyer identity decrypted).
 func (s *Service) Document(ctx context.Context, inv Invoice) (doc.Document, error) {
 	d := doc.Document{TypeCode: doc.TypeInvoice, Title: "FACTURE", Number: inv.Number, IssueDate: day(inv.IssueDate), DueDate: day(inv.DueDate),
-		ServiceDate: frDate(inv.ServiceDate), Subject: inv.Subject, Lines: inv.Lines, Totals: inv.Totals, Notes: inv.Notes,
+		ServiceDate: frDate(inv.ServiceDate), Subject: inv.Subject, Lines: inv.Lines, Totals: inv.Totals, Print: inv.Print, Notes: inv.Notes,
 		VATExemptionReason: inv.VATExemptionReason, Draft: !inv.Issued()}
 	if inv.Kind == KindCreditNote {
 		d.TypeCode, d.Title = doc.TypeCreditNote, "AVOIR"
@@ -90,13 +91,51 @@ func (s *Service) Preview(ctx context.Context, inv Invoice) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	_ = s.Media.Load(ctx, &d) // unread pictures are only named
 	return pdf.Render(d)
 }
 
-// FacturX returns the PDF with its embedded CII XML, and the XML, of an issued invoice.
-func (s *Service) FacturX(ctx context.Context, inv Invoice) ([]byte, []byte, error) {
+// PDF returns the Factur-X PDF of an issued invoice. Without pictures it is rendered again, with the
+// same bytes; with pictures the archived file is read, and rendered again when it cannot be.
+func (s *Service) PDF(ctx context.Context, inv Invoice) ([]byte, error) {
+	if inv.PDF != nil && inv.PDF.State == PDFReady && len(layout.Of(inv.Lines, inv.Print).Figures) > 0 {
+		b, err := s.Files.Content(ctx, inv.PDF.FileID)
+		if err == nil && digest(b) == inv.PDF.SHA256 {
+			return b, nil
+		}
+		s.Log.WarnContext(ctx, "archived invoice not readable, rendered again", "invoice", inv.ID, "err", err)
+	}
+	b, _, err := s.FacturX(ctx, inv)
+	return b, err
+}
+
+// XML returns the CII XML of an issued invoice.
+func (s *Service) XML(ctx context.Context, inv Invoice) ([]byte, error) {
 	d, err := s.Document(ctx, inv)
 	if err != nil {
+		return nil, err
+	}
+	return facturx.XML(d), nil
+}
+
+func digest(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+// FacturX renders the PDF with its embedded CII XML, and the XML, of an issued invoice. Pictures that
+// cannot be read are only named.
+func (s *Service) FacturX(ctx context.Context, inv Invoice) ([]byte, []byte, error) {
+	return s.facturX(ctx, inv, false)
+}
+
+// facturX fails when complete is set and the files service cannot give the pictures.
+func (s *Service) facturX(ctx context.Context, inv Invoice, complete bool) ([]byte, []byte, error) {
+	d, err := s.Document(ctx, inv)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := s.Media.Load(ctx, &d); err != nil && complete {
 		return nil, nil, err
 	}
 	base, err := pdf.Render(d)
@@ -109,6 +148,10 @@ func (s *Service) FacturX(ctx context.Context, inv Invoice) ([]byte, []byte, err
 	return out, x, err
 }
 
+// completeAttempts is how many times the archiving waits for unreadable pictures (about a day). Past
+// it the PDF only names them: the legal document must not depend on a picture lost by the storage.
+const completeAttempts = 8
+
 // Archive renders the Factur-X PDF of an issued invoice, stores it through the files service
 // (owner: the invoice ARN) and records its e-invoicing platform state (not for imported invoices,
 // which were already transmitted by their original system).
@@ -116,7 +159,7 @@ func (s *Service) Archive(ctx context.Context, inv Invoice) (Invoice, error) {
 	if !inv.Issued() || inv.PDF == nil || inv.PDF.State == PDFReady {
 		return inv, nil
 	}
-	data, _, err := s.FacturX(ctx, inv)
+	data, _, err := s.facturX(ctx, inv, inv.PDF.Attempts < completeAttempts)
 	var id string
 	if err == nil {
 		parents := []string{}
@@ -137,8 +180,7 @@ func (s *Service) Archive(ctx context.Context, inv Invoice) (Invoice, error) {
 		inv.PDF = &p
 		return inv, err
 	}
-	sum := sha256.Sum256(data)
-	p.State, p.FileID, p.SHA256, p.FacturX, p.LastError, p.NextAttemptAt = PDFReady, id, hex.EncodeToString(sum[:]), true, "", nil
+	p.State, p.FileID, p.SHA256, p.FacturX, p.LastError, p.NextAttemptAt = PDFReady, id, digest(data), true, "", nil
 	if !inv.Imported {
 		p.PlatformState = platformNotConfigured
 	}

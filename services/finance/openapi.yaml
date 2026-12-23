@@ -24,6 +24,9 @@ info:
     Quotes: `draft → sent → signed` (or `rejected`, `expired`). The customer signs in Documenso; only signed
     quotes are converted into invoices.
 
+    Lines of quotes and invoices form a tree (`parent_id`) with their personalisation. The document always
+    stores the whole tree; `print` only changes the PDF. Conversions and credit notes copy both.
+
     Capabilities: quote, invoice, purchase, expense and budget responses (single documents and list items)
     carry `capabilities`, the actions the caller may perform now, computed per request from authz decisions
     (one CheckMany per response, cached for the request) and the document state; authz failures count as
@@ -216,7 +219,7 @@ paths:
       operationId: previewQuote
       summary: Watermarked PDF of a form not saved yet (nothing is stored)
       x-permission: finance.quote.create or finance.quote.update
-      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/QuoteInput'}}}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/QuotePreviewInput'}}}}
       responses:
         '200': {$ref: '#/components/responses/PDF'}
         default: {$ref: '#/components/responses/Problem'}
@@ -394,7 +397,9 @@ paths:
       tags: [quotes]
       operationId: getQuotePDF
       summary: Quote PDF (watermarked while draft)
+      description: 'The query parameters try another layout on a draft; 409 `print_frozen` on any other document.'
       x-permission: finance.quote.read
+      parameters: [{$ref: '#/components/parameters/printOptions'}, {$ref: '#/components/parameters/printPersonalization'}, {$ref: '#/components/parameters/printImages'}]
       responses:
         '200': {$ref: '#/components/responses/PDF'}
         default: {$ref: '#/components/responses/Problem'}
@@ -440,7 +445,7 @@ paths:
       operationId: previewInvoice
       summary: Watermarked PDF of a form not saved yet (nothing is stored)
       x-permission: finance.invoice.create or finance.invoice.update
-      requestBody: {$ref: '#/components/requestBodies/InvoiceInput'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/InvoicePreviewInput'}}}}
       responses:
         '200': {$ref: '#/components/responses/PDF'}
         default: {$ref: '#/components/responses/Problem'}
@@ -548,7 +553,9 @@ paths:
       tags: [invoices]
       operationId: getInvoicePDF
       summary: Draft preview or issued Factur-X PDF (header X-Content-SHA256 equals the archived file hash)
+      description: 'The query parameters try another layout on a draft; 409 `print_frozen` on any other document.'
       x-permission: finance.invoice.read
+      parameters: [{$ref: '#/components/parameters/printOptions'}, {$ref: '#/components/parameters/printPersonalization'}, {$ref: '#/components/parameters/printImages'}]
       responses:
         '200': {$ref: '#/components/responses/PDF'}
         default: {$ref: '#/components/responses/Problem'}
@@ -1019,6 +1026,9 @@ components:
     session: {type: apiKey, in: cookie, name: atl_session}
     apiKey: {type: http, scheme: bearer}
   parameters:
+    printOptions: {name: options, in: query, description: Drafts only, schema: {type: string, enum: [tree, summary]}}
+    printPersonalization: {name: personalization, in: query, description: Drafts only, schema: {type: boolean}}
+    printImages: {name: images, in: query, description: Drafts only, schema: {type: boolean}}
     id: {name: id, in: path, required: true, schema: {type: string}, description: Document ULID}
     txid: {name: id, in: path, required: true, schema: {type: string}, description: Bank transaction ID (bank-sync)}
     limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
@@ -1147,6 +1157,17 @@ components:
       required: [items]
       properties: {items: {type: array, items: {$ref: '#/components/schemas/Party'}}, next_cursor: {type: string}}
     Line:
+      description: Line of a quote or an invoice
+      allOf:
+        - $ref: '#/components/schemas/PricedLine'
+        - type: object
+          properties:
+            id: {type: string, description: 'ULID, unique in the document; given by the server when missing'}
+            parent_id: {type: string, description: "Line this one is an option or a component of. The parent comes first in the list; at most 4 levels below a root line; adjustment lines have neither parent nor children. The quantity is the total one, not per parent unit"}
+            product_id: {type: string, maxLength: 64, description: Sales article}
+            order_line_id: {type: string, maxLength: 64, description: Line of the sales order}
+            personalization: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/Personalization'}}
+    PricedLine:
       type: object
       required: [description, quantity, unit_price_cents, vat_rate_bp]
       properties:
@@ -1159,6 +1180,34 @@ components:
         discount_bp: {type: integer, minimum: 0, maximum: 10000}
         net_cents: {type: integer, readOnly: true}
         vat_cents: {type: integer, readOnly: true, description: Informative}
+    Personalization:
+      type: object
+      required: [key, label, type]
+      description: Text, files or pictures given for a line
+      properties:
+        key: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$', description: Unique in the line}
+        label: {type: string, maxLength: 100}
+        type: {type: string, enum: [text, file, image]}
+        text: {type: string, maxLength: 2000}
+        files:
+          type: array
+          maxItems: 10
+          description: "At most 200 different files per document. Only `id` is read: the rest comes from the files service. A file the document does not have yet must be readable by the caller (422 `not_readable` on `lines[0].personalization.<key>`)"
+          items:
+            type: object
+            required: [id]
+            properties:
+              id: {type: string}
+              name: {type: string, readOnly: true}
+              content_type: {type: string, readOnly: true}
+              sha256: {type: string, readOnly: true}
+    Print:
+      type: object
+      description: How the PDF shows the lines. Amounts, totals and Factur-X data never depend on it. Frozen with the lines; missing in an update, it does not change
+      properties:
+        options: {type: string, enum: [tree, summary], default: tree, description: "`tree`: options under their line; `summary`: root lines, then one line per identical option"}
+        personalization: {type: boolean, default: true, description: Texts and file names under the lines}
+        images: {type: boolean, default: true, description: 'Each picture once, small, at the end; files are never attached'}
     Totals:
       type: object
       properties:
@@ -1202,6 +1251,12 @@ components:
                 type: object
                 description: Absent once signed. The one of the Atelier is only given to the user who made the request
                 properties: {token: {type: string}, signing_url: {type: string}, qr: {type: string, description: PNG data URL}}
+    QuotePreviewInput:
+      allOf:
+        - $ref: '#/components/schemas/QuoteInput'
+        - type: object
+          properties:
+            id: {type: string, description: 'Document being edited, when there is one: its files are not checked again. 404 when the caller cannot read it'}
     QuoteStatus: {type: string, enum: [draft, sent, signed, rejected, expired]}
     QuoteInput:
       type: object
@@ -1212,7 +1267,8 @@ components:
         customer_id: {type: string}
         order_id: {type: string, description: Sales order the document belongs to; set at creation only}
         subject: {type: string, maxLength: 300}
-        lines: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/Line'}}
+        lines: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/Line'}}
+        print: {$ref: '#/components/schemas/Print'}
         notes: {type: string}
         valid_until: {type: string, format: date}
     Quote:
@@ -1233,6 +1289,12 @@ components:
             signature: {$ref: '#/components/schemas/Signature'}
             invoice_id: {type: string}
             created_at: {type: string, format: date-time}
+    InvoicePreviewInput:
+      allOf:
+        - $ref: '#/components/schemas/InvoiceInput'
+        - type: object
+          properties:
+            id: {type: string, description: 'Document being edited, when there is one: its files are not checked again. 404 when the caller cannot read it'}
     InvoiceStatus: {type: string, enum: [draft, issued, partially_paid, paid]}
     InvoiceInput:
       type: object
@@ -1243,7 +1305,8 @@ components:
         customer_id: {type: string}
         order_id: {type: string, description: Sales order the document belongs to; set at creation only}
         subject: {type: string, maxLength: 300}
-        lines: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/Line'}}
+        lines: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/Line'}}
+        print: {$ref: '#/components/schemas/Print'}
         notes: {type: string}
         service_date: {type: string, format: date}
         operation_category: {type: string, enum: [goods, services, mixed], default: services}
@@ -1366,7 +1429,7 @@ components:
           minItems: 1
           items:
             allOf:
-              - $ref: '#/components/schemas/Line'
+              - $ref: '#/components/schemas/PricedLine'
               - type: object
                 properties: {id: {type: string, readOnly: true}, item_id: {type: string, description: Inventory consumable}}
     Purchase:

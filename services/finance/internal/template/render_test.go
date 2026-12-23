@@ -103,11 +103,11 @@ func TestViewOf(t *testing.T) {
 		len(v.Buyer.Address) != 1 || v.Buyer.Address[0] != "France" || v.Status != nil {
 		t.Errorf("view %+v", v)
 	}
-	usual, full, least := Samples()[0], Samples()[1], Samples()[2]
-	if l := usual.Lines[1]; l.Quantity != "2,5" || l.Discount != "Remise 10\u00a0%" || l.VATRate != "TVA 20\u00a0%" {
+	usual, full, least := Samples()[0], Samples()[2], Samples()[3]
+	if l := usual.Lines[7]; l.Quantity != "2,5" || l.Discount != "Remise 10\u00a0%" || l.VATRate != "TVA 20\u00a0%" {
 		t.Errorf("line %+v", l)
 	}
-	if l := usual.Lines[0]; l.Title != "Broderie logo personnalisé" || l.Details != "Prestation de service" {
+	if l := usual.Lines[0]; l.Title != "Sweat à capuche" || l.Details != "Taille M, bleu marine" {
 		t.Errorf("description %+v", l)
 	}
 	if usual.Bank.RIB != "30006 00001 12345678901 89" || len(full.Totals.VAT) != 2 || least.Bank != nil || least.Payment.Delay != "À réception de la facture" {

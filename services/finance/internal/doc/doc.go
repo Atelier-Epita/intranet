@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Atelier-Epita/intranet/services/finance/internal/layout"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 )
 
@@ -91,9 +92,13 @@ type Document struct {
 	Seller      Party
 	Buyer       Party
 	Lines       []money.Line
-	Totals      money.Totals
-	PaidCents   int64
-	Notes       string
+	// Print is how the lines are printed; the e-invoicing data does not depend on it.
+	Print layout.Print
+	// Pictures are the pictures that could be read, by figure key; the others are only named.
+	Pictures  map[string]layout.Picture
+	Totals    money.Totals
+	PaidCents int64
+	Notes     string
 	// Mentions are the legal mentions printed at the bottom (and exported as CII notes).
 	Mentions []Note
 	// PrecedingNumber and PrecedingDate reference the invoice a credit note corrects.
@@ -112,3 +117,6 @@ type Document struct {
 
 // DueCents returns the amount left to pay.
 func (d Document) DueCents() int64 { return d.Totals.GrossCents - d.PaidCents }
+
+// Layout returns the lines as they are printed.
+func (d Document) Layout() layout.Layout { return layout.Of(d.Lines, d.Print) }

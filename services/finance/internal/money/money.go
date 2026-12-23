@@ -16,7 +16,7 @@ import (
 
 // Limits.
 const (
-	MaxLines       = 200
+	MaxLines       = 500
 	MaxQuantity    = 1_000_000_000  // milli-units (one million units)
 	MaxUnitPrice   = 10_000_000_000 // cents (100 million euros)
 	MaxDescription = 1000
@@ -35,8 +35,14 @@ func ValidRate(bp int) bool { return slices.Contains(Rates, bp) }
 // quantity is negative and its unit price positive, so its net amount is negative.
 const KindAdjustment = "adjustment"
 
-// Line is a document line. NetCents and VATCents are computed.
+// Line is a document line. NetCents and VATCents are computed. Lines form a tree through ParentID
+// (options and bundle components, see tree.go); the amounts do not depend on it.
 type Line struct {
+	ID       string `bson:"id,omitempty" json:"id,omitempty"`
+	ParentID string `bson:"parent_id,omitempty" json:"parent_id,omitempty"`
+	// ProductID and OrderLineID are the sales article and order line the line comes from.
+	ProductID      string `bson:"product_id,omitempty" json:"product_id,omitempty"`
+	OrderLineID    string `bson:"order_line_id,omitempty" json:"order_line_id,omitempty"`
 	Kind           string `bson:"kind,omitempty" json:"kind,omitempty"`
 	Description    string `bson:"description" json:"description"`
 	Quantity       int64  `bson:"quantity" json:"quantity"`
@@ -46,6 +52,8 @@ type Line struct {
 	DiscountBP     int    `bson:"discount_bp" json:"discount_bp"`
 	NetCents       int64  `bson:"net_cents" json:"net_cents"`
 	VATCents       int64  `bson:"vat_cents" json:"vat_cents"`
+	// Personalization is what was filled for this line.
+	Personalization []Personalization `bson:"personalization,omitempty" json:"personalization,omitempty"`
 }
 
 // RateTotal is the VAT breakdown of one rate.
@@ -154,6 +162,7 @@ func Validate(lines []Line, required bool) map[string]string {
 			f[key+"discount_bp"] = "range"
 		}
 	}
+	validateTree(lines, f)
 	if len(f) == 0 && len(NegativeRates(lines)) > 0 {
 		f["lines"] = "negative_total"
 	}

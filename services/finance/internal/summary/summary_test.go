@@ -52,7 +52,7 @@ func TestPending(t *testing.T) {
 	member, treasurer := testenv.As(testenv.Member), testenv.As(testenv.Treasurer)
 	line := money.Line{Description: "PLA", Quantity: 1000, UnitPriceCents: 10000, VATRateBP: 2000}
 	for range 2 {
-		p, err := e.Purchases.Prepare(member, purchase.Input{SiteID: "paris", Title: "Filament", Lines: []purchase.Line{{Line: line}}})
+		p, err := e.Purchases.Prepare(member, purchase.Input{SiteID: "paris", Title: "Filament", Lines: []purchase.Line{purchase.LineOf(line)}})
 		if err == nil {
 			_, err = e.Purchases.Create(member, p)
 		}

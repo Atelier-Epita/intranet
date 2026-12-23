@@ -13,6 +13,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/pdfx"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/layout"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 )
 
@@ -33,15 +34,17 @@ const (
 )
 
 type renderer struct {
-	f *fpdf.Fpdf
-	d doc.Document
+	f      *fpdf.Fpdf
+	d      doc.Document
+	layout layout.Layout
 }
 
 // Render returns the PDF bytes of d.
 func Render(d doc.Document) ([]byte, error) { return render(d, nil) }
 
-// render draws d, then end (when set) after the mentions.
+// render draws d, then end (when set) after the mentions and pictures.
 func render(d doc.Document, end func(*renderer)) ([]byte, error) {
+	d = printable(d)
 	f := fpdf.New("P", "mm", "A4", "")
 	f.SetCompression(true)
 	f.SetCatalogSort(true)
@@ -57,7 +60,7 @@ func render(d doc.Document, end func(*renderer)) ([]byte, error) {
 	f.SetProducer(Producer, true)
 	f.SetLang("fr-FR")
 	f.AliasNbPages("{nb}")
-	r := &renderer{f: f, d: d}
+	r := &renderer{f: f, d: d, layout: printableLayout(d.Layout())}
 	f.SetFooterFunc(r.footer)
 	f.AddPage()
 	r.watermark()
@@ -66,6 +69,7 @@ func render(d doc.Document, end func(*renderer)) ([]byte, error) {
 	r.table()
 	r.totals()
 	r.mentions()
+	r.pictures()
 	if end != nil {
 		end(r)
 	}

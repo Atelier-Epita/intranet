@@ -1,9 +1,11 @@
 package template
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"strings"
 	"time"
 
@@ -60,17 +62,42 @@ type Service struct {
 // ARN identifies a version.
 func ARN(id string) arn.ARN { return access.ARN(access.TypeTemplate, arn.Wildcard, id) }
 
-// Seed publishes the built-in template as version 1 on a new database.
+// publisher is the author of the versions made from the built-in template.
+const publisher = "finance"
+
+// Seed publishes the built-in template: as version 1 on a new database, then as a new version when
+// a release changes it. A template published or chosen by staff is never replaced: the current
+// version must be the last one the service published.
 func (s *Service) Seed(ctx context.Context) error {
-	n, err := s.Store.Templates.CountDocuments(ctx, bson.D{}, options.Count().SetLimit(1))
-	if err != nil || n > 0 {
+	cur, err := s.Current(ctx)
+	note := "Modèle d'origine"
+	switch {
+	case err == nil:
+		last, err := s.lastBuiltin(ctx)
+		if err != nil || last.ID != cur.ID {
+			return err
+		}
+		stored, err := s.bundle(ctx, cur.ID)
+		if err != nil || maps.EqualFunc(stored, Builtin(), bytes.Equal) {
+			return err
+		}
+		note = "Mise à jour du modèle d'origine"
+	case !errors.Is(err, errNotFound):
 		return err
 	}
-	ctx = principal.ServiceContext(ctx, "finance")
-	if _, err = s.insert(ctx, Builtin(), "Modèle d'origine"); errors.Is(err, errConflict) {
+	if _, err = s.insert(principal.ServiceContext(ctx, publisher), Builtin(), note); errors.Is(err, errConflict) {
 		return nil // another replica was faster
 	}
 	return err
+}
+
+// lastBuiltin returns the last version published by the service, the zero value without any.
+func (s *Service) lastBuiltin(ctx context.Context) (Version, error) {
+	v, err := s.firstOf(ctx, bson.D{{Key: "published_by", Value: publisher}}, bson.D{{Key: "number", Value: -1}})
+	if errors.Is(err, errNotFound) {
+		return Version{}, nil
+	}
+	return v, err
 }
 
 // List returns the versions, newest first.
@@ -101,8 +128,12 @@ func (s *Service) Current(ctx context.Context) (Version, error) {
 }
 
 func (s *Service) first(ctx context.Context, sort bson.D) (Version, error) {
+	return s.firstOf(ctx, bson.D{}, sort)
+}
+
+func (s *Service) firstOf(ctx context.Context, filter, sort bson.D) (Version, error) {
 	var v Version
-	err := s.Store.Templates.FindOne(ctx, bson.D{}, options.FindOne().SetSort(sort)).Decode(&v)
+	err := s.Store.Templates.FindOne(ctx, filter, options.FindOne().SetSort(sort)).Decode(&v)
 	if mongox.IsNotFound(err) {
 		return v, errNotFound
 	}
@@ -203,11 +234,12 @@ func (s *Service) Download(ctx context.Context, id string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := sampleData()
+	sample := Samples()[0]
+	data, err := json.MarshalIndent(sample, "", "  ")
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	out, err := b.with(lib).with(Bundle{dataFile: data}).Zip()
+	out, err := b.with(lib).with(sample.pictures()).with(Bundle{dataFile: data}).Zip()
 	return out, failed(err)
 }
 
@@ -266,5 +298,3 @@ func failed(err error) error {
 	}
 	return problem.Internal(err)
 }
-
-func sampleData() ([]byte, error) { return json.MarshalIndent(Samples()[0], "", "  ") }

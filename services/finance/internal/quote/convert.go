@@ -24,8 +24,8 @@ func (s *Service) Convert(ctx context.Context, q Quote) (Quote, invoice.Invoice,
 	if q.InvoiceID != "" {
 		return q, invoice.Invoice{}, problem.Conflict("quote_converted", "the quote was already converted")
 	}
-	inv, err := s.Invoices.Prepare(ctx, invoice.Input{SiteID: q.SiteID, ProjectID: q.ProjectID, CustomerID: q.CustomerID,
-		Subject: q.Subject, Lines: append([]money.Line{}, q.Lines...), Notes: q.Notes, OrderID: q.OrderID})
+	inv, err := s.Invoices.PrepareFrom(ctx, invoice.Input{SiteID: q.SiteID, ProjectID: q.ProjectID, CustomerID: q.CustomerID,
+		Subject: q.Subject, Lines: append([]money.Line{}, q.Lines...), Notes: q.Notes, OrderID: q.OrderID, Print: &q.Print}, q.Lines)
 	if err != nil {
 		return q, inv, err
 	}
@@ -45,12 +45,14 @@ func (s *Service) Convert(ctx context.Context, q Quote) (Quote, invoice.Invoice,
 	return q, inv, store.Problem(err, "quote")
 }
 
-// Render returns the PDF of q with the current seller and customer details.
+// Render returns the PDF of q with the current seller and customer details. Pictures that cannot be
+// read are only named.
 func (s *Service) Render(ctx context.Context, q Quote) ([]byte, error) {
 	d, err := s.document(ctx, q)
 	if err != nil {
 		return nil, err
 	}
+	_ = s.Media.Load(ctx, &d)
 	return s.Templates.Render(ctx, q.TemplateID, d)
 }
 
@@ -64,7 +66,7 @@ func (s *Service) document(ctx context.Context, q Quote) (doc.Document, error) {
 	created, _ := time.Parse(time.DateOnly, q.CreatedAt.Format(time.DateOnly))
 	until, _ := time.Parse(time.DateOnly, q.ValidUntil)
 	d := doc.Document{TypeCode: doc.TypeQuote, Title: "Devis", Number: q.Number, IssueDate: created, DueDate: until,
-		Subject: q.Subject, Lines: q.Lines, Totals: q.Totals, Notes: q.Notes, Draft: q.Status == StatusDraft,
+		Subject: q.Subject, Lines: q.Lines, Totals: q.Totals, Print: q.Print, Notes: q.Notes, Draft: q.Status == StatusDraft,
 		Status: statusLabels[q.Status]}
 	seller, cfg := s.Invoices.SellerOf(ctx)
 	d.Seller, d.IBAN, d.BIC = invoice.SellerParty(seller), cfg.IBAN, cfg.BIC

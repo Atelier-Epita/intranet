@@ -32,6 +32,9 @@ func (s *Service) RequestSignature(ctx context.Context, q Quote, in esign.Input)
 	if err != nil {
 		return q, err
 	}
+	if err := s.Media.Load(ctx, &d); err != nil { // what is signed must be complete
+		return q, err
+	}
 	d.Status = doc.Status{} // the signed copy would keep "sent" forever
 	b, signer, err := s.Templates.RenderForSignature(ctx, q.TemplateID, d, cmp.Or(in.CustomerName, d.Buyer.Name))
 	if err != nil {

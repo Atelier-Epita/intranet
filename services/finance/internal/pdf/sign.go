@@ -40,7 +40,7 @@ func (r *renderer) zones(zones []Zone) []signing.Signer {
 		r.font("B", 9)
 		f.CellFormat(w, 5, z.Label, "", 2, "L", false, 0, "")
 		r.font("", 8.5)
-		f.CellFormat(w, 4.5, z.Name, "", 2, "L", false, 0, "")
+		f.CellFormat(w, 4.5, plain(z.Name), "", 2, "L", false, 0, "")
 		box := top + 10.5
 		f.SetDrawColor(160, 160, 160)
 		f.Rect(x, box, w, 22, "D")

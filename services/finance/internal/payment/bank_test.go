@@ -95,7 +95,7 @@ func TestBankMatching(t *testing.T) {
 func TestOutgoingSuggestions(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.As(testenv.Treasurer)
-	p, _ := e.Purchases.Prepare(ctx, purchase.Input{SiteID: "paris", Title: "Vis", Lines: []purchase.Line{{Line: testenv.Line("Vis", 1, 1000, 2000)}}})
+	p, _ := e.Purchases.Prepare(ctx, purchase.Input{SiteID: "paris", Title: "Vis", Lines: []purchase.Line{purchase.LineOf(testenv.Line("Vis", 1, 1000, 2000))}})
 	p, _ = e.Purchases.Create(ctx, p)
 	if _, err := e.Store.Purchases.UpdateOne(context.Background(), map[string]any{"_id": p.ID}, map[string]any{"$set": map[string]any{"status": purchase.StatusInvoiced}}); err != nil {
 		t.Fatal(err)

@@ -96,6 +96,7 @@ func ReadZip(data []byte) (Bundle, error) {
 		delete(b, name)
 	}
 	delete(b, dataFile)
+	maps.DeleteFunc(b, func(name string, _ []byte) bool { return strings.HasPrefix(name, pictureDir) })
 	if _, ok := b[mainFile]; !ok {
 		return nil, invalid("the archive has no main.typ")
 	}

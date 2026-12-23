@@ -36,7 +36,10 @@ func (s *Service) CreditNote(ctx context.Context, orig Invoice, in CreditInput) 
 		OrderID: orig.OrderID, CreditedNumber: orig.Number, CreditedIssueDate: orig.IssueDate, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now()}
 	err := cn.apply(Input{SiteID: orig.SiteID, ProjectID: orig.ProjectID, CustomerID: orig.CustomerID,
 		Subject: "Avoir sur la facture " + orig.Number, Lines: lines, Notes: reason, OperationCategory: orig.OperationCategory,
-		VATExemptionReason: orig.VATExemptionReason})
+		VATExemptionReason: orig.VATExemptionReason, Print: &orig.Print})
+	if err == nil {
+		err = s.Media.Resolve(ctx, cn.Lines, orig.Lines)
+	}
 	if err != nil {
 		return cn, err
 	}

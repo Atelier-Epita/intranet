@@ -27,8 +27,8 @@ func request(t *testing.T, e *testenv.Env, supplierID string) purchase.Purchase 
 	ctx := testenv.As(testenv.Member)
 	p, err := e.Purchases.Prepare(ctx, purchase.Input{SiteID: "paris", SupplierID: supplierID, Title: "Filament PLA",
 		Lines: []purchase.Line{
-			{Line: money.Line{Description: "PLA 1 kg", Quantity: 3000, Unit: "kg", UnitPriceCents: 1999, VATRateBP: 2000, DiscountBP: 1000}, ItemID: item},
-			{Line: money.Line{Description: "Port", Quantity: 1000, UnitPriceCents: 590, VATRateBP: 2000}},
+			{Description: "PLA 1 kg", Quantity: 3000, Unit: "kg", UnitPriceCents: 1999, VATRateBP: 2000, DiscountBP: 1000, ItemID: item},
+			{Description: "Port", Quantity: 1000, UnitPriceCents: 590, VATRateBP: 2000},
 		}})
 	if err == nil {
 		p, err = e.Purchases.Create(ctx, p)
@@ -54,7 +54,7 @@ func TestWorkflow(t *testing.T) {
 		t.Fatalf("receive before approval: %v", err)
 	}
 	p, err = e.Purchases.Update(testenv.As(testenv.Member), p, purchase.Input{SupplierID: sup.ID, Title: "Filament PLA",
-		Lines: []purchase.Line{{Line: money.Line{Description: "PLA 1 kg", Quantity: 3000, Unit: "kg", UnitPriceCents: 1999, VATRateBP: 2000, DiscountBP: 1000}, ItemID: item}}})
+		Lines: []purchase.Line{{Description: "PLA 1 kg", Quantity: 3000, Unit: "kg", UnitPriceCents: 1999, VATRateBP: 2000, DiscountBP: 1000, ItemID: item}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestRefuseCancelAndList(t *testing.T) {
 	if _, err := e.Purchases.Prepare(ctx, purchase.Input{SiteID: "paris", Title: "x", Account: "401000"}); problem.From(err).Fields["account"] == "" {
 		t.Fatal("account validation")
 	}
-	adj := purchase.Line{Line: money.Line{Kind: money.KindAdjustment, Description: "Remise", Quantity: -1000, UnitPriceCents: 10, VATRateBP: 2000}}
+	adj := purchase.Line{Kind: money.KindAdjustment, Description: "Remise", Quantity: -1000, UnitPriceCents: 10, VATRateBP: 2000}
 	if _, err := e.Purchases.Prepare(ctx, purchase.Input{SiteID: "paris", Title: "x", Lines: []purchase.Line{adj}}); problem.From(err).Fields["lines[0].kind"] != "oneof" {
 		t.Fatal("adjustment line on a purchase")
 	}

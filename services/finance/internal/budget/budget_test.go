@@ -26,13 +26,13 @@ func TestConsumption(t *testing.T) {
 	}
 	// Committed purchase of the project (100.00 HT), a pending one (ignored) and an approved claim (20.00 HT).
 	p, _ := e.Purchases.Prepare(ctx, purchase.Input{SiteID: "paris", ProjectID: project, Title: "Moteurs",
-		Lines: []purchase.Line{{Line: testenv.Line("Moteur", 2, 5000, 2000)}}})
+		Lines: []purchase.Line{purchase.LineOf(testenv.Line("Moteur", 2, 5000, 2000))}})
 	p, _ = e.Purchases.Create(ctx, p)
 	if _, err := e.Purchases.Move(ctx, p, purchase.StatusApproved, purchase.Decision{}); err != nil {
 		t.Fatal(err)
 	}
 	pending, _ := e.Purchases.Prepare(ctx, purchase.Input{SiteID: "paris", ProjectID: project, Title: "Autre",
-		Lines: []purchase.Line{{Line: testenv.Line("x", 1, 99999, 2000)}}})
+		Lines: []purchase.Line{purchase.LineOf(testenv.Line("x", 1, 99999, 2000))}})
 	_, _ = e.Purchases.Create(ctx, pending)
 	x, _ := e.Expenses.Prepare(testenv.As(testenv.Member), expense.Input{SiteID: "paris", BudgetID: b.ID, Title: "Vis", Date: "2026-10-01",
 		Category: "equipment", AmountCents: 2400, VATCents: 400})

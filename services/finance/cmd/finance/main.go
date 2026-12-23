@@ -21,6 +21,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/media"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/purchase"
@@ -70,8 +71,10 @@ func run(ctx context.Context) error {
 	customers := &party.Service{Store: st, Keys: keys, Role: party.RoleCustomer}
 	suppliers := &party.Service{Store: st, Keys: keys, Role: party.RoleSupplier}
 	sign := &esign.Service{Client: signing.New(cfg.SignaturesURL, "finance", signer), Redirect: cfg.SignedRedirect}
+	files := clients.NewFiles(cfg.FilesURL, signer)
+	docFiles := &media.Service{Files: files, Log: app.Log}
 	invoices := &invoice.Service{Store: st, Customers: customers, Keys: keys, Settings: sets, TZ: tz, Log: app.Log,
-		Org: clients.NewAuthz(cfg.AuthzURL, signer), Files: clients.NewFiles(cfg.FilesURL, signer), Esign: sign}
+		Org: clients.NewAuthz(cfg.AuthzURL, signer), Files: files, Media: docFiles, Esign: sign}
 	renderer, err := template.NewRenderer(cfg.Typst)
 	if err != nil {
 		return err
@@ -80,7 +83,7 @@ func run(ctx context.Context) error {
 	if err := templates.Seed(ctx); err != nil {
 		return err
 	}
-	quotes := &quote.Service{Store: st, Invoices: invoices, Esign: sign, Templates: templates, TZ: tz}
+	quotes := &quote.Service{Store: st, Invoices: invoices, Esign: sign, Templates: templates, Media: docFiles, TZ: tz}
 	if n, err := quotes.MigrateAccepted(ctx); err != nil {
 		return err
 	} else if n > 0 {

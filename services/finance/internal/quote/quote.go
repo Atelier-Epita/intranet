@@ -18,6 +18,8 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/layout"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/media"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/template"
@@ -67,6 +69,8 @@ type Quote struct {
 	Subject    string       `bson:"subject" json:"subject"`
 	Lines      []money.Line `bson:"lines" json:"lines"`
 	Totals     money.Totals `bson:"totals" json:"totals"`
+	// Print is how the PDF shows the lines, frozen with them.
+	Print      layout.Print `bson:"print" json:"print"`
 	Notes      string       `bson:"notes,omitempty" json:"notes,omitempty"`
 	ValidUntil string       `bson:"valid_until" json:"valid_until"`
 	InvoiceID  string       `bson:"invoice_id,omitempty" json:"invoice_id,omitempty"`
@@ -96,8 +100,10 @@ type Input struct {
 	CustomerID string       `json:"customer_id"`
 	Subject    string       `json:"subject"`
 	Lines      []money.Line `json:"lines"`
-	Notes      string       `json:"notes"`
-	ValidUntil string       `json:"valid_until"`
+	// Print keeps its value when missing (at creation, the default one).
+	Print      *layout.Print `json:"print"`
+	Notes      string        `json:"notes"`
+	ValidUntil string        `json:"valid_until"`
 	// OrderID links a new quote to its sales order (set at creation only).
 	OrderID string `json:"order_id"`
 }
@@ -111,6 +117,7 @@ func (q *Quote) apply(in Input, today string) error {
 	f.Check(valid.OptionalID(in.OrderID), "order_id", "invalid")
 	f.Check(valid.Max(in.Subject, 300), "subject", "max")
 	f.Check(valid.Max(in.Notes, 2000), "notes", "max")
+	f.Check(in.Print == nil || in.Print.Valid(), "print.options", "oneof")
 	f.Check(valid.Date(in.ValidUntil) && in.ValidUntil >= today, "valid_until", "date")
 	if err := f.Err(); err != nil {
 		return err
@@ -120,7 +127,12 @@ func (q *Quote) apply(in Input, today string) error {
 	if q.Lines == nil {
 		q.Lines = []money.Line{}
 	}
+	money.AssignIDs(q.Lines)
 	q.Totals = money.Compute(q.Lines)
+	q.Print = q.Print.OrDefault()
+	if in.Print != nil {
+		q.Print = in.Print.OrDefault()
+	}
 	return nil
 }
 
@@ -131,6 +143,7 @@ type Service struct {
 	Esign    *esign.Service
 	// Templates prints the quotes.
 	Templates *template.Service
+	Media     *media.Service
 	TZ        *time.Location
 	Clock     clock.Func
 }
@@ -149,9 +162,17 @@ func (s *Service) Load(ctx context.Context, id string) (Quote, error) {
 
 // Prepare validates in and returns a new, unsaved draft quote.
 func (s *Service) Prepare(ctx context.Context, in Input) (Quote, error) {
+	return s.PrepareFrom(ctx, in, nil)
+}
+
+// PrepareFrom is Prepare for lines edited from known ones: the files of known are not checked again.
+func (s *Service) PrepareFrom(ctx context.Context, in Input, known []money.Line) (Quote, error) {
 	q := Quote{ID: ids.New(), Version: 1, Status: StatusDraft, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now(),
 		OrderID: in.OrderID}
-	return q, q.apply(in, s.today())
+	if err := q.apply(in, s.today()); err != nil {
+		return q, err
+	}
+	return q, s.Media.Resolve(ctx, q.Lines, known)
 }
 
 // Create numbers (D-<SITE>-<YYYY>-<NNNN>) and stores a prepared quote.
@@ -179,7 +200,11 @@ func (s *Service) Update(ctx context.Context, q Quote, in Input) (Quote, error) 
 	if q.Status != StatusDraft {
 		return q, errNotDraft
 	}
+	known := q.Lines
 	if err := q.apply(in, s.today()); err != nil {
+		return q, err
+	}
+	if err := s.Media.Resolve(ctx, q.Lines, known); err != nil {
 		return q, err
 	}
 	return q, s.save(ctx, &q, EventUpdated, "update")

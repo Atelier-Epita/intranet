@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"go.mongodb.org/mongo-driver/v2/bson"
+
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/template"
@@ -79,6 +81,57 @@ func TestVersions(t *testing.T) {
 	}
 }
 
+// TestSeedFollowsTheBuiltin: an installation gets the built-in template of a new release, unless staff
+// published or chose another version.
+func TestSeedFollowsTheBuiltin(t *testing.T) {
+	e := testenv.New(t)
+	ctx, s := testenv.As(testenv.Treasurer), e.Templates
+	current := func(when string, want int) template.Version {
+		t.Helper()
+		e.Clock.Advance(time.Minute)
+		if err := s.Seed(ctx); err != nil {
+			t.Fatal(err)
+		}
+		v, err := s.Current(ctx)
+		if err != nil || v.Number != want {
+			t.Fatalf("%s: version %d, want %d %v", when, v.Number, want, err)
+		}
+		e.Clock.Advance(time.Minute)
+		return v
+	}
+	// outdate makes the archive of v the one of an earlier release.
+	outdate := func(v template.Version) {
+		t.Helper()
+		zip, err := marked("old").Zip()
+		if err == nil {
+			_, err = e.Store.TemplateArchives.UpdateOne(ctx, bson.D{{Key: "_id", Value: v.ID}}, bson.D{{Key: "$set", Value: bson.D{{Key: "zip", Value: zip}}}})
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := current("up to date", 1)
+	outdate(first)
+	second := current("new release", 2)
+	if second.ChangeNote == "" || second.PublishedBy == testenv.Treasurer {
+		t.Errorf("version %+v", second)
+	}
+	outdate(second)
+	if _, err := s.Restore(ctx, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	current("older version chosen by staff", 1)
+	if _, err := s.Restore(ctx, second.ID); err != nil {
+		t.Fatal(err)
+	}
+	third := current("last version chosen again", 3)
+	outdate(third)
+	if _, err := s.Publish(ctx, marked("A"), ""); err != nil {
+		t.Fatal(err)
+	}
+	current("template of the staff", 4)
+}
+
 func TestDownloadedArchive(t *testing.T) {
 	e := testenv.New(t)
 	ctx, s := testenv.As(testenv.Treasurer), e.Templates
@@ -90,7 +143,7 @@ func TestDownloadedArchive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"main.typ", "entry.typ", "atelier.typ", "data.json", "logo.png"} {
+	for _, name := range []string{"main.typ", "entry.typ", "atelier.typ", "data.json", "logo.png", "quote-pictures/1.jpg"} {
 		if !bytes.Contains(data, []byte(name)) {
 			t.Errorf("%s missing", name)
 		}

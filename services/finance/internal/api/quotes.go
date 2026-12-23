@@ -27,6 +27,12 @@ type docQuery struct {
 	DueAfter  string `form:"due_after" binding:"omitempty,len=10"`
 }
 
+// quotePreview is a form not saved yet; ID is the draft being edited, if any.
+type quotePreview struct {
+	quote.Input
+	ID string `json:"id"`
+}
+
 func (h *Handler) quotes() docs[quote.Quote] {
 	return docs[quote.Quote]{h: h, load: h.Quotes.Load, read: can[quote.Quote](h, access.QuoteRead),
 		notFound: problem.NotFound("quote_not_found", "quote not found"), caps: quoteCaps}
@@ -35,7 +41,14 @@ func (h *Handler) quotes() docs[quote.Quote] {
 func (h *Handler) registerQuotes(g *gin.RouterGroup) {
 	d, update := h.quotes(), can[quote.Quote](h, access.QuoteUpdate)
 	g.GET("", h.listQuotes)
-	g.POST("/preview", preview(either(can[quote.Quote](h, access.QuoteCreate), update), h.Quotes.Prepare, h.Quotes.Render))
+	g.POST("/preview", preview(either(can[quote.Quote](h, access.QuoteCreate), update),
+		func(ctx context.Context, in quotePreview) (quote.Quote, error) {
+			known, err := d.edited(ctx, in.ID)
+			if err != nil {
+				return known, err
+			}
+			return h.Quotes.PrepareFrom(ctx, in.Input, known.Lines)
+		}, h.Quotes.Render))
 	registerSignature(g, d, h.Quotes.Esign, update, signable[quote.Quote]{request: h.Quotes.RequestSignature, refresh: h.Quotes.RefreshSignature,
 		withdraw: h.Quotes.WithdrawSignature, current: func(q quote.Quote) *esign.Request { return q.Signing }})
 	g.POST("", create(d, can[quote.Quote](h, access.QuoteCreate), h.Quotes.Prepare,
@@ -62,6 +75,9 @@ func (h *Handler) registerQuotes(g *gin.RouterGroup) {
 	g.POST("/:id/convert", h.convertQuote)
 	g.GET("/:id/pdf", func(c *gin.Context) {
 		if q, ok := d.find(c, nil); ok {
+			if !tryPrint(c, &q.Print, q.Status == quote.StatusDraft) {
+				return
+			}
 			b, err := h.Quotes.Render(c.Request.Context(), q)
 			if err != nil {
 				httpx.Fail(c, err)

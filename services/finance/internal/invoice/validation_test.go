@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/layout"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
@@ -67,6 +68,9 @@ func TestFacturXValidation(t *testing.T) {
 			}}),
 		"b2c": issue(e.Individual(t).ID, invoice.Input{Subject: "Impression 3D", OperationCategory: "goods",
 			Lines: []money.Line{testenv.Line("Impression 3D PLA", 3, 1250, 2000)}}),
+		"tree": issue(company.ID, invoice.Input{Subject: "Sweats du club", OperationCategory: "mixed", Lines: e.TreeLines(3)}),
+		"summary": issue(company.ID, invoice.Input{Subject: "Sweats du club", OperationCategory: "mixed", Lines: e.TreeLines(30),
+			Print: &layout.Print{Options: layout.OptionsSummary, Personalization: true, Images: true}}),
 		"eu-b2b": issue(foreign.ID, invoice.Input{Subject: "Prestation atelier", ServiceDate: "2026-10-02", OperationCategory: "services",
 			Lines: []money.Line{testenv.Line("Fraisage CNC", 4, 6000, 2000)}}),
 	}
@@ -93,7 +97,7 @@ func TestFacturXValidation(t *testing.T) {
 	// The French B2B rules (Flux 2) ask for the 40 € recovery fee mention, which does not apply
 	// to consumers.
 	expected := map[string]string{"b2c": "BR-FR-05_BT-22_PMT"}
-	for _, name := range []string{"standard", "credit-note", "multi-rate", "b2c", "eu-b2b"} {
+	for _, name := range []string{"standard", "credit-note", "multi-rate", "b2c", "eu-b2b", "tree", "summary"} {
 		t.Run(name, func(t *testing.T) {
 			vp, mu := veraPDF(t, dir, name+".pdf"), mustang(t, dir, name+".pdf")
 			t.Logf("veraPDF PDF/A-3B: %s; Mustang Factur-X: %s", vp, mu)

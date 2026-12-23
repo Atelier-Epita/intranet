@@ -2,6 +2,7 @@ package clients
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 )
 
 const seed = "ZGV2LW9ubHktZWQyNTUxOS1zZWVkLTMyLWJ5dGVzISE="
@@ -90,5 +92,39 @@ func TestUpload(t *testing.T) {
 	_, err = f.Upload(context.Background(), "atl:finance:paris:invoice/x", []string{"a", "b"}, "F-1.pdf", "invoice", []byte("%PDF"))
 	if problem.From(err).Status != http.StatusServiceUnavailable || !strings.Contains(err.Error(), "files") {
 		t.Fatalf("500: %v", err)
+	}
+}
+
+// TestReadFiles: the metadata is read as the user, the content as the service.
+func TestReadFiles(t *testing.T) {
+	signer, err := principal.NewSigner(seed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifier, _ := principal.NewVerifier(signer.PublicKey())
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		service := false
+		if p, err := verifier.Verify(r.Header.Get(principal.Header)); err == nil {
+			service = p.Kind == principal.KindService && p.ID == "finance"
+		}
+		switch {
+		case r.URL.Path == "/v1/files/a" && r.Header.Get(principal.Header) == "user-token":
+			_, _ = io.WriteString(w, `{"id":"a","name":"a.png","content_type":"image/webp","sha256":"x","owner":"o"}`)
+		case r.URL.Path == "/internal/v1/files/a/content" && service:
+			_, _ = io.WriteString(w, "data")
+		default:
+			w.WriteHeader(http.StatusForbidden)
+		}
+	}))
+	defer srv.Close()
+	f, ctx := NewFiles(srv.URL, signer), principal.WithToken(context.Background(), "user-token")
+	if got, err := f.Stat(ctx, "a"); err != nil || got.Name != "a.png" || got.ContentType != "image/webp" || got.SHA256 != "x" {
+		t.Errorf("stat %+v %v", got, err)
+	}
+	if _, err := f.Stat(context.Background(), "a"); !errors.Is(err, svcclient.ErrForbidden) {
+		t.Errorf("stat without the user: %v", err)
+	}
+	if data, err := f.Content(ctx, "a"); err != nil || string(data) != "data" {
+		t.Errorf("content %q %v", data, err)
 	}
 }

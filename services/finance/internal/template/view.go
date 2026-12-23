@@ -6,11 +6,17 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/layout"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 )
 
 // View is the quote as templates read it (data.json). Stored templates depend on it: fields may be
 // added, never renamed or removed. Every text is ready to print, "" when it does not apply.
+//
+// A template that only knows the first fields of Line, and prints Lines one after the other, still
+// prints a correct quote: whatever the layout, the totals of Lines add up to the total of the quote,
+// no amount is repeated, and Details holds the personalisation. It only misses the indentation, the
+// "Options" heading and the pictures.
 type View struct {
 	Draft        bool    `json:"draft"`
 	Number       string  `json:"number"`
@@ -26,6 +32,8 @@ type View struct {
 	Payment      Payment `json:"payment"`
 	VATExemption string  `json:"vat_exemption"`
 	Bank         *Bank   `json:"bank"`
+	// Pictures are the pictures of the lines, each one once.
+	Pictures []Picture `json:"pictures"`
 }
 
 // Status is the printed status; absent on drafts and on the copy to sign.
@@ -44,7 +52,8 @@ type Party struct {
 	Email     string   `json:"email"`
 }
 
-// Line is a quote line: Title is the first line of its description, Details the others.
+// Line is a quote line. Title is the first line of its description; Details the others, then the
+// bundle components and the personalisation.
 type Line struct {
 	Title     string `json:"title"`
 	Details   string `json:"details"`
@@ -54,7 +63,29 @@ type Line struct {
 	Discount  string `json:"discount"`
 	VATRate   string `json:"vat_rate"`
 	Total     string `json:"total"`
+	// Number is the printed number: "1", "1.2".
+	Number string `json:"number"`
+	// Level is the depth in the tree, 0 for a root line and in the summary.
+	Level int `json:"level"`
+	// Section is "options" for the summed-up options, which follow the other lines.
+	Section string `json:"section"`
+	// FullDetails is Details without its length limit, for rows that may break across pages.
+	FullDetails string `json:"full_details"`
 }
+
+// Picture is a picture of the lines.
+type Picture struct {
+	// File is the path of the JPEG, "" when it can only be named.
+	File string `json:"file"`
+	Name string `json:"name"`
+	// Lines tells where it is used: "lignes 1, 2".
+	Lines string `json:"lines"`
+
+	data []byte
+}
+
+// pictureDir holds the pictures of the quote, next to main.typ.
+const pictureDir = "quote-pictures/"
 
 // Totals are the totals; VAT is empty when no line bears VAT.
 type Totals struct {
@@ -87,23 +118,26 @@ type Bank struct {
 // ViewOf returns the view of a quote.
 func ViewOf(d doc.Document) View {
 	v := View{Draft: d.Draft, Number: d.Number, IssueDate: date(d.IssueDate), ValidUntil: date(d.DueDate), Subject: d.Subject,
-		Notes: d.Notes, Seller: partyOf(d.Seller), Buyer: partyOf(d.Buyer), Lines: make([]Line, len(d.Lines)),
+		Notes: d.Notes, Seller: partyOf(d.Seller), Buyer: partyOf(d.Buyer), Lines: []Line{}, Pictures: []Picture{},
 		Totals:  Totals{Net: money.EUR(d.Totals.NetCents), VAT: []VAT{}, Gross: money.EUR(d.Totals.GrossCents)},
 		Payment: Payment{Delay: delay(d.PaymentDays), LatePenalty: d.LatePenalty}, VATExemption: d.VATExemptionReason, Bank: bankOf(d)}
 	if d.Status.Label != "" {
 		v.Status = &Status{Label: d.Status.Label, Positive: d.Status.Positive}
 	}
 	taxed := d.Totals.VATCents != 0
-	for i, l := range d.Lines {
-		title, details, _ := strings.Cut(l.Description, "\n")
-		v.Lines[i] = Line{Title: title, Details: strings.TrimSpace(details), Unit: l.Unit, UnitPrice: money.EUR(l.UnitPriceCents),
-			Quantity: strings.Replace(money.Quantity(l.Quantity), ".", ",", 1), Total: money.EUR(l.NetCents)}
-		if l.DiscountBP > 0 {
-			v.Lines[i].Discount = "Remise " + money.Rate(l.DiscountBP)
+	lay := d.Layout()
+	for _, r := range lay.Rows {
+		v.Lines = append(v.Lines, lineOf(r, "", taxed))
+	}
+	for _, r := range lay.Options {
+		v.Lines = append(v.Lines, lineOf(r, sectionOptions, taxed))
+	}
+	for _, f := range lay.Figures {
+		p := Picture{Name: f.File.Name, Lines: f.Lines()}
+		if pic, ok := d.Pictures[f.Key]; ok {
+			p.File, p.data = pictureDir+strconv.Itoa(len(v.Pictures)+1)+".jpg", pic.JPEG
 		}
-		if taxed {
-			v.Lines[i].VATRate = "TVA " + money.Rate(l.VATRateBP)
-		}
+		v.Pictures = append(v.Pictures, p)
 	}
 	if taxed {
 		for _, b := range d.Totals.Breakdown {
@@ -111,6 +145,47 @@ func ViewOf(d doc.Document) View {
 		}
 	}
 	return v
+}
+
+const sectionOptions = "options"
+
+func lineOf(r layout.Row, section string, taxed bool) Line {
+	l := r.Line
+	title, details, _ := strings.Cut(l.Description, "\n")
+	texts := r.Texts
+	if details = strings.TrimSpace(details); details != "" {
+		texts = append([]string{details}, texts...)
+	}
+	full := strings.Join(texts, "\n")
+	out := Line{Title: title, Details: shorten(full), FullDetails: full, Unit: l.Unit, UnitPrice: money.EUR(l.UnitPriceCents),
+		Quantity: layout.Quantity(l.Quantity), Total: money.EUR(l.NetCents), Number: r.Number, Level: r.Level, Section: section}
+	if l.DiscountBP > 0 {
+		out.Discount = "Remise " + money.Rate(l.DiscountBP)
+	}
+	if taxed {
+		out.VATRate = "TVA " + money.Rate(l.VATRateBP)
+	}
+	return out
+}
+
+// Limits of Details: a table row that cannot break must fit on a page.
+const (
+	maxDetails     = 3000
+	maxDetailLines = 40
+)
+
+func shorten(s string) string {
+	short := s
+	if lines := strings.SplitN(s, "\n", maxDetailLines+1); len(lines) > maxDetailLines {
+		short = strings.Join(lines[:maxDetailLines], "\n")
+	}
+	if r := []rune(short); len(r) > maxDetails {
+		short = string(r[:maxDetails])
+	}
+	if short != s {
+		short += "…"
+	}
+	return short
 }
 
 func date(t time.Time) string {
@@ -158,36 +233,4 @@ func bankOf(d doc.Document) *Bank {
 	}
 	b.IBAN = strings.Join(groups, " ")
 	return b
-}
-
-// Samples returns the fictitious quotes every template must print: an ordinary one, shown to staff,
-// and a draft that uses every field over several pages, then the smallest one possible.
-func Samples() []View {
-	day := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
-	seller := doc.Party{Name: "L'Atelier (démo)", SIRET: "12345678900012", VATNumber: "FR12123456789", Line1: "14-16 rue Voltaire",
-		PostalCode: "94270", City: "Le Kremlin-Bicêtre", Country: "FR", Email: "tresorerie@example.org"}
-	lines := []money.Line{
-		{Description: "Broderie logo personnalisé\nPrestation de service", Quantity: 1000, Unit: "unité", UnitPriceCents: 1500, VATRateBP: 2000},
-		{Description: "Découpe laser contreplaqué 3 mm", Quantity: 2500, Unit: "h", UnitPriceCents: 4500, VATRateBP: 2000, DiscountBP: 1000},
-	}
-	usual := doc.Document{Number: "D-DEMO-2026-0001", Status: doc.Status{Label: "SIGNÉ", Positive: true}, IssueDate: day, DueDate: day.AddDate(0, 1, 0),
-		Subject: "Devis de démonstration", Seller: seller, Lines: lines, PaymentDays: 30, LatePenalty: "3 fois le taux légal",
-		Buyer: doc.Party{Name: "Camille Durand", Line1: "1 rue de la Paix", PostalCode: "75002", City: "Paris", Country: "FR"},
-		IBAN:  "FR7630006000011234567890189", BIC: "AGRIFRPP"}
-	usual.Totals = money.Compute(usual.Lines)
-
-	full := usual
-	full.Draft, full.Status, full.Number = true, doc.Status{}, ""
-	full.Buyer.SIREN, full.Buyer.VATNumber, full.Buyer.Country = "987654321", "BE0123456789", "BE"
-	full.Notes, full.LatePenalty = strings.Repeat("Une note assez longue. ", 60), strings.Repeat("pénalité ", 25)
-	full.VATExemptionReason = "TVA non applicable, art. 293 B du CGI"
-	full.Lines = nil
-	for range 20 {
-		full.Lines = append(full.Lines, lines...)
-		full.Lines = append(full.Lines, money.Line{Description: strings.Repeat("Description longue ", 15), Quantity: 1000, UnitPriceCents: 12345678, VATRateBP: 550})
-	}
-	full.Totals = money.Compute(full.Lines)
-
-	least := doc.Document{Draft: true, IssueDate: day, DueDate: day, Lines: []money.Line{}}
-	return []View{ViewOf(usual), ViewOf(full), ViewOf(least)}
 }

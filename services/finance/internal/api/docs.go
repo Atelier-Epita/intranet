@@ -8,6 +8,8 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/layout"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
 
@@ -53,6 +55,39 @@ func (d docs[T]) find(c *gin.Context, allow guard[T]) (T, bool) {
 		return doc, false
 	}
 	return doc, true
+}
+
+// edited returns the document a form was opened from, the zero value for a new one. The caller must
+// be able to read it: its files are printed.
+func (d docs[T]) edited(ctx context.Context, id string) (T, error) {
+	var zero T
+	if id == "" {
+		return zero, nil
+	}
+	doc, err := d.load(ctx, id)
+	if err == nil {
+		err = hidden(d.read(ctx, doc), d.notFound)
+	}
+	if err != nil {
+		return zero, err
+	}
+	return doc, nil
+}
+
+// tryPrint applies the query parameters that try another layout, to drafts only: an issued document
+// keeps the layout it was issued with.
+func tryPrint(c *gin.Context, p *layout.Print, draft bool) bool {
+	next, set, invalid := p.Override(c.Request.URL.Query())
+	err := problem.Invalid(invalid)
+	if err == nil && set && !draft {
+		err = problem.Conflict("print_frozen", "only drafts can be printed in another layout")
+	}
+	if err != nil {
+		httpx.Fail(c, err)
+		return false
+	}
+	*p = next
+	return true
 }
 
 // send writes doc, or fails with err.

@@ -14,6 +14,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/layout"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
@@ -133,15 +134,17 @@ type Invoice struct {
 	Kind       string `bson:"kind" json:"kind"`
 	Status     string `bson:"status" json:"status"`
 	// Imported marks an invoice issued elsewhere and migrated with its original number and dates.
-	Imported           bool         `bson:"imported,omitempty" json:"imported,omitempty"`
-	Number             string       `bson:"number,omitempty" json:"number,omitempty"`
-	CreditedInvoiceID  string       `bson:"credited_invoice_id,omitempty" json:"credited_invoice_id,omitempty"`
-	CreditedNumber     string       `bson:"credited_number,omitempty" json:"credited_number,omitempty"`
-	CreditedIssueDate  string       `bson:"credited_issue_date,omitempty" json:"credited_issue_date,omitempty"`
-	Subject            string       `bson:"subject" json:"subject"`
-	Lines              []money.Line `bson:"lines" json:"lines"`
-	Totals             money.Totals `bson:"totals" json:"totals"`
-	GrossCents         int64        `bson:"gross_cents" json:"-"`
+	Imported          bool         `bson:"imported,omitempty" json:"imported,omitempty"`
+	Number            string       `bson:"number,omitempty" json:"number,omitempty"`
+	CreditedInvoiceID string       `bson:"credited_invoice_id,omitempty" json:"credited_invoice_id,omitempty"`
+	CreditedNumber    string       `bson:"credited_number,omitempty" json:"credited_number,omitempty"`
+	CreditedIssueDate string       `bson:"credited_issue_date,omitempty" json:"credited_issue_date,omitempty"`
+	Subject           string       `bson:"subject" json:"subject"`
+	Lines             []money.Line `bson:"lines" json:"lines"`
+	Totals            money.Totals `bson:"totals" json:"totals"`
+	GrossCents        int64        `bson:"gross_cents" json:"-"`
+	// Print is how the PDF shows the lines, frozen with them.
+	Print              layout.Print `bson:"print" json:"print"`
 	Notes              string       `bson:"notes,omitempty" json:"notes,omitempty"`
 	ServiceDate        string       `bson:"service_date,omitempty" json:"service_date,omitempty"`
 	OperationCategory  string       `bson:"operation_category" json:"operation_category"`
@@ -200,16 +203,18 @@ func (inv *Invoice) settle() {
 
 // Input holds the editable fields of a draft.
 type Input struct {
-	SiteID             string       `json:"site_id"`
-	ProjectID          string       `json:"project_id"`
-	CustomerID         string       `json:"customer_id"`
-	Subject            string       `json:"subject"`
-	Lines              []money.Line `json:"lines"`
-	Notes              string       `json:"notes"`
-	ServiceDate        string       `json:"service_date"`
-	OperationCategory  string       `json:"operation_category"`
-	VATExemptionReason string       `json:"vat_exemption_reason"`
-	PaymentTermsDays   *int         `json:"payment_terms_days"`
+	SiteID     string       `json:"site_id"`
+	ProjectID  string       `json:"project_id"`
+	CustomerID string       `json:"customer_id"`
+	Subject    string       `json:"subject"`
+	Lines      []money.Line `json:"lines"`
+	// Print keeps its value when missing (at creation, the default one).
+	Print              *layout.Print `json:"print"`
+	Notes              string        `json:"notes"`
+	ServiceDate        string        `json:"service_date"`
+	OperationCategory  string        `json:"operation_category"`
+	VATExemptionReason string        `json:"vat_exemption_reason"`
+	PaymentTermsDays   *int          `json:"payment_terms_days"`
 	// OrderID links a new invoice to its sales order (set at creation only).
 	OrderID string `json:"order_id"`
 }
@@ -226,6 +231,7 @@ func (inv *Invoice) apply(in Input) error {
 	f.Check(valid.OptionalID(in.OrderID), "order_id", "invalid")
 	f.Check(valid.Max(in.Subject, 300), "subject", "max")
 	f.Check(valid.Max(in.Notes, 2000), "notes", "max")
+	f.Check(in.Print == nil || in.Print.Valid(), "print.options", "oneof")
 	f.Check(in.ServiceDate == "" || valid.Date(in.ServiceDate), "service_date", "date")
 	f.Check(slices.Contains(OperationCategories, in.OperationCategory), "operation_category", "oneof")
 	f.Check(valid.Max(in.VATExemptionReason, 300), "vat_exemption_reason", "max")
@@ -239,7 +245,12 @@ func (inv *Invoice) apply(in Input) error {
 	if inv.Lines == nil {
 		inv.Lines = []money.Line{}
 	}
+	money.AssignIDs(inv.Lines)
 	inv.Totals = money.Compute(inv.Lines)
+	inv.Print = inv.Print.OrDefault()
+	if in.Print != nil {
+		inv.Print = in.Print.OrDefault()
+	}
 	inv.GrossCents = inv.Totals.GrossCents
 	return nil
 }

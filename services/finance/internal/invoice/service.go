@@ -13,6 +13,8 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/media"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
@@ -39,6 +41,7 @@ type Organization interface {
 // Files archives documents.
 type Files interface {
 	Upload(ctx context.Context, owner string, parents []string, name, purpose string, data []byte) (string, error)
+	Content(ctx context.Context, id string) ([]byte, error)
 }
 
 // Service handles invoices and credit notes.
@@ -49,6 +52,7 @@ type Service struct {
 	Settings  *settings.Service
 	Org       Organization
 	Files     Files
+	Media     *media.Service
 	Esign     *esign.Service
 	TZ        *time.Location
 	Log       *slog.Logger
@@ -67,9 +71,18 @@ func (s *Service) Load(ctx context.Context, id string) (Invoice, error) {
 
 // Prepare validates in and returns a new, unsaved draft invoice.
 func (s *Service) Prepare(ctx context.Context, in Input) (Invoice, error) {
+	return s.PrepareFrom(ctx, in, nil)
+}
+
+// PrepareFrom is Prepare for lines copied or edited from known ones: the files of known are not
+// checked again.
+func (s *Service) PrepareFrom(ctx context.Context, in Input, known []money.Line) (Invoice, error) {
 	inv := Invoice{ID: ids.New(), Version: 1, Kind: KindInvoice, Status: StatusDraft,
 		CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now(), OrderID: in.OrderID}
-	return inv, inv.apply(in)
+	if err := inv.apply(in); err != nil {
+		return inv, err
+	}
+	return inv, s.Media.Resolve(ctx, inv.Lines, known)
 }
 
 // Create stores a prepared draft.
@@ -85,7 +98,11 @@ func (s *Service) Update(ctx context.Context, inv Invoice, in Input) (Invoice, e
 	if inv.Kind == KindCreditNote {
 		in.SiteID, in.ProjectID, in.CustomerID = inv.SiteID, inv.ProjectID, inv.CustomerID
 	}
+	known := inv.Lines
 	if err := inv.apply(in); err != nil {
+		return inv, err
+	}
+	if err := s.Media.Resolve(ctx, inv.Lines, known); err != nil {
 		return inv, err
 	}
 	inv.Version++

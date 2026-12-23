@@ -36,6 +36,9 @@ func (s *Service) RequestSignature(ctx context.Context, inv Invoice, in esign.In
 		return inv, problem.Conflict("signature_requested", "the invoice is signed or its signature is in progress")
 	}
 	d, err := s.Document(ctx, inv)
+	if err == nil {
+		err = s.Media.Load(ctx, &d) // what is signed must be complete
+	}
 	if err != nil {
 		return inv, err
 	}

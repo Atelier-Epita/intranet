@@ -43,11 +43,33 @@ const (
 
 // Line is a purchase line, optionally linked to an inventory item (consumable stock).
 type Line struct {
-	money.Line `bson:",inline"`
-	ID         string `bson:"id" json:"id"`
-	ItemID     string `bson:"item_id,omitempty" json:"item_id,omitempty"`
+	Kind           string `bson:"kind,omitempty" json:"kind,omitempty"`
+	Description    string `bson:"description" json:"description"`
+	Quantity       int64  `bson:"quantity" json:"quantity"`
+	Unit           string `bson:"unit,omitempty" json:"unit,omitempty"`
+	UnitPriceCents int64  `bson:"unit_price_cents" json:"unit_price_cents"`
+	VATRateBP      int    `bson:"vat_rate_bp" json:"vat_rate_bp"`
+	DiscountBP     int    `bson:"discount_bp" json:"discount_bp"`
+	NetCents       int64  `bson:"net_cents" json:"net_cents"`
+	VATCents       int64  `bson:"vat_cents" json:"vat_cents"`
+	ID             string `bson:"id" json:"id"`
+	ItemID         string `bson:"item_id,omitempty" json:"item_id,omitempty"`
 	// ReceivedMilli is the quantity received so far (milli-units).
 	ReceivedMilli int64 `bson:"received_milli" json:"received_milli"`
+}
+
+// maxLines bounds the lines of a purchase.
+const maxLines = 200
+
+// LineOf returns the purchase line priced as l.
+func LineOf(l money.Line) Line {
+	return Line{Kind: l.Kind, Description: l.Description, Quantity: l.Quantity, Unit: l.Unit, UnitPriceCents: l.UnitPriceCents,
+		VATRateBP: l.VATRateBP, DiscountBP: l.DiscountBP, NetCents: l.NetCents, VATCents: l.VATCents}
+}
+
+func (l Line) money() money.Line {
+	return money.Line{Kind: l.Kind, Description: l.Description, Quantity: l.Quantity, Unit: l.Unit, UnitPriceCents: l.UnitPriceCents,
+		VATRateBP: l.VATRateBP, DiscountBP: l.DiscountBP}
 }
 
 // Purchase is a purchase request and its follow-up.
@@ -105,9 +127,10 @@ type Input struct {
 func (p *Purchase) apply(in Input) error {
 	ml := make([]money.Line, len(in.Lines))
 	for i, l := range in.Lines {
-		ml[i] = l.Line
+		ml[i] = l.money()
 	}
 	f := valid.Fields(money.Validate(ml, true))
+	f.Check(len(in.Lines) <= maxLines, "lines", "count")
 	in.Title, in.Justification = strings.TrimSpace(in.Title), strings.TrimSpace(in.Justification)
 	f.Check(arn.ValidSlug(in.SiteID), "site_id", "invalid")
 	f.Check(valid.OptionalID(in.ProjectID), "project_id", "invalid")
@@ -126,7 +149,8 @@ func (p *Purchase) apply(in Input) error {
 	totals := money.Compute(ml)
 	p.Lines = make([]Line, len(in.Lines))
 	for i, l := range in.Lines {
-		p.Lines[i] = Line{Line: ml[i], ID: strconv.Itoa(i + 1), ItemID: l.ItemID}
+		p.Lines[i] = LineOf(ml[i])
+		p.Lines[i].ID, p.Lines[i].ItemID = strconv.Itoa(i+1), l.ItemID
 	}
 	p.SiteID, p.ProjectID, p.BudgetID, p.SupplierID = in.SiteID, in.ProjectID, in.BudgetID, in.SupplierID
 	p.Title, p.Justification, p.Account, p.Totals, p.GrossCents = in.Title, in.Justification, in.Account, totals, totals.GrossCents

@@ -146,7 +146,7 @@ func (r *Renderer) in(ctx context.Context, b Bundle, v View, fn func(ctx context
 		return fmt.Errorf("template: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	if err := write(dir, b.with(lib).with(Bundle{dataFile: data})); err != nil {
+	if err := write(dir, b.with(lib).with(v.pictures()).with(Bundle{dataFile: data})); err != nil {
 		return fmt.Errorf("template: %w", err)
 	}
 	return fn(ctx, dir)

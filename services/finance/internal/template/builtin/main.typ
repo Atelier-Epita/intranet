@@ -64,31 +64,42 @@
 ]
 #v(4mm)
 
-// Lines
+// Lines: options are indented under their article, or summed up under a heading of their own
 #set table.cell(breakable: false)
 #let head(body) = text(yellow, weight: "bold", body)
+// The defaults print the quote of an intranet that does not know these fields yet.
+#let lines = quote.lines.enumerate(start: 1).map(((i, l)) => (number: str(i), level: 0, section: "", full_details: l.details) + l)
+#let pictures = quote.at("pictures", default: ())
+#let number-width = if lines.any(l => l.number.len() > 3) { auto } else { 9mm }
+#let line-row(l) = {
+  let details = (l.full_details, l.discount, l.vat_rate).filter(s => s != "")
+  let weight = if l.level == 0 { "bold" } else { "regular" }
+  // A row that may not fit on a page is allowed to break.
+  let cell(body) = table.cell(breakable: l.full_details.len() > 1500, body)
+  (
+    cell(text(9.5pt, rgb("#8892a6"), weight: weight, l.number)),
+    cell(pad(left: 4mm * l.level, {
+      text(9.5pt, weight: weight, l.title)
+      if details.len() > 0 {
+        linebreak()
+        text(6pt, slate, style: "italic", details.join("\n"))
+      }
+    })),
+    ..(l.unit, l.quantity, l.unit_price, l.total).map(s => cell(text(9.5pt, s))),
+  )
+}
+#let options = lines.filter(l => l.section == "options")
 #table(
-  columns: (9mm, 1fr, auto, auto, auto, auto),
+  columns: (number-width, 1fr, auto, auto, auto, auto),
   align: (center, left, right, right, right, right),
   inset: (x: 1.6mm, y: 2.4mm),
   stroke: (_, y) => (bottom: 0.7pt + if y == 0 { yellow } else { rule }),
   table.header(
     head[\#], head[Désignation et description], head[Unité], head[Quantité], head[Prix unitaire], head[Montant HT],
   ),
-  ..for (i, l) in quote.lines.enumerate() {
-    let details = (l.details, l.discount, l.vat_rate).filter(s => s != "")
-    (
-      text(9.5pt, rgb("#8892a6"), weight: "bold", str(i + 1)),
-      {
-        text(9.5pt, weight: "bold", l.title)
-        if details.len() > 0 {
-          linebreak()
-          text(6pt, slate, style: "italic", details.join("\n"))
-        }
-      },
-      text(9.5pt, l.unit), text(9.5pt, l.quantity), text(9.5pt, l.unit_price), text(9.5pt, l.total),
-    )
-  },
+  ..for l in lines.filter(l => l.section == "") { line-row(l) },
+  ..if options.len() > 0 { (table.cell(colspan: 6, inset: (x: 1.6mm, top: 4mm, bottom: 2mm), align: left, label[Options]),) },
+  ..for l in options { line-row(l) },
 )
 
 #if quote.notes != "" {
@@ -157,6 +168,29 @@
     IBAN : #quote.bank.iban \
     #if quote.bank.bic != "" [BIC : #quote.bank.bic]
   ]
+}
+
+// Pictures of the lines, each one once
+#if pictures.len() > 0 {
+  v(4mm)
+  let caption(p) = text(6.5pt, slate)[*#p.name* \ #p.lines]
+  let figures = pictures.filter(p => p.file != "").map(p => block(breakable: false, {
+    box(width: 100%, height: 30mm, stroke: 0.7pt + rule, radius: 1mm, inset: 1mm, align(center + horizon, image(p.file, width: 100%, height: 100%, fit: "contain")))
+    v(-1mm)
+    caption(p)
+  }))
+  let columns = 4
+  let row(items) = grid(columns: (1fr,) * columns, gutter: 4mm, ..items)
+  block(breakable: false, { // the heading stays with the first row
+    label[Visuels]
+    v(1mm)
+    row(figures.slice(0, calc.min(columns, figures.len())))
+  })
+  for i in range(columns, figures.len(), step: columns) {
+    v(2mm)
+    row(figures.slice(i, calc.min(i + columns, figures.len())))
+  }
+  for p in pictures.filter(p => p.file == "") { block(above: 2mm, text(6.5pt, slate)[*#p.name* (#p.lines), non imprimé]) }
 }
 
 // General terms of sale

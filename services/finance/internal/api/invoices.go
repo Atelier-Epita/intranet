@@ -16,6 +16,12 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
 
+// invoicePreview is a form not saved yet; ID is the draft being edited, if any.
+type invoicePreview struct {
+	invoice.Input
+	ID string `json:"id"`
+}
+
 func (h *Handler) invoices() docs[invoice.Invoice] {
 	return docs[invoice.Invoice]{h: h, load: h.Invoices.Load, read: can[invoice.Invoice](h, access.InvoiceRead),
 		notFound: problem.NotFound("invoice_not_found", "invoice not found"), caps: invoiceCaps}
@@ -25,7 +31,14 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 	d, update := h.invoices(), can[invoice.Invoice](h, access.InvoiceUpdate)
 	issue := can[invoice.Invoice](h, access.InvoiceIssue)
 	g.GET("", h.listInvoices)
-	g.POST("/preview", preview(either(can[invoice.Invoice](h, access.InvoiceCreate), update), h.Invoices.Prepare, h.Invoices.Preview))
+	g.POST("/preview", preview(either(can[invoice.Invoice](h, access.InvoiceCreate), update),
+		func(ctx context.Context, in invoicePreview) (invoice.Invoice, error) {
+			known, err := d.edited(ctx, in.ID)
+			if err != nil {
+				return known, err
+			}
+			return h.Invoices.PrepareFrom(ctx, in.Input, known.Lines)
+		}, h.Invoices.Preview))
 	registerSignature(g, d, h.Invoices.Esign, issue, signable[invoice.Invoice]{request: h.Invoices.RequestSignature, refresh: h.Invoices.RefreshSignature,
 		withdraw: h.Invoices.WithdrawSignature, current: func(inv invoice.Invoice) *esign.Request { return inv.Signing }})
 	g.POST("", create(d, can[invoice.Invoice](h, access.InvoiceCreate), h.Invoices.Prepare,
@@ -73,7 +86,7 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 			httpx.Fail(c, problem.Conflict("invoice_not_issued", "drafts have no Factur-X data"))
 			return
 		}
-		_, x, err := h.Invoices.FacturX(c.Request.Context(), inv)
+		x, err := h.Invoices.XML(c.Request.Context(), inv)
 		if err != nil {
 			httpx.Fail(c, err)
 			return
@@ -129,10 +142,10 @@ func (h *Handler) withProvisional(ctx context.Context, invs []invoice.Invoice) e
 }
 
 // invoicePDF serves the watermarked preview of a draft, or the Factur-X PDF of an issued
-// invoice (rendering is deterministic: the bytes equal the archived file, see X-Content-SHA256).
+// invoice (the bytes equal the archived file, see X-Content-SHA256).
 func (h *Handler) invoicePDF(c *gin.Context) {
 	inv, ok := h.invoices().find(c, nil)
-	if !ok {
+	if !ok || !tryPrint(c, &inv.Print, !inv.Issued()) {
 		return
 	}
 	ctx := c.Request.Context()
@@ -140,7 +153,7 @@ func (h *Handler) invoicePDF(c *gin.Context) {
 	var err error
 	name := "draft-" + inv.ID
 	if inv.Issued() {
-		b, _, err = h.Invoices.FacturX(ctx, inv)
+		b, err = h.Invoices.PDF(ctx, inv)
 		name = inv.Number
 	} else {
 		b, err = h.Invoices.Preview(ctx, inv)
