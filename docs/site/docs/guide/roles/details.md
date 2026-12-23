@@ -43,6 +43,7 @@ Chaque projet reçoit deux rôles : **Responsable** (toutes les permissions de p
 | `members.member.create`, `.delete`, `.export`, `.force_delete` | S |
 | `members.status.manage` | |
 | `members.training.manage`, `.validate` | |
+| `members.document.manage` | |
 | `settings.organization.update`, `settings.site.manage` | S |
 | `audit.record.read` | |
 
@@ -88,7 +89,7 @@ Chaque projet reçoit deux rôles : **Responsable** (toutes les permissions de p
 | `finance.purchase.request`, `.read` | P |
 | `finance.purchase.approve` | |
 | `finance.expense.submit`, `.approve` | |
-| `finance.budget.manage`, `finance.account.read`, `finance.export.run` | |
+| `finance.budget.manage`, `finance.account.read`, `finance.export.run`, `finance.template.manage` | |
 | `finance.account.manage` | S |
 | `sales.product.*`, `sales.asset.*`, `sales.promotion.*` (`read`, `create`, `update`, `delete`) | |
 | `sales.order.read`, `.create`, `.update`, `.delete`, `.confirm`, `.cancel` | |

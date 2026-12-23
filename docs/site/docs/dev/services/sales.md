@@ -98,7 +98,7 @@ A purchase or need can be linked to an order, a line or an item. The **trace** s
 | `label` | `print_requested`, consumed by [devices](./devices.md) |
 | `stock` | Reservation steps |
 
-It consumes `finance.quote.v1` and `finance.invoice.v1`. Every write is audited, with the application of promotions
+Quotes stored as `accepted` by older versions become `signed` at startup. It consumes `finance.quote.v1` and `finance.invoice.v1`. Every write is audited, with the application of promotions
 and the stock steps.
 
 ## Data

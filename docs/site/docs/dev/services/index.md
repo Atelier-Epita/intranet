@@ -9,7 +9,7 @@ description: Role, ports, storage and dependencies of every service.
 |---|---|---|---|---|---|
 | [gateway](./gateway.md) | Public entry point: sessions, API keys, rate limits, routing | 8080 | 9090 | Valkey | authz, Keycloak, every routed service |
 | [authz](./authz.md) | Permissions, roles, API keys, second factors, settings | 8081 | 9090 | MongoDB, Permify | Keycloak |
-| [members](./members.md) | Profiles, account creation, terms, trainings | 8082 | 9090 | MongoDB | Google Workspace, Keycloak |
+| [members](./members.md) | Profiles, account creation, terms, trainings | 8082 | 9090 | MongoDB | Google Workspace, Keycloak, files, signatures |
 | [audit](./audit.md) | Audit log and its query API | 8083 | 9090 | immudb | – |
 | [files](./files.md) | Attachments of every module | 8084 | 9184 | MongoDB, S3 | the service owning each file |
 | [inventory](./inventory.md) | Items, stock, locations, maintenance, issues, labels | 8085 | 9185 | MongoDB | – |
@@ -18,7 +18,7 @@ description: Role, ports, storage and dependencies of every service.
 | [projects](./projects.md) | Projects, members, needs, costs | 8088 | 9188 | MongoDB | authz REST, inventory |
 | [notifications](./notifications.md) | Inbox, e-mail, webhooks, alerts | 8089 | 9189 | MongoDB | members, SMTP, Discord |
 | [vision](./vision.md) | Card reading, QR detection (Python) | 8090 | on 8090 | – | – |
-| [finance](./finance.md) | Quotes, invoices, payments, purchases, accounting | 8091 | 9191 | MongoDB | files, authz REST |
+| [finance](./finance.md) | Quotes, invoices, payments, purchases, accounting | 8091 | 9191 | MongoDB | files, signatures, authz REST |
 | [bank-sync](./bank-sync.md) | Read-only bank accounts and transactions | 8092 | 9192 | MongoDB | Wise, Enable Banking |
 | [search](./search.md) | Search bar | 8093 | 9193 | OpenSearch, MongoDB | the services it indexes |
 | [devices](./devices.md) | Machines, print jobs, 3D printers | 8094 | 9194 | MongoDB | authz REST, inventory, sales, Moonraker |

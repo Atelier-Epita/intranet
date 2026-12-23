@@ -10,6 +10,7 @@ description: Requirements, first run, compose profiles, ports, make targets and 
 - Go 1.27 (workspace `go.work`: one module per service, plus `pkg` and `tools`)
 - Node 22 and pnpm 11 (web app and this site)
 - Docker with compose
+- [Typst](https://github.com/typst/typst/releases) 0.15, only to run or test `services/finance`
 - Python 3.14 and [uv](https://docs.astral.sh/uv/), only for `services/vision`
 
 ## First run

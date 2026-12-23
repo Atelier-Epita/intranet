@@ -66,7 +66,7 @@ La section **Départ** est en bas de l'onglet **Profil**.
 | **Annuler le départ** | avant l'échéance : comptes réactivés |
 | **Effacer immédiatement** | irréversible ; il faut saisir le nom du membre |
 
-À l'effacement, les données d'identité et les accès (rôles, clés d'API) sont supprimés. Les adhésions et les
+À l'effacement, les données d'identité, les accès (rôles, clés d'API) et les documents signés sont supprimés. Les adhésions et les
 documents partagés restent, sous le nom « Ancien membre #… ». Le compte Google suspendu se supprime à la main dans la
 console Google.
 

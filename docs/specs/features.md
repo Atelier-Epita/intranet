@@ -19,6 +19,10 @@ New members fill a form at their first login, before anything else: first and la
 and Discord link (when enabled); profile photo and second factor are optional. An administrator can ask a member
 to fill it again at their next visit.
 
+They then sign the blocking documents of the association (member charter, rules) in Documenso. Staff publish each
+document as PDF versions, choose whether it blocks the intranet or is only reminded, and decide for every new version
+whether everyone signs again. Members find their signed copies in "My documents".
+
 ## Event management
 
 The association hosts events and machine/room reservations in the makerspace.
@@ -147,6 +151,8 @@ Replaces the "Abby" app. Every listed feature is a minimum.
 
 - Customers: companies, individuals, EPITA (a company). Stored for reuse, optionally linked to a user.
 - Quotes (devis) and invoices (factures), credit notes (avoirs), integrated with projects.
+- Preview of a quote or an invoice while filling the form. Quotes are signed by the customer in Documenso (`signed`
+  replaces "accepted"); a copy of an invoice can be signed by the Atelier and the customer.
 - The association is **subject to VAT** (not exempt): VAT rates per line, customers may or may not be VAT exempt.
 - French legal invoicing rules: gap-free sequential numbering, mandatory mentions, no edit after issuance (credit notes only),
   10-year archiving, Factur-X PDF generation from day one, adapter for an approved e-invoicing platform (PA) later.

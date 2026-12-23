@@ -6,7 +6,7 @@ Each service owns its MongoDB database and is stateless, so it scales horizontal
 dependencies, is in [services](../site/docs/dev/services/index.md).
 
 Permify keeps its relationships in PostgreSQL; the MongoDB of authz is the source of truth and Permify is reconciled
-from it. Documenso (AGPL, unmodified image, own PostgreSQL database) is only called by `signatures`.
+from it. Documenso (AGPL, unmodified image, own PostgreSQL database) is only called by `signatures`, on behalf of `borrowing`, `finance` and `members`.
 
 ## Repository layout
 

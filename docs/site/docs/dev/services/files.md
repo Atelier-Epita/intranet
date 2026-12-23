@@ -26,6 +26,8 @@ access.
 | Delegate | Owner | Rule |
 |---|---|---|
 | members | `member` | Read: any signed-in user. Write: the member |
+| members | `document` | Read: any signed-in user. Write: `members.document.manage` |
+| members | `member/<id>/signature` | Read: the member, or `members.document.manage`. Write: signatures only |
 | inventory | `item` | Permission on the item, with its project |
 | inventory | `issue` | Read: reporter, or reader of the item. Write: reporter, `inventory.issue.handle`, or `inventory.issue.report` while open |
 | events | `event` | Permission on the event; a private event also needs its full view |
@@ -57,8 +59,10 @@ Other types answer 415, and an image above `FILES_MAX_PIXELS` 413.
 ## Download and deletion
 
 - `GET /v1/files/{id}/url?variant=original|thumb` returns a presigned URL valid for `FILES_URL_TTL`.
+- Services read the original through `GET /internal/v1/files/{id}/content`, with the rights of their caller: the
+  presigned URLs lead to the public address of S3, which they may not reach.
 - A deleted file answers 404 at once; the job `files-purge` removes its objects after `FILES_PURGE_DELAY`.
-- The files of an erased member are deleted. Deleting any other owner leaves its files in place.
+- The files of an erased member are deleted, with those of its sub-resources (signed copies). Deleting any other owner leaves its files in place.
 
 ## Events and audit
 

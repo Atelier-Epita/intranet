@@ -27,11 +27,11 @@ Only for services; each one sees its own envelopes.
 | Field of an envelope | Content |
 |---|---|
 | `owner`, `parents` | ARN of the resource, which must belong to the calling service, and its parents |
-| `kind`, `title`, `language` | For example `borrowing_sheet` |
+| `kind`, `title`, `language` | For example `borrowing_sheet`, `member_document` |
 | `redirect_url` | Page shown after signing |
 | `document` | PDF in base64, up to `SIGNATURES_MAX_DOCUMENT_BYTES` |
 | `signers[]` | Up to 5, in signing order: `name`, `email` (may be empty), `fields[]` (up to 20) |
-| `fields[]` | `type` (`SIGNATURE`, at least one per signer, `NAME`, `DATE`, `INITIALS`), `page`, and `x`, `y`, `width`, `height` in percent of the page |
+| `fields[]` | `type` (`SIGNATURE`, at least one per signer, `NAME`, `DATE`, `INITIALS`, `TEXT`), `page`, and `x`, `y`, `width`, `height` in percent of the page; `label` (required for `TEXT`: what the signer must type) and `font_size` (8–96) |
 
 The answer gives a `token` and a `signing_url` per signer. The token is enough to sign: give it only to that person.
 

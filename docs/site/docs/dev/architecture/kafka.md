@@ -22,6 +22,7 @@ aggregate ID. `audit.records.v1` is the exception: plain `audit.Record` JSON key
 | `files.file.v1` | `uploaded`, `deleted` | none |
 | `inventory.item.v1` | `created`, `updated`, `moved`, `status_changed`, `deleted`, `restored`, `purged` | search |
 | `inventory.location.v1` | `created`, `updated`, `moved`, `deleted` | search |
+| `members.document.v1` | `created`, `updated`, `published`, `signed` | notifications |
 | `inventory.stock.v1` | `moved`, `low`, `reserved`, `released` | notifications |
 | `inventory.maintenance.v1` | `plan_created`, `plan_updated`, `plan_deleted`, `task_due`, `task_completed` | notifications |
 | `inventory.issue.v1` | `reported`, `updated`, `status_changed` | notifications |
@@ -42,7 +43,7 @@ aggregate ID. `audit.records.v1` is the exception: plain `audit.Record` JSON key
 | `bank.transaction.v1` | `imported` | finance |
 | `sales.label.v1` | `print_requested` | devices |
 | `sales.<type>.v1` (`category`, `product`, `asset`, `promotion`, `order`, `item`, `task`, `design`, `stock`) | See [sales](../services/sales.md#events) | none |
-| `signatures.envelope.v1` | `created`, `signed`, `completed`, `rejected`, `cancelled` | borrowing |
+| `signatures.envelope.v1` | `created`, `signed`, `completed`, `rejected`, `cancelled` | borrowing, finance, members |
 | `devices.device.v1` | `registered`, `updated`, `status_changed`, `credentials_rotated`, `deleted` | none |
 | `devices.job.v1` | `queued`, `done`, `failed`, `cancelled` | none |
 | `devices.print.v1` | `recorded`, `attributed` | none |
@@ -55,7 +56,7 @@ aggregate ID. `audit.records.v1` is the exception: plain `audit.Record` JSON key
 |---|---|---|
 | gateway | `gateway` | Drop cached API keys |
 | authz | `authz` | Login history; suspend, resume or revoke the access of a member |
-| members | `members`, `members-login` | Role history; profile at first login |
+| members | `members`, `members-login`, `members-signing`, `members-documents` | Role history; profile at first login; signature result; pending signatures of an erased member |
 | audit | `audit` | Write to immudb |
 | files | `files` | Delete the files of an erased member |
 | inventory | `inventory-custody`, `inventory-purchases` | Item status from sheets; stock from purchase receipts |

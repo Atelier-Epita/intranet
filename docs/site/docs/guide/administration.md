@@ -14,6 +14,7 @@ Le menu **Administration** n'affiche que les onglets auxquels vous avez droit.
 | **Organisation** | `settings.organization.update` ou `settings.site.manage` |
 | **Statuts** | `members.status.manage` |
 | **Formations** | `members.training.manage` |
+| **Documents à signer** | `members.document.manage` |
 | **Journal d'audit** | `audit.record.read` |
 | **Notifications** | `notifications.webhook.manage` ou `notifications.broadcast.send` |
 | **Discord** | `discord.guild.read` ou `discord.guild.authorize` |
@@ -51,6 +52,19 @@ Les **pôles** (Tech, Vélo, Textile, Mécanique, Impression 3D, Communication) 
 
 **Nouvelle formation** : nom, validité en jours (0 = sans expiration), site et description. Supprimer un type conserve les
 validations déjà enregistrées.
+
+## Documents à signer
+
+Charte du membre, règlement du lieu… Chaque membre signe en ligne, à son nom.
+
+1. **Nouveau document** : titre, et **Signature obligatoire** ou non. Un document obligatoire se signe avant d'accéder à
+   l'intranet, y compris à l'arrivée d'un membre ; sinon, un rappel s'affiche sur le tableau de bord.
+2. Ouvrez-le, puis **Publier une version** : un PDF de 8 Mo au maximum. L'intranet ajoute la page de signature.
+3. Pour le modifier, publiez une nouvelle version et indiquez ce qui change. Désactivez **Demander une nouvelle signature à
+   tous** pour une simple correction : les signatures existantes restent valables.
+
+La fiche montre qui a signé, qui doit encore signer et les exemplaires signés. **Archiver** arrête les signatures sans
+effacer celles qui existent.
 
 ## Clés d'API
 

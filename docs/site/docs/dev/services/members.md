@@ -1,6 +1,6 @@
 ---
 title: members
-description: Profiles, account creation, onboarding, departure, terms, mandates and trainings.
+description: Profiles, account creation, onboarding, documents to sign, departure, terms, mandates and trainings.
 ---
 
 # members
@@ -26,6 +26,8 @@ OpenAPI: [members](/dev/api/members). CSV: [members](../csv-formats.md#members).
 | Statuses | `members.status.manage` |
 | Training types | `members.training.manage` |
 | Validate, revoke a training; expiring trainings | `members.training.validate` |
+| Documents to sign, their versions and signatories | `members.document.manage` |
+| List and sign one's own documents | Signed-in user, never an API key |
 | Names and photos for pickers (`/v1/members/directory`) | Signed-in user; `members.member.read` for a key |
 
 ## Provisioning
@@ -51,6 +53,26 @@ A new member has `onboarding_required`: the web app shows the onboarding form in
 `PUT /v1/members/me/onboarding` saves the name, personal e-mail, phone and photo, and clears the flag. With
 `draft: true` it saves without clearing, while the Discord account is being linked.
 `POST /v1/members/{id}/onboarding` asks for the form again.
+
+## Documents to sign
+
+Charter, rules and other documents, signed in Documenso through [signatures](./signatures.md).
+Decision: `docs/specs/decisions/2026-12-23-signed-documents.md`.
+
+1. A manager creates a document (`title`, `blocking`), uploads a PDF to [files](./files.md) with the owner
+   `atl:members:*:document/<id>`, then publishes it with `POST /v1/members/documents/{id}/versions`.
+2. The member asks for the signature: a page with their name, the version and the date is added to the PDF.
+3. The signed copy and its certificate belong to `atl:members:*:member/<id>/signature/<id>`.
+
+| State for a member | Meaning |
+|---|---|
+| `required` | Never signed |
+| `outdated` | Signed before the last version published with `requires_signature` |
+| `signed` | Signed that version or a later one |
+
+- A version never changes; its SHA-256 is checked before signing and printed on the signature page.
+- The web app shows the blocking documents before its pages, after the onboarding form. The API does not enforce it.
+- An archived document is no longer signed; its signatures are kept. Without `PRINCIPAL_SIGNING_KEY`, nobody can sign.
 
 ## Privacy
 
@@ -87,14 +109,16 @@ The history of a member merges their events, terms, mandates, trainings and role
 | Topic | Content |
 |---|---|
 | out `members.member.v1`, `members.training.v1` | Profile events with sealed personal data; trainings with IDs only |
+| out `members.document.v1` | Documents, versions and signatures, with IDs only for people |
 | out `audit.records.v1` | `members.member.*`, `provisioning.*`, `status.*`, `term.create`, `mandate.*`, `training.*` |
 | in `authz.assignment.v1` | Role history |
 | in `gateway.session.v1` | Profile at first login |
+| in `signatures.envelope.v1` | Result of the signatures |
 
 ## Data
 
 Database `members`: `members`, `provisionings`, `statuses`, `membership_terms`, `mandates`, `training_types`,
-`training_validations`, `role_history`, `events`, `data_keys`, `outbox`, `locks`.
+`training_validations`, `documents`, `document_versions`, `document_signatures`, `role_history`, `events`, `data_keys`, `outbox`, `locks`.
 
 ## Configuration
 
@@ -104,6 +128,9 @@ Database `members`: `members`, `provisionings`, `statuses`, `membership_terms`, 
 | `GOOGLE_DOMAIN` | `atelier-maker.fr` | Domain of the addresses |
 | `KEYCLOAK_URL`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | empty | Admin API; required in production |
 | `KEYCLOAK_REALM`, `KEYCLOAK_GOOGLE_IDP_ALIAS` | `atelier`, `google` | Realm and identity provider |
+| `PRINCIPAL_SIGNING_KEY` | empty | Calls to files and signatures; documents cannot be signed without it |
+| `FILES_URL`, `SIGNATURES_URL` | localhost ports | Services |
+| `MEMBERS_SIGNED_REDIRECT_URL` | empty | Page shown after signing |
 | `MEMBER_PURGE_DELAY`, `MEMBER_PURGE_INTERVAL` | `360h`, `1h` | Departure to erasure; job period |
 | `MEMBERSHIP_RENEWAL_INTERVAL` | `6h` | Renewal job |
 | `MEMBERSHIP_TERM_START_MONTH` | `9` | First month of the school year |

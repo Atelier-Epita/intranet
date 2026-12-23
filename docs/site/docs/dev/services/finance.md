@@ -19,9 +19,11 @@ Checked on the document with its site and project; a document that cannot be rea
 |---|---|
 | Customers, suppliers | `finance.customer.*`, `finance.supplier.*`: `read`, `create`, `update`, `delete` |
 | Quotes | `finance.quote.read`, `create`, `update` (also the status), `delete` |
+| Send a quote for signature, get its links, withdraw | `finance.quote.update`; the request needs a signed-in user |
 | Convert a quote | `finance.quote.update` and `finance.invoice.create` |
 | Invoices | `finance.invoice.read`, `create` (also credit notes), `update`, `delete` |
 | Issue, retry the archive | `finance.invoice.issue` |
+| Send an invoice for signature, get its links, withdraw | `finance.invoice.issue`; the request needs a signed-in user |
 | Import an invoice, a payment | `finance.invoice.import`, `finance.payment.import` (elevated) |
 | Read payments; record one | `finance.payment.read`; `finance.payment.record` |
 | Bank transactions and categories | `finance.payment.confirm` |
@@ -51,7 +53,7 @@ Checked on the document with its site and project; a document that cannot be rea
 | Object | States and rules |
 |---|---|
 | Customer, supplier | `company`, `individual` or `public_body`. The identity of an individual is sealed and found through a blind index |
-| Quote | `draft`, `sent`, `accepted`, `rejected`, `expired`. Number `D-<SITE>-<YEAR>-<NNNN>`. Converted once |
+| Quote | `draft`, `sent`, `signed`, `rejected`, `expired`. Number `D-<SITE>-<YEAR>-<NNNN>`. Converted once |
 | Invoice, credit note | `draft`, `issued`, `partially_paid`, `paid`. After issuing, only payment and archive fields change |
 | Payment | Settles invoices, credit notes, purchases and claims; `fees_cents` holds the fees of grouped payouts |
 | Purchase | `requested`, `approved`, `ordered`, `partially_received`, `received`, `invoiced`, `paid`, or `rejected`, `cancelled` |
@@ -59,6 +61,26 @@ Checked on the document with its site and project; a document that cannot be rea
 | Budget | Per site or project and fiscal year; the use is computed when read |
 
 `order_id` links a quote or an invoice to its [sales](./sales.md) order.
+
+## Preview
+
+`POST /v1/finance/quotes/preview` and `/invoices/preview` take the body of a creation and return a watermarked PDF.
+Nothing is stored and no number is taken.
+
+## Signature
+
+`POST /v1/finance/{quotes|invoices}/{id}/signature` sends a PDF to [signatures](./signatures.md);
+`signatures.envelope.v1` brings the result, and `…/signature/refresh` reads it at once.
+
+| Document | Signers | Result |
+|---|---|---|
+| Sent quote | Customer | `signed`, or `rejected` when refused. No other way signs a quote |
+| Issued invoice | Atelier (the user who asked), customer | A signed copy beside the Factur-X original; status and payments do not change |
+
+- `signature` on the document holds the signed PDF and its certificate, two files of the document.
+- The link of the Atelier is only given to the user who asked. No e-mail is sent: staff hand over the customer link.
+- Changing the status of a quote by hand withdraws its request. 503 `signature_unavailable`: Documenso is down.
+- `accepted` quotes of older versions become `signed` at startup.
 
 ## Issuing an invoice
 
@@ -70,6 +92,51 @@ legal mentions, posts the journal entry and writes the event.
 - 409 `seller_incomplete`: the organization or finance settings miss a legal field.
 - 409 `credit_exceeds_invoice`: the credit notes would exceed the invoice.
 - An imported invoice keeps its number and date, and does not use the counters.
+
+## Quote templates
+
+Quotes are printed by [Typst](https://typst.app/docs/) 0.15 with a versioned template: a zip archive in MongoDB
+(`quote_templates`, `quote_template_archives`). The first start publishes `internal/template/builtin` as version 1.
+
+| Quote | Version used |
+|---|---|
+| Draft, preview | The current one: the last published or restored |
+| Sent | The one it was sent with, until it goes back to draft |
+| Sent before templates existed | Version 1 |
+
+`GET /v1/finance/quote-templates/{id}/archive` gives everything needed to work on a template:
+
+| File | Role |
+|---|---|
+| `main.typ` | The template, the only required file |
+| Images, fonts | Used by `main.typ`. System fonts are not available |
+| `atelier.typ` | Helpers: `quote`, `signature-field()`, `date-field()`, `city-field()`. Ignored on upload |
+| `data.json` | A sample quote. Ignored on upload |
+| `entry.typ` | Entry point: adds the "BROUILLON" watermark, then prints `main.typ`. Ignored on upload |
+
+```bash
+typst watch --font-path . entry.typ quote.pdf
+```
+
+Data of `quote`; every text is ready to print, and empty when it does not apply:
+
+| Field | Content |
+|---|---|
+| `draft`, `number`, `issue_date`, `valid_until`, `subject`, `notes` | |
+| `status` | `label`, `positive`; `none` on drafts and on the copy to sign |
+| `seller`, `buyer` | `name`, `address` (list), `siren`, `siret`, `vat_number`, `email` |
+| `lines` | `title` (first line of the description), `details`, `unit`, `quantity`, `unit_price`, `discount`, `vat_rate`, `total` |
+| `totals` | `net`, `gross`, `vat` (list of `rate`, `base`, `vat`; empty without VAT) |
+| `payment` | `delay`, `late_penalty` |
+| `vat_exemption` | "TVA non applicable, art. 293 B du CGI" when the settings have no VAT number and the quote no VAT |
+| `bank` | `holder`, `rib`, `iban`, `bic`; `none` without IBAN |
+
+- An upload is printed with three sample quotes first. 422 `template_invalid` gives the Typst error.
+- A template uses each of the three signature fields once: the intranet reads their position for Documenso.
+- Stored templates depend on the data and helpers: add fields, never rename or remove one.
+- Typst runs in a temporary folder without environment, network, or files outside it, for 15 s and 256 MiB at most.
+- Roles created before this permission existed do not have it: add `finance.template.manage` to them by hand.
+- `finance` does not start without the `typst` executable (`TYPST_BIN`, default `typst`). The image has it.
 
 ## PDF and Factur-X
 
@@ -131,6 +198,7 @@ ISO-8859-15.
 | out `finance.*.v1` | Invoices, quotes, payments, purchases, expenses, budgets, customers, suppliers |
 | out `audit.records.v1` | Every write, the FEC export and the audited reads |
 | in `bank.transaction.v1` | `imported` |
+| in `signatures.envelope.v1` | Result of the signatures |
 
 `finance.purchase.received` carries one receipt (`receipt_seq`) with its lines (`item_id`, `quantity`,
 `unit_cost_cents`), only those linked to an inventory item.
@@ -146,6 +214,8 @@ Database `finance`: `customers`, `suppliers`, `quotes`, `invoices`, `payments`, 
 |---|---|---|
 | `PRINCIPAL_SIGNING_KEY` | required | Uploads to files, reads the settings |
 | `FILES_URL` | `http://localhost:8084` | Archive |
+| `SIGNATURES_URL` | `http://localhost:8097` | Electronic signature |
+| `FINANCE_SIGNED_REDIRECT_URL` | empty | Page shown after signing |
 | `FINANCE_SEARCH_KEY` | derived from `CRYPTO_KEK` | Blind index key, base64 of 32 bytes; required with Barbican |
 | `FINANCE_BANK_TOPIC` | `bank.transaction.v1` | Bank transactions |
 | `FINANCE_JOB_INTERVAL` | `5m` | Archive retries, quote expiry |

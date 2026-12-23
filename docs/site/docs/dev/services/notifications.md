@@ -36,6 +36,7 @@ through the default role are not found.
 | `finance.invoice_paid` | Creator of the invoice | no |
 | `bank.consent_expiring`, `bank.consent_expired` | `finance.account.manage` | yes |
 | `members.training_expiring` | Member | yes |
+| `members.document_to_sign` | Every active member, when a version needs a signature | yes |
 | `projects.member_added` | Added member | no |
 | `events.public_event_created` | Users who asked for it | off by default |
 | `monitoring.alert` | `notifications.broadcast.send`, and `ALERT_EMAIL` | yes |

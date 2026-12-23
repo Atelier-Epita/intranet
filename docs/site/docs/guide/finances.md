@@ -20,8 +20,24 @@ client peut avoir son propre délai de paiement.
 ## Devis
 
 1. Créez le devis : site, client, projet éventuel, lignes, date de validité. Il reste un **brouillon** modifiable.
-2. **Marquer comme envoyé**, puis indiquez s'il est accepté ou refusé. Il expire seul après sa date de validité.
-3. Une fois accepté, **Convertir en facture** crée un brouillon de facture.
+2. **Marquer comme envoyé**. Il expire seul après sa date de validité ; vous pouvez aussi le marquer comme refusé.
+3. **Faire signer** : le client signe en ligne, sur votre appareil, avec le QR code ou avec le lien que vous lui envoyez.
+   L'intranet ne lui envoie aucun e-mail. Le client indique la ville et signe. Le devis passe à **Signé** tout seul et garde le PDF signé et son certificat.
+4. Une fois signé, **Convertir en facture** crée un brouillon de facture.
+
+Dans le formulaire d'un devis ou d'une facture, **Aperçu** montre le PDF sans rien enregistrer.
+
+### Modèle des devis
+
+**Finances → Paramètres → Modèle des devis** (`finance.template.manage`) liste les versions du modèle imprimé.
+
+1. **Télécharger** la version utilisée : l'archive contient le modèle, le logo, les polices et un devis d'exemple.
+2. Modifiez `main.typ` ou le logo. Les textes, couleurs et conditions générales sont dans `main.typ`.
+3. **Publier une version** : déposez l'archive `.zip`, vérifiez avec **Aperçu**, puis publiez. Un modèle avec une erreur
+   ou sans les zones de signature est refusé, et l'erreur est affichée.
+
+Les nouveaux devis utilisent la dernière version. Un devis envoyé garde la sienne. **Revenir à cette version** remet une
+ancienne version en service.
 
 Les prix sont HT. Les totaux et la TVA sont calculés par l'intranet. Une ligne à 0 % de TVA demande un motif d'exonération.
 
@@ -40,6 +56,9 @@ incomplètes.
 
 Une facture émise ne se modifie plus et ne se supprime plus. Pour la corriger : **Créer un avoir**, total ou partiel, puis
 émettez-le.
+
+**Faire signer** une facture émise : vous signez pour l'Atelier et le client signe la même copie. Cette copie signée
+s'ajoute à la facture légale Factur-X, qui ne change pas.
 
 ## Paiements
 

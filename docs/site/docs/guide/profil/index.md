@@ -15,6 +15,12 @@ Le formulaire « Bienvenue à l'Atelier » s'affiche avant l'intranet :
 1. Vérifiez **Prénom** et **Nom**, indiquez votre **E-mail personnel** et votre **Téléphone** (obligatoires).
 2. Ajoutez si vous le souhaitez une photo et un second facteur, puis **Continuer**.
 3. Liez votre compte Discord. Cette étape est absente si le compte est déjà lié ou si Discord est désactivé.
+4. Signez les documents obligatoires de l'association, par exemple la charte du membre.
+
+## Mes documents
+
+Menu utilisateur → **Mes documents** : les documents à signer et vos exemplaires signés. Quand un document change, il peut
+être à signer de nouveau.
 
 ## Onglet Profil
 
@@ -49,7 +55,7 @@ vous ne reconnaissez pas une connexion.
 
 ## Données personnelles
 
-- **Télécharger mes données** produit `my-data.json` : profil, adhésions, mandats, formations, historique.
+- **Télécharger mes données** produit `my-data.json` : profil, adhésions, mandats, formations, historique, documents signés.
 - Vos coordonnées privées sont chiffrées avec une clé qui vous est propre.
 - Le journal d'audit ne contient que des identifiants, jamais votre nom.
 - Les seuls cookies sont nécessaires au service : session, langue, thème.
