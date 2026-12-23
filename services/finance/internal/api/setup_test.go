@@ -35,7 +35,7 @@ func newHarness(t *testing.T) *harness {
 	x := &harness{t: t, env: env, authz: testenv.NewAuthz()}
 	everywhere, paris := authzclient.Scope{All: true}, authzclient.Scope{Sites: []string{"paris"}}
 	for _, p := range []string{"finance.customer.read", "finance.customer.create", "finance.customer.update", "finance.customer.delete",
-		"finance.supplier.read", "finance.supplier.create", "finance.supplier.update", "finance.supplier.delete", "settings.organization.update"} {
+		"finance.supplier.read", "finance.supplier.create", "finance.supplier.update", "finance.supplier.delete", "settings.organization.update", "finance.template.manage"} {
 		x.authz.Grant(treasurer, p, everywhere)
 	}
 	for _, p := range []string{"finance.quote.read", "finance.quote.create", "finance.quote.update", "finance.quote.delete",
@@ -51,7 +51,7 @@ func newHarness(t *testing.T) *harness {
 	}
 	x.authz.Grant(member, "finance.expense.submit", paris)
 	x.API = testkit.NewAPI(t, func(r gin.IRouter) {
-		(&Handler{Store: env.Store, Settings: env.Settings, Customers: env.Customers, Suppliers: env.Suppliers, Quotes: env.Quotes,
+		(&Handler{Store: env.Store, Settings: env.Settings, Customers: env.Customers, Suppliers: env.Suppliers, Quotes: env.Quotes, Templates: env.Templates,
 			Invoices: env.Invoices, Payments: env.Payments, Purchases: env.Purchases, Expenses: env.Expenses, Budgets: env.Budgets,
 			Categories: env.Categories, Authz: x.authz}).Register(r)
 		x.routes = r.(*gin.Engine).Routes()

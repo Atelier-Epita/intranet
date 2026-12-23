@@ -34,6 +34,9 @@ type Store struct {
 	Journal      *mongo.Collection
 	Counters     *mongo.Collection
 	Settings     *mongo.Collection
+	// Templates are the versions of the quote template, TemplateArchives their files.
+	Templates        *mongo.Collection
+	TemplateArchives *mongo.Collection
 
 	// Index hashes the search terms of documents (blind index).
 	Index *blindindex.Index
@@ -48,6 +51,7 @@ func New(client *mongo.Client, db *mongo.Database, index *blindindex.Index) *Sto
 		Payments: c("payments"), Transactions: c("bank_transactions"), Categories: c("categories"), Purchases: c("purchases"),
 		Expenses: c("expenses"), Budgets: c("budgets"), Journal: c("journal_entries"),
 		Counters: c("counters"), Settings: c("settings"),
+		Templates: c("quote_templates"), TemplateArchives: c("quote_template_archives"),
 	}
 }
 
@@ -81,6 +85,7 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 		s.Purchases: scoped(idx("requested_by", "_id"), idx("budget_id"), idx("supplier_id", "_id"), idx("search_terms", "_id")),
 		s.Expenses:  scoped(idx("requester_id", "_id"), idx("budget_id")),
 		s.Budgets:   {idx("deleted_at", "_id"), idx("site_id", "_id"), idx("project_id", "_id")},
+		s.Templates: {mongox.Unique("number"), idx("activated_at", "_id")},
 		s.Journal:   {idx("site_id", "fiscal_year", "_id"), idx("source.id")},
 	}.Ensure(ctx)
 }

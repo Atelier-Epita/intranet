@@ -17,9 +17,14 @@ type Config struct {
 	config.Backend
 	SigningKey string
 	FilesURL   string
-	KEK        cryptox.KEKSettings
+	// SignaturesURL is the signatures service; SignedRedirect the page shown after signing.
+	SignaturesURL  string
+	SignedRedirect string
+	KEK            cryptox.KEKSettings
 	// SearchKey keys the blind index of customer and supplier names (32 bytes).
 	SearchKey []byte
+	// Typst is the typst executable that prints the quotes.
+	Typst string
 	// BankTopic carries the bank-sync transaction events.
 	BankTopic string
 	// JobInterval is the period of the background jobs (PDF retries, quote expiry).
@@ -32,12 +37,15 @@ type Config struct {
 func Load() (Config, error) {
 	var l config.Loader
 	c := Config{
-		Backend:     config.LoadBackend(&l, "finance", ":8091", ":9191"),
-		SigningKey:  l.Require("PRINCIPAL_SIGNING_KEY"),
-		FilesURL:    l.String("FILES_URL", "http://localhost:8084"),
-		KEK:         cryptox.LoadKEKSettings(&l),
-		BankTopic:   l.String("FINANCE_BANK_TOPIC", "bank.transaction.v1"),
-		JobInterval: l.Duration("FINANCE_JOB_INTERVAL", 5*time.Minute),
+		Backend:        config.LoadBackend(&l, "finance", ":8091", ":9191"),
+		SigningKey:     l.Require("PRINCIPAL_SIGNING_KEY"),
+		FilesURL:       l.String("FILES_URL", "http://localhost:8084"),
+		SignaturesURL:  l.String("SIGNATURES_URL", "http://localhost:8097"),
+		SignedRedirect: l.String("FINANCE_SIGNED_REDIRECT_URL", ""),
+		Typst:          l.String("TYPST_BIN", "typst"),
+		KEK:            cryptox.LoadKEKSettings(&l),
+		BankTopic:      l.String("FINANCE_BANK_TOPIC", "bank.transaction.v1"),
+		JobInterval:    l.Duration("FINANCE_JOB_INTERVAL", 5*time.Minute),
 	}
 	var tzErr, keyErr, jobErr error
 	c.Timezone, tzErr = time.LoadLocation(l.String("FINANCE_TIMEZONE", "Europe/Paris"))

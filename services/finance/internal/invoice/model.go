@@ -13,6 +13,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
@@ -146,10 +147,14 @@ type Invoice struct {
 	OperationCategory  string       `bson:"operation_category" json:"operation_category"`
 	VATExemptionReason string       `bson:"vat_exemption_reason,omitempty" json:"vat_exemption_reason,omitempty"`
 	PaymentTermsDays   *int         `bson:"payment_terms_days,omitempty" json:"payment_terms_days,omitempty"`
-	IssueDate          string       `bson:"issue_date,omitempty" json:"issue_date,omitempty"`
-	DueDate            string       `bson:"due_date,omitempty" json:"due_date,omitempty"`
-	PaidCents          int64        `bson:"paid_cents" json:"paid_cents"`
-	CreditedCents      int64        `bson:"credited_cents" json:"credited_cents"`
+	// Signing is the signature request in progress, Signature its outcome: a signed copy kept beside
+	// the legal document, which never changes.
+	Signing       *esign.Request   `bson:"signing,omitempty" json:"signing,omitempty"`
+	Signature     *esign.Signature `bson:"signature,omitempty" json:"signature,omitempty"`
+	IssueDate     string           `bson:"issue_date,omitempty" json:"issue_date,omitempty"`
+	DueDate       string           `bson:"due_date,omitempty" json:"due_date,omitempty"`
+	PaidCents     int64            `bson:"paid_cents" json:"paid_cents"`
+	CreditedCents int64            `bson:"credited_cents" json:"credited_cents"`
 	// ProvisionalPaidCents is what provisionally matched bank transactions would settle (never stored).
 	ProvisionalPaidCents int64               `bson:"-" json:"provisional_paid_cents,omitempty"`
 	Seller               *Seller             `bson:"seller,omitempty" json:"seller,omitempty"`

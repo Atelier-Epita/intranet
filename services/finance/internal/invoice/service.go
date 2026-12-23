@@ -12,6 +12,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/clients"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
@@ -26,6 +27,8 @@ const (
 	EventPaymentApplied = "finance.invoice.payment_applied"
 	EventCredited       = "finance.invoice.credited"
 	EventArchived       = "finance.invoice.archived"
+	EventSigned         = "finance.invoice.signed"
+	EventSigningChanged = "finance.invoice.signing_changed"
 )
 
 // Organization returns the seller identity (authz organisation settings).
@@ -46,6 +49,7 @@ type Service struct {
 	Settings  *settings.Service
 	Org       Organization
 	Files     Files
+	Esign     *esign.Service
 	TZ        *time.Location
 	Log       *slog.Logger
 	Clock     clock.Func

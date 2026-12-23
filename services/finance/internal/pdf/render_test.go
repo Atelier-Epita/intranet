@@ -28,7 +28,7 @@ func TestRender(t *testing.T) {
 
 func TestRenderVariants(t *testing.T) {
 	d := testenv.Document()
-	d.Draft, d.TypeCode, d.Title, d.Number, d.PaidCents = true, doc.TypeQuote, "DEVIS", "", 1000
+	d.Draft, d.TypeCode, d.Title, d.Number, d.PaidCents = true, doc.TypeInvoice, "FACTURE", "", 1000
 	for range 6 { // force page breaks
 		d.Lines = append(d.Lines, d.Lines...)
 	}
@@ -41,6 +41,9 @@ func TestRenderVariants(t *testing.T) {
 	if n := bytes.Count(out, []byte("/Type /Page\n")); n < 2 {
 		t.Fatalf("%d pages", n)
 	}
+}
+
+func TestRenderCreditNote(t *testing.T) {
 	c := testenv.Document()
 	c.TypeCode, c.Title, c.PrecedingNumber, c.PrecedingDate = doc.TypeCreditNote, "AVOIR", "F-PARIS-2026-0001", c.IssueDate
 	c.BIC, c.Seller.VATNumber, c.Buyer.SIRET = "", "", ""

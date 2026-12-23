@@ -1,4 +1,4 @@
-// Package pdf renders quotes, invoices and credit notes as A4 PDF documents in pure Go
+// Package pdf renders invoices and credit notes as A4 PDF documents in pure Go
 // (go-pdf/fpdf) with the DejaVu Sans fonts of pkg/pdfx.
 // Output is deterministic for a given document (dates come from the document).
 package pdf
@@ -38,7 +38,10 @@ type renderer struct {
 }
 
 // Render returns the PDF bytes of d.
-func Render(d doc.Document) ([]byte, error) {
+func Render(d doc.Document) ([]byte, error) { return render(d, nil) }
+
+// render draws d, then end (when set) after the mentions.
+func render(d doc.Document, end func(*renderer)) ([]byte, error) {
 	f := fpdf.New("P", "mm", "A4", "")
 	f.SetCompression(true)
 	f.SetCatalogSort(true)
@@ -63,6 +66,9 @@ func Render(d doc.Document) ([]byte, error) {
 	r.table()
 	r.totals()
 	r.mentions()
+	if end != nil {
+		end(r)
+	}
 	var buf bytes.Buffer
 	if err := f.Output(&buf); err != nil {
 		return nil, fmt.Errorf("pdf: render: %w", err)
@@ -142,11 +148,7 @@ func (r *renderer) header() {
 	}
 	info = append(info, "Date : "+day(d.IssueDate))
 	if !d.DueDate.IsZero() {
-		label := "Échéance : "
-		if d.TypeCode == doc.TypeQuote {
-			label = "Valable jusqu'au : "
-		}
-		info = append(info, label+day(d.DueDate))
+		info = append(info, "Échéance : "+day(d.DueDate))
 	}
 	if d.ServiceDate != "" {
 		info = append(info, "Date de livraison/prestation : "+d.ServiceDate)

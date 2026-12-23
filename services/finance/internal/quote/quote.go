@@ -16,30 +16,33 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/template"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
 
 // Statuses.
 const (
-	StatusDraft    = "draft"
-	StatusSent     = "sent"
-	StatusAccepted = "accepted"
-	StatusRefused  = "rejected"
-	StatusExpired  = "expired"
+	StatusDraft   = "draft"
+	StatusSent    = "sent"
+	StatusSigned  = "signed" // by the customer, in Documenso only
+	StatusRefused = "rejected"
+	StatusExpired = "expired"
 )
 
+// transitions are the moves made by hand: a quote becomes signed through Apply only.
 var transitions = map[string][]string{
-	StatusDraft:    {StatusSent},
-	StatusSent:     {StatusDraft, StatusAccepted, StatusRefused, StatusExpired},
-	StatusExpired:  {StatusDraft},
-	StatusRefused:  {StatusDraft},
-	StatusAccepted: {},
+	StatusDraft:   {StatusSent},
+	StatusSent:    {StatusDraft, StatusRefused, StatusExpired},
+	StatusExpired: {StatusDraft},
+	StatusRefused: {StatusDraft},
+	StatusSigned:  {},
 }
 
-// Transitions lists the statuses q may move to.
+// Transitions lists the statuses q may be moved to by hand.
 func (q Quote) Transitions() []string { return transitions[q.Status] }
 
 // Event types published on finance.quote.v1.
@@ -53,20 +56,25 @@ const (
 
 // Quote is a quote.
 type Quote struct {
-	ID           string              `bson:"_id" json:"id"`
-	Version      int64               `bson:"version" json:"version"`
-	SiteID       string              `bson:"site_id" json:"site_id"`
-	ProjectID    string              `bson:"project_id,omitempty" json:"project_id,omitempty"`
-	CustomerID   string              `bson:"customer_id,omitempty" json:"customer_id,omitempty"`
-	OrderID      string              `bson:"order_id,omitempty" json:"order_id,omitempty"`
-	Number       string              `bson:"number" json:"number"`
-	Status       string              `bson:"status" json:"status"`
-	Subject      string              `bson:"subject" json:"subject"`
-	Lines        []money.Line        `bson:"lines" json:"lines"`
-	Totals       money.Totals        `bson:"totals" json:"totals"`
-	Notes        string              `bson:"notes,omitempty" json:"notes,omitempty"`
-	ValidUntil   string              `bson:"valid_until" json:"valid_until"`
-	InvoiceID    string              `bson:"invoice_id,omitempty" json:"invoice_id,omitempty"`
+	ID         string       `bson:"_id" json:"id"`
+	Version    int64        `bson:"version" json:"version"`
+	SiteID     string       `bson:"site_id" json:"site_id"`
+	ProjectID  string       `bson:"project_id,omitempty" json:"project_id,omitempty"`
+	CustomerID string       `bson:"customer_id,omitempty" json:"customer_id,omitempty"`
+	OrderID    string       `bson:"order_id,omitempty" json:"order_id,omitempty"`
+	Number     string       `bson:"number" json:"number"`
+	Status     string       `bson:"status" json:"status"`
+	Subject    string       `bson:"subject" json:"subject"`
+	Lines      []money.Line `bson:"lines" json:"lines"`
+	Totals     money.Totals `bson:"totals" json:"totals"`
+	Notes      string       `bson:"notes,omitempty" json:"notes,omitempty"`
+	ValidUntil string       `bson:"valid_until" json:"valid_until"`
+	InvoiceID  string       `bson:"invoice_id,omitempty" json:"invoice_id,omitempty"`
+	// Signing is the signature request in progress, Signature its outcome.
+	Signing   *esign.Request   `bson:"signing,omitempty" json:"signing,omitempty"`
+	Signature *esign.Signature `bson:"signature,omitempty" json:"signature,omitempty"`
+	// TemplateID is the template version it was sent with; drafts follow the current one.
+	TemplateID   string              `bson:"template_id,omitempty" json:"-"`
 	SearchTerms  []string            `bson:"search_terms" json:"-"`
 	CreatedBy    string              `bson:"created_by" json:"created_by"`
 	CreatedAt    time.Time           `bson:"created_at" json:"created_at"`
@@ -120,8 +128,11 @@ func (q *Quote) apply(in Input, today string) error {
 type Service struct {
 	Store    *store.Store
 	Invoices *invoice.Service
-	TZ       *time.Location
-	Clock    clock.Func
+	Esign    *esign.Service
+	// Templates prints the quotes.
+	Templates *template.Service
+	TZ        *time.Location
+	Clock     clock.Func
 }
 
 func (s *Service) today() string { return s.Clock.Now().In(s.TZ).Format(time.DateOnly) }
@@ -189,11 +200,30 @@ func (s *Service) ChangeStatus(ctx context.Context, q Quote, to string) (Quote, 
 	if _, ok := transitions[to]; !ok {
 		return q, problem.Validation(map[string]string{"status": "invalid"})
 	}
+	if to == StatusSigned {
+		return q, problem.Conflict("signature_required", "a quote is signed by its customer through a signature request")
+	}
+	if q.Signing != nil {
+		var err error
+		if q, err = s.closeRequest(ctx, q); err != nil {
+			return q, err
+		}
+	}
 	if !slices.Contains(transitions[q.Status], to) {
 		return q, problem.Conflict("invalid_transition", "the quote cannot move from "+q.Status+" to "+to)
 	}
 	if to == StatusSent && (q.CustomerID == "" || len(q.Lines) == 0) {
 		return q, problem.Validation(map[string]string{"customer_id": "required", "lines": "required"})
+	}
+	switch to {
+	case StatusSent:
+		v, err := s.Templates.Current(ctx)
+		if err != nil {
+			return q, err
+		}
+		q.TemplateID = v.ID
+	case StatusDraft:
+		q.TemplateID = ""
 	}
 	q.Status = to
 	return q, s.save(ctx, &q, EventStatusChanged, "status")

@@ -96,7 +96,7 @@ func (s *Service) prepareIssue(ctx context.Context, inv Invoice, now, date time.
 	if err := is.buyer.convert(ctx, s.Keys.SealString); err != nil {
 		return is, problem.Unavailable("encryption unavailable").Wrap(err)
 	}
-	is.terms = termsOf(is.cfg, c.PaymentTermsDays, inv.PaymentTermsDays)
+	is.terms = TermsOf(is.cfg, c.PaymentTermsDays, inv.PaymentTermsDays)
 	is.fy, err = ledger.OpenYear(ctx, s.Store, inv.SiteID, date, is.cfg.FiscalYearStartMonth)
 	return is, err
 }
@@ -149,8 +149,8 @@ func (s *Service) Issue(ctx context.Context, inv Invoice) (Invoice, error) {
 	return s.archiveNew(ctx, out), nil
 }
 
-// termsOf returns the payment terms in days: the draft's, else the customer's, else the default.
-func termsOf(cfg settings.Settings, customer, draft *int) int {
+// TermsOf returns the payment terms in days: the draft's, else the customer's, else the default.
+func TermsOf(cfg settings.Settings, customer, draft *int) int {
 	terms := cfg.PaymentTermsDays
 	for _, t := range []*int{customer, draft} {
 		if t != nil {

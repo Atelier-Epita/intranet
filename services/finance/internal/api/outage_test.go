@@ -28,7 +28,11 @@ func (x *harness) sweep(user string, check func(method, path string, w *httptest
 		BookingDate: "2026-10-09"}); err != nil {
 		x.t.Fatal(err)
 	}
-	docs := map[string]string{"customers": cust, "suppliers": supplier["id"].(string), "invoices": inv, "payments": pay, "bank-transactions": "t1",
+	versions, err := x.env.Templates.List(testenv.Service(), "", 1)
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	docs := map[string]string{"quote-templates": versions[0].ID, "customers": cust, "suppliers": supplier["id"].(string), "invoices": inv, "payments": pay, "bank-transactions": "t1",
 		"quotes":    id("quotes", treasurer, map[string]any{"valid_until": "2026-12-01", "lines": lines()}),
 		"purchases": id("purchases", member, map[string]any{"title": "T", "lines": lines()}),
 		"expenses":  id("expenses", member, map[string]any{"title": "T", "date": "2026-10-06", "category": "travel", "amount_cents": 1000}),
@@ -69,7 +73,12 @@ func (x *harness) unavailable(method, path string, w *httptest.ResponseRecorder)
 
 func TestStoreOutageSweep(t *testing.T) {
 	x := newHarness(t)
-	x.sweep(treasurer, x.unavailable, func() { _ = x.env.Store.Client.Disconnect(context.Background()) })
+	x.sweep(treasurer, func(method, path string, w *httptest.ResponseRecorder) {
+		if method == http.MethodPost && (path == "/v1/finance/quote-templates" || path == "/v1/finance/quote-templates/preview") {
+			return // multipart bodies, refused before the store is read
+		}
+		x.unavailable(method, path, w)
+	}, func() { _ = x.env.Store.Client.Disconnect(context.Background()) })
 }
 
 func TestAuthzOutageSweep(t *testing.T) {

@@ -66,8 +66,8 @@ func TestInvoiceAndQuoteCapabilities(t *testing.T) {
 	expectCaps(t, "member quote", caps(t, x.do(http.MethodGet, qbase, member, nil, http.StatusOK)),
 		map[string]bool{"edit": false, "change_status": false})
 	x.do(http.MethodPost, qbase+"/status", treasurer, map[string]any{"status": "sent"}, http.StatusOK)
-	acc := x.do(http.MethodPost, qbase+"/status", treasurer, map[string]any{"status": "accepted"}, http.StatusOK)
-	expectCaps(t, "accepted", caps(t, acc), map[string]bool{"edit": false, "change_status": false, "convert": true})
+	x.do(http.MethodPost, qbase+"/signature", treasurer, nil, http.StatusOK)
+	expectCaps(t, "signed", caps(t, x.sign(qbase)), map[string]bool{"edit": false, "change_status": false, "convert": true})
 	conv := x.do(http.MethodPost, qbase+"/convert", treasurer, nil, http.StatusCreated)
 	expectCaps(t, "converted quote", caps(t, conv["quote"].(map[string]any)), map[string]bool{"convert": false})
 	expectCaps(t, "converted invoice", caps(t, conv["invoice"].(map[string]any)), map[string]bool{"issue": true})

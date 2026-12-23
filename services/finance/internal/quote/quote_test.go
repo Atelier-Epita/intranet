@@ -9,9 +9,12 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/signing"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/quote"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/template"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
 )
 
@@ -41,7 +44,7 @@ func TestQuoteLifecycle(t *testing.T) {
 	if err != nil || !bytes.HasPrefix(pdf, []byte("%PDF")) {
 		t.Fatalf("render %v", err)
 	}
-	if _, _, err := e.Quotes.Convert(ctx, q); code(err) != "quote_not_accepted" {
+	if _, _, err := e.Quotes.Convert(ctx, q); code(err) != "quote_not_signed" {
 		t.Fatalf("convert draft: %v", err)
 	}
 	if q, err = e.Quotes.ChangeStatus(ctx, q, quote.StatusSent); err != nil {
@@ -56,7 +59,14 @@ func TestQuoteLifecycle(t *testing.T) {
 	if _, err := e.Quotes.ChangeStatus(ctx, q, quote.StatusSent); code(err) != "invalid_transition" {
 		t.Fatal("sent → sent")
 	}
-	if q, err = e.Quotes.ChangeStatus(ctx, q, quote.StatusAccepted); err != nil {
+	if _, err := e.Quotes.ChangeStatus(ctx, q, quote.StatusSigned); code(err) != "signature_required" {
+		t.Fatalf("signed by hand: %v", err)
+	}
+	if q, err = e.Quotes.RequestSignature(ctx, q, esign.Input{}); err != nil {
+		t.Fatal(err)
+	}
+	e.Signatures.Close(q.Signing.EnvelopeID, signing.StatusCompleted)
+	if q, err = e.Quotes.RefreshSignature(ctx, q); err != nil {
 		t.Fatal(err)
 	}
 	q, inv, err := e.Quotes.Convert(ctx, q)
@@ -70,14 +80,14 @@ func TestQuoteLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := e.Quotes.Delete(ctx, q); code(err) != "quote_not_draft" {
-		t.Fatal("deleted an accepted quote")
+		t.Fatal("deleted a signed quote")
 	}
 	list, err := e.Quotes.List(ctx, quote.Filter{Scope: authzclient.Scope{All: true}, Customer: c.ID}, "", 5)
 	if err != nil || len(list) != 1 {
 		t.Fatalf("list %v %d", err, len(list))
 	}
 	for query, want := range map[string]int{"acme": 1, "mobil": 1, "D-PARIS-2026-0001": 1, "zzz": 0} {
-		f := quote.Filter{Scope: authzclient.Scope{All: true}, Query: query, Statuses: []string{quote.StatusAccepted, quote.StatusSent}}
+		f := quote.Filter{Scope: authzclient.Scope{All: true}, Query: query, Statuses: []string{quote.StatusSigned, quote.StatusSent}}
 		if list, err := e.Quotes.List(ctx, f, "", 5); err != nil || len(list) != want {
 			t.Fatalf("search %q: %v %d", query, err, len(list))
 		}
@@ -164,5 +174,46 @@ func TestOrderLink(t *testing.T) {
 	invs, err := e.Invoices.List(ctx, invoice.Filter{Scope: authzclient.Scope{All: true}, Order: order}, "", 5)
 	if err != nil || len(invs) != 1 {
 		t.Fatalf("invoices by order %v %d", err, len(invs))
+	}
+}
+
+// TestTemplateVersion: a sent quote keeps the template it was sent with.
+func TestTemplateVersion(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testenv.As(testenv.Treasurer)
+	q, err := e.Quotes.Prepare(ctx, quote.Input{SiteID: "paris", CustomerID: e.Company(t).ID, ValidUntil: "2026-11-07",
+		Lines: []money.Line{testenv.Line("Table", 2, 15000, 2000)}})
+	if err == nil {
+		q, err = e.Quotes.Create(ctx, q)
+	}
+	if err == nil {
+		q, err = e.Quotes.ChangeStatus(ctx, q, quote.StatusSent)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	render := func(q quote.Quote) []byte {
+		t.Helper()
+		out, err := e.Quotes.Render(ctx, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	before := render(q)
+	e.Clock.Advance(time.Minute)
+	b := template.Builtin()
+	b["main.typ"] = append(b["main.typ"], []byte("\nAutre version")...)
+	if _, err := e.Templates.Publish(ctx, b, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, render(q)) {
+		t.Error("a sent quote changed with the template")
+	}
+	if q, err = e.Quotes.ChangeStatus(ctx, q, quote.StatusDraft); err == nil {
+		q, err = e.Quotes.ChangeStatus(ctx, q, quote.StatusSent)
+	}
+	if err != nil || bytes.Equal(before, render(q)) {
+		t.Errorf("sent again: the current template must be used (%v)", err)
 	}
 }

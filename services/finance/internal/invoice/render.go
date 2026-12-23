@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"net/http"
 	"regexp"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/facturx"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/pdf"
@@ -72,10 +74,16 @@ func (s *Service) Preview(ctx context.Context, inv Invoice) ([]byte, error) {
 			inv.Seller = &seller
 		}
 		inv.Mentions = mentions(inv, cfg, cfg.PaymentTermsDays)
-		if c, err := s.Customers.Load(ctx, inv.CustomerID); err == nil {
-			b := BuyerOf(c)
-			b.Sealed = false
-			inv.Buyer = &b
+		if inv.CustomerID != "" {
+			c, err := s.Customers.Load(ctx, inv.CustomerID)
+			switch {
+			case err == nil:
+				b := BuyerOf(c)
+				b.Sealed = false
+				inv.Buyer = &b
+			case problem.From(err).Status != http.StatusNotFound: // a deleted customer leaves the block empty
+				return nil, err
+			}
 		}
 	}
 	d, err := s.Document(ctx, inv)

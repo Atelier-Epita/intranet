@@ -14,12 +14,13 @@ func paymentRecord(p *planner, site string) func([]bool) bool {
 	return p.want(access.PaymentRecord, access.Collection(access.TypePayment, site))
 }
 
-// quoteCaps: edit, delete (drafts), change_status, convert (accepted, not converted yet).
+// quoteCaps: edit, delete (drafts), change_status, convert (signed, not
+// converted yet), request_signature (sent), sign (follow or withdraw the request in progress).
 func quoteCaps(p *planner, q *quote.Quote) func([]bool) {
 	upd := p.want(access.QuoteUpdate, q.ARN(), q.Parents()...)
 	del := p.want(access.QuoteDelete, q.ARN(), q.Parents()...)
 	conv := never
-	if q.Status == quote.StatusAccepted && q.InvoiceID == "" {
+	if q.Status == quote.StatusSigned && q.InvoiceID == "" {
 		conv = p.want(access.InvoiceCreate, access.ARN(access.TypeInvoice, q.SiteID, q.ID), q.Parents()...)
 	}
 	return func(r []bool) {
@@ -27,12 +28,15 @@ func quoteCaps(p *planner, q *quote.Quote) func([]bool) {
 		q.Capabilities = access.Capabilities{
 			"edit": draft && upd(r), "delete": draft && del(r),
 			"change_status": len(q.Transitions()) > 0 && upd(r), "convert": upd(r) && conv(r),
+			"request_signature": q.Status == quote.StatusSent && q.Signing == nil && p.session && upd(r),
+			"sign":              q.Signing != nil && upd(r),
 		}
 	}
 }
 
 // invoiceCaps: edit, delete, issue (drafts), archive (pending PDF), credit (issued invoices not
-// fully credited), record_payment (issued documents with an amount due).
+// fully credited), record_payment (issued documents with an amount due), request_signature
+// and sign (as for quotes, on issued invoices).
 func invoiceCaps(p *planner, inv *invoice.Invoice) func([]bool) {
 	upd := p.want(access.InvoiceUpdate, inv.ARN(), inv.Parents()...)
 	del := p.want(access.InvoiceDelete, inv.ARN(), inv.Parents()...)
@@ -48,7 +52,7 @@ func invoiceCaps(p *planner, inv *invoice.Invoice) func([]bool) {
 			"edit": draft && upd(r), "delete": draft && del(r), "issue": draft && issue(r),
 			"archive":        inv.Issued() && inv.PDF != nil && inv.PDF.State != invoice.PDFReady && issue(r),
 			"credit":         inv.Issued() && inv.Kind == invoice.KindInvoice && inv.CreditedCents < inv.Totals.GrossCents && create(r),
-			"record_payment": pay(r),
+			"record_payment": pay(r), "request_signature": inv.Signable() && p.session && issue(r), "sign": inv.Signing != nil && issue(r),
 		}
 	}
 }

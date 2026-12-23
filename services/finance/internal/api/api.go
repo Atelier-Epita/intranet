@@ -27,6 +27,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/quote"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/template"
 )
 
 // Authorizer asks authz for decisions.
@@ -42,6 +43,7 @@ type Handler struct {
 	Customers  *party.Service
 	Suppliers  *party.Service
 	Quotes     *quote.Service
+	Templates  *template.Service
 	Invoices   *invoice.Service
 	Payments   *payment.Service
 	Categories *category.Service
@@ -59,6 +61,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	h.registerParties(g.Group("/customers"), h.Customers)
 	h.registerParties(g.Group("/suppliers"), h.Suppliers)
 	h.registerQuotes(g.Group("/quotes"))
+	h.registerTemplates(g.Group("/quote-templates"))
 	h.registerInvoices(g.Group("/invoices"))
 	h.registerPayments(g)
 	h.registerPurchases(g.Group("/purchases"))

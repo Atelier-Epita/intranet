@@ -9,6 +9,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/quote"
 )
@@ -34,6 +35,9 @@ func (h *Handler) quotes() docs[quote.Quote] {
 func (h *Handler) registerQuotes(g *gin.RouterGroup) {
 	d, update := h.quotes(), can[quote.Quote](h, access.QuoteUpdate)
 	g.GET("", h.listQuotes)
+	g.POST("/preview", preview(either(can[quote.Quote](h, access.QuoteCreate), update), h.Quotes.Prepare, h.Quotes.Render))
+	registerSignature(g, d, h.Quotes.Esign, update, signable[quote.Quote]{request: h.Quotes.RequestSignature, refresh: h.Quotes.RefreshSignature,
+		withdraw: h.Quotes.WithdrawSignature, current: func(q quote.Quote) *esign.Request { return q.Signing }})
 	g.POST("", create(d, can[quote.Quote](h, access.QuoteCreate), h.Quotes.Prepare,
 		func(ctx context.Context, q quote.Quote, _ quote.Input) (quote.Quote, error) {
 			return h.Quotes.Create(ctx, q)

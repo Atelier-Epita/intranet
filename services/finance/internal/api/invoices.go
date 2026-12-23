@@ -11,6 +11,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
@@ -24,6 +25,9 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 	d, update := h.invoices(), can[invoice.Invoice](h, access.InvoiceUpdate)
 	issue := can[invoice.Invoice](h, access.InvoiceIssue)
 	g.GET("", h.listInvoices)
+	g.POST("/preview", preview(either(can[invoice.Invoice](h, access.InvoiceCreate), update), h.Invoices.Prepare, h.Invoices.Preview))
+	registerSignature(g, d, h.Invoices.Esign, issue, signable[invoice.Invoice]{request: h.Invoices.RequestSignature, refresh: h.Invoices.RefreshSignature,
+		withdraw: h.Invoices.WithdrawSignature, current: func(inv invoice.Invoice) *esign.Request { return inv.Signing }})
 	g.POST("", create(d, can[invoice.Invoice](h, access.InvoiceCreate), h.Invoices.Prepare,
 		func(ctx context.Context, inv invoice.Invoice, _ invoice.Input) (invoice.Invoice, error) {
 			return h.Invoices.Create(ctx, inv)

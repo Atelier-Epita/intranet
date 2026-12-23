@@ -115,15 +115,15 @@ func TestQuoteAPI(t *testing.T) {
 	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "application/pdf" {
 		t.Fatalf("pdf %d", w.Code)
 	}
-	for _, s := range []string{"sent", "accepted"} {
-		x.do(http.MethodPost, "/v1/finance/quotes/"+id+"/status", treasurer, map[string]any{"status": s}, http.StatusOK)
-	}
+	x.do(http.MethodPost, "/v1/finance/quotes/"+id+"/status", treasurer, map[string]any{"status": "sent"}, http.StatusOK)
+	x.do(http.MethodPost, "/v1/finance/quotes/"+id+"/signature", treasurer, nil, http.StatusOK)
+	x.sign("/v1/finance/quotes/" + id)
 	out := x.do(http.MethodPost, "/v1/finance/quotes/"+id+"/convert", treasurer, nil, http.StatusCreated)
 	if out["invoice"].(map[string]any)["quote_id"] != id {
 		t.Fatalf("convert %v", out)
 	}
 	var page listPage[map[string]any]
-	x.Expect(x.Call(http.MethodGet, "/v1/finance/quotes?status=accepted", member, nil), http.StatusOK, &page)
+	x.Expect(x.Call(http.MethodGet, "/v1/finance/quotes?status=signed", member, nil), http.StatusOK, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("list %v", page.Items)
 	}

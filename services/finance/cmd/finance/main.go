@@ -12,11 +12,13 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/cryptox/barbican"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/service"
+	"github.com/Atelier-Epita/intranet/pkg/signing"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/api"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/category"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/config"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
@@ -25,6 +27,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/quote"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/template"
 )
 
 func main() { service.Main("finance", run) }
@@ -66,18 +69,34 @@ func run(ctx context.Context) error {
 	sets := &settings.Service{Store: st}
 	customers := &party.Service{Store: st, Keys: keys, Role: party.RoleCustomer}
 	suppliers := &party.Service{Store: st, Keys: keys, Role: party.RoleSupplier}
+	sign := &esign.Service{Client: signing.New(cfg.SignaturesURL, "finance", signer), Redirect: cfg.SignedRedirect}
 	invoices := &invoice.Service{Store: st, Customers: customers, Keys: keys, Settings: sets, TZ: tz, Log: app.Log,
-		Org: clients.NewAuthz(cfg.AuthzURL, signer), Files: clients.NewFiles(cfg.FilesURL, signer)}
-	quotes := &quote.Service{Store: st, Invoices: invoices, TZ: tz}
+		Org: clients.NewAuthz(cfg.AuthzURL, signer), Files: clients.NewFiles(cfg.FilesURL, signer), Esign: sign}
+	renderer, err := template.NewRenderer(cfg.Typst)
+	if err != nil {
+		return err
+	}
+	templates := &template.Service{Store: st, Renderer: renderer}
+	if err := templates.Seed(ctx); err != nil {
+		return err
+	}
+	quotes := &quote.Service{Store: st, Invoices: invoices, Esign: sign, Templates: templates, TZ: tz}
+	if n, err := quotes.MigrateAccepted(ctx); err != nil {
+		return err
+	} else if n > 0 {
+		app.Log.InfoContext(ctx, "accepted quotes renamed to signed", "count", n)
+	}
 	purchases := &purchase.Service{Store: st, Suppliers: suppliers, Settings: sets}
 	expenses := &expense.Service{Store: st, Settings: sets, TZ: tz}
 	payments := &payment.Service{Store: st, Settings: sets, Categories: categories, Settlers: map[string]payment.Settler{
 		payment.KindInvoice: payment.Invoices{Invoices: invoices}, payment.KindPurchase: purchases, payment.KindExpense: expenses}}
-	(&api.Handler{Store: st, Settings: sets, Customers: customers, Suppliers: suppliers, Quotes: quotes, Invoices: invoices,
+	(&api.Handler{Store: st, Settings: sets, Customers: customers, Suppliers: suppliers, Quotes: quotes, Templates: templates, Invoices: invoices,
 		Payments: payments, Categories: categories, Purchases: purchases, Expenses: expenses,
 		Budgets: &budget.Service{Store: st, Settings: sets}, Authz: authzclient.New(cfg.AuthzURL)}).Register(app.Server.Engine)
 
 	app.Consume(payment.Group, []string{cfg.BankTopic}, payment.Handler(payments, app.Log))
+	app.Consume("finance-signing", []string{signing.Topic}, signing.Handler(map[string]func(context.Context, signing.Envelope) error{
+		quote.EnvelopeKind: quotes.Apply, invoice.EnvelopeKind: invoices.Apply}, app.Log))
 	app.Every("finance-archive", cfg.JobInterval, "invoices archived", invoices.ArchivePending)
 	app.Every("finance-quotes", cfg.JobInterval, "quotes expired", quotes.ExpireDue)
 	return app.Run(ctx)

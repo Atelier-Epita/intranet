@@ -11,10 +11,13 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/signing"
+	"github.com/Atelier-Epita/intranet/pkg/signing/signingtest"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/category"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/clients"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
@@ -23,6 +26,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/quote"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/template"
 )
 
 // Test users (Keycloak IDs).
@@ -42,6 +46,7 @@ type Env struct {
 	Settings   *settings.Service
 	Invoices   *invoice.Service
 	Quotes     *quote.Service
+	Templates  *template.Service
 	Payments   *payment.Service
 	Categories *category.Service
 	Purchases  *purchase.Service
@@ -49,6 +54,7 @@ type Env struct {
 	Budgets    *budget.Service
 	Org        *Org
 	Files      *Files
+	Signatures *signingtest.Server
 	Clock      *testkit.Clock
 }
 
@@ -78,9 +84,19 @@ func New(t testing.TB) *Env {
 		Suppliers:  &party.Service{Store: st, Keys: keys, Role: party.RoleSupplier, Clock: clock.Now},
 		Categories: &category.Service{Store: st, Clock: clock.Now},
 	}
+	e.Signatures = signingtest.New(t)
+	sign := &esign.Service{Client: signing.New(e.Signatures.URL, "finance", signingtest.Signer(t)), Redirect: "https://intranet.example.org/signed"}
 	e.Invoices = &invoice.Service{Store: st, Customers: e.Customers, Keys: keys, Settings: e.Settings, Org: e.Org,
-		Files: e.Files, TZ: tz, Log: testkit.Logger(), Clock: clock.Now}
-	e.Quotes = &quote.Service{Store: st, Invoices: e.Invoices, TZ: tz, Clock: clock.Now}
+		Files: e.Files, Esign: sign, TZ: tz, Log: testkit.Logger(), Clock: clock.Now}
+	renderer, err := template.NewRenderer("typst")
+	if err != nil {
+		t.Fatalf("typst is needed to print quotes, see docs/site/docs/dev/quick-start.md: %v", err)
+	}
+	e.Templates = &template.Service{Store: st, Renderer: renderer, Clock: clock.Now}
+	if err := e.Templates.Seed(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	e.Quotes = &quote.Service{Store: st, Invoices: e.Invoices, Esign: sign, Templates: e.Templates, TZ: tz, Clock: clock.Now}
 	e.Purchases = &purchase.Service{Store: st, Suppliers: e.Suppliers, Settings: e.Settings, Clock: clock.Now}
 	e.Expenses = &expense.Service{Store: st, Settings: e.Settings, TZ: tz, Clock: clock.Now}
 	e.Budgets = &budget.Service{Store: st, Settings: e.Settings, Clock: clock.Now}

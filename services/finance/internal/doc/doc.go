@@ -1,5 +1,5 @@
 // Package doc is the neutral model of a commercial document (quote, invoice, credit note)
-// shared by the PDF renderer and the Factur-X (CII) generator.
+// shared by the PDF renderer, the quote templates and the Factur-X (CII) generator.
 package doc
 
 import (
@@ -64,6 +64,13 @@ const (
 	NoteLegal    = "ABL" // legal information (seller registration, VAT regime)
 )
 
+// Status is a printed document status; the zero value prints none.
+type Status struct {
+	Label string
+	// Positive prints it in green.
+	Positive bool
+}
+
 // Note is a printed mention with its subject code.
 type Note struct {
 	Code string
@@ -95,6 +102,10 @@ type Document struct {
 	VATExemptionReason string
 	IBAN               string
 	BIC                string
+	// Status is the printed status, PaymentDays and LatePenalty the payment conditions (quotes only).
+	Status      Status
+	PaymentDays int
+	LatePenalty string
 	// Draft prints a "BROUILLON" watermark (previews of unissued documents).
 	Draft bool
 }

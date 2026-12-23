@@ -13,14 +13,13 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/pdf"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 )
 
-// Convert creates a draft invoice from an accepted quote (once) in one transaction.
+// Convert creates a draft invoice from a signed quote (once) in one transaction.
 func (s *Service) Convert(ctx context.Context, q Quote) (Quote, invoice.Invoice, error) {
-	if q.Status != StatusAccepted {
-		return q, invoice.Invoice{}, problem.Conflict("quote_not_accepted", "only accepted quotes can be converted")
+	if q.Status != StatusSigned {
+		return q, invoice.Invoice{}, problem.Conflict("quote_not_signed", "only signed quotes can be converted")
 	}
 	if q.InvoiceID != "" {
 		return q, invoice.Invoice{}, problem.Conflict("quote_converted", "the quote was already converted")
@@ -48,22 +47,40 @@ func (s *Service) Convert(ctx context.Context, q Quote) (Quote, invoice.Invoice,
 
 // Render returns the PDF of q with the current seller and customer details.
 func (s *Service) Render(ctx context.Context, q Quote) ([]byte, error) {
+	d, err := s.document(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	return s.Templates.Render(ctx, q.TemplateID, d)
+}
+
+// statusLabels are the printed statuses; a draft has its watermark instead.
+var statusLabels = map[string]doc.Status{
+	StatusSent: {Label: "ENVOYÉ"}, StatusSigned: {Label: "SIGNÉ", Positive: true},
+	StatusRefused: {Label: "REFUSÉ"}, StatusExpired: {Label: "EXPIRÉ"},
+}
+
+func (s *Service) document(ctx context.Context, q Quote) (doc.Document, error) {
 	created, _ := time.Parse(time.DateOnly, q.CreatedAt.Format(time.DateOnly))
 	until, _ := time.Parse(time.DateOnly, q.ValidUntil)
-	d := doc.Document{TypeCode: doc.TypeQuote, Title: "DEVIS", Number: q.Number, IssueDate: created, DueDate: until,
+	d := doc.Document{TypeCode: doc.TypeQuote, Title: "Devis", Number: q.Number, IssueDate: created, DueDate: until,
 		Subject: q.Subject, Lines: q.Lines, Totals: q.Totals, Notes: q.Notes, Draft: q.Status == StatusDraft,
-		Mentions: []doc.Note{{Code: doc.NoteGeneral, Text: "Devis valable jusqu'au " + until.Format("02/01/2006") +
-			". Bon pour accord : date, signature et mention « lu et approuvé »."}}}
+		Status: statusLabels[q.Status]}
 	seller, cfg := s.Invoices.SellerOf(ctx)
-	d.Seller, d.IBAN = invoice.SellerParty(seller), cfg.IBAN
+	d.Seller, d.IBAN, d.BIC = invoice.SellerParty(seller), cfg.IBAN, cfg.BIC
+	d.PaymentDays, d.LatePenalty = cfg.PaymentTermsDays, cfg.LatePenalty
+	if cfg.VATNumber == "" && q.Totals.VATCents == 0 {
+		d.VATExemptionReason = "TVA non applicable, art. 293 B du CGI"
+	}
 	if q.CustomerID != "" {
 		c, err := s.Invoices.Customers.Load(ctx, q.CustomerID)
 		if err != nil {
-			return nil, err
+			return d, err
 		}
 		d.Buyer = invoice.BuyerOf(c).Party()
+		d.PaymentDays = invoice.TermsOf(cfg, c.PaymentTermsDays, nil)
 	}
-	return pdf.Render(d)
+	return d, nil
 }
 
 // ExpireDue marks sent quotes past their validity date as expired.
