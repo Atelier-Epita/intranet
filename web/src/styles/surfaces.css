@@ -19,6 +19,42 @@
     border-bottom: 1px solid var(--color-border-secondary);
   }
 
+  /* Sidebar panels: the wash of a card, one colour per module. */
+  .side-submenu {
+    --card-wash: var(--color-teal-wash);
+    --card-ink: var(--color-teal-ink);
+    border-top: 3px solid color-mix(in srgb, var(--card-ink) 55%, transparent);
+  }
+
+  .side-submenu[data-module="sales"] {
+    --card-wash: var(--color-warm-wash);
+    --card-ink: var(--color-warm-ink);
+  }
+
+  .side-submenu[data-module="admin"] {
+    --card-wash: var(--color-blue-wash);
+    --card-ink: var(--color-blue-ink);
+  }
+
+  .side-submenu nav > p {
+    background: color-mix(in srgb, var(--card-wash) 60%, var(--color-bg-primary));
+    border-bottom: 1px solid var(--color-border-secondary);
+  }
+
+  .side-submenu nav > p > svg {
+    color: var(--card-ink);
+  }
+
+  .side-submenu-icon {
+    background: var(--card-wash);
+    color: var(--card-ink);
+  }
+
+  .side-submenu a:is(:hover, :focus-visible, [aria-current="page"]) .side-submenu-icon {
+    background: var(--card-ink);
+    color: var(--color-bg-primary);
+  }
+
   .atelier-widgets > :nth-child(3n + 2) {
     --card-wash: var(--color-warm-wash);
     --card-ink: var(--color-warm-ink);

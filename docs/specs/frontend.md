@@ -28,6 +28,9 @@
 - The sidebar and the windows (except the small confirmations) are resized from their right edge with `ResizeHandle`:
   pointer, arrows, Home / End; double click or Enter restores the default. Widths are kept in `rem` per device
   (`useStoredWidth`). A narrow sidebar folds to its icons.
+- Hovering Finances, Ventes or Administration in the sidebar opens a panel with the sections the user may open
+  (`submenuOf`); the right arrow opens it from the keyboard, Escape or the left arrow closes it. The tabs of the pages
+  remain: touch screens and the phone menu have no panel.
 - Member area below `lg` is built for one hand: a bottom bar (home, two modules, QR reader, menu),
   panels rising from the bottom, list filters folded, and the actions of a panel pinned under the thumb.
 - Module list pages are the only full pages; details, create / edit forms and confirmations open in

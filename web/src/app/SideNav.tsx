@@ -1,7 +1,11 @@
 import { Link } from '@tanstack/react-router';
+import { ChevronRight } from '@untitledui/icons';
+import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '../components/Logo';
-import { NAV_ICONS, visibleNavItems } from './nav';
+import { NAV_ICONS, type NavItem, visibleNavItems } from './nav';
+import { SideSubmenu, useSubmenu } from './SideSubmenu';
+import { type SubmenuTab, submenuOf } from './submenus';
 
 /** Module navigation filtered by the user's permissions. */
 interface SideNavProps {
@@ -30,6 +34,7 @@ const FITTED =
  */
 export function SideNav({ can, id, onNavigate, inSheet, compact }: SideNavProps) {
   const { t } = useTranslation();
+  const submenu = useSubmenu();
   return (
     <div
       className={`flex h-full flex-col bg-primary text-primary ${inSheet ? '-mx-4' : '@container border-secondary border-r'}`}
@@ -53,27 +58,98 @@ export function SideNav({ can, id, onNavigate, inSheet, compact }: SideNavProps)
       </Link>
       <nav id={id} aria-label={t('app.navLabel')} className="flex-1 overflow-y-auto py-3">
         <ul className="flex flex-col">
-          {visibleNavItems(can).map((item) => {
-            const Icon = NAV_ICONS[item.key];
-            const label = t(`app.modules.${item.key}`);
-            return (
-              <li key={item.key}>
-                <Link
-                  to={item.to}
-                  activeOptions={{ exact: item.to === '/app' }}
-                  activeProps={{ 'aria-current': 'page' }}
-                  onClick={onNavigate}
-                  title={compact ? label : undefined}
-                  className={`group flex min-h-11 items-center gap-[0.85em] border-transparent border-l-4 py-2.5 font-bold text-secondary outline-offset-[-2px] transition-colors hover:bg-primary_hover hover:text-primary aria-[current=page]:border-brand-500 aria-[current=page]:bg-primary_hover aria-[current=page]:text-primary ${compact ? 'justify-center pr-1' : 'px-4'} ${inSheet || compact ? 'text-sm' : FITTED}`}
-                >
-                  <Icon className="size-[1.43em] shrink-0" aria-hidden="true" />
-                  <span className={compact ? 'sr-only' : 'truncate'}>{label}</span>
-                </Link>
-              </li>
-            );
-          })}
+          {visibleNavItems(can).map((item) => (
+            <SideNavItem
+              key={item.key}
+              item={item}
+              tabs={inSheet ? [] : submenuOf(item.key, can, t)}
+              submenu={submenu}
+              onNavigate={onNavigate}
+              inSheet={inSheet}
+              compact={compact}
+            />
+          ))}
         </ul>
       </nav>
     </div>
+  );
+}
+
+interface SideNavItemProps extends Pick<SideNavProps, 'onNavigate' | 'inSheet' | 'compact'> {
+  item: NavItem;
+  /** Sections shown beside the entry when there are several. */
+  tabs: SubmenuTab[];
+  submenu: ReturnType<typeof useSubmenu>;
+}
+
+/** Module link; hovering it, or pressing the right arrow, shows the sections of the module. */
+function SideNavItem({ item, tabs, submenu, onNavigate, inSheet, compact }: SideNavItemProps) {
+  const { t } = useTranslation();
+  const row = useRef<HTMLLIElement>(null);
+  const [byKeyboard, setByKeyboard] = useState(false);
+  const Icon = NAV_ICONS[item.key];
+  const label = t(`app.modules.${item.key}`);
+  const hasMenu = tabs.length > 1;
+  const open = hasMenu && submenu.open === item.key;
+
+  function close() {
+    // Pressed from the panel: the focus goes back to the entry instead of being lost.
+    if (!row.current?.contains(document.activeElement) && byKeyboard)
+      row.current?.querySelector('a')?.focus();
+    setByKeyboard(false);
+    submenu.show(undefined);
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === 'ArrowRight' && !open) {
+      e.preventDefault();
+      setByKeyboard(true);
+      submenu.show(item.key);
+    } else if (open && (e.key === 'ArrowLeft' || e.key === 'Escape')) {
+      e.preventDefault();
+      close();
+    }
+  }
+
+  // The panel is a React child of the row: its pointer, key and focus events reach these handlers.
+  const handlers = hasMenu && {
+    onPointerEnter: (e: PointerEvent) => e.pointerType !== 'touch' && submenu.hover(item.key),
+    onPointerLeave: (e: PointerEvent) => e.pointerType !== 'touch' && submenu.hover(undefined),
+    onKeyDown,
+  };
+  return (
+    <li ref={row} {...handlers}>
+      <Link
+        to={item.to}
+        activeOptions={{ exact: item.to === '/app' }}
+        activeProps={{ 'aria-current': 'page' }}
+        aria-expanded={hasMenu ? open : undefined}
+        onClick={() => {
+          submenu.show(undefined);
+          onNavigate?.();
+        }}
+        title={compact && !hasMenu ? label : undefined}
+        className={`group relative flex min-h-11 items-center gap-[0.85em] border-transparent border-l-4 py-2.5 font-bold text-secondary outline-offset-[-2px] transition-colors hover:bg-primary_hover hover:text-primary aria-expanded:bg-primary_hover aria-expanded:text-primary aria-[current=page]:border-brand-500 aria-[current=page]:bg-primary_hover aria-[current=page]:text-primary ${compact ? 'justify-center pr-1' : 'px-4'} ${inSheet || compact ? 'text-sm' : FITTED}`}
+      >
+        <Icon className="size-[1.43em] shrink-0" aria-hidden="true" />
+        <span className={compact ? 'sr-only' : 'truncate'}>{label}</span>
+        {hasMenu && (
+          <ChevronRight
+            className="absolute right-0.5 size-3.5 text-fg-quaternary"
+            aria-hidden="true"
+          />
+        )}
+      </Link>
+      {open && (
+        <SideSubmenu
+          row={row}
+          title={label}
+          module={item.key}
+          tabs={tabs}
+          autoFocus={byKeyboard}
+          onClose={close}
+        />
+      )}
+    </li>
   );
 }
