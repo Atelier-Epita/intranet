@@ -8,6 +8,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/signing"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/person"
@@ -77,7 +78,7 @@ func (e *Env) Sign(t testing.TB, sh sheet.Sheet) sheet.Sheet {
 	if err != nil {
 		t.Fatal(err)
 	}
-	env := e.Upstream.CloseEnvelope(sh.Signing.EnvelopeID, clients.EnvelopeCompleted)
+	env := e.Upstream.CloseEnvelope(sh.Signing.EnvelopeID, signing.StatusCompleted)
 	if sh, err = e.Sheets.Apply(Service(), env); err != nil {
 		t.Fatal(err)
 	}

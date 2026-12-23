@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/signing"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
@@ -157,7 +158,7 @@ func TestApprovalChecks(t *testing.T) {
 	if _, err := e.Sheets.Approve(ctx, sh.ID); code(err) != "sheet_not_pending" {
 		t.Fatalf("approve unsigned: %v", err)
 	}
-	env := e.Upstream.CloseEnvelope(sh.Signing.EnvelopeID, clients.EnvelopeCompleted)
+	env := e.Upstream.CloseEnvelope(sh.Signing.EnvelopeID, signing.StatusCompleted)
 	if sh, err = e.Sheets.Apply(testenv.Service(), env); err != nil || sh.Status != sheet.StatusPending {
 		t.Fatalf("apply %v", err)
 	}

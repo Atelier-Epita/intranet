@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/Atelier-Epita/intranet/pkg/signing"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/testenv"
 )
@@ -21,7 +21,7 @@ func (x *testAPI) submitSigned(user, id string) sheet.View {
 		x.t.Fatalf("submit %+v", v)
 	}
 	sh, _ := x.env.Sheets.Load(testkit.As(admin), id)
-	x.env.Upstream.CloseEnvelope(sh.Signing.EnvelopeID, clients.EnvelopeCompleted)
+	x.env.Upstream.CloseEnvelope(sh.Signing.EnvelopeID, signing.StatusCompleted)
 	x.Expect(x.Call(http.MethodPost, path+"/signing/refresh", user, nil), http.StatusOK, &v)
 	if v.Status != sheet.StatusPending || v.Signature == nil || v.Signature.FileID == "" {
 		x.t.Fatalf("signed %+v", v)
@@ -38,7 +38,7 @@ func TestSigningEndpoints(t *testing.T) {
 	x.Expect(x.Call(http.MethodPost, path+"/submit", testenv.Other, nil), http.StatusForbidden, nil)
 	x.Expect(x.Call(http.MethodPost, path+"/submit", admin, nil), http.StatusOK, &v)
 
-	var s sheet.Session
+	var s signing.Session
 	x.Expect(x.Call(http.MethodGet, path+"/signing", testenv.Other, nil), http.StatusForbidden, nil)
 	w := x.Call(http.MethodGet, path+"/signing", testenv.Member, nil)
 	x.Expect(w, http.StatusOK, &s)

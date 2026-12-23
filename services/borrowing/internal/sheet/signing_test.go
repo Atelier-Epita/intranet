@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Atelier-Epita/intranet/pkg/signing"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/testenv"
 )
@@ -40,7 +40,7 @@ func TestRequestSignature(t *testing.T) {
 func TestSignatureDeclined(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testkit.As(testenv.Admin)
-	for _, status := range []string{clients.EnvelopeRejected, clients.EnvelopeCancelled} {
+	for _, status := range []string{signing.StatusRejected, signing.StatusCancelled} {
 		sh, err := e.Sheets.Create(ctx, e.MemberInput(e.Items(1)...))
 		if err != nil {
 			t.Fatal(err)
@@ -79,16 +79,16 @@ func TestSigningEdgeCases(t *testing.T) {
 		t.Fatalf("refresh draft %v", err)
 	}
 	for _, owner := range []string{"", "atl:files:paris:file/x", "atl:borrowing:lyon:sheet/" + sh.ID, "atl:borrowing:paris:sheet/01JZZZZZZZZZZZZZZZZZZZZZZZ"} {
-		if _, err := e.Sheets.Apply(svc, clients.Envelope{ID: "x", Owner: owner, Status: clients.EnvelopeCompleted}); err != nil {
+		if _, err := e.Sheets.Apply(svc, signing.Envelope{ID: "x", Owner: owner, Status: signing.StatusCompleted}); err != nil {
 			t.Fatalf("foreign owner %q: %v", owner, err)
 		}
 	}
 	sh, _ = e.Sheets.RequestSignature(ctx, sh.ID)
-	stale := clients.Envelope{ID: "other", Owner: sh.ARN().String(), Status: clients.EnvelopeCompleted}
+	stale := signing.Envelope{ID: "other", Owner: sh.ARN().String(), Status: signing.StatusCompleted}
 	if same, err := e.Sheets.Apply(svc, stale); err != nil || same.Status != sheet.StatusSigning {
 		t.Fatalf("stale envelope applied: %v", err)
 	}
-	broken := clients.Envelope{ID: sh.Signing.EnvelopeID, Owner: sh.ARN().String(), Status: clients.EnvelopeCompleted}
+	broken := signing.Envelope{ID: sh.Signing.EnvelopeID, Owner: sh.ARN().String(), Status: signing.StatusCompleted}
 	if _, err := e.Sheets.Apply(svc, broken); err == nil {
 		t.Fatal("completed envelope without document accepted")
 	}
@@ -107,7 +107,7 @@ func TestSigningEdgeCases(t *testing.T) {
 	if sh, err := e.Sheets.Cancel(ctx, sh.ID); err != nil || sh.Status != sheet.StatusCancelled {
 		t.Fatalf("cancel %v", err)
 	}
-	if env, _ := e.Upstream.Envelope(sh.Signing.EnvelopeID); env.Status != clients.EnvelopeCancelled {
+	if env, _ := e.Upstream.Envelope(sh.Signing.EnvelopeID); env.Status != signing.StatusCancelled {
 		t.Fatalf("envelope %s", env.Status)
 	}
 }
@@ -116,7 +116,7 @@ func TestSignatureUnavailable(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testkit.As(testenv.Admin)
 	sh, _ := e.Sheets.Create(ctx, e.MemberInput(e.Items(1)...))
-	e.Sheets.Signatures = clients.NewSignatures("", nil)
+	e.Sheets.Signatures = signing.New("", "borrowing", nil)
 	if _, err := e.Sheets.RequestSignature(ctx, sh.ID); code(err) != "signature_unavailable" {
 		t.Fatalf("without signer: %v", err)
 	}
@@ -150,8 +150,25 @@ func TestWithdraw(t *testing.T) {
 		t.Fatalf("events %+v", evs)
 	}
 	// The envelope left open is ignored if it is signed later.
-	signed := e.Upstream.CloseEnvelope(env.ID, clients.EnvelopeCompleted)
+	signed := e.Upstream.CloseEnvelope(env.ID, signing.StatusCompleted)
 	if same, err := e.Sheets.Apply(testenv.Service(), signed); err != nil || same.Status != sheet.StatusDraft {
 		t.Fatalf("withdrawn signature applied: %s %v", same.Status, err)
+	}
+}
+
+// TestSignatureNeedsIdentity refuses an external borrower without a photo of their ID.
+func TestSignatureNeedsIdentity(t *testing.T) {
+	e := testenv.New(t)
+	ctx := testkit.As(testenv.Admin)
+	p, err := e.Persons.Create(ctx, testenv.PersonInput(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sh, err := e.Sheets.Create(ctx, e.ExternalInput(p.ID, e.Items(1)...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = e.Sheets.RequestSignature(ctx, sh.ID); code(err) != "identity_photo_required" {
+		t.Fatalf("got %v", err)
 	}
 }

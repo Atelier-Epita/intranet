@@ -13,6 +13,8 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
+	"github.com/Atelier-Epita/intranet/pkg/signing"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/blob"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
@@ -69,8 +71,8 @@ func New(t testing.TB) *Env {
 	}
 	sheets := &sheet.Service{
 		Store: st, Keys: keys, Persons: persons, Index: index, Log: testkit.Logger(), Now: clock.Now,
-		Inventory: clients.NewInventory(up.URL), Files: clients.NewFiles(up.URL, MaxPhotoBytes),
-		Vision: clients.NewVision(up.URL, Signer(t)), Signatures: clients.NewSignatures(up.URL, Signer(t)),
+		Inventory: clients.NewInventory(up.URL), Files: svcclient.NewFiles(up.URL, MaxPhotoBytes),
+		Vision: clients.NewVision(up.URL, Signer(t)), Signatures: signing.New(up.URL, "borrowing", Signer(t)),
 		SignedRedirect: "https://intranet.example.org/signed?sheet={id}",
 	}
 	return &Env{Outbox: testkit.Outbox{DB: db}, Store: st, Persons: persons, Sheets: sheets, Upstream: up, Clock: clock}

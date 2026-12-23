@@ -1,28 +1,19 @@
-// Package consumer applies member erasures and signature outcomes to borrowing sheets.
+// Package consumer applies member erasures to borrowing sheets.
 package consumer
 
 import (
 	"context"
 	"log/slog"
-	"net/http"
 	"regexp"
-	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
 	"github.com/Atelier-Epita/intranet/pkg/kafkax"
-	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
 )
 
-// Topics and events consumed from members and signatures.
+// Topic and event consumed from members.
 const (
-	MemberTopic       = "members.member.v1"
-	MemberErased      = "members.member.erased"
-	EnvelopeTopic     = "signatures.envelope.v1"
-	EnvelopeCompleted = "signatures.envelope.completed"
-	EnvelopeRejected  = "signatures.envelope.rejected"
-	EnvelopeCancelled = "signatures.envelope.cancelled"
+	MemberTopic  = "members.member.v1"
+	MemberErased = "members.member.erased"
 )
 
 var memberRe = regexp.MustCompile(`^[0-9a-f-]{36}$`)
@@ -49,43 +40,4 @@ func Erasures(e Eraser, log *slog.Logger) kafkax.EventFunc {
 		}
 		return err
 	}
-}
-
-// Applier records the outcome of an envelope.
-type Applier interface {
-	Apply(ctx context.Context, env clients.Envelope) (sheet.Sheet, error)
-}
-
-// Envelopes applies the closing events of borrowing sheet envelopes. Only outages and concurrent
-// writes are retried by the consumer.
-func Envelopes(a Applier, log *slog.Logger) kafkax.EventFunc {
-	return func(ctx context.Context, ev cloudevent.Event) error {
-		if ev.Type != EnvelopeCompleted && ev.Type != EnvelopeRejected && ev.Type != EnvelopeCancelled {
-			return nil
-		}
-		var d struct {
-			EnvelopeID        string     `json:"envelope_id"`
-			Owner             string     `json:"owner"`
-			Kind              string     `json:"kind"`
-			Status            string     `json:"status"`
-			SignedFileID      string     `json:"signed_file_id"`
-			CertificateFileID string     `json:"certificate_file_id"`
-			CompletedAt       *time.Time `json:"completed_at"`
-		}
-		if err := ev.Decode(&d); err != nil || d.EnvelopeID == "" || d.Kind != sheet.EnvelopeKind {
-			return nil
-		}
-		_, err := a.Apply(ctx, clients.Envelope{ID: d.EnvelopeID, Owner: d.Owner, Status: d.Status,
-			SignedFileID: d.SignedFileID, CertificateFileID: d.CertificateFileID, CompletedAt: d.CompletedAt})
-		if err != nil && !retriable(err) {
-			log.WarnContext(ctx, "dropping envelope event", "event", ev.ID, "err", err)
-			return nil
-		}
-		return err
-	}
-}
-
-func retriable(err error) bool {
-	st := problem.From(err).Status
-	return st == http.StatusConflict || (st >= 500 && st != http.StatusBadGateway)
 }

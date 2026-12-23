@@ -109,3 +109,14 @@ func TestHelpers(t *testing.T) {
 		t.Fatal("arn")
 	}
 }
+
+func TestAcceptsFiles(t *testing.T) {
+	for status, want := range map[string]bool{
+		StatusDraft: true, StatusSigning: true, StatusPending: true, StatusOngoing: true, StatusPartial: true,
+		StatusReturned: false, StatusCancelled: false,
+	} {
+		if got := (Sheet{Status: status}).AcceptsFiles(); got != want {
+			t.Errorf("%s: %v, want %v", status, got, want)
+		}
+	}
+}

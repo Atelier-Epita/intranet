@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/principal"
@@ -16,13 +15,6 @@ import (
 )
 
 func status(err error) int { return problem.From(err).Status }
-
-// answering returns the URL of a server always answering body.
-func answering(t *testing.T, body string) string {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(body)) }))
-	t.Cleanup(srv.Close)
-	return srv.URL
-}
 
 // asService fails unless the service was last called as the borrowing service principal.
 func asService(t *testing.T, up *testenv.Upstream, service string) {
@@ -58,7 +50,7 @@ func TestFiles(t *testing.T) {
 	up := testenv.NewUpstream(t)
 	up.AddFile("F1", "atl:borrowing:paris:sheet/S", []byte("photo-bytes"))
 	ctx := testkit.As(testenv.Member)
-	files := clients.NewFiles(up.URL, 11)
+	files := svcclient.NewFiles(up.URL, 11)
 	if owner, err := files.Owner(ctx, "F1"); err != nil || owner != "atl:borrowing:paris:sheet/S" {
 		t.Fatalf("owner %q %v", owner, err)
 	}
@@ -69,21 +61,15 @@ func TestFiles(t *testing.T) {
 	if tok, _ := up.Token("files"); tok != "token-"+testenv.Member {
 		t.Fatal("caller token not forwarded to files")
 	}
-	if tok, called := up.Token("storage"); !called || tok != "" {
-		t.Fatalf("object storage called %v with token %q", called, tok)
-	}
-	if _, err := clients.NewFiles(up.URL, 10).Download(ctx, "F1"); status(err) != http.StatusRequestEntityTooLarge {
+	if _, err := svcclient.NewFiles(up.URL, 10).Download(ctx, "F1"); status(err) != http.StatusRequestEntityTooLarge {
 		t.Fatalf("too large: %v", err)
 	}
 	if _, err := files.Download(ctx, "missing"); !errors.Is(err, svcclient.ErrNotFound) {
 		t.Fatalf("missing: %v", err)
 	}
-	up.Force("/blob/", http.StatusInternalServerError)
+	up.Force("/internal/v1/files/", http.StatusInternalServerError)
 	if _, err := files.Download(ctx, "F1"); status(err) != http.StatusServiceUnavailable {
 		t.Fatalf("storage down: %v", err)
-	}
-	if _, err := clients.NewFiles(answering(t, `{"url":"::"}`), 10).Download(ctx, "F1"); status(err) != http.StatusBadGateway {
-		t.Fatalf("invalid URL: %v", err)
 	}
 }
 

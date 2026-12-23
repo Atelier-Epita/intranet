@@ -12,6 +12,8 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/s3x"
 	"github.com/Atelier-Epita/intranet/pkg/service"
+	"github.com/Atelier-Epita/intranet/pkg/signing"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/api"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/blob"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
@@ -65,15 +67,20 @@ func run(ctx context.Context) error {
 	}
 	sheets := &sheet.Service{
 		Store: st, Keys: keys, Persons: persons, Index: index, Log: app.Log,
-		Inventory: clients.NewInventory(cfg.InventoryURL), Files: clients.NewFiles(cfg.FilesURL, cfg.MaxPhotoBytes),
-		Vision: vision, Signatures: clients.NewSignatures(cfg.SignaturesURL, signer), SignedRedirect: cfg.SignedRedirect,
+		Inventory: clients.NewInventory(cfg.InventoryURL), Files: svcclient.NewFiles(cfg.FilesURL, cfg.MaxPhotoBytes),
+		Vision: vision, Signatures: signing.New(cfg.SignaturesURL, "borrowing", signer), SignedRedirect: cfg.SignedRedirect,
 	}
 	(&api.Handler{
 		Sheets: sheets, Persons: persons, Vision: vision, Authz: authzclient.New(cfg.AuthzURL), MaxPhotoBytes: cfg.MaxPhotoBytes,
 	}).Register(app.Server.Engine)
 
 	app.Consume("borrowing-erasure", []string{consumer.MemberTopic}, consumer.Erasures(sheets, app.Log))
-	app.Consume("borrowing-signing", []string{consumer.EnvelopeTopic}, consumer.Envelopes(sheets, app.Log))
+	app.Consume("borrowing-signing", []string{signing.Topic}, signing.Handler(map[string]func(context.Context, signing.Envelope) error{
+		sheet.EnvelopeKind: func(ctx context.Context, env signing.Envelope) error {
+			_, err := sheets.Apply(ctx, env)
+			return err
+		},
+	}, app.Log))
 	offsets := sheet.ReminderOffsets{DueSoon: cfg.DueSoon, OverdueAfter: cfg.OverdueAfter}
 	remind := func(ctx context.Context) (int, error) { return sheets.SendReminders(ctx, offsets) }
 	app.Every("borrowing-reminders", cfg.JobInterval, "reminders sent", remind)

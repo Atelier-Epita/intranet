@@ -46,7 +46,7 @@ func TestDetect(t *testing.T) {
 	if _, err := e.Sheets.Detect(ctx, sh, imgs); problem.From(err).Status != 503 {
 		t.Fatalf("vision down: %v", err)
 	}
-	e.Upstream.Force("/blob/", 500)
+	e.Upstream.Force("/internal/v1/files/", 500)
 	if _, err := e.Sheets.Images(ctx, sh, []string{photo}); problem.From(err).Status != 503 {
 		t.Fatalf("files down: %v", err)
 	}

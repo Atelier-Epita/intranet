@@ -2,19 +2,14 @@ package sheet
 
 import (
 	"context"
-	"encoding/base64"
-	"errors"
 	"strings"
 	"time"
-
-	"github.com/skip2/go-qrcode"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/eventstore"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
-	"github.com/Atelier-Epita/intranet/pkg/svcclient"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
+	"github.com/Atelier-Epita/intranet/pkg/signing"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/document"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/person"
 )
@@ -28,14 +23,6 @@ const (
 	ReasonCancelled = "cancelled"
 	ReasonWithdrawn = "withdrawn"
 )
-
-// Session is what the signer needs to sign: Token is a bearer secret of the borrower. QR is a PNG
-// data URL of SigningURL, scanned by the borrower to sign on their phone.
-type Session struct {
-	Token      string `json:"token"`
-	SigningURL string `json:"signing_url"`
-	QR         string `json:"qr"`
-}
 
 // RequestSignature renders the sheet and sends it to the borrower for signature. The draft needs
 // at least one item, a future due date and, for external borrowers, an ID photo.
@@ -52,19 +39,19 @@ func (s *Service) RequestSignature(ctx context.Context, id string) (Sheet, error
 	if err != nil {
 		return sh, problem.Internal(err)
 	}
-	fields := make([]clients.EnvelopeField, len(doc.Fields))
+	fields := make([]signing.Field, len(doc.Fields))
 	for i, f := range doc.Fields {
-		fields[i] = clients.EnvelopeField(f)
+		fields[i] = signing.Field{Type: f.Type, Page: f.Page, X: f.X, Y: f.Y, Width: f.Width, Height: f.Height}
 	}
 	parents := make([]string, 0, 2)
 	for _, p := range sh.Parents() {
 		parents = append(parents, p.String())
 	}
-	env, err := s.Signatures.Create(ctx, clients.NewEnvelope{
+	env, err := s.Signatures.Create(ctx, signing.NewEnvelope{
 		Owner: sh.ARN().String(), Parents: parents, Kind: EnvelopeKind, Language: "fr", Document: doc.PDF,
 		Title:       "Fiche d'emprunt " + document.Reference(sh.ID),
 		RedirectURL: strings.ReplaceAll(s.SignedRedirect, "{id}", sh.ID),
-		Signers:     []clients.EnvelopeSigner{{Name: name, Fields: fields}},
+		Signers:     []signing.Signer{{Name: name, Fields: fields}},
 	})
 	if err != nil {
 		return sh, err
@@ -114,31 +101,21 @@ func (s *Service) documentOf(sh Sheet, name string) document.Sheet {
 // dropEnvelope cancels an envelope the sheet no longer needs; failures are only logged (the
 // signatures reconciliation keeps it pending until it expires or is cancelled by hand).
 func (s *Service) dropEnvelope(ctx context.Context, envelopeID string) {
-	_, err := s.Signatures.Cancel(context.WithoutCancel(ctx), envelopeID)
-	if err != nil && !errors.Is(err, svcclient.ErrNotFound) && problem.From(err).Code != "envelope_closed" {
+	if err := s.Signatures.Drop(ctx, envelopeID); err != nil {
 		s.Log.WarnContext(ctx, "signature request not cancelled", "envelope", envelopeID, "err", err)
 	}
 }
 
 // Session returns the signing session of a sheet awaiting signature.
-func (s *Service) Session(ctx context.Context, sh Sheet) (Session, error) {
+func (s *Service) Session(ctx context.Context, sh Sheet) (signing.Session, error) {
 	if sh.Status != StatusSigning || sh.Signing == nil {
-		return Session{}, problem.Conflict("sheet_not_signing", "the sheet is not awaiting signature")
+		return signing.Session{}, problem.Conflict("sheet_not_signing", "the sheet is not awaiting signature")
 	}
 	env, err := s.Signatures.Get(ctx, sh.Signing.EnvelopeID)
 	if err != nil {
-		return Session{}, err
+		return signing.Session{}, err
 	}
-	if env.Status != clients.EnvelopePending || len(env.Signers) == 0 || env.Signers[0].Token == "" {
-		return Session{}, problem.Conflict("signature_closed", "the signature request is closed; refresh the sheet")
-	}
-	signer := env.Signers[0]
-	png, err := qrcode.Encode(signer.SigningURL, qrcode.Medium, 512)
-	if err != nil {
-		return Session{}, problem.Internal(err)
-	}
-	return Session{Token: signer.Token, SigningURL: signer.SigningURL,
-		QR: "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)}, nil
+	return env.Session(0)
 }
 
 // Refresh reads the signature request again (after the signer finished) and applies it.
@@ -147,10 +124,7 @@ func (s *Service) Refresh(ctx context.Context, id string) (Sheet, error) {
 	if err != nil || sh.Status != StatusSigning || sh.Signing == nil {
 		return sh, err
 	}
-	env, err := s.Signatures.Sync(ctx, sh.Signing.EnvelopeID)
-	if errors.Is(err, svcclient.ErrNotFound) {
-		env, err = clients.Envelope{ID: sh.Signing.EnvelopeID, Owner: sh.ARN().String(), Status: clients.EnvelopeCancelled}, nil
-	}
+	env, err := s.Signatures.Refresh(ctx, sh.Signing.EnvelopeID, sh.ARN().String())
 	if err != nil {
 		return sh, err
 	}
@@ -176,7 +150,7 @@ func (s *Service) Withdraw(ctx context.Context, id string) (Sheet, error) {
 
 // Apply records the outcome of the signature request of a sheet. Envelopes of other owners,
 // stale envelopes and sheets no longer awaiting signature are ignored (idempotent).
-func (s *Service) Apply(ctx context.Context, env clients.Envelope) (Sheet, error) {
+func (s *Service) Apply(ctx context.Context, env signing.Envelope) (Sheet, error) {
 	owner, err := arn.Parse(env.Owner)
 	if err != nil {
 		return Sheet{}, nil
@@ -193,17 +167,17 @@ func (s *Service) Apply(ctx context.Context, env clients.Envelope) (Sheet, error
 		return sh, err
 	}
 	switch env.Status {
-	case clients.EnvelopeCompleted:
+	case signing.StatusCompleted:
 		return sh, s.signed(ctx, &sh, env)
-	case clients.EnvelopeRejected:
+	case signing.StatusRejected:
 		return sh, s.decline(ctx, &sh, ReasonRejected)
-	case clients.EnvelopeCancelled:
+	case signing.StatusCancelled:
 		return sh, s.decline(ctx, &sh, ReasonCancelled)
 	}
 	return sh, nil
 }
 
-func (s *Service) signed(ctx context.Context, sh *Sheet, env clients.Envelope) error {
+func (s *Service) signed(ctx context.Context, sh *Sheet, env signing.Envelope) error {
 	if env.SignedFileID == "" {
 		return problem.BadGateway("completed envelope without signed document")
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/signing"
 	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/person"
@@ -30,9 +31,9 @@ type Service struct {
 	Keys       *cryptox.Keyring
 	Persons    *person.Service
 	Inventory  *clients.Inventory
-	Files      *clients.Files
+	Files      *svcclient.Files
 	Vision     *clients.Vision
-	Signatures *clients.Signatures
+	Signatures *signing.Client
 	// SignedRedirect is where Documenso sends the signer after signing ({id} = sheet ID); empty
 	// keeps Documenso's own page.
 	SignedRedirect string

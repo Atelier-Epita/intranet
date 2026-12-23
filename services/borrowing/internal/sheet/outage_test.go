@@ -8,8 +8,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/pkg/signing"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
-	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/sheet"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/testenv"
 )
@@ -39,7 +39,7 @@ func TestFailedWrites(t *testing.T) {
 	}
 	sent, err := e.Sheets.RequestSignature(ctx, draft.ID)
 	unavailable(t, "request signature", err)
-	if env, _ := e.Upstream.Envelope(sent.Signing.EnvelopeID); env.Status != clients.EnvelopeCancelled {
+	if env, _ := e.Upstream.Envelope(sent.Signing.EnvelopeID); env.Status != signing.StatusCancelled {
 		t.Errorf("envelope of an unsaved request: %s", env.Status)
 	}
 	_, err = e.Sheets.Approve(ctx, waiting.ID)
@@ -81,8 +81,12 @@ func TestDatabaseOutage(t *testing.T) {
 	unavailable(t, "pending erasures", err)
 	_, err = e.Sheets.EraseMember(ctx, testenv.Member)
 	unavailable(t, "erasure", err)
-	_, err = e.Sheets.Apply(ctx, clients.Envelope{Owner: "atl:borrowing:paris:sheet/01JZZZZZZZZZZZZZZZZZZZZZZZ"})
+	_, err = e.Sheets.Apply(ctx, signing.Envelope{Owner: "atl:borrowing:paris:sheet/01JZZZZZZZZZZZZZZZZZZZZZZZ"})
 	unavailable(t, "signature outcome", err)
+	_, err = e.Sheets.RequestSignature(ctx, "01JZZZZZZZZZZZZZZZZZZZZZZZ")
+	unavailable(t, "signature request", err)
+	_, err = e.Sheets.Withdraw(ctx, "01JZZZZZZZZZZZZZZZZZZZZZZZ")
+	unavailable(t, "signature withdrawal", err)
 }
 
 // TestConcurrentChange refuses to overwrite a change made since the sheet was read.

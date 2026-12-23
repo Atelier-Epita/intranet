@@ -1,11 +1,13 @@
 package store_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/store"
 )
 
@@ -38,5 +40,18 @@ func TestIndexesAreCreatedOnce(t *testing.T) {
 		if err != nil || len(specs) != want {
 			t.Errorf("%s: %d indexes, want %d: %v", name, len(specs), want, err)
 		}
+	}
+}
+
+// A sensitive read is refused when it cannot be audited.
+func TestAudit(t *testing.T) {
+	st := store.New(mongotest.Start(t))
+	rec := st.Record(t.Context(), "borrowing.sheet.export", "atl:borrowing:*:sheet/*")
+	if err := st.Audit(t.Context(), rec); err != nil {
+		t.Fatal(err)
+	}
+	_ = st.DB.Client().Disconnect(context.Background())
+	if err := st.Audit(t.Context(), rec); problem.From(err).Status != 503 {
+		t.Fatalf("got %v, want 503", err)
 	}
 }

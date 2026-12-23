@@ -13,6 +13,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/s3x"
+	"github.com/Atelier-Epita/intranet/pkg/signing"
 	"github.com/Atelier-Epita/intranet/services/borrowing/internal/clients"
 )
 
@@ -37,8 +38,8 @@ type Upstream struct {
 	status map[string]int
 	// tokens records the principal header last received per service.
 	tokens    map[string]string
-	envelopes map[string]*clients.Envelope
-	requests  map[string]clients.NewEnvelope
+	envelopes map[string]*signing.Envelope
+	requests  map[string]signing.NewEnvelope
 	// photos are the objects of the identity bucket, by path.
 	photos map[string][]byte
 }
@@ -46,7 +47,7 @@ type Upstream struct {
 // NewUpstream starts the fake server (closed with the test).
 func NewUpstream(t testing.TB) *Upstream {
 	u := &Upstream{Items: map[string]clients.Item{}, Files: map[string]File{}, status: map[string]int{}, tokens: map[string]string{},
-		envelopes: map[string]*clients.Envelope{}, requests: map[string]clients.NewEnvelope{},
+		envelopes: map[string]*signing.Envelope{}, requests: map[string]signing.NewEnvelope{},
 		photos: map[string][]byte{}}
 	srv := httptest.NewServer(http.HandlerFunc(u.serve))
 	t.Cleanup(srv.Close)
@@ -101,12 +102,9 @@ func (u *Upstream) serve(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(p, "/v1/inventory/"):
 		service = "inventory"
 		u.inventory(w, p)
-	case strings.HasPrefix(p, "/v1/files/"):
+	case strings.HasPrefix(p, "/v1/files/"), strings.HasPrefix(p, "/internal/v1/files/"):
 		service = "files"
 		u.files(w, p)
-	case strings.HasPrefix(p, "/blob/"):
-		service = "storage"
-		_, _ = w.Write(u.Files[strings.TrimPrefix(p, "/blob/")].Data)
 	case strings.HasPrefix(p, "/"+Bucket+"/"):
 		u.bucket(w, r)
 	case strings.HasPrefix(p, "/internal/v1/envelopes"):
@@ -135,14 +133,14 @@ func (u *Upstream) inventory(w http.ResponseWriter, p string) {
 }
 
 func (u *Upstream) files(w http.ResponseWriter, p string) {
-	rest := strings.TrimPrefix(p, "/v1/files/")
+	rest := strings.TrimPrefix(strings.TrimPrefix(p, "/internal"), "/v1/files/")
 	id, sub, _ := strings.Cut(rest, "/")
 	f, ok := u.Files[id]
 	switch {
 	case !ok:
 		w.WriteHeader(http.StatusNotFound)
-	case sub == "url":
-		writeJSON(w, map[string]string{"url": u.URL + "/blob/" + id})
+	case sub == "content":
+		_, _ = w.Write(f.Data)
 	default:
 		writeJSON(w, map[string]any{"id": id, "owner": f.Owner})
 	}
