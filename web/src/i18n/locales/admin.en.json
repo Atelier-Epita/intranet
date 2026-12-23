@@ -8,6 +8,7 @@
       "organization": "Organisation",
       "statuses": "Statuses",
       "trainingTypes": "Trainings",
+      "documents": "Documents to sign",
       "audit": "Audit log",
       "notifications": "Notifications",
       "discord": "Discord"
@@ -19,6 +20,7 @@
       "organization": "Legal information and sites.",
       "statuses": "Customisable membership statuses.",
       "trainingTypes": "Training types and validity.",
+      "documents": "Charter, rules: versions and member signatures.",
       "audit": "Verifiable history of actions.",
       "notifications": "Organisation webhooks and announcements to every member",
       "discord": "Discord servers, synchronised roles and published events."

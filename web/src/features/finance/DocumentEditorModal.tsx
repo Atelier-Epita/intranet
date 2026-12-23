@@ -4,6 +4,8 @@ import {
   createQuote,
   getInvoice,
   getQuote,
+  previewInvoice,
+  previewQuote,
   updateInvoice,
   updateQuote,
 } from '../../api/finance';
@@ -29,6 +31,7 @@ import { ProductPicker } from '../sales/pickers';
 import type { EditorProps } from './DocumentListPage';
 import { type DocKind, docInput, docValues } from './docForm';
 import { LineEditor } from './LineEditor';
+import { PreviewButton } from './PreviewButton';
 import { PartyPicker } from './pickers';
 import { financeKeys } from './queries';
 import { useStoreDoc } from './useStoreDoc';
@@ -65,7 +68,7 @@ function EditorForm({
   const { can } = useSession();
   const store = useStoreDoc(`${kind}s`);
   const [v, set] = useFormValues(() => docValues(doc, i18n.language));
-  const { errors, modal } = useFormSave({
+  const { check, errors, modal } = useFormSave({
     validate: () => docInput(kind, doc ? { ...v, site_id: doc.site_id } : v),
     save: (input): Promise<Quote | Invoice> => {
       if (kind === 'quote') {
@@ -89,6 +92,14 @@ function EditorForm({
       description={t('finance.totals.serverNote')}
       size="xl"
       submitLabel={t('finance.saveDraft')}
+      actions={
+        <PreviewButton
+          prepare={check}
+          fetch={(input) =>
+            kind === 'quote' ? previewQuote(input as QuoteInput) : previewInvoice(input)
+          }
+        />
+      }
     >
       <div className="grid @md:grid-cols-2 gap-4">
         {!doc && <SiteField defaultToMember {...field('site_id')} isRequired />}

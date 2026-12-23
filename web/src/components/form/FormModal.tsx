@@ -22,6 +22,8 @@ export interface FormModalProps {
   submitLabel?: string;
   /** Red submit button (destructive form). */
   destructive?: boolean;
+  /** Other buttons, before the submit button. */
+  actions?: ReactNode;
   size?: ModalSize;
   children: ReactNode;
 }
@@ -47,6 +49,7 @@ export function FormModal({
   submitLabel,
   destructive,
   size = 'md',
+  actions,
   children,
 }: FormModalProps) {
   const { t } = useTranslation();
@@ -62,6 +65,7 @@ export function FormModal({
       <Button color="secondary" size="md" onPress={close} isDisabled={isSubmitting}>
         {t('ui.form.cancel')}
       </Button>
+      {actions}
       <Button
         type="submit"
         form={formId}

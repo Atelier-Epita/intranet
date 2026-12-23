@@ -1,24 +1,19 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
-import { Copy01, Edit05, LinkExternal01, RefreshCw01 } from '@untitledui/icons';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Edit05, RefreshCw01 } from '@untitledui/icons';
+import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getSigning, refreshSigning, withdrawSigning } from '../../api/borrowing';
 import type { Sheet } from '../../api/borrowingTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useConfirm } from '../../components/overlay/ConfirmDialog';
-import { Tabs, tabPanelProps } from '../../components/Tabs';
 import { toast } from '../../components/toast';
+import { SigningPad } from '../signing/SigningPad';
+import { useSigningPoll } from '../signing/useSigningPoll';
 import { PanelSection } from './PanelSection';
 import { borrowingKeys } from './queries';
-import { embedOutcome, embedSigningUrl, signingOrigin } from './signing';
 import { useCancelSheet, useSheetAction } from './useSheetAction';
-
-/** Delay between two reads of the sheet while the borrower signs elsewhere. */
-const POLL_MS = 4000;
-
-type Mode = 'here' | 'phone';
 
 interface SigningSectionProps {
   sheet: Sheet;
@@ -28,17 +23,9 @@ interface SigningSectionProps {
 
 /** Signature of a sheet awaiting it: embedded signing page or QR code for the borrower's phone. */
 export function SigningSection({ sheet, onWithdraw }: SigningSectionProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const client = useQueryClient();
   const confirm = useConfirm();
-  const prefix = useId();
-  const [chosen, setChosen] = useState<Mode | null>(null);
-  const [preferred, setPreferred] = useState<Mode>('here');
-  // On a computer the borrower rather signs on their phone; on a phone, right here.
-  useEffect(() => {
-    if (window.matchMedia?.('(min-width: 768px)').matches) setPreferred('phone');
-  }, []);
-  const mode: Mode = chosen ?? preferred;
   const session = useQuery({
     queryKey: ['borrowing', 'signing', sheet.id],
     queryFn: ({ signal }) => getSigning(sheet.id, signal),
@@ -50,55 +37,24 @@ export function SigningSection({ sheet, onWithdraw }: SigningSectionProps) {
   const withdraw = useSheetAction(sheet, () => withdrawSigning(sheet.id), onWithdraw);
   const cancel = useCancelSheet(sheet);
 
-  // The borrower may sign on another device: read the sheet again until it leaves this status.
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void client.invalidateQueries({ queryKey: borrowingKeys.sheet(sheet.id), exact: true });
-      }
-    }, POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [client, sheet.id]);
-
-  const origin = session.data ? signingOrigin(session.data) : null;
+  useSigningPoll(() => {
+    void client.invalidateQueries({ queryKey: borrowingKeys.sheet(sheet.id), exact: true });
+  });
   const refreshNow = refresh.mutate;
-  useEffect(() => {
-    if (!origin) return;
-    const onMessage = (e: MessageEvent) => {
-      if (embedOutcome(e, origin)) refreshNow();
-    };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [origin, refreshNow]);
+  const onOutcome = useCallback(() => refreshNow(), [refreshNow]);
 
   return (
     <PanelSection title={t('borrowing.sign.waitingTitle')}>
-      <Tabs
-        label={t('borrowing.sign.waitingTitle')}
-        idPrefix={prefix}
-        value={mode}
-        onChange={setChosen}
-        tabs={[
-          { key: 'here', label: t('borrowing.sign.here') },
-          { key: 'phone', label: t('borrowing.sign.phone') },
-        ]}
-      />
-      <div {...tabPanelProps(prefix, mode)} className="outline-hidden">
-        <QueryState query={session} lines={4}>
-          {(s) =>
-            mode === 'here' ? (
-              <iframe
-                title={t('borrowing.sign.frameTitle')}
-                src={embedSigningUrl(s, i18n.language)}
-                className="h-[75dvh] min-h-[480px] w-full rounded-xl bg-white ring-1 ring-secondary"
-                allow="clipboard-write"
-              />
-            ) : (
-              <PhoneSigning qr={s.qr} url={s.signing_url} name={sheet.borrower.display_name} />
-            )
-          }
-        </QueryState>
-      </div>
+      <QueryState query={session} lines={4}>
+        {(s) => (
+          <SigningPad
+            session={s}
+            label={t('borrowing.sign.frameTitle')}
+            scanHint={t('borrowing.sign.scan', { name: sheet.borrower.display_name })}
+            onOutcome={onOutcome}
+          />
+        )}
+      </QueryState>
       <p className="text-sm text-tertiary" aria-live="polite">
         {t('borrowing.sign.waiting')}
       </p>
@@ -110,7 +66,7 @@ export function SigningSection({ sheet, onWithdraw }: SigningSectionProps) {
           isLoading={refresh.isPending}
           onPress={() => refresh.mutate()}
         >
-          {t('borrowing.sign.check')}
+          {t('signing.check')}
         </Button>
         <Button
           size="md"
@@ -142,46 +98,6 @@ export function SigningSection({ sheet, onWithdraw }: SigningSectionProps) {
         m.isError ? <ProblemAlert key={i} error={m.error} /> : null,
       )}
     </PanelSection>
-  );
-}
-
-function PhoneSigning({ qr, url, name }: { qr: string; url: string; name: string }) {
-  const { t } = useTranslation();
-  return (
-    <div className="flex flex-col items-center gap-4 text-center">
-      <img
-        src={qr}
-        alt={t('borrowing.sign.qrAlt')}
-        width={256}
-        height={256}
-        className="size-64 max-w-full rounded-xl bg-white p-2 ring-1 ring-secondary [image-rendering:pixelated]"
-      />
-      <p className="max-w-sm text-sm">{t('borrowing.sign.scan', { name })}</p>
-      <div className="flex flex-wrap justify-center gap-2">
-        <Button
-          size="sm"
-          color="secondary"
-          iconLeading={Copy01}
-          onPress={() =>
-            void navigator.clipboard
-              ?.writeText(url)
-              .then(() => toast.success(t('borrowing.sign.copied')))
-          }
-        >
-          {t('borrowing.sign.copy')}
-        </Button>
-        <Button
-          size="sm"
-          color="secondary"
-          iconLeading={LinkExternal01}
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {t('borrowing.sign.open')}
-        </Button>
-      </div>
-    </div>
   );
 }
 

@@ -33,6 +33,7 @@ export const FINANCE_PERMISSIONS: readonly Permission[] = [
   P.accountRead,
   P.accountManage,
   P.exportRun,
+  P.templateManage,
 ];
 
 /**
@@ -73,7 +74,11 @@ const FINANCE_SECTIONS = [
   { key: 'budgets', to: '/app/finance/budgets', visible: any(P.budgetManage, P.purchaseRead) },
   { key: 'accounting', to: '/app/finance/accounting', visible: any(P.exportRun) },
   { key: 'bank', to: '/app/finance/bank', visible: any(P.accountRead, P.accountManage) },
-  { key: 'settings', to: '/app/finance/settings', visible: any(P.organizationUpdate) },
+  {
+    key: 'settings',
+    to: '/app/finance/settings',
+    visible: any(P.organizationUpdate, P.templateManage),
+  },
 ] as const satisfies readonly { key: string; to: string; visible: (can: Can) => boolean }[];
 
 export function visibleFinanceSections(can: Can) {

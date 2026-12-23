@@ -6,7 +6,7 @@ import type { HoverContext, HoverSummary } from './types';
 const TONES: Record<StatusTone, readonly string[]> = {
   success: [
     'paid',
-    'accepted',
+    'signed',
     'delivered',
     'available',
     'returned',

@@ -145,13 +145,6 @@ export interface Sheet {
   cancelled_at?: string;
 }
 
-export interface SigningSession {
-  token: string;
-  signing_url: string;
-  /** PNG data URL of `signing_url`. */
-  qr: string;
-}
-
 export interface SheetFilters {
   status?: SheetStatus;
   site?: string;

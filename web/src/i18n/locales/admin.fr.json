@@ -8,6 +8,7 @@
       "organization": "Organisation",
       "statuses": "Statuts",
       "trainingTypes": "Formations",
+      "documents": "Documents à signer",
       "audit": "Journal d'audit",
       "notifications": "Notifications",
       "discord": "Discord"
@@ -19,6 +20,7 @@
       "organization": "Mentions légales et sites.",
       "statuses": "Statuts d'adhésion personnalisables.",
       "trainingTypes": "Types de formation et durée de validité.",
+      "documents": "Charte, règlements : versions et signatures des membres.",
       "audit": "Historique vérifiable des actions.",
       "notifications": "Webhooks de l'organisation et annonces à tous les membres",
       "discord": "Serveurs Discord, rôles synchronisés et événements publiés."

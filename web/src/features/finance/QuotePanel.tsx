@@ -24,6 +24,7 @@ import { DocHeader } from './DocHeader';
 import { LinesTable } from './LinesTable';
 import { useDocModal, useFinancePanel } from './overlays';
 import { financeKeys, QUOTE_TRANSITIONS } from './queries';
+import { SignatureSection } from './SignatureSection';
 import { TotalsView } from './TotalsView';
 import { DownloadButton, FinanceStatus } from './ui';
 import { useStoreDoc } from './useStoreDoc';
@@ -78,7 +79,7 @@ function QuoteDetails({ quote, onDeleted }: { quote: Quote; onDeleted: () => voi
   const canConvert = capable(
     quote,
     'convert',
-    quote.status === 'accepted' &&
+    quote.status === 'signed' &&
       !quote.invoice_id &&
       can(Permissions.quoteUpdate) &&
       can(Permissions.invoiceCreate),
@@ -162,6 +163,7 @@ function QuoteDetails({ quote, onDeleted }: { quote: Quote; onDeleted: () => voi
       </ActionBar>
       {move.isError && <ProblemAlert error={move.error} />}
       {convert.isError && <ProblemAlert error={convert.error} />}
+      <SignatureSection kind="quotes" doc={quote} />
       <DocHeader
         doc={quote}
         extra={[

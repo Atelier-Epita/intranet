@@ -9,7 +9,7 @@ export const Route = createFileRoute('/_public/signed')({
   component: Signed,
 });
 
-/** Landing page of the borrower after signing a borrowing sheet on their phone (no account). */
+/** Landing page shown after signing a document on another device (no account). */
 function Signed() {
   const { t } = useTranslation();
   return (

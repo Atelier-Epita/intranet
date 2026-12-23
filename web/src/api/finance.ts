@@ -12,6 +12,8 @@ import type {
   Quote,
   QuoteInput,
   QuoteStatus,
+  SignatureInput,
+  SignatureStatus,
 } from './financeTypes';
 import type { PageParams } from './types';
 
@@ -62,12 +64,15 @@ export const deleteQuote = (id: string) => http.delete(`${BASE}/quotes/${enc(id)
 export const changeQuoteStatus = (id: string, status: QuoteStatus) =>
   http.post<Quote>(`${BASE}/quotes/${enc(id)}/status`, { status });
 
-/** Converts an accepted quote into a draft invoice. */
+/** Converts a signed quote into a draft invoice. */
 export const convertQuote = (id: string) =>
   http.post<{ quote: Quote; invoice: Invoice }>(`${BASE}/quotes/${enc(id)}/convert`);
 
 export const quotePdf = (id: string) =>
   download(`${BASE}/quotes/${enc(id)}/pdf`, `quote-${id}.pdf`, { cache: 'no-store' });
+
+/** PDF of a quote form not saved yet. */
+export const previewQuote = (input: QuoteInput) => preview('quotes', input);
 
 // Invoices and credit notes.
 
@@ -102,6 +107,31 @@ export const invoiceFacturX = (id: string) =>
   download(`${BASE}/invoices/${enc(id)}/facturx.xml`, `invoice-${id}.xml`, {
     cache: 'no-store',
   });
+
+/** PDF of an invoice form not saved yet. */
+export const previewInvoice = (input: InvoiceInput) => preview('invoices', input);
+
+const preview = (kind: SignableKind, body: unknown) =>
+  download(`${BASE}/${kind}/preview`, 'preview.pdf', { method: 'POST', body, cache: 'no-store' });
+
+// Electronic signature of quotes and issued invoices.
+
+export type SignableKind = 'quotes' | 'invoices';
+
+const signaturePath = (kind: SignableKind, id: string) => `${BASE}/${kind}/${enc(id)}/signature`;
+
+export const requestSignature = (kind: SignableKind, id: string, input: SignatureInput) =>
+  http.post<Quote | Invoice>(signaturePath(kind, id), input);
+
+export const getSignatureStatus = (kind: SignableKind, id: string, signal?: Signal) =>
+  http.get<SignatureStatus>(signaturePath(kind, id), signal);
+
+/** Applies the outcome of the signature now. */
+export const refreshSignature = (kind: SignableKind, id: string) =>
+  http.post<Quote | Invoice>(`${signaturePath(kind, id)}/refresh`);
+
+export const withdrawSignature = (kind: SignableKind, id: string) =>
+  http.delete<Quote | Invoice>(signaturePath(kind, id));
 
 /** ARN of a finance resource (files owner). */
 export function financeArn(site: string, type: string, id: string): string {

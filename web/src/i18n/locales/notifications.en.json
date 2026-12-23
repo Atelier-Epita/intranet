@@ -64,6 +64,7 @@
       "consent_expired": "Bank access expired"
     },
     "members": {
+      "document_to_sign": "Document to sign",
       "training_expiring": "Training expiring"
     },
     "projects": {

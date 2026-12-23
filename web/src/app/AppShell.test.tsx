@@ -16,7 +16,7 @@ vi.mock('@tanstack/react-router', async () =>
 function renderShell() {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json({ count: 0 })),
+    vi.fn(async () => Response.json({ count: 0, items: [] })),
   );
   const permissions = [Permissions.eventsRead];
   return renderWithI18n(

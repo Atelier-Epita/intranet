@@ -3,6 +3,7 @@ import { useSession } from '../../app/SessionContext';
 import { PageHeader } from '../../components/PageHeader';
 import { formatDay, isoDay } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
+import { DocumentsReminder } from '../documents/DocumentsReminder';
 import { FINANCE_PERMISSIONS } from '../finance/access';
 import { ApprovalsWidget } from './ApprovalsWidget';
 import { BorrowingsWidget } from './BorrowingsWidget';
@@ -40,6 +41,7 @@ export function DashboardPage() {
         title={t('dashboard.greeting', { name: me.display_name })}
         description={t('dashboard.lead', { date: formatDay(isoDay(new Date()), i18n.language) })}
       />
+      <DocumentsReminder />
       <QuickActions />
       <div className="atelier-widgets grid @6xl:grid-cols-3 @lg:grid-cols-2 @min-[104rem]:grid-cols-4 items-start @md:gap-6 gap-4">
         {borrowing && <BorrowingsWidget />}

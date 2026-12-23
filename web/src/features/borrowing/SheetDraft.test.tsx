@@ -63,7 +63,7 @@ describe('SheetModal draft', () => {
     const frame = await within(signing).findByTitle("Signature de la fiche d'emprunt");
     expect(frame.getAttribute('src')).toMatch(/^https:\/\/sign\.test\/embed\/sign\/tok#/);
 
-    await user.click(within(signing).getByRole('tab', { name: 'Sur son téléphone' }));
+    await user.click(within(signing).getByRole('tab', { name: 'Sur un téléphone' }));
     expect(
       within(signing).getByRole('img', { name: 'QR code du lien de signature' }),
     ).toHaveAttribute('src', 'data:image/png;base64,iVBORw0KGgo=');

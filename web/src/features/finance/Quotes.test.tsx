@@ -26,7 +26,7 @@ describe('QuotesPage', () => {
       ...financeBase,
       'GET /v1/finance/quotes': page([
         quote(),
-        quote({ id: 'Q2', number: undefined, status: 'accepted' }),
+        quote({ id: 'Q2', number: undefined, status: 'signed' }),
       ]),
       'GET /v1/finance/quotes/Q1': quote({ customer_id: undefined }),
     });
@@ -109,23 +109,56 @@ describe('QuotesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Télécharger le PDF' }));
     await waitFor(() => expect(createObjectURL).toHaveBeenCalled());
     await user.click(await screen.findByRole('button', { name: 'Marquer comme envoyé' }));
-    expect(
-      await screen.findByRole('button', { name: 'Marquer comme accepté' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Marquer comme refusé' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Supprimer' })).not.toBeInTheDocument();
   });
 
-  it('converts an accepted quote and reports conflicts', async () => {
+  it('previews the form without saving it', async () => {
+    const user = userEvent.setup();
+    const createObjectURL = vi.fn(() => 'blob:preview');
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+    let down = true;
+    const api = mockApi({
+      ...financeBase,
+      'GET /v1/finance/quotes': page([]),
+      'GET /v1/finance/customers/C1': party(),
+      'GET /v1/finance/quotes/Q1': quote(),
+      'POST /v1/finance/quotes/preview': () =>
+        down ? problem(503, 'store_unavailable') : new Response('pdf'),
+    });
+    render('/app/finance/quotes?modal=quote-edit&doc=Q1');
+    const editor = await screen.findByRole('dialog', { name: 'Modifier le brouillon de devis' });
+    const price = await within(editor).findByLabelText('Prix unitaire HT, ligne 1');
+    await user.clear(price);
+    await user.type(price, 'x');
+    await user.click(within(editor).getByRole('button', { name: 'Aperçu' }));
+    expect(api.find('POST /v1/finance/quotes/preview')).toHaveLength(0);
+    await user.clear(price);
+    await user.type(price, '99');
+    await user.click(within(editor).getByRole('button', { name: 'Aperçu' }));
+    const preview = await screen.findByRole('dialog', { name: 'Aperçu du document' });
+    expect(await within(preview).findByRole('alert')).toBeInTheDocument();
+    await user.click(within(preview).getByRole('button', { name: /Fermer/ }));
+    down = false;
+    await user.click(await screen.findByRole('button', { name: 'Aperçu' }));
+    expect(await screen.findByTitle('Aperçu du document')).toHaveAttribute('src', 'blob:preview');
+    expect(api.find('POST /v1/finance/quotes/preview')[1]?.body).toMatchObject({
+      lines: [{ unit_price_cents: 9900 }],
+    });
+    expect(api.find('PATCH /v1/finance/quotes/Q1')).toHaveLength(0);
+  });
+
+  it('converts a signed quote and reports conflicts', async () => {
     const user = userEvent.setup();
     let fail = true;
     mockApi({
       ...financeBase,
       'GET /v1/finance/quotes': page([]),
-      'GET /v1/finance/quotes/Q1': quote({ status: 'accepted', customer_id: undefined }),
+      'GET /v1/finance/quotes/Q1': quote({ status: 'signed', customer_id: undefined }),
       'POST /v1/finance/quotes/Q1/convert': () =>
         fail
           ? problem(409, 'quote_converted')
-          : { quote: quote({ status: 'accepted', invoice_id: 'I1' }), invoice: invoice() },
+          : { quote: quote({ status: 'signed', invoice_id: 'I1' }), invoice: invoice() },
     });
     const { router } = render('/app/finance/quotes?panel=quote&id=Q1', [
       ...Q,

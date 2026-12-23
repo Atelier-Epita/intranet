@@ -37,7 +37,8 @@ export interface ProblemAlertProps {
 
 /**
  * Displays an API error. `step_up_required` opens the second factor dialog, then offers the
- * retry; `admin_mode_required` offers to enable admin mode; technical details are never shown.
+ * retry; `admin_mode_required` offers to enable admin mode. Technical details are never shown,
+ * except the error of a document template, which its author has to fix.
  */
 export function ProblemAlert({ error, onRetry }: ProblemAlertProps) {
   const { t, i18n } = useTranslation();
@@ -61,9 +62,14 @@ export function ProblemAlert({ error, onRetry }: ProblemAlertProps) {
       data-ui
     >
       <AlertCircle className="size-5 shrink-0 text-fg-error-primary" aria-hidden="true" />
-      <p className="min-w-0 flex-1 font-medium text-error-primary">
-        {t(`problem.${key}` as 'problem.generic')}
-      </p>
+      <div className="min-w-0 flex-1">
+        <p className="font-medium text-error-primary">{t(`problem.${key}` as 'problem.generic')}</p>
+        {key === 'template_invalid' && error instanceof ApiError && error.problem.detail && (
+          <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap font-mono text-secondary text-xs">
+            {error.problem.detail}
+          </pre>
+        )}
+      </div>
       {(key === 'step_up_required' ||
         (key === 'admin_mode_required' && me.can_admin_mode) ||
         onRetry) && (

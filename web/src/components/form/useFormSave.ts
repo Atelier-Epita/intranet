@@ -37,14 +37,21 @@ export function useFormSave<I, R>(options: FormSaveOptions<I, R>) {
     },
   });
 
-  function onSubmit() {
+  /** Validates and shows the field errors; returns the input when there are none. */
+  function check(): I | undefined {
     const { input, errors: codes = {} } = validate();
     const found = compact(codes) as FieldErrors;
     setErrors(found);
-    if (input !== undefined && Object.keys(found).length === 0) mutation.mutate(input);
+    return Object.keys(found).length === 0 ? input : undefined;
+  }
+
+  function onSubmit() {
+    const input = check();
+    if (input !== undefined) mutation.mutate(input);
   }
 
   return {
+    check,
     errors: mergeFieldErrors(errors, mutation.error),
     modal: { onSubmit, isSubmitting: mutation.isPending, error: mutation.error },
   };

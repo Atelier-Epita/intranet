@@ -40,7 +40,7 @@
     "quote": {
       "draft": "Brouillon",
       "sent": "Envoyé",
-      "accepted": "Accepté",
+      "signed": "Signé",
       "rejected": "Refusé",
       "expired": "Expiré"
     },
@@ -206,7 +206,6 @@
     "moveTo": {
       "draft": "Repasser en brouillon",
       "sent": "Marquer comme envoyé",
-      "accepted": "Marquer comme accepté",
       "rejected": "Marquer comme refusé",
       "expired": "Marquer comme expiré"
     },
@@ -591,5 +590,61 @@
   "no": "Non",
   "searchDocuments": "Numéro, objet, client…",
   "searchPurchases": "Titre, référence, fournisseur…",
-  "seeOrder": "Voir la commande"
+  "seeOrder": "Voir la commande",
+  "preview": {
+    "open": "Aperçu",
+    "title": "Aperçu du document",
+    "lead": "Document non enregistré, avec les valeurs actuelles du formulaire.",
+    "loading": "Préparation de l'aperçu…"
+  },
+  "signature": {
+    "title": "Signature électronique",
+    "request": "Faire signer",
+    "lead": {
+      "quotes": "Le client signe le devis en ligne : le devis passe à « Signé » tout seul et peut alors être converti en facture.",
+      "invoices": "L'Atelier et le client signent une copie de la facture. La facture légale Factur-X ne change pas."
+    },
+    "requested": "Document prêt à être signé.",
+    "send": "Préparer la signature",
+    "customerName": "Nom du signataire côté client",
+    "customerHint": "Par défaut, le nom du client.",
+    "atelierName": "Nom du signataire côté Atelier",
+    "atelierHint": "Par défaut, le nom de l'association. Vous signerez vous-même.",
+    "waiting": "En attente de signature… Le document se met à jour tout seul.",
+    "signers": "Signataires",
+    "roles": {
+      "atelier": "L'Atelier",
+      "customer": "Client"
+    },
+    "scan": {
+      "atelier": "Scannez ce QR code pour signer sur votre téléphone.",
+      "customer": "Le client scanne ce QR code, ou ouvre le lien que vous lui envoyez, pour lire et signer sans compte."
+    },
+    "roleSigned": "Cette partie a signé.",
+    "otherRequester": "Seule la personne qui a demandé la signature peut signer pour l'Atelier.",
+    "withdraw": "Annuler la demande",
+    "withdrawConfirm": "Le lien de signature ne fonctionnera plus.",
+    "signedAt": "Signé le {{date}}.",
+    "signedPdf": "Document signé (PDF)",
+    "certificate": "Certificat de signature"
+  },
+  "templates": {
+    "title": "Modèle des devis",
+    "lead": "Archive Typst utilisée pour imprimer les devis. Un devis envoyé garde la version avec laquelle il est parti.",
+    "version": "Version",
+    "current": "Utilisée",
+    "note": "Modifications",
+    "actions": "Actions",
+    "sample": "Devis d'exemple, avec des données fictives.",
+    "download": "Télécharger",
+    "restore": "Revenir à cette version",
+    "restoreConfirm": "Les nouveaux devis utiliseront la version {{number}}. Les devis déjà envoyés ne changent pas.",
+    "restored": "Version rétablie.",
+    "publish": "Publier une version",
+    "publishLead": "Le modèle est vérifié sur des devis d'exemple avant d'être publié. Pour partir d'une base, téléchargez la version utilisée.",
+    "file": "Archive du modèle",
+    "fileHint": "Fichier .zip avec main.typ, les images et les polices (5 Mo maximum).",
+    "submit": "Publier",
+    "published": "Modèle publié."
+  }
 }

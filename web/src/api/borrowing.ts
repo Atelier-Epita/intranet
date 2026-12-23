@@ -11,9 +11,9 @@ import type {
   SheetFilters,
   SheetInput,
   SheetPatch,
-  SigningSession,
 } from './borrowingTypes';
 import { download, enc, http, listPage, request, type Signal } from './client';
+import type { SigningSession } from './signingTypes';
 import type { PageParams } from './types';
 
 const BASE = '/v1/borrowing';

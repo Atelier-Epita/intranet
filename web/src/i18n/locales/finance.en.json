@@ -40,7 +40,7 @@
     "quote": {
       "draft": "Draft",
       "sent": "Sent",
-      "accepted": "Accepted",
+      "signed": "Signed",
       "rejected": "Refused",
       "expired": "Expired"
     },
@@ -206,7 +206,6 @@
     "moveTo": {
       "draft": "Back to draft",
       "sent": "Mark as sent",
-      "accepted": "Mark as accepted",
       "rejected": "Mark as refused",
       "expired": "Mark as expired"
     },
@@ -591,5 +590,61 @@
   "no": "No",
   "searchDocuments": "Number, subject, customer…",
   "searchPurchases": "Title, reference, supplier…",
-  "seeOrder": "View the order"
+  "seeOrder": "View the order",
+  "preview": {
+    "open": "Preview",
+    "title": "Document preview",
+    "lead": "Document not saved, with the current values of the form.",
+    "loading": "Preparing the preview…"
+  },
+  "signature": {
+    "title": "Electronic signature",
+    "request": "Send for signature",
+    "lead": {
+      "quotes": "The customer signs the quote online: it becomes \"Signed\" by itself and can then be converted into an invoice.",
+      "invoices": "L'Atelier and the customer sign a copy of the invoice. The legal Factur-X invoice does not change."
+    },
+    "requested": "Document ready to be signed.",
+    "send": "Prepare the signature",
+    "customerName": "Name of the customer's signer",
+    "customerHint": "The customer name by default.",
+    "atelierName": "Name of L'Atelier's signer",
+    "atelierHint": "The association name by default. You will sign yourself.",
+    "waiting": "Waiting for the signature… The document updates by itself.",
+    "signers": "Signers",
+    "roles": {
+      "atelier": "L'Atelier",
+      "customer": "Customer"
+    },
+    "scan": {
+      "atelier": "Scan this QR code to sign on your phone.",
+      "customer": "The customer scans this QR code, or opens the link you send them, to read and sign without an account."
+    },
+    "roleSigned": "This party has signed.",
+    "otherRequester": "Only the person who requested the signature can sign for L'Atelier.",
+    "withdraw": "Cancel the request",
+    "withdrawConfirm": "The signing link will stop working.",
+    "signedAt": "Signed on {{date}}.",
+    "signedPdf": "Signed document (PDF)",
+    "certificate": "Signing certificate"
+  },
+  "templates": {
+    "title": "Quote template",
+    "lead": "Typst archive used to print the quotes. A sent quote keeps the version it was sent with.",
+    "version": "Version",
+    "current": "In use",
+    "note": "Changes",
+    "actions": "Actions",
+    "sample": "Sample quote with fictitious data.",
+    "download": "Download",
+    "restore": "Go back to this version",
+    "restoreConfirm": "New quotes will use version {{number}}. Quotes already sent do not change.",
+    "restored": "Version restored.",
+    "publish": "Publish a version",
+    "publishLead": "The template is checked on sample quotes before it is published. To start from a base, download the version in use.",
+    "file": "Template archive",
+    "fileHint": ".zip file with main.typ, the images and the fonts (5 MB at most).",
+    "submit": "Publish",
+    "published": "Template published."
+  }
 }

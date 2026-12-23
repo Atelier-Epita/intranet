@@ -22,6 +22,7 @@ import { Route as PublicSignedRouteImport } from './routes/_public/signed'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as AppAdminRouteImport } from './routes/app/admin'
 import { Route as AppDevicesRouteImport } from './routes/app/devices'
+import { Route as AppDocumentsRouteImport } from './routes/app/documents'
 import { Route as AppFinanceRouteImport } from './routes/app/finance'
 import { Route as AppNotificationsRouteImport } from './routes/app/notifications'
 import { Route as AppProfileRouteImport } from './routes/app/profile'
@@ -35,6 +36,7 @@ import { Route as AppAdminApiKeysRouteImport } from './routes/app/admin/api-keys
 import { Route as AppAdminAssignmentsRouteImport } from './routes/app/admin/assignments'
 import { Route as AppAdminAuditLogRouteImport } from './routes/app/admin/audit-log'
 import { Route as AppAdminDiscordRouteImport } from './routes/app/admin/discord'
+import { Route as AppAdminDocumentsRouteImport } from './routes/app/admin/documents'
 import { Route as AppAdminNotificationsRouteImport } from './routes/app/admin/notifications'
 import { Route as AppAdminOrganizationRouteImport } from './routes/app/admin/organization'
 import { Route as AppAdminStatusesRouteImport } from './routes/app/admin/statuses'
@@ -166,6 +168,11 @@ const AppDevicesRoute = AppDevicesRouteImport.update({
   path: '/devices',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDocumentsRoute = AppDocumentsRouteImport.update({
+  id: '/documents',
+  path: '/documents',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppFinanceRoute = AppFinanceRouteImport.update({
   id: '/finance',
   path: '/finance',
@@ -229,6 +236,11 @@ const AppAdminAuditLogRoute = AppAdminAuditLogRouteImport.update({
 const AppAdminDiscordRoute = AppAdminDiscordRouteImport.update({
   id: '/discord',
   path: '/discord',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminDocumentsRoute = AppAdminDocumentsRouteImport.update({
+  id: '/documents',
+  path: '/documents',
   getParentRoute: () => AppAdminRoute,
 } as any)
 const AppAdminNotificationsRoute = AppAdminNotificationsRouteImport.update({
@@ -585,6 +597,7 @@ export interface FileRoutesByFullPath {
   '/signed': typeof PublicSignedRoute
   '/app/admin': typeof AppAdminRouteWithChildren
   '/app/devices': typeof AppDevicesRouteWithChildren
+  '/app/documents': typeof AppDocumentsRoute
   '/app/finance': typeof AppFinanceRouteWithChildren
   '/app/notifications': typeof AppNotificationsRoute
   '/app/profile': typeof AppProfileRoute
@@ -598,6 +611,7 @@ export interface FileRoutesByFullPath {
   '/app/admin/assignments': typeof AppAdminAssignmentsRoute
   '/app/admin/audit-log': typeof AppAdminAuditLogRoute
   '/app/admin/discord': typeof AppAdminDiscordRoute
+  '/app/admin/documents': typeof AppAdminDocumentsRoute
   '/app/admin/notifications': typeof AppAdminNotificationsRoute
   '/app/admin/organization': typeof AppAdminOrganizationRoute
   '/app/admin/statuses': typeof AppAdminStatusesRoute
@@ -674,6 +688,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PublicPrivacyRoute
   '/recruitment': typeof PublicRecruitmentRoute
   '/signed': typeof PublicSignedRoute
+  '/app/documents': typeof AppDocumentsRoute
   '/app/notifications': typeof AppNotificationsRoute
   '/app/profile': typeof AppProfileRoute
   '/app/search': typeof AppSearchRoute
@@ -686,6 +701,7 @@ export interface FileRoutesByTo {
   '/app/admin/assignments': typeof AppAdminAssignmentsRoute
   '/app/admin/audit-log': typeof AppAdminAuditLogRoute
   '/app/admin/discord': typeof AppAdminDiscordRoute
+  '/app/admin/documents': typeof AppAdminDocumentsRoute
   '/app/admin/notifications': typeof AppAdminNotificationsRoute
   '/app/admin/organization': typeof AppAdminOrganizationRoute
   '/app/admin/statuses': typeof AppAdminStatusesRoute
@@ -767,6 +783,7 @@ export interface FileRoutesById {
   '/_public/signed': typeof PublicSignedRoute
   '/app/admin': typeof AppAdminRouteWithChildren
   '/app/devices': typeof AppDevicesRouteWithChildren
+  '/app/documents': typeof AppDocumentsRoute
   '/app/finance': typeof AppFinanceRouteWithChildren
   '/app/notifications': typeof AppNotificationsRoute
   '/app/profile': typeof AppProfileRoute
@@ -781,6 +798,7 @@ export interface FileRoutesById {
   '/app/admin/assignments': typeof AppAdminAssignmentsRoute
   '/app/admin/audit-log': typeof AppAdminAuditLogRoute
   '/app/admin/discord': typeof AppAdminDiscordRoute
+  '/app/admin/documents': typeof AppAdminDocumentsRoute
   '/app/admin/notifications': typeof AppAdminNotificationsRoute
   '/app/admin/organization': typeof AppAdminOrganizationRoute
   '/app/admin/statuses': typeof AppAdminStatusesRoute
@@ -863,6 +881,7 @@ export interface FileRouteTypes {
     | '/signed'
     | '/app/admin'
     | '/app/devices'
+    | '/app/documents'
     | '/app/finance'
     | '/app/notifications'
     | '/app/profile'
@@ -876,6 +895,7 @@ export interface FileRouteTypes {
     | '/app/admin/assignments'
     | '/app/admin/audit-log'
     | '/app/admin/discord'
+    | '/app/admin/documents'
     | '/app/admin/notifications'
     | '/app/admin/organization'
     | '/app/admin/statuses'
@@ -952,6 +972,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/recruitment'
     | '/signed'
+    | '/app/documents'
     | '/app/notifications'
     | '/app/profile'
     | '/app/search'
@@ -964,6 +985,7 @@ export interface FileRouteTypes {
     | '/app/admin/assignments'
     | '/app/admin/audit-log'
     | '/app/admin/discord'
+    | '/app/admin/documents'
     | '/app/admin/notifications'
     | '/app/admin/organization'
     | '/app/admin/statuses'
@@ -1044,6 +1066,7 @@ export interface FileRouteTypes {
     | '/_public/signed'
     | '/app/admin'
     | '/app/devices'
+    | '/app/documents'
     | '/app/finance'
     | '/app/notifications'
     | '/app/profile'
@@ -1058,6 +1081,7 @@ export interface FileRouteTypes {
     | '/app/admin/assignments'
     | '/app/admin/audit-log'
     | '/app/admin/discord'
+    | '/app/admin/documents'
     | '/app/admin/notifications'
     | '/app/admin/organization'
     | '/app/admin/statuses'
@@ -1229,6 +1253,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDevicesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/documents': {
+      id: '/app/documents'
+      path: '/documents'
+      fullPath: '/app/documents'
+      preLoaderRoute: typeof AppDocumentsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/finance': {
       id: '/app/finance'
       path: '/finance'
@@ -1318,6 +1349,13 @@ declare module '@tanstack/react-router' {
       path: '/discord'
       fullPath: '/app/admin/discord'
       preLoaderRoute: typeof AppAdminDiscordRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/app/admin/documents': {
+      id: '/app/admin/documents'
+      path: '/documents'
+      fullPath: '/app/admin/documents'
+      preLoaderRoute: typeof AppAdminDocumentsRouteImport
       parentRoute: typeof AppAdminRoute
     }
     '/app/admin/notifications': {
@@ -1815,6 +1853,7 @@ interface AppAdminRouteChildren {
   AppAdminAssignmentsRoute: typeof AppAdminAssignmentsRoute
   AppAdminAuditLogRoute: typeof AppAdminAuditLogRoute
   AppAdminDiscordRoute: typeof AppAdminDiscordRoute
+  AppAdminDocumentsRoute: typeof AppAdminDocumentsRoute
   AppAdminNotificationsRoute: typeof AppAdminNotificationsRoute
   AppAdminOrganizationRoute: typeof AppAdminOrganizationRoute
   AppAdminStatusesRoute: typeof AppAdminStatusesRoute
@@ -1829,6 +1868,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminAssignmentsRoute: AppAdminAssignmentsRoute,
   AppAdminAuditLogRoute: AppAdminAuditLogRoute,
   AppAdminDiscordRoute: AppAdminDiscordRoute,
+  AppAdminDocumentsRoute: AppAdminDocumentsRoute,
   AppAdminNotificationsRoute: AppAdminNotificationsRoute,
   AppAdminOrganizationRoute: AppAdminOrganizationRoute,
   AppAdminStatusesRoute: AppAdminStatusesRoute,
@@ -1945,6 +1985,7 @@ const AppSalesRouteWithChildren = AppSalesRoute._addFileChildren(
 interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRouteWithChildren
   AppDevicesRoute: typeof AppDevicesRouteWithChildren
+  AppDocumentsRoute: typeof AppDocumentsRoute
   AppFinanceRoute: typeof AppFinanceRouteWithChildren
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppProfileRoute: typeof AppProfileRoute
@@ -1980,6 +2021,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRouteWithChildren,
   AppDevicesRoute: AppDevicesRouteWithChildren,
+  AppDocumentsRoute: AppDocumentsRoute,
   AppFinanceRoute: AppFinanceRouteWithChildren,
   AppNotificationsRoute: AppNotificationsRoute,
   AppProfileRoute: AppProfileRoute,

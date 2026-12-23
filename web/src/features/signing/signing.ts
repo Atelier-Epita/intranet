@@ -1,4 +1,4 @@
-import type { SigningSession } from '../../api/borrowingTypes';
+import type { SigningSession } from '../../api/signingTypes';
 
 /** Origin of the Documenso instance serving a signing session. */
 export function signingOrigin(session: SigningSession): string {

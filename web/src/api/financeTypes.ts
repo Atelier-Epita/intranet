@@ -1,5 +1,6 @@
 /** Finance API types (`services/finance/openapi.yaml`). Money in cents, rates in basis points. */
 import type { Totals } from '../lib/money';
+import type { SigningSession } from './signingTypes';
 
 export type { Totals } from '../lib/money';
 
@@ -54,7 +55,34 @@ export interface Line {
   vat_cents?: number;
 }
 
-export const QUOTE_STATUSES = ['draft', 'sent', 'accepted', 'rejected', 'expired'] as const;
+export type SignerRole = 'atelier' | 'customer';
+
+/** Signature request in progress on a quote or an issued invoice. */
+export interface SigningRequest {
+  roles: SignerRole[];
+  requested_by: string;
+  requested_at: string;
+}
+
+/** Signed copy and its certificate (files of the document). */
+export interface DocumentSignature {
+  file_id: string;
+  certificate_file_id?: string;
+  signed_at: string;
+}
+
+/** Names printed on the document (default: the customer and the organisation). */
+export interface SignatureInput {
+  customer_name?: string;
+  atelier_name?: string;
+}
+
+/** Progress of a request; `session` is present when the user may hand it over. */
+export interface SignatureStatus {
+  signers: { role: SignerRole; signed_at?: string; session?: SigningSession }[];
+}
+
+export const QUOTE_STATUSES = ['draft', 'sent', 'signed', 'rejected', 'expired'] as const;
 export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
 
 export interface QuoteInput {
@@ -78,6 +106,8 @@ export interface Quote extends QuoteInput {
   totals?: Totals;
   invoice_id?: string;
   created_at: string;
+  signing?: SigningRequest;
+  signature?: DocumentSignature;
 }
 
 export const INVOICE_STATUSES = ['draft', 'issued', 'partially_paid', 'paid'] as const;
@@ -118,6 +148,8 @@ export interface Invoice extends InvoiceInput {
   status: InvoiceStatus;
   number?: string;
   quote_id?: string;
+  signing?: SigningRequest;
+  signature?: DocumentSignature;
   credited_invoice_id?: string;
   credited_number?: string;
   totals?: Totals;

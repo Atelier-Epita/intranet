@@ -9,6 +9,7 @@ export const financeKeys = {
   list: (kind: string) => ['finance', kind, 'list'] as const,
   detail: (kind: string, id: string) => ['finance', kind, 'detail', id] as const,
   settings: () => ['finance', 'settings'] as const,
+  quoteTemplates: () => ['finance', 'quote-templates'] as const,
 };
 
 export const bankKeys = {
@@ -17,25 +18,18 @@ export const bankKeys = {
 };
 
 /** Quote statuses reachable through the status endpoint (services/finance quote.go). */
-export const QUOTE_TRANSITIONS: Record<QuoteStatus, readonly QuoteStatus[]> = {
+export const QUOTE_TRANSITIONS: Record<QuoteStatus, readonly Exclude<QuoteStatus, 'signed'>[]> = {
   draft: ['sent'],
-  sent: ['draft', 'accepted', 'rejected', 'expired'],
+  sent: ['draft', 'rejected', 'expired'], // signed by the customer only
   expired: ['draft'],
   rejected: ['draft'],
-  accepted: [],
+  signed: [],
 };
 
 type Status = QuoteStatus | InvoiceStatus | PurchaseStatus | ExpenseStatus;
 
 const ERROR = new Set<string>(['rejected', 'cancelled', 'expired', 'error']);
-const SUCCESS = new Set<string>([
-  'accepted',
-  'paid',
-  'reimbursed',
-  'received',
-  'matched',
-  'active',
-]);
+const SUCCESS = new Set<string>(['signed', 'paid', 'reimbursed', 'received', 'matched', 'active']);
 const BRAND = new Set<string>([
   'sent',
   'issued',

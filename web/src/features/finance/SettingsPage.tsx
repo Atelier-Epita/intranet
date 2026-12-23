@@ -5,21 +5,27 @@ import { useTranslation } from 'react-i18next';
 import { getFinanceSettings } from '../../api/finance';
 import { ACCOUNT_KEYS, type FinanceSettings, JOURNAL_KEYS } from '../../api/financeOpsTypes';
 import { QueryState } from '../../app/QueryState';
+import { useSession } from '../../app/SessionContext';
 import { Card } from '../../components/Card';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { SensitiveNotice } from '../../components/SensitiveNotice';
+import { Permissions } from '../../lib/permissions';
+import { QuoteTemplates } from './QuoteTemplates';
 import { financeKeys } from './queries';
 import { SettingsFormModal } from './SettingsFormModal';
 import { DetailList } from './ui';
 
-/** Finance settings overview; edition in a modal (sensitive). */
+/** Finance settings overview, edited in a modal (sensitive), and the quote templates. */
 export function SettingsPage() {
   const { t } = useTranslation();
+  const { can } = useSession();
+  const canEdit = can(Permissions.organizationUpdate);
   const modal = useRouteOverlay('settings');
   const query = useQuery({
     queryKey: financeKeys.settings(),
     queryFn: ({ signal }) => getFinanceSettings(signal),
+    enabled: canEdit,
   });
   return (
     <section aria-labelledby="fin-settings-title" className="flex flex-col gap-6" data-ui>
@@ -35,17 +41,22 @@ export function SettingsPage() {
           )
         }
       />
-      <SensitiveNotice />
-      <QueryState query={query} lines={8}>
-        {(s) => (
-          <>
-            <SettingsSummary settings={s} />
-            {modal.isOpen && (
-              <SettingsFormModal key={s.updated_at ?? ''} initial={s} onClose={modal.close} />
+      {canEdit && (
+        <>
+          <SensitiveNotice />
+          <QueryState query={query} lines={8}>
+            {(s) => (
+              <>
+                <SettingsSummary settings={s} />
+                {modal.isOpen && (
+                  <SettingsFormModal key={s.updated_at ?? ''} initial={s} onClose={modal.close} />
+                )}
+              </>
             )}
-          </>
-        )}
-      </QueryState>
+          </QueryState>
+        </>
+      )}
+      {can(Permissions.templateManage) && <QuoteTemplates />}
     </section>
   );
 }

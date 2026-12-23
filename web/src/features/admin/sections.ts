@@ -8,6 +8,7 @@ export interface AdminSection {
     | 'organization'
     | 'statuses'
     | 'trainingTypes'
+    | 'documents'
     | 'audit'
     | 'notifications'
     | 'discord';
@@ -31,6 +32,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     to: '/app/admin/trainings',
     anyOf: [Permissions.trainingsManage],
   },
+  { key: 'documents', to: '/app/admin/documents', anyOf: [Permissions.documentsManage] },
   { key: 'audit', to: '/app/admin/audit-log', anyOf: [Permissions.auditRead] },
   {
     key: 'notifications',

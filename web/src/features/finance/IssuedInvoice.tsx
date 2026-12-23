@@ -19,6 +19,7 @@ import { useDocModal } from './overlays';
 import { PaymentFormModal } from './PaymentFormModal';
 import { PaymentTable } from './PaymentTable';
 import { amountDue, financeKeys } from './queries';
+import { SignatureSection } from './SignatureSection';
 import { TotalsView } from './TotalsView';
 import { Callout, DownloadButton, Money, PanelSection } from './ui';
 
@@ -86,6 +87,7 @@ export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
         </Callout>
       )}
       {archive.isError && <ProblemAlert error={archive.error} />}
+      <SignatureSection kind="invoices" doc={invoice} />
       <DocHeader
         doc={invoice}
         extra={[

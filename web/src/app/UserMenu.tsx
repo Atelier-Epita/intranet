@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { LogOut01, User01 } from '@untitledui/icons';
+import { FileCheck02, LogOut01, User01 } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
 import { setAdminMode } from '../api/adminMode';
 import { logout } from '../api/auth';
@@ -70,6 +70,10 @@ export function UserMenu({ me }: { me: Me }) {
           <Link to="/app/profile" onClick={close} className={`${action} mt-1`}>
             <User01 className="size-4 text-fg-quaternary" aria-hidden="true" />
             {t('user.profile')}
+          </Link>
+          <Link to="/app/documents" onClick={close} className={action}>
+            <FileCheck02 className="size-4 text-fg-quaternary" aria-hidden="true" />
+            {t('user.documents')}
           </Link>
           <div className={row}>
             <span>{t('prefs.language')}</span>

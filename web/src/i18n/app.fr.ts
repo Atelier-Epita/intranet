@@ -3,6 +3,7 @@ import borrowingFr from './locales/borrowing.fr.json';
 import dashboardFr from './locales/dashboard.fr.json';
 import devicesFr from './locales/devices.fr.json';
 import discordFr from './locales/discord.fr.json';
+import documentsFr from './locales/documents.fr.json';
 import eventsFr from './locales/events.fr.json';
 import financeFr from './locales/finance.fr.json';
 import hovercardFr from './locales/hovercard.fr.json';
@@ -14,6 +15,7 @@ import profileFr from './locales/profile.fr.json';
 import projectsFr from './locales/projects.fr.json';
 import salesFr from './locales/sales.fr.json';
 import searchFr from './locales/search.fr.json';
+import signingFr from './locales/signing.fr.json';
 
 /** Member-area strings, loaded when the private area opens. */
 export const appFr = {
@@ -22,6 +24,7 @@ export const appFr = {
   dashboard: dashboardFr,
   devices: devicesFr,
   discord: discordFr,
+  documents: documentsFr,
   eventsApp: eventsFr,
   hovercard: hovercardFr,
   finance: financeFr,
@@ -33,4 +36,5 @@ export const appFr = {
   projects: projectsFr,
   sales: salesFr,
   search: searchFr,
+  signing: signingFr,
 };

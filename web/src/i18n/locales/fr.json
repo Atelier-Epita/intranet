@@ -85,7 +85,8 @@
     "adminMode": "Mode administrateur",
     "adminModeOn": "Mode administrateur activé",
     "logout": "Se déconnecter",
-    "profile": "Mon profil"
+    "profile": "Mon profil",
+    "documents": "Mes documents"
   },
   "pagination": {
     "label": "Pagination",
@@ -198,7 +199,9 @@
     "invoiced": "Cette ligne est déjà facturée : son produit ne peut pas changer.",
     "invoiced_removed": "Une ligne déjà facturée ne peut pas être supprimée.",
     "below_invoiced": "La quantité ne peut pas passer sous la quantité déjà facturée.",
-    "code_format": "Code invalide : majuscules, chiffres, - et _, 2 à 40 caractères."
+    "code_format": "Code invalide : majuscules, chiffres, - et _, 2 à 40 caractères.",
+    "pdf": "PDF illisible ou protégé.",
+    "file_size": "Fichier trop volumineux."
   },
   "problem": {
     "label_too_small": "L'adresse du QR code est trop longue pour ce format. Choisissez une étiquette plus grande.",
@@ -235,6 +238,7 @@
     "unsupported_media_type": "Format de fichier non pris en charge.",
     "rate_limited": "Trop de requêtes. Patientez quelques instants.",
     "validation_failed": "Certains champs sont invalides.",
+    "template_invalid": "Ce modèle ne peut pas être utilisé.",
     "audit_verification_failed": "L'intégrité de cet enregistrement n'a pas pu être vérifiée.",
     "member_not_found": "Membre introuvable.",
     "item_deleted": "Cet objet est supprimé.",
@@ -277,7 +281,17 @@
     "overpayment": "Le montant dépasse le reste à payer.",
     "seller_incomplete": "Émission impossible : renseignez la raison sociale, le SIRET et l'adresse de l'organisation, ainsi que le numéro de TVA dans les paramètres financiers.",
     "quote_not_draft": "Seuls les devis en brouillon sont modifiables.",
-    "quote_not_accepted": "Seuls les devis acceptés peuvent être convertis.",
+    "quote_not_signed": "Seuls les devis signés peuvent être convertis.",
+    "quote_not_sent": "Seul un devis envoyé peut être signé.",
+    "signature_required": "Seule la signature du client fait passer un devis à « Signé ».",
+    "signature_requested": "Une signature est déjà en cours sur ce document.",
+    "signature_not_requested": "Aucune signature n'est en cours sur ce document.",
+    "signature_closed": "Cette demande de signature est terminée : vérifiez la signature.",
+    "signature_unavailable": "La signature électronique est momentanément indisponible.",
+    "already_signed": "Ce document est déjà signé.",
+    "document_not_open": "Ce document n'est plus à signer.",
+    "document_archived": "Ce document est archivé.",
+    "document_not_found": "Document introuvable.",
     "quote_converted": "Ce devis a déjà été converti en facture.",
     "purchase_locked": "Seules les demandes en attente sont modifiables.",
     "expense_locked": "Cette note de frais ne peut plus être modifiée.",
