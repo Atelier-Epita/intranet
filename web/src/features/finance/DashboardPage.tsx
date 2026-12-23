@@ -19,30 +19,40 @@ import { PageHeader } from '../../components/PageHeader';
 import { StatCard } from '../../components/StatCard';
 import { Permissions } from '../../lib/permissions';
 import { SiteField } from '../common/SiteField';
+import { paymentAccess } from './access';
 import { BudgetBar } from './BudgetBar';
-import { ChartsSection } from './charts/ChartsSection';
+import { ChartsSection, chartsQuery } from './charts/ChartsSection';
 import { financeKeys } from './queries';
 import { Money } from './ui';
 
 const LINK = 'font-semibold text-brand-secondary text-sm hover:underline';
+
+/** Loaded, without any section in it. */
+const isEmpty = (data: object | undefined) =>
+  data !== undefined && Object.values(data).every((section) => section === undefined);
 
 /** Finance hub: key figures in one call (unpaid invoices, approvals, budget consumption). */
 export function DashboardPage() {
   const { t } = useTranslation();
   const { can } = useSession();
   const [site, setSite] = useState('');
-  const figures = [
-    Permissions.invoiceRead,
-    Permissions.purchaseApprove,
-    Permissions.expenseApprove,
-    Permissions.budgetManage,
-    Permissions.purchaseRead,
-  ].some((p) => can(p));
+  const figures =
+    paymentAccess(can).read ||
+    [
+      Permissions.invoiceRead,
+      Permissions.purchaseApprove,
+      Permissions.expenseApprove,
+      Permissions.budgetManage,
+      Permissions.purchaseRead,
+    ].some((p) => can(p));
   const query = useQuery({
     queryKey: [...financeKeys.all, 'summary', site],
     queryFn: ({ signal }) => getFinanceSummary({ site }, signal),
     enabled: figures,
   });
+  const charts = useQuery({ ...chartsQuery(site), enabled: figures });
+  // The server leaves out what the caller may not see, which can be everything (rights on projects).
+  const nothing = isEmpty(query.data) && isEmpty(charts.data);
   return (
     <section aria-labelledby="finance-dashboard-title" data-ui>
       <PageHeader titleId="finance-dashboard-title" title={t('finance.dashboard.title')} />
@@ -53,6 +63,7 @@ export function DashboardPage() {
           <FilterBar>
             <SiteField value={site} onChange={setSite} allowAll={t('ui.filters.allSites')} />
           </FilterBar>
+          {nothing && <EmptyState title={t('finance.dashboard.nothing')} />}
           <QueryState query={query} lines={4}>
             {(s) => <Figures summary={s} />}
           </QueryState>

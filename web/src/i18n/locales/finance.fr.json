@@ -91,6 +91,7 @@
     "overdueCount_other": "{{count}} en retard",
     "budgets": "Consommation des budgets {{year}}",
     "seeBudgets": "Voir les budgets",
+    "nothing": "Aucun chiffre à afficher avec vos droits. Choisissez une section dans le menu ci-dessus.",
     "pickSection": "Choisissez une section dans le menu ci-dessus.",
     "title": "Tableau de bord financier",
     "overdue": "Factures en retard",

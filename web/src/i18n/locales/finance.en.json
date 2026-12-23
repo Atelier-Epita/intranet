@@ -91,6 +91,7 @@
     "overdueCount_other": "{{count}} overdue",
     "budgets": "{{year}} budget consumption",
     "seeBudgets": "See budgets",
+    "nothing": "Your permissions give no figures to show here. Pick a section in the menu above.",
     "pickSection": "Pick a section in the menu above.",
     "title": "Finance dashboard",
     "overdue": "Overdue invoices",

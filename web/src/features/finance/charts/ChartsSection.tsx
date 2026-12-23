@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { type FinanceCharts, getFinanceCharts } from '../../../api/financeOps';
 import { QueryState } from '../../../app/QueryState';
@@ -17,12 +17,16 @@ const AGING_COLOR = {
   late_60_plus: LATE,
 } as const;
 
-/** Dashboard charts: cashflow, cumulative net, receivables aging, spending by category. */
-export function ChartsSection({ site }: { site: string }) {
-  const query = useQuery({
+/** Chart series of the dashboard for a site (every site when empty). */
+export const chartsQuery = (site: string) =>
+  queryOptions({
     queryKey: [...financeKeys.all, 'charts', site],
     queryFn: ({ signal }) => getFinanceCharts({ site }, signal),
   });
+
+/** Dashboard charts: cashflow, cumulative net, receivables aging, spending by category. */
+export function ChartsSection({ site }: { site: string }) {
+  const query = useQuery(chartsQuery(site));
   return (
     <QueryState query={query} lines={6}>
       {(c) => <Charts charts={c} />}
