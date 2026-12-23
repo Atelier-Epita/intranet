@@ -36,7 +36,7 @@ func TestOwnProjectOnForeignResources(t *testing.T) {
 	targets := map[string]string{ // permission -> resource type
 		"finance.invoice.read": "finance:SITE:invoice/x", "finance.invoice.update": "finance:SITE:invoice/x",
 		"finance.quote.update": "finance:SITE:quote/x", "inventory.item.update": "inventory:SITE:item/x",
-		"events.event.update": "events:SITE:event/x", "sales.item.update": "sales:SITE:item/x",
+		"events.event.update": "events:SITE:event/x", "projects.item.update": "projects:SITE:item/x",
 		"devices.file.manage": "devices:SITE:file/x",
 	}
 	for p := range targets {

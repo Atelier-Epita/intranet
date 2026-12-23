@@ -120,6 +120,9 @@ func Generate() string {
 	return b.String()
 }
 
+// RetiredTypes returns the entity types that left the schema: their stored tuples have to be deleted.
+func RetiredTypes() []string { return []string{"sales_item"} }
+
 // EntityTypes returns every entity type of the schema.
 func EntityTypes() []string {
 	out := []string{User, APIKey, Role, ProjectRole, Organization, Site, Project}

@@ -189,7 +189,7 @@ func (c *Client) Read(ctx context.Context, entityType string) ([]schema.Tuple, e
 // Reconcile makes Permify hold exactly want, returning the number of tuples added and deleted.
 func (c *Client) Reconcile(ctx context.Context, want []schema.Tuple) (int, int, error) {
 	var have []schema.Tuple
-	for _, et := range schema.EntityTypes() {
+	for _, et := range append(schema.EntityTypes(), schema.RetiredTypes()...) {
 		ts, err := c.Read(ctx, et)
 		if err != nil {
 			return 0, 0, err

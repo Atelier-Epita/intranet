@@ -52,6 +52,16 @@ func (s *Store) AllRoles(ctx context.Context) ([]model.Role, error) {
 	return mongox.Find[model.Role](ctx, mongox.Primary(s.Roles), RoleFilter{}.bson())
 }
 
+// RolesGrantingAny returns every non-deleted role with a grant of one of the permissions, even one that
+// left the catalogue.
+func (s *Store) RolesGrantingAny(ctx context.Context, permissions []string) ([]model.Role, error) {
+	return mongox.Find[model.Role](ctx, mongox.Primary(s.Roles), mongox.NotDeleted(grantingAny(permissions)))
+}
+
+func grantingAny(permissions []string) bson.D {
+	return bson.D{{Key: "grants.permission", Value: bson.D{{Key: "$in", Value: permissions}}}}
+}
+
 // MappedRoles returns the global roles mapped to a Keycloak role.
 func (s *Store) MappedRoles(ctx context.Context) ([]model.Role, error) {
 	return mongox.Find[model.Role](ctx, mongox.Primary(s.Roles), mongox.NotDeleted(bson.D{

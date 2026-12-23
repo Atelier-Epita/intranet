@@ -75,6 +75,12 @@ func (s *Store) FindKeys(ctx context.Context, f KeyFilter) ([]model.APIKey, erro
 	return mongox.Find[model.APIKey](ctx, mongox.Primary(s.Keys), f.bson())
 }
 
+// KeysGrantingAny returns every active API key with a grant of one of the permissions, even one that left
+// the catalogue.
+func (s *Store) KeysGrantingAny(ctx context.Context, permissions []string) ([]model.APIKey, error) {
+	return mongox.Find[model.APIKey](ctx, mongox.Primary(s.Keys), append(KeyFilter{Active: true}.bson(), grantingAny(permissions)...))
+}
+
 // TouchKey records a key use, at most once per minute.
 func (s *Store) TouchKey(ctx context.Context, id string, now time.Time) error {
 	_, err := s.Keys.UpdateOne(ctx, bson.D{{Key: "_id", Value: id}, {Key: "$or", Value: bson.A{

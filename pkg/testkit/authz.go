@@ -3,6 +3,7 @@ package testkit
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
@@ -16,6 +17,8 @@ import (
 type Authz struct {
 	// Covers tells whether a scope includes a target; the default is Covers.
 	Covers func(s authzclient.Scope, target arn.ARN, parents []arn.ARN) bool
+	// Typed refuses, as authz does, a permission checked on a resource of another type.
+	Typed bool
 	// Fail makes every call fail as when authz is down.
 	Fail bool
 
@@ -66,13 +69,24 @@ func (a *Authz) Check(ctx context.Context, perm string, target arn.ARN, parents 
 	case !p.Authenticated():
 		return problem.Unauthorized("authentication required")
 	}
-	if s, ok := a.scope(p.ID, perm); !ok || !a.Covers(s, target, parents) {
+	if s, ok := a.scope(p.ID, perm); !ok || a.Typed && !applies(perm, target) || !a.Covers(s, target, parents) {
 		return problem.Forbidden("permission denied")
 	}
 	if slices.Contains(a.elevated, perm) && !p.AdminMode {
 		return problem.Forbidden("admin mode is required").WithCode("admin_mode_required")
 	}
 	return nil
+}
+
+// applies reports whether authz can check perm on target: a collection, a site, the organisation, a
+// project, or a resource of the type of the permission.
+func applies(perm string, target arn.ARN) bool {
+	leaf := target.Leaf()
+	switch {
+	case leaf.ID == arn.Wildcard, target.Service == "settings", target.Service == "projects" && leaf.Type == "project":
+		return true
+	}
+	return strings.HasPrefix(perm, target.Service+"."+leaf.Type+".")
 }
 
 // Lookup implements authzclient.Authorizer.

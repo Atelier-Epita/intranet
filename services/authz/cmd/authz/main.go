@@ -20,6 +20,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/authz/internal/consumer"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/keycloak"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/mfa"
+	"github.com/Atelier-Epita/intranet/services/authz/internal/migrate"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/model"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/permify"
 	"github.com/Atelier-Epita/intranet/services/authz/internal/roles"
@@ -92,6 +93,12 @@ func run(ctx context.Context) error {
 	})
 	if err != nil {
 		return err
+	}
+	// Before the reconciliation, which writes the tuples of the renamed grants and deletes the old ones.
+	if n, err := migrate.Run(principal.ServiceContext(ctx, model.Service), roleSvc, keySvc); err != nil {
+		return err
+	} else if n > 0 {
+		log.Info("grants on production items moved to projects", "roles_and_keys", n)
 	}
 	if err := seed.Run(principal.ServiceContext(ctx, model.Service), st, roleSvc, cfg.Env == "development"); err != nil {
 		return err

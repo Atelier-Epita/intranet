@@ -62,6 +62,22 @@ func TestAuthz(t *testing.T) {
 	if s, _ := a.Lookup(admin, "things.thing.read_all"); !s.All {
 		t.Error("elevated lookup in admin mode")
 	}
+	a.Typed = true
+	for perm, want := range map[string]map[string]bool{
+		"things.thing.read":     {target.String(): true, "atl:things:paris:part/T1": false, "atl:things:paris:part/*": true, site.String(): true},
+		"projects.project.read": {project.String(): true, target.String(): false},
+	} {
+		a.Grant("typed", perm, authzclient.Scope{All: true})
+		for on, ok := range want {
+			target, err := arn.Parse(on)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := a.Check(As("typed"), perm, target); (err == nil) != ok {
+				t.Errorf("%s on %s: %v", perm, on, err)
+			}
+		}
+	}
 	a.Fail = true
 	if _, err := a.Lookup(As("all"), "things.thing.read"); err == nil || a.Check(As("all"), "things.thing.read", target) == nil {
 		t.Error("outage hidden")

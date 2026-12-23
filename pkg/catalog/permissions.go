@@ -88,6 +88,15 @@ var permissions = join(
 		{Name: "projects.apikey.manage", Scope: Project},
 		{Name: "projects.file.read", Scope: Project},
 		{Name: "projects.file.write", Scope: Project},
+		{Name: "projects.preset.manage", Scope: Global},
+	},
+	// Production items and tasks: project roles grant them on their own project.
+	[]Permission{
+		{Name: "projects.item.read", Scope: Project},
+		{Name: "projects.item.update", Scope: Project},
+		{Name: "projects.item.update_task", Scope: Project},
+		{Name: "projects.item.report_failure", Scope: Project},
+		{Name: "projects.item.print", Scope: Project},
 	},
 	// Finance.
 	crud("finance.customer", Global),
@@ -118,14 +127,6 @@ var permissions = join(
 	crud("sales.promotion", Global),
 	crud("sales.order", Global),
 	[]Permission{{Name: "sales.order.confirm", Scope: Global}, {Name: "sales.order.cancel", Scope: Global}, {Name: "sales.dashboard.read", Scope: Global}},
-	// Production items and tasks: project roles grant them on their own project.
-	[]Permission{
-		{Name: "sales.item.read", Scope: Project},
-		{Name: "sales.item.update", Scope: Project},
-		{Name: "sales.item.update_task", Scope: Project},
-		{Name: "sales.item.report_failure", Scope: Project},
-		{Name: "sales.item.print", Scope: Project},
-	},
 	// Devices.
 	crud("devices.device", Global),
 	[]Permission{{Name: "devices.job.submit", Scope: Project}, {Name: "devices.file.manage", Scope: Project}},

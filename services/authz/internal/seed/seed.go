@@ -67,20 +67,22 @@ func Roles() []roles.Input {
 		{Name: "Bureau", Description: "Membres du bureau : administration de l'association.", KeycloakRole: "intranet-admin",
 			Grants: everywhere(matching(func(p catalog.Permission) bool { return !treasuryOnly[p.Name] })...)},
 		{Name: "Trésorier", Description: "Gestion de la trésorerie et de la comptabilité.", KeycloakRole: "intranet-treasurer",
-			Grants: everywhere(append(matching(func(p catalog.Permission) bool { return p.Service() == "finance" || p.Service() == "sales" }),
+			Grants: everywhere(append(matching(func(p catalog.Permission) bool {
+				return p.Service() == "finance" || p.Service() == "sales" || p.ResourceType() == "projects_item"
+			}),
 				"members.member.read", "projects.project.read", "inventory.stock.reserve")...)},
 		{Name: "Coordinateur", Description: "Coordination des événements, des projets et des membres.",
 			Grants: everywhere("events.event.read", "events.event.read_private", "events.event.create", "events.event.update",
 				"events.event.delete", "events.event.manage_all", "events.calendar.manage", "projects.project.read",
 				"projects.project.update", "projects.project.read_all", "members.member.read", "inventory.item.read",
 				"borrowing.sheet.read", "notifications.broadcast.send", "sales.product.read", "sales.asset.read",
-				"sales.order.read", "sales.promotion.read", "sales.item.read")},
+				"sales.order.read", "sales.promotion.read", "projects.item.read")},
 		{Name: "Lab Manager", Description: "Gestion de l'inventaire, des machines, des emprunts et des formations.",
 			Grants: everywhere(append(matching(func(p catalog.Permission) bool {
 				return p.Service() == "inventory" || p.Service() == "devices" ||
 					p.Service() == "borrowing" && !p.Sensitive && p.Name != "borrowing.identity.read" // ID documents
-			}), "members.member.read", "members.training.validate", "sales.product.read", "sales.asset.read", "sales.item.read",
-				"sales.item.update_task", "sales.item.print", "sales.item.report_failure")...)},
+			}), "members.member.read", "members.training.validate", "sales.product.read", "sales.asset.read", "projects.item.read",
+				"projects.item.update_task", "projects.item.print", "projects.item.report_failure")...)},
 		{Name: "Membre", Description: "Droits de base de tout membre de l'association.",
 			Grants: everywhere("events.event.read", "events.event.read_private", "events.event.create", "projects.project.read",
 				"projects.project.create", "borrowing.sheet.create", "inventory.item.read", "inventory.location.read",

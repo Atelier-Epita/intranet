@@ -106,10 +106,10 @@ func TestSalesGrants(t *testing.T) {
 			"sales.product.create": writers[in.Name], "sales.product.delete": writers[in.Name], "sales.asset.update": writers[in.Name],
 			"sales.order.read": coordinators[in.Name], "sales.promotion.read": coordinators[in.Name],
 			"sales.order.confirm": writers[in.Name], "sales.order.cancel": writers[in.Name], "sales.promotion.create": writers[in.Name],
-			"sales.item.read": readers[in.Name], "sales.item.update_task": writers[in.Name] || in.Name == "Lab Manager",
-			"sales.item.report_failure": writers[in.Name] || in.Name == "Lab Manager",
-			"sales.dashboard.read":      writers[in.Name],
-			"inventory.stock.reserve":   writers[in.Name] || in.Name == "Lab Manager",
+			"projects.item.read": readers[in.Name], "projects.item.update_task": writers[in.Name] || in.Name == "Lab Manager",
+			"projects.item.report_failure": writers[in.Name] || in.Name == "Lab Manager",
+			"sales.dashboard.read":         writers[in.Name],
+			"inventory.stock.reserve":      writers[in.Name] || in.Name == "Lab Manager",
 		} {
 			if got[p] != want {
 				t.Errorf("%s: %s granted=%v", in.Name, p, got[p])
