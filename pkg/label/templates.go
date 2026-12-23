@@ -5,6 +5,9 @@ import "errors"
 // DefaultTemplate preserves the original 62 × 29 mm tape size.
 const DefaultTemplate = "medium"
 
+// ChecklistTemplate is the sticker listing the options of a product and their state.
+const ChecklistTemplate = "checklist"
+
 // ErrTemplate is returned for an unknown sticker format.
 var ErrTemplate = errors.New("label: unknown template")
 
@@ -29,13 +32,19 @@ var templates = []Template{
 	{ID: "large", WidthMM: 90, HeightMM: 50, Logo: true, qrX: 20, qrY: 20, qrSize: 400},
 }
 
-// Templates returns the formats in ascending physical size.
+// checklistTemplate lists the options of a product: it only makes sense with a Content.Checklist.
+var checklistTemplate = Template{ID: ChecklistTemplate, WidthMM: 62, HeightMM: 100, qrX: 15, qrY: 15, qrSize: 230}
+
+// Templates returns the formats suiting any item in ascending physical size, thus not ChecklistTemplate.
 func Templates() []Template { return append([]Template(nil), templates...) }
 
 // Resolve returns the selected template, defaulting to medium when omitted.
 func Resolve(id string) (Template, error) {
 	if id == "" {
 		id = DefaultTemplate
+	}
+	if id == ChecklistTemplate {
+		return checklistTemplate, nil
 	}
 	for _, t := range templates {
 		if t.ID == id {

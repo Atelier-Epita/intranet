@@ -22,6 +22,17 @@ type Content struct {
 	Category string
 	Serial   string
 	Location string
+	// Checklist is only printed by the checklist template, in this order.
+	Checklist []Check
+}
+
+// Check is one line of a checklist.
+type Check struct {
+	Text string
+	// State is one of the State constants; anything else is drawn as StateTodo.
+	State string
+	// Level indents the line under the previous ones, 0 for the first level.
+	Level int
 }
 
 // SVG renders a monochrome sticker at its actual millimetre dimensions.
@@ -90,6 +101,8 @@ func renderContent(b *strings.Builder, template string, c Content) {
 		if u, err := url.Parse(c.URL); err == nil {
 			paragraph(b, u.Host, 470, 475, 410, 20, 1)
 		}
+	case ChecklistTemplate:
+		checklist(b, c)
 	}
 }
 
