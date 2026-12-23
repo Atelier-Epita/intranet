@@ -1,4 +1,5 @@
-// Package api exposes the sales REST API under /v1/sales and the files delegate endpoint.
+// Package api exposes the sales REST API under /v1/sales, and to the other services the files delegate
+// endpoint and the export of the former production documents.
 package api
 
 import (
@@ -12,7 +13,6 @@ import (
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/dashboard"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/stock"
@@ -37,12 +37,9 @@ const (
 	PermPromotionUpdate = "sales.promotion.update"
 	PermPromotionDelete = "sales.promotion.delete"
 
-	// Production items: project permissions, checked on the item with its site and project as parents.
-	PermItemRead          = "sales.item.read"
-	PermItemUpdate        = "sales.item.update"
-	PermItemUpdateTask    = "sales.item.update_task"
-	PermItemReportFailure = "sales.item.report_failure"
-	PermItemPrint         = "sales.item.print"
+	// Permissions of projects on production items, which also open the files of an order.
+	PermItemRead   = "projects.item.read"
+	PermItemUpdate = "projects.item.update"
 
 	// PermDashboardRead shows the costs of orders: purchase links, trace and margin.
 	PermDashboardRead = "sales.dashboard.read"
@@ -53,26 +50,25 @@ type Handler struct {
 	Catalog    *catalog.Service
 	Promotions *promotion.Service
 	Orders     *order.Service
-	Production *production.Service
 	Purchasing *purchasing.Service
 	Dashboard  *dashboard.Service
 	Stock      *stock.Service
 	Authz      authzclient.Authorizer
 }
 
-// Register mounts the routes under /v1/sales and the files delegate endpoint.
+// Register mounts the routes under /v1/sales and the internal endpoints.
 func (h *Handler) Register(r gin.IRouter) {
 	g := r.Group("/v1/sales", principal.RequireAuth())
 	h.registerCategories(g.Group("/categories"))
 	h.registerProducts(g.Group("/products"))
 	h.registerPromotions(g.Group("/promotions"))
 	h.registerOrders(g.Group("/orders"))
-	h.registerProduction(g)
-	h.registerDesigns(g)
+	g.POST("/catalogue/arrange", bind(h.arrange))
 	h.registerPurchasing(g)
 	h.registerDashboard(g)
 	h.registerStock(g)
 	attachment.Register(r, store.Service, h.authorizeAttachment)
+	r.GET("/internal/v1/production/legacy", principal.RequireAuth(), requireService, h.legacyProduction)
 }
 
 // allow checks a global permission on the collection of typ; false when a response was sent.

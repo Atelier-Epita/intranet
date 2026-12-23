@@ -8,6 +8,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/pricing"
 )
 
@@ -26,14 +27,28 @@ type LineInput struct {
 	Sourcing       string            `json:"sourcing"`
 	Attributes     map[string]string `json:"attributes"`
 	FileIDs        []string          `json:"file_ids"`
+	// Options are products added to the line; their Quantity is per unit of the line.
+	Options         []LineInput            `json:"options"`
+	Personalization []PersonalizationInput `json:"personalization"`
+}
+
+// size counts the line and its options.
+func (l LineInput) size() int {
+	n := 1
+	for _, o := range l.Options {
+		n += o.size()
+	}
+	return n
 }
 
 // PromotionInput applies a promotion, by ID or by code; a line-scoped promotion names the lines
-// it covers by their index in the input lines.
+// it covers by their index in the input lines, and the options by their path ("0.1" is the second
+// option of the first line).
 type PromotionInput struct {
-	PromotionID string `json:"promotion_id"`
-	Code        string `json:"code"`
-	Lines       []int  `json:"lines"`
+	PromotionID string   `json:"promotion_id"`
+	Code        string   `json:"code"`
+	Lines       []int    `json:"lines"`
+	OptionLines []string `json:"option_lines"`
 }
 
 // Input holds the editable fields of an order. Reason explains an amendment of a confirmed order.
@@ -67,7 +82,11 @@ func (in *Input) normalize(f map[string]string) {
 	check(len([]rune(in.Notes)) <= MaxText, "notes", "max")
 	check(len([]rune(in.Reason)) <= MaxText, "reason", "max")
 	check(in.DeliveryDate == "" || validDate(in.DeliveryDate), "delivery_date", "date")
-	check(len(in.Lines) <= MaxLines, "lines", "count")
+	size := 0
+	for _, l := range in.Lines {
+		size += l.size()
+	}
+	check(size <= MaxLines, "lines", "count")
 	check(len(in.Promotions) <= MaxPromotions, "promotions", "count")
 	for i := range in.Lines {
 		in.Lines[i].normalize("lines["+strconv.Itoa(i)+"].", f)
@@ -77,6 +96,7 @@ func (in *Input) normalize(f map[string]string) {
 		check(p.PromotionID != "" || strings.TrimSpace(p.Code) != "", key, "required")
 		check(p.PromotionID == "" || ids.Valid(p.PromotionID), key+".promotion_id", "invalid")
 		check(!slices.ContainsFunc(p.Lines, func(n int) bool { return n < 0 || n >= len(in.Lines) }), key+".lines", "invalid")
+		check(len(p.OptionLines) <= MaxLines, key+".option_lines", "count")
 	}
 }
 
@@ -99,8 +119,11 @@ func (l *LineInput) normalize(key string, f map[string]string) {
 	check(l.ProductID != "" || l.VATRateBP != nil, "vat_rate_bp", "required")
 	check(l.VATRateBP == nil || slices.Contains(pricing.Rates, *l.VATRateBP), "vat_rate_bp", "oneof")
 	check(l.DiscountBP >= 0 && l.DiscountBP <= pricing.FullBP, "discount_bp", "range")
-	check(l.Sourcing == "" || slices.Contains(Sourcings, l.Sourcing), "sourcing", "oneof")
+	check(l.Sourcing == "" || slices.Contains(catalog.Sourcings, l.Sourcing), "sourcing", "oneof")
 	check(len(l.FileIDs) <= MaxFiles, "file_ids", "count")
 	check(!slices.ContainsFunc(l.FileIDs, func(id string) bool { return !ids.Valid(id) }), "file_ids", "invalid")
-	check(len(l.Attributes) <= 30, "attributes", "count")
+	check(len(l.Attributes) <= catalog.MaxInherited, "attributes", "count")
+	for i := range l.Options {
+		l.Options[i].normalize(key+"options["+strconv.Itoa(i)+"].", f)
+	}
 }

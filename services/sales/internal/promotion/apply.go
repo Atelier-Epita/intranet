@@ -53,7 +53,7 @@ func (a Applied) covers(b pricing.Base) bool {
 	case ScopeProduct:
 		return b.ProductID != "" && slices.Contains(a.ProductIDs, b.ProductID)
 	case ScopeCategory:
-		return b.CategoryID != "" && slices.Contains(a.CategoryIDs, b.CategoryID)
+		return slices.ContainsFunc(b.CategoryIDs, func(id string) bool { return slices.Contains(a.CategoryIDs, id) })
 	}
 	return false
 }

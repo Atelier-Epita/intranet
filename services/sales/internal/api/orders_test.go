@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/testenv"
@@ -155,4 +156,21 @@ func TestOrderListScope(t *testing.T) {
 	}
 	x.authz.Fail = true
 	x.expect(x.Call(http.MethodGet, "/v1/sales/orders", testenv.Seller, nil), http.StatusServiceUnavailable, nil)
+}
+
+// TestOrderCostsAPI: the dashboard permission is not one of orders, authz refuses it on an order.
+func TestOrderCostsAPI(t *testing.T) {
+	x := newHarness(t)
+	var o orderBody
+	x.expect(x.Call(http.MethodPost, "/v1/sales/orders", testenv.Seller, orderBodyOf("paris", x.service(t).ID, 2)), http.StatusCreated, &o)
+	x.authz.Grant("manager", PermDashboardRead, authzclient.Scope{Sites: []string{"paris"}})
+	x.authz.Grant("elsewhere", PermDashboardRead, authzclient.Scope{Sites: []string{"lyon"}})
+	for _, sub := range []string{"/purchases", "/trace", "/margin"} {
+		path := "/v1/sales/orders/" + o.ID + sub
+		x.expect(x.Call(http.MethodGet, path, testenv.Seller, nil), http.StatusOK, nil)
+		x.expect(x.Call(http.MethodGet, path, "manager", nil), http.StatusOK, nil)
+		x.expect(x.Call(http.MethodGet, path, "elsewhere", nil), http.StatusForbidden, nil)
+		x.expect(x.Call(http.MethodGet, path, testenv.Reader, nil), http.StatusForbidden, nil)
+		x.expect(x.Call(http.MethodGet, "/v1/sales/orders/nope"+sub, "manager", nil), http.StatusNotFound, nil)
+	}
 }

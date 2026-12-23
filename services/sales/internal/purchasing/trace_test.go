@@ -5,20 +5,20 @@ import (
 
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/pricing"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
 )
 
-func sample() (order.Order, []production.Item, []purchasing.Link) {
-	o := order.Order{ID: "O", Totals: pricing.Totals{NetCents: 100_000},
-		Lines:     []order.Line{{ID: "L1", Description: "Hoodie", NetCents: 80_000}, {ID: "L2", Description: "Broderie", NetCents: 20_000}},
-		Documents: []order.Document{{ID: "F1", Kind: order.DocInvoice, Number: "F-1", Status: "issued"}, {ID: "F2", Kind: order.DocQuote, Deleted: true}}}
-	items := []production.Item{
-		{ID: "I1", LineID: "L1", Kind: production.KindUnit, Code: "P-1", Status: production.ItemDone},
-		{ID: "I2", LineID: "L1", Kind: production.KindUnit, Code: "P-2", Status: production.ItemFailed, FailureReason: "trou"},
-		{ID: "I3", LineID: "L1", Kind: production.KindUnit, Code: "P-3", Status: production.ItemTodo, ReplacesID: "I2"},
-		{ID: "I4", LineID: "L1", Kind: production.KindUnit, Code: "P-4", Status: production.ItemCancelled},
-		{ID: "G1", LineID: "L1", Kind: production.KindGroup, Code: "P-5", Status: production.ItemTodo},
+func sample() (order.Order, []purchasing.Item, []purchasing.Link) {
+	o := order.Order{ID: "O", ProjectID: "P", Totals: pricing.Totals{NetCents: 100_000},
+		Production: &order.Production{Items: 2, Done: 1, Failed: 1},
+		Lines:      []order.Line{{ID: "L1", Description: "Hoodie", NetCents: 80_000}, {ID: "L2", Description: "Broderie", NetCents: 20_000}},
+		Documents:  []order.Document{{ID: "F1", Kind: order.DocInvoice, Number: "F-1", Status: "issued"}, {ID: "F2", Kind: order.DocQuote, Deleted: true}}}
+	items := []purchasing.Item{
+		{ID: "I1", LineID: "L1", Kind: "unit", Code: "P-1", Status: "done"},
+		{ID: "I2", LineID: "L1", Kind: "unit", Code: "P-2", Status: "failed", FailureReason: "trou"},
+		{ID: "I3", LineID: "L1", Kind: "unit", Code: "P-3", Status: "todo", ReplacesID: "I2"},
+		{ID: "I4", LineID: "L1", Kind: "unit", Code: "P-4", Status: "cancelled"},
+		{ID: "G1", LineID: "L1", Kind: "group", Code: "P-5", Status: "todo"},
 	}
 	links := []purchasing.Link{
 		{ID: "K1", Kind: purchasing.KindPurchase, Status: "paid", AmountCents: 30_000, LineID: "L1"},
@@ -46,14 +46,14 @@ func TestBuildFollowsTheChain(t *testing.T) {
 }
 
 func TestComputeTheMargin(t *testing.T) {
-	o, items, links := sample()
-	m := purchasing.Compute(o, items, links)
+	o, _, links := sample()
+	m := purchasing.Compute(o, links)
 	want := purchasing.Margin{RevenueCents: 100_000, PurchasesCents: 35_000, MarginCents: 65_000, MarginBP: 6500, Units: 2, Failed: 1,
 		ReworkBP: 5000, Links: 4, Pending: 2}
 	if m != want {
 		t.Fatalf("margin %+v, want %+v", m, want)
 	}
-	empty := purchasing.Compute(order.Order{}, nil, nil)
+	empty := purchasing.Compute(order.Order{}, nil)
 	if empty.MarginBP != 0 || empty.ReworkBP != 0 || empty.MarginCents != 0 {
 		t.Fatalf("empty %+v", empty)
 	}

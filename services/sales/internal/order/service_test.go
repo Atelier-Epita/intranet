@@ -136,10 +136,11 @@ func TestCustomerSuppliedLinesAreNotPriced(t *testing.T) {
 	if err == nil {
 		t.Fatalf("invalid file id accepted: %+v", got.Lines[0])
 	}
-	got, err = s.Orders.Receive(ctx, o, o.Lines[0].ID, order.ReceiptInput{ReceivedQuantity: 3, Notes: " 2 polos tachés ", FileIDs: []string{testenv.Customer}})
+	got, err = s.Orders.Receive(ctx, o, o.Lines[0].ID, order.ReceiptInput{ReceivedQuantity: 3, Notes: " 2 polos tachés ", FileIDs: []string{s.Files.Add("tache.jpg", "image/jpeg")}})
 	if err != nil || got.Lines[0].ReceivedQuantity != 3 || got.Lines[0].ReceiptNotes != "2 polos tachés" || got.Version != 2 {
 		t.Fatalf("receive %v %+v", err, got.Lines[0])
 	}
+	field(t, mustFail(s.Orders.Receive(ctx, got, got.Lines[0].ID, order.ReceiptInput{FileIDs: []string{testenv.Customer}})), "file_ids", "not_found")
 	field(t, mustFail(s.Orders.Receive(ctx, got, got.Lines[0].ID, order.ReceiptInput{ReceivedQuantity: 6})), "received_quantity", "range")
 	code(t, mustFail(s.Orders.Receive(ctx, got, "nope", order.ReceiptInput{})), "line_not_found")
 	resold := s.create(t, s.input(s.poloLine("POLO-M", 1)))

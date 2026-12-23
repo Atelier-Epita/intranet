@@ -1,4 +1,5 @@
-// Package consumer applies the finance quote and invoice events to the orders they belong to.
+// Package consumer applies the finance quote and invoice events, and the production events of the projects,
+// to the orders they belong to.
 package consumer
 
 import (
@@ -15,12 +16,22 @@ import (
 const Group = "sales-finance"
 
 // Topics consumed by sales.
-var Topics = []string{"finance.quote.v1", "finance.invoice.v1"}
+var Topics = []string{"finance.quote.v1", "finance.invoice.v1", "projects.production.v1"}
 
-// Handler applies finance events to orders. Malformed events and documents without order are
-// skipped; store errors are retried by the consumer.
+const productionUpdated = "projects.production.updated"
+
+// Handler applies events to orders. Malformed events and those without order are skipped; store errors are retried by the consumer.
 func Handler(orders *order.Service, log *slog.Logger) kafkax.EventFunc {
 	return func(ctx context.Context, ev cloudevent.Event) error {
+		if ev.Type == productionUpdated {
+			var e order.ProductionEvent
+			if err := ev.Decode(&e); err != nil {
+				log.WarnContext(ctx, "dropping malformed production event", "event", ev.ID)
+				return nil
+			}
+			e.At = ev.Time
+			return orders.SyncProduction(ctx, e)
+		}
 		quote := strings.HasPrefix(ev.Type, "finance.quote.")
 		if !quote && !strings.HasPrefix(ev.Type, "finance.invoice.") {
 			return nil

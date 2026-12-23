@@ -3,6 +3,7 @@ package order_test
 import (
 	"testing"
 
+	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
 )
@@ -116,5 +117,60 @@ func TestLineScopedAndProductPromotions(t *testing.T) {
 	}
 	if lines := len(o.Promotions[0].Allocations); lines != 2 {
 		t.Fatalf("allocations %+v", o.Promotions[0].Allocations)
+	}
+}
+
+func TestCategoryPromotionCoversDescendants(t *testing.T) {
+	s := newTree(t)
+	p := s.promo(t, promotion.Input{Name: "Broderies", Kind: promotion.KindPercent, Value: 1000, Scope: promotion.ScopeCategory,
+		CategoryIDs: []string{s.Embroideries.ID}})
+	discounts := func(o order.Order, want ...int64) {
+		t.Helper()
+		var total int64
+		for i, w := range want {
+			total += w
+			if o.Lines[i].DiscountCents != w {
+				t.Fatalf("line %d discount %d, want %d", i, o.Lines[i].DiscountCents, w)
+			}
+		}
+		if len(o.Lines) != len(want) || o.Totals.DiscountCents != total {
+			t.Fatalf("%d lines, discount %d, want %d", len(o.Lines), o.Totals.DiscountCents, total)
+		}
+	}
+	// The sweatshirt and the thread are outside; the quote is in the category, the back in its child.
+	in := s.input(s.sweats(2))
+	in.Promotions = []order.PromotionInput{{PromotionID: p.ID}}
+	discounts(s.create(t, in), 0, 160, 0, 240)
+
+	in.Lines = []order.LineInput{{ProductID: s.Quote.ID, Quantity: 1, Personalization: text("text", "Carpe")}}
+	o := s.confirmed(t, in)
+	discounts(o, 80)
+
+	// The promotion changes afterwards, and a new subcategory gets a product.
+	upd := promotion.Input{Name: "Fils", Kind: promotion.KindPercent, Value: 5000, Scope: promotion.ScopeCategory,
+		CategoryIDs: []string{s.Threads.ID}, Active: true}
+	if _, err := s.Promotions.Update(ctx, p, upd); err != nil {
+		t.Fatal(err)
+	}
+	deep, err := s.Catalog.CreateCategory(ctx, catalog.CategoryInput{Name: "Grand dos", ParentID: s.Backs.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	large := s.product(t, catalog.ProductInput{SKU: "LARGE", Name: "Grand dos", Kind: catalog.KindService, PriceCents: 3000, VATRateBP: 2000,
+		Active: true, CategoryID: deep.ID})
+	// The product already sold moves to a subcategory: its line stays covered.
+	moved := s.Quote.Input()
+	moved.CategoryID = s.Backs.ID
+	if _, err = s.Catalog.UpdateProduct(ctx, s.Quote, moved); err != nil {
+		t.Fatal(err)
+	}
+	in.Lines[0].ID, in.Reason = o.Lines[0].ID, "Ajout"
+	in.Lines = append(in.Lines, order.LineInput{ProductID: large.ID, Quantity: 1}, order.LineInput{ProductID: s.Thread.ID, Quantity: 1})
+	if o, err = s.Orders.Update(ctx, o, in); err != nil {
+		t.Fatal(err)
+	}
+	discounts(o, 80, 300, 0)
+	if ids := o.Promotions[0].CategoryIDs; len(ids) != 1 || ids[0] != s.Embroideries.ID {
+		t.Fatalf("snapshot changed: %v", ids)
 	}
 }

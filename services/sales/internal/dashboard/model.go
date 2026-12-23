@@ -1,12 +1,11 @@
-// Package dashboard summarises the orders, production and purchasing of the sites a manager
-// oversees: completion, late orders, failures, workload, activity and margins.
+// Package dashboard summarises the orders and the purchasing of the sites a manager oversees:
+// completion mirrored from the projects, late orders, failures and margins.
 package dashboard
 
 import (
 	"sort"
 
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
 )
 
@@ -16,37 +15,33 @@ const (
 	MaxOrders = 1000
 	// MaxRows is the number of active orders detailed.
 	MaxRows = 100
-	// ActivitySize is the number of recent events returned.
-	ActivitySize = 30
 )
 
 // Row is one active order: its completion, its failures and its margin.
 type Row struct {
 	OrderID      string `json:"order_id"`
+	ProjectID    string `json:"project_id,omitempty"`
 	Number       string `json:"number"`
 	Subject      string `json:"subject,omitempty"`
 	Status       string `json:"status"`
 	DeliveryDate string `json:"delivery_date,omitempty"`
 	Late         bool   `json:"late"`
-	// Blocked counts the open items with a failed task.
-	Blocked int `json:"blocked"`
-	Items   int `json:"items"`
-	Done    int `json:"done"`
-	Percent int `json:"percent"`
-	Failed  int `json:"failed_units"`
-	// ReworkBP is the share of failed units among the sold units, in basis points.
+	Progress
+	// ReworkBP is the share of failed items among the items to produce, in basis points.
 	ReworkBP    int   `json:"rework_bp"`
 	RevenueCent int64 `json:"revenue_cents"`
 	MarginCents int64 `json:"margin_cents"`
 	MarginBP    int   `json:"margin_bp"`
-	units       int
 }
 
-// Load is the open work of one assignee (empty for the unassigned tasks).
-type Load struct {
-	Assignee   string `json:"assignee,omitempty"`
-	Todo       int    `json:"todo"`
-	InProgress int    `json:"in_progress"`
+// Progress counts production items, as last sent by the projects.
+type Progress struct {
+	Items      int `json:"items"`
+	Done       int `json:"done"`
+	Percent    int `json:"percent"`
+	Waiting    int `json:"waiting"`
+	InProgress int `json:"in_progress"`
+	Failed     int `json:"failed_units"`
 }
 
 // Overview is the manager's dashboard.
@@ -54,91 +49,65 @@ type Overview struct {
 	// Orders counts the live orders by status.
 	Orders map[string]int `json:"orders"`
 	// Progress is the production progress of the active orders.
-	Progress production.Progress `json:"progress"`
-	Late     int                 `json:"late"`
-	Blocked  int                 `json:"blocked"`
-	Failed   int                 `json:"failed_units"`
-	Units    int                 `json:"units"`
-	ReworkBP int                 `json:"rework_bp"`
+	Progress Progress `json:"progress"`
+	Late     int      `json:"late"`
+	Waiting  int      `json:"waiting"`
+	Failed   int      `json:"failed_units"`
+	Units    int      `json:"units"`
+	ReworkBP int      `json:"rework_bp"`
 	// Rows lists the active orders, the most urgent first.
-	Rows     []Row              `json:"rows"`
-	Workload []Load             `json:"workload"`
-	Activity []production.Event `json:"activity"`
+	Rows []Row `json:"rows"`
 }
 
 // Data is what an overview is computed from.
 type Data struct {
 	Orders []order.Order
-	Items  []production.Item
-	Tasks  []production.Task
 	Links  []purchasing.Link
-	Events []production.Event
 	// Today is the current day as YYYY-MM-DD.
 	Today string
 }
 
 // Build computes the overview of d.
 func Build(d Data) Overview {
-	ov := Overview{Orders: map[string]int{}, Rows: []Row{}, Workload: []Load{}, Activity: []production.Event{}}
+	ov := Overview{Orders: map[string]int{}, Rows: []Row{}}
 	for _, s := range order.Statuses {
 		ov.Orders[s] = 0
 	}
-	items, tasks, links := map[string][]production.Item{}, map[string][]production.Task{}, map[string][]purchasing.Link{}
-	for _, it := range d.Items {
-		items[it.OrderID] = append(items[it.OrderID], it)
-	}
-	for _, t := range d.Tasks {
-		tasks[t.OrderID] = append(tasks[t.OrderID], t)
-	}
+	links := map[string][]purchasing.Link{}
 	for _, l := range d.Links {
 		links[l.OrderID] = append(links[l.OrderID], l)
 	}
-	var all []production.Item
-	var allTasks []production.Task
+	p := &ov.Progress
 	for _, o := range d.Orders {
 		ov.Orders[o.Status]++
 		if !o.CanProduce() {
 			continue
 		}
-		r := row(o, items[o.ID], tasks[o.ID], links[o.ID], d.Today)
+		r := row(o, links[o.ID], d.Today)
 		ov.Rows = append(ov.Rows, r)
 		if r.Late {
 			ov.Late++
 		}
-		ov.Blocked += r.Blocked
-		ov.Failed += r.Failed
-		ov.Units += r.units
-		all, allTasks = append(all, items[o.ID]...), append(allTasks, tasks[o.ID]...)
+		p.Items, p.Done, p.Failed = p.Items+r.Items, p.Done+r.Done, p.Failed+r.Failed
+		p.Waiting, p.InProgress = p.Waiting+r.Waiting, p.InProgress+r.InProgress
 	}
-	ov.Progress = production.Summarize(all, allTasks)
-	if ov.Units > 0 {
-		ov.ReworkBP = ov.Failed * 10000 / ov.Units
+	if p.Items > 0 {
+		p.Percent, ov.ReworkBP = p.Done*100/p.Items, p.Failed*10000/p.Items
 	}
+	ov.Waiting, ov.Failed, ov.Units = p.Waiting, p.Failed, p.Items
 	sort.SliceStable(ov.Rows, func(i, j int) bool { return urgent(ov.Rows[i], ov.Rows[j]) })
 	ov.Rows = ov.Rows[:min(len(ov.Rows), MaxRows)]
-	ov.Workload = workload(allTasks)
-	ov.Activity = append(ov.Activity, d.Events[:min(len(d.Events), ActivitySize)]...)
 	return ov
 }
 
-func row(o order.Order, items []production.Item, tasks []production.Task, links []purchasing.Link, today string) Row {
-	p := production.Summarize(items, tasks)
-	m := purchasing.Compute(o, items, links)
-	r := Row{OrderID: o.ID, Number: o.Number, Subject: o.Subject, Status: o.Status, DeliveryDate: o.DeliveryDate,
-		Items: p.Items, Done: p.Done, Percent: p.Percent, Failed: m.Failed, ReworkBP: m.ReworkBP,
-		RevenueCent: m.RevenueCents, MarginCents: m.MarginCents, MarginBP: m.MarginBP, units: m.Units}
-	r.Late = o.DeliveryDate != "" && o.DeliveryDate < today && p.Percent < 100
-	failedTask := map[string]bool{}
-	for _, t := range tasks {
-		if t.Status == production.TaskFailed && t.ItemID != "" {
-			failedTask[t.ItemID] = true
-		}
+func row(o order.Order, links []purchasing.Link, today string) Row {
+	m := purchasing.Compute(o, links)
+	r := Row{OrderID: o.ID, ProjectID: o.ProjectID, Number: o.Number, Subject: o.Subject, Status: o.Status, DeliveryDate: o.DeliveryDate,
+		ReworkBP: m.ReworkBP, RevenueCent: m.RevenueCents, MarginCents: m.MarginCents, MarginBP: m.MarginBP}
+	if p := o.Mirror(); p != nil {
+		r.Progress = Progress{Items: p.Items, Done: p.Done, Percent: p.Percent, Waiting: p.Waiting, InProgress: p.InProgress, Failed: p.Failed}
 	}
-	for _, it := range items {
-		if failedTask[it.ID] && it.Live() && it.Status != production.ItemDone {
-			r.Blocked++
-		}
-	}
+	r.Late = o.DeliveryDate != "" && o.DeliveryDate < today && r.Percent < 100
 	return r
 }
 
@@ -154,34 +123,4 @@ func urgent(a, b Row) bool {
 		return a.DeliveryDate < b.DeliveryDate
 	}
 	return a.Number < b.Number
-}
-
-func workload(tasks []production.Task) []Load {
-	by := map[string]*Load{}
-	for _, t := range tasks {
-		if t.Status != production.TaskTodo && t.Status != production.TaskInProgress {
-			continue
-		}
-		l := by[t.AssigneeID]
-		if l == nil {
-			l = &Load{Assignee: t.AssigneeID}
-			by[t.AssigneeID] = l
-		}
-		if t.Status == production.TaskTodo {
-			l.Todo++
-		} else {
-			l.InProgress++
-		}
-	}
-	out := make([]Load, 0, len(by))
-	for _, l := range by {
-		out = append(out, *l)
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if a, b := out[i].Todo+out[i].InProgress, out[j].Todo+out[j].InProgress; a != b {
-			return a > b
-		}
-		return out[i].Assignee < out[j].Assignee
-	})
-	return out
 }

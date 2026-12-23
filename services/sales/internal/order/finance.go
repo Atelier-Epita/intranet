@@ -5,13 +5,19 @@ import "context"
 // FinanceLine is a quote or invoice line in finance units (quantity in milli-units). Kind
 // "adjustment" deducts an amount: negative quantity, positive price.
 type FinanceLine struct {
-	Kind           string `json:"kind,omitempty"`
-	Description    string `json:"description"`
-	Quantity       int64  `json:"quantity"`
-	Unit           string `json:"unit,omitempty"`
-	UnitPriceCents int64  `json:"unit_price_cents"`
-	VATRateBP      int    `json:"vat_rate_bp"`
-	DiscountBP     int    `json:"discount_bp"`
+	ID string `json:"id,omitempty"`
+	// ParentID is the line this one is an option or a component of.
+	ParentID        string            `json:"parent_id,omitempty"`
+	ProductID       string            `json:"product_id,omitempty"`
+	OrderLineID     string            `json:"order_line_id,omitempty"`
+	Kind            string            `json:"kind,omitempty"`
+	Description     string            `json:"description"`
+	Quantity        int64             `json:"quantity"`
+	Unit            string            `json:"unit,omitempty"`
+	UnitPriceCents  int64             `json:"unit_price_cents"`
+	VATRateBP       int               `json:"vat_rate_bp"`
+	DiscountBP      int               `json:"discount_bp"`
+	Personalization []Personalization `json:"personalization,omitempty"`
 }
 
 // AdjustmentKind is the finance line kind of discounts and deducted deposits.

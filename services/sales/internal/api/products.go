@@ -6,15 +6,17 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 )
 
 type productQuery struct {
-	Query    string `form:"q" binding:"max=200"`
-	Category string `form:"category_id" binding:"max=26"`
-	Kind     string `form:"kind" binding:"omitempty,oneof=good service design"`
-	Active   string `form:"active" binding:"omitempty,oneof=true false"`
-	Deleted  bool   `form:"deleted"`
+	Query       string `form:"q" binding:"max=200"`
+	Category    string `form:"category_id" binding:"max=26"`
+	Descendants bool   `form:"descendants"`
+	Kind        string `form:"kind" binding:"omitempty,oneof=good service design"`
+	Active      string `form:"active" binding:"omitempty,oneof=true false"`
+	Deleted     bool   `form:"deleted"`
 }
 
 // loadProduct checks perm and loads the product of the path.
@@ -50,6 +52,12 @@ func (h *Handler) registerProducts(g *gin.RouterGroup) {
 			c.JSON(http.StatusOK, p)
 		}
 	})
+	g.GET("/:id/configuration", func(c *gin.Context) {
+		if p, ok := h.loadProduct(c, PermProductRead); ok {
+			t, err := h.Catalog.Tree(c.Request.Context())
+			httpx.Write(c, http.StatusOK, t.Configure(p), err)
+		}
+	})
 	g.PUT("/:id", bind(func(c *gin.Context, in catalog.ProductInput) {
 		if p, ok := h.loadProduct(c, PermProductUpdate); ok {
 			p, err := h.Catalog.UpdateProduct(c.Request.Context(), p, in)
@@ -74,13 +82,23 @@ func (h *Handler) registerProducts(g *gin.RouterGroup) {
 	h.registerAssets(g)
 }
 
+// listProducts pages by ID, or by position then ID in a single category.
 func (h *Handler) listProducts(c *gin.Context) {
-	limit, after, ok := httpx.PageParams(c)
-	var q productQuery
-	if !ok || !httpx.BindQuery(c, &q) || !h.allowList(c, PermProductRead, PermProductDelete, catalog.TypeProduct, q.Deleted) {
+	page, err := pagination.Parse(c.Query("limit"), c.Query("cursor"))
+	if err != nil {
+		httpx.Fail(c, err)
 		return
 	}
-	ps, err := h.Catalog.ListProducts(c.Request.Context(), catalog.ProductFilter{Query: q.Query, CategoryID: q.Category, Kind: q.Kind,
-		Active: flag(q.Active), Deleted: q.Deleted}, after, limit+1)
-	httpx.WritePage(c, ps, err, limit, func(p catalog.Product) string { return p.ID })
+	var q productQuery
+	if !httpx.BindQuery(c, &q) || !h.allowList(c, PermProductRead, PermProductDelete, catalog.TypeProduct, q.Deleted) {
+		return
+	}
+	f := catalog.ProductFilter{Query: q.Query, CategoryID: q.Category, Descendants: q.Descendants, Kind: q.Kind,
+		Active: flag(q.Active), Deleted: q.Deleted}
+	ps, err := h.Catalog.ListProducts(c.Request.Context(), f, page.After, page.Limit+1)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, pagination.NewPage(ps, page.Limit, f.Cursor))
 }

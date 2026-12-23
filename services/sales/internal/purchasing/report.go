@@ -2,36 +2,58 @@ package purchasing
 
 import (
 	"context"
+	"net/http"
 
+	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
 
-// load reads the items and links of an order.
-func (s *Service) load(ctx context.Context, orderID string) ([]production.Item, []Link, error) {
-	items, err := store.Find[production.Item](ctx, s.Store.Items, store.By("order_id", orderID))
-	if err != nil {
-		return nil, nil, err
-	}
-	links, err := s.Links(ctx, orderID)
-	return items, links, err
+// Item is what sales reads of a production item of a project.
+type Item struct {
+	ID            string `json:"id"`
+	OrderID       string `json:"order_id"`
+	LineID        string `json:"line_id"`
+	Code          string `json:"code"`
+	Kind          string `json:"kind"`
+	Status        string `json:"status"`
+	ReplacesID    string `json:"replaces_id"`
+	FailureReason string `json:"failure_reason"`
 }
 
-// Trace returns the trace of an order.
+// Projects reads the production items of projects on behalf of the caller.
+type Projects interface {
+	Item(ctx context.Context, id string) (Item, error)
+	Items(ctx context.Context, projectID string) ([]Item, error)
+}
+
+// hidden reports whether projects refused to show something to the caller.
+func hidden(err error) bool {
+	s := problem.From(err).Status
+	return s == http.StatusForbidden || s == http.StatusNotFound
+}
+
+// Trace returns the trace of an order. Without access to the project it has no items.
 func (s *Service) Trace(ctx context.Context, o order.Order) (Trace, error) {
-	items, links, err := s.load(ctx, o.ID)
+	links, err := s.Links(ctx, o.ID)
 	if err != nil {
 		return Trace{}, err
 	}
-	return Build(o, items, links), nil
+	var items []Item
+	if o.ProjectID != "" {
+		if items, err = s.Projects.Items(ctx, o.ProjectID); err != nil && !hidden(err) {
+			return Trace{}, err
+		}
+	}
+	t := Build(o, items, links)
+	t.ItemsHidden = err != nil
+	return t, nil
 }
 
 // Margin returns the margin of an order.
 func (s *Service) Margin(ctx context.Context, o order.Order) (Margin, error) {
-	items, links, err := s.load(ctx, o.ID)
+	links, err := s.Links(ctx, o.ID)
 	if err != nil {
 		return Margin{}, err
 	}
-	return Compute(o, items, links), nil
+	return Compute(o, links), nil
 }

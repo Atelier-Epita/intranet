@@ -82,6 +82,9 @@ type Product struct {
 	Variants        []Variant         `bson:"variants" json:"variants"`
 	Components      []Component       `bson:"components" json:"components"`
 	Tasks           []TaskTemplate    `bson:"tasks" json:"tasks"`
+	Position        int               `bson:"position" json:"position"`
+	OptionGroups    List[OptionGroup] `bson:"option_groups" json:"option_groups"`
+	Fields          List[Field]       `bson:"fields" json:"fields"`
 	SKUKeys         []string          `bson:"sku_keys,omitempty" json:"-"`
 	SearchTerms     []string          `bson:"search_terms" json:"-"`
 	CreatedBy       string            `bson:"created_by" json:"created_by"`
@@ -119,20 +122,26 @@ type ProductInput struct {
 	SupplierID      string            `json:"supplier_id" binding:"max=26"`
 	SupplierRef     string            `json:"supplier_ref" binding:"max=100"`
 	InventoryItemID string            `json:"inventory_item_id" binding:"max=26"`
-	Attributes      map[string]string `json:"attributes" binding:"max=30"`
+	Attributes      map[string]string `json:"attributes" binding:"max=180"`
 	VariantAxes     []string          `json:"variant_axes" binding:"max=3"`
 	Variants        []Variant         `json:"variants" binding:"max=200"`
 	Components      []Component       `json:"components" binding:"max=20"`
 	Tasks           []TaskTemplate    `json:"tasks" binding:"max=20"`
+	// Position is kept when nil; a new product, or one changing category, then goes last.
+	Position     *int          `json:"position"`
+	OptionGroups []OptionGroup `json:"option_groups" binding:"max=30"`
+	Fields       []Field       `json:"fields" binding:"max=30"`
 }
 
-// Input returns the editable fields of p (used to apply partial changes such as bulk edits).
+// Input returns the editable fields of p (used to apply partial changes such as bulk edits),
+// without its position, which is then kept.
 func (p Product) Input() ProductInput {
 	return ProductInput{
 		SKU: p.SKU, Name: p.Name, Description: p.Description, Kind: p.Kind, Unit: p.Unit, PriceCents: p.PriceCents,
 		VATRateBP: p.VATRateBP, CostCents: p.CostCents, Active: p.Active, CategoryID: p.CategoryID,
 		SupplierID: p.SupplierID, SupplierRef: p.SupplierRef, InventoryItemID: p.InventoryItemID,
 		Attributes: p.Attributes, VariantAxes: p.VariantAxes, Variants: p.Variants, Components: p.Components, Tasks: p.Tasks,
+		OptionGroups: p.OptionGroups, Fields: p.Fields,
 	}
 }
 
@@ -160,13 +169,18 @@ func normalizeProduct(in ProductInput) ProductInput {
 		cs = append(cs, c)
 	}
 	in.Components = cs
-	ts := make([]TaskTemplate, 0, len(in.Tasks))
-	for _, t := range in.Tasks {
-		t.Name, t.Mode, t.Description = trim(t.Name), trim(t.Mode), trim(t.Description)
+	in.Tasks = normalizeTasks(in.Tasks)
+	in.OptionGroups, in.Fields = normalizeGroups(in.OptionGroups), normalizeFields(in.Fields)
+	return in
+}
+
+func normalizeTasks(in []TaskTemplate) []TaskTemplate {
+	ts := make([]TaskTemplate, 0, len(in))
+	for _, t := range in {
+		t.Name, t.Mode, t.Description = strings.TrimSpace(t.Name), strings.TrimSpace(t.Mode), strings.TrimSpace(t.Description)
 		ts = append(ts, t)
 	}
-	in.Tasks = ts
-	return in
+	return ts
 }
 
 func (p *Product) apply(in ProductInput) {
@@ -174,6 +188,10 @@ func (p *Product) apply(in ProductInput) {
 	p.PriceCents, p.VATRateBP, p.CostCents, p.Active = in.PriceCents, in.VATRateBP, in.CostCents, in.Active
 	p.CategoryID, p.SupplierID, p.SupplierRef, p.InventoryItemID = in.CategoryID, in.SupplierID, in.SupplierRef, in.InventoryItemID
 	p.Attributes, p.VariantAxes, p.Variants, p.Components, p.Tasks = in.Attributes, in.VariantAxes, in.Variants, in.Components, in.Tasks
+	p.OptionGroups, p.Fields = in.OptionGroups, in.Fields
+	if in.Position != nil {
+		p.Position = *in.Position
+	}
 }
 
 // skuKeys returns the unique keys of a live product: its SKU and its variant SKUs.

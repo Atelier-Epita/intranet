@@ -1,5 +1,5 @@
-// Package catalog implements the sales catalogue: categories with their attribute schemas,
-// products (variants, bundles, task templates) and the assets attached to them. Catalogue
+// Package catalog implements the sales catalogue: the tree of categories with their attribute schemas,
+// personalisation fields and option groups, products (variants, bundles, task templates) and the assets attached to them. Catalogue
 // documents are global (site "*"), versioned and soft deleted.
 package catalog
 
@@ -33,10 +33,12 @@ const (
 	actionDelete  = "delete"
 	actionRestore = "restore"
 	actionPurge   = "purge"
+	actionArrange = "arrange"
 )
 
 var pastTense = map[string]string{
 	actionCreate: "created", actionUpdate: "updated", actionDelete: "deleted", actionRestore: "restored", actionPurge: "purged",
+	actionArrange: "updated",
 }
 
 // Service handles the catalogue.

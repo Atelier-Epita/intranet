@@ -1,6 +1,6 @@
 // Command sales serves the sales catalogue (categories, attribute schemas, products, assets),
-// the promotions, the orders with their finance documents and the production items of the
-// orders, and purges the soft-deleted catalogue entries.
+// the promotions, the orders with their finance documents and the progress of their projects,
+// and purges the soft-deleted catalogue entries.
 package main
 
 import (
@@ -15,7 +15,6 @@ import (
 	"github.com/Atelier-Epita/intranet/services/sales/internal/consumer"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/dashboard"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/promotion"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/stock"
@@ -41,16 +40,16 @@ func run(ctx context.Context) error {
 	finance, projects := clients.NewFinance(cfg.FinanceURL), clients.NewProjects(cfg.ProjectsURL)
 	cat := &catalog.Service{Store: st, PurgeDelay: cfg.PurgeDelay}
 	promos := &promotion.Service{Store: st}
-	orders := &order.Service{Store: st, Catalog: cat, Promotions: promos, Finance: finance, Location: cfg.Timezone}
+	orders := &order.Service{Store: st, Catalog: cat, Promotions: promos, Finance: finance,
+		Files: clients.NewFiles(cfg.FilesURL), Projects: projects, Location: cfg.Timezone}
 	if n, err := orders.MigrateQuoteStatus(ctx); err != nil {
 		return err
 	} else if n > 0 {
 		app.Log.InfoContext(ctx, "accepted quotes renamed to signed on orders", "count", n)
 	}
-	prod := &production.Service{Store: st, Orders: orders, Projects: projects, PublicURL: cfg.PublicURL}
-	buying := &purchasing.Service{Store: st, Production: prod, Purchases: finance}
+	buying := &purchasing.Service{Store: st, Projects: projects, Purchases: finance}
 	(&api.Handler{
-		Catalog: cat, Promotions: promos, Orders: orders, Production: prod, Purchasing: buying,
+		Catalog: cat, Promotions: promos, Orders: orders, Purchasing: buying,
 		Dashboard: &dashboard.Service{Store: st},
 		Stock:     &stock.Service{Store: st, Inventory: clients.NewInventory(cfg.InventoryURL), Projects: projects, Purchasing: buying},
 		Authz:     authzclient.New(cfg.AuthzURL),

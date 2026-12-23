@@ -3,7 +3,10 @@ package consumer_test
 import (
 	"testing"
 
+	"go.mongodb.org/mongo-driver/v2/bson"
+
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
+	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/consumer"
@@ -62,7 +65,19 @@ func TestHandler(t *testing.T) {
 		t.Fatalf("payment %+v", got.Documents[1])
 	}
 
+	// Production reaches the order, at the time of the event.
+	project := ids.New()
+	if _, err := e.Store.Orders.UpdateByID(ctx, o.ID, bson.D{{Key: "$set", Value: bson.D{{Key: "project_id", Value: project}}}}); err != nil {
+		t.Fatal(err)
+	}
+	got = handle("projects.production.updated", map[string]any{"project_id": project, "order_id": o.ID, "items": 2, "done": 1, "percent": 50,
+		"lines": map[string]any{"l": map[string]int{"items": 2, "done": 1}}})
+	if m := got.Mirror(); m == nil || m.Percent != 50 || m.Lines["l"].Items != 2 || m.UpdatedAt.IsZero() {
+		t.Fatalf("production %+v", m)
+	}
+
 	version := got.Version
+	handle("projects.production.updated", "malformed")
 	handle("finance.invoice.updated", map[string]any{"invoice_id": "inv", "status": "paid"})
 	handle("finance.payment.recorded", map[string]any{"invoice_id": "inv", "order_id": o.ID, "status": "paid"})
 	if got = handle("finance.invoice.updated", "malformed"); got.Version != version {

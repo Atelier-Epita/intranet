@@ -92,7 +92,7 @@ func TestConfirmingReservesWhatTheStockHolds(t *testing.T) {
 	}
 
 	// The project exists: the missing units become a need, once, linked in the purchasing trace.
-	o, err = s.Production.CreateProject(ctx, o)
+	o, err = s.Orders.CreateProject(ctx, o, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestItemsThatAreNotConsumables(t *testing.T) {
 
 func TestNeedFailuresAreRetried(t *testing.T) {
 	s := newShop(t, 1)
-	o, err := s.Production.CreateProject(ctx, s.order(t, 3, order.StatusConfirmed))
+	o, err := s.Orders.CreateProject(ctx, s.order(t, 3, order.StatusConfirmed), "")
 	if err != nil {
 		t.Fatal(err)
 	}

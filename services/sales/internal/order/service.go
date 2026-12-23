@@ -25,6 +25,8 @@ type Service struct {
 	Catalog    *catalog.Service
 	Promotions *promotion.Service
 	Finance    Finance
+	Files      Files
+	Projects   Projects
 	// Location is the time zone of order numbers, promotion validity and document dates.
 	Location *time.Location
 	Clock    clock.Func
@@ -60,14 +62,13 @@ func (o Order) EventData() Data {
 		Revision: o.Revision, GrossCents: o.Totals.GrossCents, ProjectID: o.ProjectID}
 }
 
-// Persist writes o (its version already incremented) within the transaction in ctx, for the
-// callers that store related documents with the order.
-func (s *Service) Persist(ctx context.Context, o *Order) error {
+// persist writes o (its version already incremented) within the transaction in ctx.
+func (s *Service) persist(ctx context.Context, o *Order) error {
 	o.UpdatedAt, o.SearchTerms = s.Clock.Now(), text.Terms(o.Number, o.Subject)
 	return store.Put(ctx, s.Store.Orders, o.ID, o.Version, o)
 }
 
-// write is an order write: the event (sales.order.<event>), audit action and optional extras.
+// write is an order write: the event (sales.order.<event>, none when empty), audit action and extras.
 type write struct {
 	action, event string
 	revision      *Revision
@@ -76,7 +77,7 @@ type write struct {
 
 func (s *Service) put(ctx context.Context, o *Order, w write) error {
 	return s.Store.Write(ctx, Type, func(ctx context.Context) (docstore.Effects, error) {
-		if err := s.Persist(ctx, o); err != nil {
+		if err := s.persist(ctx, o); err != nil {
 			return docstore.Effects{}, err
 		}
 		if w.revision != nil {
@@ -84,9 +85,10 @@ func (s *Service) put(ctx context.Context, o *Order, w write) error {
 				return docstore.Effects{}, err
 			}
 		}
-		eff := s.Store.Effect(ctx, docstore.Event{Type: "sales.order." + w.event, Subject: o.ID, Site: o.SiteID, Data: o.EventData()},
-			"sales.order."+w.action, o.ARN().String())
-		eff.Audit = append(eff.Audit, w.audit...)
+		eff := docstore.Effects{Audit: append([]audit.Record{s.Store.Record(ctx, "sales.order."+w.action, o.ARN().String())}, w.audit...)}
+		if w.event != "" {
+			eff.Events = []docstore.Event{{Type: "sales.order." + w.event, Subject: o.ID, Site: o.SiteID, Data: o.EventData()}}
+		}
 		return eff, nil
 	})
 }
@@ -111,7 +113,7 @@ func (s *Service) Create(ctx context.Context, o Order) (Order, error) {
 }
 
 // Update replaces the editable fields of o. A confirmed order is amended: the previous version is
-// kept as a revision and a reason is required.
+// kept as a revision, a reason is required, and the lines new or changed must be complete.
 func (s *Service) Update(ctx context.Context, o Order, in Input) (Order, error) {
 	if !o.Editable() {
 		return o, problem.Conflict("order_locked", "closed or cancelled orders cannot change")
@@ -127,6 +129,15 @@ func (s *Service) Update(ctx context.Context, o Order, in Input) (Order, error) 
 	if err := s.apply(ctx, &o, in); err != nil {
 		return prev, err
 	}
+	if o.Status != StatusDraft {
+		f := map[string]string{}
+		if err := s.checkComplete(ctx, o, prev, f); err != nil {
+			return prev, err
+		}
+		if err := problem.Invalid(f); err != nil {
+			return prev, err
+		}
+	}
 	recs := s.applyRecords(ctx, &o, prev.Promotions)
 	o.Version++
 	if o.Status == StatusDraft {
@@ -134,6 +145,7 @@ func (s *Service) Update(ctx context.Context, o Order, in Input) (Order, error) 
 	}
 	rev := &Revision{ID: ids.New(), OrderID: o.ID, Revision: prev.Revision, Reason: in.Reason, Order: prev,
 		CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now()}
+	rev.Order.Production = nil // the progress is not part of what was sold
 	o.Revision++
 	return o, s.put(ctx, &o, write{action: "amend", event: "amended", revision: rev, audit: recs})
 }
@@ -154,6 +166,9 @@ func (s *Service) applyRecords(ctx context.Context, o *Order, before []promotion
 func (s *Service) apply(ctx context.Context, o *Order, in Input) error {
 	f := map[string]string{}
 	in.normalize(f)
+	if f["lines"] != "" {
+		return problem.Invalid(f)
+	}
 	if in.CustomerID != "" && in.CustomerID != o.CustomerID && f["customer_id"] == "" {
 		if err := s.Finance.CheckCustomer(ctx, in.CustomerID); problem.From(err).Status == 404 {
 			f["customer_id"] = "not_found"
@@ -161,7 +176,7 @@ func (s *Service) apply(ctx context.Context, o *Order, in Input) error {
 			return err
 		}
 	}
-	b := newBuilder(s.Catalog, o.Lines, f)
+	b := newBuilder(s.Catalog, s.Files, o.Lines, f)
 	lines, err := b.build(ctx, in.Lines)
 	if err != nil {
 		return err
@@ -171,7 +186,7 @@ func (s *Service) apply(ctx context.Context, o *Order, in Input) error {
 		return err
 	}
 	o.Lines, o.Promotions = lines, applied
-	price(o, f)
+	price(o, b.tree, f)
 	if err := problem.Invalid(f); err != nil {
 		return err
 	}

@@ -14,8 +14,7 @@ type Config struct {
 	FinanceURL   string
 	ProjectsURL  string
 	InventoryURL string
-	// PublicURL is the intranet address encoded in the QR codes of the labels.
-	PublicURL string
+	FilesURL     string
 	// Timezone is the time zone of order numbers and validity dates.
 	Timezone *time.Location
 	// PurgeDelay is the delay before a deleted catalogue entry is purged.
@@ -31,7 +30,7 @@ func Load() (Config, error) {
 		FinanceURL:    l.String("FINANCE_URL", "http://localhost:8091"),
 		ProjectsURL:   l.String("PROJECTS_URL", "http://localhost:8088"),
 		InventoryURL:  l.String("INVENTORY_URL", "http://localhost:8085"),
-		PublicURL:     l.String("SALES_PUBLIC_URL", "https://atelier-maker.fr"),
+		FilesURL:      l.String("FILES_URL", "http://localhost:8084"),
 		PurgeDelay:    l.Duration("SALES_PURGE_DELAY", 30*24*time.Hour),
 		PurgeInterval: l.Duration("SALES_PURGE_INTERVAL", time.Hour),
 	}

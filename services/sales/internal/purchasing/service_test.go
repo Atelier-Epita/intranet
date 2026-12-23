@@ -3,13 +3,11 @@ package purchasing_test
 import (
 	"testing"
 
-	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/testenv"
 )
@@ -40,9 +38,20 @@ func producedOrder(t *testing.T, e *testenv.Env) order.Order {
 		o, err = e.Orders.ChangeStatus(ctx, o, order.StatusConfirmed)
 	}
 	if err == nil {
-		o, err = e.Production.CreateProject(ctx, o)
+		o, err = e.Orders.CreateProject(ctx, o, "")
 	}
 	if err != nil {
+		t.Fatal(err)
+	}
+	var items []purchasing.Item
+	for range 3 {
+		items = append(items, purchasing.Item{ID: ids.New(), OrderID: o.ID, LineID: o.Lines[0].ID, Kind: "unit", Status: "todo"})
+	}
+	e.Projects.SetItems(o.ProjectID, items...)
+	if err := e.Orders.SyncProduction(ctx, order.ProductionEvent{OrderID: o.ID, ProjectID: o.ProjectID, Items: 3, At: e.Clock.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if o, err = e.Orders.Load(ctx, o.ID); err != nil {
 		t.Fatal(err)
 	}
 	return o
@@ -54,10 +63,7 @@ func TestLinkPurchasesAndComputeTheMargin(t *testing.T) {
 	cloth, blank := ids.New(), ids.New()
 	e.Finance.SetPurchase(purchasing.PurchaseInfo{ID: cloth, Title: "Tissu", Status: "ordered", NetCents: 4_000})
 	e.Finance.SetPurchase(purchasing.PurchaseInfo{ID: blank, Title: "Blanks", Status: "requested", NetCents: 1_500})
-	items, err := e.Production.Items(ctx, production.ItemFilter{OrderID: o.ID, Scope: authzclient.Scope{All: true}}, "", 10)
-	if err != nil || len(items) != 3 {
-		t.Fatalf("items %d %v", len(items), err)
-	}
+	items, _ := e.Projects.Items(ctx, o.ProjectID)
 
 	l1, err := e.Purchasing.Add(ctx, o, purchasing.LinkInput{Kind: purchasing.KindPurchase, RefID: cloth, LineID: o.Lines[0].ID, Note: " tissu du lot "})
 	if err != nil || l1.AmountCents != 4_000 || l1.Title != "Tissu" || l1.Note != "tissu du lot" || l1.SiteID != "paris" {
@@ -127,6 +133,17 @@ func TestLinkValidation(t *testing.T) {
 		if _, err := e.Purchasing.Add(ctx, o, bad); problem.From(err).Fields[key] == "" {
 			t.Fatalf("%s: %v", key, err)
 		}
+	}
+	// Items cannot be checked while projects is down; without access to them the trace goes on.
+	items, _ := e.Projects.Items(ctx, o.ProjectID)
+	e.Projects.FailItems = problem.Unavailable("projects unavailable")
+	_, err = e.Purchasing.Add(ctx, o, purchasing.LinkInput{Kind: purchasing.KindNeed, RefID: ids.New(), ItemID: items[0].ID})
+	code(t, err, "unavailable")
+	_, err = e.Purchasing.Trace(ctx, o)
+	code(t, err, "unavailable")
+	e.Projects.FailItems = problem.Forbidden("no")
+	if tr, err := e.Purchasing.Trace(ctx, o); err != nil || !tr.ItemsHidden || len(tr.Lines) != 1 {
+		t.Fatalf("hidden items %+v %v", tr, err)
 	}
 	// Refreshing a need does nothing; an unknown link is not found.
 	need, err := e.Purchasing.Add(ctx, o, purchasing.LinkInput{Kind: purchasing.KindNeed, RefID: ids.New()})

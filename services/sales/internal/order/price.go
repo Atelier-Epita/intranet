@@ -10,8 +10,8 @@ import (
 )
 
 // resolvePromotions returns the promotions applied by in. Promotions already applied keep their
-// snapshot; new ones must be usable today. lineIDs maps input line indexes to line IDs.
-func (s *Service) resolvePromotions(ctx context.Context, prev []promotion.Applied, in []PromotionInput, lineIDs []string,
+// snapshot; new ones must be usable today. lineIDs maps the paths of the input lines to line IDs.
+func (s *Service) resolvePromotions(ctx context.Context, prev []promotion.Applied, in []PromotionInput, lineIDs map[string]string,
 	f map[string]string) ([]promotion.Applied, error) {
 	out := []promotion.Applied{}
 	for i, pi := range in {
@@ -32,9 +32,17 @@ func (s *Service) resolvePromotions(ctx context.Context, prev []promotion.Applie
 		}
 		var lines []string
 		for _, n := range pi.Lines {
-			if n >= 0 && n < len(lineIDs) {
-				lines = append(lines, lineIDs[n])
+			if id, ok := lineIDs[strconv.Itoa(n)]; ok {
+				lines = append(lines, id)
 			}
+		}
+		for _, path := range pi.OptionLines {
+			id, ok := lineIDs[path]
+			if !ok {
+				f[key+".option_lines"] = "invalid"
+				continue
+			}
+			lines = append(lines, id)
 		}
 		k := slices.IndexFunc(prev, func(a promotion.Applied) bool { return a.PromotionID == p.ID })
 		if k >= 0 {

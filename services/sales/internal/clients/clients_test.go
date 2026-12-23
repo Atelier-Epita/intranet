@@ -13,7 +13,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/stock"
 )
@@ -83,6 +82,15 @@ func TestFinance(t *testing.T) {
 	}
 }
 
+func TestFinanceUnreadableFiles(t *testing.T) {
+	const key = "lines[1].personalization.design"
+	p := newPeer(t, http.StatusUnprocessableEntity, `{"code":"validation_failed","fields":{"`+key+`":"not_readable"}}`)
+	_, err := clients.NewFinance(p.URL).CreateQuote(caller(), order.DocInput{})
+	if got := problem.From(err); got.Status != 422 || got.Code != "files_not_readable" || got.Fields[key] != "not_readable" {
+		t.Fatalf("refusal %+v", got)
+	}
+}
+
 func TestInventory(t *testing.T) {
 	p := newPeer(t, http.StatusOK, `{"key":"k","requested":5,"held":3,"short":2}`)
 	i := clients.NewInventory(p.URL)
@@ -109,19 +117,71 @@ func TestInventory(t *testing.T) {
 func TestProjects(t *testing.T) {
 	p := newPeer(t, http.StatusCreated, `{"id":"p1"}`)
 	c := clients.NewProjects(p.URL)
-	id, err := c.Create(caller(), production.ProjectInput{Name: "Commande C-1", Description: "d", SiteID: "paris", CustomerID: "c1", OrderID: "o1"})
+	id, err := c.Create(caller(), order.ProjectInput{Name: "Commande C-1", Description: "d", SiteID: "paris", CustomerID: "c1", OrderID: "o1", PresetID: "s1"})
 	p.check(t, err, "POST /v1/projects", map[string]any{"name": "Commande C-1", "description": "d", "site_id": "paris", "customer_id": "c1",
-		"order_id": "o1", "tags": []any{"vente"}})
+		"order_id": "o1", "preset_id": "s1", "tags": []any{"vente"}})
 	if id != "p1" {
 		t.Fatalf("project %q", id)
 	}
-	id, err = c.CreateNeed(caller(), "p1", production.NeedInput{Kind: "product", Description: "Blank", Quantity: 1, Unit: "piece"})
+	id, err = c.CreateNeed(caller(), "p1", stock.NeedInput{Kind: "product", Description: "Blank", Quantity: 1, Unit: "piece"})
 	p.check(t, err, "POST /v1/projects/p1/needs", map[string]any{"kind": "product", "description": "Blank", "quantity": 1.0, "unit": "piece"})
 	if id != "p1" {
 		t.Fatalf("need %q", id)
 	}
+	p.check(t, c.SyncProduction(caller(), "p1"), "POST /v1/projects/p1/production/sync", nil)
 	p.status, p.body = http.StatusNoContent, ""
 	p.check(t, c.Delete(caller(), "p/1"), "DELETE /v1/projects/p%2F1", nil)
+}
+
+func TestProjectItems(t *testing.T) {
+	pages := map[string]string{
+		"": `{"items":[{"id":"i1","kind":"unit","line_id":"l1","options":[{"id":"o1","kind":"option"}]},
+			{"id":"g1","kind":"group","children":[{"id":"i2","kind":"unit"}]}],"next_cursor":"c2"}`,
+		"c2": `{"items":[{"id":"o1","kind":"option"},{"id":"i3","kind":"unit","replaces_id":"i2","failure_reason":"trou"}]}`,
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/projects/items/i1" {
+			_, _ = w.Write([]byte(`{"id":"i1","order_id":"o","status":"todo"}`))
+			return
+		}
+		if r.URL.Path != "/v1/projects/p1/production/items" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		_, _ = w.Write([]byte(pages[r.URL.Query().Get("cursor")]))
+	}))
+	t.Cleanup(srv.Close)
+	c := clients.NewProjects(srv.URL)
+	items, err := c.Items(caller(), "p1")
+	var got string
+	for _, it := range items {
+		got += it.ID + " "
+	}
+	if err != nil || got != "i1 o1 g1 i2 i3 " || items[4].ReplacesID != "i2" || items[4].FailureReason != "trou" {
+		t.Fatalf("items %+v %v", items, err)
+	}
+	if it, err := c.Item(caller(), "i1"); err != nil || it.OrderID != "o" || it.Status != "todo" {
+		t.Fatalf("item %+v %v", it, err)
+	}
+	if _, err := c.Items(caller(), "p2"); problem.From(err).Status != http.StatusForbidden {
+		t.Fatalf("hidden project: %v", err)
+	}
+}
+
+func TestFiles(t *testing.T) {
+	p := newPeer(t, http.StatusOK, `{"id":"f1","name":"logo.png","content_type":"image/png","sha256":"abc","size":12}`)
+	c := clients.NewFiles(p.URL)
+	f, err := c.Stat(caller(), "f/1")
+	p.check(t, err, "GET /v1/files/f%2F1", nil)
+	if f != (order.File{ID: "f1", Name: "logo.png", ContentType: "image/png", SHA256: "abc"}) {
+		t.Fatalf("file %+v", f)
+	}
+	for status, want := range map[int]int{http.StatusNotFound: 404, http.StatusForbidden: 404, http.StatusInternalServerError: 503} {
+		p.status = status
+		if _, err := c.Stat(caller(), "f1"); problem.From(err).Status != want {
+			t.Errorf("%d: %v", status, err)
+		}
+	}
 }
 
 func TestErrorsAreMapped(t *testing.T) {
@@ -131,7 +191,7 @@ func TestErrorsAreMapped(t *testing.T) {
 			"finance":   func() error { _, err := clients.NewFinance(base).CreateInvoice(caller(), order.DocInput{}); return err },
 			"inventory": func() error { _, err := clients.NewInventory(base).Reserve(caller(), "i1", "k", 1, ""); return err },
 			"projects": func() error {
-				_, err := clients.NewProjects(base).Create(caller(), production.ProjectInput{})
+				_, err := clients.NewProjects(base).Create(caller(), order.ProjectInput{})
 				return err
 			},
 		}

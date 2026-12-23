@@ -3,7 +3,9 @@ package order
 import (
 	"context"
 	"errors"
+	"regexp"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
@@ -15,12 +17,18 @@ var errSkip = errors.New("order: nothing to change")
 
 // mutate loads the order id, applies fn and stores it with w, retrying on concurrent changes.
 func (s *Service) mutate(ctx context.Context, id string, w write, fn func(*Order) error) (Order, error) {
+	return s.mutateWith(ctx, id, func(o *Order) (write, error) { return w, fn(o) })
+}
+
+// mutateWith is mutate for a write that depends on the change.
+func (s *Service) mutateWith(ctx context.Context, id string, fn func(*Order) (write, error)) (Order, error) {
 	for attempt := 0; ; attempt++ {
 		o, err := s.Load(ctx, id)
 		if err != nil {
 			return o, err
 		}
-		if err := fn(&o); err != nil {
+		w, err := fn(&o)
+		if err != nil {
 			return o, err
 		}
 		o.Version++
@@ -63,13 +71,42 @@ func (s *Service) GenerateQuote(ctx context.Context, o Order) (Order, error) {
 	doc, err := s.Finance.CreateQuote(ctx, DocInput{SiteID: o.SiteID, CustomerID: o.CustomerID, OrderID: o.ID,
 		Subject: o.Title(MaxSubject), Notes: o.Notes, Lines: d.lines, ValidUntil: s.local().AddDate(0, 0, 30).Format(time.DateOnly)})
 	if err != nil {
-		return o, err
+		return o, orderKeys(o, d.lines, err)
 	}
 	return s.mutate(ctx, o.ID, write{action: "generate_quote", event: "document_added"}, func(o *Order) error {
 		o.Documents = append(o.Documents, Document{Key: ids.New(), ID: doc.ID, Kind: DocQuote, Number: doc.Number,
 			Status: doc.Status, GrossCents: doc.GrossCents, Revision: o.Revision, CreatedAt: s.Clock.Now()})
 		return nil
 	})
+}
+
+var lineKeyRe = regexp.MustCompile(`^lines\[(\d+)\]`)
+
+// orderKeys names the lines of the order, instead of those of the document, in the field errors of
+// a refusal by finance.
+func orderKeys(o Order, lines []FinanceLine, err error) error {
+	var p *problem.Problem
+	if !errors.As(err, &p) || len(p.Fields) == 0 {
+		return err
+	}
+	keys, fields := o.inputKeys(), map[string]string{}
+	for k, reason := range p.Fields {
+		if m := lineKeyRe.FindStringSubmatch(k); m != nil {
+			line := ""
+			if i, err := strconv.Atoi(m[1]); err == nil && i < len(lines) {
+				line = keys[lines[i].OrderLineID]
+			}
+			if line == "" {
+				k = "lines" // a component or an adjustment
+			} else {
+				k = line + k[len(m[0]):]
+			}
+		}
+		fields[k] = reason
+	}
+	out := *p
+	out.Fields = fields
+	return &out
 }
 
 func (req InvoiceRequest) check() error {
@@ -134,7 +171,7 @@ func (s *Service) GenerateInvoice(ctx context.Context, o Order, req InvoiceReque
 			o.Documents = slices.Delete(o.Documents, i, i+1)
 			return nil
 		})
-		return o, err
+		return o, orderKeys(o, d.lines, err)
 	}
 	return s.mutate(context.WithoutCancel(ctx), o.ID, write{action: "add_invoice", event: "document_added"}, func(o *Order) error {
 		i := o.docIndex(byKey)

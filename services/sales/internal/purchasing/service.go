@@ -12,16 +12,15 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
 
 // Service handles purchase links, the trace and the margin of orders.
 type Service struct {
-	Store      *store.Store
-	Production *production.Service
-	Purchases  Purchases
-	Clock      clock.Func
+	Store     *store.Store
+	Projects  Projects
+	Purchases Purchases
+	Clock     clock.Func
 }
 
 // LinkInput links a purchase or a need to an order, a line or an item.
@@ -62,7 +61,10 @@ func (s *Service) Add(ctx context.Context, o order.Order, in LinkInput) (Link, e
 		}
 	}
 	if in.ItemID != "" {
-		it, err := s.Production.Item(ctx, in.ItemID)
+		it, err := s.Projects.Item(ctx, in.ItemID)
+		if err != nil && !hidden(err) {
+			return Link{}, err
+		}
 		if err != nil || it.OrderID != o.ID {
 			f["item_id"] = "invalid"
 		}

@@ -45,6 +45,7 @@ func (h *Handler) views(c *gin.Context, orders ...order.Order) ([]orderView, err
 	}
 	out := make([]orderView, len(orders))
 	for i, o := range orders {
+		o.Production = o.Mirror()
 		next := o.Next()
 		can := func(perm string, ok bool) bool { return ok && allows(scopes[perm], o) }
 		out[i] = orderView{Order: o, NextStatus: next, Capabilities: map[string]bool{
@@ -57,7 +58,6 @@ func (h *Handler) views(c *gin.Context, orders ...order.Order) ([]orderView, err
 			"invoice": can(order.PermUpdate, o.Status != order.StatusDraft && o.Editable()),
 			"receive": can(order.PermUpdate, o.Editable()),
 			"project": can(order.PermUpdate, o.ProjectID == "" && o.CanProduce()),
-			"sync":    can(order.PermUpdate, o.ProjectID != "" && o.Editable()),
 		}}
 	}
 	return out, nil

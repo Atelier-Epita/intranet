@@ -23,7 +23,7 @@ func sample() Order {
 	}
 	o.Promotions = []promotion.Applied{promotion.Snapshot(promotion.Promotion{ID: "p", Name: "Rentrée", Code: "RENTREE", Kind: promotion.KindPercent,
 		Value: 1000, Scope: promotion.ScopeOrder, Stacking: promotion.Exclusive}, nil)}
-	price(&o, map[string]string{})
+	price(&o, nil, map[string]string{})
 	return o
 }
 
@@ -184,7 +184,7 @@ func TestBillingValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	i := slices.IndexFunc(d.doc.Lines, func(l DocLine) bool { return l.LineID == "part" })
-	if i < 0 || d.doc.Lines[i].Quantity != 6 || d.lines[1].Description != "• Étiquette" || d.lines[1].UnitPriceCents != 0 {
+	if i < 0 || d.doc.Lines[i].Quantity != 6 || d.lines[1].Description != "Étiquette" || d.lines[1].ParentID != "polo" || d.lines[1].UnitPriceCents != 0 {
 		t.Fatalf("component follows its bundle: %+v %+v", d.doc.Lines, d.lines)
 	}
 	bill(&o, d.doc.Lines, 1)

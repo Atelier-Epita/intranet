@@ -39,6 +39,12 @@ func (h *Handler) registerCategories(g *gin.RouterGroup) {
 			c.JSON(http.StatusOK, cat)
 		}
 	})
+	g.GET("/:id/effective", func(c *gin.Context) {
+		if cat, ok := load(c, PermProductRead); ok {
+			t, err := h.Catalog.Tree(c.Request.Context())
+			httpx.Write(c, http.StatusOK, t.Effective(cat.ID), err)
+		}
+	})
 	g.PUT("/:id", bind(func(c *gin.Context, in catalog.CategoryInput) {
 		if cat, ok := load(c, PermProductUpdate); ok {
 			cat, err := h.Catalog.UpdateCategory(c.Request.Context(), cat, in)
@@ -60,4 +66,12 @@ func (h *Handler) registerCategories(g *gin.RouterGroup) {
 		}
 		httpx.Write(c, http.StatusOK, cat, err)
 	})
+}
+
+// arrange moves categories and products in the catalogue tree.
+func (h *Handler) arrange(c *gin.Context, in catalog.ArrangeInput) {
+	if h.allow(c, PermProductUpdate, catalog.TypeProduct) {
+		out, err := h.Catalog.Arrange(c.Request.Context(), in)
+		httpx.Write(c, http.StatusOK, out, err)
+	}
 }

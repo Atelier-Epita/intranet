@@ -56,7 +56,8 @@ func (o Order) CanMove(to string) bool {
 	return to != "" && o.Next() == to
 }
 
-// ChangeStatus moves o to status to. Confirming needs a customer and at least one line.
+// ChangeStatus moves o to status to. Confirming needs a customer, at least one line, and the
+// required options and personalisations.
 func (s *Service) ChangeStatus(ctx context.Context, o Order, to string) (Order, error) {
 	if !slices.Contains(Statuses, to) {
 		return o, problem.Validation(map[string]string{"status": "oneof"})
@@ -71,6 +72,9 @@ func (s *Service) ChangeStatus(ctx context.Context, o Order, to string) (Order, 
 		}
 		if len(o.Lines) == 0 {
 			f["lines"] = "count"
+		}
+		if err := s.checkComplete(ctx, o, Order{}, f); err != nil {
+			return o, err
 		}
 		if err := problem.Invalid(f); err != nil {
 			return o, err
@@ -121,6 +125,9 @@ func (s *Service) Receive(ctx context.Context, o Order, lineID string, in Receip
 	if len(in.FileIDs) > MaxFiles || slices.ContainsFunc(in.FileIDs, func(id string) bool { return !ids.Valid(id) }) {
 		f["file_ids"] = "invalid"
 	}
+	if err := newFileCheck(s.Files, o.Lines).readable(ctx, in.FileIDs, "file_ids", f); err != nil {
+		return o, err
+	}
 	if err := problem.Invalid(f); err != nil {
 		return o, err
 	}
@@ -130,7 +137,7 @@ func (s *Service) Receive(ctx context.Context, o Order, lineID string, in Receip
 	return o, s.put(ctx, &o, write{action: "receive", event: "received"})
 }
 
-// CanProduce reports whether the project and production items of o can be created.
+// CanProduce reports whether the project of o can be created.
 func (o Order) CanProduce() bool {
 	return o.DeletedAt == nil && (o.Status == StatusConfirmed || o.Status == StatusInProduction || o.Status == StatusReady)
 }

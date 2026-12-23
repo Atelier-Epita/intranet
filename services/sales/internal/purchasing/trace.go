@@ -1,9 +1,15 @@
 package purchasing
 
 import (
+	"slices"
+
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 )
+
+// producedKinds are the items made for a line; the others group them.
+var producedKinds = []string{"unit", "option"}
+
+const itemFailed = "failed"
 
 // ItemRef is a production item of a traced line.
 type ItemRef struct {
@@ -40,6 +46,8 @@ type Trace struct {
 	Lines     []LineTrace `json:"lines"`
 	// Unassigned are the purchases linked to the order as a whole.
 	Unassigned []Link `json:"unassigned"`
+	// ItemsHidden tells that the caller may not read the items of the project.
+	ItemsHidden bool `json:"items_hidden"`
 }
 
 // Margin is the profitability of an order: what was sold against what was bought.
@@ -59,7 +67,7 @@ type Margin struct {
 }
 
 // Build assembles the trace of o from its items and links.
-func Build(o order.Order, items []production.Item, links []Link) Trace {
+func Build(o order.Order, items []Item, links []Link) Trace {
 	t := Trace{OrderID: o.ID, Documents: []DocRef{}, Lines: []LineTrace{}, Unassigned: []Link{}}
 	for _, d := range o.Live() {
 		t.Documents = append(t.Documents, DocRef{ID: d.ID, Kind: d.Kind, Number: d.Number, Status: d.Status})
@@ -74,12 +82,12 @@ func Build(o order.Order, items []production.Item, links []Link) Trace {
 	lineOfItem := map[string]string{}
 	for _, it := range items {
 		lt, ok := byLine[it.LineID]
-		if !ok || it.Kind != production.KindUnit {
+		if !ok || !slices.Contains(producedKinds, it.Kind) {
 			continue
 		}
 		lineOfItem[it.ID] = it.LineID
 		lt.Items = append(lt.Items, ItemRef{ID: it.ID, Code: it.Code, Status: it.Status, ReplacesID: it.ReplacesID, Reason: it.FailureReason})
-		if it.Status == production.ItemFailed {
+		if it.Status == itemFailed {
 			lt.Failed++
 		}
 	}
@@ -97,19 +105,11 @@ func Build(o order.Order, items []production.Item, links []Link) Trace {
 	return t
 }
 
-// Compute returns the margin of o from its items and links.
-func Compute(o order.Order, items []production.Item, links []Link) Margin {
+// Compute returns the margin of o from its links and the progress of its production.
+func Compute(o order.Order, links []Link) Margin {
 	m := Margin{RevenueCents: o.Totals.NetCents, Links: len(links)}
-	for _, it := range items {
-		if it.Kind != production.KindUnit || it.Status == production.ItemCancelled {
-			continue
-		}
-		if it.ReplacesID == "" {
-			m.Units++
-		}
-		if it.Status == production.ItemFailed {
-			m.Failed++
-		}
+	if p := o.Mirror(); p != nil {
+		m.Units, m.Failed = p.Items, p.Failed
 	}
 	for _, l := range links {
 		if l.Kind == KindPurchase && Counted(l.Status) {

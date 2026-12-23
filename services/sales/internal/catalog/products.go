@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
@@ -19,11 +20,23 @@ import (
 func (s *Service) validate(ctx context.Context, p Product) error {
 	f := map[string]string{}
 	validateFields(p, f)
-	schema, err := s.categoryOf(ctx, p.CategoryID)
-	if err != nil {
-		return err
+	var t Tree
+	if p.CategoryID != "" || len(p.OptionGroups) > 0 {
+		var err error
+		if t, err = s.Tree(ctx); err != nil {
+			return err
+		}
 	}
-	validateWithSchema(p, schema, f)
+	if _, ok := t[p.CategoryID]; !ok && p.CategoryID != "" {
+		return problem.Validation(map[string]string{"category_id": "not_found"})
+	}
+	validateGroups(p.OptionGroups, t, f)
+	for i, g := range p.OptionGroups {
+		if g.Required && t.Covers(g.CategoryID, p.CategoryID) {
+			f[fmt.Sprintf("option_groups[%d].category_id", i)] = "self_required"
+		}
+	}
+	validateWithSchema(p, t.Effective(p.CategoryID).Attributes, f)
 	if len(f) == 0 {
 		if err := s.checkComponents(ctx, p, f); err != nil {
 			return err
@@ -70,6 +83,20 @@ func (s *Service) bundlesWith(ctx context.Context, id string) (int64, error) {
 	return n, store.Unavailable(err)
 }
 
+// lastPosition returns the position after the other live products of the category of p.
+func (s *Service) lastPosition(ctx context.Context, p Product) (int, error) {
+	var category any = p.CategoryID
+	if p.CategoryID == "" {
+		category = nil // the field is missing
+	}
+	ps, err := store.Find[Product](ctx, mongox.Primary(s.Store.Products), mongox.NotDeleted(bson.D{{Key: "category_id", Value: category},
+		{Key: "_id", Value: store.By("$ne", p.ID)}}), options.Find().SetSort(store.By("position", -1)).SetLimit(1))
+	if err != nil || len(ps) == 0 {
+		return 0, err
+	}
+	return min(ps[0].Position+1, MaxPosition), nil
+}
+
 func (s *Service) putProduct(ctx context.Context, p Product, action string) error {
 	p.UpdatedAt = s.Clock.Now()
 	terms := []string{p.Name, p.SKU, p.SupplierRef}
@@ -87,6 +114,12 @@ func (s *Service) CreateProduct(ctx context.Context, in ProductInput) (Product, 
 	if err := s.validate(ctx, p); err != nil {
 		return Product{}, err
 	}
+	if in.Position == nil {
+		var err error
+		if p.Position, err = s.lastPosition(ctx, p); err != nil {
+			return Product{}, err
+		}
+	}
 	p.SKUKeys = p.skuKeys()
 	return p, s.putProduct(ctx, p, actionCreate)
 }
@@ -103,9 +136,16 @@ func (s *Service) LoadDeletedProduct(ctx context.Context, id string) (Product, e
 
 // UpdateProduct replaces the editable fields of p.
 func (s *Service) UpdateProduct(ctx context.Context, p Product, in ProductInput) (Product, error) {
+	category := p.CategoryID
 	p.apply(normalizeProduct(in))
 	if err := s.validate(ctx, p); err != nil {
 		return p, err
+	}
+	if in.Position == nil && p.CategoryID != category {
+		var err error
+		if p.Position, err = s.lastPosition(ctx, p); err != nil {
+			return p, err
+		}
 	}
 	p.SKUKeys = p.skuKeys()
 	p.Version++
@@ -138,28 +178,6 @@ func (s *Service) RestoreProduct(ctx context.Context, p Product) (Product, error
 	p.SKUKeys = p.skuKeys()
 	p.Version++
 	return p, s.putProduct(ctx, p, actionRestore)
-}
-
-// ProductFilter narrows a product list.
-type ProductFilter struct {
-	Query      string
-	CategoryID string
-	Kind       string
-	// Active filters on the active flag when set.
-	Active  *bool
-	Deleted bool
-}
-
-// ListProducts returns a page of products.
-func (s *Service) ListProducts(ctx context.Context, f ProductFilter, after string, limit int) ([]Product, error) {
-	d := append(store.Deleted(f.Deleted), store.Where("category_id", f.CategoryID, "kind", f.Kind)...)
-	if f.Active != nil {
-		d = append(d, bson.E{Key: "active", Value: *f.Active})
-	}
-	if m := text.Match(f.Query); m != nil {
-		d = append(d, bson.E{Key: "search_terms", Value: m})
-	}
-	return store.Page[Product](ctx, s.Store.Products, d, after, limit)
 }
 
 // FindProductBySKU returns the live product owning sku (its own SKU or a variant SKU), or a 404

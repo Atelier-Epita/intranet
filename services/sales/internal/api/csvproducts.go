@@ -13,6 +13,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/csvimport"
 	"github.com/Atelier-Epita/intranet/pkg/csvx"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
 )
@@ -144,6 +145,7 @@ func (p *productPlan) resolve(ctx context.Context, r productRow) (cur catalog.Pr
 	keep := cur.Input()
 	in = r.withDefaults(&keep)
 	in.VariantAxes, in.Variants, in.Components, in.Tasks = keep.VariantAxes, keep.Variants, keep.Components, keep.Tasks
+	in.OptionGroups, in.Fields = keep.OptionGroups, keep.Fields
 	return cur, in, p.catalog.CheckInput(ctx, cur.ID, in)
 }
 
@@ -201,7 +203,7 @@ func (h *Handler) exportProducts(c *gin.Context) {
 	}
 	names := map[string]string{}
 	out, err := csvimport.Export(c, "produits.csv", productColumns)
-	after := ""
+	var after *pagination.Cursor
 	for err == nil {
 		var ps []catalog.Product
 		if ps, err = h.Catalog.ListProducts(ctx, catalog.ProductFilter{}, after, 500); err != nil || len(ps) == 0 {
@@ -212,7 +214,7 @@ func (h *Handler) exportProducts(c *gin.Context) {
 				break
 			}
 		}
-		after = ps[len(ps)-1].ID
+		after = &pagination.Cursor{ID: ps[len(ps)-1].ID}
 	}
 	if err == nil {
 		err = out.Close()

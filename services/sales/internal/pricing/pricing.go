@@ -107,11 +107,12 @@ var Rates = []int{2000, 1000, 550, 210, 0}
 
 // Base is the net amount of one order line.
 type Base struct {
-	LineID     string
-	NetCents   int64
-	VATRateBP  int
-	ProductID  string
-	CategoryID string
+	LineID    string
+	NetCents  int64
+	VATRateBP int
+	ProductID string
+	// CategoryIDs are the category of the product and its ancestors.
+	CategoryIDs []string
 }
 
 // Compute returns the totals of bases minus the per-line discounts.

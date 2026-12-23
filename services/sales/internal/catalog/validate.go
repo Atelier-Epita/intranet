@@ -47,18 +47,21 @@ func validateFields(p Product, f map[string]string) {
 	if len([]rune(p.SupplierRef)) > MaxRef {
 		f["supplier_ref"] = "max"
 	}
-	validateTasks(p.Tasks, f)
+	validateTasks(p.Tasks, "", f)
+	validateFieldDefs(p.Fields, f)
+	validatePosition(p.Position, f)
 	validateComponentsShape(p, f)
 }
 
-func validateTasks(ts []TaskTemplate, f map[string]string) {
+// validateTasks adds the errors of ts to f under prefix+"tasks[i].<field>".
+func validateTasks(ts []TaskTemplate, prefix string, f map[string]string) {
 	if len(ts) > MaxTasks {
-		f["tasks"] = "max"
+		f[prefix+"tasks"] = "max"
 		return
 	}
 	seen := map[string]bool{}
 	for i, t := range ts {
-		at := fmt.Sprintf("tasks[%d].", i)
+		at := fmt.Sprintf("%stasks[%d].", prefix, i)
 		switch key := strings.ToLower(t.Name); {
 		case t.Name == "" || len([]rune(t.Name)) > MaxName:
 			f[at+"name"] = "required"

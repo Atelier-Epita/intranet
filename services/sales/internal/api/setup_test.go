@@ -21,26 +21,25 @@ type harness struct {
 	authz *testkit.Authz
 }
 
-// newHarness grants the seller every permission, and the reader the read ones (orders and items
-// of the paris site only).
+// newHarness grants the seller every permission, and the reader the read ones (orders of the
+// paris site only).
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	env := testenv.New(t)
 	x := &harness{t: t, env: env, authz: testkit.NewAuthz()}
+	x.authz.Typed = true
 	for _, p := range []string{PermProductRead, PermProductCreate, PermProductUpdate, PermProductDelete,
 		PermAssetRead, PermAssetCreate, PermAssetUpdate, PermAssetDelete,
 		PermPromotionRead, PermPromotionCreate, PermPromotionUpdate, PermPromotionDelete,
 		order.PermRead, order.PermCreate, order.PermUpdate, order.PermDelete, order.PermConfirm, order.PermCancel,
-		PermItemRead, PermItemUpdate, PermItemUpdateTask, PermItemReportFailure, PermItemPrint, PermDashboardRead} {
+		PermItemRead, PermItemUpdate, PermDashboardRead} {
 		x.authz.Grant(testenv.Seller, p, authzclient.Scope{All: true})
 	}
 	for _, p := range []string{PermProductRead, PermAssetRead, PermPromotionRead} {
 		x.authz.Grant(testenv.Reader, p, authzclient.Scope{All: true})
 	}
-	for _, p := range []string{PermItemRead, order.PermRead} {
-		x.authz.Grant(testenv.Reader, p, authzclient.Scope{Sites: []string{"paris"}})
-	}
-	h := &Handler{Catalog: env.Catalog, Promotions: env.Promotions, Orders: env.Orders, Production: env.Production,
+	x.authz.Grant(testenv.Reader, order.PermRead, authzclient.Scope{Sites: []string{"paris"}})
+	h := &Handler{Catalog: env.Catalog, Promotions: env.Promotions, Orders: env.Orders,
 		Purchasing: env.Purchasing, Dashboard: env.Dashboard, Stock: env.Stock, Authz: x.authz}
 	x.API = testkit.NewAPI(t, h.Register)
 	return x

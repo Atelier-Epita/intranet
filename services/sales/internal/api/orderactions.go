@@ -41,10 +41,34 @@ func (h *Handler) registerOrderActions(g *gin.RouterGroup) {
 			h.sendOrder(c, http.StatusOK, o, err)
 		}
 	}))
+	g.GET("/:id/plan", func(c *gin.Context) {
+		if o, ok := h.loadOrder(c, order.PermRead); ok {
+			p, err := h.Orders.Plan(c.Request.Context(), o)
+			httpx.Write(c, http.StatusOK, p, err)
+		}
+	})
+	g.POST("/:id/project", h.createProject)
 	g.GET("/:id/revisions", func(c *gin.Context) {
 		if o, ok := h.loadOrder(c, order.PermRead); ok {
 			rs, err := h.Orders.Revisions(c.Request.Context(), o)
 			httpx.Write(c, http.StatusOK, listOf(rs), err)
 		}
 	})
+}
+
+// createProject creates the project of an order; the body, naming a preset, is optional.
+func (h *Handler) createProject(c *gin.Context) {
+	var in struct {
+		PresetID string `json:"preset_id" binding:"max=26"`
+	}
+	if c.Request.ContentLength != 0 && !httpx.BindJSON(c, &in) {
+		return
+	}
+	if o, ok := h.loadOrder(c, order.PermUpdate); ok {
+		o, err := h.Orders.CreateProject(c.Request.Context(), o, in.PresetID)
+		if err == nil {
+			h.syncStock(c, o)
+		}
+		h.sendOrder(c, http.StatusCreated, o, err)
+	}
 }

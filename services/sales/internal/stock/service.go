@@ -12,7 +12,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/order"
-	"github.com/Atelier-Epita/intranet/services/sales/internal/production"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/purchasing"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
@@ -32,11 +31,24 @@ type Inventory interface {
 	Consume(ctx context.Context, item, key, reason string) error
 }
 
+// NeedInput is a purchase need to open in a project.
+type NeedInput struct {
+	Kind        string  `json:"kind"`
+	Description string  `json:"description"`
+	Quantity    float64 `json:"quantity"`
+	Unit        string  `json:"unit,omitempty"`
+}
+
+// Projects opens the needs of the project of an order, on behalf of the caller.
+type Projects interface {
+	CreateNeed(ctx context.Context, projectID string, in NeedInput) (string, error)
+}
+
 // Service reconciles the reservations of orders with inventory.
 type Service struct {
 	Store      *store.Store
 	Inventory  Inventory
-	Projects   production.Projects
+	Projects   Projects
 	Purchasing *purchasing.Service
 	Clock      clock.Func
 }
@@ -133,7 +145,7 @@ func (s *Service) openNeeds(ctx context.Context, o order.Order, recs []Reservati
 		if l, ok := o.Line(r.LineID); ok {
 			desc += " : " + l.Description
 		}
-		id, err := s.Projects.CreateNeed(ctx, o.ProjectID, production.NeedInput{Kind: "consumable", Description: order.Truncate(desc, 500),
+		id, err := s.Projects.CreateNeed(ctx, o.ProjectID, NeedInput{Kind: "consumable", Description: order.Truncate(desc, 500),
 			Quantity: r.Missing, Unit: "piece"})
 		if err != nil {
 			continue

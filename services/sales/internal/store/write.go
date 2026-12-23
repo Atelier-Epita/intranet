@@ -88,3 +88,9 @@ func (s *Store) Next(ctx context.Context, key string) (int64, error) {
 		options.FindOneAndUpdate().SetUpsert(true).SetReturnDocument(options.After)).Decode(&doc)
 	return doc.Seq, Unavailable(err)
 }
+
+// LockTree makes the transactions changing the category tree conflict with each other.
+func (s *Store) LockTree(ctx context.Context) error {
+	_, err := s.Counters.UpdateOne(ctx, mongox.ByID(treeLock), By("$inc", By("seq", 1)))
+	return err
+}

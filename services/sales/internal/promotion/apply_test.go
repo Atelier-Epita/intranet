@@ -7,9 +7,9 @@ import (
 )
 
 var bases = []pricing.Base{
-	{LineID: "l1", NetCents: 10000, VATRateBP: 2000, ProductID: "p1", CategoryID: "c1"},
-	{LineID: "l2", NetCents: 6000, VATRateBP: 2000, ProductID: "p2", CategoryID: "c1"},
-	{LineID: "l3", NetCents: 4000, VATRateBP: 550, ProductID: "p3", CategoryID: "c2"},
+	{LineID: "l1", NetCents: 10000, VATRateBP: 2000, ProductID: "p1", CategoryIDs: []string{"c1"}},
+	{LineID: "l2", NetCents: 6000, VATRateBP: 2000, ProductID: "p2", CategoryIDs: []string{"c1"}},
+	{LineID: "l3", NetCents: 4000, VATRateBP: 550, ProductID: "p3", CategoryIDs: []string{"c2"}},
 	{LineID: "l4", NetCents: 0, VATRateBP: 2000, ProductID: "p4"},
 }
 

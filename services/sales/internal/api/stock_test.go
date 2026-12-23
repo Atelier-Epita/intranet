@@ -19,7 +19,7 @@ func TestStockAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var o projectOrder
+	var o orderBody
 	x.expect(x.Call(http.MethodPost, "/v1/sales/orders", testenv.Seller, orderBodyOf("paris", p.ID, 10)), http.StatusCreated, &o)
 	base := "/v1/sales/orders/" + o.ID
 

@@ -16,7 +16,21 @@ type Finance struct{ peer }
 // NewFinance returns a client of the finance API at base.
 func NewFinance(base string) *Finance {
 	return &Finance{newPeer("finance", base, "finance permission required",
-		refusal([2]string{"finance_not_found", "finance resource not found"}, [2]string{"finance_rejected", "finance refused the document"}))}
+		financeRefusal)}
+}
+
+// financeRefusal is refusal, except that the files the caller may not read are an error of the
+// caller (422), who can remove them or ask for an access.
+func financeRefusal(status int, why problem.Problem) error {
+	for _, reason := range why.Fields {
+		if status == http.StatusUnprocessableEntity && reason == "not_readable" {
+			p := problem.Validation(why.Fields).WithCode("files_not_readable")
+			p.Detail = "some files of the order are not readable by you"
+			return p
+		}
+	}
+	return refusal([2]string{"finance_not_found", "finance resource not found"},
+		[2]string{"finance_rejected", "finance refused the document"})(status, why)
 }
 
 // document is the part of the finance quotes, invoices and purchases read by sales.

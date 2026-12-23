@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/catalog"
@@ -153,12 +154,12 @@ func TestProducts(t *testing.T) {
 		{}: 2, {Query: "polo"}: 1, {Query: "brod"}: 1, {Query: "polo-m"}: 1, {CategoryID: c.ID}: 1,
 		{Kind: catalog.KindService}: 0, {Active: &active}: 1,
 	} {
-		if got, err := e.Catalog.ListProducts(ctx, q, "", 10); err != nil || len(got) != want {
+		if got, err := e.Catalog.ListProducts(ctx, q, nil, 10); err != nil || len(got) != want {
 			t.Errorf("list %+v: %d products, want %d (%v)", q, len(got), want, err)
 		}
 	}
 	first, last := min(p.ID, other.ID), max(p.ID, other.ID)
-	if page, _ := e.Catalog.ListProducts(ctx, catalog.ProductFilter{}, first, 10); len(page) != 1 || page[0].ID != last {
+	if page, _ := e.Catalog.ListProducts(ctx, catalog.ProductFilter{}, &pagination.Cursor{ID: first}, 10); len(page) != 1 || page[0].ID != last {
 		t.Fatalf("cursor page: %v", page)
 	}
 
