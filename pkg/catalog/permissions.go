@@ -47,6 +47,7 @@ var permissions = join(
 		{Name: "members.status.manage", Scope: Global},
 		{Name: "members.training.manage", Scope: Global},
 		{Name: "members.training.validate", Scope: Global},
+		{Name: "members.document.manage", Scope: Global},
 	},
 	// Audit.
 	[]Permission{{Name: "audit.record.read", Scope: Global}},
@@ -109,6 +110,7 @@ var permissions = join(
 		{Name: "finance.account.read", Scope: Global},
 		{Name: "finance.account.manage", Scope: Global, Sensitive: true},
 		{Name: "finance.export.run", Scope: Global},
+		{Name: "finance.template.manage", Scope: Global},
 	},
 	// Sales (the catalogue is organisation-wide: categories use the product permissions).
 	crud("sales.product", Global),
