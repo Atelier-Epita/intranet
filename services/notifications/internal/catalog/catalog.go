@@ -66,6 +66,7 @@ const (
 	BankConsentExpiring   = "bank.consent_expiring"
 	BankConsentExpired    = "bank.consent_expired"
 	MembersTrainingExpiry = "members.training_expiring"
+	MembersDocument       = "members.document_to_sign"
 	ProjectsMemberAdded   = "projects.member_added"
 	EventsPublicCreated   = "events.public_event_created"
 	MonitoringAlert       = "monitoring.alert"
@@ -91,6 +92,7 @@ var types = []Type{
 	{ID: BankConsentExpiring, Category: "finance", Defaults: inAppAndEmail, Org: true},
 	{ID: BankConsentExpired, Category: "finance", Defaults: inAppAndEmail, Org: true},
 	{ID: MembersTrainingExpiry, Category: "members", Defaults: inAppAndEmail},
+	{ID: MembersDocument, Category: "members", Defaults: inAppAndEmail},
 	{ID: ProjectsMemberAdded, Category: "projects", Defaults: inApp},
 	{ID: EventsPublicCreated, Category: "events", OptIn: true, Org: true},
 	{ID: MonitoringAlert, Category: "monitoring", Defaults: inAppAndEmail, Org: true},

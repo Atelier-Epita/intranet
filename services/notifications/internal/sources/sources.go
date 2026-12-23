@@ -23,7 +23,7 @@ const Group = "notifications-sources"
 var Topics = []string{
 	"borrowing.reminder.v1", "borrowing.sheet.v1", "inventory.stock.v1", "inventory.issue.v1", "inventory.maintenance.v1",
 	"finance.purchase.v1", "finance.expense.v1", "finance.invoice.v1", "bank.connection.v1", "projects.project.v1",
-	"events.event.v1", "members.member.v1", "notifications.broadcast.v1",
+	"events.event.v1", "members.member.v1", "members.document.v1", "notifications.broadcast.v1",
 }
 
 // Dispatcher delivers requests.
@@ -95,6 +95,7 @@ var mappers = map[string]mapper{
 	"bank.connection.consent_expiring": consent(catalog.BankConsentExpiring),
 	"bank.connection.consent_expired":  consent(catalog.BankConsentExpired),
 	"notifications.broadcast.created":  broadcastCreated,
+	"members.document.published":       documentPublished,
 	"members.member.deleted":           memberChanged,
 	"members.member.restored":          memberChanged,
 	memberErased:                       memberChanged,

@@ -142,3 +142,19 @@ func memberChanged(ctx context.Context, h *Handler, ev cloudevent.Event) error {
 	}
 	return h.Eraser.Erase(ctx, id)
 }
+
+// documentPublished asks every active member to sign a version that needs their signature.
+func documentPublished(ctx context.Context, h *Handler, ev cloudevent.Event) error {
+	var d struct {
+		Title             string `json:"title"`
+		RequiresSignature bool   `json:"requires_signature"`
+	}
+	if !h.decode(ctx, ev, &d) || !d.RequiresSignature || d.Title == "" {
+		return nil
+	}
+	users, err := h.Directory.ActiveIDs(ctx, h.MaxBroadcast)
+	if err != nil {
+		return err
+	}
+	return h.toUsers(ctx, message(ev, catalog.MembersDocument, "", "/app/documents", map[string]string{"document": d.Title}), users...)
+}

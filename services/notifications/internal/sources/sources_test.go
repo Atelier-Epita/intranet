@@ -69,6 +69,8 @@ func TestHandlerSources(t *testing.T) {
 			wantType: catalog.EventsPublicCreated, wantUsers: []string{u1}, wantParam: [2]string{"title", "Expo"}},
 		{name: "broadcast", typ: "notifications.broadcast.created", subject: "B1", data: map[string]any{"title": "Hello", "body": "World", "link": "/app"},
 			wantType: catalog.Broadcast, wantUsers: []string{u1, u2}, wantParam: [2]string{"body", "World"}},
+		{name: "document", typ: "members.document.published", subject: "D1", data: map[string]any{"title": "Charte", "requires_signature": true},
+			wantType: catalog.MembersDocument, wantUsers: []string{u1, u2}, wantParam: [2]string{"document", "Charte"}},
 	}
 	for _, c := range cases {
 		h, d, hs, m := newHandler()
@@ -109,6 +111,7 @@ func TestHandlerSkipsAndErrors(t *testing.T) {
 		event(t, "finance.purchase.approved", "", "", "", map[string]any{"purchase_id": "../x", "requested_by": u1}),
 		event(t, "members.member.erased", "not-a-uuid", "", "", nil),
 		event(t, "notifications.broadcast.created", "B1", "", "", map[string]any{"title": ""}),
+		event(t, "members.document.published", "D1", "", "", map[string]any{"title": "Charte", "requires_signature": false}),
 	}
 	for i, ev := range skipped {
 		if err := h.Handle(ctx, ev); err != nil || len(d.reqs) != 0 {
@@ -150,8 +153,8 @@ func TestHandlerSkipsAndErrors(t *testing.T) {
 		t.Fatalf("holder errors are retried: %v", err)
 	}
 	m.err = errDown
-	for _, typ := range []string{"events.event.created", "notifications.broadcast.created"} {
-		if err := h.Handle(ctx, event(t, typ, "X1", "", "", map[string]any{"title": "t", "visibility": "public"})); !errors.Is(err, errDown) {
+	for _, typ := range []string{"events.event.created", "notifications.broadcast.created", "members.document.published"} {
+		if err := h.Handle(ctx, event(t, typ, "X1", "", "", map[string]any{"title": "t", "visibility": "public", "requires_signature": true})); !errors.Is(err, errDown) {
 			t.Fatalf("%s errors are retried: %v", typ, err)
 		}
 	}

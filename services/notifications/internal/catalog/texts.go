@@ -59,6 +59,10 @@ var texts = map[string]map[string]Text{
 		"fr": {"Formation bientôt expirée", "Votre formation « {{.training}} » expire le {{date .expires_at}}."},
 		"en": {"Training expiring", "Your \"{{.training}}\" training expires on {{date .expires_at}}."},
 	},
+	MembersDocument: {
+		"fr": {"Document à signer", "Le document « {{.document}} » attend votre signature."},
+		"en": {"Document to sign", "The document \"{{.document}}\" is waiting for your signature."},
+	},
 	ProjectsMemberAdded: {
 		"fr": {"Ajout à un projet", "Vous avez été ajouté(e) à un projet{{with .name}} : {{.}}{{end}}."},
 		"en": {"Added to a project", "You were added to a project{{with .name}}: {{.}}{{end}}."},
