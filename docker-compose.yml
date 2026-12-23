@@ -178,6 +178,10 @@ services:
       MONGO_URI: mongodb://mongo:27017/?directConnection=true
       MONGO_DATABASE: members
       AUTHZ_URL: http://authz:8081
+      FILES_URL: http://files:8084
+      # Documents to sign need the "signing" profile (Documenso + signatures).
+      SIGNATURES_URL: http://signatures:8097
+      MEMBERS_SIGNED_REDIRECT_URL: http://${PUBLIC_HOST:-localhost}:3000/signed
     depends_on: {mongo: {condition: service_healthy}, kafka: {condition: service_healthy}}
 
   audit:
@@ -295,6 +299,9 @@ services:
       MONGO_DATABASE: finance
       AUTHZ_URL: http://authz:8081
       FILES_URL: http://files:8084
+      # Signed quotes and invoices need the "signing" profile (Documenso + signatures).
+      SIGNATURES_URL: http://signatures:8097
+      FINANCE_SIGNED_REDIRECT_URL: http://${PUBLIC_HOST:-localhost}:3000/signed
 
   bank-sync:
     profiles: [apps]
@@ -371,6 +378,7 @@ services:
       NEXT_PRIVATE_UPLOAD_SECRET_ACCESS_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
       # Self-signed development certificate (dev/documenso/dev-cert.p12), never used in production.
       NEXT_PRIVATE_SIGNING_PASSPHRASE: documenso-dev
+      NEXT_PRIVATE_SIGNING_LOCAL_FILE_PATH: /opt/documenso/cert.p12
       NEXT_PRIVATE_WEBHOOK_SSRF_BYPASS_HOSTS: signatures
       DOCUMENSO_DISABLE_TELEMETRY: "true"
     volumes: [./dev/documenso/dev-cert.p12:/opt/documenso/cert.p12:ro]

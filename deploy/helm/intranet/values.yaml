@@ -546,8 +546,9 @@ services:
     hpa: {enabled: true}
   members:
     port: 8082
-    uses: [mongodb, kafka, principalPublicKey, keycloak, kek]
-    urls: [authz]
+    uses: [mongodb, kafka, principalPublicKey, principalSigningKey, keycloak, kek]
+    urls: [authz, files, signatures]
+    env: {MEMBERS_SIGNED_REDIRECT_URL: '{{ include "intranet.url.web" . }}/signed'}
   audit:
     port: 8083
     uses: [kafka, principalPublicKey, immudb]
@@ -615,7 +616,10 @@ services:
   finance:
     port: 8091
     uses: [mongodb, kafka, principalPublicKey, principalSigningKey, kek]
-    urls: [authz, files]
+    urls: [authz, files, signatures]
+    env: {FINANCE_SIGNED_REDIRECT_URL: '{{ include "intranet.url.web" . }}/signed'}
+    # Quotes are printed by up to two Typst processes of at most 256 MiB each, in /tmp.
+    resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 768Mi}}
   bank-sync:
     port: 8092
     uses: [mongodb, kafka, principalPublicKey, kek]
