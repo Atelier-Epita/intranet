@@ -21,15 +21,17 @@ function apiCategories(): Items {
 }
 
 /**
- * Gives generated categories a translation key unique across services: tag categories such as
- * `UNTAGGED` or `events` appear in several specs and would otherwise collide in the i18n files.
+ * Gives generated items a unique translation key: tag categories such as `UNTAGGED` or `events` appear
+ * in several specs, and operations may share a summary; both would otherwise collide in the i18n files.
  */
 function withKeys(items: any[], prefix: string): any[] {
-  return items.map((item) =>
-    item?.type === 'category'
-      ? {...item, key: `${prefix}-${item.label}`, items: withKeys(item.items ?? [], `${prefix}-${item.label}`)}
-      : item,
-  );
+  return items.map((item) => {
+    if (item?.type === 'category') {
+      const key = `${prefix}-${item.label}`;
+      return {...item, key, items: withKeys(item.items ?? [], key)};
+    }
+    return item?.type === 'doc' ? {...item, key: item.id} : item;
+  });
 }
 
 const sidebars: SidebarsConfig = {
