@@ -48,6 +48,9 @@ web gates lines and statements, Python uses pytest-cov's total.
 `gotest` runs `ghcr.io/hadkaz/psmdb-no-avx:8.0.38-16` (Percona Server for MongoDB built without AVX) for its
 testcontainers: some runners and the production cluster have no AVX, which stock MongoDB 5.0+ requires.
 
+`services/finance` prints quotes with Typst, installed for its `gotest` job by `.forgejo/actions/typst`. The version and
+checksum are read from `services/Dockerfile`, so that the tests run the version shipped in the image.
+
 Caching: Go modules and build cache (`setup-go`), pnpm store (`setup-node`), uv cache, golangci-lint
 results (own cache, saved when `golint` passes) and Playwright browsers. Docker layers are read from the registry cache image `git.lemaker.fr/<repo>-cache:<name>` and written to it on release tags.
 

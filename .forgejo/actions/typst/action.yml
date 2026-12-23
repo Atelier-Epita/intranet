@@ -1,0 +1,14 @@
+name: typst
+description: Install the Typst version shipped in the finance image (services/Dockerfile)
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        v=$(sed -n 's/^ARG TYPST_VERSION=//p' services/Dockerfile)
+        sum=$(sed -n 's/.*arch=x86_64 sum=\([0-9a-f]\{64\}\).*/\1/p' services/Dockerfile)
+        mkdir -p "$RUNNER_TEMP/typst"
+        curl -sSLf -o "$RUNNER_TEMP/typst.tar.xz" "https://github.com/typst/typst/releases/download/v$v/typst-x86_64-unknown-linux-musl.tar.xz"
+        echo "$sum  $RUNNER_TEMP/typst.tar.xz" | sha256sum -c -
+        tar -xJf "$RUNNER_TEMP/typst.tar.xz" -C "$RUNNER_TEMP/typst" --strip-components=1 typst-x86_64-unknown-linux-musl/typst
+        echo "$RUNNER_TEMP/typst" >> "$GITHUB_PATH"

@@ -110,6 +110,8 @@ jobs:
           path: ~/.cache/gotest
           key: gotest-${{ runner.os }}-${{ needs.cfg.outputs.long == 'true' && 'race' || 'fast' }}-${{ matrix.m }}-${{ hashFiles(format('{0}/**', matrix.m), 'pkg/**', 'go.work', 'go.work.sum') }}
           restore-keys: gotest-${{ runner.os }}-${{ needs.cfg.outputs.long == 'true' && 'race' || 'fast' }}-${{ matrix.m }}-
+      - if: matrix.m == 'services/finance'
+        uses: ./.forgejo/actions/typst
       - working-directory: ${{ matrix.m }}
         env:
           M: ${{ matrix.m }}
