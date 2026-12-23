@@ -1,47 +1,28 @@
-package s3x
+package s3x_test
 
 import (
 	"context"
 	"errors"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/config"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/s3x"
+	"github.com/Atelier-Epita/intranet/pkg/s3x/garagetest"
 )
 
-// Runs against a Garage testcontainer, or the S3 given by S3_TEST_* env vars.
-func testClient(t *testing.T) (*Client, string) {
+func testClient(t *testing.T) (*s3x.Client, string) {
 	t.Helper()
-	if testing.Short() {
-		t.Skip("integration test")
-	}
-	cfg := Config{
-		Endpoint: os.Getenv("S3_TEST_ENDPOINT"), Region: "garage",
-		AccessKey: envOr("S3_TEST_ACCESS_KEY", "GK0123456789abcdef01234567"),
-		SecretKey: envOr("S3_TEST_SECRET_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),
-	}
-	bucket := envOr("S3_TEST_BUCKET", garageBucket)
-	if cfg.Endpoint == "" {
-		cfg.Endpoint = startGarage(t, cfg.AccessKey, cfg.SecretKey)
-	}
-	cfg.PublicEndpoint = cfg.Endpoint
-	c := New(cfg)
+	cfg, bucket := garagetest.Start(t)
+	c := s3x.New(cfg)
 	if err := c.Ping(bucket)(context.Background()); err != nil {
 		t.Fatalf("S3 not reachable: %v", err)
 	}
 	return c, bucket
-}
-
-func envOr(k, d string) string {
-	if v := os.Getenv(k); v != "" {
-		return v
-	}
-	return d
 }
 
 func TestObjects(t *testing.T) {
@@ -87,7 +68,7 @@ func TestObjects(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := c.Get(ctx, bucket, key); !errors.Is(err, ErrNotFound) {
+	if _, err := c.Get(ctx, bucket, key); !errors.Is(err, s3x.ErrNotFound) {
 		t.Fatalf("after delete: %v", err)
 	}
 }
@@ -99,7 +80,7 @@ func TestMissingBucket(t *testing.T) {
 	if err := c.Put(ctx, bucket, "k", "text/plain", strings.NewReader("x"), 1); err == nil {
 		t.Error("Put into a missing bucket succeeded")
 	}
-	if _, err := c.Get(ctx, bucket, "k"); err == nil || errors.Is(err, ErrNotFound) {
+	if _, err := c.Get(ctx, bucket, "k"); err == nil || errors.Is(err, s3x.ErrNotFound) {
 		t.Errorf("Get from a missing bucket = %v, want a non-ErrNotFound error", err)
 	}
 	if err := c.Delete(ctx, bucket, "k"); err == nil {
@@ -111,7 +92,7 @@ func TestMissingBucket(t *testing.T) {
 }
 
 func TestPresignRejectsEmptyKey(t *testing.T) {
-	c := New(Config{Endpoint: "http://s3.invalid", PublicEndpoint: "http://s3.invalid", Region: "garage", AccessKey: "a", SecretKey: "b"})
+	c := s3x.New(s3x.Config{Endpoint: "http://s3.invalid", PublicEndpoint: "http://s3.invalid", Region: "garage", AccessKey: "a", SecretKey: "b"})
 	ctx := context.Background()
 	if _, err := c.PresignGet(ctx, "bucket", "", time.Minute); err == nil {
 		t.Error("PresignGet accepted an empty key")
@@ -126,7 +107,7 @@ func TestLoadConfig(t *testing.T) {
 	t.Setenv("S3_ACCESS_KEY", "a")
 	t.Setenv("S3_SECRET_KEY", "b")
 	var l config.Loader
-	c := LoadConfig(&l)
+	c := s3x.LoadConfig(&l)
 	if l.Err() != nil || c.PublicEndpoint != "http://s3" || c.Region != "garage" {
 		t.Fatalf("%+v %v", c, l.Err())
 	}

@@ -1,4 +1,5 @@
-package s3x
+// Package garagetest starts a single-node Garage (S3) for integration tests.
+package garagetest
 
 import (
 	"bytes"
@@ -6,12 +7,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
+
+	"github.com/Atelier-Epita/intranet/pkg/s3x"
 )
 
 const (
@@ -141,12 +145,32 @@ func garageCall(ctx context.Context, url string, body, out any) error {
 	return json.NewDecoder(res.Body).Decode(out)
 }
 
-// startGarage returns the shared Garage S3 endpoint, failing the test if it cannot start.
-func startGarage(t *testing.T, accessKey, secretKey string) string {
+// Start returns the settings and the bucket of the Garage shared by the tests of a binary, or of the
+// S3 given by S3_TEST_* env vars. It skips the test in -short mode.
+func Start(t testing.TB) (s3x.Config, string) {
 	t.Helper()
-	u, err := sharedGarage(accessKey, secretKey)
-	if err != nil {
-		t.Fatalf("start garage: %v", err)
+	if testing.Short() {
+		t.Skip("integration test")
 	}
-	return u
+	cfg := s3x.Config{
+		Endpoint: os.Getenv("S3_TEST_ENDPOINT"), Region: envOr("S3_TEST_REGION", "garage"),
+		AccessKey: envOr("S3_TEST_ACCESS_KEY", "GK0123456789abcdef01234567"),
+		SecretKey: envOr("S3_TEST_SECRET_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),
+	}
+	if cfg.Endpoint == "" {
+		u, err := sharedGarage(cfg.AccessKey, cfg.SecretKey)
+		if err != nil {
+			t.Fatalf("start garage: %v", err)
+		}
+		cfg.Endpoint = u
+	}
+	cfg.PublicEndpoint = cfg.Endpoint
+	return cfg, envOr("S3_TEST_BUCKET", garageBucket)
+}
+
+func envOr(k, d string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return d
 }

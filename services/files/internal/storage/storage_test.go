@@ -4,53 +4,21 @@ import (
 	"bytes"
 	"context"
 	"io"
-	"net"
 	"net/http"
-	"net/url"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/s3x"
+	"github.com/Atelier-Epita/intranet/pkg/s3x/garagetest"
 )
 
-// testConfig targets S3_TEST_* or the local Garage of docker-compose; the test is skipped when unreachable.
-func testConfig(t *testing.T) (s3x.Config, string) {
-	t.Helper()
-	if testing.Short() {
-		t.Skip("integration test")
-	}
-	env := func(k, def string) string {
-		if v := os.Getenv(k); v != "" {
-			return v
-		}
-		return def
-	}
-	cfg := s3x.Config{
-		Endpoint:  env("S3_TEST_ENDPOINT", "http://localhost:3900"),
-		Region:    env("S3_TEST_REGION", "garage"),
-		AccessKey: env("S3_TEST_ACCESS_KEY", "GK0123456789abcdef01234567"),
-		SecretKey: env("S3_TEST_SECRET_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),
-	}
-	u, err := url.Parse(cfg.Endpoint)
-	if err != nil {
-		t.Fatal(err)
-	}
-	conn, err := net.DialTimeout("tcp", u.Host, time.Second)
-	if err != nil {
-		t.Skipf("S3 unreachable at %s", cfg.Endpoint)
-	}
-	_ = conn.Close()
-	return cfg, env("S3_TEST_BUCKET", "atelier-files")
-}
-
 func TestS3(t *testing.T) {
-	cfg, bucket := testConfig(t)
+	cfg, bucket := garagetest.Start(t)
 	ctx := context.Background()
 	s := New(cfg, bucket)
 	if err := s.Ping(ctx); err != nil {
-		t.Skipf("bucket %s not available: %v", bucket, err)
+		t.Fatalf("bucket %s not available: %v", bucket, err)
 	}
 	o := Object{Key: "test/" + ids.New() + "/original", ContentType: "text/plain; charset=utf-8",
 		Disposition: `attachment; filename="notes.txt"`}
@@ -82,6 +50,9 @@ func TestS3(t *testing.T) {
 	}
 	if err := s.Delete(ctx, o.Key); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := s.Get(ctx, o.Key); err == nil {
+		t.Fatal("a deleted object must not open")
 	}
 	if err := s.Delete(ctx, o.Key); err != nil {
 		t.Fatalf("deleting a missing object: %v", err)

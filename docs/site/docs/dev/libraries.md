@@ -72,5 +72,6 @@ goes there. For the API of a package, run `go doc -all ./<package>` in `pkg/`.
 | `service/servicetest` | Starts a whole service, checks its jobs and its settings |
 | `mongox/mongotest` | MongoDB container, or `MONGO_TEST_URI`; a new database per call |
 | `kafkax/kafkatest` | Kafka container, or `KAFKA_TEST_BROKERS` |
+| `s3x/garagetest` | Garage (S3) container with a bucket, or `S3_TEST_*` |
 
-The two containers are skipped with `go test -short`.
+The three containers are skipped with `go test -short`.
