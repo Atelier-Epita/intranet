@@ -1,4 +1,9 @@
 /** Types of the sales service (`services/sales/openapi.yaml`). */
+import type {
+  Personalization,
+  PersonalizationField,
+  PersonalizationInput,
+} from './personalizationTypes';
 
 export const PRODUCT_KINDS = ['good', 'service', 'design'] as const;
 export type ProductKind = (typeof PRODUCT_KINDS)[number];
@@ -33,22 +38,89 @@ export interface Attribute {
   options?: string[];
 }
 
-export interface Category {
-  id: string;
-  version: number;
+/** Category whose articles (and those of its descendants) can be sold as options. */
+export interface OptionGroup {
+  category_id: string;
+  required: boolean;
+  /** Distinct options per line; 0 = unlimited. */
+  max: number;
+}
+
+/** Option group with the name of its category, own or inherited. */
+export interface EffectiveOptionGroup extends OptionGroup {
+  name: string;
+}
+
+/** Prefill of the articles created in a category; existing articles never change. */
+export interface CategoryDefaults {
+  kind?: ProductKind | '';
+  unit?: string;
+  vat_rate_bp?: number | null;
+  sourcing?: Sourcing | '';
+  tasks?: TaskTemplate[];
+}
+
+export interface CategoryInput {
   name: string;
   description: string;
+  /** '' for a root category. */
+  parent_id: string;
+  /** Declared here only: see `EffectiveCategory` for the inherited ones. */
   attributes: Attribute[];
+  option_groups: OptionGroup[];
+  fields: PersonalizationField[];
+  defaults: CategoryDefaults;
+}
+
+export interface Category extends CategoryInput {
+  id: string;
+  version: number;
+  /** Rank among the categories of the same parent (ties by ID). */
+  position: number;
   created_by: string;
   created_at: string;
   updated_at: string;
   deleted_at?: string;
 }
 
-export interface CategoryInput {
-  name: string;
-  description: string;
+/** What the articles of a category get: its own settings and the inherited ones. */
+export interface EffectiveCategory {
   attributes: Attribute[];
+  option_groups: EffectiveOptionGroup[];
+  fields: PersonalizationField[];
+  defaults: CategoryDefaults;
+}
+
+/** What can be chosen when selling a product: own and inherited fields and option groups. */
+export interface ProductConfiguration {
+  fields: PersonalizationField[];
+  option_groups: EffectiveOptionGroup[];
+}
+
+/** New place of a category; categories and products are ranked separately. */
+export interface CategoryMove {
+  id: string;
+  version: number;
+  parent_id: string;
+  position: number;
+}
+
+export interface ProductMove {
+  id: string;
+  version: number;
+  category_id: string;
+  position: number;
+}
+
+/** Atomic reorganisation of the catalogue, at most 500 moves in total. */
+export interface ArrangeInput {
+  categories: CategoryMove[];
+  products: ProductMove[];
+}
+
+export interface ArrangeResult {
+  categories: Category[];
+  products: Product[];
 }
 
 export interface Variant {
@@ -90,11 +162,16 @@ export interface ProductInput {
   variants: Variant[];
   components: Component[];
   tasks: TaskTemplate[];
+  /** Added to the ones inherited from the category. */
+  option_groups: OptionGroup[];
+  fields: PersonalizationField[];
 }
 
 export interface Product extends Omit<ProductInput, 'cost_cents'> {
   id: string;
   version: number;
+  /** Rank among the products of the category (ties by ID). */
+  position: number;
   cost_cents?: number;
   created_by: string;
   created_at: string;
@@ -104,7 +181,10 @@ export interface Product extends Omit<ProductInput, 'cost_cents'> {
 
 export interface ProductFilters {
   q?: string;
+  /** `none`: products without a category. Pages are ordered by position with this filter alone. */
   category_id?: string;
+  /** With `category_id`: also the products of its subcategories, ordered by ID. */
+  descendants?: boolean;
   kind?: ProductKind;
   active?: 'true' | 'false';
   deleted?: boolean;
@@ -226,15 +306,22 @@ export interface OrderLineInput {
   unit_price_cents?: number;
   vat_rate_bp?: number;
   discount_bp: number;
-  sourcing: Sourcing;
+  /** Default: the one of the category, else by kind of article. */
+  sourcing?: Sourcing;
   attributes: Record<string, string>;
   file_ids: string[];
+  /** Options applied to the line; their quantity is per unit of this line. */
+  options?: OrderLineInput[];
+  personalization?: PersonalizationInput[];
 }
 
 export interface PromotionUse {
   promotion_id?: string;
   code?: string;
+  /** Indexes of the covered lines (line scope). */
   lines?: number[];
+  /** Paths of the covered options: "0.1" is the second option of the first line. */
+  option_lines?: string[];
 }
 
 export interface OrderInput {
@@ -248,10 +335,17 @@ export interface OrderInput {
   reason: string;
 }
 
+/**
+ * Line of an order. The list is flat and depth-first: `parent_line_id` gives the tree. `quantity`
+ * is the total, `per_parent` the quantity for one unit of the parent line.
+ */
 export interface OrderLine {
   id: string;
+  /** Omitted: root line, or bundle component when an old line has a parent. */
+  kind?: 'option' | 'component';
   parent_line_id?: string;
   per_parent?: number;
+  personalization?: Personalization[];
   product_id?: string;
   category_id?: string;
   sku?: string;
@@ -314,6 +408,54 @@ export interface OrderTotals {
   breakdown: { rate_bp: number; base_cents: number; vat_cents: number }[];
 }
 
+/** Production summary of an order, fed by its project (read only). */
+export interface OrderProduction {
+  items: number;
+  done: number;
+  percent: number;
+  waiting: number;
+  in_progress: number;
+  failed: number;
+  /** Items blocked and tasks to finish: the order is ready once both are 0 (missing: 0). */
+  blocked?: number;
+  open_tasks?: number;
+  lines: Record<string, { items: number; done: number }>;
+  updated_at: string;
+}
+
+/** Line of the production plan of an order. */
+export interface PlanLine {
+  line_id: string;
+  parent_line_id?: string;
+  kind: 'item' | 'option' | 'component';
+  product_id?: string;
+  sku?: string;
+  name: string;
+  details?: string;
+  quantity: number;
+  per_parent?: number;
+  sourcing?: Sourcing;
+  attributes?: Record<string, string>;
+  personalization?: Personalization[];
+  file_ids?: string[];
+  tasks?: TaskTemplate[];
+  /** False for the lines without items to make (headings of a bundle, plain services). */
+  producible: boolean;
+}
+
+/** What an order asks to produce, read by its project. */
+export interface OrderPlan {
+  order_id: string;
+  number: string;
+  status: OrderStatus;
+  site_id: string;
+  customer_id?: string;
+  subject: string;
+  revision: number;
+  delivery_date?: string;
+  lines: PlanLine[];
+}
+
 export interface Order {
   id: string;
   version: number;
@@ -323,6 +465,8 @@ export interface Order {
   customer_id?: string;
   /** Project created for the production of the order. */
   project_id?: string;
+  /** Omitted without a project. */
+  production?: OrderProduction;
   subject: string;
   notes: string;
   delivery_date?: string;

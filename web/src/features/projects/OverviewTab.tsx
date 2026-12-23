@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { changeProjectStatus, deleteProject, provisionProject } from '../../api/projects';
 import type { Project, ProjectStatus } from '../../api/projectTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
+import { useSession } from '../../app/SessionContext';
 import { ActionBar } from '../../components/ActionBar';
 import { Columns } from '../../components/Columns';
 import { DetailRow as Row } from '../../components/DetailRow';
@@ -13,6 +14,7 @@ import { ActionRow } from '../../components/PanelSection';
 import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { formatDateTime } from '../../lib/dates';
+import { Permissions } from '../../lib/permissions';
 import { useSiteName } from '../common/SiteField';
 import { ResourceLink } from '../hovercard/HoverCard';
 import { MemberName } from './MemberName';
@@ -24,6 +26,7 @@ export function OverviewTab({ project, onDeleted }: { project: Project; onDelete
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const siteName = useSiteName();
+  const { can } = useSession();
   return (
     <div className="flex flex-col gap-6">
       {project.description && (
@@ -57,7 +60,7 @@ export function OverviewTab({ project, onDeleted }: { project: Project; onDelete
               </span>
             </Row>
           )}
-          {project.customer_id && (
+          {project.customer_id && can(Permissions.customerRead) && (
             <Row label={t('projects.fields.customer')}>
               <ResourceLink kind="customer" id={project.customer_id} />
             </Row>

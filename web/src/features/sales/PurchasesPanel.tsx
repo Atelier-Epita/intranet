@@ -10,14 +10,13 @@ import {
   refreshPurchaseLink,
   unlinkPurchase,
 } from '../../api/salesFollow';
-import type { OrderMargin } from '../../api/salesProductionTypes';
+import type { OrderMargin } from '../../api/salesFollowTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { useSession } from '../../app/SessionContext';
 import { DetailList } from '../../components/DetailList';
 import { TextInput } from '../../components/form/fields';
 import { AppModal } from '../../components/overlay/AppModal';
-import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { ActionRow, PanelSection } from '../../components/PanelSection';
 import { formatMoney, formatRate } from '../../lib/money';
 import { Permissions as P } from '../../lib/permissions';
@@ -26,19 +25,24 @@ import { PurchasePicker } from '../finance/pickers';
 import { salesKeys } from './access';
 import { useOrder } from './queries';
 
-/** Purchases, trace and margin of an order (`?panel=purchases`), for `sales.dashboard.read`. */
-export function PurchasesPanel({ order }: { order: string }) {
+export interface PurchasesDialogProps {
+  order: string;
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+/** Purchases, trace and margin of an order, for `sales.dashboard.read`. */
+export function PurchasesDialog({ order, isOpen, onClose }: PurchasesDialogProps) {
   const { t } = useTranslation();
-  const panel = useRouteOverlay('purchases', { param: 'panel' });
   return (
     <AppModal
-      isOpen={panel.isOpen}
-      onClose={panel.close}
+      isOpen={isOpen}
+      onClose={onClose}
       size="xl"
       title={t('sales.purchases.title')}
       description={t('sales.purchases.description')}
     >
-      {panel.isOpen && <PurchasesBody order={order} />}
+      {isOpen && <PurchasesBody order={order} />}
     </AppModal>
   );
 }
@@ -107,21 +111,27 @@ function PurchasesBody({ order }: { order: string }) {
         <QueryState query={trace} lines={4}>
           {(tr) => (
             <ul className="flex flex-col gap-3">
+              {tr.items_hidden && (
+                <li className="text-sm text-tertiary">{t('sales.purchases.itemsHidden')}</li>
+              )}
               {tr.lines.map((l) => (
                 <li key={l.line_id} className="rounded-lg border border-secondary p-3 text-sm">
                   <p className="font-medium">{l.description}</p>
                   <p className="text-secondary">
-                    {t('sales.purchases.lineSummary', {
-                      items: l.items.length,
-                      failed: l.failed,
-                      cost: formatMoney(
-                        l.purchases.reduce(
-                          (n, p) => n + (p.kind === 'purchase' ? p.amount_cents : 0),
-                          0,
+                    {t(
+                      tr.items_hidden ? 'sales.purchases.lineCost' : 'sales.purchases.lineSummary',
+                      {
+                        items: l.items.length,
+                        failed: l.failed,
+                        cost: formatMoney(
+                          l.purchases.reduce(
+                            (n, p) => n + (p.kind === 'purchase' ? p.amount_cents : 0),
+                            0,
+                          ),
+                          i18n.language,
                         ),
-                        i18n.language,
-                      ),
-                    })}
+                      },
+                    )}
                   </p>
                   {l.items
                     .filter((i) => i.status === 'failed')

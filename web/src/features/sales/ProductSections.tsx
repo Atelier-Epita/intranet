@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next';
-import { type Attribute, TASK_MODES, type TaskMode } from '../../api/salesTypes';
+import type { Attribute } from '../../api/salesTypes';
 import type { FieldErrors } from '../../components/form/errors';
-import { CheckboxField, SelectField, TextAreaField, TextInput } from '../../components/form/fields';
+import { CheckboxField, SelectField, TextInput } from '../../components/form/fields';
 import { toggle } from '../../lib/toggle';
 import type { ProductValues } from './productForm';
-import { AddButton, RemoveButton, rowEditor, Section } from './rows';
+import { Section } from './rows';
+import { TasksEditor } from './TasksEditor';
 
 export interface ProductSectionProps {
   v: ProductValues;
@@ -115,50 +116,9 @@ export function AttributesSection({
 /** Production task templates copied into the project created from an order. */
 export function TasksSection({ v, set, errors }: ProductSectionProps) {
   const { t } = useTranslation();
-  const rows = rowEditor(v.tasks, (tasks) => set({ tasks }));
   return (
     <Section title={t('sales.products.tasks')} hint={t('sales.products.tasksHint')}>
-      {v.tasks.map((task, i) => {
-        const at = `tasks[${i}].`;
-        const n = i + 1;
-        return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity before saving
-          <div key={i} className="flex flex-col gap-3 rounded-lg bg-secondary p-3">
-            <div className="flex flex-wrap items-end gap-3">
-              <TextInput
-                className="min-w-48 flex-[2]"
-                label={t('sales.products.taskName', { n })}
-                value={task.name}
-                maxLength={200}
-                error={errors[`${at}name`]}
-                onChange={(name) => rows.update(i, { name })}
-              />
-              <SelectField
-                className="min-w-40 flex-1"
-                label={t('sales.products.taskMode')}
-                value={task.mode}
-                onChange={(mode) => rows.update(i, { mode: mode as TaskMode })}
-                options={TASK_MODES.map((m) => ({ id: m, label: t(`sales.taskModes.${m}`) }))}
-              />
-              <RemoveButton
-                label={t('sales.products.removeTask', { n })}
-                onPress={() => rows.remove(i)}
-              />
-            </div>
-            <TextAreaField
-              label={t('sales.products.taskDescription')}
-              rows={2}
-              value={task.description}
-              onChange={(description) => rows.update(i, { description })}
-            />
-          </div>
-        );
-      })}
-      <AddButton
-        label={t('sales.products.addTask')}
-        isDisabled={v.tasks.length >= 20}
-        onPress={() => rows.add({ name: '', mode: 'per_order', description: '' })}
-      />
+      <TasksEditor tasks={v.tasks} onChange={(tasks) => set({ tasks })} errors={errors} />
     </Section>
   );
 }

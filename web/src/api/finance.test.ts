@@ -153,6 +153,19 @@ describe('finance API', () => {
     ]);
   });
 
+  it('tries another layout of a draft', async () => {
+    const api = mockApi({
+      [`GET ${F}/quotes/Q1/pdf`]: () => new Response('x'),
+      [`GET ${F}/invoices/I1/pdf`]: () => new Response('x'),
+    });
+    await fin.quotePdf('Q1', { options: 'summary', images: false });
+    await fin.invoicePdf('I1', { personalization: true });
+    expect(api.calls.map((c) => c.query.toString())).toEqual([
+      'options=summary&images=false',
+      'personalization=true',
+    ]);
+  });
+
   it('downloads documents and exports uncached, naming files after the response', async () => {
     const m = mockApi({
       [`GET ${F}/quotes/Q1/pdf`]: () =>

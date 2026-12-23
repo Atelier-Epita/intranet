@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { parseSalesSearch, SALES_SECTIONS } from '../../../features/sales/access';
-import { ProductsPage } from '../../../features/sales/ProductsPage';
+import { CatalogueHome } from '../../../features/sales/CatalogueHome';
 import { memberHead } from '../../../lib/head';
 import { Permissions } from '../../../lib/permissions';
 
@@ -12,5 +12,5 @@ export const Route = createFileRoute('/app/sales/')({
     throw redirect({ to: SALES_SECTIONS.find((s) => can(s.permission))?.to ?? '/app' });
   },
   validateSearch: parseSalesSearch,
-  component: ProductsPage,
+  component: CatalogueHome,
 });

@@ -9,7 +9,15 @@ const B = '/v1/sales';
 describe('sales api', () => {
   it('calls the product, category and asset endpoints', () => {
     const product = { sku: 'P' } as unknown as Parameters<typeof api.createProduct>[0];
-    const category = { name: 'X', description: '', attributes: [] };
+    const category = {
+      name: 'X',
+      description: '',
+      attributes: [],
+      parent_id: '',
+      option_groups: [],
+      fields: [],
+      defaults: {},
+    };
     const asset = { name: 'a', role: 'design' as const, scope: 'order' as const, notes: '' };
     return expectRequests([
       [
@@ -40,6 +48,20 @@ describe('sales api', () => {
       [() => api.updateCategory('C1', category), `PUT ${B}/categories/C1`, category],
       [() => api.deleteCategory('C1'), `DELETE ${B}/categories/C1`],
       [() => api.restoreCategory('C1'), `POST ${B}/categories/C1/restore`],
+      [() => api.getEffectiveCategory('C1'), `GET ${B}/categories/C1/effective`],
+      [() => api.getProductConfiguration('P1'), `GET ${B}/products/P1/configuration`],
+      [
+        () => api.arrangeCatalogue({ categories: [], products: [] }),
+        `POST ${B}/catalogue/arrange`,
+        { categories: [], products: [] },
+      ],
+      [() => api.getOrderPlan('O1'), `GET ${B}/orders/O1/plan`],
+      [() => api.createOrderProject('O1'), `POST ${B}/orders/O1/project`, {}],
+      [
+        () => api.createOrderProject('O1', 'PS1'),
+        `POST ${B}/orders/O1/project`,
+        { preset_id: 'PS1' },
+      ],
       [() => api.listAssets('P1'), `GET ${B}/products/P1/assets`],
       [
         () => api.createAsset('P1', { ...asset, file_id: 'F1' }),

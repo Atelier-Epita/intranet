@@ -46,6 +46,17 @@ it('calls the project endpoints', () => {
   ]);
 });
 
+it('calls the preset endpoints', () => {
+  const preset = { name: 'Vente' } as unknown as Parameters<typeof api.createProjectPreset>[0];
+  return expectRequests([
+    [() => api.listProjectPresets(), `GET ${B}/presets`],
+    [() => api.getProjectPreset('s1'), `GET ${B}/presets/s1`],
+    [() => api.createProjectPreset(preset), `POST ${B}/presets`, preset],
+    [() => api.updateProjectPreset('s1', preset), `PUT ${B}/presets/s1`, preset],
+    [() => api.deleteProjectPreset('s1'), `DELETE ${B}/presets/s1`],
+  ]);
+});
+
 it('calls the authz project endpoints with the site', () => {
   const A = '/v1/authz/projects/p1';
   const subjects = [{ kind: 'user' as const, id: 'u1' }];

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { useTranslation } from 'react-i18next';
 import { getOrderStock, syncOrderStock } from '../../api/salesFollow';
-import type { StockStatus } from '../../api/salesProductionTypes';
+import type { StockStatus } from '../../api/salesFollowTypes';
 import type { Order } from '../../api/salesTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';

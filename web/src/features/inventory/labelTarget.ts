@@ -1,7 +1,8 @@
 import { resolveCode } from '../../api/inventory';
 import { getLocationByCode } from '../../api/inventoryOps';
-import { getItemByCode } from '../../api/salesProduction';
+import { getItemByCode } from '../../api/projectProduction';
 import { getBorrowingContext, withAddedItem } from '../../lib/borrowingContext';
+import { itemHref } from '../projects/overlays';
 import { InventoryOverlays } from './queries';
 
 /** What a label identifies and the page opening it. */
@@ -23,9 +24,8 @@ export async function labelTarget(code: string, signal?: AbortSignal): Promise<L
     return { kind: 'location', name, href };
   }
   if (/^p-/i.test(code)) {
-    const { id, name } = await getItemByCode(code, signal);
-    const href = `/app/sales/production?panel=item&id=${encodeURIComponent(id)}`;
-    return { kind: 'production', name, href };
+    const item = await getItemByCode(code, signal);
+    return { kind: 'production', name: item.name, href: itemHref(item) };
   }
   const { id, name } = await resolveCode(code, signal);
   const context = getBorrowingContext();

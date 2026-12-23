@@ -1,6 +1,12 @@
-import type { InvoiceInput, OperationCategory, QuoteInput } from '../../api/financeTypes';
+import {
+  DEFAULT_PRINT,
+  type InvoiceInput,
+  type OperationCategory,
+  type QuoteInput,
+} from '../../api/financeTypes';
 import { addDays, isIsoDay } from '../../lib/dates';
-import { emptyRow, opt, rowsFromLines, rowsToLines } from './lineRows';
+import { documentLines } from './documentRows';
+import { emptyRow, opt, rowsFromLines } from './lineRows';
 import { today } from './queries';
 
 export type DocKind = 'quote' | 'invoice';
@@ -17,6 +23,7 @@ export function docValues(
     subject: doc?.subject ?? '',
     notes: doc?.notes ?? '',
     rows: doc?.lines?.length ? rowsFromLines(doc.lines, lang) : [emptyRow(lang)],
+    print: doc?.print ?? DEFAULT_PRINT,
     valid_until: doc?.valid_until ?? addDays(today(), 30),
     service_date: doc?.service_date ?? '',
     operation_category: doc?.operation_category ?? ('services' as OperationCategory),
@@ -32,7 +39,7 @@ export function docInput(
   kind: DocKind,
   v: DocValues,
 ): { input?: QuoteInput | InvoiceInput; errors: Record<string, string> } {
-  const { lines, errors } = rowsToLines(v.rows);
+  const { lines, errors } = documentLines(v.rows);
   if (!v.site_id) errors.site_id = 'required';
   if (v.subject.length > 300) errors.subject = 'max';
   const common = {
@@ -42,6 +49,7 @@ export function docInput(
     subject: opt(v.subject),
     notes: opt(v.notes),
     lines,
+    print: v.print,
   };
   if (kind === 'quote') {
     if (!isIsoDay(v.valid_until)) errors.valid_until = 'datetime';

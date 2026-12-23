@@ -1,6 +1,6 @@
 import { Button } from '@ui/base/buttons/button';
 import { cx } from '@ui/utils/cx';
-import { Plus } from '@untitledui/icons';
+import { LayoutAlt01, Plus } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listProjects } from '../../api/projects';
@@ -19,11 +19,13 @@ import { Permissions } from '../../lib/permissions';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { usePagedList } from '../../lib/usePagedList';
 import { useSearchText } from '../../lib/useSearchText';
+import { useStacked } from '../../lib/useStacked';
 import { FilterSelect } from '../common/FilterSelect';
 import { SiteField, useSiteName } from '../common/SiteField';
 import { useProjectEditModal, useProjectPanel } from './overlays';
 import { ProjectFormModal } from './ProjectFormModal';
 import { ProjectPanel } from './ProjectPanel';
+import { PresetsModal, usePresetsModal } from './presets/PresetsModal';
 import { capable, projectKeys, projectStatusTone } from './queries';
 
 /** Projects visible to the caller: mine / all, status, site, tag and search filters. */
@@ -35,6 +37,8 @@ export function ProjectsPage() {
   const panel = useProjectPanel();
   const create = useRouteOverlay('project-new');
   const edit = useProjectEditModal();
+  const editing = useStacked(edit.isOpen);
+  const presets = usePresetsModal();
   const [mine, setMine] = useState(true);
   const [status, setStatus] = useState('');
   const [site, setSite] = useState('');
@@ -109,6 +113,16 @@ export function ProjectsPage() {
         actions={
           <>
             <ScopeToggle mine={mine} onChange={setMine} />
+            {can(Permissions.projectPresetManage) && (
+              <Button
+                iconLeading={LayoutAlt01}
+                color="secondary"
+                size="md"
+                onPress={() => presets.open()}
+              >
+                {t('projects.presets.title')}
+              </Button>
+            )}
             {canCreate && (
               <Button iconLeading={Plus} size="md" onPress={() => create.open()}>
                 {t('projects.create')}
@@ -166,13 +180,14 @@ export function ProjectsPage() {
         ]}
       />
       <ProjectPanel />
+      <PresetsModal />
       {canCreate && create.isOpen && (
         <ProjectFormModal
           onClose={create.close}
           onSaved={(saved) => panel.open({ id: saved.id, modal: undefined }, { replace: true })}
         />
       )}
-      {edit.isOpen && edit.id && (
+      {editing && edit.id && (
         <ProjectFormModal
           key={edit.id}
           projectId={edit.id}

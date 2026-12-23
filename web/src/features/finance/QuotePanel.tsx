@@ -23,6 +23,7 @@ import { capable } from './access';
 import { DocHeader } from './DocHeader';
 import { LinesTable } from './LinesTable';
 import { useDocModal, useFinancePanel } from './overlays';
+import { DraftPdfButton, useFrozenPrint } from './PrintFields';
 import { financeKeys, QUOTE_TRANSITIONS } from './queries';
 import { SignatureSection } from './SignatureSection';
 import { TotalsView } from './TotalsView';
@@ -75,6 +76,7 @@ function QuoteDetails({ quote, onDeleted }: { quote: Quote; onDeleted: () => voi
       });
     },
   });
+  const frozenPrint = useFrozenPrint(quote);
   const editable = capable(quote, 'edit', quote.status === 'draft' && can(Permissions.quoteUpdate));
   const canConvert = capable(
     quote,
@@ -105,7 +107,15 @@ function QuoteDetails({ quote, onDeleted }: { quote: Quote; onDeleted: () => voi
           </Button>
         )}
         <KeepOpen>
-          <DownloadButton label={t('finance.quotes.pdf')} fetch={() => quotePdf(quote.id)} />
+          {quote.status === 'draft' ? (
+            <DraftPdfButton
+              doc={quote}
+              label={t('finance.quotes.pdf')}
+              fetch={(print) => quotePdf(quote.id, print)}
+            />
+          ) : (
+            <DownloadButton label={t('finance.quotes.pdf')} fetch={() => quotePdf(quote.id)} />
+          )}
         </KeepOpen>
         {canMove &&
           QUOTE_TRANSITIONS[quote.status].map((s) => (
@@ -171,6 +181,7 @@ function QuoteDetails({ quote, onDeleted }: { quote: Quote; onDeleted: () => voi
             label: t('finance.quotes.validUntil'),
             value: formatDate(quote.valid_until, i18n.language),
           },
+          quote.status !== 'draft' && frozenPrint,
         ]}
       />
       <LinesTable lines={quote.lines} />

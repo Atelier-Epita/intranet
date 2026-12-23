@@ -72,8 +72,8 @@ import { Route as AppSalesIndexRouteImport } from './routes/app/sales/index'
 import { Route as AppSalesCategoriesRouteImport } from './routes/app/sales/categories'
 import { Route as AppSalesDashboardRouteImport } from './routes/app/sales/dashboard'
 import { Route as AppSalesOrdersRouteImport } from './routes/app/sales/orders'
-import { Route as AppSalesProductionRouteImport } from './routes/app/sales/production'
 import { Route as AppSalesPromotionsRouteImport } from './routes/app/sales/promotions'
+import { Route as AppSalesProductionRouteImport } from './routes/app/sales_.production'
 import { Route as FinanceBankCallbackRouteImport } from './routes/finance/bank/callback'
 import { Route as AppAdminRolesIndexRouteImport } from './routes/app/admin/roles/index'
 import { Route as AppAdminRolesRoleIdRouteImport } from './routes/app/admin/roles/$roleId'
@@ -418,15 +418,15 @@ const AppSalesOrdersRoute = AppSalesOrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => AppSalesRoute,
 } as any)
-const AppSalesProductionRoute = AppSalesProductionRouteImport.update({
-  id: '/production',
-  path: '/production',
-  getParentRoute: () => AppSalesRoute,
-} as any)
 const AppSalesPromotionsRoute = AppSalesPromotionsRouteImport.update({
   id: '/promotions',
   path: '/promotions',
   getParentRoute: () => AppSalesRoute,
+} as any)
+const AppSalesProductionRoute = AppSalesProductionRouteImport.update({
+  id: '/sales_/production',
+  path: '/sales/production',
+  getParentRoute: () => AppRoute,
 } as any)
 const FinanceBankCallbackRoute = FinanceBankCallbackRouteImport.update({
   id: '/finance/bank/callback',
@@ -639,8 +639,8 @@ export interface FileRoutesByFullPath {
   '/app/sales/categories': typeof AppSalesCategoriesRoute
   '/app/sales/dashboard': typeof AppSalesDashboardRoute
   '/app/sales/orders': typeof AppSalesOrdersRoute
-  '/app/sales/production': typeof AppSalesProductionRoute
   '/app/sales/promotions': typeof AppSalesPromotionsRoute
+  '/app/sales/production': typeof AppSalesProductionRoute
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
   '/app/admin/': typeof AppAdminIndexRoute
   '/app/borrowing/': typeof AppBorrowingIndexRoute
@@ -729,8 +729,8 @@ export interface FileRoutesByTo {
   '/app/sales/categories': typeof AppSalesCategoriesRoute
   '/app/sales/dashboard': typeof AppSalesDashboardRoute
   '/app/sales/orders': typeof AppSalesOrdersRoute
-  '/app/sales/production': typeof AppSalesProductionRoute
   '/app/sales/promotions': typeof AppSalesPromotionsRoute
+  '/app/sales/production': typeof AppSalesProductionRoute
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
   '/app/admin': typeof AppAdminIndexRoute
   '/app/borrowing': typeof AppBorrowingIndexRoute
@@ -826,8 +826,8 @@ export interface FileRoutesById {
   '/app/sales/categories': typeof AppSalesCategoriesRoute
   '/app/sales/dashboard': typeof AppSalesDashboardRoute
   '/app/sales/orders': typeof AppSalesOrdersRoute
-  '/app/sales/production': typeof AppSalesProductionRoute
   '/app/sales/promotions': typeof AppSalesPromotionsRoute
+  '/app/sales_/production': typeof AppSalesProductionRoute
   '/finance/bank/callback': typeof FinanceBankCallbackRoute
   '/app/admin/': typeof AppAdminIndexRoute
   '/app/borrowing/': typeof AppBorrowingIndexRoute
@@ -923,8 +923,8 @@ export interface FileRouteTypes {
     | '/app/sales/categories'
     | '/app/sales/dashboard'
     | '/app/sales/orders'
-    | '/app/sales/production'
     | '/app/sales/promotions'
+    | '/app/sales/production'
     | '/finance/bank/callback'
     | '/app/admin/'
     | '/app/borrowing/'
@@ -1013,8 +1013,8 @@ export interface FileRouteTypes {
     | '/app/sales/categories'
     | '/app/sales/dashboard'
     | '/app/sales/orders'
-    | '/app/sales/production'
     | '/app/sales/promotions'
+    | '/app/sales/production'
     | '/finance/bank/callback'
     | '/app/admin'
     | '/app/borrowing'
@@ -1109,8 +1109,8 @@ export interface FileRouteTypes {
     | '/app/sales/categories'
     | '/app/sales/dashboard'
     | '/app/sales/orders'
-    | '/app/sales/production'
     | '/app/sales/promotions'
+    | '/app/sales_/production'
     | '/finance/bank/callback'
     | '/app/admin/'
     | '/app/borrowing/'
@@ -1603,19 +1603,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSalesOrdersRouteImport
       parentRoute: typeof AppSalesRoute
     }
-    '/app/sales/production': {
-      id: '/app/sales/production'
-      path: '/production'
-      fullPath: '/app/sales/production'
-      preLoaderRoute: typeof AppSalesProductionRouteImport
-      parentRoute: typeof AppSalesRoute
-    }
     '/app/sales/promotions': {
       id: '/app/sales/promotions'
       path: '/promotions'
       fullPath: '/app/sales/promotions'
       preLoaderRoute: typeof AppSalesPromotionsRouteImport
       parentRoute: typeof AppSalesRoute
+    }
+    '/app/sales_/production': {
+      id: '/app/sales_/production'
+      path: '/sales/production'
+      fullPath: '/app/sales/production'
+      preLoaderRoute: typeof AppSalesProductionRouteImport
+      parentRoute: typeof AppRoute
     }
     '/finance/bank/callback': {
       id: '/finance/bank/callback'
@@ -1964,7 +1964,6 @@ interface AppSalesRouteChildren {
   AppSalesCategoriesRoute: typeof AppSalesCategoriesRoute
   AppSalesDashboardRoute: typeof AppSalesDashboardRoute
   AppSalesOrdersRoute: typeof AppSalesOrdersRoute
-  AppSalesProductionRoute: typeof AppSalesProductionRoute
   AppSalesPromotionsRoute: typeof AppSalesPromotionsRoute
   AppSalesIndexRoute: typeof AppSalesIndexRoute
 }
@@ -1973,7 +1972,6 @@ const AppSalesRouteChildren: AppSalesRouteChildren = {
   AppSalesCategoriesRoute: AppSalesCategoriesRoute,
   AppSalesDashboardRoute: AppSalesDashboardRoute,
   AppSalesOrdersRoute: AppSalesOrdersRoute,
-  AppSalesProductionRoute: AppSalesProductionRoute,
   AppSalesPromotionsRoute: AppSalesPromotionsRoute,
   AppSalesIndexRoute: AppSalesIndexRoute,
 }
@@ -2005,6 +2003,7 @@ interface AppRouteChildren {
   AppProjectsNewRoute: typeof AppProjectsNewRoute
   AppQCodeRoute: typeof AppQCodeRoute
   AppSIdRoute: typeof AppSIdRoute
+  AppSalesProductionRoute: typeof AppSalesProductionRoute
   AppBorrowingIndexRoute: typeof AppBorrowingIndexRoute
   AppEventsIndexRoute: typeof AppEventsIndexRoute
   AppInventoryIndexRoute: typeof AppInventoryIndexRoute
@@ -2041,6 +2040,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsNewRoute: AppProjectsNewRoute,
   AppQCodeRoute: AppQCodeRoute,
   AppSIdRoute: AppSIdRoute,
+  AppSalesProductionRoute: AppSalesProductionRoute,
   AppBorrowingIndexRoute: AppBorrowingIndexRoute,
   AppEventsIndexRoute: AppEventsIndexRoute,
   AppInventoryIndexRoute: AppInventoryIndexRoute,

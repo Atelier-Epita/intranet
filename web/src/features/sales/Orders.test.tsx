@@ -127,15 +127,37 @@ describe('OrdersPage editor', () => {
           variant_sku: 'TS-01-S',
           quantity: 4,
           discount_bp: 1000,
-          sourcing: 'resold',
         },
       ],
       promotions: [{ promotion_id: 'PR1' }],
     });
     const sent = api.find(`POST ${B}/orders`)[0]?.body as { lines: object[] };
     expect(sent.lines[0]).not.toHaveProperty('unit_price_cents');
+    expect(sent.lines[0]).not.toHaveProperty('sourcing');
     await waitFor(() => expect(currentSearch(router)).toContain('panel=order'));
     expect(currentSearch(router)).not.toContain('modal');
+  });
+
+  it('shows why the server refuses a promotion, next to it', async () => {
+    const user = userEvent.setup();
+    mockApi({
+      ...base,
+      [`GET ${B}/orders/O1`]: order(),
+      [`GET ${B}/orders`]: page([order()]),
+      [`PUT ${B}/orders/O1`]: problem(422, 'validation_failed', {
+        fields: { 'promotions[0]': 'min_order' },
+      }),
+    });
+    renderWithRouter(<OrdersPage />, {
+      url: '/app/sales/orders?modal=order-edit&doc=O1',
+      permissions: PERMS,
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'C-PARIS-2026-0001' });
+    await chooseOption(user, 'Appliquer une promotion', /Rentrée/);
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(
+      await within(dialog).findByText("Le montant minimum de commande n'est pas atteint."),
+    ).toBeInTheDocument();
   });
 
   it('adds a free line, shows server field errors and removes the line', async () => {
@@ -435,7 +457,9 @@ describe('Order details actions', () => {
     await user.clear(box(dialog, /Quantité reçue/));
     await user.type(box(dialog, /Quantité reçue/), 'x');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
-    expect(await within(dialog).findByText(/Quantité entière entre 1 et 1000/)).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText(/Nombre entier attendu, à partir de 1/),
+    ).toBeInTheDocument();
     await user.clear(box(dialog, /Quantité reçue/));
     await user.type(box(dialog, /Quantité reçue/), '3');
     await user.type(box(dialog, 'Notes de réception'), 'Deux rayés');

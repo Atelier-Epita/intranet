@@ -47,6 +47,8 @@ export interface CataloguePageProps<T> {
   search?: FilterBarProps['search'];
   filters?: ReactNode;
   onReset?: () => void;
+  /** Right side of the filters (view switch). */
+  end?: ReactNode;
   columns: Column<T>[];
   list: Pick<DataTableProps<T>, 'query' | 'pagination'>;
   /** Selection and bulk actions. */
@@ -135,7 +137,7 @@ export function CataloguePage<T extends Resource>(props: CataloguePageProps<T>) 
         }
       />
       {(search || canDelete) && (
-        <FilterBar search={search} onReset={props.onReset}>
+        <FilterBar search={search} onReset={props.onReset} end={props.end}>
           {props.filters}
           {canDelete && <ToggleField label={t('sales.trash')} checked={trash} onChange={onTrash} />}
         </FilterBar>

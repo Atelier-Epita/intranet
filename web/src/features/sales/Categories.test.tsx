@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem } from '../../test/app';
 import { renderWithRouter } from '../../test/router';
-import { category, SELLER } from '../../test/salesFixtures';
+import { category, effective, SELLER } from '../../test/salesFixtures';
 import { chooseOption } from '../../test/ui';
 import { CategoriesPage } from './CategoriesPage';
 
@@ -42,6 +42,10 @@ describe('CategoriesPage', () => {
     expect(api.find(`POST ${B}`)[0]?.body).toEqual({
       name: 'Textile',
       description: '',
+      parent_id: '',
+      option_groups: [],
+      fields: [],
+      defaults: { kind: '', unit: '', vat_rate_bp: null, sourcing: '', tasks: [] },
       attributes: [
         {
           key: 'taille_du_col',
@@ -52,6 +56,77 @@ describe('CategoriesPage', () => {
         },
       ],
     });
+  });
+
+  it('sets options, personalisation and defaults under a parent', async () => {
+    const user = userEvent.setup();
+    const child = category({ id: 'C2', name: 'Marquage', attributes: [], position: 1 });
+    const api = mockApi({
+      [`GET ${B}`]: page([category(), child]),
+      [`GET ${B}/C1/effective`]: effective({
+        fields: [{ key: 'texte', label: 'Citation', type: 'text', required: true }],
+        option_groups: [{ category_id: 'C9', name: 'Emballage', required: false, max: 0 }],
+        defaults: { unit: 'lot' },
+      }),
+      [`POST ${B}`]: category(),
+    });
+    renderWithRouter(<CategoriesPage />, {
+      url: '/app/sales/categories?modal=category&id=new',
+      permissions: SELLER,
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Nouvelle catégorie' });
+    await user.type(box(dialog, /^Nom/), 'Sweats');
+    await chooseOption(user, 'Catégorie parente', 'Textile', dialog);
+    expect(await within(dialog).findByText('Taille')).toBeInTheDocument();
+    await user.click(within(dialog).getByText("Groupes d'options"));
+    expect(await within(dialog).findByText('Emballage')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter un groupe' }));
+    await user.click(within(dialog).getByText('Personnalisation'));
+    expect(await within(dialog).findByText('Citation')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter un champ' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(within(dialog).getAllByText('Ce champ est obligatoire.')).toHaveLength(2);
+    expect(api.find(`POST ${B}`)).toHaveLength(0);
+    await chooseOption(user, 'Groupe 1', 'Marquage', dialog);
+    await user.type(box(dialog, 'Maximum'), '3');
+    await user.type(box(dialog, 'Champ 1'), 'Texte');
+    await user.click(within(dialog).getByText('Réglages par défaut'));
+    expect(await within(dialog).findByRole('textbox', { name: 'Unité' })).toHaveAttribute(
+      'placeholder',
+      'lot',
+    );
+    await chooseOption(user, 'TVA', /5,5/, dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(api.find(`POST ${B}`)).toHaveLength(1));
+    expect(api.find(`POST ${B}`)[0]?.body).toMatchObject({
+      name: 'Sweats',
+      parent_id: 'C1',
+      option_groups: [{ category_id: 'C2', required: false, max: 3 }],
+      fields: [{ key: 'texte_2', label: 'Texte', type: 'text', required: false, max_length: 500 }],
+      defaults: { kind: '', unit: '', vat_rate_bp: 550, sourcing: '', tasks: [] },
+    });
+  });
+
+  it('shows a required group covering its own category on the right fields', async () => {
+    const user = userEvent.setup();
+    const own = category({
+      attributes: [],
+      option_groups: [{ category_id: 'C2', required: true, max: 0 }],
+    });
+    mockApi({
+      [`GET ${B}`]: page([own, category({ id: 'C2', name: 'Marquage' })]),
+      [`GET ${B}/C1`]: own,
+      [`PUT ${B}/C1`]: problem(422, 'validation_failed', {
+        fields: { parent_id: 'self_required', 'option_groups[0].category_id': 'self_required' },
+      }),
+    });
+    renderWithRouter(<CategoriesPage />, {
+      url: '/app/sales/categories?modal=category&id=C1',
+      permissions: SELLER,
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Textile' });
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(dialog).findAllByText(/ne peut pas contenir l'article/)).toHaveLength(2);
   });
 
   it('locks existing keys and reports schema conflicts', async () => {

@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  categoryFieldErrors,
-  categoryInput,
-  categoryValues,
-  keyFromLabel,
-  MAX_ATTRIBUTES,
-} from './categoryForm';
+import { categoryFieldErrors, categoryInput, categoryValues, MAX_ATTRIBUTES } from './categoryForm';
+import { keyFromLabel } from './optionForm';
 
 describe('keyFromLabel', () => {
   it('derives a snake_case key', () => {
@@ -21,11 +16,16 @@ describe('categoryInput', () => {
     const v = categoryValues({
       id: 'C1',
       version: 1,
+      position: 0,
       name: 'Textile',
       description: '',
+      parent_id: '',
       attributes: [
         { key: 'size', label: 'Taille', type: 'enum', required: true, options: ['S', 'M'] },
       ],
+      option_groups: [],
+      fields: [],
+      defaults: {},
       created_by: 'kc-1',
       created_at: '',
       updated_at: '',
@@ -35,9 +35,13 @@ describe('categoryInput', () => {
     expect(categoryInput(v).input).toEqual({
       name: 'Textile',
       description: '',
+      parent_id: '',
       attributes: [
         { key: 'size', label: 'Taille', type: 'enum', required: true, options: ['S', 'M', 'L'] },
       ],
+      option_groups: [],
+      fields: [],
+      defaults: { kind: '', unit: '', vat_rate_bp: null, sourcing: '', tasks: [] },
     });
   });
 

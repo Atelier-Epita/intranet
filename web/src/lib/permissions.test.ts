@@ -35,9 +35,9 @@ describe('visibleNavItems', () => {
     expect(keys).toEqual(['dashboard', 'inventory', 'borrowing']);
   });
 
-  it('shows sales to production staff without catalogue access', () => {
-    const keys = visibleNavItems(createCan([Permissions.salesItemRead])).map((i) => i.key);
-    expect(keys).toEqual(['dashboard', 'sales']);
+  it('shows projects, not sales, to production staff', () => {
+    const keys = visibleNavItems(createCan([Permissions.projectItemRead])).map((i) => i.key);
+    expect(keys).toEqual(['dashboard', 'projects']);
   });
 
   it('shows borrowing to sheet creators and approvers without read', () => {

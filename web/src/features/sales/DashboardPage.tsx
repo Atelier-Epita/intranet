@@ -2,21 +2,25 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { getDashboard } from '../../api/salesFollow';
-import type { Dashboard, DashboardRow } from '../../api/salesProductionTypes';
+import type { Dashboard, DashboardRow } from '../../api/salesFollowTypes';
 import { QueryState } from '../../app/QueryState';
+import { useSession } from '../../app/SessionContext';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
 import { PanelSection } from '../../components/PanelSection';
+import { ProgressBar } from '../../components/ProgressBar';
 import { StatCard } from '../../components/StatCard';
-import { formatDateTime } from '../../lib/dates';
+import { formatDate } from '../../lib/dates';
 import { formatMoney, formatRate } from '../../lib/money';
+import { Permissions as P } from '../../lib/permissions';
 import { salesKeys } from './access';
 import { OrderStatusBadge } from './orderUi';
-import { ProgressBar } from './productionUi';
 
 function useColumns(lang: string): Column<DashboardRow>[] {
   const { t } = useTranslation();
+  const { can } = useSession();
+  const canOpen = can(P.projectsRead) || can(P.projectItemRead);
   return [
     {
       id: 'number',
@@ -24,8 +28,8 @@ function useColumns(lang: string): Column<DashboardRow>[] {
       isRowHeader: true,
       cell: (r) => (
         <Link
-          to="/app/sales/production"
-          search={{ order: r.order_id }}
+          to="/app/sales/orders"
+          search={{ panel: 'order', id: r.order_id }}
           className="font-medium text-brand-secondary hover:underline"
         >
           {r.number}
@@ -35,7 +39,7 @@ function useColumns(lang: string): Column<DashboardRow>[] {
     {
       id: 'status',
       header: t('sales.orders.fields.status'),
-      cell: (r) => <OrderStatusBadge status={r.status as never} />,
+      cell: (r) => <OrderStatusBadge status={r.status} />,
     },
     {
       id: 'delivery',
@@ -43,7 +47,7 @@ function useColumns(lang: string): Column<DashboardRow>[] {
       hideBelow: 'sm',
       cell: (r) => (
         <span className={r.late ? 'font-medium text-error-primary' : undefined}>
-          {r.delivery_date || '—'}
+          {r.delivery_date ? formatDate(r.delivery_date, lang) : '—'}
           {r.late && ` · ${t('sales.dashboard.lateFlag')}`}
         </span>
       ),
@@ -53,8 +57,22 @@ function useColumns(lang: string): Column<DashboardRow>[] {
       header: t('sales.dashboard.completion'),
       cell: (r) => (
         <span className="flex items-center gap-2">
-          <ProgressBar percent={r.percent} className="w-24" />
-          <span className="tabular-nums">{r.percent}%</span>
+          <ProgressBar
+            percent={r.percent}
+            className="w-20 shrink-0"
+            label={t('sales.dashboard.progressOf', { number: r.number })}
+          />
+          <span className="whitespace-nowrap tabular-nums">{r.percent} %</span>
+          {r.project_id && canOpen && (
+            <Link
+              to="/app/projects"
+              search={{ panel: 'project', id: r.project_id, tab: 'production' }}
+              className="text-brand-secondary hover:underline"
+              aria-label={t('sales.dashboard.openProject', { number: r.number })}
+            >
+              {t('sales.dashboard.project')}
+            </Link>
+          )}
         </span>
       ),
     },
@@ -62,7 +80,8 @@ function useColumns(lang: string): Column<DashboardRow>[] {
       id: 'issues',
       header: t('sales.dashboard.issues'),
       hideBelow: 'md',
-      cell: (r) => t('sales.dashboard.issuesValue', { failed: r.failed_units, blocked: r.blocked }),
+      className: 'tabular-nums',
+      cell: (r) => `${r.failed_units} / ${r.waiting}`,
     },
     {
       id: 'margin',
@@ -79,19 +98,16 @@ function useColumns(lang: string): Column<DashboardRow>[] {
 
 function Summary({ d, lang }: { d: Dashboard; lang: string }) {
   const { t } = useTranslation();
-  const { todo = 0, in_progress: running = 0, done = 0, failed = 0 } = d.progress.tasks;
   const tiles = [
     ['active', String(d.rows.length)],
-    ['completion', `${d.progress.percent}%`],
+    ['completion', `${d.progress.percent} %`],
     ['late', String(d.late), d.late ? 'error' : undefined],
-    ['blocked', String(d.blocked), d.blocked ? 'error' : undefined],
+    ['waiting', String(d.waiting)],
+    ['in_progress', String(d.progress.in_progress)],
     ['rework', `${d.failed_units} / ${d.units} (${formatRate(d.rework_bp, lang)})`],
-    ['tasksOpen', String(todo + running)],
-    ['tasksDone', String(done)],
-    ['tasksFailed', String(failed)],
   ] as const;
   return (
-    <div className="mb-6 grid @3xl:grid-cols-4 @md:grid-cols-2 gap-3">
+    <div className="mb-6 grid @3xl:grid-cols-3 @md:grid-cols-2 gap-3">
       {tiles.map(([key, value, tone]) => (
         <StatCard key={key} label={t(`sales.dashboard.${key}`)} value={value} tone={tone} />
       ))}
@@ -114,38 +130,6 @@ function Body({ d, lang }: { d: Dashboard; lang: string }) {
           empty={<EmptyState title={t('sales.dashboard.empty')} compact />}
         />
       </PanelSection>
-      <div className="mt-6 grid @2xl:grid-cols-2 gap-6">
-        <PanelSection title={t('sales.dashboard.workload')}>
-          {d.workload.length === 0 ? (
-            <p className="text-sm text-tertiary">{t('sales.dashboard.noWorkload')}</p>
-          ) : (
-            <ul className="flex flex-col gap-1 text-sm">
-              {d.workload.map((l) => (
-                <li key={l.assignee ?? ''} className="flex justify-between gap-2">
-                  <span>{l.assignee || t('sales.dashboard.unassigned')}</span>
-                  <span className="text-secondary tabular-nums">
-                    {t('sales.dashboard.loadValue', { todo: l.todo, progress: l.in_progress })}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </PanelSection>
-        <PanelSection title={t('sales.dashboard.activity')}>
-          {d.activity.length === 0 ? (
-            <p className="text-sm text-tertiary">{t('sales.dashboard.noActivity')}</p>
-          ) : (
-            <ul className="flex flex-col gap-1 text-secondary text-sm">
-              {d.activity.map((e) => (
-                <li key={e.id}>
-                  {formatDateTime(e.at, lang)} — {e.actor} —{' '}
-                  {t(`sales.production.events.${e.action}`, { defaultValue: e.action })}
-                </li>
-              ))}
-            </ul>
-          )}
-        </PanelSection>
-      </div>
     </>
   );
 }

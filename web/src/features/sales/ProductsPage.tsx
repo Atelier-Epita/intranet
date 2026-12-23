@@ -21,6 +21,8 @@ import { useSearchText } from '../../lib/useSearchText';
 import { FilterSelect } from '../common/FilterSelect';
 import { salesKeys } from './access';
 import { CataloguePage } from './CataloguePage';
+import { CatalogueViewSwitch } from './CatalogueViewSwitch';
+import { categoryOptions } from './categoryTree';
 import { ProductBulkModal } from './ProductBulkModal';
 import { ProductFormModal } from './ProductFormModal';
 import { ProductImportModal } from './ProductImportModal';
@@ -44,6 +46,7 @@ export function ProductsPage() {
     q,
     kind,
     category_id: category,
+    descendants: category ? true : undefined,
     active,
     deleted: trash || undefined,
   } as ProductFilters;
@@ -120,6 +123,7 @@ export function ProductsPage() {
           count: list.query.data?.items.length,
         }}
         onReset={text || kind || category || active || trash ? reset : undefined}
+        end={<CatalogueViewSwitch />}
         filters={
           <>
             <FilterSelect
@@ -132,7 +136,7 @@ export function ProductsPage() {
               label={t('sales.products.fields.category_id')}
               value={category}
               onChange={setCategory}
-              options={categories.map((c) => ({ id: c.id, label: c.name }))}
+              options={categoryOptions(categories)}
             />
             <FilterSelect
               label={t('sales.products.fields.active')}

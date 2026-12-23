@@ -11,6 +11,7 @@ import {
   quantityToInput,
   type Totals,
 } from '../../lib/money';
+import { type PersonalizationValue, valuesFrom } from '../lines/personalization';
 
 /** Editable line: amounts kept as typed text until validation. */
 export interface LineRow {
@@ -23,10 +24,18 @@ export interface LineRow {
   discount: string;
   /** Inventory item (purchase lines). */
   itemId?: string;
-  /** Catalogue product the line was started from (quotes, invoices; editor state only). */
+  /** Catalogue product the line was started from (quotes, invoices). */
   productId?: string;
-  /** Server ID (purchase lines). */
+  /** Category of the product picked in this form. */
+  categoryId?: string;
+  /** Server ID. */
   id?: string;
+  /** Key of the line it is an option of (quotes, invoices). */
+  parent?: string;
+  /** Units of an option for one unit of its parent: its quantity follows. */
+  ratio?: number;
+  orderLineId?: string;
+  personalization?: PersonalizationValue[];
   /** Deduction line: the quantity is typed positive and sent negative. */
   adjustment?: boolean;
 }
@@ -55,18 +64,30 @@ export function rowsFromLines(
   lines: readonly (Line & { item_id?: string; id?: string })[] | undefined,
   lang = 'fr',
 ): LineRow[] {
-  return (lines ?? []).map((l) => ({
-    key: nextKey(),
-    description: l.description,
-    quantity: quantityToInput(Math.abs(l.quantity), lang),
-    unit: l.unit ?? '',
-    unitPrice: centsToInput(l.unit_price_cents, lang),
-    vatRate: l.vat_rate_bp,
-    discount: percentToInput(l.discount_bp, lang),
-    itemId: l.item_id,
-    id: l.id,
-    ...(l.kind === 'adjustment' ? { adjustment: true } : {}),
-  }));
+  const keys = new Map((lines ?? []).map((l) => [l.id, nextKey()]));
+  const byId = new Map((lines ?? []).map((l) => [l.id, l]));
+  return (lines ?? []).map((l) => {
+    const above = l.parent_id ? byId.get(l.parent_id) : undefined;
+    return {
+      key: (l.id && keys.get(l.id)) || nextKey(),
+      description: l.description,
+      quantity: quantityToInput(Math.abs(l.quantity), lang),
+      unit: l.unit ?? '',
+      unitPrice: centsToInput(l.unit_price_cents, lang),
+      vatRate: l.vat_rate_bp,
+      discount: percentToInput(l.discount_bp, lang),
+      itemId: l.item_id,
+      id: l.id,
+      ...(l.product_id && { productId: l.product_id }),
+      ...(above && {
+        parent: keys.get(above.id),
+        ratio: above.quantity ? l.quantity / above.quantity : undefined,
+      }),
+      ...(l.order_line_id && { orderLineId: l.order_line_id }),
+      ...(l.personalization?.length && { personalization: valuesFrom(l.personalization) }),
+      ...(l.kind === 'adjustment' ? { adjustment: true } : {}),
+    };
+  });
 }
 
 /** Parsed amounts of a row, undefined while a field is invalid. */

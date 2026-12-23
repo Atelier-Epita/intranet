@@ -3,10 +3,15 @@ import type { Line } from '../../api/financeTypes';
 import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { formatMoney, formatQuantity, formatRate } from '../../lib/money';
+import { LinesView } from '../lines/LinesView';
+import { hasLayout } from './PrintFields';
 
 type Row = Line & { key: string };
 
-/** Read-only lines of a document (amounts computed by the server). */
+/**
+ * Read-only lines of a document (amounts computed by the server): a table, or a tree as soon as a
+ * line has options or a personalisation.
+ */
 export function LinesTable({ lines }: { lines: readonly Line[] | undefined }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -55,6 +60,28 @@ export function LinesTable({ lines }: { lines: readonly Line[] | undefined }) {
       cell: (l) => formatMoney(l.net_cents ?? 0, lang),
     },
   ];
+  if (hasLayout(lines)) {
+    return (
+      <LinesView
+        label={t('finance.lines.title')}
+        lines={rows.map((l) => ({
+          key: l.id ?? l.key,
+          parent: l.parent_id || undefined,
+          description: l.description,
+          notes: [
+            t('finance.lines.vatAt', { rate: formatRate(l.vat_rate_bp, lang) }),
+            l.discount_bp
+              ? t('finance.lines.discountOf', { rate: formatRate(l.discount_bp, lang) })
+              : undefined,
+          ],
+          quantity: `${formatQuantity(l.quantity, lang)} ${l.unit ?? ''}`.trim(),
+          price: formatMoney(l.unit_price_cents, lang),
+          net: formatMoney(l.net_cents ?? 0, lang),
+          personalization: l.personalization,
+        }))}
+      />
+    );
+  }
   return (
     <DataTable
       label={t('finance.lines.title')}

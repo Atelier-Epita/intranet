@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import {
   createInvoice,
   createQuote,
+  financeArn,
   getInvoice,
   getQuote,
   previewInvoice,
@@ -15,23 +16,20 @@ import {
   type Quote,
   type QuoteInput,
 } from '../../api/financeTypes';
-import { useSession } from '../../app/SessionContext';
 import { DateField } from '../../components/form/DateField';
 import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextAreaField, TextInput } from '../../components/form/fields';
 import { bindFields, useFormValues } from '../../components/form/formValues';
 import { LoadedForm } from '../../components/form/LoadedForm';
 import { useFormSave } from '../../components/form/useFormSave';
-import { centsToInput } from '../../lib/money';
-import { Permissions } from '../../lib/permissions';
 import { SiteField } from '../common/SiteField';
 import { ProjectPicker } from '../projects/ProjectPicker';
-import { catalogPrice } from '../sales/orderForm';
-import { ProductPicker } from '../sales/pickers';
+import { Fold } from '../sales/Fold';
+import { DocumentLines } from './DocumentLines';
 import type { EditorProps } from './DocumentListPage';
 import { type DocKind, docInput, docValues } from './docForm';
-import { LineEditor } from './LineEditor';
 import { PreviewButton } from './PreviewButton';
+import { PrintFields } from './PrintFields';
 import { PartyPicker } from './pickers';
 import { financeKeys } from './queries';
 import { useStoreDoc } from './useStoreDoc';
@@ -65,7 +63,6 @@ function EditorForm({
   onCreated,
 }: Omit<DocumentEditorModalProps, 'id'> & { doc?: Quote | Invoice }) {
   const { t, i18n } = useTranslation();
-  const { can } = useSession();
   const store = useStoreDoc(`${kind}s`);
   const [v, set] = useFormValues(() => docValues(doc, i18n.language));
   const { check, errors, modal } = useFormSave({
@@ -96,7 +93,9 @@ function EditorForm({
         <PreviewButton
           prepare={check}
           fetch={(input) =>
-            kind === 'quote' ? previewQuote(input as QuoteInput) : previewInvoice(input)
+            kind === 'quote'
+              ? previewQuote({ ...(input as QuoteInput), id: doc?.id })
+              : previewInvoice({ ...input, id: doc?.id })
           }
         />
       }
@@ -135,43 +134,16 @@ function EditorForm({
           </>
         )}
       </div>
-      <LineEditor
+      <DocumentLines
         rows={v.rows}
         onChange={(rows) => set({ rows })}
         errors={errors}
-        extra={
-          can(Permissions.salesProductRead)
-            ? (row, update, i) => (
-                <ProductPicker
-                  aria-label={t('finance.lines.productSearch', { n: i + 1 })}
-                  label={t('finance.lines.product')}
-                  value={row.productId ?? ''}
-                  activeOnly
-                  bundles
-                  onChange={(id, product) =>
-                    update(
-                      product
-                        ? {
-                            productId: id,
-                            description: product.name,
-                            unit: product.unit,
-                            unitPrice: centsToInput(
-                              catalogPrice(
-                                product,
-                                product.variants.find((x) => x.active)?.sku ?? '',
-                              ),
-                              i18n.language,
-                            ),
-                            vatRate: product.vat_rate_bp,
-                          }
-                        : { productId: id || undefined },
-                    )
-                  }
-                />
-              )
-            : undefined
-        }
+        owner={doc && financeArn(doc.site_id, kind, doc.id)}
+        keepOptions={doc !== undefined && 'kind' in doc && doc.kind === 'credit_note'}
       />
+      <Fold title={t('finance.print.title')} defaultOpen={false}>
+        <PrintFields value={v.print} onChange={(print) => set({ print })} />
+      </Fold>
       {kind === 'invoice' && (
         <TextInput
           label={t('finance.invoices.exemption')}

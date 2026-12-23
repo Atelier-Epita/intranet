@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { order, orderLine, product } from '../../test/salesFixtures';
+import { orderFieldErrors, orderInput, orderValues } from './orderForm';
 import {
   catalogPrice,
-  invoiceRequest,
+  lineAmounts,
   lineFromProduct,
+  linesFromOrder,
   lineTotal,
   newLine,
-  orderFieldErrors,
-  orderInput,
-  orderValues,
+  sourcingOf,
   withVariant,
-} from './orderForm';
+} from './orderLines';
 
 const T = product({
   variants: [
@@ -23,7 +23,14 @@ describe('catalogue lines', () => {
   it('prices a variant and defaults the sourcing', () => {
     expect(catalogPrice(T, 'TS-01-XL')).toBe(1450);
     expect(catalogPrice(T, '')).toBe(1250);
-    expect(lineFromProduct({ ...T, kind: 'service' }, newLine()).sourcing).toBe('service_only');
+    // Left to the server, which applies the same rule.
+    expect(lineFromProduct(T, newLine()).sourcing).toBe('');
+    expect(sourcingOf({ sourcing: '', kind: 'good' }, undefined)).toBe('resold');
+    expect(sourcingOf({ sourcing: '', kind: 'service' }, undefined)).toBe('service_only');
+    expect(sourcingOf({ sourcing: '', kind: 'good' }, 'customer_supplied')).toBe(
+      'customer_supplied',
+    );
+    expect(sourcingOf({ sourcing: 'resold', kind: 'good' }, 'customer_supplied')).toBe('resold');
   });
 
   it('fills a line from a product and follows the variant price until edited', () => {
@@ -34,7 +41,7 @@ describe('catalogue lines', () => {
       description: 'T-shirt brodé',
       price: '12,50',
       vat: '2000',
-      sourcing: 'resold',
+      sourcing: '',
       catalog_price: 1250,
     });
     expect(withVariant(T, line, 'TS-01-XL', 'fr')).toMatchObject({
@@ -52,7 +59,7 @@ describe('catalogue lines', () => {
 });
 
 describe('orderValues', () => {
-  it('keeps top-level lines only and maps promotion lines to their index', () => {
+  it('leaves the bundle components out and maps the promotion lines', () => {
     const o = order({
       lines: [
         orderLine({ id: 'L1', discount_bp: 500 }),
@@ -78,7 +85,77 @@ describe('orderValues', () => {
     expect(v.lines.map((l) => l.id)).toEqual(['L1', 'L3']);
     expect(v.lines[0]).toMatchObject({ discount: '5', price: '12,50', quantity: '2' });
     expect(v.lines[1]?.product_id).toBe('');
-    expect(v.promotions).toEqual([{ promotion_id: 'PR1', name: 'Rentrée', code: '', lines: [1] }]);
+    expect(v.promotions).toEqual([
+      { promotion_id: 'PR1', name: 'Rentrée', code: '', lines: [v.lines[1]?.key] },
+    ]);
+  });
+});
+
+describe('lines with options', () => {
+  const saved = [
+    orderLine({ id: 'L1', quantity: 10, file_ids: ['F9'] }),
+    orderLine({
+      id: 'L2',
+      parent_line_id: 'L1',
+      kind: 'option',
+      per_parent: 2,
+      quantity: 20,
+      product_id: 'P2',
+      unit_price_cents: 300,
+      invoiced_quantity: 1,
+      personalization: [
+        { key: 'text', label: 'Texte', type: 'text', text: 'Judo' },
+        {
+          key: 'design',
+          label: 'Visuel',
+          type: 'image',
+          files: [{ id: 'F1', name: 'logo.png', content_type: 'image/png' }],
+        },
+      ],
+    }),
+    orderLine({ id: 'L3', parent_line_id: 'L1', kind: 'component' }),
+  ];
+
+  it('goes through the form without losing anything', () => {
+    const lines = linesFromOrder(saved);
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toMatchObject({ parent: lines[0]?.key, quantity: '2', invoiced: true });
+    const { input } = orderInput({ ...orderValues(), site_id: 'paris', lines }, { amend: false });
+    expect(input?.lines).toHaveLength(1);
+    expect(input?.lines[0]).toMatchObject({
+      id: 'L1',
+      quantity: 10,
+      file_ids: ['F9'],
+      options: [
+        {
+          id: 'L2',
+          quantity: 2,
+          personalization: [
+            { key: 'text', text: 'Judo' },
+            { key: 'design', file_ids: ['F1'] },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('multiplies the options by their line and adds them up', () => {
+    const lines = linesFromOrder(saved);
+    const [root = '', option = ''] = lines.map((l) => l.key);
+    const amounts = lineAmounts(lines, () => false);
+    expect(amounts.get(option)).toEqual({ quantity: 20, net: 6000, total: 6000 });
+    expect(amounts.get(root)).toEqual({ quantity: 10, net: 12500, total: 18500 });
+    const free = lineAmounts(lines, (l) => l.key === root);
+    expect(free.get(root)).toEqual({ quantity: 10, net: 0, total: 6000 });
+    const invalid = lines.map((l) => (l.key === root ? { ...l, quantity: 'x' } : l));
+    expect(lineAmounts(invalid, () => false).size).toBe(0);
+  });
+
+  it('reports the errors of an option under the key of the server', () => {
+    const lines = linesFromOrder(saved).map((l) => (l.parent ? { ...l, quantity: '0' } : l));
+    expect(
+      orderInput({ ...orderValues(), site_id: 'paris', lines }, { amend: false }).errors,
+    ).toEqual({ 'lines[0].options[0].quantity': 'quantity_range' });
   });
 });
 
@@ -130,18 +207,32 @@ describe('orderInput', () => {
     expect(edited?.lines[0]).toMatchObject({ unit_price_cents: 900, vat_rate_bp: 1000 });
   });
 
-  it('applies promotions by ID or by code, with their lines', () => {
+  it('applies promotions by ID or by code, to lines and options', () => {
+    const root = free();
+    const options = [
+      { ...free(), parent: root.key },
+      { ...free(), parent: root.key },
+    ];
     const { input } = orderInput(
       {
         ...values(),
+        lines: [root, ...options],
         promotions: [
-          { promotion_id: 'PR1', name: 'x', code: '', lines: [0] },
+          {
+            promotion_id: 'PR1',
+            name: 'x',
+            code: '',
+            lines: [root.key, options[1]?.key ?? '', 'removed'],
+          },
           { promotion_id: '', name: 'y', code: ' PROMO ', lines: [] },
         ],
       },
       { amend: false },
     );
-    expect(input?.promotions).toEqual([{ promotion_id: 'PR1', lines: [0] }, { code: 'PROMO' }]);
+    expect(input?.promotions).toEqual([
+      { promotion_id: 'PR1', lines: [0], option_lines: ['0.1'] },
+      { code: 'PROMO' },
+    ]);
   });
 
   it('validates the fields', () => {
@@ -177,6 +268,8 @@ describe('orderFieldErrors', () => {
         'lines[0].discount_bp': 'range',
         'lines[0].attributes.size': 'number',
         'lines[1].quantity': 'below_invoiced',
+        'lines[0].options': 'max',
+        'lines[0].options[0].options': 'required',
         reason: 'required',
       }),
     ).toEqual({
@@ -184,54 +277,9 @@ describe('orderFieldErrors', () => {
       'lines[0].discount_bp': 'percent',
       'lines[0].attributes.size': 'attr_number',
       'lines[1].quantity': 'below_invoiced',
+      'lines[0].options': 'options_max',
+      'lines[0].options[0].options': 'options_required',
       reason: 'required',
     });
-  });
-});
-
-describe('invoiceRequest', () => {
-  const base = {
-    mode: 'full' as const,
-    deposit: '30',
-    quantities: {},
-    service_date: '',
-    notes: '',
-  };
-  const left = { L1: 2, L2: 5 };
-
-  it('builds a full invoice with optional date and notes', () => {
-    expect(invoiceRequest(base, left).input).toEqual({ mode: 'full' });
-    expect(
-      invoiceRequest({ ...base, service_date: '2026-03-01', notes: ' Merci ' }, left).input,
-    ).toEqual({ mode: 'full', service_date: '2026-03-01', notes: 'Merci' });
-    expect(invoiceRequest({ ...base, service_date: 'x' }, left).errors).toEqual({
-      service_date: 'date',
-    });
-  });
-
-  it('builds a deposit invoice', () => {
-    expect(invoiceRequest({ ...base, mode: 'deposit' }, left).input).toEqual({
-      mode: 'deposit',
-      deposit_bp: 3000,
-    });
-    expect(invoiceRequest({ ...base, mode: 'deposit', deposit: '0' }, left).errors).toEqual({
-      deposit: 'percent',
-    });
-    expect(invoiceRequest({ ...base, mode: 'deposit', deposit: '101' }, left).errors).toEqual({
-      deposit: 'percent',
-    });
-  });
-
-  it('builds a delivery invoice from the quantities left', () => {
-    expect(
-      invoiceRequest({ ...base, mode: 'delivery', quantities: { L1: '2', L2: '' } }, left).input,
-    ).toEqual({ mode: 'delivery', lines: [{ line_id: 'L1', quantity: 2 }] });
-    expect(invoiceRequest({ ...base, mode: 'delivery', quantities: {} }, left).errors).toEqual({
-      quantities: 'required',
-    });
-    expect(
-      invoiceRequest({ ...base, mode: 'delivery', quantities: { L1: '3', L2: '1.5' } }, left)
-        .errors,
-    ).toEqual({ 'quantities.L1': 'quantity_range', 'quantities.L2': 'quantity_range' });
   });
 });

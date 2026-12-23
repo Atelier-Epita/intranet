@@ -32,13 +32,19 @@ describe('QrResolvePage', () => {
   });
 
   it('opens the production item of a P- code', async () => {
-    mockApi({ 'GET /v1/sales/items/by-code/P-7K3QZ0MD': { id: 'I1' } });
+    mockApi({ 'GET /v1/projects/items/by-code/P-7K3QZ0MD': { id: 'I1', project_id: 'PR1' } });
     const { router } = renderWithRouter(<QrResolvePage code="P-7K3QZ0MD" />, {
       url: '/app/q/P-7K3QZ0MD',
       permissions: perms,
     });
-    await waitFor(() => expect(router.state.location.pathname).toBe('/app/sales/production'));
-    expect(router.state.location.search).toMatchObject({ panel: 'item', id: 'I1' });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/projects'));
+    expect(router.state.location.search).toMatchObject({
+      panel: 'project',
+      id: 'PR1',
+      tab: 'production',
+      modal: 'production-item',
+      item: 'I1',
+    });
   });
 
   it('opens the location of an L- code', async () => {

@@ -167,8 +167,6 @@
     "userLinkHint": "Type at least 2 characters to search a member."
   },
   "lines": {
-    "product": "Catalogue product",
-    "productSearch": "Line {{n}}: catalogue product",
     "title": "Lines",
     "empty": "No lines.",
     "description": "Description",
@@ -182,7 +180,17 @@
     "remove": "Remove line {{n}}",
     "adjustment": "Deduction (discount or deposit): its amount is taken off the total.",
     "cellLabel": "{{field}}, line {{n}}",
-    "countError": "Add between 1 and 200 lines."
+    "countError": "Add between 1 and 200 lines.",
+    "descriptionPlaceholder": "Free text, or the name of a catalogue article",
+    "suggestions": "Catalogue articles",
+    "suggested_one": "{{count}} article suggested",
+    "suggested_other": "{{count}} articles suggested",
+    "linked": "Catalogue article",
+    "unlink": "Unlink line {{n}} from the article",
+    "attachLater": "Save the draft first to attach a file.",
+    "countErrorDocument": "Between 1 and 500 lines.",
+    "vatAt": "VAT {{rate}}",
+    "discountOf": "Discount {{rate}}"
   },
   "totals": {
     "preview": "Totals preview",
@@ -260,7 +268,8 @@
     "fromQuote": "From quote",
     "creditCreated": "Draft credit note created.",
     "editTitle": "Edit the draft invoice",
-    "issued": "Document issued."
+    "issued": "Document issued.",
+    "creditPartialHint": "Start from the lines of the invoice: remove the ones not concerned and adjust the quantities."
   },
   "payments": {
     "tabs": {
@@ -646,5 +655,20 @@
     "fileHint": ".zip file with main.typ, the images and the fonts (5 MB at most).",
     "submit": "Publish",
     "published": "Template published."
+  },
+  "print": {
+    "title": "PDF layout",
+    "hint": "Only changes the PDF: the document always keeps all its lines and their options.",
+    "options": "Options",
+    "layouts": {
+      "tree": "Under each article",
+      "summary": "Summed up at the end"
+    },
+    "personalization": "Personalisations",
+    "personalizationHint": "Texts and file names. The files are never attached.",
+    "images": "Images",
+    "imagesHint": "Each image once, at the end of the document.",
+    "once": "For this download only; edit the draft to keep this choice.",
+    "frozen": "Frozen: the document is already sent or issued."
   }
 }

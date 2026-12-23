@@ -167,8 +167,6 @@
     "userLinkHint": "Tapez au moins 2 caractères pour rechercher un membre."
   },
   "lines": {
-    "product": "Produit du catalogue",
-    "productSearch": "Ligne {{n}} : produit du catalogue",
     "title": "Lignes",
     "empty": "Aucune ligne.",
     "description": "Désignation",
@@ -182,7 +180,17 @@
     "remove": "Retirer la ligne {{n}}",
     "adjustment": "Déduction (remise ou acompte) : son montant est retiré du total.",
     "cellLabel": "{{field}}, ligne {{n}}",
-    "countError": "Ajoutez entre 1 et 200 lignes."
+    "countError": "Ajoutez entre 1 et 200 lignes.",
+    "descriptionPlaceholder": "Texte libre, ou nom d'un article du catalogue",
+    "suggestions": "Articles du catalogue",
+    "suggested_one": "{{count}} article proposé",
+    "suggested_other": "{{count}} articles proposés",
+    "linked": "Article du catalogue",
+    "unlink": "Détacher la ligne {{n}} de l'article",
+    "attachLater": "Enregistrez d'abord le brouillon pour joindre un fichier.",
+    "countErrorDocument": "Entre 1 et 500 lignes.",
+    "vatAt": "TVA {{rate}}",
+    "discountOf": "Remise {{rate}}"
   },
   "totals": {
     "preview": "Aperçu des totaux",
@@ -260,7 +268,8 @@
     "fromQuote": "Issue du devis",
     "creditCreated": "Brouillon d'avoir créé.",
     "editTitle": "Modifier le brouillon de facture",
-    "issued": "Document émis."
+    "issued": "Document émis.",
+    "creditPartialHint": "Partez des lignes de la facture : retirez celles qui ne sont pas concernées et ajustez les quantités."
   },
   "payments": {
     "tabs": {
@@ -646,5 +655,20 @@
     "fileHint": "Fichier .zip avec main.typ, les images et les polices (5 Mo maximum).",
     "submit": "Publier",
     "published": "Modèle publié."
+  },
+  "print": {
+    "title": "Présentation du PDF",
+    "hint": "Change seulement le PDF : le document garde toujours toutes ses lignes et leurs options.",
+    "options": "Options",
+    "layouts": {
+      "tree": "Sous chaque article",
+      "summary": "Résumées à la fin"
+    },
+    "personalization": "Personnalisations",
+    "personalizationHint": "Textes et noms des fichiers. Les fichiers ne sont jamais joints.",
+    "images": "Images",
+    "imagesHint": "Chaque image une seule fois, à la fin du document.",
+    "once": "Pour ce téléchargement seulement ; modifiez le brouillon pour garder ce choix.",
+    "frozen": "Figée : le document est déjà envoyé ou émis."
   }
 }

@@ -7,7 +7,7 @@ import { SelectField, TextAreaField, TextInput } from '../../components/form/fie
 import { bindFields, useFormValues } from '../../components/form/formValues';
 import { useFormSave } from '../../components/form/useFormSave';
 import { Callout } from '../finance/ui';
-import { type InvoiceValues, invoiceRequest } from './orderForm';
+import { type InvoiceValues, invoiceRequest } from './invoiceForm';
 
 interface DialogProps {
   order: Order;

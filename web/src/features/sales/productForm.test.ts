@@ -21,6 +21,7 @@ function product(o: Partial<Product> = {}): Product {
   return {
     id: 'P1',
     version: 1,
+    position: 0,
     sku: 'TS-01',
     name: 'T-shirt',
     description: '',
@@ -38,6 +39,8 @@ function product(o: Partial<Product> = {}): Product {
     variants: [{ sku: 'TS-01-S', values: { size: 'S' }, price_delta_cents: -150, active: true }],
     components: [],
     tasks: [{ name: 'Presser', mode: 'per_unit' }],
+    option_groups: [],
+    fields: [],
     created_by: 'kc-1',
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',

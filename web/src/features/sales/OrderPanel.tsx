@@ -1,33 +1,29 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Button } from '@ui/base/buttons/button';
-import { Edit01, Trash01 } from '@untitledui/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { changeOrderStatus, createOrderQuote, deleteOrder, getOrder } from '../../api/sales';
-import { createOrderProject, syncOrderProduction } from '../../api/salesProduction';
-import type { Order, OrderStatus } from '../../api/salesTypes';
-import { ActionBar } from '../../components/ActionBar';
+import { getOrder } from '../../api/sales';
+import type { Order } from '../../api/salesTypes';
+import { useSession } from '../../app/SessionContext';
 import { DetailList } from '../../components/DetailList';
+import type { FieldErrors } from '../../components/form/errors';
 import { DocModal } from '../../components/overlay/DocModal';
-import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PanelSection } from '../../components/PanelSection';
-import { toast } from '../../components/toast';
 import { formatDate } from '../../lib/dates';
+import { Permissions as P } from '../../lib/permissions';
 import { useSiteName } from '../common/SiteField';
 import { TotalsView } from '../finance/TotalsView';
 import { salesKeys } from './access';
-import { MutationErrors } from './MutationErrors';
-import {
-  OrderDocuments,
-  OrderLinesTable,
-  OrderPromotionsList,
-  OrderRevisions,
-} from './OrderDetails';
+import { OrderActions } from './OrderActions';
+import { OrderDocuments, OrderPromotionsList, OrderRevisions } from './OrderDetails';
 import { InvoiceDialog, ReceiptDialog } from './OrderDialogs';
+import { OrderLinesView } from './OrderLinesView';
+import { OrderMissing, useOrderMissing } from './OrderMissing';
+import { OrderProduction, ProjectDialog } from './OrderProject';
 import { OrderStock } from './OrderStock';
 import { CustomerName, OrderStatusBadge } from './orderUi';
+import { PurchasesDialog } from './PurchasesPanel';
 
 /** Order details (`?panel=order&id=…`): details, workflow actions, documents and revisions. */
 export function OrderPanel() {
@@ -48,173 +44,47 @@ export function OrderPanel() {
   );
 }
 
-/** Action answering the updated order. */
-function useOrderAction<V = void>(
-  run: (input: V) => Promise<Order>,
-  success: string,
-  refresh: (order: Order) => void,
-) {
-  return useMutation({
-    mutationFn: run,
-    onSuccess: (order) => {
-      refresh(order);
-      toast.success(success);
-    },
-  });
-}
-
 function OrderDetails({ order, onDeleted }: { order: Order; onDeleted: () => void }) {
   const { t, i18n } = useTranslation();
+  const session = useSession();
   const client = useQueryClient();
   const navigate = useNavigate();
-  const editor = useRouteOverlay('order-edit', { idKey: 'doc' });
-  const dialog = useActionDialog();
+  const editor = useRouteOverlay('order-edit', { idKey: 'doc', keys: ['line'] });
+  const purchases = useRouteOverlay('purchases', { param: 'dialog', idKey: 'dialog' });
   const siteName = useSiteName();
-  const [invoicing, setInvoicing] = useState(false);
+  const [asking, setAsking] = useState<'invoice' | 'project'>();
   const [receiving, setReceiving] = useState<string | null>(null);
+  // An answer of the server is only about the version it refused.
+  const [refused, setRefused] = useState<{ version: number; fields: FieldErrors }>();
+  const missing = useOrderMissing(
+    order,
+    refused?.version === order.version ? refused.fields : undefined,
+  );
   const can = order.capabilities;
+  const canFollow = session.can(P.salesDashboardRead);
   const refresh = (o: Order) => {
     client.setQueryData(salesKeys.order(o.id), o);
     void client.invalidateQueries({ queryKey: salesKeys.orders() });
     void client.invalidateQueries({ queryKey: salesKeys.stock(o.id) });
   };
-  const move = useOrderAction(
-    (status: OrderStatus) => changeOrderStatus(order.id, status),
-    t('sales.orders.statusChanged'),
-    refresh,
-  );
-  const quote = useOrderAction(
-    () => createOrderQuote(order.id),
-    t('sales.orders.quoteCreated'),
-    refresh,
-  );
-  const project = useOrderAction(
-    () => createOrderProject(order.id),
-    t('sales.production.projectCreated'),
-    refresh,
-  );
-  const sync = useMutation({
-    mutationFn: () => syncOrderProduction(order.id),
-    onSuccess: (r) => {
-      void client.invalidateQueries({ queryKey: salesKeys.items() });
-      toast.success(
-        t('sales.production.synced', { created: r.created, cancelled: r.cancelled, kept: r.kept }),
-      );
-    },
-  });
-  const confirm = (status: 'confirmed' | 'cancelled', destructive = false) =>
-    dialog.ask({
-      title: t(`sales.orders.confirmMove.${status}`, { number: order.number }),
-      description: t(`sales.orders.confirmMoveHint.${status}`, { defaultValue: '' }) || undefined,
-      confirmLabel: t(`sales.orders.moveTo.${status}`),
-      destructive,
-      success: t('sales.orders.statusChanged'),
-      run: async () => refresh(await changeOrderStatus(order.id, status)),
-    });
 
   return (
     <div className="flex flex-col gap-6">
-      <ActionBar>
-        {can.edit && (
-          <Button
-            color="secondary"
-            size="sm"
-            iconLeading={Edit01}
-            onPress={() => editor.open({ doc: order.id })}
-          >
-            {t('common.edit')}
-          </Button>
-        )}
-        {can.confirm && (
-          <Button size="sm" onPress={() => confirm('confirmed')}>
-            {t('sales.orders.moveTo.confirmed')}
-          </Button>
-        )}
-        {can.advance && order.next_status && (
-          <Button
-            size="sm"
-            isLoading={move.isPending}
-            showTextWhileLoading
-            onPress={() => move.mutate(order.next_status as OrderStatus)}
-          >
-            {t(`sales.orders.moveTo.${order.next_status}`)}
-          </Button>
-        )}
-        {can.project && (
-          <Button
-            size="sm"
-            isLoading={project.isPending}
-            showTextWhileLoading
-            onPress={() => project.mutate()}
-          >
-            {t('sales.production.createProject')}
-          </Button>
-        )}
-        {order.project_id && can.sync && (
-          <Button
-            color="secondary"
-            size="sm"
-            isLoading={sync.isPending}
-            showTextWhileLoading
-            onPress={() => sync.mutate()}
-          >
-            {t('sales.production.sync')}
-          </Button>
-        )}
-        {order.project_id && (
-          <Button
-            color="secondary"
-            size="sm"
-            onPress={() => navigate({ to: '/app/sales/production', search: { order: order.id } })}
-          >
-            {t('sales.production.open')}
-          </Button>
-        )}
-        {can.quote && (
-          <Button
-            color="secondary"
-            size="sm"
-            isLoading={quote.isPending}
-            showTextWhileLoading
-            onPress={() => quote.mutate()}
-          >
-            {t('sales.orders.generateQuote')}
-          </Button>
-        )}
-        {can.invoice && (
-          <Button color="secondary" size="sm" onPress={() => setInvoicing(true)}>
-            {t('sales.orders.generateInvoice')}
-          </Button>
-        )}
-        {can.cancel && (
-          <Button
-            color="secondary-destructive"
-            size="sm"
-            onPress={() => confirm('cancelled', true)}
-          >
-            {t('sales.orders.moveTo.cancelled')}
-          </Button>
-        )}
-        {can.delete && (
-          <Button
-            color="secondary-destructive"
-            size="sm"
-            iconLeading={Trash01}
-            onPress={() =>
-              dialog.askDelete({
-                title: t('sales.orders.deleteConfirm', { number: order.number }),
-                success: t('sales.deleted'),
-                run: () => deleteOrder(order.id),
-                invalidate: salesKeys.orders(),
-                onDone: onDeleted,
-              })
-            }
-          >
-            {t('common.delete')}
-          </Button>
-        )}
-      </ActionBar>
-      <MutationErrors of={[move, quote, project, sync]} />
+      <OrderActions
+        order={order}
+        isIncomplete={missing.length > 0}
+        onEdit={() => editor.open({ doc: order.id })}
+        onInvoice={() => setAsking('invoice')}
+        onProject={() => setAsking('project')}
+        onPurchases={canFollow ? () => purchases.open() : undefined}
+        onChanged={refresh}
+        onRefused={(fields) => setRefused({ version: order.version, fields })}
+        onDeleted={onDeleted}
+      />
+      <OrderMissing
+        items={missing}
+        onOpen={can.edit ? (line) => editor.open({ doc: order.id, line }) : undefined}
+      />
       <DetailList
         rows={[
           [
@@ -230,7 +100,8 @@ function OrderDetails({ order, onDeleted }: { order: Order; onDeleted: () => voi
           [t('sales.orders.fields.revision'), order.revision > 0 && String(order.revision)],
         ]}
       />
-      <OrderLinesTable order={order} onReceive={can.receive ? setReceiving : undefined} />
+      <OrderProduction order={order} />
+      <OrderLinesView order={order} onReceive={can.receive ? setReceiving : undefined} />
       <OrderPromotionsList order={order} />
       <OrderStock order={order} />
       <TotalsView totals={order.totals} title={t('finance.totals.saved')} />
@@ -250,9 +121,18 @@ function OrderDetails({ order, onDeleted }: { order: Order; onDeleted: () => voi
           <OrderRevisions orderId={order.id} />
         </PanelSection>
       )}
-      {dialog.element}
-      {invoicing && (
-        <InvoiceDialog order={order} onClose={() => setInvoicing(false)} onDone={refresh} />
+      {asking === 'invoice' && (
+        <InvoiceDialog order={order} onClose={() => setAsking(undefined)} onDone={refresh} />
+      )}
+      {asking === 'project' && (
+        <ProjectDialog
+          order={order}
+          onClose={() => setAsking(undefined)}
+          onDone={(o) => {
+            refresh(o);
+            void client.invalidateQueries({ queryKey: ['projects'] });
+          }}
+        />
       )}
       {receiving && (
         <ReceiptDialog
@@ -261,6 +141,9 @@ function OrderDetails({ order, onDeleted }: { order: Order; onDeleted: () => voi
           onClose={() => setReceiving(null)}
           onDone={refresh}
         />
+      )}
+      {canFollow && (
+        <PurchasesDialog order={order.id} isOpen={purchases.isOpen} onClose={purchases.close} />
       )}
     </div>
   );

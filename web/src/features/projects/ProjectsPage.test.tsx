@@ -142,8 +142,8 @@ describe('ProjectFormModal', () => {
       [`GET ${P}`]: project(),
     });
     const { router } = renderPage('/app/projects?modal=project-new');
-    const dialog = await screen.findByRole('dialog', { name: 'Nouveau projet' });
-    await user.click(within(dialog).getByRole('button', { name: 'Créer le projet' }));
+    // Without presets, the form comes at once.
+    await user.click(await screen.findByRole('button', { name: 'Créer le projet' }));
     expect(screen.getAllByText('Ce champ est obligatoire.')).toHaveLength(2);
     await user.type(screen.getByRole('textbox', { name: 'Nom' }), 'Robot danseur');
     await chooseOption(user, /Choisir un site/, 'Paris');

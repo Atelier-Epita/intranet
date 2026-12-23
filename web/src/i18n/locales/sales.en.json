@@ -1,11 +1,10 @@
 {
   "navLabel": "Sales sections",
   "sections": {
-    "products": "Products",
+    "products": "Catalogue",
     "categories": "Categories",
     "orders": "Orders",
     "promotions": "Promotions",
-    "production": "Production",
     "dashboard": "Dashboard"
   },
   "open": "Open",
@@ -23,9 +22,9 @@
     "design": "Design"
   },
   "kindHints": {
-    "good": "Item sold as is or made (t-shirt, mug…).",
+    "good": "Item sold as is or made.",
     "service": "Work billed per unit or per hour (cutting, printing…).",
-    "design": "File or pattern made for the customer (logo, embroidery…)."
+    "design": "File or pattern made for the customer (logo, drawing, 3D model…)."
   },
   "taskModes": {
     "per_order": "Once per order",
@@ -106,7 +105,7 @@
   },
   "categories": {
     "new": "New category",
-    "intro": "A category groups products and defines the attributes to fill in (size, colour, material…).",
+    "intro": "A category groups products and defines the attributes to fill in (dimensions, finish…).",
     "empty": "No categories yet.",
     "trashEmpty": "The trash is empty.",
     "deleteConfirm": "Delete the category “{{name}}”?",
@@ -121,13 +120,16 @@
       "key": "Key",
       "type": "Type",
       "required": "Required",
-      "options": "Choices"
+      "options": "Choices",
+      "parent_id": "Parent category"
     },
     "keyHint": "Technical name, used in the CSV import.",
     "keyLocked": "The key of an existing attribute cannot change.",
     "optionsHint": "One choice per line.",
     "addAttribute": "Add an attribute",
-    "removeAttribute": "Remove attribute {{n}}"
+    "removeAttribute": "Remove attribute {{n}}",
+    "parentHint": "The category takes the attributes, options and settings of its parents.",
+    "noParent": "None (top level)"
   },
   "bulk": {
     "actions": {
@@ -292,9 +294,7 @@
       "price": "Price excl. VAT (€)",
       "vat": "VAT",
       "discount": "Discount (%)",
-      "sourcing": "Sourcing",
-      "net": "Amount excl. VAT",
-      "progress": "Progress"
+      "sourcing": "Sourcing"
     },
     "lines": "Lines",
     "addLine": "Add a line",
@@ -382,121 +382,6 @@
     "receivedQuantity": "Quantity received (of {{total}})",
     "receiptNotes": "Receipt notes"
   },
-  "production": {
-    "itemStatuses": {
-      "todo": "To do",
-      "in_progress": "In progress",
-      "done": "Done",
-      "failed": "Failed",
-      "cancelled": "Cancelled"
-    },
-    "taskStatuses": {
-      "todo": "To do",
-      "in_progress": "In progress",
-      "done": "Done",
-      "skipped": "Skipped",
-      "failed": "Failed"
-    },
-    "actions": {
-      "start": "Start",
-      "finish": "Finish",
-      "skip": "Skip",
-      "stop": "Back to to do",
-      "reopen": "Reopen"
-    },
-    "formats": {
-      "mini": "Mini (20 × 20 mm)",
-      "small": "Small (40 × 20 mm)",
-      "medium": "Medium (62 × 29 mm)",
-      "large": "Large (90 × 50 mm)"
-    },
-    "events": {
-      "created": "Created",
-      "grouped": "Grouped",
-      "ungrouped": "Left the group",
-      "status": "Status changed",
-      "task_status": "Task status changed",
-      "task_update": "Task updated",
-      "task_added": "Task added",
-      "cancelled": "Cancelled",
-      "notes": "Notes changed",
-      "failed": "Failure reported",
-      "design": "Design changed"
-    },
-    "code": "Code",
-    "item": "Item",
-    "tasks": "Tasks",
-    "noTasks": "No tasks.",
-    "empty": "No production items.",
-    "scan": "Scan or type a code",
-    "find": "Find",
-    "roots": "Groups and loose items",
-    "progress": "{{done}} of {{items}} items done",
-    "progressLabel": "Order progress",
-    "taskCounts": "Tasks: {{todo}} to do, {{progress}} in progress, {{done}} done",
-    "group": "Group into a batch",
-    "groupHint": "{{count}} items will share one code.",
-    "groupName": "Batch name",
-    "grouped": "Batch created.",
-    "print": "Print labels",
-    "printSelected": "{{count}} selected labels.",
-    "printDefault": "Groups and items that are in no group.",
-    "format": "Format",
-    "copies": "Copies",
-    "printQueued": "Print requested.",
-    "createProject": "Create the project",
-    "projectCreated": "Project and production items created.",
-    "sync": "Sync production",
-    "synced": "{{created}} items added, {{cancelled}} cancelled, {{kept}} kept.",
-    "open": "Open production",
-    "markDone": "Mark done",
-    "disband": "Disband the batch",
-    "leaveGroup": "Remove from batch",
-    "assignMe": "Assign to me",
-    "applyToAll": "Apply to all items of the batch",
-    "members": "Batch items",
-    "history": "History"
-  },
-  "failure": {
-    "open": "Report a failure",
-    "title": "Failure: {{name}}",
-    "report": "Report",
-    "reason": "Failure reason",
-    "task": "Failed task",
-    "noTask": "No specific task",
-    "replace": "Open a replacement unit",
-    "rebuy": "Buy the blank again",
-    "rebuyHint": "Creates a purchase need in the project.",
-    "reported": "Failure recorded.",
-    "needFailed": "The replacement unit was created, but the purchase need could not be.",
-    "because": "Failure: {{reason}}"
-  },
-  "designs": {
-    "open": "Designs",
-    "title": "Designs",
-    "description": "Design files attached to the items of the order.",
-    "attached": "Attached designs",
-    "empty": "No design attached.",
-    "scopeOrder": "Whole order",
-    "scopeLine": "Line: {{line}}",
-    "scopeItems": "{{count}} item(s)",
-    "promote": "Extend to the order",
-    "remove": "Remove",
-    "attach": "Attach",
-    "asset": "File",
-    "scope": "Scope",
-    "line": "Line",
-    "scopes": {
-      "order": "Whole order",
-      "line": "One line",
-      "items": "Selection ({{count}})"
-    },
-    "mapping": "Per-item mapping",
-    "mappingHint": "One line per item: code;file name.",
-    "mappingErrors": "Unreadable lines or unknown file: {{lines}}.",
-    "attachMapping": "Attach the mapping",
-    "attachedToast": "Designs attached."
-  },
   "purchases": {
     "open": "Purchases and margin",
     "title": "Purchases and margin",
@@ -521,7 +406,9 @@
     "purchase": "Purchase",
     "target": "Attach to",
     "wholeOrder": "Whole order",
-    "note": "Note"
+    "note": "Note",
+    "itemsHidden": "The items are only shown to people who can see the production of the project.",
+    "lineCost": "Cost {{cost}}"
   },
   "dashboard": {
     "description": "Progress, delays, failures and margin of the orders in progress.",
@@ -529,24 +416,18 @@
     "delivery": "Delivery",
     "lateFlag": "late",
     "completion": "Progress",
-    "issues": "Failed / blocked",
-    "issuesValue": "{{failed}} / {{blocked}}",
+    "issues": "Failed / waiting",
     "margin": "Margin",
     "active": "Orders in progress",
     "late": "Late orders",
-    "blocked": "Blocked items",
     "rework": "Failed items (rework rate)",
-    "tasksOpen": "Open tasks",
-    "tasksDone": "Completed tasks",
-    "tasksFailed": "Failed tasks",
     "orders": "Orders in progress",
     "empty": "No order in progress.",
-    "workload": "Workload per person",
-    "noWorkload": "No open task.",
-    "unassigned": "Unassigned",
-    "loadValue": "{{todo}} to do, {{progress}} in progress",
-    "activity": "Recent activity",
-    "noActivity": "No activity."
+    "waiting": "Items waiting",
+    "in_progress": "Items in progress",
+    "progressOf": "Progress of {{number}}",
+    "project": "Project",
+    "openProject": "Open the project of {{number}}"
   },
   "stock": {
     "title": "Reserved stock",
@@ -563,5 +444,121 @@
       "released": "Released",
       "failed": "To retry"
     }
+  },
+  "options": {
+    "inherited": "Inherited:",
+    "inheritedValue": "Inherited: {{value}}",
+    "noDefault": "None",
+    "groups": "Option groups",
+    "groupsHint": "Categories whose products can be added as options in a sale.",
+    "groupCategory": "Group {{n}}",
+    "max": "Maximum",
+    "unlimited": "Unlimited",
+    "required": "Required",
+    "addGroup": "Add a group",
+    "removeGroup": "Remove group {{n}}",
+    "personalization": "Personalisation",
+    "personalizationHint": "Texts, files or images to provide in a sale.",
+    "fieldLabel": "Field {{n}}",
+    "fieldType": "Expected content",
+    "fieldTypes": {
+      "text": "Text",
+      "file": "File",
+      "image": "Image"
+    },
+    "help": "Input help",
+    "max_length": "Maximum length",
+    "max_files": "Maximum number of files",
+    "addField": "Add a field",
+    "removeField": "Remove field {{n}}",
+    "defaults": "Default settings",
+    "defaultsHint": "Prefill the new products of the category, without changing the existing ones."
+  },
+  "catalogue": {
+    "view": "View",
+    "tree": "Tree",
+    "table": "Table",
+    "treeLabel": "Catalogue tree",
+    "uncategorised": "Uncategorised",
+    "search": "Search the catalogue",
+    "searchPlaceholder": "Category, product, SKU…",
+    "empty": "The catalogue is empty.",
+    "noMatch": "Nothing found in the catalogue.",
+    "partial": "Only the first {{count}} products are shown: refine the search.",
+    "categoryEmpty": "No product in this category.",
+    "addCategory": "Add a subcategory",
+    "addProduct": "Add a product",
+    "root": "Top level"
+  },
+  "lines": {
+    "tree": "Line tree",
+    "root": "Top level",
+    "editing": "shown line",
+    "incomplete": "To complete",
+    "toFix": "To fix",
+    "total": "Lines total excl. VAT: {{amount}}",
+    "withOptions": "With the options: {{amount}}",
+    "perUnit": "Quantity per unit",
+    "inTotal_one": "{{count}} in total",
+    "inTotal_other": "{{count}} in total",
+    "pricing": "Price, VAT and discount",
+    "addOption": "Add an option",
+    "optionPlaceholder": "Search in {{group}}…",
+    "groupOf": "{{name}}, options of line {{n}}",
+    "chosen": "{{n}} / {{max}}",
+    "otherOptions": "Options this article does not accept",
+    "missingHint": "To fill in before confirming",
+    "toProvide": "To provide",
+    "pickFile": "Choose a file",
+    "pickImage": "Choose an image",
+    "reuse": "Use a file again",
+    "removeFile": "Remove {{name}}",
+    "openFile": "Open the file",
+    "uploading": "Sending the file…",
+    "attachRight": "You cannot attach files (order update permission required).",
+    "copyToTwins_one": "Copy this personalisation to the other line with the same article",
+    "copyToTwins_other": "Copy this personalisation to the {{count}} other lines with the same article",
+    "sending": "Sending the files ({{n}} / {{total}})…",
+    "uploadFailed": "The file {{name}} could not be sent. Try again, or remove it from the line.",
+    "uploadFailedDraft": "The file {{name}} could not be sent. The draft {{number}} is saved without it: try again, or remove it from the line.",
+    "draftKept": "The draft {{number}} is already saved: the next attempt completes it.",
+    "quantityPrice": "{{quantity}} × {{price}}",
+    "options": "Options",
+    "optionsRefused_one": "Option removed, the new product does not accept it: {{names}}.",
+    "optionsRefused_other": "Options removed, the new product does not accept them: {{names}}.",
+    "optionsRemoved_one": "Option removed, it depended on the product: {{names}}.",
+    "optionsRemoved_other": "Options removed, they depended on the product: {{names}}.",
+    "personalizationCleared": "The personalisation of the previous product was cleared.",
+    "undoArticle": "Put the previous product back",
+    "keepArticle": "Got it"
+  },
+  "missing": {
+    "title": "To complete before confirming"
+  },
+  "project": {
+    "title": "Production",
+    "create": "Create the project",
+    "createHint": "The lines and their options become items to follow one by one.",
+    "created": "Project created.",
+    "preset": "Project preset",
+    "defaultPreset": "The default sales preset will be used.",
+    "open": "Open the project",
+    "progress": "Production progress",
+    "lineProgress": "Progress of {{name}}",
+    "done": "{{done}} / {{items}} done",
+    "counts": {
+      "waiting_one": "{{count}} waiting",
+      "waiting_other": "{{count}} waiting",
+      "in_progress_one": "{{count}} in progress",
+      "in_progress_other": "{{count}} in progress",
+      "failed_one": "{{count}} failed",
+      "failed_other": "{{count}} failed",
+      "blocked_one": "{{count}} blocked",
+      "blocked_other": "{{count}} blocked",
+      "open_tasks_one": "{{count}} task to finish",
+      "open_tasks_other": "{{count}} tasks to finish"
+    },
+    "updated": "Followed from the project, updated on {{date}}.",
+    "nothing": "Nothing to produce yet."
   }
 }

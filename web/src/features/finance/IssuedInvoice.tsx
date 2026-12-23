@@ -18,6 +18,7 @@ import { LinesTable } from './LinesTable';
 import { useDocModal } from './overlays';
 import { PaymentFormModal } from './PaymentFormModal';
 import { PaymentTable } from './PaymentTable';
+import { useFrozenPrint } from './PrintFields';
 import { amountDue, financeKeys } from './queries';
 import { SignatureSection } from './SignatureSection';
 import { TotalsView } from './TotalsView';
@@ -35,6 +36,7 @@ export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
     mutationFn: () => archiveInvoice(invoice.id),
     onSuccess: (inv) => client.setQueryData(financeKeys.detail('invoices', inv.id), inv),
   });
+  const frozenPrint = useFrozenPrint(invoice);
   const lang = i18n.language;
   const due = amountDue(invoice);
   const credit = invoice.kind === 'credit_note';
@@ -112,6 +114,7 @@ export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
               </strong>
             ),
           },
+          frozenPrint,
         ]}
       />
       <LinesTable lines={invoice.lines} />

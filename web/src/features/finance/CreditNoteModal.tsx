@@ -6,8 +6,9 @@ import type { Invoice } from '../../api/financeTypes';
 import { FormModal } from '../../components/form/FormModal';
 import { TextAreaField } from '../../components/form/fields';
 import { useFormSave } from '../../components/form/useFormSave';
-import { LineEditor } from './LineEditor';
-import { emptyRow, type LineRow, opt, rowsToLines } from './lineRows';
+import { DocumentLines } from './DocumentLines';
+import { documentLines } from './documentRows';
+import { type LineRow, opt, rowsFromLines } from './lineRows';
 import { financeKeys } from './queries';
 
 const RADIO =
@@ -19,12 +20,12 @@ export function CreditNoteModal({ invoice, onClose }: { invoice: Invoice; onClos
   const navigate = useNavigate();
   const [partial, setPartial] = useState(false);
   const [reason, setReason] = useState('');
-  const [rows, setRows] = useState<LineRow[]>(() => [emptyRow(i18n.language)]);
+  const [rows, setRows] = useState<LineRow[]>(() => rowsFromLines(invoice.lines, i18n.language));
   const { errors, modal } = useFormSave({
     validate: () => {
       const input = { reason: opt(reason) };
       if (!partial) return { input };
-      const { lines, errors } = rowsToLines(rows);
+      const { lines, errors } = documentLines(rows);
       return { input: { lines, ...input }, errors };
     },
     save: (input: Parameters<typeof createCreditNote>[1]) => createCreditNote(invoice.id, input),
@@ -57,7 +58,12 @@ export function CreditNoteModal({ invoice, onClose }: { invoice: Invoice; onClos
           {t('finance.invoices.creditPartial')}
         </label>
       </fieldset>
-      {partial && <LineEditor rows={rows} onChange={setRows} errors={errors} />}
+      {partial && (
+        <>
+          <p className="text-sm text-tertiary">{t('finance.invoices.creditPartialHint')}</p>
+          <DocumentLines rows={rows} onChange={setRows} errors={errors} keepOptions />
+        </>
+      )}
       <TextAreaField
         label={t('finance.invoices.creditReason')}
         rows={2}

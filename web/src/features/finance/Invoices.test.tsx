@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem } from '../../test/app';
-import { financeBase, invoice, issued, payment } from '../../test/financeFixtures';
+import { financeBase, invoice, issued, line, payment } from '../../test/financeFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import { chooseOption } from '../../test/ui';
 import { InvoicesPage } from './InvoicesPage';
@@ -252,7 +252,13 @@ describe('InvoicesPage', () => {
     const api = mockApi({
       ...financeBase,
       'GET /v1/finance/invoices': page([]),
-      'GET /v1/finance/invoices/I1': issued({ customer_id: undefined }),
+      'GET /v1/finance/invoices/I1': issued({
+        customer_id: undefined,
+        lines: [
+          { ...line, id: 'L1' },
+          { ...line, id: 'L2', parent_id: 'L1', description: 'Gravure' },
+        ],
+      }),
       'POST /v1/finance/invoices/I1/credit-notes': invoice({ id: 'A2', kind: 'credit_note' }),
       'GET /v1/finance/invoices/A2': invoice({ id: 'A2', kind: 'credit_note' }),
     });
@@ -262,15 +268,20 @@ describe('InvoicesPage', () => {
     ]);
     const credit = await screen.findByRole('dialog', { name: 'Créer un avoir' });
     await user.click(within(credit).getByLabelText('Avoir partiel (lignes à créditer)'));
+    // The option stays once its article is gone, on its own.
+    await user.click(within(credit).getByRole('button', { name: 'Retirer la ligne 1' }));
+    const price = within(credit).getByLabelText('Prix unitaire HT, ligne 1');
+    await user.clear(price);
     await user.click(within(credit).getByRole('button', { name: 'Créer un avoir' }));
     expect(api.find('POST /v1/finance/invoices/I1/credit-notes')).toHaveLength(0);
-    await user.type(within(credit).getByLabelText('Désignation, ligne 1'), 'Remise');
-    await user.type(within(credit).getByLabelText('Prix unitaire HT, ligne 1'), '5');
+    await user.type(price, '5');
     await user.click(within(credit).getByRole('button', { name: 'Créer un avoir' }));
     await waitFor(() =>
       expect(api.find('POST /v1/finance/invoices/I1/credit-notes')[0]?.body).toMatchObject({
-        lines: [{ description: 'Remise', unit_price_cents: 500 }],
+        lines: [{ id: 'L2', description: 'Gravure', unit_price_cents: 500 }],
       }),
     );
+    const sent = api.find('POST /v1/finance/invoices/I1/credit-notes')[0]?.body;
+    expect((sent as { lines: object[] }).lines[0]).not.toHaveProperty('parent_id');
   });
 });

@@ -110,5 +110,31 @@
   },
   "fields": {
     "site": "Site"
+  },
+  "tree": {
+    "expand": "Déplier",
+    "collapse": "Replier",
+    "expandAll": "Tout déplier",
+    "collapseAll": "Tout replier",
+    "loadMore": "Afficher la suite",
+    "actions": "Actions de {{name}}",
+    "drag": "Déplacer {{name}}",
+    "moved": "Déplacé",
+    "moveTo": "Déplacer vers…",
+    "moveTitle": "Déplacer « {{name}} »",
+    "move": "Déplacer",
+    "destination": "Destination",
+    "root": "Premier niveau",
+    "position": "Position",
+    "first": "En premier",
+    "last": "En dernier",
+    "after": "Après « {{name}} »",
+    "pending": "Déplacements à enregistrer",
+    "changes_one": "{{count}} déplacement à enregistrer",
+    "changes_many": "{{count}} déplacements à enregistrer",
+    "changes_other": "{{count}} déplacements à enregistrer",
+    "leaveTitle": "Quitter sans enregistrer ?",
+    "leaveBody": "Les déplacements non enregistrés seront perdus.",
+    "leave": "Quitter"
   }
 }

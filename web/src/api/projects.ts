@@ -11,6 +11,8 @@ import type {
   ProjectFilters,
   ProjectInput,
   ProjectPatch,
+  ProjectPreset,
+  ProjectPresetInput,
   ProjectStatus,
 } from './projectTypes';
 import type { PageParams } from './types';
@@ -36,6 +38,23 @@ export const changeProjectStatus = (id: string, status: ProjectStatus) =>
 
 /** Retries the creation of the default project roles (idempotent). */
 export const provisionProject = (id: string) => http.post<Project>(`${BASE}/${enc(id)}/provision`);
+
+// Presets.
+
+export const listProjectPresets = (page: PageParams = {}, signal?: Signal) =>
+  listPage<ProjectPreset>(`${BASE}/presets`, page, signal);
+
+export const getProjectPreset = (id: string, signal?: Signal) =>
+  http.get<ProjectPreset>(`${BASE}/presets/${enc(id)}`, signal);
+
+export const createProjectPreset = (input: ProjectPresetInput) =>
+  http.post<ProjectPreset>(`${BASE}/presets`, input);
+
+/** `version`: the one read, refused (409) when the preset changed since. */
+export const updateProjectPreset = (id: string, input: ProjectPresetInput & { version?: number }) =>
+  http.put<ProjectPreset>(`${BASE}/presets/${enc(id)}`, input);
+
+export const deleteProjectPreset = (id: string) => http.delete(`${BASE}/presets/${enc(id)}`);
 
 /** CRUD helpers of a project sub-collection (`needs`, `products`, `costs/entries`). */
 function subResource<T, I>(path: string) {

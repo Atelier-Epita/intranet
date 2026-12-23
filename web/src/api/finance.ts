@@ -9,6 +9,7 @@ import type {
   PartyInput,
   PartyKind,
   PartyRole,
+  PrintOptions,
   Quote,
   QuoteInput,
   QuoteStatus,
@@ -68,11 +69,15 @@ export const changeQuoteStatus = (id: string, status: QuoteStatus) =>
 export const convertQuote = (id: string) =>
   http.post<{ quote: Quote; invoice: Invoice }>(`${BASE}/quotes/${enc(id)}/convert`);
 
-export const quotePdf = (id: string) =>
-  download(`${BASE}/quotes/${enc(id)}/pdf`, `quote-${id}.pdf`, { cache: 'no-store' });
+/** PDF of a quote; `print` tries another layout (drafts only). */
+export const quotePdf = (id: string, print?: Partial<PrintOptions>) =>
+  download(`${BASE}/quotes/${enc(id)}/pdf`, `quote-${id}.pdf`, {
+    cache: 'no-store',
+    query: { ...print },
+  });
 
-/** PDF of a quote form not saved yet. */
-export const previewQuote = (input: QuoteInput) => preview('quotes', input);
+/** PDF of a quote form not saved yet; `id` is the draft being edited, whose files are shown. */
+export const previewQuote = (input: QuoteInput & { id?: string }) => preview('quotes', input);
 
 // Invoices and credit notes.
 
@@ -100,16 +105,20 @@ export const archiveInvoice = (id: string) =>
 export const createCreditNote = (id: string, input: { lines?: Line[]; reason?: string }) =>
   http.post<Invoice>(`${BASE}/invoices/${enc(id)}/credit-notes`, input);
 
-export const invoicePdf = (id: string) =>
-  download(`${BASE}/invoices/${enc(id)}/pdf`, `invoice-${id}.pdf`, { cache: 'no-store' });
+/** PDF of an invoice; `print` tries another layout (drafts only). */
+export const invoicePdf = (id: string, print?: Partial<PrintOptions>) =>
+  download(`${BASE}/invoices/${enc(id)}/pdf`, `invoice-${id}.pdf`, {
+    cache: 'no-store',
+    query: { ...print },
+  });
 
 export const invoiceFacturX = (id: string) =>
   download(`${BASE}/invoices/${enc(id)}/facturx.xml`, `invoice-${id}.xml`, {
     cache: 'no-store',
   });
 
-/** PDF of an invoice form not saved yet. */
-export const previewInvoice = (input: InvoiceInput) => preview('invoices', input);
+/** PDF of an invoice form not saved yet; `id` is the draft being edited, whose files are shown. */
+export const previewInvoice = (input: InvoiceInput & { id?: string }) => preview('invoices', input);
 
 const preview = (kind: SignableKind, body: unknown) =>
   download(`${BASE}/${kind}/preview`, 'preview.pdf', { method: 'POST', body, cache: 'no-store' });

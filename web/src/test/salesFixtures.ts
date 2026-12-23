@@ -1,20 +1,34 @@
-import type { ProductionItem, ProductionTask } from '../api/salesProductionTypes';
-import type { Asset, Category, Order, OrderLine, Product, Promotion } from '../api/salesTypes';
+import type { ProductionItem, ProductionTask } from '../api/projectProductionTypes';
+import type {
+  Asset,
+  Category,
+  EffectiveCategory,
+  Order,
+  OrderLine,
+  Product,
+  ProductConfiguration,
+  Promotion,
+} from '../api/salesTypes';
 import { Permissions } from '../lib/permissions';
 
-/** Every sales permission (seller). */
-export const SELLER = Object.values(Permissions).filter((p) => p.startsWith('sales.'));
+/** Every sales permission, and the production ones of the projects (seller). */
+export const SELLER = Object.values(Permissions).filter((p) => /^(sales|projects\.item)\./.test(p));
 
 export function category(o: Partial<Category> = {}): Category {
   return {
     id: 'C1',
     version: 1,
+    position: 0,
     name: 'Textile',
     description: '',
+    parent_id: '',
     attributes: [
       { key: 'size', label: 'Taille', type: 'enum', required: true, options: ['S', 'M'] },
       { key: 'material', label: 'Matière', type: 'text', required: false },
     ],
+    option_groups: [],
+    fields: [],
+    defaults: {},
     created_by: 'kc-1',
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
@@ -22,10 +36,16 @@ export function category(o: Partial<Category> = {}): Category {
   };
 }
 
+/** Settings of `category()`, which inherits nothing. */
+export function effective(o: Partial<EffectiveCategory> = {}): EffectiveCategory {
+  return { attributes: category().attributes, option_groups: [], fields: [], defaults: {}, ...o };
+}
+
 export function product(o: Partial<Product> = {}): Product {
   return {
     id: 'P1',
     version: 1,
+    position: 0,
     sku: 'TS-01',
     name: 'T-shirt brodé',
     description: '',
@@ -43,6 +63,8 @@ export function product(o: Partial<Product> = {}): Product {
     variants: [{ sku: 'TS-01-S', values: { size: 'S' }, price_delta_cents: 0, active: true }],
     components: [],
     tasks: [],
+    option_groups: [],
+    fields: [],
     created_by: 'kc-1',
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
@@ -116,6 +138,34 @@ export function orderLine(o: Partial<OrderLine> = {}): OrderLine {
   };
 }
 
+/** An article accepting the options of `GROUP`, with a required picture. */
+export const CONFIGURATION: ProductConfiguration = {
+  fields: [{ key: 'design', label: 'Visuel', type: 'image', required: true }],
+  option_groups: [{ category_id: 'C2', name: 'Finitions', required: true, max: 2 }],
+};
+
+/** Subcategory of the option group. */
+export const OPTION_CATEGORIES = [
+  category(),
+  category({ id: 'C2', name: 'Finitions', attributes: [] }),
+  category({ id: 'C3', name: 'Marquage', parent_id: 'C2', attributes: [] }),
+];
+
+/** An option of the group, with a text to fill in. */
+export const optionProduct = (o: Partial<Product> = {}) =>
+  product({
+    id: 'P2',
+    sku: 'MARQ',
+    name: 'Marquage texte',
+    kind: 'service',
+    category_id: 'C3',
+    price_cents: 300,
+    variants: [],
+    variant_axes: [],
+    attributes: {},
+    ...o,
+  });
+
 const ALLOWED = {
   edit: true,
   delete: true,
@@ -126,7 +176,6 @@ const ALLOWED = {
   invoice: false,
   receive: true,
   project: true,
-  sync: true,
 };
 
 export function order(o: Partial<Order> = {}): Order {

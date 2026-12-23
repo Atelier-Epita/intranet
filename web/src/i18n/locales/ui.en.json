@@ -109,5 +109,30 @@
   },
   "fields": {
     "site": "Site"
+  },
+  "tree": {
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "loadMore": "Show more",
+    "actions": "Actions of {{name}}",
+    "drag": "Move {{name}}",
+    "moved": "Moved",
+    "moveTo": "Move to…",
+    "moveTitle": "Move “{{name}}”",
+    "move": "Move",
+    "destination": "Destination",
+    "root": "Top level",
+    "position": "Position",
+    "first": "First",
+    "last": "Last",
+    "after": "After “{{name}}”",
+    "pending": "Moves to save",
+    "changes_one": "{{count}} move to save",
+    "changes_other": "{{count}} moves to save",
+    "leaveTitle": "Leave without saving?",
+    "leaveBody": "The moves that are not saved will be lost.",
+    "leave": "Leave"
   }
 }

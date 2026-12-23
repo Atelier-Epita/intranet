@@ -6,27 +6,39 @@ import { CheckboxField, SelectField, TextAreaField, TextInput } from '../../comp
 import { bindFields, useFormValues } from '../../components/form/formValues';
 import { useFormSave } from '../../components/form/useFormSave';
 import { salesKeys } from './access';
-import {
-  categoryFieldErrors,
-  categoryInput,
-  categoryValues,
-  keyFromLabel,
-  MAX_ATTRIBUTES,
-} from './categoryForm';
+import { CategoryDefaultsSection } from './CategoryDefaultsSection';
+import { categoryFieldErrors, categoryInput, categoryValues, MAX_ATTRIBUTES } from './categoryForm';
+import { parentOptions } from './categoryTree';
+import { Inherited } from './Fold';
+import { OptionGroupsSection, PersonalizationSection } from './OptionSections';
+import { keyFromLabel } from './optionForm';
+import { useAllCategories, useEffectiveCategory } from './queries';
 import { AddButton, RemoveButton, rowEditor, Section } from './rows';
 
-/** Creation or edition of a category and its attribute schema. */
+/** Creation or edition of a category: place, attributes, options and default settings. */
 export function CategoryFormModal({
   category,
+  parent,
   onClose,
 }: {
   category?: Category;
+  /** Parent of a new category. */
+  parent?: string;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const [v, set] = useFormValues(() => categoryValues(category));
+  const [v, set] = useFormValues(() => categoryValues(category, parent));
+  const categories = useAllCategories();
+  const above = useEffectiveCategory(v.parent_id).data;
+  const inherited = (above?.attributes ?? []).filter(
+    (a) => !v.attributes.some((own) => own.key === a.key),
+  );
   const form = useFormSave({
-    validate: () => categoryInput(v),
+    validate: () =>
+      categoryInput(
+        v,
+        (above?.fields ?? []).map((f) => f.key),
+      ),
     save: (input) => (category ? updateCategory(category.id, input) : createCategory(input)),
     invalidate: [salesKeys.all],
     onSaved: onClose,
@@ -55,11 +67,22 @@ export function CategoryFormModal({
         maxLength={5000}
         {...field('description')}
       />
+      <SelectField
+        label={t('sales.categories.fields.parent_id')}
+        hint={t('sales.categories.parentHint')}
+        placeholder={t('sales.categories.noParent')}
+        {...field('parent_id')}
+        options={[
+          { id: '', label: t('sales.categories.noParent') },
+          ...parentOptions(categories, category?.id),
+        ]}
+      />
       <Section
         title={t('sales.categories.attributes')}
         hint={t('sales.categories.attributesHint')}
         error={errors.attributes}
       >
+        <Inherited names={inherited.map((a) => a.label)} />
         {v.attributes.map((a, i) => {
           const at = `attributes[${i}].`;
           const n = i + 1;
@@ -135,6 +158,25 @@ export function CategoryFormModal({
           }
         />
       </Section>
+      <OptionGroupsSection
+        groups={v.option_groups}
+        onChange={(option_groups) => set({ option_groups })}
+        errors={errors}
+        categories={categories}
+        inherited={above?.option_groups}
+      />
+      <PersonalizationSection
+        fields={v.fields}
+        onChange={(fields) => set({ fields })}
+        errors={errors}
+        inherited={above?.fields}
+      />
+      <CategoryDefaultsSection
+        v={v.defaults}
+        set={(patch) => set({ defaults: { ...v.defaults, ...patch } })}
+        errors={errors}
+        inherited={above?.defaults}
+      />
     </FormModal>
   );
 }

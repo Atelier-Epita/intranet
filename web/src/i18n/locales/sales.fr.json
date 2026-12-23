@@ -1,11 +1,10 @@
 {
   "navLabel": "Sections des ventes",
   "sections": {
-    "products": "Produits",
+    "products": "Catalogue",
     "categories": "Catégories",
     "orders": "Commandes",
     "promotions": "Promotions",
-    "production": "Production",
     "dashboard": "Tableau de bord"
   },
   "open": "Ouvrir",
@@ -23,9 +22,9 @@
     "design": "Création"
   },
   "kindHints": {
-    "good": "Objet vendu tel quel ou fabriqué (t-shirt, mug…).",
+    "good": "Objet vendu tel quel ou fabriqué.",
     "service": "Travail facturé à l'unité ou à l'heure (découpe, impression…).",
-    "design": "Fichier ou motif réalisé pour le client (logo, broderie…)."
+    "design": "Fichier ou motif réalisé pour le client (logo, plan, modèle 3D…)."
   },
   "taskModes": {
     "per_order": "Une fois par commande",
@@ -106,7 +105,7 @@
   },
   "categories": {
     "new": "Nouvelle catégorie",
-    "intro": "Une catégorie regroupe des produits et définit les attributs à renseigner (taille, couleur, matière…).",
+    "intro": "Une catégorie regroupe des produits et définit les attributs à renseigner (dimensions, finition…).",
     "empty": "Aucune catégorie pour le moment.",
     "trashEmpty": "La corbeille est vide.",
     "deleteConfirm": "Supprimer la catégorie « {{name}} » ?",
@@ -121,13 +120,16 @@
       "key": "Clé",
       "type": "Type",
       "required": "Obligatoire",
-      "options": "Choix possibles"
+      "options": "Choix possibles",
+      "parent_id": "Catégorie parente"
     },
     "keyHint": "Nom technique, utilisé dans l'import CSV.",
     "keyLocked": "La clé d'un attribut existant ne peut pas changer.",
     "optionsHint": "Un choix par ligne.",
     "addAttribute": "Ajouter un attribut",
-    "removeAttribute": "Retirer l'attribut {{n}}"
+    "removeAttribute": "Retirer l'attribut {{n}}",
+    "parentHint": "La catégorie reprend les attributs, options et réglages de ses parentes.",
+    "noParent": "Aucune (premier niveau)"
   },
   "bulk": {
     "actions": {
@@ -292,9 +294,7 @@
       "price": "Prix HT (€)",
       "vat": "TVA",
       "discount": "Remise (%)",
-      "sourcing": "Provenance",
-      "net": "Montant HT",
-      "progress": "Suivi"
+      "sourcing": "Provenance"
     },
     "lines": "Lignes",
     "addLine": "Ajouter une ligne",
@@ -382,121 +382,6 @@
     "receivedQuantity": "Quantité reçue (sur {{total}})",
     "receiptNotes": "Notes de réception"
   },
-  "production": {
-    "itemStatuses": {
-      "todo": "À faire",
-      "in_progress": "En cours",
-      "done": "Terminée",
-      "failed": "Échec",
-      "cancelled": "Annulée"
-    },
-    "taskStatuses": {
-      "todo": "À faire",
-      "in_progress": "En cours",
-      "done": "Terminée",
-      "skipped": "Passée",
-      "failed": "Échec"
-    },
-    "actions": {
-      "start": "Démarrer",
-      "finish": "Terminer",
-      "skip": "Passer",
-      "stop": "Remettre à faire",
-      "reopen": "Rouvrir"
-    },
-    "formats": {
-      "mini": "Mini (20 × 20 mm)",
-      "small": "Petit (40 × 20 mm)",
-      "medium": "Moyen (62 × 29 mm)",
-      "large": "Grand (90 × 50 mm)"
-    },
-    "events": {
-      "created": "Création",
-      "grouped": "Regroupée",
-      "ungrouped": "Sortie du lot",
-      "status": "Statut modifié",
-      "task_status": "Statut d'une tâche modifié",
-      "task_update": "Tâche modifiée",
-      "task_added": "Tâche ajoutée",
-      "cancelled": "Annulée",
-      "notes": "Notes modifiées",
-      "failed": "Échec déclaré",
-      "design": "Design modifié"
-    },
-    "code": "Code",
-    "item": "Pièce",
-    "tasks": "Tâches",
-    "noTasks": "Aucune tâche.",
-    "empty": "Aucune fiche de production.",
-    "scan": "Scanner ou saisir un code",
-    "find": "Trouver",
-    "roots": "Lots et pièces seules",
-    "progress": "{{done}} pièces terminées sur {{items}}",
-    "progressLabel": "Avancement de la commande",
-    "taskCounts": "Tâches : {{todo}} à faire, {{progress}} en cours, {{done}} terminées",
-    "group": "Regrouper dans un lot",
-    "groupHint": "{{count}} pièces seront regroupées sous un seul code.",
-    "groupName": "Nom du lot",
-    "grouped": "Lot créé.",
-    "print": "Imprimer les étiquettes",
-    "printSelected": "{{count}} étiquettes sélectionnées.",
-    "printDefault": "Lots et pièces qui ne sont dans aucun lot.",
-    "format": "Format",
-    "copies": "Nombre d'exemplaires",
-    "printQueued": "Impression demandée.",
-    "createProject": "Créer le projet",
-    "projectCreated": "Projet et fiches de production créés.",
-    "sync": "Synchroniser la production",
-    "synced": "{{created}} fiches ajoutées, {{cancelled}} annulées, {{kept}} conservées.",
-    "open": "Ouvrir la production",
-    "markDone": "Marquer terminée",
-    "disband": "Dissoudre le lot",
-    "leaveGroup": "Retirer du lot",
-    "assignMe": "M'assigner",
-    "applyToAll": "Appliquer aux pièces du lot",
-    "members": "Pièces du lot",
-    "history": "Historique"
-  },
-  "failure": {
-    "open": "Signaler un échec",
-    "title": "Échec : {{name}}",
-    "report": "Signaler",
-    "reason": "Motif de l'échec",
-    "task": "Tâche en échec",
-    "noTask": "Aucune tâche précise",
-    "replace": "Ouvrir une pièce de remplacement",
-    "rebuy": "Racheter la pièce",
-    "rebuyHint": "Crée un besoin d'achat dans le projet.",
-    "reported": "Échec enregistré.",
-    "needFailed": "La pièce de remplacement est créée, mais le besoin d'achat n'a pas pu l'être.",
-    "because": "Échec : {{reason}}"
-  },
-  "designs": {
-    "open": "Designs",
-    "title": "Designs",
-    "description": "Fichiers de design rattachés aux pièces de la commande.",
-    "attached": "Designs rattachés",
-    "empty": "Aucun design rattaché.",
-    "scopeOrder": "Toute la commande",
-    "scopeLine": "Ligne : {{line}}",
-    "scopeItems": "{{count}} pièce(s)",
-    "promote": "Étendre à la commande",
-    "remove": "Retirer",
-    "attach": "Rattacher",
-    "asset": "Fichier",
-    "scope": "Portée",
-    "line": "Ligne",
-    "scopes": {
-      "order": "Toute la commande",
-      "line": "Une ligne",
-      "items": "Sélection ({{count}})"
-    },
-    "mapping": "Correspondance par pièce",
-    "mappingHint": "Une ligne par pièce : code;nom du fichier.",
-    "mappingErrors": "Lignes illisibles ou fichier inconnu : {{lines}}.",
-    "attachMapping": "Rattacher la correspondance",
-    "attachedToast": "Designs rattachés."
-  },
   "purchases": {
     "open": "Achats et marge",
     "title": "Achats et marge",
@@ -521,7 +406,9 @@
     "purchase": "Achat",
     "target": "Rattacher à",
     "wholeOrder": "Toute la commande",
-    "note": "Note"
+    "note": "Note",
+    "itemsHidden": "Le détail des articles est réservé aux personnes qui voient la production du projet.",
+    "lineCost": "Coût {{cost}}"
   },
   "dashboard": {
     "description": "Avancement, retards, échecs et marge des commandes en cours.",
@@ -529,24 +416,18 @@
     "delivery": "Livraison",
     "lateFlag": "en retard",
     "completion": "Avancement",
-    "issues": "Échecs / bloquées",
-    "issuesValue": "{{failed}} / {{blocked}}",
+    "issues": "Échecs / en attente",
     "margin": "Marge",
     "active": "Commandes en cours",
     "late": "Commandes en retard",
-    "blocked": "Pièces bloquées",
-    "rework": "Pièces en échec (taux de reprise)",
-    "tasksOpen": "Tâches à faire",
-    "tasksDone": "Tâches terminées",
-    "tasksFailed": "Tâches en échec",
+    "rework": "Articles en échec (taux de reprise)",
     "orders": "Commandes en cours",
     "empty": "Aucune commande en cours.",
-    "workload": "Charge par personne",
-    "noWorkload": "Aucune tâche ouverte.",
-    "unassigned": "Non assignées",
-    "loadValue": "{{todo}} à faire, {{progress}} en cours",
-    "activity": "Activité récente",
-    "noActivity": "Aucune activité."
+    "waiting": "Articles en attente",
+    "in_progress": "Articles en cours",
+    "progressOf": "Avancement de {{number}}",
+    "project": "Projet",
+    "openProject": "Ouvrir le projet de {{number}}"
   },
   "stock": {
     "title": "Stock réservé",
@@ -563,5 +444,121 @@
       "released": "Libéré",
       "failed": "À réessayer"
     }
+  },
+  "options": {
+    "inherited": "Hérité :",
+    "inheritedValue": "Hérité : {{value}}",
+    "noDefault": "Aucun",
+    "groups": "Groupes d'options",
+    "groupsHint": "Catégories dont les produits peuvent être ajoutés en options lors d'une vente.",
+    "groupCategory": "Groupe {{n}}",
+    "max": "Maximum",
+    "unlimited": "Illimité",
+    "required": "Obligatoire",
+    "addGroup": "Ajouter un groupe",
+    "removeGroup": "Retirer le groupe {{n}}",
+    "personalization": "Personnalisation",
+    "personalizationHint": "Textes, fichiers ou images à fournir lors d'une vente.",
+    "fieldLabel": "Champ {{n}}",
+    "fieldType": "Contenu attendu",
+    "fieldTypes": {
+      "text": "Texte",
+      "file": "Fichier",
+      "image": "Image"
+    },
+    "help": "Aide à la saisie",
+    "max_length": "Longueur maximale",
+    "max_files": "Nombre maximal de fichiers",
+    "addField": "Ajouter un champ",
+    "removeField": "Retirer le champ {{n}}",
+    "defaults": "Réglages par défaut",
+    "defaultsHint": "Préremplissent les nouveaux produits de la catégorie, sans modifier les produits existants."
+  },
+  "catalogue": {
+    "view": "Affichage",
+    "tree": "Arborescence",
+    "table": "Tableau",
+    "treeLabel": "Arborescence du catalogue",
+    "uncategorised": "Sans catégorie",
+    "search": "Rechercher dans le catalogue",
+    "searchPlaceholder": "Catégorie, produit, référence…",
+    "empty": "Le catalogue est vide.",
+    "noMatch": "Aucun résultat dans le catalogue.",
+    "partial": "Seuls les {{count}} premiers produits sont affichés : précisez la recherche.",
+    "categoryEmpty": "Aucun produit dans cette catégorie.",
+    "addCategory": "Ajouter une sous-catégorie",
+    "addProduct": "Ajouter un produit",
+    "root": "Premier niveau"
+  },
+  "lines": {
+    "tree": "Arborescence des lignes",
+    "root": "Premier niveau",
+    "editing": "ligne affichée",
+    "incomplete": "À compléter",
+    "toFix": "À corriger",
+    "total": "Total HT des lignes : {{amount}}",
+    "withOptions": "Avec les options : {{amount}}",
+    "perUnit": "Quantité par unité",
+    "inTotal_one": "{{count}} au total",
+    "inTotal_other": "{{count}} au total",
+    "pricing": "Prix, TVA et remise",
+    "addOption": "Ajouter une option",
+    "optionPlaceholder": "Chercher dans {{group}}…",
+    "groupOf": "{{name}}, options de la ligne {{n}}",
+    "chosen": "{{n}} / {{max}}",
+    "otherOptions": "Options que cet article n'accepte pas",
+    "missingHint": "À renseigner avant la confirmation",
+    "toProvide": "À fournir",
+    "pickFile": "Choisir un fichier",
+    "pickImage": "Choisir une image",
+    "reuse": "Reprendre un fichier déjà utilisé",
+    "removeFile": "Retirer {{name}}",
+    "openFile": "Ouvrir le fichier",
+    "uploading": "Envoi du fichier…",
+    "attachRight": "Vous ne pouvez pas joindre de fichier (droit de modification des commandes requis).",
+    "copyToTwins_one": "Copier cette personnalisation sur l'autre ligne du même article",
+    "copyToTwins_other": "Copier cette personnalisation sur les {{count}} autres lignes du même article",
+    "sending": "Envoi des fichiers ({{n}} / {{total}})…",
+    "uploadFailed": "Le fichier {{name}} n'a pas pu être envoyé. Réessayez, ou retirez-le de la ligne.",
+    "uploadFailedDraft": "Le fichier {{name}} n'a pas pu être envoyé. Le brouillon {{number}} est enregistré sans lui : réessayez, ou retirez-le de la ligne.",
+    "draftKept": "Le brouillon {{number}} est déjà enregistré : le prochain essai le complète.",
+    "quantityPrice": "{{quantity}} × {{price}}",
+    "options": "Options",
+    "optionsRefused_one": "Option retirée, le nouvel article ne l'accepte pas : {{names}}.",
+    "optionsRefused_other": "Options retirées, le nouvel article ne les accepte pas : {{names}}.",
+    "optionsRemoved_one": "Option retirée, elle dépendait de l'article : {{names}}.",
+    "optionsRemoved_other": "Options retirées, elles dépendaient de l'article : {{names}}.",
+    "personalizationCleared": "La personnalisation de l'ancien article a été effacée.",
+    "undoArticle": "Remettre l'ancien article",
+    "keepArticle": "J'ai compris"
+  },
+  "missing": {
+    "title": "À compléter avant de confirmer"
+  },
+  "project": {
+    "title": "Production",
+    "create": "Créer le projet",
+    "createHint": "Les lignes et leurs options y deviennent des articles à suivre un par un.",
+    "created": "Projet créé.",
+    "preset": "Modèle de projet",
+    "defaultPreset": "Le modèle de vente par défaut sera utilisé.",
+    "open": "Ouvrir le projet",
+    "progress": "Avancement de la production",
+    "lineProgress": "Avancement de {{name}}",
+    "done": "{{done}} / {{items}} terminés",
+    "counts": {
+      "waiting_one": "{{count}} en attente",
+      "waiting_other": "{{count}} en attente",
+      "in_progress_one": "{{count}} en cours",
+      "in_progress_other": "{{count}} en cours",
+      "failed_one": "{{count}} en échec",
+      "failed_other": "{{count}} en échec",
+      "blocked_one": "{{count}} bloqué",
+      "blocked_other": "{{count}} bloqués",
+      "open_tasks_one": "{{count}} tâche à terminer",
+      "open_tasks_other": "{{count}} tâches à terminer"
+    },
+    "updated": "Suivi depuis le projet, mis à jour le {{date}}.",
+    "nothing": "Aucun article à produire pour le moment."
   }
 }

@@ -1,18 +1,23 @@
 import { download, enc, http, importCsv, listPage, type Signal } from './client';
 import type {
+  ArrangeInput,
+  ArrangeResult,
   Asset,
   AssetInput,
   BulkInput,
   BulkResult,
   Category,
   CategoryInput,
+  EffectiveCategory,
   InvoiceRequest,
   Order,
   OrderFilters,
   OrderInput,
+  OrderPlan,
   OrderRevision,
   OrderStatus,
   Product,
+  ProductConfiguration,
   ProductFilters,
   ProductInput,
   Promotion,
@@ -44,6 +49,14 @@ export const deleteCategory = (id: string) => http.delete(`${BASE}/categories/${
 export const restoreCategory = (id: string) =>
   http.post<Category>(`${BASE}/categories/${enc(id)}/restore`);
 
+/** Attributes, option groups, fields and defaults of a category, inherited ones included. */
+export const getEffectiveCategory = (id: string, signal?: Signal) =>
+  http.get<EffectiveCategory>(`${BASE}/categories/${enc(id)}/effective`, signal);
+
+/** Moves and reorders categories and products at once (all or nothing). */
+export const arrangeCatalogue = (input: ArrangeInput) =>
+  http.post<ArrangeResult>(`${BASE}/catalogue/arrange`, input);
+
 // Products.
 
 export const listProducts = (filters: ProductFilters & PageParams, signal?: Signal) =>
@@ -51,6 +64,10 @@ export const listProducts = (filters: ProductFilters & PageParams, signal?: Sign
 
 export const getProduct = (id: string, signal?: Signal) =>
   http.get<Product>(`${BASE}/products/${enc(id)}`, signal);
+
+/** Fields and option groups to offer when selling the product. */
+export const getProductConfiguration = (id: string, signal?: Signal) =>
+  http.get<ProductConfiguration>(`${BASE}/products/${enc(id)}/configuration`, signal);
 
 export const createProduct = (input: ProductInput) => http.post<Product>(`${BASE}/products`, input);
 
@@ -127,6 +144,18 @@ export const deleteOrder = (id: string) => http.delete(`${BASE}/orders/${enc(id)
 
 export const changeOrderStatus = (id: string, status: OrderStatus) =>
   http.post<Order>(`${BASE}/orders/${enc(id)}/status`, { status });
+
+/** Lines to produce, with their options and personalisation. */
+export const getOrderPlan = (id: string, signal?: Signal) =>
+  http.get<OrderPlan>(`${BASE}/orders/${enc(id)}/plan`, signal);
+
+/** Creates the project producing the order, from a preset (default: the sales one). */
+export const createOrderProject = (id: string, presetId?: string) =>
+  http.post<Order>(`${BASE}/orders/${enc(id)}/project`, presetId ? { preset_id: presetId } : {});
+
+/** ARN of an order, owner of the files of its personalisation. */
+export const orderArn = (order: Pick<Order, 'id' | 'site_id'>) =>
+  `atl:sales:${order.site_id}:order/${order.id}`;
 
 export const createOrderQuote = (id: string) => http.post<Order>(`${BASE}/orders/${enc(id)}/quote`);
 

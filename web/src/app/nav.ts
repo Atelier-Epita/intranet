@@ -43,7 +43,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {
     key: 'projects',
     to: '/app/projects',
-    anyOf: [Permissions.projectsRead, Permissions.projectsCreate],
+    anyOf: [Permissions.projectsRead, Permissions.projectsCreate, Permissions.projectItemRead],
   },
   { key: 'inventory', to: '/app/inventory', permission: Permissions.inventoryRead },
   {

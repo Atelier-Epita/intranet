@@ -2,119 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { useTranslation } from 'react-i18next';
 import { listOrderRevisions } from '../../api/sales';
-import type { Order, OrderDocument, OrderLine } from '../../api/salesTypes';
+import type { Order, OrderDocument } from '../../api/salesTypes';
 import { QueryState } from '../../app/QueryState';
-import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { PanelSection } from '../../components/PanelSection';
 import { formatDateTime } from '../../lib/dates';
-import { formatMoney, formatRate } from '../../lib/money';
+import { formatMoney } from '../../lib/money';
 import { FinanceStatus } from '../finance/ui';
 import { salesKeys } from './access';
-
-/** Read-only lines of an order (bundle components indented), with receipt and billing state. */
-export function OrderLinesTable({
-  order,
-  onReceive,
-}: {
-  order: Order;
-  onReceive?: (lineId: string) => void;
-}) {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language;
-  const num = 'text-right tabular-nums whitespace-nowrap';
-  const columns: Column<OrderLine>[] = [
-    {
-      id: 'description',
-      header: t('sales.orders.fields.description'),
-      isRowHeader: true,
-      cell: (l) => (
-        <span
-          className={`flex max-w-[max(16rem,40cqi)] flex-col whitespace-normal ${l.parent_line_id ? 'pl-4' : ''}`}
-        >
-          <span>{l.description}</span>
-          {l.details && <span className="text-tertiary text-xs">{l.details}</span>}
-          {l.sourcing !== 'resold' && (
-            <span className="text-tertiary text-xs">
-              {t(`sales.orders.sourcings.${l.sourcing}`)}
-            </span>
-          )}
-        </span>
-      ),
-    },
-    {
-      id: 'quantity',
-      header: t('sales.orders.fields.quantity'),
-      className: num,
-      cell: (l) => `${l.quantity}${l.unit ? ` ${l.unit}` : ''}`,
-    },
-    {
-      id: 'price',
-      header: t('sales.orders.fields.price'),
-      className: num,
-      hideBelow: 'sm',
-      cell: (l) => formatMoney(l.unit_price_cents, lang),
-    },
-    {
-      id: 'vat',
-      header: t('sales.orders.fields.vat'),
-      className: num,
-      hideBelow: 'md',
-      cell: (l) => formatRate(l.vat_rate_bp, lang),
-    },
-    {
-      id: 'net',
-      header: t('sales.orders.fields.net'),
-      className: num,
-      cell: (l) => formatMoney(l.net_cents, lang),
-    },
-    {
-      id: 'state',
-      header: t('sales.orders.fields.progress'),
-      hideBelow: 'md',
-      cell: (l) => (
-        <span className="flex flex-col text-xs">
-          {l.sourcing === 'customer_supplied' && (
-            <span>
-              {t('sales.orders.received', { received: l.received_quantity, total: l.quantity })}
-            </span>
-          )}
-          {l.invoiced_quantity > 0 && (
-            <span>
-              {t('sales.orders.invoiced', { invoiced: l.invoiced_quantity, total: l.quantity })}
-            </span>
-          )}
-        </span>
-      ),
-    },
-    ...(onReceive
-      ? [
-          {
-            id: 'receive',
-            header: t('sales.orders.receive'),
-            cell: (l: OrderLine) =>
-              l.sourcing === 'customer_supplied' && !l.parent_line_id ? (
-                <Button
-                  size="sm"
-                  color="link-color"
-                  aria-label={t('sales.orders.receiveLine', { name: l.description })}
-                  onPress={() => onReceive(l.id)}
-                >
-                  {t('sales.orders.receive')}
-                </Button>
-              ) : null,
-          } satisfies Column<OrderLine>,
-        ]
-      : []),
-  ];
-  return (
-    <DataTable<OrderLine>
-      label={t('sales.orders.lines')}
-      columns={columns}
-      rows={order.lines}
-      getRowId={(l) => l.id}
-    />
-  );
-}
 
 /** Promotions applied to the order, with their discount. */
 export function OrderPromotionsList({ order }: { order: Order }) {

@@ -27,14 +27,17 @@ describe('ProjectPanel', () => {
       ...base,
       [`GET ${P}`]: project({ customer_id: 'C1', status_changed_at: '2026-10-03T10:00:00Z' }),
       [`POST ${P}/status`]: project({ status: 'quoted' }),
+      'GET /v1/finance/customers/C1': { id: 'C1', kind: 'company', name: 'Mairie' },
     });
     const user = userEvent.setup();
-    const { router } = openPanel(undefined, { permissions: [Permissions.membersRead] });
+    const { router } = openPanel(undefined, {
+      permissions: [Permissions.membersRead, Permissions.customerRead],
+    });
     expect(await screen.findByRole('dialog', { name: 'Robot danseur' })).toBeInTheDocument();
     expect(screen.getByText('Un robot pour la fête de la science')).toBeInTheDocument();
     expect(screen.getByText('Vous')).toBeInTheDocument();
     expect(screen.getByText('2 membres')).toBeInTheDocument();
-    expect(screen.getByText('C1')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Mairie' })).toBeInTheDocument();
     expect(await screen.findByText('Paris')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Passer au devis' }));
     expect(await screen.findByText('Devis')).toBeInTheDocument();
@@ -45,6 +48,14 @@ describe('ProjectPanel', () => {
         `?panel=project&id=${PROJECT_ID}&modal=project-edit&project=${PROJECT_ID}`,
       ),
     );
+  });
+
+  it('keeps the customer from people who may not read customers', async () => {
+    const api = mockApi({ ...base, [`GET ${P}`]: project({ customer_id: 'C1' }) });
+    openPanel(undefined, { permissions: [Permissions.membersRead] });
+    expect(await screen.findByText('2 membres')).toBeInTheDocument();
+    expect(screen.queryByText('C1')).not.toBeInTheDocument();
+    expect(api.find('GET /v1/finance/customers/C1')).toHaveLength(0);
   });
 
   it('cancels, retries provisioning and deletes', async () => {

@@ -1,8 +1,11 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { useCallback, useMemo } from 'react';
 
-/** Search parameter holding the open overlay: `modal` (centered dialog) or `panel` (details). */
-export type OverlayParam = 'modal' | 'panel';
+/**
+ * Search parameter holding the open overlay: `panel` (details), `modal` (centered dialog, over it)
+ * or `dialog` (short form over both).
+ */
+export type OverlayParam = 'modal' | 'panel' | 'dialog';
 
 export interface RouteOverlayOptions {
   /** Search parameter naming the overlay (default `modal`). */

@@ -12,6 +12,7 @@ export function project(overrides: Partial<Project> = {}): Project {
     description: 'Un robot pour la fête de la science',
     owner_id: 'kc-1',
     status: 'draft',
+    modules: ['needs', 'products', 'costs', 'treasury', 'files', 'events', 'inventory'],
     tags: ['robotique'],
     member_ids: ['kc-1', 'kc-9'],
     roles: { state: 'ready', manager_role_id: 'R1', participant_role_id: 'R2' },

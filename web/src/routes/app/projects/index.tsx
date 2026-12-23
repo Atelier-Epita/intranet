@@ -7,7 +7,12 @@ import { Permissions } from '../../../lib/permissions';
 
 export const Route = createFileRoute('/app/projects/')({
   head: memberHead('projects.title'),
-  beforeLoad: guardAny([Permissions.projectsRead, Permissions.projectsCreate]),
+  beforeLoad: guardAny([
+    Permissions.projectsRead,
+    Permissions.projectsCreate,
+    // The label of an item opens here.
+    Permissions.projectItemRead,
+  ]),
   validateSearch: parseProjectsSearch,
   component: ProjectsPage,
 });

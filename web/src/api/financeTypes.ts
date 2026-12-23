@@ -1,5 +1,6 @@
 /** Finance API types (`services/finance/openapi.yaml`). Money in cents, rates in basis points. */
 import type { Totals } from '../lib/money';
+import type { Personalization } from './personalizationTypes';
 import type { SigningSession } from './signingTypes';
 
 export type { Totals } from '../lib/money';
@@ -41,7 +42,18 @@ export interface Party extends PartyInput {
   updated_at: string;
 }
 
+/**
+ * Line of a document. A child (`parent_id`) follows its parent, at most 4 levels deep, and carries
+ * its total quantity.
+ */
 export interface Line {
+  /** Generated when missing. */
+  id?: string;
+  parent_id?: string;
+  /** Catalogue product. */
+  product_id?: string;
+  order_line_id?: string;
+  personalization?: Personalization[];
   /** `adjustment`: deduction (discount, deposit already invoiced) with a negative quantity. */
   kind?: 'adjustment';
   description: string;
@@ -54,6 +66,21 @@ export interface Line {
   net_cents?: number;
   vat_cents?: number;
 }
+
+export const PRINT_OPTIONS = ['tree', 'summary'] as const;
+
+/** Layout of the PDF; the document always keeps the whole tree. */
+export interface PrintOptions {
+  /** Options under their article, or summed up at the end. */
+  options: (typeof PRINT_OPTIONS)[number];
+  /** Texts and file names of the personalisation. */
+  personalization: boolean;
+  /** Final section with each picture once. */
+  images: boolean;
+}
+
+/** Layout of the documents without a `print` setting. */
+export const DEFAULT_PRINT: PrintOptions = { options: 'tree', personalization: true, images: true };
 
 export type SignerRole = 'atelier' | 'customer';
 
@@ -93,6 +120,8 @@ export interface QuoteInput {
   order_id?: string;
   subject?: string;
   lines?: Line[];
+  /** Missing on old documents: `DEFAULT_PRINT`. */
+  print?: PrintOptions;
   notes?: string;
   valid_until: string;
 }
@@ -123,6 +152,8 @@ export interface InvoiceInput {
   order_id?: string;
   subject?: string;
   lines?: Line[];
+  /** Missing on old documents: `DEFAULT_PRINT`. */
+  print?: PrintOptions;
   notes?: string;
   service_date?: string;
   operation_category?: OperationCategory;

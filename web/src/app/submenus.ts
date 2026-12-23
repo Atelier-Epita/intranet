@@ -21,7 +21,6 @@ import {
   Settings01,
   ShieldTick,
   ShoppingCart01,
-  Tool02,
   Truck01,
   Users01,
   UsersCheck,
@@ -61,7 +60,6 @@ const FINANCE: Record<ReturnType<typeof visibleFinanceSections>[number]['key'], 
 
 const SALES: Record<(typeof SALES_SECTIONS)[number]['key'], Look> = {
   orders: [ClipboardCheck, 0],
-  production: [Tool02, 0],
   dashboard: [BarChartSquare02, 0],
   products: [Package, 1],
   categories: [LayersThree01, 1],

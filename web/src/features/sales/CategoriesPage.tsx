@@ -9,6 +9,7 @@ import { usePagedList } from '../../lib/usePagedList';
 import { salesKeys } from './access';
 import { CataloguePage } from './CataloguePage';
 import { CategoryFormModal } from './CategoryFormModal';
+import { useAllCategories } from './queries';
 
 /** Product categories and their attribute schemas. */
 export function CategoriesPage() {
@@ -19,6 +20,7 @@ export function CategoriesPage() {
     { deleted: trash || undefined },
     listCategories,
   );
+  const categories = useAllCategories();
   const columns: Column<Category>[] = [
     {
       id: 'name',
@@ -27,6 +29,12 @@ export function CategoriesPage() {
       cell: (c) => (
         <span className="block max-w-[max(12rem,30cqi)] truncate font-medium">{c.name}</span>
       ),
+    },
+    {
+      id: 'parent',
+      header: t('sales.categories.fields.parent_id'),
+      hideBelow: 'sm',
+      cell: (c) => categories.find((p) => p.id === c.parent_id)?.name ?? '—',
     },
     {
       id: 'attributes',

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Permissions } from '../../lib/permissions';
 import { mockApi, noContent, page, problem } from '../../test/app';
 import { currentSearch, renderWithRouter } from '../../test/router';
-import { asset, category, product, SELLER } from '../../test/salesFixtures';
+import { asset, category, effective, product, SELLER } from '../../test/salesFixtures';
 import { chooseOption } from '../../test/ui';
 import { ProductsPage } from './ProductsPage';
 
@@ -62,6 +62,8 @@ describe('ProductsPage', () => {
       kind: 'good',
       tasks: [{ name: 'Préparer le fichier', mode: 'per_order' }],
     });
+    // The server keeps the place in the tree when none is sent.
+    expect(api.find(`POST ${B}/products`)[0]?.body).not.toHaveProperty('position');
     await waitFor(() => expect(currentSearch(router)).not.toContain('modal'));
   });
 
@@ -71,11 +73,14 @@ describe('ProductsPage', () => {
     const api = mockApi({
       [`GET ${B}/products`]: page([product()]),
       [`GET ${B}/categories`]: page([category()]),
+      [`GET ${B}/categories/C1/effective`]: effective(),
       [`GET ${B}/products/P1`]: product(),
       [`GET ${B}/products/P1/assets`]: page([asset()]),
       [`PUT ${B}/products/P1`]: () =>
         fail
-          ? problem(422, 'validation_failed', { fields: { 'variants[0].sku': 'format' } })
+          ? problem(422, 'validation_failed', {
+              fields: { 'variants[0].sku': 'format', category_id: 'self_required' },
+            })
           : product(),
     });
     renderWithRouter(<ProductsPage />, {
@@ -87,6 +92,7 @@ describe('ProductsPage', () => {
     expect(await within(dialog).findByRole('rowheader', { name: 'logo.dst' })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     expect(await within(dialog).findByText(/Référence invalide : majuscules/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/ne peut pas contenir l'article/)).toBeInTheDocument();
     fail = false;
     await user.click(within(dialog).getByRole('button', { name: 'Ajouter une variante' }));
     await user.type(box(dialog, 'Référence de la variante 2'), 'M');
@@ -109,6 +115,7 @@ describe('ProductsPage', () => {
     mockApi({
       [`GET ${B}/products`]: page([product()]),
       [`GET ${B}/categories`]: page([category()]),
+      [`GET ${B}/categories/C1/effective`]: effective(),
       [`GET ${B}/products/P1`]: product({ tasks: [{ name: 'Broder', mode: 'per_unit' }] }),
     });
     renderWithRouter(<ProductsPage />, {

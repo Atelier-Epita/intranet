@@ -1,113 +1,210 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import type { Order } from '../../api/salesTypes';
 import { Permissions } from '../../lib/permissions';
-import { mockApi, page } from '../../test/app';
-import { renderWithRouter } from '../../test/router';
-import { asset, order, orderLine, productionItem } from '../../test/salesFixtures';
-import { ProductionPage } from './ProductionPage';
+import { mockApi, page, problem } from '../../test/app';
+import { financeBase, party } from '../../test/financeFixtures';
+import { currentSearch, renderWithRouter } from '../../test/router';
+import {
+  CONFIGURATION,
+  OPTION_CATEGORIES,
+  optionProduct,
+  order,
+  orderLine,
+  product,
+  SELLER,
+} from '../../test/salesFixtures';
+import { OrdersPage } from './OrdersPage';
 
 const B = '/v1/sales';
-const PERMS = [
-  Permissions.salesItemRead,
-  Permissions.salesItemUpdate,
-  Permissions.salesItemReportFailure,
-  Permissions.salesOrderUpdate,
-  Permissions.salesDashboardRead,
-];
-const progress = {
-  items: 1,
-  done: 0,
-  percent: 0,
-  tasks_total: 1,
-  tasks: { todo: 1, in_progress: 0, done: 0, skipped: 0, failed: 0 },
-};
-const base = {
-  [`GET ${B}/items`]: page([productionItem()]),
-  [`GET ${B}/items/I1`]: productionItem({ failure_reason: undefined }),
-  [`GET ${B}/items/I1/history`]: { items: [] },
-  [`GET ${B}/production/progress`]: progress,
-};
+const PRESETS = '/v1/projects/presets';
+const PERMS = [...SELLER, Permissions.customerRead];
+const preset = (id: string, purpose: string, position: number, is_default = false) => ({
+  id,
+  name: id,
+  description: `Description ${id}`,
+  purpose,
+  position,
+  is_default,
+});
 
-describe('failure report', () => {
-  it('reports a failure and follows the need in the purchasing trace', async () => {
-    const user = userEvent.setup();
-    const api = mockApi({
-      ...base,
-      [`POST ${B}/items/I1/failure`]: {
-        item: productionItem({ status: 'failed' }),
-        replacement: productionItem({ id: 'I2' }),
-        need_id: 'N1',
-      },
-      [`POST ${B}/orders/O1/purchases`]: { id: 'L1' },
+async function open(o: Order, extra: Record<string, unknown> = {}, permissions = PERMS) {
+  const api = mockApi({
+    ...financeBase,
+    'GET /v1/finance/customers/CU1': party({ id: 'CU1', name: 'Judo Club' }),
+    [`GET ${B}/orders`]: page([o]),
+    [`GET ${B}/orders/O1`]: o,
+    [`GET ${B}/products/P1`]: product(),
+    [`GET ${B}/products/P2`]: optionProduct(),
+    [`GET ${B}/categories`]: page(OPTION_CATEGORIES),
+    ...extra,
+  });
+  const { router, client } = renderWithRouter(<OrdersPage />, {
+    url: '/app/sales/orders?panel=order&id=O1',
+    permissions,
+  });
+  return {
+    api,
+    router,
+    client,
+    panel: await screen.findByRole('dialog', { name: /Commande C-PARIS/ }),
+  };
+}
+
+const followed = order({
+  status: 'in_production',
+  project_id: 'PR1',
+  capabilities: { ...order().capabilities, project: false },
+  lines: [
+    orderLine({
+      id: 'L1',
+      personalization: [
+        {
+          key: 'design',
+          label: 'Visuel',
+          type: 'image',
+          files: [{ id: 'F1', name: 'logo.webp', content_type: 'image/webp' }],
+        },
+      ],
+    }),
+    orderLine({
+      id: 'L2',
+      parent_line_id: 'L1',
+      kind: 'option',
+      description: 'Marquage dos',
+      personalization: [{ key: 'text', label: 'Texte', type: 'text', text: 'Judo club' }],
+    }),
+  ],
+  production: {
+    items: 4,
+    done: 1,
+    percent: 25,
+    waiting: 2,
+    in_progress: 1,
+    failed: 0,
+    lines: { L1: { items: 2, done: 1 }, L2: { items: 2, done: 0 } },
+    updated_at: '2026-12-01T10:00:00Z',
+  },
+});
+
+describe('order window', () => {
+  it('shows the tree, the personalisation and the progress of the project', async () => {
+    const { panel, api } = await open(followed, {
+      'GET /v1/files/F1/url': { url: 'https://files/F1', variant: 'thumb', expires_at: '' },
     });
-    renderWithRouter(<ProductionPage />, {
-      url: '/app/sales/production?order=O1&panel=item&id=I1',
-      permissions: PERMS,
-    });
-    await user.click(await screen.findByRole('button', { name: 'Signaler un échec' }));
-    const dialog = await screen.findByRole('dialog', { name: /Échec/ });
-    await user.click(within(dialog).getByRole('button', { name: 'Signaler' }));
-    expect(api.find(`POST ${B}/items/I1/failure`)).toHaveLength(0);
-    await user.type(within(dialog).getByRole('textbox'), 'Fil cassé');
-    await user.click(within(dialog).getByRole('checkbox', { name: /Racheter la pièce/ }));
-    await user.click(within(dialog).getByRole('button', { name: 'Signaler' }));
-    await waitFor(() => expect(api.find(`POST ${B}/items/I1/failure`)).toHaveLength(1));
-    expect(api.find(`POST ${B}/items/I1/failure`)[0]?.body).toMatchObject({
-      reason: 'Fil cassé',
-      replace: true,
-      rebuy: true,
-    });
-    await waitFor(() => expect(api.find(`POST ${B}/orders/O1/purchases`)).toHaveLength(1));
-    expect(api.find(`POST ${B}/orders/O1/purchases`)[0]?.body).toMatchObject({
-      kind: 'need',
-      ref_id: 'N1',
-      item_id: 'I2',
-    });
+    const rows = await within(panel).findAllByRole('row');
+    expect(rows.map((r) => r.getAttribute('aria-level'))).toEqual(['1', '2']);
+    expect(within(panel).getByText('Judo club')).toBeInTheDocument();
+    expect(await within(panel).findByRole('img', { name: 'logo.webp' })).toBeInTheDocument();
+    expect(api.find('GET /v1/files/F1/url')).toHaveLength(1);
+    expect(within(panel).getByText('25 %')).toBeInTheDocument();
+    expect(within(panel).getByText('2 en attente')).toBeInTheDocument();
+    expect(within(panel).queryByText(/en échec/)).toBeNull();
+    expect(
+      within(panel).getByRole('progressbar', { name: 'Avancement de Marquage dos' }),
+    ).toHaveAttribute('aria-valuenow', '0');
+    const link = within(panel).getByRole('link', { name: 'Ouvrir le projet' });
+    expect(link).toHaveAttribute('href', '/app/projects?panel=project&id=PR1&tab=production');
+    expect(within(panel).queryByRole('button', { name: /Synchroniser la production/ })).toBeNull();
   });
 
-  it('hides the action without the permission', async () => {
-    mockApi({
-      ...base,
-      [`GET ${B}/items/I1`]: productionItem({ capabilities: { update: true } }),
+  it('says what keeps a finished production from being ready', async () => {
+    const production = { ...followed.production, percent: 100, blocked: 1, open_tasks: 3 };
+    const { panel } = await open({ ...followed, production } as Order);
+    expect(await within(panel).findByText('1 bloqué')).toBeInTheDocument();
+    expect(within(panel).getByText('3 tâches à terminer')).toBeInTheDocument();
+  });
+
+  it('hides the project from the users who cannot open it', async () => {
+    const { panel } = await open(followed, {}, [Permissions.salesOrderRead]);
+    expect(await within(panel).findByText('25 %')).toBeInTheDocument();
+    expect(within(panel).queryByRole('link', { name: 'Ouvrir le projet' })).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'Achats et marge' })).toBeNull();
+  });
+
+  it('lists what is missing on a draft and opens the line', async () => {
+    const user = userEvent.setup();
+    const draft = order({
+      customer_id: '',
+      lines: [orderLine(), orderLine({ id: 'L9', description: 'Veste' })],
     });
-    renderWithRouter(<ProductionPage />, {
-      url: '/app/sales/production?order=O1&panel=item&id=I1',
-      permissions: [Permissions.salesItemRead],
+    const { panel, router } = await open(draft, {
+      [`GET ${B}/products/P1/configuration`]: CONFIGURATION,
     });
-    await screen.findByText('Hoodie 2/20');
-    expect(screen.queryByRole('button', { name: 'Signaler un échec' })).toBeNull();
+    expect(await within(panel).findAllByText('Visuel, Finitions')).toHaveLength(2);
+    expect(within(panel).getByRole('button', { name: 'Confirmer' })).toBeDisabled();
+    await user.click(within(panel).getByRole('button', { name: 'Ligne 2 · Veste' }));
+    await waitFor(() => expect(currentSearch(router)).toContain('line=L9'));
+    const editor = await screen.findByRole('dialog', { name: draft.number });
+    expect(await within(editor).findByRole('group', { name: 'Ligne 2' })).toBeInTheDocument();
+  });
+
+  it('shows what the server refuses at the confirmation', async () => {
+    const user = userEvent.setup();
+    const { panel } = await open(order(), {
+      [`POST ${B}/orders/O1/status`]: problem(422, 'validation_failed', {
+        fields: { 'lines[0].options': 'required' },
+      }),
+    });
+    await user.click(await within(panel).findByRole('button', { name: 'Confirmer' }));
+    const confirm = await screen.findByRole('dialog', { name: /^Confirmer la commande/ });
+    await user.click(within(confirm).getByRole('button', { name: 'Confirmer' }));
+    expect(await within(confirm).findByRole('alert')).toBeInTheDocument();
+    await user.click(within(confirm).getByRole('button', { name: 'Annuler' }));
+    expect(await within(panel).findByText('Il manque une option obligatoire.')).toBeInTheDocument();
   });
 });
 
-describe('designs panel', () => {
-  it('attaches a design to a line', async () => {
+describe('project of an order', () => {
+  it('offers the presets made for sales first', async () => {
     const user = userEvent.setup();
-    const api = mockApi({
-      ...base,
-      [`GET ${B}/orders/O1`]: order({ lines: [orderLine({ id: 'L1', product_id: 'P1' })] }),
-      [`GET ${B}/products/P1/assets`]: page([asset({ id: 'A1', name: 'Dos club.dst' })]),
-      [`GET ${B}/orders/O1/designs`]: { items: [] },
-      [`POST ${B}/orders/O1/designs`]: { items: [] },
+    const { api, client, panel } = await open(order({ status: 'confirmed' }), {
+      [`GET ${PRESETS}`]: page([
+        preset('Atelier', 'general', 0, true),
+        preset('Vente rapide', 'sales', 2),
+        preset('Vente', 'sales', 1, true),
+      ]),
+      [`POST ${B}/orders/O1/project`]: followed,
     });
-    renderWithRouter(<ProductionPage />, {
-      url: '/app/sales/production?order=O1&panel=designs',
-      permissions: PERMS,
+    await user.click(await within(panel).findByRole('button', { name: 'Créer le projet' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer le projet' });
+    expect(await within(dialog).findByText('Description Vente')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: /Modèle de projet/ }));
+    const names = (await screen.findAllByRole('option')).map((o) => o.textContent);
+    expect(names).toEqual(['Vente', 'Vente rapide', 'Atelier']);
+    await user.click(screen.getByRole('option', { name: 'Vente rapide' }));
+    // The list of projects read before has to be read again.
+    client.setQueryData(['projects', 'list'], []);
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le projet' }));
+    await waitFor(() =>
+      expect(api.find(`POST ${B}/orders/O1/project`)[0]?.body).toEqual({
+        preset_id: 'Vente rapide',
+      }),
+    );
+    await waitFor(() =>
+      expect(client.getQueryState(['projects', 'list'])?.isInvalidated).toBe(true),
+    );
+  });
+
+  it('uses the default preset when they cannot be read', async () => {
+    const user = userEvent.setup();
+    const { api, panel } = await open(order({ status: 'confirmed' }), {
+      [`GET ${PRESETS}`]: problem(403, 'forbidden'),
+      [`POST ${B}/orders/O1/project`]: followed,
     });
-    const panel = await screen.findByRole('dialog', { name: 'Designs' });
-    expect(await within(panel).findByText('Aucun design rattaché.')).toBeInTheDocument();
-    await user.type(within(panel).getByRole('textbox'), 'P-7K3QZ0MD;inconnu.dst');
-    await user.click(within(panel).getByRole('button', { name: 'Rattacher la correspondance' }));
-    expect(await within(panel).findByText(/Lignes illisibles/)).toBeInTheDocument();
-    expect(api.find(`POST ${B}/orders/O1/designs`)).toHaveLength(0);
+    await user.click(await within(panel).findByRole('button', { name: 'Créer le projet' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer le projet' });
+    expect(await within(dialog).findByText(/modèle de vente par défaut/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le projet' }));
+    await waitFor(() => expect(api.find(`POST ${B}/orders/O1/project`)[0]?.body).toEqual({}));
   });
 });
 
-describe('purchases panel', () => {
-  it('shows the margin and the linked purchases', async () => {
-    mockApi({
-      ...base,
-      [`GET ${B}/orders/O1`]: order(),
+describe('purchases and margin', () => {
+  it('shows the margin, the linked purchases and hides the items', async () => {
+    const user = userEvent.setup();
+    const { panel, router } = await open(followed, {
       [`GET ${B}/orders/O1/margin`]: {
         revenue_cents: 10000,
         purchases_cents: 4000,
@@ -119,7 +216,13 @@ describe('purchases panel', () => {
         links: 1,
         pending: 0,
       },
-      [`GET ${B}/orders/O1/trace`]: { order_id: 'O1', documents: [], lines: [], unassigned: [] },
+      [`GET ${B}/orders/O1/trace`]: {
+        order_id: 'O1',
+        items_hidden: true,
+        documents: [],
+        lines: [],
+        unassigned: [],
+      },
       [`GET ${B}/orders/O1/purchases`]: {
         items: [
           {
@@ -134,15 +237,16 @@ describe('purchases panel', () => {
           },
         ],
       },
-      '/v1/finance/purchases': page([]),
+      'GET /v1/finance/purchases': page([]),
     });
-    renderWithRouter(<ProductionPage />, {
-      url: '/app/sales/production?order=O1&panel=purchases',
-      permissions: PERMS,
-    });
-    const panel = await screen.findByRole('dialog', { name: 'Achats et marge' });
-    expect(await within(panel).findByText('Sweats vierges')).toBeInTheDocument();
-    expect(await within(panel).findByText(/60\s*%/)).toBeInTheDocument();
-    expect(within(panel).getByRole('button', { name: 'Délier' })).toBeInTheDocument();
+    await user.click(await within(panel).findByRole('button', { name: 'Achats et marge' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Achats et marge' });
+    expect(await within(dialog).findByText('Sweats vierges')).toBeInTheDocument();
+    expect(await within(dialog).findByText(/60\s*%/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/détail des articles est réservé/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Délier' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(currentSearch(router)).not.toContain('purchases'));
+    expect(currentSearch(router)).toContain('id=O1');
   });
 });

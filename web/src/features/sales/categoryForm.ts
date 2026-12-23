@@ -1,5 +1,24 @@
-import type { AttributeType, Category, CategoryInput } from '../../api/salesTypes';
+import type {
+  AttributeType,
+  Category,
+  CategoryDefaults,
+  CategoryInput,
+  ProductKind,
+  Sourcing,
+} from '../../api/salesTypes';
 import type { FieldErrors } from '../../components/form/errors';
+import {
+  type FieldValues,
+  fieldsInput,
+  fieldValues,
+  type GroupValues,
+  groupsInput,
+  groupValues,
+  optionErrorCode,
+  type TaskValues,
+  tasksInput,
+  taskValues,
+} from './optionForm';
 import { recode } from './recode';
 
 const KEY_RE = /^[a-z][a-z0-9_]{0,39}$/;
@@ -14,27 +33,31 @@ export interface AttributeValues {
   options: string;
 }
 
+/** Default settings; '' and an empty list keep the ones of the parent. */
+export interface DefaultsValues {
+  kind: ProductKind | '';
+  unit: string;
+  vat: string;
+  sourcing: Sourcing | '';
+  tasks: TaskValues[];
+}
+
 export interface CategoryValues {
   name: string;
   description: string;
+  parent_id: string;
   attributes: AttributeValues[];
+  option_groups: GroupValues[];
+  fields: FieldValues[];
+  defaults: DefaultsValues;
 }
 
-/** Suggests an attribute key from its label ("Taille du motif" → "taille_du_motif"). */
-export function keyFromLabel(label: string): string {
-  return label
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^[^a-z]+|_+$/g, '')
-    .slice(0, 40);
-}
-
-export function categoryValues(c?: Category): CategoryValues {
+/** Form state of a category; `parent` is the one of a new category. */
+export function categoryValues(c?: Category, parent = ''): CategoryValues {
   return {
     name: c?.name ?? '',
     description: c?.description ?? '',
+    parent_id: c?.parent_id ?? parent,
     attributes: (c?.attributes ?? []).map((a) => ({
       key: a.key,
       label: a.label,
@@ -42,6 +65,15 @@ export function categoryValues(c?: Category): CategoryValues {
       required: a.required,
       options: (a.options ?? []).join('\n'),
     })),
+    option_groups: groupValues(c?.option_groups),
+    fields: fieldValues(c?.fields),
+    defaults: {
+      kind: c?.defaults?.kind ?? '',
+      unit: c?.defaults?.unit ?? '',
+      vat: typeof c?.defaults?.vat_rate_bp === 'number' ? String(c.defaults.vat_rate_bp) : '',
+      sourcing: c?.defaults?.sourcing ?? '',
+      tasks: taskValues(c?.defaults?.tasks),
+    },
   };
 }
 
@@ -56,8 +88,21 @@ function splitOptions(raw: string): string[] {
   ];
 }
 
+function defaultsInput(v: DefaultsValues, errors: FieldErrors): CategoryDefaults {
+  return {
+    kind: v.kind,
+    unit: v.unit.trim(),
+    vat_rate_bp: v.vat ? Number(v.vat) : null,
+    sourcing: v.sourcing,
+    tasks: tasksInput(v.tasks, errors, 'defaults.tasks'),
+  };
+}
+
 /** Converts the form state to an API input; `input` is undefined when a field is invalid. */
-export function categoryInput(v: CategoryValues): { input?: CategoryInput; errors: FieldErrors } {
+export function categoryInput(
+  v: CategoryValues,
+  inheritedFields: Iterable<string> = [],
+): { input?: CategoryInput; errors: FieldErrors } {
   const errors: FieldErrors = {};
   if (!v.name.trim()) errors.name = 'required';
   if (v.attributes.length > MAX_ATTRIBUTES) errors.attributes = 'max';
@@ -79,15 +124,27 @@ export function categoryInput(v: CategoryValues): { input?: CategoryInput; error
       ...(a.type === 'enum' ? { options } : {}),
     };
   });
+  const option_groups = groupsInput(v.option_groups, errors);
+  const fields = fieldsInput(v.fields, errors, inheritedFields);
+  const defaults = defaultsInput(v.defaults, errors);
   if (Object.keys(errors).length > 0) return { errors };
   return {
     errors,
-    input: { name: v.name.trim(), description: v.description.trim(), attributes },
+    input: {
+      name: v.name.trim(),
+      description: v.description.trim(),
+      parent_id: v.parent_id,
+      attributes,
+      option_groups,
+      fields,
+      defaults,
+    },
   };
 }
 
-/** Maps the attribute key format code to its specific message. */
+/** Maps the server codes that need a specific message. */
 export const categoryFieldErrors = (errors: FieldErrors) =>
-  recode(errors, (key, code) =>
-    code === 'format' && /^attributes\[\d+\]\.key$/.test(key) ? 'attribute_key' : code,
-  );
+  recode(errors, (key, code) => {
+    if (code === 'format' && /^attributes\[\d+\]\.key$/.test(key)) return 'attribute_key';
+    return optionErrorCode(key, code) ?? code;
+  });

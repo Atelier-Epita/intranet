@@ -26,7 +26,7 @@ export function OrdersPage() {
   const { t } = useTranslation();
   const { can } = useSession();
   const panel = useRouteOverlay('order', { param: 'panel', keys: ['tab'] });
-  const editor = useRouteOverlay('order-edit', { idKey: 'doc' });
+  const editor = useRouteOverlay('order-edit', { idKey: 'doc', keys: ['line'] });
   const { text, setText, q } = useSearchText();
   const [site, setSite] = useState('');
   const [status, setStatus] = useState('');
@@ -98,6 +98,7 @@ export function OrdersPage() {
         <OrderFormModal
           key={editor.id}
           id={editor.id === NEW ? undefined : editor.id}
+          line={editor.get('line')}
           onClose={(created) =>
             created
               ? panel.open({ id: created, modal: undefined, doc: undefined }, { replace: true })

@@ -21,7 +21,7 @@ export function QuickSheet({
 }) {
   const { t } = useTranslation();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const canScan = can(Permissions.inventoryRead);
+  const canScan = can(Permissions.inventoryRead) || can(Permissions.projectItemRead);
   const actions = visibleQuickActions(can);
   const close = () => onOpenChange(false);
 

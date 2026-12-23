@@ -1,7 +1,25 @@
-import type { Attribute, Product, ProductInput, ProductKind, TaskMode } from '../../api/salesTypes';
+import type {
+  Attribute,
+  CategoryDefaults,
+  Product,
+  ProductInput,
+  ProductKind,
+} from '../../api/salesTypes';
 import type { FieldErrors } from '../../components/form/errors';
 import { isIsoDay } from '../../lib/dates';
 import { centsToInput, parseMoney } from '../../lib/money';
+import {
+  type FieldValues,
+  fieldsInput,
+  fieldValues,
+  type GroupValues,
+  groupsInput,
+  groupValues,
+  optionErrorCode,
+  type TaskValues,
+  tasksInput,
+  taskValues,
+} from './optionForm';
 import { recode } from './recode';
 
 const SKU_RE = /^[A-Z0-9][A-Z0-9._-]{0,39}$/;
@@ -24,12 +42,6 @@ export interface ComponentValues {
   quantity: string;
 }
 
-export interface TaskValues {
-  name: string;
-  mode: TaskMode;
-  description: string;
-}
-
 /** Editable state of the product form (amounts as typed strings). */
 export interface ProductValues {
   sku: string;
@@ -50,6 +62,8 @@ export interface ProductValues {
   variants: VariantValues[];
   components: ComponentValues[];
   tasks: TaskValues[];
+  option_groups: GroupValues[];
+  fields: FieldValues[];
 }
 
 /** Signed euro string of cents ("-2,50"). */
@@ -98,11 +112,34 @@ export function productValues(p?: Product, lang = 'fr'): ProductValues {
       variant_sku: c.variant_sku ?? '',
       quantity: String(c.quantity),
     })),
-    tasks: (p?.tasks ?? []).map((t) => ({
-      name: t.name,
-      mode: t.mode,
-      description: t.description ?? '',
-    })),
+    tasks: taskValues(p?.tasks),
+    option_groups: groupValues(p?.option_groups),
+    fields: fieldValues(p?.fields),
+  };
+}
+
+/** Values a category gives to its new products. */
+type Prefilled = Pick<ProductValues, 'kind' | 'unit' | 'vat' | 'tasks'>;
+
+/** Starting values of a product created in a category with these defaults. */
+export function defaultValues(defaults: CategoryDefaults = {}): Prefilled {
+  const { kind, unit, vat, tasks } = productValues();
+  return {
+    kind: defaults.kind || kind,
+    unit: defaults.unit || unit,
+    vat: typeof defaults.vat_rate_bp === 'number' ? String(defaults.vat_rate_bp) : vat,
+    tasks: defaults.tasks ? taskValues(defaults.tasks) : tasks,
+  };
+}
+
+/** Changes replacing the prefill `from` by `to`, except where the user typed something else. */
+export function reprefill(v: ProductValues, from: Prefilled, to: Prefilled): Partial<Prefilled> {
+  const same = (key: keyof Prefilled) => JSON.stringify(v[key]) === JSON.stringify(from[key]);
+  return {
+    ...(same('kind') && { kind: to.kind }),
+    ...(same('unit') && { unit: to.unit }),
+    ...(same('vat') && { vat: to.vat }),
+    ...(same('tasks') && { tasks: to.tasks }),
   };
 }
 
@@ -146,11 +183,12 @@ function cleanAttributes(
 
 /**
  * Converts the form state to an API input with client-side validation; `input` is undefined
- * when a field is invalid. Server checks (category schema, bundles, duplicates) still apply.
+ * when a field is invalid; `schema` holds the inherited attributes too. Server checks (category schema, bundles, duplicates) still apply.
  */
 export function productInput(
   v: ProductValues,
   schema: readonly Attribute[],
+  inheritedFields: Iterable<string> = [],
 ): { input?: ProductInput; errors: FieldErrors } {
   const errors: FieldErrors = {};
   const sku = v.sku.trim().toUpperCase();
@@ -211,18 +249,9 @@ export function productInput(
     };
   });
 
-  const names = new Set<string>();
-  const tasks = v.tasks.map((t, i) => {
-    const name = t.name.trim();
-    if (!name) errors[`tasks[${i}].name`] = 'required';
-    else if (names.has(name.toLowerCase())) errors[`tasks[${i}].name`] = 'duplicate';
-    names.add(name.toLowerCase());
-    return {
-      name,
-      mode: t.mode,
-      ...(t.description.trim() ? { description: t.description.trim() } : {}),
-    };
-  });
+  const tasks = tasksInput(v.tasks, errors);
+  const option_groups = groupsInput(v.option_groups, errors);
+  const fields = fieldsInput(v.fields, errors, inheritedFields);
 
   if (Object.keys(errors).length > 0) return { errors };
   return {
@@ -246,6 +275,8 @@ export function productInput(
       variants,
       components,
       tasks,
+      option_groups,
+      fields,
     },
   };
 }
@@ -260,5 +291,5 @@ export const salesFieldErrors = (errors: FieldErrors) =>
     if (['number', 'date', 'bool'].includes(code) && /(^attributes\.|\.values\.)/.test(key)) {
       return `attr_${code}`;
     }
-    return code;
+    return optionErrorCode(key, code) ?? code;
   });
