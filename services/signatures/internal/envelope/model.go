@@ -24,7 +24,7 @@ const (
 )
 
 // Field types accepted from owner services.
-var fieldTypes = map[string]bool{"SIGNATURE": true, "NAME": true, "DATE": true, "INITIALS": true}
+var fieldTypes = map[string]bool{"SIGNATURE": true, "NAME": true, "DATE": true, "INITIALS": true, "TEXT": true}
 
 // Limits.
 const (
@@ -32,6 +32,7 @@ const (
 	MaxFields  = 20
 	maxTitle   = 120
 	maxKind    = 64
+	maxLabel   = 60
 )
 
 // Signer is a recipient of the envelope. Token is the Documenso signing token (a bearer secret
@@ -80,6 +81,10 @@ type FieldInput struct {
 	Y      float64 `json:"y"`
 	Width  float64 `json:"width"`
 	Height float64 `json:"height"`
+	// Label is what a TEXT field asks for (required for that type).
+	Label string `json:"label"`
+	// FontSize is the size of the filled text in points (0: the default).
+	FontSize int `json:"font_size"`
 }
 
 // SignerInput is a signer of a new envelope. Email may be empty (no e-mail is ever sent).
@@ -106,7 +111,7 @@ func (in CreateInput) Validate(service string, maxBytes int64) (arn.ARN, error) 
 	f := map[string]string{}
 	owner, err := arn.Parse(in.Owner)
 	switch {
-	case err != nil || owner.IsPattern() || len(owner.Path) == 0:
+	case err != nil || owner.Descendants || len(owner.Path) == 0 || owner.Leaf().ID == arn.Wildcard: // the site may be "*"
 		f["owner"] = "invalid"
 	case owner.Service != service:
 		f["owner"] = "service"
@@ -161,13 +166,19 @@ func validSigner(f map[string]string, i int, s SignerInput) {
 	for j, fl := range s.Fields {
 		signature = signature || fl.Type == "SIGNATURE"
 		if !fieldTypes[fl.Type] || fl.Page < 1 || !pct(fl.X) || !pct(fl.Y) || !pct(fl.Width) || !pct(fl.Height) ||
-			fl.X+fl.Width > 100 || fl.Y+fl.Height > 100 || fl.Width == 0 || fl.Height == 0 {
+			fl.X+fl.Width > 100 || fl.Y+fl.Height > 100 || fl.Width == 0 || fl.Height == 0 || !validText(fl) {
 			f[key+".fields."+strconv.Itoa(j)] = "invalid"
 		}
 	}
 	if !signature && f[key+".fields"] == "" {
 		f[key+".fields"] = "signature_required"
 	}
+}
+
+// validText checks the label and the font size (Documenso takes 8 to 96 points).
+func validText(fl FieldInput) bool {
+	n := len([]rune(strings.TrimSpace(fl.Label)))
+	return n <= maxLabel && (n > 0 || fl.Type != "TEXT") && (fl.FontSize == 0 || fl.FontSize >= 8 && fl.FontSize <= 96)
 }
 
 func pct(v float64) bool { return v >= 0 && v <= 100 }

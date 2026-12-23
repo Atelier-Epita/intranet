@@ -65,7 +65,8 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Envelope, error) 
 	for i, sg := range in.Signers {
 		fields := make([]documenso.Field, len(sg.Fields))
 		for j, f := range sg.Fields {
-			fields[j] = documenso.Field{Type: f.Type, Page: f.Page, X: f.X, Y: f.Y, Width: f.Width, Height: f.Height}
+			fields[j] = documenso.Field{Type: f.Type, Page: f.Page, X: f.X, Y: f.Y, Width: f.Width, Height: f.Height,
+				Meta: documenso.MetaOf(f.Type, strings.TrimSpace(f.Label), f.FontSize)}
 		}
 		recipients[i] = documenso.NewRecipient{Name: strings.TrimSpace(sg.Name), Email: strings.ToLower(strings.TrimSpace(sg.Email)),
 			Role: "SIGNER", Order: i + 1, Fields: fields}

@@ -148,3 +148,15 @@ func TestErrors(t *testing.T) {
 		t.Fatalf("down: %v", err)
 	}
 }
+
+func TestMetaOf(t *testing.T) {
+	if MetaOf("SIGNATURE", "", 8) != nil || MetaOf("DATE", "", 0) != nil {
+		t.Error("options sent for a field without any")
+	}
+	if m := MetaOf("TEXT", "Ville", 8); *m != (Meta{Type: "text", Label: "Ville", Required: true, FontSize: 8}) {
+		t.Errorf("text %+v", m)
+	}
+	if m := MetaOf("DATE", "", 8); *m != (Meta{Type: "date", FontSize: 8}) {
+		t.Errorf("date %+v", m)
+	}
+}

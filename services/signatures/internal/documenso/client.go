@@ -49,6 +49,23 @@ type Field struct {
 	Y      float64 `json:"positionY"`
 	Width  float64 `json:"width"`
 	Height float64 `json:"height"`
+	Meta   *Meta   `json:"fieldMeta,omitempty"`
+}
+
+// Meta holds the options of a field; Type is the field type in lower case.
+type Meta struct {
+	Type     string `json:"type"`
+	Label    string `json:"label,omitempty"`
+	Required bool   `json:"required,omitempty"`
+	FontSize int    `json:"fontSize,omitempty"`
+}
+
+// MetaOf returns the options of a field, nil when it needs none. Text fields are required.
+func MetaOf(typ, label string, fontSize int) *Meta {
+	if typ == "SIGNATURE" || label == "" && fontSize == 0 {
+		return nil
+	}
+	return &Meta{Type: strings.ToLower(typ), Label: label, Required: typ == "TEXT", FontSize: fontSize}
 }
 
 // NewRecipient is a signer of a new envelope.
@@ -110,7 +127,7 @@ func New(baseURL, token string) *Client {
 // Create uploads the PDF with its recipients and fields; it returns the envelope ID.
 func (c *Client) Create(ctx context.Context, in NewEnvelope) (string, error) {
 	meta := map[string]any{
-		"distributionMethod": "NONE", "language": in.Language, "timezone": "Europe/Paris",
+		"distributionMethod": "NONE", "language": in.Language, "timezone": "Europe/Paris", "dateFormat": "dd/MM/yyyy",
 		"drawSignatureEnabled": true, "typedSignatureEnabled": true, "uploadSignatureEnabled": false,
 	}
 	if in.RedirectURL != "" {

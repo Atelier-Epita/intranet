@@ -32,6 +32,13 @@ func TestValidate(t *testing.T) {
 		"field type": {func(in *CreateInput) {
 			in.Signers[0].Fields = append(in.Signers[0].Fields, FieldInput{Type: "X", Page: 1, Width: 1, Height: 1})
 		}, "signers.0.fields.1"},
+		"text without label": {func(in *CreateInput) {
+			in.Signers[0].Fields = append(in.Signers[0].Fields, FieldInput{Type: "TEXT", Page: 1, Width: 1, Height: 1, Label: " "})
+		}, "signers.0.fields.1"},
+		"long label": {func(in *CreateInput) {
+			in.Signers[0].Fields = append(in.Signers[0].Fields, FieldInput{Type: "TEXT", Page: 1, Width: 1, Height: 1, Label: strings.Repeat("a", 61)})
+		}, "signers.0.fields.1"},
+		"font size": {func(in *CreateInput) { in.Signers[0].Fields[0].FontSize = 7 }, "signers.0.fields.0"},
 		"field overflows": {func(in *CreateInput) {
 			in.Signers[0].Fields = []FieldInput{{Type: "SIGNATURE", Page: 1, X: 90, Width: 20, Height: 1}}
 		}, "signers.0.fields.0"},
@@ -48,9 +55,14 @@ func TestValidate(t *testing.T) {
 		})
 	}
 	in := input()
+	in.Signers[0].Fields = append(in.Signers[0].Fields, FieldInput{Type: "TEXT", Page: 1, Width: 1, Height: 1, Label: "Ville", FontSize: 8})
 	in.Parents = []string{"atl:settings:paris:site/paris"}
 	if _, err := in.Validate("borrowing", 32); err != nil {
 		t.Fatalf("valid input: %v", err)
+	}
+	in.Owner = "atl:borrowing:*:sheet/01J"
+	if _, err := in.Validate("borrowing", 32); err != nil {
+		t.Fatalf("organisation-wide owner: %v", err)
 	}
 	if (Envelope{Status: StatusCompleted}).Open() {
 		t.Fatal("completed envelope open")
