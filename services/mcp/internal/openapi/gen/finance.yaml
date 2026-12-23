@@ -21,6 +21,9 @@ info:
     (EN 16931 CII XML embedded, PDF/A-3B, validated offline) is rendered deterministically and archived through the
     files service (owner `atl:finance:<site>:invoice/<id>`); failures are retried by a background job.
 
+    Quotes: `draft → sent → signed` (or `rejected`, `expired`). The customer signs in Documenso; only signed
+    quotes are converted into invoices.
+
     Capabilities: quote, invoice, purchase, expense and budget responses (single documents and list items)
     carry `capabilities`, the actions the caller may perform now, computed per request from authz decisions
     (one CheckMany per response, cached for the request) and the document state; authz failures count as
@@ -40,7 +43,7 @@ info:
     Events: `finance.invoice.v1`, `finance.quote.v1`, `finance.payment.v1`, `finance.purchase.v1`
     (incl. `finance.purchase.received` for inventory), `finance.expense.v1`, `finance.budget.v1`,
     `finance.customer.v1`, `finance.supplier.v1` (identity of individuals encrypted). Consumes
-    `bank.transaction.v1` (`bank.transaction.imported`).
+    `bank.transaction.v1` (`bank.transaction.imported`) and `signatures.envelope.v1`.
 servers:
   - url: https://api.atelier-maker.fr
 security:
@@ -51,6 +54,7 @@ tags:
   - name: customers
   - name: suppliers
   - name: quotes
+  - name: quote-templates
   - name: invoices
   - name: payments
   - name: purchases
@@ -206,6 +210,96 @@ paths:
       responses:
         '201': {$ref: '#/components/responses/Quote'}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/quotes/preview:
+    post:
+      tags: [quotes]
+      operationId: previewQuote
+      summary: Watermarked PDF of a form not saved yet (nothing is stored)
+      x-permission: finance.quote.create or finance.quote.update
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/QuoteInput'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/PDF'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/quote-templates:
+    get:
+      tags: [quote-templates]
+      operationId: listQuoteTemplates
+      summary: Versions of the quote template, newest first
+      x-permission: finance.template.manage
+      parameters: [{$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200': {description: Page of versions, content: {application/json: {schema: {$ref: '#/components/schemas/QuoteTemplatePage'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [quote-templates]
+      operationId: publishQuoteTemplate
+      summary: Publish a new version of the quote template
+      description: |
+        The zip archive holds `main.typ` and the files it uses (images, fonts): 5 MB at most, 20 MB unpacked, 100 files.
+        It is checked on sample quotes first; 422 `template_invalid` gives the Typst error in `detail`. New quotes
+        use it at once; a sent quote keeps the version it was sent with.
+      x-permission: finance.template.manage
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+                change_note: {type: string, maxLength: 1000}
+      responses:
+        '201': {description: Published version, content: {application/json: {schema: {$ref: '#/components/schemas/QuoteTemplate'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/quote-templates/preview:
+    post:
+      tags: [quote-templates]
+      operationId: previewQuoteTemplate
+      summary: Check a template archive and print a sample quote with it (nothing is stored)
+      x-permission: finance.template.manage
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '200': {$ref: '#/components/responses/PDF'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/quote-templates/{id}/preview:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [quote-templates]
+      operationId: getQuoteTemplatePreview
+      summary: Sample quote printed with a version
+      x-permission: finance.template.manage
+      responses:
+        '200': {$ref: '#/components/responses/PDF'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/quote-templates/{id}/archive:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [quote-templates]
+      operationId: downloadQuoteTemplate
+      summary: Files of a version, with the helpers and sample data needed to work on it
+      x-permission: finance.template.manage
+      responses:
+        '200': {description: Zip archive, content: {application/zip: {schema: {type: string, format: binary}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/quote-templates/{id}/restore:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [quote-templates]
+      operationId: restoreQuoteTemplate
+      summary: Use a version again for new quotes
+      x-permission: finance.template.manage
+      responses:
+        '200': {description: Current version, content: {application/json: {schema: {$ref: '#/components/schemas/QuoteTemplate'}}}}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/finance/quotes/{id}:
     parameters: [{$ref: '#/components/parameters/id'}]
     get:
@@ -238,9 +332,49 @@ paths:
     post:
       tags: [quotes]
       operationId: changeQuoteStatus
-      summary: Move a quote (draft → sent → accepted | rejected | expired)
+      summary: Move a quote by hand (draft → sent → rejected | expired, or back to draft)
+      description: '409 `signature_required` for `signed`: only the signature of the customer signs a quote. A signature request in progress is cancelled first; 409 `invalid_transition` when the customer answered meanwhile.'
       x-permission: finance.quote.update
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [status], properties: {status: {$ref: '#/components/schemas/QuoteStatus'}}}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Quote'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/quotes/{id}/signature:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [quotes]
+      operationId: requestQuoteSignature
+      summary: Send a sent quote to its customer for electronic signature
+      description: 'The quote becomes `signed` once the customer signed, or `rejected` when they refuse. 503 `signature_unavailable` when Documenso is down.'
+      x-permission: finance.quote.update (signed-in user)
+      requestBody: {content: {application/json: {schema: {$ref: '#/components/schemas/SignatureInput'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Quote'}
+        default: {$ref: '#/components/responses/Problem'}
+    get:
+      tags: [quotes]
+      operationId: getQuoteSignature
+      summary: Progress of the signature request, with the signing sessions the caller may hand over
+      x-internal: true
+      x-permission: finance.quote.update
+      responses:
+        '200': {description: Signers, content: {application/json: {schema: {$ref: '#/components/schemas/SignatureStatus'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [quotes]
+      operationId: withdrawQuoteSignature
+      summary: Cancel the signature request
+      x-permission: finance.quote.update
+      responses:
+        '200': {$ref: '#/components/responses/Quote'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/quotes/{id}/signature/refresh:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [quotes]
+      operationId: refreshQuoteSignature
+      summary: Apply the outcome of the signature now
+      x-permission: finance.quote.read
       responses:
         '200': {$ref: '#/components/responses/Quote'}
         default: {$ref: '#/components/responses/Problem'}
@@ -249,7 +383,7 @@ paths:
     post:
       tags: [quotes]
       operationId: convertQuote
-      summary: Convert an accepted quote into a draft invoice (once)
+      summary: Convert a signed quote into a draft invoice (once)
       x-permission: finance.quote.update and finance.invoice.create
       responses:
         '201': {description: Quote and new draft invoice, content: {application/json: {schema: {type: object, properties: {quote: {$ref: '#/components/schemas/Quote'}, invoice: {$ref: '#/components/schemas/Invoice'}}}}}}
@@ -299,6 +433,16 @@ paths:
       requestBody: {$ref: '#/components/requestBodies/InvoiceImportInput'}
       responses:
         '201': {$ref: '#/components/responses/Invoice'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/invoices/preview:
+    post:
+      tags: [invoices]
+      operationId: previewInvoice
+      summary: Watermarked PDF of a form not saved yet (nothing is stored)
+      x-permission: finance.invoice.create or finance.invoice.update
+      requestBody: {$ref: '#/components/requestBodies/InvoiceInput'}
+      responses:
+        '200': {$ref: '#/components/responses/PDF'}
         default: {$ref: '#/components/responses/Problem'}
   /v1/finance/invoices/{id}:
     parameters: [{$ref: '#/components/parameters/id'}]
@@ -358,6 +502,45 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {lines: {type: array, items: {$ref: '#/components/schemas/Line'}}, reason: {type: string, maxLength: 1000}}}}}}
       responses:
         '201': {$ref: '#/components/responses/Invoice'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/invoices/{id}/signature:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [invoices]
+      operationId: requestInvoiceSignature
+      summary: Send a copy of an issued invoice to the Atelier and the customer for electronic signature
+      description: 'The caller signs for the Atelier. The signed copy is kept beside the legal Factur-X document, which does not change; status and payments do not depend on it.'
+      x-permission: finance.invoice.issue (signed-in user)
+      requestBody: {content: {application/json: {schema: {$ref: '#/components/schemas/SignatureInput'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Invoice'}
+        default: {$ref: '#/components/responses/Problem'}
+    get:
+      tags: [invoices]
+      operationId: getInvoiceSignature
+      summary: Progress of the signature request, with the signing sessions the caller may hand over
+      x-internal: true
+      x-permission: finance.invoice.issue
+      responses:
+        '200': {description: Signers, content: {application/json: {schema: {$ref: '#/components/schemas/SignatureStatus'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [invoices]
+      operationId: withdrawInvoiceSignature
+      summary: Cancel the signature request
+      x-permission: finance.invoice.issue
+      responses:
+        '200': {$ref: '#/components/responses/Invoice'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/invoices/{id}/signature/refresh:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [invoices]
+      operationId: refreshInvoiceSignature
+      summary: Apply the outcome of the signature now
+      x-permission: finance.invoice.read
+      responses:
+        '200': {$ref: '#/components/responses/Invoice'}
         default: {$ref: '#/components/responses/Problem'}
   /v1/finance/invoices/{id}/pdf:
     parameters: [{$ref: '#/components/parameters/id'}]
@@ -874,6 +1057,22 @@ components:
     Expense: {description: Expense claim, content: {application/json: {schema: {$ref: '#/components/schemas/Expense'}}}}
     Budget: {description: Budget, content: {application/json: {schema: {$ref: '#/components/schemas/Budget'}}}}
   schemas:
+    QuoteTemplate:
+      type: object
+      required: [id, number, change_note, published_at, activated_at, current]
+      properties:
+        id: {type: string}
+        number: {type: integer, minimum: 1}
+        change_note: {type: string}
+        published_at: {type: string, format: date-time}
+        activated_at: {type: string, format: date-time, description: When new quotes last started to use it}
+        current: {type: boolean, description: Used by new quotes}
+    QuoteTemplatePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/QuoteTemplate'}}
+        next_cursor: {type: string}
     Problem:
       type: object
       required: [title, status, code]
@@ -967,7 +1166,43 @@ components:
         vat_cents: {type: integer}
         gross_cents: {type: integer}
         breakdown: {type: array, items: {type: object, properties: {rate_bp: {type: integer}, base_cents: {type: integer}, vat_cents: {type: integer}}}}
-    QuoteStatus: {type: string, enum: [draft, sent, accepted, rejected, expired]}
+    SignatureInput:
+      type: object
+      description: People who sign, printed on the document (default to the customer and the organisation)
+      properties:
+        customer_name: {type: string, maxLength: 120}
+        atelier_name: {type: string, maxLength: 120, description: Invoices only}
+    SigningRequest:
+      type: object
+      description: Signature request in progress
+      properties:
+        roles: {type: array, items: {type: string, enum: [atelier, customer]}}
+        requested_by: {type: string}
+        requested_at: {type: string, format: date-time}
+    Signature:
+      type: object
+      description: Signed copy and its certificate (files of the document)
+      properties:
+        file_id: {type: string}
+        certificate_file_id: {type: string}
+        signed_at: {type: string, format: date-time}
+    SignatureStatus:
+      type: object
+      required: [signers]
+      properties:
+        signers:
+          type: array
+          items:
+            type: object
+            required: [role]
+            properties:
+              role: {type: string, enum: [atelier, customer]}
+              signed_at: {type: string, format: date-time}
+              session:
+                type: object
+                description: Absent once signed. The one of the Atelier is only given to the user who made the request
+                properties: {token: {type: string}, signing_url: {type: string}, qr: {type: string, description: PNG data URL}}
+    QuoteStatus: {type: string, enum: [draft, sent, signed, rejected, expired]}
     QuoteInput:
       type: object
       required: [site_id, valid_until]
@@ -988,12 +1223,14 @@ components:
             capabilities:
               type: object
               description: Actions the caller may perform now (authz decisions and document state, computed per request)
-              properties: {edit: {type: boolean}, delete: {type: boolean}, change_status: {type: boolean}, convert: {type: boolean}}
+              properties: {edit: {type: boolean}, delete: {type: boolean}, change_status: {type: boolean}, convert: {type: boolean}, request_signature: {type: boolean}, sign: {type: boolean}}
             id: {type: string}
             version: {type: integer}
             number: {type: string}
             status: {$ref: '#/components/schemas/QuoteStatus'}
             totals: {$ref: '#/components/schemas/Totals'}
+            signing: {$ref: '#/components/schemas/SigningRequest'}
+            signature: {$ref: '#/components/schemas/Signature'}
             invoice_id: {type: string}
             created_at: {type: string, format: date-time}
     InvoiceStatus: {type: string, enum: [draft, issued, partially_paid, paid]}
@@ -1029,13 +1266,15 @@ components:
             capabilities:
               type: object
               description: Actions the caller may perform now (authz decisions and document state, computed per request)
-              properties: {edit: {type: boolean}, delete: {type: boolean}, issue: {type: boolean}, archive: {type: boolean}, credit: {type: boolean}, record_payment: {type: boolean}}
+              properties: {edit: {type: boolean}, delete: {type: boolean}, issue: {type: boolean}, archive: {type: boolean}, credit: {type: boolean}, record_payment: {type: boolean}, request_signature: {type: boolean}, sign: {type: boolean}}
             id: {type: string}
             version: {type: integer}
             kind: {type: string, enum: [invoice, credit_note]}
             status: {$ref: '#/components/schemas/InvoiceStatus'}
             imported: {type: boolean, description: Issued elsewhere and migrated with its original number and dates}
             number: {type: string}
+            signing: {$ref: '#/components/schemas/SigningRequest'}
+            signature: {$ref: '#/components/schemas/Signature'}
             quote_id: {type: string}
             credited_invoice_id: {type: string}
             credited_number: {type: string}
