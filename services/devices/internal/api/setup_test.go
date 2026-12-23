@@ -26,8 +26,9 @@ func newHarness(t *testing.T) *harness {
 	t.Helper()
 	env := testenv.New(t)
 	x := &harness{t: t, env: env, authz: testkit.NewAuthz()}
+	x.authz.Typed = true
 	x.API = testkit.NewAPI(t, (&Handler{Devices: env.Devices, Jobs: env.Jobs, Prints: env.Prints, Labels: env.Inventory,
-		SalesLabels: sourceLabels("sales"), LocationLabels: sourceLabels("location"), Authz: x.authz}).Register)
+		ProjectLabels: sourceLabels("projects"), LocationLabels: sourceLabels("location"), Authz: x.authz}).Register)
 	x.User = func(user string) principal.Principal {
 		if key, dev, ok := strings.Cut(user, "@"); ok {
 			return principal.Principal{ID: key, Kind: principal.KindAPIKey, OwnerKind: principal.OwnerDevice, OwnerID: dev}

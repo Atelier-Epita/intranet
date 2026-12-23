@@ -1,5 +1,5 @@
 // Package clients calls the services devices depends on: authz (device API keys), inventory (items,
-// stock movements, labels) and sales (labels).
+// stock movements, labels) and projects (labels).
 package clients
 
 import (
@@ -35,9 +35,8 @@ func (a api) call(ctx context.Context, method, path string, in, out any) error {
 	return err
 }
 
-// labelSVG renders the label of the item at path.
+// labelSVG reads the label served at path.
 func (a api) labelSVG(ctx context.Context, path, template string) ([]byte, error) {
-	path += "/label.svg"
 	if template != "" {
 		path += "?template=" + url.QueryEscape(template)
 	}
@@ -150,7 +149,7 @@ func (i *Inventory) HasMovement(ctx context.Context, itemID, reference string) (
 
 // LabelSVG renders the label of an item.
 func (i *Inventory) LabelSVG(ctx context.Context, itemID, template string) ([]byte, error) {
-	return i.service.labelSVG(ctx, itemPath(itemID), template)
+	return i.service.labelSVG(ctx, itemPath(itemID)+"/label.svg", template)
 }
 
 // LocationLabels renders the labels of locations.
@@ -158,18 +157,18 @@ type LocationLabels struct{ *Inventory }
 
 // LabelSVG renders the label of a location.
 func (l LocationLabels) LabelSVG(ctx context.Context, locationID, template string) ([]byte, error) {
-	return l.service.labelSVG(ctx, "/v1/inventory/locations/"+url.PathEscape(locationID), template)
+	return l.service.labelSVG(ctx, "/v1/inventory/locations/"+url.PathEscape(locationID)+"/label.svg", template)
 }
 
-// Sales renders the labels of production items as the devices service principal.
-type Sales struct{ service api }
+// Projects renders the labels of production items as the devices service principal.
+type Projects struct{ service api }
 
-// NewSales returns a client of the sales service at baseURL.
-func NewSales(baseURL string, timeout time.Duration, signer principal.TokenSigner) *Sales {
-	return &Sales{newAPI("sales", baseURL, timeout, svcclient.Service(signer, store.Service))}
+// NewProjects returns a client of the projects service at baseURL.
+func NewProjects(baseURL string, timeout time.Duration, signer principal.TokenSigner) *Projects {
+	return &Projects{newAPI("projects", baseURL, timeout, svcclient.Service(signer, store.Service))}
 }
 
 // LabelSVG renders the label of a production item.
-func (s *Sales) LabelSVG(ctx context.Context, itemID, template string) ([]byte, error) {
-	return s.service.labelSVG(ctx, "/v1/sales/items/"+url.PathEscape(itemID), template)
+func (p *Projects) LabelSVG(ctx context.Context, itemID, template string) ([]byte, error) {
+	return p.service.labelSVG(ctx, "/v1/projects/items/"+url.PathEscape(itemID)+"/label.svg", template)
 }

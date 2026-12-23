@@ -18,14 +18,14 @@ import (
 const Group = "devices"
 
 // Topics consumed by devices.
-var Topics = []string{"inventory.label.v1", "sales.label.v1", "members.member.v1"}
+var Topics = []string{"inventory.label.v1", "projects.label.v1", "members.member.v1"}
 
 // Event types handled.
 const (
 	LabelRequested = "inventory.label.print_requested"
-	// SalesLabelRequested asks for the label of a production item.
-	SalesLabelRequested = "sales.label.print_requested"
-	MemberErased        = "members.member.erased"
+	// ProductionLabelRequested asks for the label of a production item.
+	ProductionLabelRequested = "projects.label.print_requested"
+	MemberErased             = "members.member.erased"
 )
 
 // Labels creates label print jobs.
@@ -45,14 +45,14 @@ var memberRe = regexp.MustCompile(`^[0-9a-f-]{36}$`)
 func Handler(labels Labels, eraser Eraser, log *slog.Logger) kafkax.EventFunc {
 	return func(ctx context.Context, ev cloudevent.Event) error {
 		switch ev.Type {
-		case LabelRequested, SalesLabelRequested:
+		case LabelRequested, ProductionLabelRequested:
 			var r job.LabelRequest
 			if err := ev.Decode(&r); err != nil || !ids.Valid(r.ItemID) || !arn.ValidSlug(r.SiteID) || ev.ID == "" {
 				log.WarnContext(ctx, "dropping malformed label request", "event", ev.ID)
 				return nil
 			}
-			if ev.Type == SalesLabelRequested {
-				r.Source = "sales"
+			if ev.Type == ProductionLabelRequested {
+				r.Source = job.SourceProjects
 			}
 			_, err := labels.LabelRequested(ctx, ev.ID, r)
 			return err

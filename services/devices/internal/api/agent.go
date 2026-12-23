@@ -131,7 +131,7 @@ func (h *Handler) agentFail(c *gin.Context) {
 	}
 }
 
-// agentLabel serves the SVG of a label job of the calling device, rendered by inventory.
+// agentLabel serves the SVG of a label job of the calling device, rendered by inventory or projects.
 func (h *Handler) agentLabel(c *gin.Context) {
 	j, ok := h.ownJob(c)
 	if !ok {
@@ -145,9 +145,9 @@ func (h *Handler) agentLabel(c *gin.Context) {
 	template, _ := j.Payload["template"].(string)
 	labels := h.Labels
 	switch src, _ := j.Payload["source"].(string); src {
-	case "sales":
-		labels = h.SalesLabels
-	case "location":
+	case job.SourceProjects, job.SourceSales:
+		labels = h.ProjectLabels
+	case job.SourceLocation:
 		labels = h.LocationLabels
 	}
 	svg, err := labels.LabelSVG(c.Request.Context(), item, template)

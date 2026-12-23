@@ -58,7 +58,7 @@ func run(ctx context.Context) error {
 		RunTimeout: cfg.RunTimeout, OfflineAfter: cfg.OfflineAfter}
 	prints := &printing.Service{Store: st, Devices: devices, Moonraker: moonraker.New(cfg.HTTPTimeout, false), Poster: poster, Log: app.Log}
 	(&api.Handler{Devices: devices, Jobs: jobs, Prints: prints, Labels: inventory,
-		SalesLabels: clients.NewSales(cfg.SalesURL, cfg.HTTPTimeout, signer), LocationLabels: clients.LocationLabels{Inventory: inventory},
+		ProjectLabels: clients.NewProjects(cfg.ProjectsURL, cfg.HTTPTimeout, signer), LocationLabels: clients.LocationLabels{Inventory: inventory},
 		Authz: authzclient.New(cfg.AuthzURL)}).Register(app.Server.Engine)
 
 	app.Consume(consumer.Group, consumer.Topics, consumer.Handler(jobs, prints, app.Log))

@@ -13,7 +13,17 @@ import (
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
 )
 
-// LabelRequest is the payload of inventory.label.print_requested and sales.label.print_requested.
+// Sources of label jobs.
+const (
+	// SourceProjects is a production item.
+	SourceProjects = "projects"
+	// SourceSales is a production item in the jobs queued before projects owned them.
+	SourceSales = "sales"
+	// SourceLocation is an inventory location.
+	SourceLocation = "location"
+)
+
+// LabelRequest is the payload of inventory.label.print_requested and projects.label.print_requested.
 type LabelRequest struct {
 	Template  string `json:"template"`
 	ItemID    string `json:"item_id"`
@@ -22,8 +32,7 @@ type LabelRequest struct {
 	QRURL     string `json:"qr_url"`
 	Copies    int    `json:"copies"`
 	PrinterID string `json:"printer_id"`
-	// Source is "sales" for production labels and "location" for inventory locations, whose ID is then
-	// ItemID; empty for inventory items.
+	// Source tells which kind of object ItemID is; empty for inventory items.
 	Source string `json:"source"`
 }
 

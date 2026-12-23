@@ -112,9 +112,9 @@ func TestStatusErrors(t *testing.T) {
 	}
 }
 
-func TestSalesLabelSVG(t *testing.T) {
+func TestProjectsLabelSVG(t *testing.T) {
 	url, calls := fake(t, http.StatusOK, `<svg/>`)
-	s := NewSales(url, time.Second, signer{})
+	s := NewProjects(url, time.Second, signer{})
 	ctx := context.Background()
 	if svg, err := s.LabelSVG(ctx, "i1", "small"); err != nil || string(svg) != "<svg/>" {
 		t.Fatalf("label: %q %v", svg, err)
@@ -123,7 +123,7 @@ func TestSalesLabelSVG(t *testing.T) {
 		t.Fatal(err)
 	}
 	cs := *calls
-	if cs[0].path != "/v1/sales/items/i1/label.svg?template=small" || cs[1].path != "/v1/sales/items/i1/label.svg" || cs[0].token != serviceToken {
+	if cs[0].path != "/v1/projects/items/i1/label.svg?template=small" || cs[1].path != "/v1/projects/items/i1/label.svg" || cs[0].token != serviceToken {
 		t.Fatalf("calls %+v", cs)
 	}
 }

@@ -14,7 +14,7 @@ type Config struct {
 	config.Backend
 	SigningKey   string
 	InventoryURL string
-	SalesURL     string
+	ProjectsURL  string
 	KEK          cryptox.KEKSettings
 	// OfflineAfter marks devices offline without contact for that long.
 	OfflineAfter time.Duration
@@ -37,7 +37,7 @@ func Load() (Config, error) {
 		Backend:             config.LoadBackend(&l, "devices", ":8094", ":9194"),
 		SigningKey:          l.Require("PRINCIPAL_SIGNING_KEY"),
 		InventoryURL:        l.String("INVENTORY_URL", "http://localhost:8085"),
-		SalesURL:            l.String("SALES_URL", "http://localhost:8095"),
+		ProjectsURL:         l.String("PROJECTS_URL", "http://localhost:8088"),
 		KEK:                 cryptox.LoadKEKSettings(&l),
 		OfflineAfter:        l.Duration("DEVICES_OFFLINE_AFTER", 2*time.Minute),
 		MaintenanceInterval: l.Duration("DEVICES_MAINTENANCE_INTERVAL", 30*time.Second),

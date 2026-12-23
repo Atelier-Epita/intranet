@@ -67,21 +67,21 @@ func TestHandler(t *testing.T) {
 	}
 }
 
-func TestSalesLabelRequests(t *testing.T) {
+func TestProductionLabelRequests(t *testing.T) {
 	f := &fake{}
 	h := Handler(f, f, testkit.Logger())
 	item := "01J0000000000000000000TEMX"
 	good := map[string]any{"item_id": item, "site_id": "paris", "short_code": "P-1", "copies": 1}
 	for _, rec := range []cloudevent.Event{
-		event(SalesLabelRequested, item, good),
+		event(ProductionLabelRequested, item, good),
 		event(LabelRequested, item, good),
-		event(SalesLabelRequested, item, map[string]any{"item_id": "bad", "site_id": "paris"}),
+		event(ProductionLabelRequested, item, map[string]any{"item_id": "bad", "site_id": "paris"}),
 	} {
 		if err := h(context.Background(), rec); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(f.labels) != 2 || f.labels[0].Source != "sales" || f.labels[1].Source != "" {
+	if len(f.labels) != 2 || f.labels[0].Source != "projects" || f.labels[1].Source != "" {
 		t.Fatalf("labels %+v", f.labels)
 	}
 }

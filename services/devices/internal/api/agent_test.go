@@ -97,14 +97,15 @@ func TestAgentRendersLabelsOfTheirSource(t *testing.T) {
 	x := newHarness(t)
 	pr := x.env.Register(t, model.KindLabelPrinter, "paris")
 	x.Expect(x.agent(http.MethodPost, "/v1/devices/agent/heartbeat", pr, nil), http.StatusOK, nil)
-	for _, source := range []string{"sales", "location"} {
+	// Production items were printed by sales before projects owned them, with the same IDs.
+	for source, renderer := range map[string]string{"projects": "projects", "sales": "projects", "location": "location"} {
 		lj, err := x.env.Jobs.LabelRequested(testenv.Service(), "ev-"+source, job.LabelRequest{ItemID: itemID, SiteID: "paris", PrinterID: pr.ID,
 			Template: "large", Source: source})
 		if err != nil || lj.Payload["source"] != source {
 			t.Fatalf("%s label job %+v %v", source, lj, err)
 		}
 		w := x.agent(http.MethodGet, "/v1/devices/agent/jobs/"+lj.ID+"/label.svg", pr, nil)
-		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `data-source="`+source+`"`) || !strings.Contains(w.Body.String(), `data-template="large"`) {
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `data-source="`+renderer+`"`) || !strings.Contains(w.Body.String(), `data-template="large"`) {
 			t.Fatalf("%s label: %d %s", source, w.Code, w.Body)
 		}
 	}

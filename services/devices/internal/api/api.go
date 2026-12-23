@@ -41,8 +41,9 @@ type Handler struct {
 	Jobs    *job.Service
 	Prints  *printing.Service
 	Labels  Labels
-	// SalesLabels renders the labels of production items (jobs whose source is "sales").
-	SalesLabels Labels
+	// ProjectLabels renders the labels of production items (jobs whose source is job.SourceProjects or
+	// job.SourceSales).
+	ProjectLabels Labels
 	// LocationLabels renders the labels of inventory locations (jobs whose source is "location").
 	LocationLabels Labels
 	Authz          authzclient.Authorizer
