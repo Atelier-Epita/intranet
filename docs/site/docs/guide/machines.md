@@ -37,7 +37,7 @@ consommables, qui sont retirés du stock.
 
 ## File d'étiquettes
 
-Une étiquette demandée depuis l'inventaire ou les ventes part vers une étiqueteuse en ligne du site, ou attend.
+Une étiquette demandée depuis l'inventaire ou la production d'un projet part vers une étiqueteuse en ligne du site, ou attend.
 **File d'étiquettes** permet d'annuler une impression en attente et de relancer un échec.
 
 :::note

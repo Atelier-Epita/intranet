@@ -25,7 +25,28 @@ client peut avoir son propre délai de paiement.
    L'intranet ne lui envoie aucun e-mail. Le client indique la ville et signe. Le devis passe à **Signé** tout seul et garde le PDF signé et son certificat.
 4. Une fois signé, **Convertir en facture** crée un brouillon de facture.
 
+Une ligne est un texte libre ou un article du catalogue : tapez son nom et choisissez-le dans **Articles du catalogue** pour
+reprendre son prix et pouvoir lui ajouter ses options. Enregistrez le brouillon avant de joindre un fichier à une ligne.
+
 Dans le formulaire d'un devis ou d'une facture, **Aperçu** montre le PDF sans rien enregistrer.
+
+### Mise en page du PDF
+
+Un devis ou une facture garde toujours toutes ses lignes, options et personnalisations. Dans le brouillon, **Présentation du
+PDF** choisit ce qui est imprimé :
+
+| Réglage | Effet |
+|---|---|
+| **Options** : **Sous chaque article** | chaque option sous son article, avec son prix |
+| **Options** : **Résumées à la fin** | les articles, puis une ligne par option identique, avec la quantité totale |
+| **Personnalisations** | textes et noms des fichiers sous les lignes, ou rien |
+| **Images** | une section « Visuels » à la fin, ou rien |
+
+**Télécharger le PDF** d'un brouillon propose les mêmes choix, pour ce téléchargement seulement. Ils sont figés une fois le
+document envoyé ou émis.
+
+Les totaux ne changent jamais. Une image utilisée par plusieurs lignes est imprimée une seule fois, en petit, avec les numéros
+de ces lignes ; au-delà de 24 images, les suivantes sont seulement nommées. Les autres fichiers ne sont jamais joints au PDF.
 
 ### Modèle des devis
 
@@ -35,6 +56,9 @@ Dans le formulaire d'un devis ou d'une facture, **Aperçu** montre le PDF sans r
 2. Modifiez `main.typ` ou le logo. Les textes, couleurs et conditions générales sont dans `main.typ`.
 3. **Publier une version** : déposez l'archive `.zip`, vérifiez avec **Aperçu**, puis publiez. Un modèle avec une erreur
    ou sans les zones de signature est refusé, et l'erreur est affichée.
+
+Un modèle personnalisé avant l'arrivée des options reste valable, mais n'imprime ni leur retrait ni les images : les champs à
+ajouter sont dans la [documentation technique](../dev/services/finance.md#quote-templates).
 
 Les nouveaux devis utilisent la dernière version. Un devis envoyé garde la sienne. **Revenir à cette version** remet une
 ancienne version en service.

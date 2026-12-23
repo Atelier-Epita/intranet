@@ -83,6 +83,9 @@ Most interactions are oriented around projects (e.g. an order → a project cent
 
 - Everyone can create their own project.
 - Lifecycle: `draft → quoted → in_progress → delivered → invoiced → closed`.
+- Light by default: a project only shows the modules it needs (needs, products, costs, treasury, files, events, inventory,
+  production). Presets choose the modules, their order, tags and first needs; people with `projects.preset.manage` edit
+  them. Hiding a module keeps its data.
 - Needs: materials, tools, consumables, list of products to make.
 - Cost tracking (consumables used, purchases, linked invoices).
 - File storage (S3).
@@ -91,7 +94,16 @@ Most interactions are oriented around projects (e.g. an order → a project cent
 - Integrates with events, inventory, purchasing and finance.
 - Project treasury: projects see only their own quotes/invoices/purchase requests; spending requires approval
   from someone with the corresponding global treasury permission.
-- No deadlines, no time tracking.
+- Production of a sale: the project is the source of truth of its completion ([sales](./sales.md)).
+  - One item per unit sold and one per option of each unit, each with its own status: to do, waiting (delivery,
+    customer, other), in progress, done, failed.
+  - Tasks from the product templates, scannable codes, groups (one code for a batch), designs attached in bulk,
+    append-only history.
+  - Stickers through the label maker, with a format listing the options of a piece and their state.
+  - Failures open a replacement, with a purchase need on request.
+  - Completion dashboard: progress per line, late or blocked production, workload per assignee, recent activity.
+  - When the order is amended, the project shows it and updates its production on request.
+- No time tracking; the only deadline is the delivery date of an order.
 
 ## Integration with machines
 
@@ -151,6 +163,9 @@ Replaces the "Abby" app. Every listed feature is a minimum.
 
 - Customers: companies, individuals, EPITA (a company). Stored for reuse, optionally linked to a user.
 - Quotes (devis) and invoices (factures), credit notes (avoirs), integrated with projects.
+- Lines of quotes and invoices form a tree with their personalisation, always stored in full. The user chooses how the
+  PDF shows it: options as a tree or summed up, personalisation and pictures shown or not. A picture is printed once,
+  files are never attached.
 - Preview of a quote or an invoice while filling the form. Quotes are signed by the customer in Documenso (`signed`
   replaces "accepted"); a copy of an invoice can be signed by the Atelier and the customer.
 - The association is **subject to VAT** (not exempt): VAT rates per line, customers may or may not be VAT exempt.
@@ -172,26 +187,28 @@ Replaces the "Abby" app. Every listed feature is a minimum.
 Entry point for selling what the makerspace produces (details in [sales](./sales.md)).
 
 - Catalogue of goods, services and designs with sale price, VAT rate, optional cost, unit and SKU.
+- Tree of categories and products, rearranged by drag and drop. A category passes its attributes, options and
+  personalisation to what is below it, and prefills new products.
 - Categories define typed attribute schemas (text, number, choice list, yes/no, date); products set default
   values and pick up to three variant axes; variants have their own SKU, price delta and stock item.
+- Options: a product accepts categories whose products can be sold with it (an embroidery on a sweatshirt), in several
+  levels, each with its own price.
+- Personalisation: texts, files or images to give for each line sold, required or not.
 - Bundles group other products with quantities; production task templates (per order or per unit).
 - Files attached to products (embroidery designs, 3D models, quote texts, references) through `files`.
 - Soft delete with a 30-day trash, bulk actions, CSV import / export.
 - Promotions (percentage or fixed amount; order, line, product or category scope; validity window, minimum
   order, code, exclusive or cumulative) kept as a snapshot on the orders that use them.
-- Customer orders per site (`C-<SITE>-<YEAR>-NNNN`): catalogue lines, bundles expanded, free lines, resold /
+- Customer orders per site (`C-<SITE>-<YEAR>-NNNN`): catalogue lines with options, bundles expanded, free lines, resold /
   customer-supplied / service-only sourcing, receipt of customer goods, status workflow, amendments of
   confirmed orders with a reason and revisions.
 - Quotes and invoices (full, deposit, delivery) generated as drafts in finance, linked both ways and kept in
   sync with payments.
-- Production: the project of a confirmed order creates one item per unit sold with its tasks (from the product
-  templates), a short scannable code, groups (one barcode for a batch, cascading task status), an append-only
-  history and labels printed through the existing label maker.
-- Failures and rework: a failed unit opens a replacement in the same line (optionally with a purchase need in the
-  project); designs are attached in bulk (order, line, selection, code mapping); purchases are linked to orders,
-  lines and items, with the trace and the margin of an order.
-- Manager dashboard: active orders with completion, late orders, blocked items, failures and rework rate, workload per
-  assignee, recent activity and margin per order.
+- Production: a confirmed order creates its project, which follows the [production](#project-management). The order shows
+  a read-only summary of it.
+- Purchases are linked to orders, lines and items, with the trace and the margin of an order.
+- Manager dashboard: active orders with completion, late orders, waiting items, failures, rework rate and margin per
+  order.
 - Stock reservation: confirming an order reserves the stock of resold inventory consumables (held in inventory, available
   versus reserved), the shortage becomes a project purchase need, cancelling releases and delivering consumes.
 

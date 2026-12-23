@@ -62,10 +62,35 @@ Checked on the document with its site and project; a document that cannot be rea
 
 `order_id` links a quote or an invoice to its [sales](./sales.md) order.
 
+## Lines
+
+The lines of quotes and invoices form a tree: options and components name their `parent_id`. Purchases keep flat lines.
+
+- A parent comes before its children, 4 levels deep and 500 lines at most. Adjustment lines have no parent or children.
+- The quantity of a child is its total quantity, not per unit of the parent.
+- `personalization` holds texts and files, 200 different files per document at most. The name, type and hash of a file
+  come from [files](./files.md). A file new to the document must be readable by the caller (422 `not_readable`).
+- Conversions and credit notes copy the tree and the layout. A partial credit note drops the `parent_id` of a line whose
+  parent is left out.
+
+`print` chooses how the PDF shows the lines. Amounts, totals and Factur-X data never depend on it:
+
+| Field | Default | Effect |
+|---|---|---|
+| `options` | `tree` | `tree`: options under their line. `summary`: root lines, then one line per identical option (same product, description, unit, price, VAT and discount) with the summed quantities and amounts. Lines without a price are named under their parent |
+| `personalization` | `true` | Texts and file names under the lines |
+| `images` | `true` | Section "Visuels": each different picture once, with the numbers of its lines |
+
+It is frozen with the lines. `GET …/{id}/pdf?options=&personalization=&images=` tries another layout on a draft; other
+documents answer 409 `print_frozen`.
+
+**Pictures** are small JPEG copies (480 pixels at most on the longest side): 24 pictures and 4 MiB per PDF. The others,
+SVG files, pictures above 20 million pixels and unreadable ones are only named. The files of the lines are never attached to the PDF.
+
 ## Preview
 
 `POST /v1/finance/quotes/preview` and `/invoices/preview` take the body of a creation and return a watermarked PDF.
-Nothing is stored and no number is taken.
+Nothing is stored and no number is taken. `id` names the draft being edited, so that its files are not checked again.
 
 ## Signature
 
@@ -96,7 +121,9 @@ legal mentions, posts the journal entry and writes the event.
 ## Quote templates
 
 Quotes are printed by [Typst](https://typst.app/docs/) 0.15 with a versioned template: a zip archive in MongoDB
-(`quote_templates`, `quote_template_archives`). The first start publishes `internal/template/builtin` as version 1.
+(`quote_templates`, `quote_template_archives`). The first start publishes `internal/template/builtin` as version 1. When
+a release changes it, the start publishes a new version, only if the current one is the last published by the service:
+a template published or restored by staff is never replaced, and gets new fields by hand.
 
 | Quote | Version used |
 |---|---|
@@ -112,6 +139,7 @@ Quotes are printed by [Typst](https://typst.app/docs/) 0.15 with a versioned tem
 | Images, fonts | Used by `main.typ`. System fonts are not available |
 | `atelier.typ` | Helpers: `quote`, `signature-field()`, `date-field()`, `city-field()`. Ignored on upload |
 | `data.json` | A sample quote. Ignored on upload |
+| `quote-pictures/` | Pictures of the sample quote. Reserved folder: filled for each quote, ignored on upload |
 | `entry.typ` | Entry point: adds the "BROUILLON" watermark, then prints `main.typ`. Ignored on upload |
 
 ```bash
@@ -125,14 +153,21 @@ Data of `quote`; every text is ready to print, and empty when it does not apply:
 | `draft`, `number`, `issue_date`, `valid_until`, `subject`, `notes` | |
 | `status` | `label`, `positive`; `none` on drafts and on the copy to sign |
 | `seller`, `buyer` | `name`, `address` (list), `siren`, `siret`, `vat_number`, `email` |
-| `lines` | `title` (first line of the description), `details`, `unit`, `quantity`, `unit_price`, `discount`, `vat_rate`, `total` |
+| `lines` | `title` (first line of the description), `details`, `unit`, `quantity`, `unit_price`, `discount`, `vat_rate`, `total`, and the fields below |
+| `lines[].number` | Printed number: `1`, `1.2` |
+| `lines[].level` | Depth in the tree; 0 for a root line and in the summary |
+| `lines[].section` | `options` for the summed-up options, which come last; empty otherwise |
+| `lines[].full_details` | Rest of the description, components and personalisation. `details` is the same text cut at 40 lines or 3000 characters, for rows that cannot break across pages |
+| `pictures` | `file` (path in `quote-pictures/`, empty when the picture is only named), `name`, `lines` ("lignes 1, 2") |
 | `totals` | `net`, `gross`, `vat` (list of `rate`, `base`, `vat`; empty without VAT) |
 | `payment` | `delay`, `late_penalty` |
 | `vat_exemption` | "TVA non applicable, art. 293 B du CGI" when the settings have no VAT number and the quote no VAT |
 | `bank` | `holder`, `rib`, `iban`, `bic`; `none` without IBAN |
 
-- An upload is printed with three sample quotes first. 422 `template_invalid` gives the Typst error.
+- An upload is printed with four sample quotes first. 422 `template_invalid` gives the Typst error.
 - A template uses each of the three signature fields once: the intranet reads their position for Documenso.
+- A template that prints `lines` one after the other and ignores the other line fields and `pictures` stays correct:
+  the totals add up and `details` holds the personalisation.
 - Stored templates depend on the data and helpers: add fields, never rename or remove one.
 - Typst runs in a temporary folder without environment, network, or files outside it, for 15 s and 256 MiB at most.
 - Roles created before this permission existed do not have it: add `finance.template.manage` to them by hand.
@@ -213,7 +248,7 @@ Database `finance`: `customers`, `suppliers`, `quotes`, `invoices`, `payments`, 
 | Variable | Default | Description |
 |---|---|---|
 | `PRINCIPAL_SIGNING_KEY` | required | Uploads to files, reads the settings |
-| `FILES_URL` | `http://localhost:8084` | Archive |
+| `FILES_URL` | `http://localhost:8084` | Archive, files and pictures of the lines |
 | `SIGNATURES_URL` | `http://localhost:8097` | Electronic signature |
 | `FINANCE_SIGNED_REDIRECT_URL` | empty | Page shown after signing |
 | `FINANCE_SEARCH_KEY` | derived from `CRYPTO_KEK` | Blind index key, base64 of 32 bytes; required with Barbican |

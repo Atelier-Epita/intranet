@@ -32,6 +32,12 @@ aggregate ID. `audit.records.v1` is the exception: plain `audit.Record` JSON key
 | `borrowing.person.v1` | `created`, `updated`, `photo_replaced`, `reactivated`, `archived`, `shredded` | none |
 | `borrowing.reminder.v1` | `due_soon`, `overdue` | notifications |
 | `projects.project.v1` | `created`, `updated`, `status_changed`, `member_added`, `member_removed`, `deleted` | notifications, search |
+| `projects.production.v1` | `updated` | sales |
+| `projects.label.v1` | `print_requested` | devices |
+| `projects.item.v1` | `created`, `updated`, `status_changed`, `synced`, `grouped`, `ungrouped`, `failed` | none |
+| `projects.task.v1` | `created`, `updated`, `status_changed` | none |
+| `projects.design.v1` | `attached`, `rescoped`, `removed` | none |
+| `projects.preset.v1` | `created`, `updated`, `deleted` | none |
 | `finance.customer.v1`, `finance.supplier.v1` | `created`, `updated`, `deleted` | search |
 | `finance.quote.v1` | `created`, `updated`, `status_changed`, `converted`, `deleted` | sales, search |
 | `finance.invoice.v1` | `created`, `updated`, `deleted`, `issued`, `credited`, `payment_applied`, `archived` | sales, notifications, search |
@@ -41,8 +47,8 @@ aggregate ID. `audit.records.v1` is the exception: plain `audit.Record` JSON key
 | `finance.budget.v1` | `created`, `updated`, `deleted` | none |
 | `bank.connection.v1` | `created`, `authorized`, `consent_expiring`, `consent_expired`, `deleted` | notifications |
 | `bank.transaction.v1` | `imported` | finance |
-| `sales.label.v1` | `print_requested` | devices |
-| `sales.<type>.v1` (`category`, `product`, `asset`, `promotion`, `order`, `item`, `task`, `design`, `stock`) | See [sales](../services/sales.md#events) | none |
+| `sales.order.v1` | See [sales](../services/sales.md#events) | projects |
+| `sales.<type>.v1` (`category`, `product`, `asset`, `promotion`, `stock`) | See [sales](../services/sales.md#events) | none |
 | `signatures.envelope.v1` | `created`, `signed`, `completed`, `rejected`, `cancelled` | borrowing, finance, members |
 | `devices.device.v1` | `registered`, `updated`, `status_changed`, `credentials_rotated`, `deleted` | none |
 | `devices.job.v1` | `queued`, `done`, `failed`, `cancelled` | none |
@@ -62,8 +68,8 @@ aggregate ID. `audit.records.v1` is the exception: plain `audit.Record` JSON key
 | inventory | `inventory-custody`, `inventory-purchases` | Item status from sheets; stock from purchase receipts |
 | events | `events-gcal`, `events-erasure` | Google Calendar; calendar token and invitations of a member |
 | borrowing | `borrowing-erasure`, `borrowing-signing` | Member erasure; signature result |
-| projects | `projects-sync` | Members of a project |
-| sales | `sales-finance` | State of the quotes and invoices of an order |
+| projects | `projects-sync` | Members of a project; status and revision of the order it produces |
+| sales | `sales-finance` | State of the quotes and invoices of an order; progress of its production |
 | finance | `finance-bank` | Match bank transactions |
 | notifications | `notifications-sources` | Turn events into notifications |
 | search | `search-indexer` | Refresh the index |

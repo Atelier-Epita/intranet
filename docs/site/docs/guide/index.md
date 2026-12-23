@@ -14,12 +14,12 @@ sites (Paris – Kremlin-Bicêtre et Strasbourg). Commencez par le [démarrage r
 | Module | Sert à |
 |---|---|
 | [Événements](./evenements.md) | planning, réservation de machines, agenda personnel |
-| [Projets](./projets.md) | besoins, produits, coûts, fichiers et équipe d'une réalisation |
+| [Projets](./projets.md) | besoins, coûts, fichiers et équipe d'une réalisation, production des ventes |
 | [Inventaire](./inventaire.md) | outils, machines, consommables, emplacements, étiquettes QR |
 | [Emprunts](./emprunts.md) | fiches d'emprunt signées, retours et rappels |
 | [Membres](./membres/index.md) | comptes, adhésions, mandats, formations |
 | [Finances](./finances.md) | devis, factures, paiements, achats, notes de frais, banque |
-| [Ventes](./ventes.md) | catalogue, commandes, production |
+| [Ventes](./ventes.md) | catalogue, options, promotions, commandes |
 | [Machines](./machines.md) | état des machines, impressions 3D, file d'étiquettes |
 | [Administration](./administration.md) | rôles, sites, statuts, audit, notifications, Discord |
 
@@ -30,7 +30,7 @@ Voir aussi [Mon profil](./profil/index.md), la [recherche](./recherche.md), les
 
 - Les **rôles** attribués aux membres décident de ce que chacun voit et fait dans tous les modules.
 - Un **projet** regroupe ses événements, objets, sorties de stock, devis, factures et achats.
-- Une **commande** (Ventes) crée un projet, réserve du stock et génère ses devis et factures dans Finances.
+- Une **commande** (Ventes) crée un projet qui suit sa production, réserve du stock et génère ses devis et factures dans Finances.
 - Un **emprunt** change le statut des objets dans l'inventaire ; un **achat** reçu augmente le stock.
 - Chaque modification est enregistrée dans le [journal d'audit](./administration.md#journal-daudit).
 

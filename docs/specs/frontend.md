@@ -58,6 +58,32 @@
 - QR codes are decoded on the device: Barcode Detection API when it works, else `jsqr`, loaded on demand. The live
   camera needs HTTPS (or localhost); without it, a photo of the label is read instead, and the code can be typed.
 
+## Trees
+
+`components/tree` shows every hierarchy that can be collapsed or rearranged. Do not write another one.
+
+- `TreeView` works with the mouse, touch and the keyboard: arrows, typing a name, expand all, collapse all. Branches may
+  load their content when opened. Without `moves`, it is read-only.
+- Rows move by drag and drop, or with "Move to…", which picks the destination from lists.
+- Moves stay local (`useTreeMoves`). `TreeSaveBar` appears at the bottom only when something moved, with Save and
+  Cancel; everything is saved in one request, and a refused save keeps the moves.
+- Leaving the page with unsaved moves asks for a confirmation.
+
+`features/lines` holds the lines of orders, quotes and invoices, built on this tree: `LinesLayout` shows the tree beside
+the editor of the picked line (above it on narrow screens), `LinesView` is read-only. `OptionGroups` and
+`PersonalizationInputs` edit a line. Here moves change the form at once and are saved with it, without a save bar.
+
+## Projects
+
+- **Window** (`?panel=project&id=…&tab=…`): the overview, the `modules` of the project in their order, then members and
+  API keys. It opens on `default_module`. A module the user may not read stays hidden.
+- **Creation**: a first step offers the presets with the default one selected, skipped when there is only one. The
+  modules are changed afterwards, in the edition form.
+- **Presets**: managed in a window opened from the project list (`?modal=project-presets`).
+- **Production** (`features/projects/production`): progress, the tree of lines, units and options, order tasks, workload
+  and activity. Items are read when their branch opens. A bar acts on the selected items; an item opens in its own
+  window, over the project. Labels go to a label printer or are printed by the browser.
+
 ## Linked resources
 
 - Any field referencing another resource (customer, project, member, item, product, supplier…) uses a

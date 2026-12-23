@@ -68,15 +68,19 @@ points to `/v1/public/settings/contact-email.svg` (the address drawn as outlines
 
 | Job | Period | Work |
 |---|---|---|
+| Renamed permissions | start-up | Changes `sales.item.*` into `projects.item.*` in the stored roles and API keys. Audited |
 | Seed | start-up | Creates what is missing: settings, sites `paris` and `strasbourg`, the default roles. Never overwrites |
 | Reconcile | `AUTHZ_RECONCILE_INTERVAL`, and after a failed write | Aligns Permify with MongoDB |
 | Keycloak sync | `KEYCLOAK_SYNC_INTERVAL` | Assigns the roles mapped to a Keycloak role; imports login events |
 
+The seed does not change existing roles: a permission added by a release, such as `projects.preset.manage`, has to be
+given to them by hand.
+
 | Seeded role | Main rights | Keycloak role |
 |---|---|---|
 | Bureau | Everything except bank connections and accounting exports | `intranet-admin` |
-| Trésorier | Finance and sales, reads members and projects, reserves stock | `intranet-treasurer` |
-| Coordinateur | Events and projects; reads members, inventory, borrowing and sales; broadcasts | – |
+| Trésorier | Finance, sales and production, reads members and projects, reserves stock | `intranet-treasurer` |
+| Coordinateur | Events and projects; reads members, inventory, borrowing, sales and production; broadcasts | – |
 | Lab Manager | Inventory, devices, borrowing except identity data, trainings, production | – |
 | Membre | Creates events, projects, sheets, expense claims and purchase requests; prints | – |
 | Invité | Reads events and inventory | – |

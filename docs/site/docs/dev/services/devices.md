@@ -49,7 +49,8 @@ A job goes `queued → delivered → running → done` or `failed`, or is `cance
 unacknowledged jobs again, fails those that run too long, and marks silent devices `offline`.
 
 **Labels**: each print request becomes a job for the chosen printer if it is online, otherwise for an online printer
-of the site in turn. Without one, the job waits for the first that connects.
+of the site in turn. Without one, the job waits for the first that connects. The `source` of a label job is empty for
+an inventory item, `location`, or `projects` for a production item (`sales` in older jobs, read from projects too).
 
 ## 3D printers
 
@@ -111,7 +112,7 @@ After `systemctl enable --now devices-agent`, the device turns online. `DEVICES_
 
 | Topic | Content |
 |---|---|
-| in `inventory.label.v1`, `sales.label.v1` | Print requests |
+| in `inventory.label.v1`, `projects.label.v1` | Print requests |
 | in `members.member.v1` | `erased`: removed from the prints |
 | out `devices.device.v1`, `devices.job.v1`, `devices.print.v1` | Devices, jobs without their payload, prints |
 | out `audit.records.v1` | Every write, job results, status changes; heartbeats are not audited |
@@ -125,7 +126,7 @@ Database `devices`: `devices`, `jobs`, `prints`, `counters`, `data_keys`, `outbo
 | Variable | Default | Description |
 |---|---|---|
 | `PRINCIPAL_SIGNING_KEY` | required | Issues keys, reads labels |
-| `INVENTORY_URL`, `SALES_URL` | localhost ports | Labels, stock |
+| `INVENTORY_URL`, `PROJECTS_URL` | localhost ports | Labels, stock |
 | `DEVICES_OFFLINE_AFTER` | `2m` | Silence before `offline` |
 | `DEVICES_MAINTENANCE_INTERVAL` | `30s` | Maintenance job |
 | `DEVICES_MOONRAKER_INTERVAL` | `30s` | 3D printers |

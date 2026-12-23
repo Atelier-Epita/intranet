@@ -33,10 +33,12 @@ access.
 | events | `event` | Permission on the event; a private event also needs its full view |
 | borrowing | `sheet` | Read: readers of the sheet. Write: borrower and creator until the sheet is returned or cancelled, then `borrowing.sheet.update` |
 | projects | `project` | Read: members. Write: owner |
+| projects | `item` | Permission on the production item, with its project |
 | finance | `quote`, `invoice` | Permission on the document, with its project |
 | finance | `expense`, `purchase` | Requester while editable, or approver; purchases are also read with `finance.purchase.read` |
 | devices | `device` | Read: `devices.device.read`. Write: `devices.file.manage`, also held through a project of the site |
-| sales | `item` | Permission on the production item, with its project |
+| sales | `order` | Read: `sales.order.read`, or `projects.item.read` on the project of the order. Write: `sales.order.update` |
+| sales | `item` | Files of the items made before `projects` owned the production: same rule as a production item |
 
 A delegate answers 204 to allow; 401, 403 and 404 refuse; anything else gives a 503.
 

@@ -1,13 +1,13 @@
 ---
 title: Ventes
 sidebar_label: Ventes
-description: Catalogue, promotions, commandes, production et marge des ventes de L'Atelier.
+description: Catalogue, options, personnalisation, promotions, commandes et marge des ventes de L'Atelier.
 ---
 
 # Ventes
 
-Le menu **Ventes** va du catalogue à la livraison. Onglets : **Commandes**, **Production**, **Tableau de bord**, **Produits**,
-**Catégories** et **Promotions**, selon vos [permissions](#permissions).
+Le menu **Ventes** va du catalogue à la livraison : commandes, tableau de bord, catalogue, catégories et promotions, selon
+vos [permissions](#permissions). La production se suit dans les [projets](./projets.md#production-dune-vente).
 
 ## Commandes
 
@@ -15,9 +15,23 @@ Le menu **Ventes** va du catalogue à la livraison. Onglets : **Commandes**, **P
 
 1. **Nouvelle commande** : site (définitif), client, objet, livraison souhaitée.
 2. **Ajouter une ligne** : produit, variante, quantité, remise éventuelle. Sans produit, c'est une ligne
-   libre, hors catalogue.
+   libre, hors catalogue. Avec plusieurs lignes, choisissez dans l'arborescence celle à modifier ; glissez-la pour la déplacer.
 3. Choisissez la **Provenance** : **Revendu**, **Fourni par le client** (seul le travail est facturé) ou **Prestation seule**.
-4. **Appliquer une promotion** si besoin, puis **Enregistrer** : la commande est un brouillon.
+4. Ajoutez les [options et la personnalisation](#options-et-personnalisation) du produit.
+5. **Appliquer une promotion** si besoin, puis **Enregistrer** : la commande est un brouillon.
+
+### Options et personnalisation
+
+- **Option** : un autre produit du catalogue ajouté à une ligne, comme une broderie sur un sweat. Seuls les produits acceptés
+  par l'article sont proposés. Une option a son prix, sa remise et parfois ses propres options, sur quatre niveaux au
+  plus. Sa **Quantité par unité** vaut pour une pièce : une broderie sur 20 sweats compte pour 20.
+- **À fournir** : les textes, fichiers ou images demandés par l'article, comme la phrase d'une citation ou le dessin
+  d'une broderie.
+- **Reprendre un fichier déjà utilisé** : un même fichier peut servir à plusieurs lignes, il n'est gardé et imprimé
+  qu'une fois.
+
+Un brouillon peut rester incomplet : **À compléter** signale ce qui manque. Il faut tout remplir pour confirmer, et pour
+enregistrer les lignes ajoutées ou changées ensuite.
 
 ### Suivre une commande
 
@@ -51,48 +65,41 @@ faut aussi le droit d'y créer ces documents.
 | **Acompte** | un pourcentage du HT, avant toute autre facture |
 | **Livraison** | seulement les quantités choisies |
 
-Les acomptes sont déduits des factures suivantes.
+Les options suivent leur ligne dans la même proportion. Une option ajoutée après la facturation complète de sa ligne se facture
+avec une facture **Totale**. Les acomptes sont déduits des factures suivantes.
 
-## Production
+Pour choisir l'affichage des options et des images dans le PDF, voir [Mise en page du PDF](./finances.md#mise-en-page-du-pdf).
 
 ### Lancer la production
 
-**Créer le projet**, sur une commande confirmée, crée un projet et **une fiche par pièce** à fabriquer, avec ses tâches. Si
-la commande change ensuite, utilisez **Synchroniser la production** : les pièces déjà commencées sont conservées.
+Sur une commande confirmée, **Créer le projet** et choisissez au besoin le [**Modèle de projet**](./projets.md#modèles-de-projet).
+Le projet reçoit une fiche par pièce et par option, et devient la référence pour l'avancement : le travail se suit
+[dans le projet](./projets.md#production-dune-vente). La commande en montre un résumé, avec **Ouvrir le projet**.
 
-### Travailler sur une pièce
-
-1. Dans **Production**, retrouvez la fiche avec **Scanner ou saisir un code** (`P-7K3QZ0MD`) ou les filtres.
-2. Prenez une tâche avec **M'assigner**, puis **Démarrer**, **Terminer** ou **Passer**.
-3. La fiche est terminée quand toutes ses tâches le sont.
-
-- **Regrouper dans un lot** : un seul code pour plusieurs fiches. **Appliquer aux pièces du lot** change les tâches de même
-  nom dans toutes les pièces. **Dissoudre le lot** les libère.
-- **Imprimer les étiquettes** : par défaut les lots et les pièces hors lot, sinon la sélection.
-- **Designs** (production filtrée sur une commande) : rattachez un fichier à la commande, à une ligne ou à une sélection. Pour
-  un fichier par pièce, collez une liste `code;nom du fichier` dans **Correspondance par pièce**.
-
-### Signaler un échec
-
-**Signaler un échec** demande un motif. La fiche passe en **Échec** et une pièce de remplacement est ouverte, sauf si vous
-décochez l'option. **Racheter la pièce** ajoute un besoin d'achat au projet.
+Elle passe seule à **Prête** quand toutes les pièces sont terminées, sans échec à remplacer ni tâche de la commande ou d'un
+lot à finir, et revient en production si ce n'est plus le cas. **Marquer prête** le fait à la main.
 
 ### Achats et marge
 
-**Achats et marge**, sur la production filtrée d'une commande, montre le chiffre d'affaires, les achats, la marge et les
+Le bouton **Achats et marge** d'une commande (`sales.dashboard.read`) montre le chiffre d'affaires, les achats, la marge et les
 reprises. **Lier un achat** rattache une demande d'achat à la commande, à une ligne ou à une pièce. Les matières prises en
 stock ne sont pas comptées.
 
 ## Tableau de bord
 
-Commandes en cours, retards, pièces bloquées, taux de reprise, charge par personne et activité récente.
+Commandes en cours et leur avancement, retards, pièces en attente ou en échec, taux de reprise et marge. La charge par personne et
+l'activité récente sont dans chaque projet.
 
 ## Produits
+
+Le **Catalogue** s'affiche en **Arborescence**, avec les catégories, ou en **Tableau**, pour les actions en lot, la corbeille et
+le CSV.
 
 **Nouveau produit** : nom et prix de vente HT au minimum. Un produit est un article, une prestation ou une création.
 
 - **Attributs et variantes** : la catégorie fixe les attributs ; jusqu'à trois peuvent devenir des axes de variantes (taille,
   couleur…). Chaque variante a sa référence et son écart de prix.
+- **Options et personnalisation** : un produit reprend celles de ses catégories et peut avoir les siennes.
 - **Lots** : ajoutez des produits au **Contenu du lot**. Un lot n'a pas de variantes et ne contient pas d'autre lot.
 - **Tâches de production** : modèles recopiés dans les fiches, une fois par unité ou une fois par commande.
 - **Fichiers** : PDF, images, SVG, broderie et modèles 3D, avec leur usage et leur portée.
@@ -101,8 +108,27 @@ Commandes en cours, retards, pièces bloquées, taux de reprise, charge par pers
 
 ## Catégories
 
-**Nouvelle catégorie** : nom et attributs (texte, nombre, liste de choix, oui / non, date), obligatoires ou non. La clé d'un
-attribut est définitive. Une catégorie utilisée ne peut pas être supprimée.
+Les catégories forment une arborescence de six niveaux au plus. Une catégorie transmet ses réglages à ses sous-catégories et à leurs
+produits ; en cas de doublon, le réglage le plus proche du produit l'emporte.
+
+| Réglage | Rôle |
+|---|---|
+| Attributs | texte, nombre, liste de choix, oui / non ou date, obligatoires ou non. La clé d'un attribut est définitive |
+| Groupes d'options | catégories dont les produits peuvent être ajoutés en options, avec un maximum et, au besoin, obligatoires |
+| Personnalisation | textes, fichiers ou images à fournir lors d'une vente, obligatoires ou non |
+| Réglages par défaut | type, unité, TVA, provenance et tâches des **nouveaux** produits ; les produits existants ne changent pas |
+
+Pour vendre des broderies sur des sweats : créez une catégorie « Broderies » avec ses produits, puis ajoutez-la aux groupes
+d'options de la catégorie « Sweats ».
+
+**Réorganiser** : dans l'arborescence du catalogue, repliez ou dépliez les branches, puis glissez une catégorie ou un
+produit vers sa nouvelle place. **Déplacer vers…**, dans le menu d'une ligne, fait la même chose sans glisser. Rien ne
+change avant l'enregistrement, proposé en bas de l'écran.
+
+Un groupe d'options obligatoire ne peut pas contenir la catégorie qui le demande.
+
+Une catégorie ne peut pas être supprimée tant qu'elle contient un produit ou une sous-catégorie, ou qu'elle sert de groupe
+d'options.
 
 ## Promotions
 
@@ -117,12 +143,8 @@ commande garde une copie de la promotion : la modifier plus tard ne change rien 
 | `sales.asset.*` | voir et gérer les fichiers des produits |
 | `sales.promotion.*` | voir et gérer les promotions |
 | `sales.order.*` | voir et gérer les commandes, leurs devis et factures |
-| `sales.item.read` | voir la production |
-| `sales.item.update` | notes, lots et designs |
-| `sales.item.update_task` | faire avancer et assigner les tâches |
-| `sales.item.report_failure`, `.print` | signaler un échec, imprimer les étiquettes |
 | `sales.dashboard.read` | tableau de bord, achats et marge |
 
-**Bureau** et **Trésorier** ont tout. **Coordinateur** consulte le catalogue, les promotions, les commandes et la production.
-**Lab Manager** consulte le catalogue et participe à la production. Dans un projet, **Responsable** a toutes les permissions
-`sales.item.*`, **Participant** toutes sauf `sales.item.update`.
+**Bureau** et **Trésorier** ont tout. **Coordinateur** consulte le catalogue, les promotions et les commandes. **Lab Manager**
+consulte le catalogue. Les permissions de la production sont celles des
+[projets](./projets.md#permissions-de-la-production).

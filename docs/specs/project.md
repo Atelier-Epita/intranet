@@ -27,7 +27,7 @@ Other hostnames (given through env vars):
 - Deployment indications [HERE](./deployment.md)
 - Frontend guidelines [HERE](./frontend.md)
 - Git guidelines [HERE](./git.md)
-- Sales (catalogue, orders, production) [HERE](./sales.md)
+- Sales (catalogue, orders, production in projects) [HERE](./sales.md)
 - Discord integration (bot, role sync, events, link previews) [HERE](./discord.md)
 - Decision records [HERE](./decisions/)
 

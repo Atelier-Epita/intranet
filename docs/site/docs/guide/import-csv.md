@@ -37,7 +37,7 @@ Une ligne crée un produit, ou met à jour celui qui a la même référence. Une
 | `kind` | `good` (par défaut), `service` ou `design` |
 | `unit` | 16 caractères au plus |
 | `vat_rate` | `20` (par défaut), `10`, `5.5`, `2.1` ou `0` |
-| `category` | nom d'une catégorie existante |
+| `category` | nom d'une catégorie existante, à tout niveau de l'arborescence |
 | `active` | `oui` (par défaut) ou `non` |
 | `description` | 5000 caractères au plus |
 | `supplier_id`, `supplier_ref`, `inventory_item_id` | identifiants du fournisseur et de l'article de stock |

@@ -15,14 +15,14 @@ description: Role, ports, storage and dependencies of every service.
 | [inventory](./inventory.md) | Items, stock, locations, maintenance, issues, labels | 8085 | 9185 | MongoDB | – |
 | [events](./events.md) | Calendar, public feeds, Google Calendar | 8086 | 9186 | MongoDB | Google Calendar |
 | [borrowing](./borrowing.md) | Borrowing sheets, external borrowers | 8087 | 9187 | MongoDB, S3 | inventory, files, vision, signatures |
-| [projects](./projects.md) | Projects, members, needs, costs | 8088 | 9188 | MongoDB | authz REST, inventory |
+| [projects](./projects.md) | Projects, presets, members, needs, costs, production | 8088 | 9188 | MongoDB | authz REST, inventory, sales |
 | [notifications](./notifications.md) | Inbox, e-mail, webhooks, alerts | 8089 | 9189 | MongoDB | members, SMTP, Discord |
 | [vision](./vision.md) | Card reading, QR detection (Python) | 8090 | on 8090 | – | – |
 | [finance](./finance.md) | Quotes, invoices, payments, purchases, accounting | 8091 | 9191 | MongoDB | files, signatures, authz REST |
 | [bank-sync](./bank-sync.md) | Read-only bank accounts and transactions | 8092 | 9192 | MongoDB | Wise, Enable Banking |
 | [search](./search.md) | Search bar | 8093 | 9193 | OpenSearch, MongoDB | the services it indexes |
-| [devices](./devices.md) | Machines, print jobs, 3D printers | 8094 | 9194 | MongoDB | authz REST, inventory, sales, Moonraker |
-| [sales](./sales.md) | Catalogue, orders, production | 8095 | 9195 | MongoDB | finance, projects, inventory |
+| [devices](./devices.md) | Machines, print jobs, 3D printers | 8094 | 9194 | MongoDB | authz REST, inventory, projects, Moonraker |
+| [sales](./sales.md) | Catalogue, promotions, orders | 8095 | 9195 | MongoDB | finance, projects, inventory, files |
 | [mcp](./mcp.md) | Server for AI assistants | 8096 | 9196 | – | gateway, Keycloak |
 | [signatures](./signatures.md) | Electronic signature | 8097 | 9197 | MongoDB | Documenso, files |
 | [discord](./discord.md) | Discord bot | 8098 | 9198 | MongoDB | Discord, events |

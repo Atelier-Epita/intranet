@@ -124,12 +124,12 @@ creates a product, or updates the one with the same SKU; the SKU of a variant is
 | `unit` | no | Up to 16 characters |
 | `vat_rate` | no | `20` (default), `10`, `5.5`, `2.1`, `0` |
 | `cost_price` | no | Euros |
-| `category` | no | Name of an existing category |
+| `category` | no | Name of an existing category, at any level of the tree |
 | `active` | no | `true` (default) or `false`; `oui`, `non`, `yes`, `no`, `1`, `0` accepted |
 | `description` | no | Up to 5000 characters |
 | `supplier_id`, `supplier_ref` | no | Supplier ID in finance, its reference |
 | `inventory_item_id` | no | Inventory item ID |
-| `attributes` | no | `key=value\|key=value`, checked against the category |
+| `attributes` | no | `key=value\|key=value`, checked against the category and those above it |
 
-On an update, an empty cell keeps the current value; variants, bundles and task templates do not change. The export
-adds `id`.
+On an update, an empty cell keeps the current value; variants, bundles, task templates, option groups, personalisation
+fields and position do not change. The export adds `id`.

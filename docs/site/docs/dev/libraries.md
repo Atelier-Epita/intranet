@@ -61,7 +61,7 @@ goes there. For the API of a package, run `go doc -all ./<package>` in `pkg/`.
 | `ids` | ULIDs |
 | `clock` | Time that tests can set |
 | `csvx`, `csvimport` | CSV columns, reading and writing; all-or-nothing import. See [CSV formats](./csv-formats.md) |
-| `label` | SVG labels with QR code, shared by inventory and sales |
+| `label` | SVG labels with QR code, shared by inventory and projects |
 | `pdfx` | PDF helpers and embedded fonts |
 
 ## Tests
