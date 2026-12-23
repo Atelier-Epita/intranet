@@ -3,6 +3,7 @@ package file
 import (
 	"context"
 	"errors"
+	"regexp"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -18,13 +19,14 @@ const batchSize = 200
 // errConcurrent aborts a transaction when another writer changed the same files.
 var errConcurrent = errors.New("file: concurrent modification")
 
-// DeleteByOwner soft-deletes every live file of an owner (owner erasure or deletion).
+// DeleteByOwner soft-deletes every live file of an owner and of its sub-resources (owner erasure or deletion).
 // It performs no permission check: callers are trusted consumers. It returns the number deleted.
 func (s *Service) DeleteByOwner(ctx context.Context, owner string) (int, error) {
 	if _, err := arn.Parse(owner); err != nil {
 		return 0, invalid("owner", "invalid")
 	}
-	filter := mongox.NotDeleted(bson.D{{Key: "owner", Value: owner}})
+	filter := mongox.NotDeleted(bson.D{{Key: "owner", Value: bson.D{{Key: "$in",
+		Value: bson.A{owner, bson.Regex{Pattern: "^" + regexp.QuoteMeta(owner+"/")}}}}}})
 	total := 0
 	for {
 		files, err := mongox.Page[File](ctx, mongox.Primary(s.Store.Files), filter, "", batchSize)

@@ -2,6 +2,7 @@ package file
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -44,6 +45,25 @@ func TestGetAndURL(t *testing.T) {
 	e.blobs.failPresign = errBoom
 	_, err = e.svc.URL(asUser(), pdf.ID, "original")
 	wantStatus(t, err, http.StatusServiceUnavailable)
+}
+
+func TestContent(t *testing.T) {
+	e := newEnv(t)
+	f := e.upload(t, item, "a.pdf", []byte("%PDF-1.7"))
+	v, r, err := e.svc.Content(asUser(), f.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := io.ReadAll(r)
+	if _ = r.Close(); string(data) != "%PDF-1.7" || v.ContentType != "application/pdf" || v.Size != 8 {
+		t.Fatalf("content %q %+v", data, v)
+	}
+	e.blobs.objects = nil
+	_, _, err = e.svc.Content(asUser(), f.ID)
+	wantStatus(t, err, http.StatusServiceUnavailable)
+	delete(e.authz.allow, "inventory.item.read")
+	_, _, err = e.svc.Content(asUser(), f.ID)
+	wantStatus(t, err, http.StatusForbidden)
 }
 
 func TestGetErrors(t *testing.T) {
@@ -132,8 +152,11 @@ func TestDeleteByOwner(t *testing.T) {
 		e.upload(t, item, "a.txt", []byte("x"))
 	}
 	other := e.upload(t, proj, "b.txt", []byte("y"))
+	part := item + "/part/P1"
+	withDelegate(t, e).status[part+" write"] = http.StatusNoContent
+	e.upload(t, part, "a.txt", []byte("x"))
 	n, err := e.svc.DeleteByOwner(context.Background(), item)
-	if err != nil || n != 3 {
+	if err != nil || n != 4 {
 		t.Fatalf("delete by owner: %d %v", n, err)
 	}
 	if n, _ := e.svc.DeleteByOwner(context.Background(), item); n != 0 {

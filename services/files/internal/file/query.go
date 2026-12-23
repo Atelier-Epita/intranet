@@ -3,6 +3,7 @@ package file
 import (
 	"context"
 	"errors"
+	"io"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
@@ -73,6 +74,24 @@ func (s *Service) URL(ctx context.Context, id, variant string) (Link, error) {
 		return Link{}, errStorage.Wrap(err)
 	}
 	return Link{URL: u, Variant: variant, ExpiresAt: expires}, nil
+}
+
+// Content opens the original of a file, for services that cannot reach the public download URL; the
+// caller closes it.
+func (s *Service) Content(ctx context.Context, id string) (Variant, io.ReadCloser, error) {
+	f, err := s.load(ctx, id, false)
+	if err != nil {
+		return Variant{}, nil, err
+	}
+	v, ok := f.Variant(media.Original)
+	if !ok {
+		return v, nil, errVariant
+	}
+	r, err := s.Blobs.Get(ctx, v.Key)
+	if err != nil {
+		return v, nil, errStorage.Wrap(err)
+	}
+	return v, r, nil
 }
 
 // Delete soft-deletes a file; the purge job removes its objects after the purge delay.

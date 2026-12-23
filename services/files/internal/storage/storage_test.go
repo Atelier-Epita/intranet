@@ -72,6 +72,14 @@ func TestS3(t *testing.T) {
 		res.Header.Get("Content-Disposition") != o.Disposition || res.Header.Get("Content-Type") != o.ContentType {
 		t.Fatalf("download: %d %q %v", res.StatusCode, body, res.Header)
 	}
+	r, err := s.Get(ctx, o.Key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := io.ReadAll(r)
+	if _ = r.Close(); string(got) != "bonjour" {
+		t.Fatalf("content %q", got)
+	}
 	if err := s.Delete(ctx, o.Key); err != nil {
 		t.Fatal(err)
 	}

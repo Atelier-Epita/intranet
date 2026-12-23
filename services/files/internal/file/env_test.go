@@ -1,8 +1,10 @@
 package file
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"sync"
 	"testing"
 	"time"
@@ -60,6 +62,16 @@ func (m *memBlobs) Delete(_ context.Context, key string) error {
 	}
 	delete(m.objects, key)
 	return nil
+}
+
+func (m *memBlobs) Get(_ context.Context, key string) (io.ReadCloser, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	b, ok := m.objects[key]
+	if !ok {
+		return nil, errBoom
+	}
+	return io.NopCloser(bytes.NewReader(b.data)), nil
 }
 
 func (m *memBlobs) PresignGet(_ context.Context, o storage.Object, ttl time.Duration) (string, error) {

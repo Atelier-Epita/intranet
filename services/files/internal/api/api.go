@@ -3,6 +3,7 @@ package api
 
 import (
 	"context"
+	"io"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -18,6 +19,7 @@ type Files interface {
 	Get(ctx context.Context, id string) (file.File, error)
 	List(ctx context.Context, owner string, parents []string, after string, limit int) ([]file.File, error)
 	URL(ctx context.Context, id, variant string) (file.Link, error)
+	Content(ctx context.Context, id string) (file.Variant, io.ReadCloser, error)
 	Delete(ctx context.Context, id string) error
 }
 
@@ -28,7 +30,8 @@ type Handler struct {
 	MaxBytes int64
 }
 
-// Register mounts routes under /v1/files.
+// Register mounts the public routes under /v1/files, and the content under /internal, which the
+// gateway does not route: other services read files there with the rights of their caller.
 func (h *Handler) Register(r gin.IRouter) {
 	g := r.Group("/v1/files", principal.RequireAuth())
 	g.POST("", h.upload)
@@ -36,6 +39,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.GET("/:id", h.get)
 	g.GET("/:id/url", h.url)
 	g.DELETE("/:id", h.delete)
+	r.GET("/internal/v1/files/:id/content", principal.RequireAuth(), h.content)
 }
 
 type listQuery struct {
@@ -73,6 +77,16 @@ func (h *Handler) url(c *gin.Context) {
 	l, err := h.Files.URL(c.Request.Context(), c.Param("id"), q.Variant)
 	c.Header("Cache-Control", "no-store")
 	httpx.Write(c, http.StatusOK, l, err)
+}
+
+func (h *Handler) content(c *gin.Context) {
+	v, r, err := h.Files.Content(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	defer func() { _ = r.Close() }()
+	c.DataFromReader(http.StatusOK, v.Size, v.ContentType, r, map[string]string{"Cache-Control": "no-store"})
 }
 
 func (h *Handler) delete(c *gin.Context) {

@@ -45,6 +45,10 @@ func (f *fakeFiles) URL(_ context.Context, _, variant string) (file.Link, error)
 	return file.Link{URL: "https://s3/x", Variant: variant, ExpiresAt: time.Unix(0, 0)}, f.err
 }
 
+func (f *fakeFiles) Content(context.Context, string) (file.Variant, io.ReadCloser, error) {
+	return file.Variant{ContentType: "application/pdf", Size: 5}, io.NopCloser(strings.NewReader("%PDF-")), f.err
+}
+
 func (f *fakeFiles) Delete(context.Context, string) error { return f.err }
 
 func newAPI(t *testing.T, f *fakeFiles) *testkit.API {
@@ -156,5 +160,22 @@ func TestServiceErrors(t *testing.T) {
 		if w := x.Call(method, path, "u1", nil); w.Code != http.StatusForbidden {
 			t.Errorf("%s %s: %d", method, path, w.Code)
 		}
+	}
+}
+
+func TestContent(t *testing.T) {
+	f := &fakeFiles{}
+	x := newAPI(t, f)
+	const path = "/internal/v1/files/01J/content"
+	w := x.Call(http.MethodGet, path, "u1", nil)
+	if w.Code != http.StatusOK || w.Body.String() != "%PDF-" || w.Header().Get("Content-Type") != "application/pdf" {
+		t.Fatalf("content: %d %q %v", w.Code, w.Body, w.Header())
+	}
+	if w = x.Call(http.MethodGet, path, "", nil); w.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous: %d", w.Code)
+	}
+	f.err = problem.Forbidden("permission denied")
+	if w = x.Call(http.MethodGet, path, "u1", nil); w.Code != http.StatusForbidden {
+		t.Fatalf("forbidden: %d", w.Code)
 	}
 }

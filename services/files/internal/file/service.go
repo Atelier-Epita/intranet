@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -27,6 +28,7 @@ import (
 type Blobs interface {
 	Put(ctx context.Context, o storage.Object, data []byte) error
 	Delete(ctx context.Context, key string) error
+	Get(ctx context.Context, key string) (io.ReadCloser, error)
 	PresignGet(ctx context.Context, o storage.Object, ttl time.Duration) (string, error)
 }
 
