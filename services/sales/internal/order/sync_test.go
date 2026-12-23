@@ -81,11 +81,11 @@ func TestSyncListsCreditNotesAndConvertedQuotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	quote := o.Documents[0]
-	if err := s.Orders.Sync(ctx, order.FinanceEvent{Type: "finance.quote.status_changed", OrderID: o.ID, QuoteID: quote.ID, Status: "accepted",
+	if err := s.Orders.Sync(ctx, order.FinanceEvent{Type: "finance.quote.status_changed", OrderID: o.ID, QuoteID: quote.ID, Status: "signed",
 		Number: quote.Number, GrossCents: 13824}); err != nil {
 		t.Fatal(err)
 	}
-	if d := s.load(t, o.ID).Documents[0]; d.Status != "accepted" || d.GrossCents != 13824 {
+	if d := s.load(t, o.ID).Documents[0]; d.Status != "signed" || d.GrossCents != 13824 {
 		t.Fatalf("quote %+v", d)
 	}
 	invoiceID := ids.New()
@@ -140,5 +140,25 @@ func TestSyncIgnoresWhatItDoesNotKnow(t *testing.T) {
 	}
 	if got := s.load(t, o.ID); got.Version != o.Version || len(got.Documents) != 0 {
 		t.Fatalf("order changed: %+v", got)
+	}
+}
+
+func TestMigrateQuoteStatus(t *testing.T) {
+	s := newShop(t)
+	o, err := s.Orders.GenerateQuote(ctx, s.club(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Orders.Sync(ctx, order.FinanceEvent{Type: "finance.quote.status_changed", OrderID: o.ID, QuoteID: o.Documents[0].ID,
+		Status: "accepted", Number: "D-1"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []int64{1, 0} {
+		if n, err := s.Orders.MigrateQuoteStatus(ctx); err != nil || n != want {
+			t.Fatalf("migrated %d %v, want %d", n, err, want)
+		}
+	}
+	if d := s.load(t, o.ID).Documents[0]; d.Status != "signed" {
+		t.Fatalf("status %s", d.Status)
 	}
 }

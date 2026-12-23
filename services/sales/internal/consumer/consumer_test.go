@@ -48,9 +48,9 @@ func TestHandler(t *testing.T) {
 	}
 
 	// A quote event is about the quote, even when it names the invoice made from it.
-	got := handle("finance.quote.converted", map[string]any{"quote_id": quote, "invoice_id": "inv", "order_id": o.ID, "status": "accepted",
+	got := handle("finance.quote.converted", map[string]any{"quote_id": quote, "invoice_id": "inv", "order_id": o.ID, "status": "signed",
 		"number": "D-7", "gross_cents": 1200})
-	if len(got.Documents) != 1 || got.Documents[0].Status != "accepted" || got.Documents[0].Number != "D-7" || got.Documents[0].GrossCents != 1200 {
+	if len(got.Documents) != 1 || got.Documents[0].Status != "signed" || got.Documents[0].Number != "D-7" || got.Documents[0].GrossCents != 1200 {
 		t.Fatalf("quote %+v", got.Documents)
 	}
 	got = handle("finance.invoice.created", map[string]any{"quote_id": quote, "invoice_id": "inv", "order_id": o.ID, "kind": "invoice", "status": "draft"})

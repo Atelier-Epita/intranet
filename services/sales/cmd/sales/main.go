@@ -42,6 +42,11 @@ func run(ctx context.Context) error {
 	cat := &catalog.Service{Store: st, PurgeDelay: cfg.PurgeDelay}
 	promos := &promotion.Service{Store: st}
 	orders := &order.Service{Store: st, Catalog: cat, Promotions: promos, Finance: finance, Location: cfg.Timezone}
+	if n, err := orders.MigrateQuoteStatus(ctx); err != nil {
+		return err
+	} else if n > 0 {
+		app.Log.InfoContext(ctx, "accepted quotes renamed to signed on orders", "count", n)
+	}
 	prod := &production.Service{Store: st, Orders: orders, Projects: projects, PublicURL: cfg.PublicURL}
 	buying := &purchasing.Service{Store: st, Production: prod, Purchases: finance}
 	(&api.Handler{
