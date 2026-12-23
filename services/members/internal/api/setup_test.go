@@ -30,11 +30,11 @@ func newHarness(t *testing.T) *harness {
 	t.Helper()
 	h := &harness{t: t, env: testenv.New(t), authz: testkit.NewAuthz()}
 	h.API = testkit.NewAPI(t, func(r gin.IRouter) {
-		(&api.Handler{Members: h.env.Members, Membership: h.env.Membership, Trainings: h.env.Trainings,
+		(&api.Handler{Members: h.env.Members, Membership: h.env.Membership, Trainings: h.env.Trainings, Documents: h.env.Documents,
 			History: h.env.History, Authz: h.authz}).Register(r)
 	})
 	h.User = func(user string) principal.Principal {
-		if user == "svc" {
+		if user == "svc" || user == "signatures" {
 			return principal.Principal{ID: user, Kind: principal.KindService}
 		}
 		return testkit.User(user)

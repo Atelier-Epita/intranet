@@ -10,6 +10,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/members/internal/agreement"
 	"github.com/Atelier-Epita/intranet/services/members/internal/history"
 	"github.com/Atelier-Epita/intranet/services/members/internal/member"
 	"github.com/Atelier-Epita/intranet/services/members/internal/membership"
@@ -44,6 +45,7 @@ type Export struct {
 	Terms       []membership.Term         `json:"membership_terms"`
 	Mandates    []membership.Mandate      `json:"mandates"`
 	Trainings   []training.ValidationView `json:"trainings"`
+	Documents   []agreement.Signature     `json:"signed_documents"`
 	History     []history.Entry           `json:"history"`
 }
 
@@ -87,6 +89,9 @@ func (h *Handler) buildExport(ctx context.Context, id string) (Export, error) {
 	}
 	for i := range e.Trainings { // other members' identifiers are not the requester's data
 		e.Trainings[i].ValidatedBy, e.Trainings[i].RevokedBy = "", ""
+	}
+	if e.Documents, err = h.Documents.Export(ctx, id, gdprExportLimit); err != nil {
+		return e, err
 	}
 	e.History, err = h.History.History(ctx, id, nil, gdprExportLimit)
 	return e, err

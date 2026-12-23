@@ -8,7 +8,11 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
+	"github.com/Atelier-Epita/intranet/pkg/signing"
+	"github.com/Atelier-Epita/intranet/pkg/signing/signingtest"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
+	"github.com/Atelier-Epita/intranet/services/members/internal/agreement"
 	"github.com/Atelier-Epita/intranet/services/members/internal/history"
 	"github.com/Atelier-Epita/intranet/services/members/internal/member"
 	"github.com/Atelier-Epita/intranet/services/members/internal/membership"
@@ -27,6 +31,9 @@ type Env struct {
 	Members    *member.Service
 	Membership *membership.Service
 	Trainings  *training.Service
+	Documents  *agreement.Service
+	Files      *Files
+	Signatures *signingtest.Server
 	History    *history.Service
 	Workspace  *Workspace
 	Directory  *Directory
@@ -59,6 +66,9 @@ func New(t testing.TB) *Env {
 		Domain: Domain, PurgeDelay: 15 * 24 * time.Hour, DefaultStatus: "active", Log: testkit.Logger(), Now: clock.Now,
 	}
 	e.Trainings = &training.Service{Store: st, Now: clock.Now}
+	e.Files, e.Signatures = NewFiles(t), signingtest.New(t)
+	e.Documents = &agreement.Service{Store: st, Members: e.Members, Files: svcclient.NewFiles(e.Files.URL, agreement.MaxPDFBytes),
+		Signing: signing.New(e.Signatures.URL, store.Service, signingtest.Signer(t)), Redirect: "https://intranet.example/signed", Log: testkit.Logger(), Now: clock.Now}
 	e.History = &history.Service{Sources: history.Sources(st)}
 	return e
 }

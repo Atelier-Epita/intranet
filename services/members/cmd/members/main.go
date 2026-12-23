@@ -9,7 +9,11 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/cryptox/barbican"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/service"
+	"github.com/Atelier-Epita/intranet/pkg/signing"
+	"github.com/Atelier-Epita/intranet/pkg/svcclient"
+	"github.com/Atelier-Epita/intranet/services/members/internal/agreement"
 	"github.com/Atelier-Epita/intranet/services/members/internal/api"
 	"github.com/Atelier-Epita/intranet/services/members/internal/config"
 	"github.com/Atelier-Epita/intranet/services/members/internal/history"
@@ -63,6 +67,14 @@ func run(ctx context.Context) error {
 	if err := st.EnsureIndexes(ctx); err != nil {
 		return err
 	}
+	var signer *principal.Signer
+	if cfg.SigningKey != "" {
+		if signer, err = principal.NewSigner(cfg.SigningKey); err != nil {
+			return err
+		}
+	} else {
+		log.Warn("PRINCIPAL_SIGNING_KEY not set: documents cannot be signed")
+	}
 	ws, dir, err := providers(ctx, cfg, log)
 	if err != nil {
 		return err
@@ -75,13 +87,18 @@ func run(ctx context.Context) error {
 		Store: st, Keys: cryptox.NewKeyring(app.DB, kek), Workspace: ws, Directory: dir, Membership: ms,
 		Domain: cfg.Google.Domain, PurgeDelay: cfg.PurgeDelay, DefaultStatus: cfg.DefaultStatus, Log: log,
 	}
+	docs := &agreement.Service{Store: st, Members: mem, Files: svcclient.NewFiles(cfg.FilesURL, agreement.MaxPDFBytes),
+		Signing: signing.New(cfg.SignaturesURL, store.Service, signer), Redirect: cfg.SignedRedirect, Log: log}
 	(&api.Handler{
-		Members: mem, Membership: ms, Trainings: &training.Service{Store: st},
+		Members: mem, Membership: ms, Trainings: &training.Service{Store: st}, Documents: docs,
 		History: &history.Service{Sources: history.Sources(st)}, Authz: authzclient.New(cfg.AuthzURL),
 	}).Register(app.Server.Engine)
 
 	app.Consume("members", []string{history.AssignmentTopic}, history.Handler(st.RoleHistory, log))
 	app.Consume(login.Group, []string{login.SessionTopic}, login.Handler(mem, log))
+	app.Consume("members-signing", []string{signing.Topic},
+		signing.Handler(map[string]func(context.Context, signing.Envelope) error{agreement.EnvelopeKind: docs.Apply}, log))
+	app.Consume("members-documents", []string{agreement.MemberTopic}, agreement.ErasureHandler(docs, log))
 	app.Every("members-purge", cfg.PurgeInterval, "members purged", mem.PurgeDue)
 	app.Every("members-renewal", cfg.RenewalInterval, "membership terms renewed", ms.Renew)
 	return app.Run(ctx)

@@ -28,6 +28,10 @@ type Store struct {
 	TrainingTypes *mongo.Collection
 	Validations   *mongo.Collection
 	RoleHistory   *mongo.Collection
+
+	Documents          *mongo.Collection
+	DocumentVersions   *mongo.Collection
+	DocumentSignatures *mongo.Collection
 }
 
 // New returns a store on db.
@@ -38,6 +42,8 @@ func New(client *mongo.Client, db *mongo.Database) *Store {
 		Statuses: db.Collection("statuses"), Terms: db.Collection("membership_terms"),
 		Mandates: db.Collection("mandates"), TrainingTypes: db.Collection("training_types"),
 		Validations: db.Collection("training_validations"), RoleHistory: db.Collection("role_history"),
+		Documents: db.Collection("documents"), DocumentVersions: db.Collection("document_versions"),
+		DocumentSignatures: db.Collection("document_signatures"),
 	}
 }
 
@@ -49,13 +55,15 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 	indexes := mongox.Indexes{
 		s.Members: {email, mongox.WhenSet("purge_at"), idx("search_terms", "_id"), idx("status", "_id"),
 			idx("poles", "_id"), idx("site_ids", "_id"), idx("deleted_at", "_id")},
-		s.Provisionings: {unique("workspace_email")},
-		s.Statuses:      {unique("key")},
-		s.Terms:         {unique("member_id", "year"), idx("year", "_id")},
-		s.Mandates:      {idx("member_id", "_id")},
-		s.TrainingTypes: {idx("deleted_at", "_id")},
-		s.Validations:   {unique("member_id", "training_id"), idx("expires_at", "_id")},
-		s.RoleHistory:   {idx("member_id", "at")},
+		s.Provisionings:      {unique("workspace_email")},
+		s.Statuses:           {unique("key")},
+		s.Terms:              {unique("member_id", "year"), idx("year", "_id")},
+		s.Mandates:           {idx("member_id", "_id")},
+		s.TrainingTypes:      {idx("deleted_at", "_id")},
+		s.Validations:        {unique("member_id", "training_id"), idx("expires_at", "_id")},
+		s.RoleHistory:        {idx("member_id", "at")},
+		s.DocumentVersions:   {unique("document_id", "number"), idx("document_id", "_id")},
+		s.DocumentSignatures: {unique("member_id", "document_id", "version"), idx("document_id", "status", "version")},
 	}
 	if err := indexes.Ensure(ctx); err != nil {
 		return err

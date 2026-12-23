@@ -9,6 +9,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/members/internal/agreement"
 	"github.com/Atelier-Epita/intranet/services/members/internal/history"
 	"github.com/Atelier-Epita/intranet/services/members/internal/member"
 	"github.com/Atelier-Epita/intranet/services/members/internal/membership"
@@ -27,6 +28,7 @@ const (
 	PermStatus      = "members.status.manage"
 	PermTraining    = "members.training.manage"
 	PermValidate    = "members.training.validate"
+	PermDocuments   = "members.document.manage"
 )
 
 // Handler serves the API.
@@ -34,6 +36,7 @@ type Handler struct {
 	Members    *member.Service
 	Membership *membership.Service
 	Trainings  *training.Service
+	Documents  *agreement.Service
 	History    *history.Service
 	Authz      authzclient.Authorizer
 }
@@ -55,6 +58,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.POST("/provisionings/:id/retry", h.retryProvisioning)
 	h.registerStatuses(g)
 	h.registerTrainings(g)
+	h.registerDocuments(g)
 	g.GET("/:id", h.get)
 	g.PATCH("/:id", h.update)
 	g.DELETE("/:id", h.delete)
@@ -72,6 +76,11 @@ func (h *Handler) Register(r gin.IRouter) {
 // is limited to its scopes, so rights held on one's own profile never apply to it.
 func sessionUser(c *gin.Context) string {
 	return principal.FromContext(c.Request.Context()).SessionUserID()
+}
+
+func isService(c *gin.Context, name string) bool {
+	p := principal.FromContext(c.Request.Context())
+	return p.Kind == principal.KindService && p.ID == name
 }
 
 func isSelf(c *gin.Context, id string) bool {

@@ -36,13 +36,16 @@ type attachmentRequest struct {
 }
 
 // authorizeAttachment answers the files service for profile photos: users write their own and,
-// like the directory, any user may read them.
+// like the directory, any user may read them. Documents to sign follow authorizeDocument.
 func (h *Handler) authorizeAttachment(c *gin.Context) {
 	var in attachmentRequest
 	if !httpx.BindJSON(c, &in) {
 		return
 	}
 	o, err := arn.Parse(in.Owner)
+	if err == nil && h.authorizeDocument(c, o, in.Action == "write") {
+		return
+	}
 	if err != nil || len(o.Path) != 1 || o.String() != member.ARN(o.Leaf().ID).String() {
 		httpx.Fail(c, problem.NotFound("owner_not_found", "unknown attachment owner"))
 		return

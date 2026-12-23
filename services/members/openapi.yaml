@@ -9,11 +9,15 @@ info:
     Permissions (checked through authz, deny by default): `members.member.read|create|update|delete`,
     `members.member.read_private` (sensitive), `members.member.export` (sensitive),
     `members.member.force_delete` (sensitive), `members.status.manage`, `members.training.manage`,
-    `members.training.validate`. A member can always read their own profile (with private fields) and update
+    `members.training.validate`, `members.document.manage`. A member can always read their own profile (with private fields) and update
     its basic fields (display name, pronouns, locale, theme, personal e-mail, phone, birth date, avatar). API keys do not
     have these rights on their owner: they need the permissions above.
     Resource ARNs: `atl:members:*:member/<id>` (site parents passed from `site_ids`), `atl:members:*:training/<id>`,
-    `atl:members:*:status/<id>`.
+    `atl:members:*:status/<id>`, `atl:members:*:document/<id>` (PDF versions),
+    `atl:members:*:member/<id>/signature/<id>` (signed copies, erased with their member).
+
+    Events: `members.document.v1` (`members.document.created|updated|published|signed`); consumes
+    `signatures.envelope.v1`.
 servers:
   - url: https://api.atelier-maker.fr
 security:
@@ -123,6 +127,7 @@ paths:
                   mandates: {type: array, items: {$ref: '#/components/schemas/Mandate'}}
                   trainings: {type: array, items: {$ref: '#/components/schemas/Validation'}}
                   history: {type: array, items: {$ref: '#/components/schemas/HistoryEntry'}}
+                  signed_documents: {type: array, items: {$ref: '#/components/schemas/DocumentSignature'}}
         default: {$ref: '#/components/responses/Problem'}
   /v1/members/export.csv:
     get:
@@ -348,6 +353,179 @@ paths:
       responses:
         '204': {description: Deleted}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/members/documents:
+    get:
+      operationId: listDocuments
+      summary: Documents the members sign (charter, rules), ascending ID (members.document.manage)
+      parameters:
+        - {name: archived, in: query, description: Archived documents instead of the current ones, schema: {type: boolean}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of documents
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Document'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: createDocument
+      summary: Create a document to sign, without any version yet (members.document.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: {type: string, maxLength: 160}
+                blocking: {type: boolean, description: Signed before using the web app; otherwise members are only reminded}
+      responses:
+        '201': {$ref: '#/components/responses/Document'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/documents/me:
+    get:
+      operationId: listMyDocuments
+      summary: Published documents, with what the signed-in user signed (user sessions only)
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of documents
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/MemberDocument'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/documents/{did}:
+    parameters: [{$ref: '#/components/parameters/did'}]
+    get:
+      operationId: getDocument
+      summary: Document with the progress of its signatures (members.document.manage)
+      responses:
+        '200': {$ref: '#/components/responses/Document'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      operationId: updateDocument
+      summary: Rename, change the rule, archive or restore (members.document.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: {type: string, maxLength: 160}
+                blocking: {type: boolean}
+                archived: {type: boolean, description: An archived document is no longer signed; its signatures are kept}
+      responses:
+        '200': {$ref: '#/components/responses/Document'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/documents/{did}/versions:
+    parameters: [{$ref: '#/components/parameters/did'}]
+    get:
+      operationId: listDocumentVersions
+      summary: Published versions, latest first (members.document.manage)
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of versions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/DocumentVersion'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: publishDocumentVersion
+      summary: Publish a PDF as the new version (members.document.manage)
+      description: |
+        Upload the PDF first through the files API with the owner `atl:members:*:document/<did>` (8 MiB at most,
+        not encrypted). 422 on `file_id`: `not_attached` (file of another resource) or `pdf` (unreadable).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [file_id]
+              properties:
+                file_id: {type: string}
+                change_note: {type: string, maxLength: 1000, description: What changed, shown to the members}
+                requires_signature: {type: boolean, description: Ask everyone to sign again. Always true for the first version}
+      responses:
+        '201': {$ref: '#/components/responses/Document'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/documents/{did}/signatories:
+    parameters: [{$ref: '#/components/parameters/did'}]
+    get:
+      operationId: listDocumentSignatories
+      summary: Active members who signed the required version, or who still have to (members.document.manage)
+      parameters:
+        - {name: state, in: query, schema: {type: string, enum: [missing, signed], default: missing}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: A page of members
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Signatory'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/documents/{did}/signature:
+    parameters: [{$ref: '#/components/parameters/did'}]
+    post:
+      operationId: requestDocumentSignature
+      summary: Prepare the current version for the signature of the signed-in user (user sessions only)
+      description: |
+        A signature page with the name of the member, the version and the date is added to the PDF. 409
+        `already_signed` or `document_not_open`; 503 `signature_unavailable` when Documenso is down.
+      responses:
+        '200': {$ref: '#/components/responses/MemberDocument'}
+        default: {$ref: '#/components/responses/Problem'}
+    get:
+      operationId: getDocumentSigningSession
+      summary: Signing session of the signed-in user (user sessions only)
+      x-internal: true
+      responses:
+        '200':
+          description: Signing session, never cached
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, signing_url, qr]
+                properties: {token: {type: string}, signing_url: {type: string}, qr: {type: string, description: PNG data URL}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/members/documents/{did}/signature/refresh:
+    parameters: [{$ref: '#/components/parameters/did'}]
+    post:
+      operationId: refreshDocumentSignature
+      summary: Apply the outcome of the signature now (user sessions only)
+      responses:
+        '200': {$ref: '#/components/responses/MemberDocument'}
+        default: {$ref: '#/components/responses/Problem'}
   /v1/members/trainings/expiring:
     get:
       operationId: listExpiringTrainings
@@ -547,6 +725,7 @@ components:
     apiKey: {type: http, scheme: bearer}
   parameters:
     id: {name: id, in: path, required: true, description: Member ID (Keycloak user ID), schema: {type: string}}
+    did: {name: did, in: path, required: true, description: Document ID, schema: {type: string}}
     limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
     cursor: {name: cursor, in: query, schema: {type: string}}
   requestBodies:
@@ -586,6 +765,16 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Member'}
+    Document:
+      description: Document
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Document'}
+    MemberDocument:
+      description: Document seen by the member
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/MemberDocument'}
     MemberPage:
       description: A page of members
       content:
@@ -709,6 +898,62 @@ components:
             personal_email: {type: string}
             phone: {type: string}
             birth_date: {type: string, format: date}
+    Document:
+      type: object
+      required: [id, title, blocking, required_version, created_at, updated_at]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        blocking: {type: boolean}
+        current: {$ref: '#/components/schemas/DocumentVersion'}
+        required_version: {type: integer, description: Signing this version or a later one is enough}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        archived_at: {type: string, format: date-time}
+        progress:
+          type: object
+          description: Active members, in getDocument only
+          properties: {signed: {type: integer}, missing: {type: integer}}
+    DocumentVersion:
+      type: object
+      required: [id, document_id, number, file_id, sha256, change_note, requires_signature, published_at]
+      properties:
+        id: {type: string}
+        document_id: {type: string}
+        number: {type: integer}
+        file_id: {type: string}
+        sha256: {type: string}
+        change_note: {type: string}
+        requires_signature: {type: boolean}
+        published_at: {type: string, format: date-time}
+    DocumentSignature:
+      type: object
+      properties:
+        id: {type: string}
+        document_id: {type: string}
+        member_id: {type: string}
+        version: {type: integer}
+        signed_at: {type: string, format: date-time}
+        file_id: {type: string, description: Signed copy}
+        certificate_file_id: {type: string}
+    MemberDocument:
+      type: object
+      required: [id, title, blocking, current, state, pending]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        blocking: {type: boolean}
+        current: {$ref: '#/components/schemas/DocumentVersion'}
+        state: {type: string, enum: [required, outdated, signed], description: outdated after a version that asks for a new signature}
+        pending: {type: boolean, description: A signature of the current version is in progress}
+        signature: {$ref: '#/components/schemas/DocumentSignature'}
+    Signatory:
+      type: object
+      required: [member_id, display_name]
+      properties:
+        member_id: {type: string}
+        display_name: {type: string}
+        signature: {$ref: '#/components/schemas/DocumentSignature'}
     DirectoryEntry:
       type: object
       required: [id, display_name]

@@ -34,7 +34,13 @@ func (k Keycloak) Enabled() bool { return k.URL != "" && k.ClientID != "" && k.C
 // Config is the members service configuration.
 type Config struct {
 	config.Backend
-	KEK             cryptox.KEKSettings
+	KEK cryptox.KEKSettings
+	// SigningKey signs the calls to the signatures service; without it documents cannot be signed.
+	SigningKey    string
+	FilesURL      string
+	SignaturesURL string
+	// SignedRedirect is the page shown after signing a document.
+	SignedRedirect  string
 	Google          Google
 	Keycloak        Keycloak
 	PurgeDelay      time.Duration
@@ -48,8 +54,12 @@ type Config struct {
 func Load() (Config, error) {
 	var l config.Loader
 	c := Config{
-		Backend: config.LoadBackend(&l, "members", ":8082", ":9090"),
-		KEK:     cryptox.LoadKEKSettings(&l),
+		Backend:        config.LoadBackend(&l, "members", ":8082", ":9090"),
+		KEK:            cryptox.LoadKEKSettings(&l),
+		SigningKey:     l.String("PRINCIPAL_SIGNING_KEY", ""),
+		FilesURL:       l.String("FILES_URL", "http://localhost:8084"),
+		SignaturesURL:  l.String("SIGNATURES_URL", "http://localhost:8097"),
+		SignedRedirect: l.String("MEMBERS_SIGNED_REDIRECT_URL", ""),
 		Google: Google{
 			SAJSONFile:   l.String("GOOGLE_SA_JSON_FILE", ""),
 			AdminSubject: l.String("GOOGLE_ADMIN_SUBJECT", ""),
