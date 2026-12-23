@@ -1,14 +1,16 @@
-// Package consumer applies the authz role/assignment events (project member lists) and the
-// member erasures consumed from Kafka.
+// Package consumer applies the authz role/assignment events (project member lists), the member
+// erasures and the changes of the sales orders consumed from Kafka.
 package consumer
 
 import (
 	"context"
 	"log/slog"
 	"regexp"
+	"strings"
 
 	"github.com/Atelier-Epita/intranet/pkg/cloudevent"
 	"github.com/Atelier-Epita/intranet/pkg/kafkax"
+	"github.com/Atelier-Epita/intranet/services/projects/internal/production"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/project"
 )
 
@@ -16,7 +18,7 @@ import (
 const Group = "projects-sync"
 
 // Topics consumed by projects.
-var Topics = []string{"authz.role.v1", "authz.assignment.v1", "members.member.v1"}
+var Topics = []string{"authz.role.v1", "authz.assignment.v1", "members.member.v1", "sales.order.v1"}
 
 // Event types handled.
 const (
@@ -26,6 +28,8 @@ const (
 	AssignmentCreated = "authz.assignment.created"
 	AssignmentRemoved = "authz.assignment.removed"
 	MemberErased      = "members.member.erased"
+	// OrderPrefix starts the types of the events carrying the state of a sales order.
+	OrderPrefix = "sales.order."
 )
 
 // Syncer applies the consumed changes.
@@ -35,11 +39,16 @@ type Syncer interface {
 	EraseMember(ctx context.Context, uid string) error
 }
 
+// Orders follows the sales orders the projects were made from.
+type Orders interface {
+	OrderChanged(ctx context.Context, e production.OrderEvent) error
+}
+
 var memberRe = regexp.MustCompile(`^[0-9a-f-]{36}$`)
 
-// Handler dispatches events to s. Malformed and unrelated events are skipped; store and authz
+// Handler dispatches events to s and orders. Malformed and unrelated events are skipped; store and authz
 // errors are retried by the consumer.
-func Handler(s Syncer, log *slog.Logger) kafkax.EventFunc {
+func Handler(s Syncer, orders Orders, log *slog.Logger) kafkax.EventFunc {
 	return func(ctx context.Context, ev cloudevent.Event) error {
 		switch ev.Type {
 		case RoleCreated, RoleUpdated, RoleDeleted:
@@ -64,6 +73,15 @@ func Handler(s Syncer, log *slog.Logger) kafkax.EventFunc {
 				return nil
 			}
 			return s.EraseMember(ctx, ev.Subject)
+		}
+		if strings.HasPrefix(ev.Type, OrderPrefix) {
+			var o production.OrderEvent
+			if err := ev.Decode(&o); err != nil {
+				log.WarnContext(ctx, "dropping malformed order event", "event", ev.ID)
+				return nil
+			}
+			o.At = ev.Time
+			return orders.OrderChanged(ctx, o)
 		}
 		return nil
 	}

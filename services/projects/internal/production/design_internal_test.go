@@ -1,0 +1,27 @@
+package production
+
+import (
+	"testing"
+
+	"github.com/Atelier-Epita/intranet/pkg/problem"
+)
+
+func TestMappedDesigns(t *testing.T) {
+	items := []Item{
+		{ID: "A", Code: "P-00000001", Status: ItemTodo}, {ID: "B", Code: "P-00000002", Status: ItemTodo},
+		{ID: "C", Code: "P-00000003", Status: ItemFailed},
+	}
+	base := Design{OrderID: "O"}
+	ds, err := mappedDesigns(base, items, []MapEntry{
+		{Code: "p-00000001", AssetID: "x"}, {Code: "P-00000002", AssetID: "y"}, {Code: "P-00000001", AssetID: "x"}, {Code: "P-00000002", AssetID: "x"},
+	})
+	if err != nil || len(ds) != 2 || ds[0].AssetID != "x" || len(ds[0].ItemIDs) != 2 || ds[0].Scope != ScopeItems || ds[1].AssetID != "y" ||
+		ds[0].OrderID != "O" {
+		t.Fatalf("designs %+v %v", ds, err)
+	}
+	for i, m := range [][]MapEntry{{{Code: "P-00000009", AssetID: "x"}}, {{Code: "P-00000003", AssetID: "x"}}} {
+		if _, err := mappedDesigns(base, items, m); problem.From(err).Fields["mapping[0].code"] != "unknown" {
+			t.Errorf("case %d: %v", i, err)
+		}
+	}
+}

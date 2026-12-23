@@ -1,5 +1,5 @@
-// Command projects serves projects (lifecycle, needs, products, costs), provisions their default
-// roles in authz and keeps their member lists in sync.
+// Command projects serves projects (lifecycle, needs, products, costs, presets) and the production of
+// what they sold, provisions their default roles in authz and keeps their member lists in sync.
 package main
 
 import (
@@ -12,7 +12,10 @@ import (
 	"github.com/Atelier-Epita/intranet/services/projects/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/config"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/consumer"
+	"github.com/Atelier-Epita/intranet/services/projects/internal/preset"
+	"github.com/Atelier-Epita/intranet/services/projects/internal/production"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/project"
+	"github.com/Atelier-Epita/intranet/services/projects/internal/salesapi"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/store"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/work"
 )
@@ -40,10 +43,21 @@ func run(ctx context.Context) error {
 
 	projects := &project.Service{Store: st, PurgeDelay: cfg.PurgeDelay, Log: app.Log, Roles: clients.NewAuthz(cfg.AuthzURL, signer)}
 	works := &work.Service{Store: st, Log: app.Log, Inventory: clients.NewInventory(cfg.InventoryURL)}
-	(&api.Handler{Projects: projects, Work: works, Authz: authzclient.New(cfg.AuthzURL)}).Register(app.Server.Engine)
+	presets := &preset.Service{Store: st}
+	if err := presets.Seed(ctx); err != nil {
+		return err
+	}
+	prod := &production.Service{Store: st, Sales: salesapi.New(cfg.SalesURL), Needs: works, PublicURL: cfg.PublicURL, Log: app.Log}
+	importer := &production.Importer{Production: prod, Sales: salesapi.NewImport(cfg.SalesURL, signer), Projects: projects}
+	if err := importer.Prepare(ctx); err != nil {
+		return err
+	}
+	(&api.Handler{Projects: projects, Work: works, Presets: presets, Production: prod, Authz: authzclient.New(cfg.AuthzURL)}).
+		Register(app.Server.Engine)
 
-	app.Consume(consumer.Group, consumer.Topics, consumer.Handler(projects, app.Log))
+	app.Consume(consumer.Group, consumer.Topics, consumer.Handler(projects, prod, app.Log))
 	app.Every("projects-provision", cfg.ProvisionInterval, "project roles provisioned", projects.ProvisionDue)
 	app.Every("projects-purge", cfg.PurgeInterval, "projects purged", projects.PurgeDue)
+	app.Every("projects-production-import", cfg.ImportInterval, "production imported from sales", importer.Run)
 	return app.Run(ctx)
 }

@@ -95,7 +95,13 @@ type Project struct {
 	Status      string `bson:"status" json:"status"`
 	CustomerID  string `bson:"customer_id,omitempty" json:"customer_id,omitempty"`
 	// OrderID is the sales order the project was created from (fixed at creation).
-	OrderID         string        `bson:"order_id,omitempty" json:"order_id,omitempty"`
+	OrderID string `bson:"order_id,omitempty" json:"order_id,omitempty"`
+	// Modules are the parts of the project shown, in order; hiding one keeps its data.
+	Modules []string `bson:"modules" json:"modules"`
+	// DefaultModule is the one the project opens on (the overview when empty), PresetID the preset
+	// it was created from.
+	DefaultModule   string        `bson:"default_module,omitempty" json:"default_module,omitempty"`
+	PresetID        string        `bson:"preset_id,omitempty" json:"preset_id,omitempty"`
 	Tags            []string      `bson:"tags" json:"tags"`
 	MemberIDs       []string      `bson:"member_ids" json:"member_ids"`
 	Roles           Roles         `bson:"roles" json:"roles"`
@@ -128,8 +134,8 @@ func (p Project) IsOwner(uid string) bool { return uid != "" && uid == p.OwnerID
 // IsMember reports whether uid belongs to p (owner or project role holder).
 func (p Project) IsMember(uid string) bool { return uid != "" && slices.Contains(p.MemberIDs, uid) }
 
-// normalizeTags trims, folds and deduplicates tags; ok is false when a tag is invalid.
-func normalizeTags(in []string) ([]string, bool) {
+// NormalizeTags trims, folds and deduplicates tags; ok is false when a tag is invalid.
+func NormalizeTags(in []string) ([]string, bool) {
 	out := []string{}
 	for _, t := range in {
 		t = strings.ToLower(strings.TrimSpace(t))
@@ -151,6 +157,13 @@ type Input struct {
 	CustomerID  string   `json:"customer_id" binding:"max=32"`
 	OrderID     string   `json:"order_id" binding:"max=26"`
 	Tags        []string `json:"tags" binding:"max=20"`
+	// PresetID is the preset giving the modules, tags and first needs. Without it nor Modules, the
+	// default preset applies.
+	PresetID string `json:"preset_id" binding:"max=26"`
+	// Modules replaces the modules of the preset.
+	Modules []string `json:"modules" binding:"max=8"`
+	// DefaultModule comes from the preset.
+	DefaultModule string `json:"-"`
 }
 
 // Patch holds editable fields; nil fields are kept.
@@ -159,6 +172,7 @@ type Patch struct {
 	Description *string   `json:"description" binding:"omitempty,max=5000"`
 	CustomerID  *string   `json:"customer_id" binding:"omitempty,max=32"`
 	Tags        *[]string `json:"tags" binding:"omitempty,max=20"`
+	Modules     *[]string `json:"modules" binding:"omitempty,max=8"`
 }
 
 // validate checks and normalises the editable fields of p.
@@ -181,7 +195,13 @@ func validate(p *Project) error {
 	if p.OrderID != "" && !ids.Valid(p.OrderID) {
 		fields["order_id"] = "invalid"
 	}
-	tags, ok := normalizeTags(p.Tags)
+	if !ValidModules(p.Modules) {
+		fields["modules"] = "invalid"
+	}
+	if !slices.Contains(p.Modules, p.DefaultModule) {
+		p.DefaultModule = ""
+	}
+	tags, ok := NormalizeTags(p.Tags)
 	if !ok {
 		fields["tags"] = "invalid"
 	}

@@ -11,6 +11,8 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/projects/internal/preset"
+	"github.com/Atelier-Epita/intranet/services/projects/internal/production"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/project"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/store"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/work"
@@ -27,13 +29,22 @@ const (
 	PermAPIKeys     = "projects.apikey.manage"
 	PermFileRead    = "projects.file.read"
 	PermFileWrite   = "projects.file.write"
+
+	PermItemRead          = "projects.item.read"
+	PermItemUpdate        = "projects.item.update"
+	PermItemUpdateTask    = "projects.item.update_task"
+	PermItemReportFailure = "projects.item.report_failure"
+	PermItemPrint         = "projects.item.print"
+	PermPresetManage      = "projects.preset.manage"
 )
 
 // Handler serves the API.
 type Handler struct {
-	Projects *project.Service
-	Work     *work.Service
-	Authz    authzclient.Authorizer
+	Projects   *project.Service
+	Work       *work.Service
+	Presets    *preset.Service
+	Production *production.Service
+	Authz      authzclient.Authorizer
 }
 
 // Register mounts the routes under /v1/projects and the internal ones under /internal/v1.
@@ -47,6 +58,9 @@ func (h *Handler) Register(r gin.IRouter) {
 	g.POST("/:id/status", h.status)
 	g.POST("/:id/provision", h.provision)
 	h.registerWork(g)
+	h.registerPresets(g.Group("/presets"))
+	h.registerProduction(g)
+	h.registerItems(g)
 	attachment.Register(r, store.Service, h.authorizeAttachment)
 }
 

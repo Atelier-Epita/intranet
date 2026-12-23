@@ -18,7 +18,8 @@ type harness struct {
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	env, authz := testenv.New(t), testkit.NewAuthz(PermReadAll)
-	h := &Handler{Projects: env.Projects, Work: env.Work, Authz: authz}
+	authz.Typed = true
+	h := &Handler{Projects: env.Projects, Work: env.Work, Presets: env.Presets, Production: env.Production, Authz: authz}
 	return &harness{API: testkit.NewAPI(t, h.Register), env: env, authz: authz}
 }
 

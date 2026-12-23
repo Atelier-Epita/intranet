@@ -10,6 +10,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/outbox"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/consumer"
+	"github.com/Atelier-Epita/intranet/services/projects/internal/production"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/project"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/testenv"
 )
@@ -18,7 +19,13 @@ type fake struct {
 	roles       []project.RoleEvent
 	assignments []project.Assignment
 	erased      []string
+	orders      []production.OrderEvent
 	fail        error
+}
+
+func (f *fake) OrderChanged(_ context.Context, e production.OrderEvent) error {
+	f.orders = append(f.orders, e)
+	return f.fail
 }
 
 func (f *fake) RoleChanged(_ context.Context, r project.RoleEvent) error {
@@ -47,7 +54,7 @@ func TestHandler(t *testing.T) {
 		if topic := outbox.TopicOf(typ); !slices.Contains(consumer.Topics, topic) {
 			t.Errorf("topic %s of %s not consumed", topic, typ)
 		}
-		return consumer.Handler(f, testkit.Logger())(context.Background(), ev)
+		return consumer.Handler(f, f, testkit.Logger())(context.Background(), ev)
 	}
 	role := map[string]any{"id": "R1", "name": "X", "scope": "project", "project_id": "P1"}
 	asg := map[string]any{"id": "A1", "role_id": "R1", "subject_kind": "user", "subject_id": testenv.Member}
@@ -64,6 +71,8 @@ func TestHandler(t *testing.T) {
 		{consumer.MemberErased, testenv.Member, nil},
 		{consumer.MemberErased, "not-a-member", nil},
 		{"members.member.updated", testenv.Member, nil},
+		{"sales.order.confirmed", "O1", map[string]any{"order_id": "O1", "status": "confirmed", "revision": 2}},
+		{"sales.order.confirmed", "O1", "not an object"},
 	} {
 		if err := handle(e.typ, e.subject, e.data); err != nil {
 			t.Fatal(err)
@@ -83,6 +92,9 @@ func TestHandler(t *testing.T) {
 	}
 	if !slices.Equal(f.erased, []string{testenv.Member}) {
 		t.Fatalf("erased %v", f.erased)
+	}
+	if len(f.orders) != 1 || f.orders[0].OrderID != "O1" || f.orders[0].Revision != 2 || f.orders[0].At.IsZero() {
+		t.Fatalf("orders %+v", f.orders)
 	}
 	f.fail = errors.New("down")
 	if handle(consumer.MemberErased, testenv.Member, nil) == nil {

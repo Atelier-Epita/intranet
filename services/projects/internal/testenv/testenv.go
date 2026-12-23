@@ -11,6 +11,8 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/mongox/mongotest"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
+	"github.com/Atelier-Epita/intranet/services/projects/internal/preset"
+	"github.com/Atelier-Epita/intranet/services/projects/internal/production"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/project"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/store"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/work"
@@ -29,12 +31,16 @@ const PurgeDelay = 24 * time.Hour
 // Env groups the services wired on a fresh database.
 type Env struct {
 	testkit.Outbox
-	Store     *store.Store
-	Projects  *project.Service
-	Work      *work.Service
-	Roles     *Roles
-	Inventory *Inventory
-	Clock     *testkit.Clock
+	Store      *store.Store
+	Projects   *project.Service
+	Work       *work.Service
+	Presets    *preset.Service
+	Production *production.Service
+	Importer   *production.Importer
+	Roles      *Roles
+	Inventory  *Inventory
+	Sales      *Sales
+	Clock      *testkit.Clock
 }
 
 // New starts MongoDB (skipped with -short) and wires the services.
@@ -47,11 +53,16 @@ func New(t testing.TB) *Env {
 	}
 	clock := testkit.NewClock(time.Date(2026, 10, 7, 10, 0, 0, 0, time.UTC))
 	roles, inv, log := newRoles(), &Inventory{}, testkit.Logger()
-	return &Env{
+	env := &Env{
 		Outbox: testkit.Outbox{DB: db}, Store: st, Roles: roles, Inventory: inv, Clock: clock,
 		Projects: &project.Service{Store: st, Roles: roles, PurgeDelay: PurgeDelay, Log: log, Clock: clock.Now},
 		Work:     &work.Service{Store: st, Inventory: inv, Log: log, Clock: clock.Now},
+		Presets:  &preset.Service{Store: st, Clock: clock.Now},
+		Sales:    &Sales{Plans: map[string]production.Plan{}, Collections: map[string][]any{}, PageSize: 2},
 	}
+	env.Production = &production.Service{Store: st, Sales: env.Sales, Needs: env.Work, PublicURL: "https://atelier.test/", Log: log, Clock: clock.Now}
+	env.Importer = &production.Importer{Production: env.Production, Sales: env.Sales, Projects: env.Projects}
+	return env
 }
 
 // Service returns a context carrying the projects service principal.

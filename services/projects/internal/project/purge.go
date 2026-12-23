@@ -33,10 +33,14 @@ func (s *Service) PurgeDue(ctx context.Context) (int, error) {
 		rec := s.Store.Record(ctx, "projects.project.purge", p.ARN().String())
 		err := s.Store.Tx(ctx, []audit.Record{rec}, func(ctx context.Context) error {
 			byProject := bson.D{{Key: "project_id", Value: p.ID}}
-			for _, c := range []*mongo.Collection{s.Store.Needs, s.Store.Products, s.Store.Costs, s.Store.Memberships, s.Store.Roles} {
+			for _, c := range []*mongo.Collection{s.Store.Needs, s.Store.Products, s.Store.Costs, s.Store.Memberships, s.Store.Roles,
+				s.Store.Items, s.Store.Tasks, s.Store.ItemEvents, s.Store.Designs} {
 				if _, err := c.DeleteMany(ctx, byProject); err != nil {
 					return err
 				}
+			}
+			if _, err := s.Store.Production.DeleteOne(ctx, mongox.ByID(p.ID)); err != nil {
+				return err
 			}
 			_, err := s.Store.Projects.DeleteOne(ctx, bson.D{{Key: "_id", Value: p.ID}, {Key: "version", Value: p.Version}})
 			return err

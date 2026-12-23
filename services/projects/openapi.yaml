@@ -6,6 +6,25 @@ info:
     Projects centralise the work of the association (orders, internal builds, workshops): lifecycle,
     needs, products to make, costs, files, linked events, inventory items and borrowing sheets.
 
+    **Modules** are the parts of a project shown, in order (`needs`, `products`, `costs`, `treasury`, `files`, `events`,
+    `inventory`, `production`); overview, members and keys are always there. Hiding a module keeps its data. A new
+    project takes the modules, tags and first needs of a **preset**: the given one, else the default preset of its
+    purpose (`sales` with an `order_id`, `general` otherwise). Projects older than the modules show all of them,
+    `production` only when they come from an order.
+
+    **Production** follows the making of what a sale project sold, and is its only source of truth. A sync reads the plan
+    of the order from sales, as the caller, and gives one *item* per unit sold and one per option of each unit, with
+    their tasks. An item has its own `status` (derived from its tasks when it has some) and an `overall` one that also
+    counts its options. Syncing again adds what is missing, updates the items that are not done, cancels what the order
+    no longer asks for when nobody started it, and keeps the rest (`surplus`). The remaining places of a line go to
+    its done items first, then to the started ones. Another product on a line is another piece: the item is cancelled,
+    or kept as `surplus` when somebody worked on it, and a new one is made. The production of closed and cancelled orders is
+    read-only (409 `order_locked`); 503 `production_importing` is answered while the production that sales used to own
+    is being imported.
+
+    Item ARN: `atl:projects:<site>:item/<id>`, with the site and the project as parents (`projects.item.*`). The
+    owner of the project holds every permission. Items whose project or item cannot be read answer 404.
+
     Lifecycle: `draft → quoted → in_progress → delivered → invoiced → closed`, plus `cancelled` from any non-final
     state. Allowed transitions: `draft → quoted | in_progress`, `quoted → draft | in_progress`,
     `in_progress → delivered`, `delivered → invoiced | closed`, `invoiced → closed`; `closed` and `cancelled` are final.
@@ -34,7 +53,11 @@ info:
     reading) keep access while roles are being provisioned.
 
     Events: `projects.project.v1` (`created`, `updated`, `status_changed`, `member_added`,
-    `member_removed`, `deleted`; identifiers, names and tags only).
+    `member_removed`, `deleted`; identifiers, names and tags only), `projects.preset.v1`, `projects.item.v1`,
+    `projects.task.v1`, `projects.design.v1`, `projects.label.v1` (`print_requested`, read by devices) and
+    `projects.production.v1` (`updated`, sent after every change of the production of a project: its totals, its
+    progress per order line its failed items that nothing replaces (`blocked`), its unfinished order and group tasks
+    (`open_tasks`) and a `sequence` that only grows; all is made at 100 percent with both at 0). Consumes `sales.order.v1` (status and revision).
 servers:
   - url: https://api.atelier-maker.fr
 security:
@@ -45,6 +68,8 @@ tags:
   - name: needs
   - name: products
   - name: costs
+  - name: presets
+  - name: production
   - name: internal
     description: |
       Internal endpoints called by other services on the private network. They are **not** routed by the
@@ -81,12 +106,76 @@ paths:
     post:
       tags: [projects]
       operationId: createProject
-      summary: Create a project owned by the caller (status draft)
+      summary: Create a project owned by the caller (status draft, or in_progress with an order_id)
       x-permission: projects.project.create on the new project (site parent)
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProjectInput'}}}}
       responses:
         '201': {$ref: '#/components/responses/Project'}
         default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/presets:
+    get:
+      tags: [presets]
+      operationId: listProjectPresets
+      summary: Project presets, by position then name (any signed-in user)
+      parameters:
+        - {name: purpose, in: query, schema: {$ref: '#/components/schemas/PresetPurpose'}}
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: Page of presets
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ProjectPreset'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [presets]
+      operationId: createProjectPreset
+      summary: Add a preset (at most 100); a new default replaces the previous one of its purpose
+      x-permission: projects.preset.manage
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProjectPresetInput'}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/ProjectPreset'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/presets/{id}:
+    parameters: [$ref: '#/components/parameters/presetId']
+    get:
+      tags: [presets]
+      operationId: getProjectPreset
+      x-permission: projects.preset.manage
+      responses:
+        '200': {description: Preset, content: {application/json: {schema: {$ref: '#/components/schemas/ProjectPreset'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [presets]
+      operationId: replaceProjectPreset
+      summary: Replace every field of a preset (projects already made from it do not change)
+      description: The default preset of a purpose stays default until another one is chosen (409 `default_preset`).
+      x-permission: projects.preset.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/ProjectPresetInput'
+                - type: object
+                  properties:
+                    version: {type: integer, description: Version read by the caller; another one answers 409}
+      responses:
+        '200': {description: Preset, content: {application/json: {schema: {$ref: '#/components/schemas/ProjectPreset'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [presets]
+      operationId: deleteProjectPreset
+      summary: Delete a preset (409 default_preset for a default one)
+      x-permission: projects.preset.manage
+      responses: {'204': {description: Deleted}, default: {$ref: '#/components/responses/Problem'}}
   /v1/projects/{id}:
     parameters: [$ref: '#/components/parameters/id']
     get:
@@ -277,15 +366,328 @@ paths:
       operationId: deleteCostEntry
       x-permission: projects.project.update
       responses: {'204': {description: Deleted}, default: {$ref: '#/components/responses/Problem'}}
+  /v1/projects/{id}/production:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [production]
+      operationId: getProjectProduction
+      summary: Completion dashboard of a project
+      x-permission: projects.item.read on the project's production
+      responses:
+        '200': {description: Production, content: {application/json: {schema: {$ref: '#/components/schemas/ProductionOverview'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/production/sync:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [production]
+      operationId: syncProjectProduction
+      summary: Align the production with the order of the project
+      description: |
+        Reads the plan from sales with the permissions of the caller (403 `order_forbidden`). 409: `no_order`,
+        `order_not_confirmed`, `order_locked`; 422 on `lines` above 1000 units per line or 10000 items; 503 when sales
+        does not answer. Nothing is written on an error.
+      x-permission: projects.item.update on the project's production, sales.order.read (checked by sales)
+      responses:
+        '200': {description: What changed, content: {application/json: {schema: {$ref: '#/components/schemas/SyncResult'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/production/status:
+    parameters: [$ref: '#/components/parameters/id']
+    post:
+      tags: [production]
+      operationId: setProductionStatus
+      summary: Set the status of chosen items, or of every item of a line
+      description: |
+        Groups pass the status to their units. The status of an item with tasks moves its tasks: `done` finishes the
+        open ones, `todo` reopens them, `in_progress` starts the next one. `waiting` keeps the tasks, does not apply to
+        done items reached through a line, a group or a unit, and ends when work starts. Failed and cancelled items are left alone.
+        `failed` answers 409 `use_failure_report`.
+      x-permission: projects.item.update_task on the project's production, whether or not the items have tasks
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProductionStatusInput'}}}}
+      responses:
+        '200':
+          description: Number of items changed
+          content: {application/json: {schema: {type: object, required: [changed], properties: {changed: {type: integer}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/production/groups:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [production]
+      operationId: createItemGroup
+      summary: Group units of the project under one parent item with its own code
+      x-permission: projects.item.update on the project's production
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/GroupInput'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/ProductionItem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/production/labels:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [production]
+      operationId: printItemLabels
+      summary: Queue the label print jobs of items of the project
+      description: |
+        Without item_ids, the groups and the units that are in no group are labelled. Without a template,
+        units with options get the `checklist` one, which shows each option and its state.
+      x-permission: projects.item.print on the project's production
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PrintInput'}}}}
+      responses:
+        '202':
+          description: Number of labels requested
+          content: {application/json: {schema: {type: object, required: [requested], properties: {requested: {type: integer}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/production/items:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [production]
+      operationId: listProductionItems
+      summary: Production items with their tasks, options and units (ascending ID cursor)
+      x-permission: projects.item.read on the project's production
+      parameters:
+        - {name: line, in: query, schema: {type: string}, description: Order line ULID}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/ItemStatus'}, description: Own status}
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/ItemKind'}}
+        - {name: roots, in: query, schema: {type: boolean}, description: Only the items in no group and applied to no other item}
+        - {name: host, in: query, schema: {type: string}, description: Options applied to this item}
+        - {name: parent, in: query, schema: {type: string}, description: Units of this group}
+        - {name: q, in: query, schema: {type: string, maxLength: 200}, description: 'Code, or prefix search on names, attributes, notes and texts; with roots, also finds the holders of a match'}
+        - {$ref: '#/components/parameters/limit'}
+        - {$ref: '#/components/parameters/cursor'}
+      responses:
+        '200':
+          description: Page of items
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ProductionItem'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/production/tasks:
+    parameters: [$ref: '#/components/parameters/id']
+    get:
+      tags: [production]
+      operationId: listProductionTasks
+      summary: Tasks, without those of failed and cancelled items unless item is given (ascending ID cursor)
+      x-permission: projects.item.read on the project's production
+      parameters:
+        - {name: item, in: query, schema: {type: string}}
+        - {name: assignee, in: query, schema: {type: string}, description: Keycloak user ID}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/TaskStatus'}}
+        - {name: order_level, in: query, schema: {type: boolean}, description: Only the tasks of the whole order}
+        - {$ref: '#/components/parameters/limit'}
+        - {$ref: '#/components/parameters/cursor'}
+      responses:
+        '200':
+          description: Page of tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ProductionTask'}}
+                  next_cursor: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/production/designs:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [production]
+      operationId: listDesigns
+      summary: Designs attached to the items of a project
+      x-permission: projects.item.read on the project's production
+      responses:
+        '200': {description: Designs, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Design'}}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [production]
+      operationId: attachDesigns
+      summary: Attach an asset to many items, or several assets through a mapping
+      description: |
+        Scope `order` targets every live unit, `line` the units (or options) of a line, `items` a selection. A `mapping`
+        (built from a CSV or from file names) attaches one asset to each item given by its code and creates one
+        design per distinct asset. The assets are added to `asset_ids` of the items, every change is audited
+        and logged in the item history. Units created later by a sync inherit the order and line designs.
+      x-permission: projects.item.update on the project's production
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/DesignInput'}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Design'}}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/{id}/production/designs/{sub}:
+    parameters: [$ref: '#/components/parameters/id', $ref: '#/components/parameters/sub']
+    patch:
+      tags: [production]
+      operationId: rescopeDesign
+      summary: Promote a design to the whole order, or restrict it
+      description: Items that no longer match lose the asset, unless another design of the same asset covers them.
+      x-permission: projects.item.update on the project's production
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/DesignPatch'}}}}
+      responses:
+        '200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/Design'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      tags: [production]
+      operationId: deleteDesign
+      summary: Remove a design (its assets leave the items no other design covers)
+      x-permission: projects.item.update on the project's production
+      responses:
+        '204': {description: Removed}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/items/by-code/{code}:
+    get:
+      tags: [production]
+      operationId: scanProductionItem
+      summary: Resolve a scanned or typed code (a group comes with its children)
+      x-permission: projects.item.read on the item
+      parameters: [{name: code, in: path, required: true, schema: {type: string}, example: P-7K3QZ0MD}]
+      responses:
+        '200': {$ref: '#/components/responses/ProductionItem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/items/{id}:
+    parameters: [$ref: '#/components/parameters/itemId']
+    get:
+      tags: [production]
+      operationId: getProductionItem
+      summary: One item with its tasks (and its children when it is a group)
+      x-permission: projects.item.read on the item
+      responses:
+        '200': {$ref: '#/components/responses/ProductionItem'}
+        default: {$ref: '#/components/responses/Problem'}
+    patch:
+      tags: [production]
+      operationId: updateProductionItem
+      summary: Change the notes or the status of an item (see setProductionStatus)
+      x-permission: projects.item.update_task on the item for the status and what goes with it, projects.item.update for the notes (both when both are given)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ItemPatch'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/ProductionItem'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/items/{id}/tasks:
+    parameters: [$ref: '#/components/parameters/itemId']
+    post:
+      tags: [production]
+      operationId: addItemTask
+      summary: Add a task to a live item
+      x-permission: projects.item.update_task on the item
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TaskInput'}}}}
+      responses:
+        '201':
+          description: The task
+          content: {application/json: {schema: {$ref: '#/components/schemas/ProductionTask'}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/items/{id}/failure:
+    parameters: [$ref: '#/components/parameters/itemId']
+    post:
+      tags: [production]
+      operationId: reportItemFailure
+      summary: Report a failed unit or option and open its replacement
+      description: |
+        Marks the item `failed` (with the reason and, when given, the failed task) and keeps its history; the options
+        applied to it are cancelled. By default a replacement takes its place in the order, group and designs
+        (`replaces_id`), with fresh copies of its tasks and of all its options, to do again. Without a replacement the
+        item counts as blocked and a sync does not make it again. An item the order no longer asks for (`surplus`) is
+        never replaced. With `rebuy`, a need for the piece is added to the
+        project; `need_failed` is true when the caller may not edit the needs or when this failed. Groups cannot fail.
+      x-permission: projects.item.report_failure on the item
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/FailureInput'}}}}
+      responses:
+        '201': {description: Reported, content: {application/json: {schema: {$ref: '#/components/schemas/Failure'}}}}
+        '409': {description: item_inactive or order_locked, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/items/{id}/ungroup:
+    parameters: [$ref: '#/components/parameters/itemId']
+    post:
+      tags: [production]
+      operationId: ungroupItem
+      summary: Detach a child from its group, or disband a group (children are kept)
+      x-permission: projects.item.update on the item
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/items/{id}/history:
+    parameters: [$ref: '#/components/parameters/itemId']
+    get:
+      tags: [production]
+      operationId: listItemHistory
+      summary: Append-only history of the item and its tasks, newest first (200 entries)
+      x-permission: projects.item.read on the item
+      responses:
+        '200':
+          description: History
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ProductionEvent'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/items/{id}/label.svg:
+    parameters: [$ref: '#/components/parameters/itemId']
+    get:
+      tags: [production]
+      operationId: getItemLabel
+      summary: Sticker with the QR code, the short code and the item details
+      description: |
+        Same formats as the inventory labels, and `checklist` (default for units with options), which shows each
+        option with its text and state. A QR module smaller than 0.3 mm answers 422 label_too_small.
+      x-permission: projects.item.read on the item
+      parameters: [{name: template, in: query, schema: {$ref: '#/components/schemas/LabelTemplate'}}]
+      responses:
+        '200': {description: SVG label, content: {image/svg+xml: {schema: {type: string}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/tasks/{id}/status:
+    parameters: [$ref: '#/components/parameters/itemId']
+    post:
+      tags: [production]
+      operationId: setTaskStatus
+      summary: Set the status of a task (and of the same-named tasks of the children with cascade)
+      x-permission: projects.item.update_task on the task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {type: string, enum: [todo, in_progress, done, skipped]}
+                cascade: {type: boolean, description: On a task of a group, also set the same-named task of every child}
+      responses:
+        '200':
+          description: The tasks that changed (empty when nothing did)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ProductionTask'}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/projects/tasks/{id}:
+    parameters: [$ref: '#/components/parameters/itemId']
+    patch:
+      tags: [production]
+      operationId: updateProductionTask
+      summary: Change the assignee, the text or the linked assets of a task
+      x-permission: projects.item.update_task on the task
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TaskPatch'}}}}
+      responses:
+        '200':
+          description: The task
+          content: {application/json: {schema: {$ref: '#/components/schemas/ProductionTask'}}}
+        default: {$ref: '#/components/responses/Problem'}
   /internal/v1/attachments/authorize:
     post:
       tags: [internal]
       x-internal: true
       operationId: authorizeAttachment
-      summary: Files delegate - may the caller read or write the files of a project?
+      summary: Files delegate - may the caller read or write the files of a project or production item?
       description: |
         Called by the files service when `projects.file.read` / `projects.file.write` is denied.
-        Read: owner or member. Write: owner. 204 allowed, 403/404 denied.
+        Projects: read for the owner and members, write for the owner. Production items: `projects.item.read` and
+        `projects.item.update`. 204 allowed, 403/404 denied.
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AttachmentAuthorization'}}}}
       responses:
         '204': {description: Allowed}
@@ -296,6 +698,8 @@ components:
     apiKey: {type: http, scheme: bearer}
   parameters:
     id: {name: id, in: path, required: true, schema: {type: string}, description: Project ULID}
+    presetId: {name: id, in: path, required: true, schema: {type: string}, description: Preset ULID}
+    itemId: {name: id, in: path, required: true, schema: {type: string}, description: Item or task ULID}
     sub: {name: sub, in: path, required: true, schema: {type: string}, description: Sub-resource ULID}
     limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 25}}
     cursor: {name: cursor, in: query, schema: {type: string}}
@@ -311,6 +715,11 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Project'}
+    ProductionItem:
+      description: The item with its tasks, options and units
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ProductionItem'}
   schemas:
     Problem:
       type: object
@@ -340,8 +749,10 @@ components:
         description: {type: string, maxLength: 5000}
         site_id: {type: string}
         customer_id: {type: string, description: Finance customer ULID (optional)}
-        order_id: {type: string, description: Sales order ULID the project is created from (optional, fixed at creation)}
-        tags: {type: array, maxItems: 20, items: {type: string, maxLength: 32}}
+        order_id: {type: string, description: 'Sales order ULID the project is created from (optional, fixed at creation); such a project starts in_progress instead of draft'}
+        tags: {type: array, maxItems: 20, items: {type: string, maxLength: 32}, description: Added to the tags of the preset}
+        preset_id: {type: string, description: Preset ULID; the default one of the purpose when neither it nor modules is given}
+        modules: {type: array, maxItems: 8, items: {$ref: '#/components/schemas/ProjectModule'}, description: Replaces the modules of the preset}
     ProjectPatch:
       type: object
       description: Only the given fields change; an empty customer_id unlinks the customer.
@@ -350,6 +761,44 @@ components:
         description: {type: string, maxLength: 5000}
         customer_id: {type: string}
         tags: {type: array, maxItems: 20, items: {type: string, maxLength: 32}}
+        modules: {type: array, maxItems: 8, items: {$ref: '#/components/schemas/ProjectModule'}}
+    ProjectModule:
+      type: string
+      enum: [needs, products, costs, treasury, files, events, inventory, production]
+    PresetPurpose:
+      type: string
+      enum: [general, sales]
+    PresetNeed:
+      type: object
+      required: [kind, description, quantity]
+      properties:
+        kind: {$ref: '#/components/schemas/NeedKind'}
+        description: {type: string, minLength: 1, maxLength: 500}
+        quantity: {type: number, exclusiveMinimum: 0}
+        unit: {type: string, maxLength: 16, default: piece}
+    ProjectPresetInput:
+      type: object
+      required: [name, purpose]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        description: {type: string, maxLength: 500}
+        purpose: {$ref: '#/components/schemas/PresetPurpose'}
+        modules: {type: array, maxItems: 8, items: {$ref: '#/components/schemas/ProjectModule'}}
+        default_module: {type: string, description: Module the project opens on; the overview when absent}
+        tags: {type: array, maxItems: 20, items: {type: string, maxLength: 32}}
+        needs: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/PresetNeed'}, description: Created in each new project}
+        is_default: {type: boolean}
+        position: {type: integer, minimum: 0, maximum: 10000}
+    ProjectPreset:
+      allOf:
+        - $ref: '#/components/schemas/ProjectPresetInput'
+        - type: object
+          required: [id, version, description, modules, tags, needs, is_default, position, created_at, updated_at]
+          properties:
+            id: {type: string}
+            version: {type: integer}
+            created_at: {type: string, format: date-time}
+            updated_at: {type: string, format: date-time}
     Roles:
       type: object
       required: [state]
@@ -373,7 +822,7 @@ components:
         edit_needs: {type: boolean}
     Project:
       type: object
-      required: [id, version, site_id, name, description, owner_id, status, tags, member_ids, roles, created_at, updated_at]
+      required: [id, version, site_id, name, description, owner_id, status, modules, tags, member_ids, roles, created_at, updated_at]
       properties:
         id: {type: string}
         version: {type: integer}
@@ -385,6 +834,9 @@ components:
         status: {$ref: '#/components/schemas/ProjectStatus'}
         customer_id: {type: string}
         order_id: {type: string, description: Sales order the project was created from}
+        modules: {type: array, items: {$ref: '#/components/schemas/ProjectModule'}, description: Parts shown, in order}
+        default_module: {type: string, description: Module the project opens on; the overview when absent}
+        preset_id: {type: string}
         tags: {type: array, items: {type: string}}
         member_ids: {type: array, items: {type: string}}
         roles: {$ref: '#/components/schemas/Roles'}
@@ -485,6 +937,317 @@ components:
           properties:
             available: {type: boolean}
             total_cents: {type: integer}
+    ItemKind:
+      type: string
+      enum: [unit, group, option]
+    ItemStatus:
+      type: string
+      enum: [todo, waiting, in_progress, done, failed, cancelled]
+    TaskStatus:
+      type: string
+      enum: [todo, in_progress, done, failed, skipped]
+    WaitingReason:
+      type: string
+      enum: [delivery, customer, other]
+    LabelTemplate:
+      type: string
+      enum: [mini, small, medium, large, checklist]
+    ProductionFile:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        content_type: {type: string}
+        sha256: {type: string}
+    ProductionPersonalization:
+      type: object
+      required: [key, label, type]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        type: {type: string, enum: [text, file, image]}
+        text: {type: string}
+        files: {type: array, items: {$ref: '#/components/schemas/ProductionFile'}, description: Files owned by the order}
+    ProductionTask:
+      type: object
+      required: [id, version, site_id, project_id, name, mode, position, status, asset_ids, created_at, updated_at]
+      properties:
+        id: {type: string}
+        version: {type: integer}
+        order_id: {type: string}
+        site_id: {type: string}
+        project_id: {type: string}
+        item_id: {type: string, description: Absent on the tasks of the whole order}
+        line_id: {type: string}
+        product_id: {type: string}
+        name: {type: string}
+        mode: {type: string, enum: [per_order, per_unit]}
+        position: {type: integer, description: Rank in the product templates}
+        status: {$ref: '#/components/schemas/TaskStatus'}
+        assignee_id: {type: string, description: Keycloak user ID}
+        asset_ids: {type: array, items: {type: string}}
+        text: {type: string, description: Free text, for instance the text of an individual quote}
+        started_at: {type: string, format: date-time}
+        done_at: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    ProductionItemBase:
+      type: object
+      required: [id, version, site_id, project_id, kind, name, code, attributes, status, overall, created_by, created_at, updated_at]
+      properties:
+        id: {type: string}
+        version: {type: integer}
+        order_id: {type: string}
+        site_id: {type: string}
+        project_id: {type: string}
+        line_id: {type: string}
+        product_id: {type: string}
+        sku: {type: string}
+        kind: {$ref: '#/components/schemas/ItemKind'}
+        name: {type: string}
+        code: {type: string, example: P-7K3QZ0MD}
+        parent_id: {type: string, description: The group of a unit}
+        host_id: {type: string, description: The item an option is applied to}
+        unit_id: {type: string, description: The unit at the top of the hosts of an option}
+        option_name: {type: string}
+        index: {type: integer, description: Rank of the unit in its line, or of the option among the same ones of its host}
+        count: {type: integer, description: Units of the line, or same options of the host}
+        sourcing: {type: string}
+        attributes: {type: object, additionalProperties: {type: string}}
+        personalization: {type: array, items: {$ref: '#/components/schemas/ProductionPersonalization'}}
+        notes: {type: string}
+        status: {$ref: '#/components/schemas/ItemStatus'}
+        overall: {$ref: '#/components/schemas/ItemStatus', description: 'Status with the options: done only when all are'}
+        waiting_reason: {$ref: '#/components/schemas/WaitingReason'}
+        waiting_note: {type: string}
+        replaces_id: {type: string, description: The failed item this one replaces}
+        failure_reason: {type: string}
+        surplus: {type: boolean, description: 'Kept because work was done on it, although the order no longer asks for it'}
+        asset_ids: {type: array, items: {type: string}, description: Designs attached to the item}
+        created_by: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    ProductionItem:
+      allOf:
+        - $ref: '#/components/schemas/ProductionItemBase'
+        - type: object
+          required: [tasks, options, capabilities]
+          properties:
+            tasks: {type: array, items: {$ref: '#/components/schemas/ProductionTask'}}
+            options: {type: array, items: {$ref: '#/components/schemas/ProductionItem'}, description: 'Options applied to the item, replaced and cancelled ones included'}
+            children: {type: array, items: {$ref: '#/components/schemas/ProductionItem'}, description: Units of a group}
+            capabilities:
+              type: object
+              additionalProperties: {type: boolean}
+              description: 'update (notes, groups), update_task (tasks, and the status with or without tasks), report_failure, print; always false on failed or cancelled items'
+    FailureInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 500}
+        task_id: {type: string, description: The task that failed (marked failed)}
+        replace: {type: boolean, default: true, description: Open a replacement}
+        rebuy: {type: boolean, default: false, description: Add a need for the replacement blank to the project}
+    Failure:
+      type: object
+      required: [item]
+      properties:
+        item: {$ref: '#/components/schemas/ProductionItemBase'}
+        replacement: {$ref: '#/components/schemas/ProductionItemBase'}
+        need_id: {type: string, description: Project need created for the blank}
+        need_failed: {type: boolean, description: The need was asked for but not created}
+    Design:
+      type: object
+      required: [id, version, site_id, project_id, asset_id, scope, created_by, created_at, updated_at]
+      properties:
+        id: {type: string}
+        version: {type: integer}
+        order_id: {type: string}
+        site_id: {type: string}
+        project_id: {type: string}
+        asset_id: {type: string}
+        scope: {type: string, enum: [order, line, items]}
+        line_id: {type: string}
+        item_ids: {type: array, items: {type: string}}
+        created_by: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    DesignInput:
+      type: object
+      description: An asset with a scope, or a mapping (which replaces both)
+      properties:
+        asset_id: {type: string}
+        scope: {type: string, enum: [order, line, items]}
+        line_id: {type: string}
+        item_ids: {type: array, maxItems: 5000, items: {type: string}}
+        mapping:
+          type: array
+          maxItems: 5000
+          items:
+            type: object
+            required: [code, asset_id]
+            properties:
+              code: {type: string, example: P-7K3QZ0MD}
+              asset_id: {type: string}
+    DesignPatch:
+      type: object
+      required: [scope]
+      properties:
+        scope: {type: string, enum: [order, line, items]}
+        line_id: {type: string}
+        item_ids: {type: array, maxItems: 5000, items: {type: string}}
+    ProductionEvent:
+      type: object
+      required: [id, project_id, actor, action, at]
+      properties:
+        id: {type: string}
+        project_id: {type: string}
+        order_id: {type: string}
+        item_id: {type: string}
+        task_id: {type: string}
+        actor: {type: string}
+        action: {type: string, enum: [created, updated, grouped, ungrouped, status, task_status, task_update, task_added, cancelled, notes, failed, design]}
+        detail: {type: object, additionalProperties: {type: string}}
+        at: {type: string, format: date-time}
+    ItemPatch:
+      type: object
+      description: Only the given fields change
+      properties:
+        notes: {type: string, maxLength: 2000}
+        status: {type: string, enum: [todo, waiting, in_progress, done]}
+        waiting_reason: {$ref: '#/components/schemas/WaitingReason'}
+        waiting_note: {type: string, maxLength: 500}
+        include_options: {type: boolean, default: false}
+    ProductionStatusInput:
+      type: object
+      description: Either item_ids or line_id
+      required: [status]
+      properties:
+        item_ids: {type: array, maxItems: 1000, items: {type: string}}
+        line_id: {type: string}
+        status: {type: string, enum: [todo, waiting, in_progress, done]}
+        waiting_reason: {$ref: '#/components/schemas/WaitingReason'}
+        waiting_note: {type: string, maxLength: 500}
+        include_options: {type: boolean, default: false, description: Also apply the status to the options of the items}
+    TaskInput:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        text: {type: string, maxLength: 2000}
+        assignee_id: {type: string}
+    TaskPatch:
+      type: object
+      description: Only the given fields change; an empty assignee_id unassigns
+      properties:
+        assignee_id: {type: string}
+        text: {type: string, maxLength: 2000}
+        asset_ids: {type: array, maxItems: 50, items: {type: string}}
+    GroupInput:
+      type: object
+      required: [name, item_ids]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        item_ids: {type: array, minItems: 1, maxItems: 200, items: {type: string}, description: Live, ungrouped units of the project}
+    PrintInput:
+      type: object
+      properties:
+        item_ids: {type: array, maxItems: 200, items: {type: string}}
+        template: {$ref: '#/components/schemas/LabelTemplate'}
+        copies: {type: integer, minimum: 1, maximum: 50, default: 1}
+        printer_id: {type: string, description: Device ULID (optional, otherwise any label printer of the site)}
+    SyncResult:
+      type: object
+      required: [created, tasks, cancelled, updated, kept]
+      properties:
+        created: {type: integer, description: New items}
+        tasks: {type: integer, description: New tasks}
+        cancelled: {type: integer, description: Surplus items cancelled}
+        updated: {type: integer, description: Items whose name, attributes, sourcing or personalisation followed the order}
+        kept: {type: integer, description: 'Items that differ from the order but stay, as work was done on them'}
+    ProductionProgress:
+      type: object
+      required: [items, done, percent, units, units_done, tasks_total, tasks, statuses]
+      properties:
+        items: {type: integer, description: 'Units and options, without the failed and cancelled ones'}
+        done: {type: integer}
+        percent: {type: integer, minimum: 0, maximum: 100}
+        units: {type: integer}
+        units_done: {type: integer, description: Units done with all their options}
+        tasks_total: {type: integer}
+        tasks: {type: object, additionalProperties: {type: integer}, description: Count per task status}
+        statuses: {type: object, additionalProperties: {type: integer}, description: Units and options per own status}
+    ProductionOrder:
+      type: object
+      required: [id, number, status, revision]
+      properties:
+        id: {type: string}
+        number: {type: string}
+        status: {type: string}
+        revision: {type: integer}
+        delivery_date: {type: string, format: date}
+    ProductionLine:
+      type: object
+      description: An order line as of the last sync, with its progress
+      required: [line_id, kind, name, quantity, attributes, personalization, file_ids, tasks, producible, counts]
+      properties:
+        line_id: {type: string}
+        parent_line_id: {type: string}
+        kind: {type: string, enum: [item, option, component]}
+        product_id: {type: string}
+        sku: {type: string}
+        name: {type: string}
+        details: {type: string}
+        quantity: {type: integer}
+        per_parent: {type: integer, description: Quantity of an option for one unit of its parent line}
+        sourcing: {type: string}
+        attributes: {type: object, additionalProperties: {type: string}}
+        personalization: {type: array, items: {$ref: '#/components/schemas/ProductionPersonalization'}}
+        file_ids: {type: array, items: {type: string}}
+        tasks:
+          type: array
+          items:
+            type: object
+            required: [name, mode]
+            properties:
+              name: {type: string}
+              mode: {type: string, enum: [per_order, per_unit]}
+              description: {type: string}
+        producible: {type: boolean}
+        counts:
+          type: object
+          required: [total, todo, waiting, in_progress, done, failed]
+          properties:
+            total: {type: integer, description: Without the failed ones}
+            todo: {type: integer}
+            waiting: {type: integer}
+            in_progress: {type: integer}
+            done: {type: integer}
+            failed: {type: integer}
+    ProductionLoad:
+      type: object
+      required: [todo, in_progress]
+      properties:
+        assignee: {type: string, description: User ID, absent for the unassigned tasks}
+        todo: {type: integer}
+        in_progress: {type: integer}
+    ProductionOverview:
+      type: object
+      required: [synced_revision, outdated, locked, late, progress, lines, workload, blocked, open_tasks, activity, capabilities]
+      properties:
+        order: {$ref: '#/components/schemas/ProductionOrder'}
+        synced_revision: {type: integer}
+        outdated: {type: boolean, description: 'The order changed since the last sync, or there was none'}
+        locked: {type: boolean, description: The order is closed or cancelled}
+        late: {type: boolean, description: The delivery date passed and something is left to do}
+        progress: {$ref: '#/components/schemas/ProductionProgress'}
+        lines: {type: array, items: {$ref: '#/components/schemas/ProductionLine'}}
+        workload: {type: array, items: {$ref: '#/components/schemas/ProductionLoad'}}
+        blocked: {type: integer, description: Failed items that nothing replaces}
+        open_tasks: {type: integer, description: Unfinished tasks of the whole order and of the groups}
+        activity: {type: array, items: {$ref: '#/components/schemas/ProductionEvent'}, description: 'Latest events, newest first (30)'}
+        capabilities: {type: object, additionalProperties: {type: boolean}, description: 'update (sync, groups, designs, notes), update_task (tasks and statuses), report_failure, print'}
     AttachmentAuthorization:
       type: object
       required: [owner, action]

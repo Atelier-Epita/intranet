@@ -21,7 +21,7 @@ import (
 var ParticipantPermissions = []string{
 	"projects.project.read", "projects.file.read", "projects.file.write",
 	"events.event.create", "inventory.issue.report", "finance.purchase.request",
-	"sales.item.read", "sales.item.update_task", "sales.item.report_failure", "sales.item.print",
+	"projects.item.read", "projects.item.update_task", "projects.item.report_failure", "projects.item.print",
 }
 
 // ManagerPermissions returns the grants of the default manager role: every project permission.

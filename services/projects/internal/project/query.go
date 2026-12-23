@@ -66,5 +66,8 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 	if err != nil {
 		return nil, unavailable(err)
 	}
+	for i := range out {
+		out[i] = withModules(out[i])
+	}
 	return out, nil
 }

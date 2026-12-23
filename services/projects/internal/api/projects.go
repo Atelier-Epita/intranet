@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -73,12 +74,21 @@ func (h *Handler) create(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	p, err := h.Projects.Prepare(ctx, in)
+	needs, err := h.Presets.Apply(ctx, &in)
+	var p project.Project
+	if err == nil {
+		p, err = h.Projects.Prepare(ctx, in)
+	}
 	if err == nil {
 		err = h.Authz.Check(ctx, PermCreate, arn.New("projects", p.SiteID, "project", arn.Wildcard))
 	}
 	if err == nil {
 		p, err = h.Projects.Create(ctx, p)
+	}
+	if err == nil {
+		if err = h.Work.CreateNeeds(ctx, p, needs); err != nil {
+			err = errors.Join(err, h.Projects.Delete(ctx, p)) // the caller may then create it again
+		}
 	}
 	h.respond(c, http.StatusCreated, p, err)
 }

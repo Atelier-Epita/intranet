@@ -49,7 +49,7 @@ func (s *Service) load(ctx context.Context, id string) (Project, bool, error) {
 	if err != nil {
 		return p, false, unavailable(err)
 	}
-	return p, found, nil
+	return withModules(p), found, nil
 }
 
 // Load returns a live project or a not found problem.
@@ -73,9 +73,14 @@ func (s *Service) Prepare(ctx context.Context, in Input) (Project, error) {
 	now := s.Clock.Now()
 	p := Project{
 		ID: eventstore.NewID(), SiteID: in.SiteID, Name: in.Name, Description: in.Description, OwnerID: uid,
-		Status: StatusDraft, CustomerID: in.CustomerID, OrderID: in.OrderID, Tags: in.Tags, MemberIDs: []string{uid},
+		Status: StatusDraft, CustomerID: in.CustomerID, OrderID: in.OrderID, Tags: in.Tags, Modules: in.Modules,
+		DefaultModule: in.DefaultModule, PresetID: in.PresetID, MemberIDs: []string{uid},
 		Roles: Roles{State: RolesPending, NextAttemptAt: &now}, CreatedAt: now,
 	}
+	if in.OrderID != "" { // sold work starts at once
+		p.Status = StatusOngoing
+	}
+	p = withModules(p)
 	return p, validate(&p)
 }
 
@@ -115,6 +120,9 @@ func (s *Service) Update(ctx context.Context, p Project, patch Patch) (Project, 
 	if patch.Tags != nil {
 		next.Tags = *patch.Tags
 	}
+	if patch.Modules != nil {
+		next.Modules = append([]string{}, *patch.Modules...)
+	}
 	if err := validate(&next); err != nil {
 		return p, err
 	}
@@ -122,6 +130,7 @@ func (s *Service) Update(ctx context.Context, p Project, patch Patch) (Project, 
 	set("description", next.Description != p.Description)
 	set("customer_id", next.CustomerID != p.CustomerID)
 	set("tags", !slices.Equal(next.Tags, p.Tags))
+	set("modules", !slices.Equal(next.Modules, p.Modules))
 	if len(fields) == 0 {
 		return p, nil
 	}

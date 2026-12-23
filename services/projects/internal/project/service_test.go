@@ -9,6 +9,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	pkgids "github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/pkg/testkit"
@@ -263,5 +264,24 @@ func TestStoreOutage(t *testing.T) {
 		if err := call(); status(err) != http.StatusServiceUnavailable {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+func TestSoldProjectStartsInProgress(t *testing.T) {
+	env, ctx := testenv.New(t), testkit.As(testenv.Owner)
+	p, err := env.Projects.Prepare(ctx, project.Input{Name: "Vente", SiteID: "paris", OrderID: pkgids.New()})
+	if err == nil {
+		p, err = env.Projects.Create(ctx, p)
+	}
+	if err != nil || p.Status != project.StatusOngoing {
+		t.Fatalf("%+v %v", p, err)
+	}
+	evs := env.Published(t, project.Topic, project.EventCreated)
+	var d project.CreatedData
+	if len(evs) != 1 || evs[0].Decode(&d) != nil || d.Status != project.StatusOngoing || len(env.Audits(t, "projects.project.create")) != 1 {
+		t.Fatalf("events %+v, data %+v", evs, d)
+	}
+	if p, err = env.Projects.ChangeStatus(ctx, p, project.StatusDelivered); err != nil || p.Status != project.StatusDelivered {
+		t.Fatalf("%+v %v", p, err)
 	}
 }

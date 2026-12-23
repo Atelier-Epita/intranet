@@ -8,9 +8,11 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/project"
+	"github.com/Atelier-Epita/intranet/services/projects/internal/store"
 )
 
 // Need kinds and statuses.
@@ -18,6 +20,9 @@ var (
 	NeedKinds    = []string{"material", "tool", "consumable", "product"}
 	NeedStatuses = []string{"planned", "requested", "ordered", "available"}
 )
+
+// DefaultUnit is the unit of the needs given without one.
+const DefaultUnit = "piece"
 
 // Need is something the project requires.
 type Need struct {
@@ -81,11 +86,37 @@ func validateNeed(n Need) error {
 	return problem.Invalid(f)
 }
 
+func newNeed(in NeedPatch, projectID string, now time.Time) (Need, error) {
+	n := in.apply(Need{ID: ids.New(), ProjectID: projectID, Unit: DefaultUnit, Status: NeedStatuses[0], CreatedAt: now, UpdatedAt: now})
+	return n, validateNeed(n)
+}
+
+// CheckNeed reports whether in can create a need.
+func CheckNeed(in NeedPatch) error {
+	_, err := newNeed(in, "", time.Time{})
+	return err
+}
+
+// CreateNeeds adds several needs to p, all or none.
+func (s *Service) CreateNeeds(ctx context.Context, p project.Project, in []NeedPatch) error {
+	if len(in) == 0 {
+		return nil
+	}
+	docs, recs := make([]Need, len(in)), make([]audit.Record, len(in))
+	for i, patch := range in {
+		n, err := newNeed(patch, p.ID, s.Clock.Now())
+		if err != nil {
+			return err
+		}
+		docs[i], recs[i] = n, s.Store.Record(ctx, "projects.need.create", p.SubARN(TypeNeed, n.ID).String()).WithRef("project", p.ARN().String())
+	}
+	return store.Unavailable(s.Store.Tx(ctx, recs, func(ctx context.Context) error { return store.Insert(ctx, s.Store.Needs, docs...) }))
+}
+
 // CreateNeed adds a need to p.
 func (s *Service) CreateNeed(ctx context.Context, p project.Project, in NeedPatch) (Need, error) {
-	now := s.Clock.Now()
-	n := in.apply(Need{ID: ids.New(), ProjectID: p.ID, Unit: "piece", Status: NeedStatuses[0], CreatedAt: now, UpdatedAt: now})
-	if err := validateNeed(n); err != nil {
+	n, err := newNeed(in, p.ID, s.Clock.Now())
+	if err != nil {
 		return n, err
 	}
 	return n, s.write(ctx, TypeNeed, "create", p, n.ID, insert(n))

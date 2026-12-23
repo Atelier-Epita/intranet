@@ -2,13 +2,16 @@ package testenv
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
+	"strconv"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/pkg/svcclient"
 	"github.com/Atelier-Epita/intranet/services/projects/internal/clients"
+	"github.com/Atelier-Epita/intranet/services/projects/internal/production"
 )
 
 // Roles fakes the authz project roles API (project.RoleAdmin).
@@ -114,4 +117,56 @@ func (i *Inventory) ProjectCosts(ctx context.Context, projectID string) (clients
 	c := i.Costs
 	c.ProjectID = projectID
 	return c, i.Err
+}
+
+// Sales fakes the plans and the legacy production of sales (production.LegacySales).
+type Sales struct {
+	Plans map[string]production.Plan
+	// Err fails the plans, LegacyErr the legacy pages.
+	Err, LegacyErr error
+	// During runs while a plan is read.
+	During func()
+	// Collections holds the legacy documents, in ID order; pages hold PageSize of them.
+	Collections map[string][]any
+	PageSize    int
+	// Pages counts the legacy pages read.
+	Pages int
+}
+
+// Plan implements production.Sales.
+func (s *Sales) Plan(_ context.Context, orderID string) (production.Plan, error) {
+	if s.During != nil {
+		s.During()
+	}
+	p, ok := s.Plans[orderID]
+	if s.Err == nil && !ok {
+		return p, problem.NotFound("order_not_found", "the order of the project does not exist")
+	}
+	p.Lines = slices.Clone(p.Lines)
+	return p, s.Err
+}
+
+// Legacy implements production.LegacySales.
+func (s *Sales) Legacy(_ context.Context, collection, after string, _ int) ([]json.RawMessage, string, error) {
+	if s.LegacyErr != nil {
+		return nil, "", s.LegacyErr
+	}
+	s.Pages++
+	docs, from := s.Collections[collection], 0
+	if after != "" {
+		from, _ = strconv.Atoi(after)
+	}
+	to := min(from+s.PageSize, len(docs))
+	out := []json.RawMessage{}
+	for _, d := range docs[from:to] {
+		raw, err := json.Marshal(d)
+		if err != nil {
+			return nil, "", err
+		}
+		out = append(out, raw)
+	}
+	if to == len(docs) {
+		return out, "", nil
+	}
+	return out, strconv.Itoa(to), nil
 }
