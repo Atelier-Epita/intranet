@@ -43,19 +43,21 @@ const MaxAssets = 100
 // Asset links a file stored by the files service (3D model, embroidery design, image, vector)
 // to a catalogue product. Scope is the default scope the asset gets when the product is ordered.
 type Asset struct {
-	ID        string     `bson:"_id" json:"id"`
-	Version   int64      `bson:"version" json:"version"`
-	OwnerType string     `bson:"owner_type" json:"owner_type"`
-	OwnerID   string     `bson:"owner_id" json:"owner_id"`
-	FileID    string     `bson:"file_id" json:"file_id"`
-	Name      string     `bson:"name" json:"name"`
-	Role      string     `bson:"role" json:"role"`
-	Scope     string     `bson:"scope" json:"scope"`
-	Notes     string     `bson:"notes" json:"notes"`
-	CreatedBy string     `bson:"created_by" json:"created_by"`
-	CreatedAt time.Time  `bson:"created_at" json:"created_at"`
-	UpdatedAt time.Time  `bson:"updated_at" json:"updated_at"`
-	DeletedAt *time.Time `bson:"deleted_at,omitempty" json:"deleted_at,omitempty"`
+	ID        string `bson:"_id" json:"id"`
+	Version   int64  `bson:"version" json:"version"`
+	OwnerType string `bson:"owner_type" json:"owner_type"`
+	OwnerID   string `bson:"owner_id" json:"owner_id"`
+	FileID    string `bson:"file_id" json:"file_id"`
+	Name      string `bson:"name" json:"name"`
+	Role      string `bson:"role" json:"role"`
+	Scope     string `bson:"scope" json:"scope"`
+	Notes     string `bson:"notes" json:"notes"`
+	// Values names the variants the asset shows, by some of their axis values; empty is the whole product.
+	Values    map[string]string `bson:"values,omitempty" json:"values,omitempty"`
+	CreatedBy string            `bson:"created_by" json:"created_by"`
+	CreatedAt time.Time         `bson:"created_at" json:"created_at"`
+	UpdatedAt time.Time         `bson:"updated_at" json:"updated_at"`
+	DeletedAt *time.Time        `bson:"deleted_at,omitempty" json:"deleted_at,omitempty"`
 }
 
 // AssetInput holds the editable fields of an asset (the file cannot change).
@@ -65,9 +67,12 @@ type AssetInput struct {
 	Role   string `json:"role" binding:"max=16"`
 	Scope  string `json:"scope" binding:"max=16"`
 	Notes  string `json:"notes" binding:"max=2000"`
+	// Values is kept by an update when nil.
+	Values map[string]string `json:"values" binding:"max=3"`
 }
 
-func (in AssetInput) normalize(create bool) (AssetInput, error) {
+// normalize cleans in for the product p and validates it.
+func (in AssetInput) normalize(p Product, create bool) (AssetInput, error) {
 	in.FileID, in.Name, in.Notes = strings.TrimSpace(in.FileID), strings.TrimSpace(in.Name), strings.TrimSpace(in.Notes)
 	in.Scope = cmp.Or(in.Scope, ScopeOrder)
 	f := map[string]string{}
@@ -83,7 +88,28 @@ func (in AssetInput) normalize(create bool) (AssetInput, error) {
 	if !slices.Contains(AssetScopes, in.Scope) {
 		f["scope"] = "oneof"
 	}
+	if in.Values != nil {
+		in.Values = cleanValues(in.Values)
+		for k := range in.Values {
+			if !slices.Contains(p.VariantAxes, k) {
+				f["values."+k] = "not_an_axis"
+			}
+		}
+		if len(in.Values) > 0 && !slices.ContainsFunc(p.Variants, func(v Variant) bool { return v.Matches(in.Values) }) {
+			f["values"] = "not_found"
+		}
+	}
 	return in, problem.Invalid(f)
+}
+
+// Matches reports whether v has all of values.
+func (v Variant) Matches(values map[string]string) bool {
+	for k, want := range values {
+		if v.Values[k] != want {
+			return false
+		}
+	}
+	return true
 }
 
 // assetsOf selects the assets of a product.
@@ -98,7 +124,7 @@ func (s *Service) putAsset(ctx context.Context, a Asset, action string) error {
 
 // CreateAsset attaches a file to a live product.
 func (s *Service) CreateAsset(ctx context.Context, p Product, in AssetInput) (Asset, error) {
-	in, err := in.normalize(true)
+	in, err := in.normalize(p, true)
 	if err != nil {
 		return Asset{}, err
 	}
@@ -111,7 +137,7 @@ func (s *Service) CreateAsset(ctx context.Context, p Product, in AssetInput) (As
 	}
 	a := Asset{
 		ID: ids.New(), Version: 1, OwnerType: TypeProduct, OwnerID: p.ID, FileID: in.FileID, Name: in.Name,
-		Role: in.Role, Scope: in.Scope, Notes: in.Notes, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now(),
+		Role: in.Role, Scope: in.Scope, Notes: in.Notes, Values: in.Values, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now(),
 	}
 	return a, s.putAsset(ctx, a, actionCreate)
 }
@@ -125,13 +151,16 @@ func (s *Service) LoadAsset(ctx context.Context, p Product, id string) (Asset, e
 	return a, err
 }
 
-// UpdateAsset changes the name, role, scope and notes of a.
-func (s *Service) UpdateAsset(ctx context.Context, a Asset, in AssetInput) (Asset, error) {
-	in, err := in.normalize(false)
+// UpdateAsset changes the name, role, scope, notes and variants of a, an asset of p.
+func (s *Service) UpdateAsset(ctx context.Context, p Product, a Asset, in AssetInput) (Asset, error) {
+	in, err := in.normalize(p, false)
 	if err != nil {
 		return a, err
 	}
 	a.Name, a.Role, a.Scope, a.Notes = in.Name, in.Role, in.Scope, in.Notes
+	if in.Values != nil {
+		a.Values = in.Values
+	}
 	a.Version++
 	return a, s.putAsset(ctx, a, actionUpdate)
 }

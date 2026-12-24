@@ -39,6 +39,8 @@ type Attribute struct {
 	Type     string   `bson:"type" json:"type"`
 	Required bool     `bson:"required" json:"required"`
 	Options  []string `bson:"options,omitempty" json:"options,omitempty"`
+	// Variant makes it an axis of the new products: a choice when selling, with its own prices.
+	Variant bool `bson:"variant,omitempty" json:"variant,omitempty"`
 }
 
 // Schema is the ordered attribute list of a category.
@@ -58,17 +60,47 @@ func normalizeSchema(s Schema) Schema {
 	for _, a := range s {
 		a.Key = strings.TrimSpace(a.Key)
 		a.Label = strings.TrimSpace(a.Label)
-		opts := []string{}
-		for _, o := range a.Options {
-			if o = strings.TrimSpace(o); o != "" && !slices.Contains(opts, o) {
-				opts = append(opts, o)
-			}
-		}
+		opts := cleanOptions(a.Options)
 		a.Options = nil
 		if a.Type == AttrEnum {
 			a.Options = opts
 		}
 		out = append(out, a)
+	}
+	return out
+}
+
+// cleanOptions trims the choices of an enum, dropping the empty and repeated ones.
+func cleanOptions(in []string) []string {
+	out := []string{}
+	for _, o := range in {
+		if o = strings.TrimSpace(o); o != "" && !slices.Contains(out, o) {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+func normalizeOptions(in map[string][]string) map[string][]string {
+	out := map[string][]string{}
+	for k, opts := range in {
+		if opts = cleanOptions(opts); len(opts) > 0 {
+			out[strings.TrimSpace(k)] = opts
+		}
+	}
+	return out
+}
+
+// With returns s where the enum attributes named by options offer these choices instead of theirs.
+func (s Schema) With(options map[string][]string) Schema {
+	if len(options) == 0 {
+		return s
+	}
+	out := slices.Clone(s)
+	for i, a := range out {
+		if opts := options[a.Key]; a.Type == AttrEnum && len(opts) > 0 {
+			out[i].Options = opts
+		}
 	}
 	return out
 }

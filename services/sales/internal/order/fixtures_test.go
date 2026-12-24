@@ -39,7 +39,7 @@ func newShop(t *testing.T) *shop {
 	s.Polo = s.product(t, catalog.ProductInput{SKU: "POLO", Name: "Polo vierge", Kind: catalog.KindGood, Unit: "pièce", PriceCents: 1200,
 		VATRateBP: 2000, Active: true, CategoryID: s.Category.ID, VariantAxes: []string{"size"}, Variants: []catalog.Variant{
 			{SKU: "POLO-M", Values: map[string]string{"size": "M"}, Active: true},
-			{SKU: "POLO-L", Values: map[string]string{"size": "L"}, PriceDeltaCents: 200, Active: true, InventoryItemID: ids.New()},
+			{SKU: "POLO-L", Values: map[string]string{"size": "L"}, Pricing: catalog.PriceRule{Mode: catalog.PriceFixed, Value: 1400}, Active: true, InventoryItemID: ids.New()},
 			{SKU: "POLO-S", Values: map[string]string{"size": "S"}, Active: false},
 		}})
 	s.Embroidery = s.product(t, catalog.ProductInput{SKU: "BRODERIE", Name: "Broderie", Kind: catalog.KindService, PriceCents: 800, VATRateBP: 2000, Active: true})

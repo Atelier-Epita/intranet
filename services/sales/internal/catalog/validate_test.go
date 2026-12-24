@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
 var clothing = Schema{
@@ -77,7 +78,7 @@ func polo() Product {
 		ID: ids.New(), SKU: "POLO", Name: "Polo brodé", Kind: KindGood, Unit: "pce", PriceCents: 2500, VATRateBP: 2000,
 		Attributes: map[string]string{"weight": "180"}, VariantAxes: []string{"size"},
 		Variants: []Variant{{SKU: "POLO-S", Values: map[string]string{"size": "S"}, Active: true},
-			{SKU: "POLO-M", Values: map[string]string{"size": "M"}, PriceDeltaCents: 100, Active: true}},
+			{SKU: "POLO-M", Values: map[string]string{"size": "M"}, Pricing: PriceRule{Mode: PriceFixed, Value: 2600}, Active: true}},
 		Tasks: []TaskTemplate{{Name: "Digitaliser le dos", Mode: TaskPerOrder}, {Name: "Broder", Mode: TaskPerUnit}},
 	}
 }
@@ -90,7 +91,7 @@ func TestProductFields(t *testing.T) {
 	p := Product{ID: ids.New(), SKU: "bad sku", Kind: "x", Unit: strings.Repeat("u", 17), PriceCents: -1, VATRateBP: 1900,
 		CostCents: &neg, CategoryID: "nope", SupplierRef: "r", Description: strings.Repeat("d", MaxDescription+1),
 		Tasks: []TaskTemplate{{Name: "a", Mode: "x"}, {Name: "A", Mode: TaskPerUnit}, {Mode: TaskPerUnit, Description: strings.Repeat("d", MaxDescription+1)}}}
-	f := fields(func(f map[string]string) { validateFields(p, f) })
+	f := fields(func(f map[string]string) { validateFields(p, f); validatePrices(p, PriceRule{}, f) })
 	for _, k := range []string{"sku", "name", "kind", "unit", "price_cents", "vat_rate_bp", "cost_cents", "category_id",
 		"supplier_ref", "description", "tasks[0].mode", "tasks[1].name", "tasks[2].name", "tasks[2].description"} {
 		if f[k] == "" {
@@ -122,12 +123,12 @@ func TestVariants(t *testing.T) {
 	p.Variants = append(p.Variants,
 		Variant{SKU: "POLO", Values: map[string]string{"size": "L"}},
 		Variant{SKU: "POLO-X", Values: map[string]string{"size": "S"}},
-		Variant{SKU: "x y", Values: map[string]string{"colour": "navy"}, InventoryItemID: "bad", PriceDeltaCents: -3000})
+		Variant{SKU: "x y", Values: map[string]string{"colour": "navy"}, InventoryItemID: "bad"})
 	f = fields(func(f map[string]string) { validateWithSchema(p, clothing, f) })
 	want := map[string]string{
 		"variants[2].sku": "duplicate", "variants[3].values": "duplicate", "variants[4].sku": "format",
-		"variants[4].inventory_item_id": "format", "variants[4].price_delta_cents": "range",
-		"variants[4].values.colour": "not_an_axis", "variants[4].values.size": "required",
+		"variants[4].inventory_item_id": "format",
+		"variants[4].values.colour":     "not_an_axis", "variants[4].values.size": "required",
 	}
 	for k, v := range want {
 		if f[k] != v {
@@ -184,7 +185,7 @@ func TestNormalizeAndInput(t *testing.T) {
 	if keys := p.skuKeys(); len(keys) != 3 || keys[2] != "POLO-M" {
 		t.Fatalf("sku keys: %v", keys)
 	}
-	if v, ok := p.Variant("POLO-M"); !ok || v.PriceDeltaCents != 100 {
+	if v, ok := p.Variant("POLO-M"); !ok || v.Pricing.Value != 2600 {
 		t.Fatal("variant lookup")
 	}
 	if _, ok := p.Variant("NOPE"); ok || p.IsBundle() {
@@ -193,14 +194,18 @@ func TestNormalizeAndInput(t *testing.T) {
 }
 
 func TestAssetInput(t *testing.T) {
-	in, err := AssetInput{FileID: ids.New(), Name: " Dos ", Role: RoleDesign}.normalize(true)
+	in, err := AssetInput{FileID: ids.New(), Name: " Dos ", Role: RoleDesign}.normalize(polo(), true)
 	if err != nil || in.Scope != ScopeOrder || in.Name != "Dos" {
 		t.Fatalf("asset input: %+v %v", in, err)
 	}
-	if _, err := (AssetInput{FileID: "x", Role: "x", Scope: "x", Notes: strings.Repeat("n", 2001)}).normalize(true); err == nil {
+	if _, err := (AssetInput{FileID: "x", Role: "x", Scope: "x", Notes: strings.Repeat("n", 2001)}).normalize(polo(), true); err == nil {
 		t.Fatal("invalid asset accepted")
 	}
-	if _, err := (AssetInput{Name: "n", Role: RoleOther}).normalize(false); err != nil {
+	if _, err := (AssetInput{Name: "n", Role: RoleOther}).normalize(polo(), false); err != nil {
 		t.Fatalf("update without file rejected: %v", err)
+	}
+	_, err = AssetInput{FileID: ids.New(), Name: "n", Role: RoleOther, Values: map[string]string{"size": "XS", "colour": "navy"}}.normalize(polo(), true)
+	if f := problem.From(err).Fields; f["values"] != "not_found" || f["values.colour"] != "not_an_axis" {
+		t.Fatalf("asset variants: %v", f)
 	}
 }

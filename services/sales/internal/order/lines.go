@@ -247,6 +247,7 @@ func (b *builder) fromProduct(l *Line, p catalog.Product, li LineInput, prev Lin
 	l.UnitPriceCents, l.VATRateBP = p.PriceCents, p.VATRateBP
 	l.Description, l.Unit = cmp.Or(l.Description, p.Name), cmp.Or(l.Unit, p.Unit)
 	category := b.tree.Effective(p.CategoryID)
+	schema := category.Attributes.With(p.AttributeOptions)
 	l.Sourcing = cmp.Or(l.Sourcing, category.Defaults.Sourcing, defaultSourcing(p.Kind))
 	values := maps.Clone(p.Attributes)
 	if values == nil {
@@ -262,7 +263,7 @@ func (b *builder) fromProduct(l *Line, p catalog.Product, li LineInput, prev Lin
 			b.f[key+"variant_sku"] = "inactive"
 		}
 		l.VariantSKU, l.SKU = v.SKU, v.SKU
-		l.UnitPriceCents += v.PriceDeltaCents
+		l.UnitPriceCents = v.PriceCents
 		if v.InventoryItemID != "" {
 			l.InventoryItemID = v.InventoryItemID
 		}
@@ -275,8 +276,8 @@ func (b *builder) fromProduct(l *Line, p catalog.Product, li LineInput, prev Lin
 			}
 		}
 	}
-	category.Attributes.ValidateValues(values, true, key+"attributes.", b.f)
-	l.Attributes, l.Details = values, details(category.Attributes, values)
+	schema.ValidateValues(values, true, key+"attributes.", b.f)
+	l.Attributes, l.Details = values, details(schema, values)
 }
 
 // components adds the component lines of the bundle line l, reusing the IDs of the previous

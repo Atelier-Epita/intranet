@@ -80,6 +80,9 @@ func (s *Service) Arrange(ctx context.Context, in ArrangeInput) (Arranged, error
 		if err != nil {
 			return nil, err
 		}
+		for i, p := range out.Products {
+			out.Products[i].reprice(t.Effective(p.CategoryID).Defaults.Pricing)
+		}
 		return append(ws, pws...), s.checkProducts(ctx, t, affected, moved)
 	})
 	return out, err

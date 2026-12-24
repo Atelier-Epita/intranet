@@ -47,6 +47,14 @@ func (f ProductFilter) Cursor(p Product) pagination.Cursor {
 
 // ListProducts returns a page of products after a cursor (nil for the first page).
 func (s *Service) ListProducts(ctx context.Context, f ProductFilter, after *pagination.Cursor, limit int) ([]Product, error) {
+	ps, err := s.listProducts(ctx, f, after, limit)
+	if err == nil {
+		err = s.repriceAll(ctx, ps)
+	}
+	return ps, err
+}
+
+func (s *Service) listProducts(ctx context.Context, f ProductFilter, after *pagination.Cursor, limit int) ([]Product, error) {
 	d := append(store.Deleted(f.Deleted), store.Where("kind", f.Kind)...)
 	if f.Active != nil {
 		d = append(d, bson.E{Key: "active", Value: *f.Active})

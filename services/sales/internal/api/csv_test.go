@@ -14,9 +14,9 @@ func TestImportExport(t *testing.T) {
 	x := newHarness(t)
 	var c catalog.Category
 	x.expect(x.Call(http.MethodPost, "/v1/sales/categories", seller, categoryBody()), http.StatusCreated, &c)
-	file := "sku;name;price;vat_rate;cost_price;category;active;attributes;kind\n" +
-		"POLO-M;Polo M;15,50;20;8;Vêtements;oui;size=M;\n" +
-		"SRV;Digitalisation;30;5,5;;;non;;service\n"
+	file := "sku;name;price;vat_rate;cost_price;category;active;attributes;kind;cost_vat_rate;supplier_url\n" +
+		"POLO-M;Polo M;15,50;20;8;Vêtements;oui;size=M;;20;https://shop.example/polo\n" +
+		"SRV;Digitalisation;30;5,5;;;non;;service;;\n"
 	var rep struct {
 		DryRun bool `json:"dry_run"`
 		Valid  int  `json:"valid"`
@@ -45,14 +45,19 @@ func TestImportExport(t *testing.T) {
 		t.Fatalf("imported service: %+v", srv)
 	}
 
+	if p.CostVATRateBP != 2000 || *p.FullCostCents != 960 || p.SupplierURL != "https://shop.example/polo" {
+		t.Fatalf("imported supply: %+v", p)
+	}
+
 	in := p.Input()
+	in.Pricing = catalog.PriceRule{Mode: catalog.PriceAmount, Value: 100}
 	in.Tasks = []catalog.TaskTemplate{{Name: "Broder", Mode: catalog.TaskPerUnit}}
 	if _, err := x.env.Catalog.UpdateProduct(ctx, p, in); err != nil {
 		t.Fatal(err)
 	}
 	x.expect(x.upload("/v1/sales/products/import", seller, "sku,name,price\nPOLO-M,Polo taille M,16\n"), http.StatusOK, &rep)
 	p, _ = x.env.Catalog.FindProductBySKU(ctx, "POLO-M")
-	if rep.Lines[0].Status != "updated" || p.Name != "Polo taille M" || p.PriceCents != 1600 || len(p.Tasks) != 1 ||
+	if rep.Lines[0].Status != "updated" || p.Name != "Polo taille M" || p.PriceCents != 1060 || p.CostVATRateBP != 2000 || len(p.Tasks) != 1 ||
 		*p.CostCents != 800 || !p.Active || p.VATRateBP != 2000 || p.CategoryID != c.ID || p.Attributes["size"] != "M" {
 		t.Fatalf("update by import: %+v %+v", rep, p)
 	}
@@ -79,7 +84,7 @@ func TestImportExport(t *testing.T) {
 	w := x.Call(http.MethodGet, "/v1/sales/products/export.csv", reader, nil)
 	x.expect(w, http.StatusOK, nil)
 	body := w.Body.String()
-	if !strings.HasPrefix(body, "\ufeffid,sku,name") || !strings.Contains(body, "SRV,Digitalisation,service,,30.00,5.5,,,false") ||
+	if !strings.HasPrefix(body, "\ufeffid,sku,name") || !strings.Contains(body, "SRV,Digitalisation,service,,30.00,5.5,,0,,false") ||
 		!strings.Contains(body, "Polo taille M") {
 		t.Fatalf("export:\n%s", body)
 	}

@@ -136,7 +136,7 @@ func TestProducts(t *testing.T) {
 	field(t, err, "variant_axes[0]", "invalid")
 
 	in := p.Input()
-	in.Variants = append(in.Variants, catalog.Variant{SKU: "POLO-M", Values: map[string]string{"size": "M"}, PriceDeltaCents: 200})
+	in.Variants = append(in.Variants, catalog.Variant{SKU: "POLO-M", Values: map[string]string{"size": "M"}, Pricing: catalog.PriceRule{Mode: catalog.PriceFixed, Value: 1400}})
 	in.Tasks = []catalog.TaskTemplate{{Name: "Broder", Mode: catalog.TaskPerUnit}}
 	if p, err = e.Catalog.UpdateProduct(ctx, p, in); err != nil || p.Version != 2 || len(p.Variants) != 2 {
 		t.Fatalf("update: %+v %v", p, err)
@@ -292,7 +292,7 @@ func TestAssets(t *testing.T) {
 	}
 	_, err = e.Catalog.CreateAsset(ctx, p, catalog.AssetInput{FileID: "x", Name: "x", Role: catalog.RoleDesign})
 	field(t, err, "file_id", "format")
-	if a, err = e.Catalog.UpdateAsset(ctx, a, catalog.AssetInput{Name: "Dos v2", Role: catalog.RoleDesign, Scope: catalog.ScopeUnit}); err != nil ||
+	if a, err = e.Catalog.UpdateAsset(ctx, p, a, catalog.AssetInput{Name: "Dos v2", Role: catalog.RoleDesign, Scope: catalog.ScopeUnit}); err != nil ||
 		a.Scope != catalog.ScopeUnit || a.FileID != file {
 		t.Fatalf("update: %+v %v", a, err)
 	}

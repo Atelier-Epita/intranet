@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -16,10 +18,11 @@ import (
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
 )
 
-// validate checks p entirely: fields, category schema and bundle components.
-func (s *Service) validate(ctx context.Context, p Product) error {
+// validate computes the prices of p and checks it entirely: fields, category schema, prices and
+// bundle components.
+func (s *Service) validate(ctx context.Context, p *Product) error {
 	f := map[string]string{}
-	validateFields(p, f)
+	validateFields(*p, f)
 	var t Tree
 	if p.CategoryID != "" || len(p.OptionGroups) > 0 {
 		var err error
@@ -36,9 +39,17 @@ func (s *Service) validate(ctx context.Context, p Product) error {
 			f[fmt.Sprintf("option_groups[%d].category_id", i)] = "self_required"
 		}
 	}
-	validateWithSchema(p, t.Effective(p.CategoryID).Attributes, f)
+	above := t.Effective(p.CategoryID)
+	// The choices of an attribute the category does not have (any more) are forgotten.
+	maps.DeleteFunc(p.AttributeOptions, func(k string, _ []string) bool {
+		a, ok := above.Attributes.Get(k)
+		return !ok || a.Type != AttrEnum
+	})
+	validateWithSchema(*p, above.Attributes, f)
+	p.reprice(above.Defaults.Pricing)
+	validatePrices(*p, above.Defaults.Pricing, f)
 	if len(f) == 0 {
-		if err := s.checkComponents(ctx, p, f); err != nil {
+		if err := s.checkComponents(ctx, *p, f); err != nil {
 			return err
 		}
 	}
@@ -102,6 +113,7 @@ func (s *Service) putProduct(ctx context.Context, p Product, action string) erro
 	terms := []string{p.Name, p.SKU, p.SupplierRef}
 	for _, v := range p.Variants {
 		terms = append(terms, v.SKU)
+		terms = slices.AppendSeq(terms, maps.Values(v.Values))
 	}
 	p.SearchTerms = text.Terms(terms...)
 	return s.save(ctx, write{coll: s.Store.Products, typ: TypeProduct, id: p.ID, version: p.Version, doc: p, action: action})
@@ -111,7 +123,7 @@ func (s *Service) putProduct(ctx context.Context, p Product, action string) erro
 func (s *Service) CreateProduct(ctx context.Context, in ProductInput) (Product, error) {
 	p := Product{ID: ids.New(), Version: 1, CreatedBy: principal.FromContext(ctx).ID, CreatedAt: s.Clock.Now()}
 	p.apply(normalizeProduct(in))
-	if err := s.validate(ctx, p); err != nil {
+	if err := s.validate(ctx, &p); err != nil {
 		return Product{}, err
 	}
 	if in.Position == nil {
@@ -126,19 +138,45 @@ func (s *Service) CreateProduct(ctx context.Context, in ProductInput) (Product, 
 
 // LoadProduct returns a live product.
 func (s *Service) LoadProduct(ctx context.Context, id string) (Product, error) {
-	return load[Product](ctx, s.Store.Products, TypeProduct, id)
+	return s.priced(ctx)(load[Product](ctx, s.Store.Products, TypeProduct, id))
+}
+
+// priced returns a function computing the prices of a product just read.
+func (s *Service) priced(ctx context.Context) func(p Product, err error) (Product, error) {
+	return func(p Product, err error) (Product, error) {
+		ps := []Product{p}
+		if err == nil {
+			err = s.repriceAll(ctx, ps)
+		}
+		return ps[0], err
+	}
+}
+
+// repriceAll computes the prices of ps, reading the categories when a product follows them.
+func (s *Service) repriceAll(ctx context.Context, ps []Product) error {
+	var t Tree
+	if slices.ContainsFunc(ps, func(p Product) bool { return p.Pricing.Mode == PriceInherit }) {
+		var err error
+		if t, err = s.Tree(ctx); err != nil {
+			return err
+		}
+	}
+	for i := range ps {
+		ps[i].reprice(t.Effective(ps[i].CategoryID).Defaults.Pricing)
+	}
+	return nil
 }
 
 // LoadDeletedProduct returns a soft-deleted product.
 func (s *Service) LoadDeletedProduct(ctx context.Context, id string) (Product, error) {
-	return loadDeleted[Product](ctx, s.Store.Products, TypeProduct, id)
+	return s.priced(ctx)(loadDeleted[Product](ctx, s.Store.Products, TypeProduct, id))
 }
 
 // UpdateProduct replaces the editable fields of p.
 func (s *Service) UpdateProduct(ctx context.Context, p Product, in ProductInput) (Product, error) {
 	category := p.CategoryID
 	p.apply(normalizeProduct(in))
-	if err := s.validate(ctx, p); err != nil {
+	if err := s.validate(ctx, &p); err != nil {
 		return p, err
 	}
 	if in.Position == nil && p.CategoryID != category {
@@ -172,7 +210,7 @@ func (s *Service) DeleteProduct(ctx context.Context, p Product) error {
 // is no longer valid (e.g. its category was deleted).
 func (s *Service) RestoreProduct(ctx context.Context, p Product) (Product, error) {
 	p.DeletedAt, p.PurgeAt = nil, nil
-	if err := s.validate(ctx, p); err != nil {
+	if err := s.validate(ctx, &p); err != nil {
 		return p, err
 	}
 	p.SKUKeys = p.skuKeys()
@@ -183,7 +221,7 @@ func (s *Service) RestoreProduct(ctx context.Context, p Product) (Product, error
 // FindProductBySKU returns the live product owning sku (its own SKU or a variant SKU), or a 404
 // problem.
 func (s *Service) FindProductBySKU(ctx context.Context, sku string) (Product, error) {
-	return store.Load[Product](ctx, s.Store.Products, store.By("sku_keys", sku), notFound(TypeProduct))
+	return s.priced(ctx)(store.Load[Product](ctx, s.Store.Products, store.By("sku_keys", sku), notFound(TypeProduct)))
 }
 
 // CheckInput validates in as the new content of the product id (empty for a new product)
@@ -191,5 +229,5 @@ func (s *Service) FindProductBySKU(ctx context.Context, sku string) (Product, er
 func (s *Service) CheckInput(ctx context.Context, id string, in ProductInput) error {
 	p := Product{ID: cmp.Or(id, ids.New())}
 	p.apply(normalizeProduct(in))
-	return s.validate(ctx, p)
+	return s.validate(ctx, &p)
 }

@@ -24,7 +24,8 @@ info:
     Attribute values are strings checked against the category schema: `number` uses a dot, `bool` is
     `true`/`false`, `date` is `YYYY-MM-DD`, `enum` must be one of the options. A product holds default values
     (incomplete: required attributes are enforced on order lines); its variant axes are schema keys and every
-    variant sets exactly one value per axis. A schema change that would invalidate a live product of the
+    variant sets exactly one value per axis: a combination without a variant does not exist. `variant` attributes are
+    the suggested axes, and `attribute_options` replaces the choices of an enum on one product. A schema change that would invalidate a live product of the
     category is refused (409 `schema_breaks_products`).
 
     Categories form a tree (`parent_id`, at most 6 levels; `position` sorts siblings). A product gets the attributes,
@@ -33,6 +34,13 @@ info:
     options of an order line. `defaults` prefill new products. `POST /catalogue/arrange` moves nodes in bulk.
     A required group may not cover a category it applies to: its options would need options of the same group (422
     `self_required` on `option_groups[i].category_id`, or on the parent or category of a move).
+
+    The sale price of a product follows its `pricing` rule: `fixed` (the typed `price_cents`), `amount` or `percent`
+    (`value` added to its full cost), or `inherit` (the rule in the `defaults` of the closest category having one, applied
+    at once when it changes; 422 `no_category_pricing` without one). A variant may have its own `cost_cents` and its own
+    rule; `inherit` follows the product. The full cost is the supplier price plus the VAT that is not recovered
+    (`cost_vat_rate_bp`: an association under the French "franchise en base", CGI art. 293 B, deducts none). A computed
+    price needs a cost (422 `cost_required`). Computed prices are read in `price_cents`.
 
     Bundles list component products (no nesting, no variants on the bundle); at order creation each component
     becomes its own order line at its own price. A product contained in a live bundle cannot be deleted (409
@@ -44,7 +52,8 @@ info:
 
     Assets reference a file uploaded to the files service with the product ARN as owner (files checks
     `sales.product.update` to write and `sales.product.read` to read). The asset `scope` is the default scope
-    given when the product is ordered: `order` (shared by every unit), `line` or `unit` (individual).
+    given when the product is ordered: `order` (shared by every unit), `line` or `unit` (individual). Its `values` name
+    the variants it shows (`{colour: navy}` is every navy variant); empty, it is about the whole product.
 
     Events (CloudEvents, keyed by ID): `sales.category.v1`, `sales.product.v1`, `sales.asset.v1` with types
     `sales.<type>.created|updated|deleted|restored|purged`; data is the document. Audit actions
@@ -324,8 +333,8 @@ paths:
       responses:
         '200':
           description: |
-            UTF-8 CSV with BOM. Columns: `id, sku, name, kind, unit, price, vat_rate, cost_price, category, active,
-            description, supplier_id, supplier_ref, inventory_item_id, attributes` (amounts in euros with two
+            UTF-8 CSV with BOM. Columns: `id, sku, name, kind, unit, price, vat_rate, cost_price, cost_vat_rate,
+            category, active, description, supplier_id, supplier_ref, supplier_url, inventory_item_id, attributes` (amounts in euros with two
             decimals, VAT in percent, category by name, attributes as `key=value|key=value`).
           content:
             text/csv: {schema: {type: string}}
@@ -338,7 +347,8 @@ paths:
       description: |
         Same columns as the export (`id` is ignored; `sku`, `name`, `price` required; `,` or `;` separators,
         decimal comma accepted). New products default to an active `good` at 20 % VAT. On update, empty cells keep
-        the current value and variants, components and task templates are kept. Nothing is written when a line
+        the current value and variants, components, task templates and the price rule are kept (`price` is ignored
+        when the rule computes it). Nothing is written when a line
         is invalid (422 with every error); `dry_run=true` only validates.
       x-permission: sales.product.create and sales.product.update
       parameters:
@@ -883,6 +893,7 @@ components:
         type: {type: string, enum: [text, number, enum, bool, date]}
         required: {type: boolean}
         options: {type: array, maxItems: 100, items: {type: string, maxLength: 100}, description: enum only}
+        variant: {type: boolean, description: Axis of the new products (chosen when selling, with its own prices)}
     CategoryInput:
       type: object
       required: [name]
@@ -931,6 +942,16 @@ components:
         vat_rate_bp: {type: [integer, 'null'], enum: [2000, 1000, 550, 210, 0, null]}
         sourcing: {type: string, enum: ['', resold, customer_supplied, service_only]}
         tasks: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/TaskTemplate'}}
+        pricing:
+          $ref: '#/components/schemas/PriceRule'
+          description: Followed by the products set to inherit; an empty mode keeps the rule of the parent, fixed stops it
+        cost_vat_rate_bp: {type: [integer, 'null'], enum: [2000, 1000, 550, 210, 0, null], description: VAT paid on purchases and not recovered}
+    PriceRule:
+      type: object
+      required: [mode]
+      properties:
+        mode: {type: string, enum: ['', fixed, amount, percent, inherit]}
+        value: {type: integer, minimum: 0, description: 'Cents (amount, or fixed on a variant) or basis points (percent, at most 1000000)'}
     EffectiveCategory:
       type: object
       required: [attributes, option_groups, fields, defaults]
@@ -991,7 +1012,10 @@ components:
       properties:
         sku: {type: string, maxLength: 40}
         values: {$ref: '#/components/schemas/Values'}
-        price_delta_cents: {type: integer, description: Added to the product price}
+        cost_cents: {type: [integer, 'null'], minimum: 0, description: Supplier price excluding VAT; that of the product by default}
+        pricing: {$ref: '#/components/schemas/PriceRule', description: Replaces the rule of the product; inherit by default}
+        price_cents: {type: integer, readOnly: true, description: Computed sale price}
+        full_cost_cents: {type: integer, readOnly: true, description: Computed cost with the VAT not recovered}
         inventory_item_id: {type: string}
         active: {type: boolean}
     Component:
@@ -1017,17 +1041,24 @@ components:
         description: {type: string, maxLength: 5000}
         kind: {$ref: '#/components/schemas/ProductKind'}
         unit: {type: string, maxLength: 16}
-        price_cents: {type: integer, minimum: 0, maximum: 10000000000}
+        price_cents: {type: integer, minimum: 0, maximum: 10000000000, description: Computed unless pricing is fixed}
+        pricing: {$ref: '#/components/schemas/PriceRule', description: fixed by default}
         vat_rate_bp: {type: integer, enum: [2000, 1000, 550, 210, 0]}
-        cost_cents: {type: [integer, 'null'], minimum: 0}
+        cost_cents: {type: [integer, 'null'], minimum: 0, description: Supplier price excluding VAT}
+        cost_vat_rate_bp: {type: integer, enum: [2000, 1000, 550, 210, 0], default: 0, description: VAT paid on the cost and not recovered}
         active: {type: boolean}
         category_id: {type: string}
         supplier_id: {type: string, description: Finance supplier (resold items)}
         supplier_ref: {type: string, maxLength: 100, description: Supplier catalogue reference (needs supplier_id)}
+        supplier_url: {type: string, maxLength: 2000, description: Page of the product at the retailer (http or https)}
         inventory_item_id: {type: string}
         attributes: {$ref: '#/components/schemas/Values'}
+        attribute_options:
+          type: object
+          additionalProperties: {type: array, maxItems: 100, items: {type: string, maxLength: 100}}
+          description: Choices of this product for enum attributes, instead of those of its categories
         variant_axes: {type: array, maxItems: 3, items: {type: string}}
-        variants: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/Variant'}}
+        variants: {type: array, maxItems: 400, items: {$ref: '#/components/schemas/Variant'}}
         components: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/Component'}}
         tasks: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/TaskTemplate'}}
         position: {type: integer, minimum: 0, maximum: 1000000, description: Place in its category; left out, a new entry goes last, an existing one keeps its place, or goes last when its category changes}
@@ -1041,6 +1072,7 @@ components:
           properties:
             id: {type: string}
             version: {type: integer}
+            full_cost_cents: {type: integer, description: Computed cost with the VAT not recovered}
             created_by: {type: string}
             created_at: {type: string, format: date-time}
             updated_at: {type: string, format: date-time}
@@ -1054,6 +1086,7 @@ components:
         role: {type: string, enum: [design, quote_text, reference, other]}
         scope: {type: string, enum: [order, line, unit], default: order}
         notes: {type: string, maxLength: 2000}
+        values: {$ref: '#/components/schemas/Values', description: Axis values of the variants it shows; kept by an update when left out}
     Asset:
       allOf:
         - $ref: '#/components/schemas/AssetInput'

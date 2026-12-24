@@ -159,6 +159,12 @@ func (t Tree) Effective(id string) Effective {
 		if d.Sourcing != "" {
 			e.Defaults.Sourcing = d.Sourcing
 		}
+		if d.CostVATRateBP != nil {
+			e.Defaults.CostVATRateBP = d.CostVATRateBP
+		}
+		if d.Pricing.Mode != "" {
+			e.Defaults.Pricing = d.Pricing
+		}
 		if len(d.Tasks) > 0 {
 			e.Defaults.Tasks = d.Tasks
 		}

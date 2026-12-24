@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"fmt"
+	"net/url"
 	"slices"
 	"sort"
 	"strings"
@@ -27,14 +28,17 @@ func validateFields(p Product, f map[string]string) {
 	if len([]rune(p.Unit)) > MaxUnit {
 		f["unit"] = "max"
 	}
-	if p.PriceCents < 0 || p.PriceCents > MaxPriceCents {
-		f["price_cents"] = "range"
-	}
 	if !slices.Contains(pricing.Rates, p.VATRateBP) {
 		f["vat_rate_bp"] = "oneof"
 	}
 	if p.CostCents != nil && (*p.CostCents < 0 || *p.CostCents > MaxPriceCents) {
 		f["cost_cents"] = "range"
+	}
+	if !slices.Contains(pricing.Rates, p.CostVATRateBP) {
+		f["cost_vat_rate_bp"] = "oneof"
+	}
+	if p.SupplierURL != "" && !webURL(p.SupplierURL) {
+		f["supplier_url"] = "url"
 	}
 	for field, id := range map[string]string{"category_id": p.CategoryID, "supplier_id": p.SupplierID, "inventory_item_id": p.InventoryItemID} {
 		if id != "" && !ids.Valid(id) {
@@ -51,6 +55,12 @@ func validateFields(p Product, f map[string]string) {
 	validateFieldDefs(p.Fields, f)
 	validatePosition(p.Position, f)
 	validateComponentsShape(p, f)
+}
+
+// webURL reports whether s is an http(s) address: it is shown as a link, so no other scheme passes.
+func webURL(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && len(s) <= MaxURL && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
 }
 
 // validateTasks adds the errors of ts to f under prefix+"tasks[i].<field>".
@@ -106,8 +116,15 @@ func validateComponentsShape(p Product, f map[string]string) {
 	}
 }
 
-// validateWithSchema checks the default attribute values and the variants against schema.
+// validateWithSchema checks the default attribute values and the variants against schema, with the
+// choices p has of its own.
 func validateWithSchema(p Product, schema Schema, f map[string]string) {
+	for k, opts := range p.AttributeOptions {
+		if len(opts) > MaxOptions || slices.ContainsFunc(opts, func(o string) bool { return len([]rune(o)) > MaxLabel }) {
+			f["attribute_options."+k] = "max"
+		}
+	}
+	schema = schema.With(p.AttributeOptions)
 	schema.ValidateValues(p.Attributes, false, "attributes.", f)
 	if len(p.VariantAxes) > MaxVariantAxes {
 		f["variant_axes"] = "max"
@@ -146,9 +163,6 @@ func validateVariants(p Product, schema Schema, f map[string]string) {
 		skus[v.SKU] = true
 		if v.InventoryItemID != "" && !ids.Valid(v.InventoryItemID) {
 			f[at+"inventory_item_id"] = "format"
-		}
-		if p.PriceCents+v.PriceDeltaCents < 0 || p.PriceCents+v.PriceDeltaCents > MaxPriceCents {
-			f[at+"price_delta_cents"] = "range"
 		}
 		for k := range v.Values {
 			if !slices.Contains(p.VariantAxes, k) {

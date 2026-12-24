@@ -18,13 +18,14 @@ func (h *Handler) registerAssets(g *gin.RouterGroup) {
 		}
 		return h.loadProduct(c, PermProductRead)
 	}
-	asset := func(c *gin.Context, perm string) (catalog.Asset, bool) {
+	asset := func(c *gin.Context, perm string) (catalog.Product, catalog.Asset, bool) {
 		p, ok := product(c, perm)
 		if !ok {
-			return catalog.Asset{}, false
+			return p, catalog.Asset{}, false
 		}
 		a, err := h.Catalog.LoadAsset(c.Request.Context(), p, c.Param("asset"))
-		return found(c, a, err)
+		a, ok = found(c, a, err)
+		return p, a, ok
 	}
 	g.GET("/:id/assets", func(c *gin.Context) {
 		limit, after, ok := httpx.PageParams(c)
@@ -43,13 +44,13 @@ func (h *Handler) registerAssets(g *gin.RouterGroup) {
 		}
 	}))
 	g.PATCH("/:id/assets/:asset", bind(func(c *gin.Context, in catalog.AssetInput) {
-		if a, ok := asset(c, PermAssetUpdate); ok {
-			a, err := h.Catalog.UpdateAsset(c.Request.Context(), a, in)
+		if p, a, ok := asset(c, PermAssetUpdate); ok {
+			a, err := h.Catalog.UpdateAsset(c.Request.Context(), p, a, in)
 			httpx.Write(c, http.StatusOK, a, err)
 		}
 	}))
 	g.DELETE("/:id/assets/:asset", func(c *gin.Context) {
-		if a, ok := asset(c, PermAssetDelete); ok {
+		if _, a, ok := asset(c, PermAssetDelete); ok {
 			httpx.NoContent(c, h.Catalog.DeleteAsset(c.Request.Context(), a))
 		}
 	})

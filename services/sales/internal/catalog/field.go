@@ -72,13 +72,17 @@ type OptionGroup struct {
 	Max int `bson:"max" json:"max"`
 }
 
-// Defaults prefill the new products of a category; Sourcing is the default of new order lines.
+// Defaults prefill the new products of a category; Sourcing is the default of new order lines. Pricing
+// is also followed by the existing products set to PriceInherit; PriceFixed stops the rule of a parent.
 type Defaults struct {
 	Kind      string             `bson:"kind,omitempty" json:"kind"`
 	Unit      string             `bson:"unit,omitempty" json:"unit"`
 	VATRateBP *int               `bson:"vat_rate_bp,omitempty" json:"vat_rate_bp"`
 	Sourcing  string             `bson:"sourcing,omitempty" json:"sourcing"`
 	Tasks     List[TaskTemplate] `bson:"tasks,omitempty" json:"tasks"`
+	Pricing   PriceRule          `bson:"pricing" json:"pricing"`
+	// CostVATRateBP is the VAT paid on purchases that cannot be recovered; 0 is none.
+	CostVATRateBP *int `bson:"cost_vat_rate_bp,omitempty" json:"cost_vat_rate_bp"`
 }
 
 func normalizeFields(in []Field) List[Field] {
@@ -179,7 +183,7 @@ func validatePosition(position int, f map[string]string) {
 
 func (d Defaults) normalize() Defaults {
 	d.Kind, d.Unit, d.Sourcing = strings.TrimSpace(d.Kind), strings.TrimSpace(d.Unit), strings.TrimSpace(d.Sourcing)
-	d.Tasks = normalizeTasks(d.Tasks)
+	d.Tasks, d.Pricing.Mode = normalizeTasks(d.Tasks), strings.TrimSpace(d.Pricing.Mode)
 	return d
 }
 
@@ -195,6 +199,12 @@ func (d Defaults) validate(f map[string]string) {
 	}
 	if d.Sourcing != "" && !slices.Contains(Sourcings, d.Sourcing) {
 		f["defaults.sourcing"] = "oneof"
+	}
+	if d.CostVATRateBP != nil && !slices.Contains(pricing.Rates, *d.CostVATRateBP) {
+		f["defaults.cost_vat_rate_bp"] = "oneof"
+	}
+	if field, code := d.Pricing.check("", PriceFixed, PriceAmount, PricePercent); code != "" {
+		f["defaults.pricing."+field] = code
 	}
 	validateTasks(d.Tasks, "defaults.", f)
 }

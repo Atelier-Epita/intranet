@@ -47,6 +47,11 @@ func run(ctx context.Context) error {
 	} else if n > 0 {
 		app.Log.InfoContext(ctx, "accepted quotes renamed to signed on orders", "count", n)
 	}
+	if n, err := cat.MigratePriceDeltas(ctx); err != nil {
+		return err
+	} else if n > 0 {
+		app.Log.InfoContext(ctx, "price differences of variants turned into prices", "count", n)
+	}
 	buying := &purchasing.Service{Store: st, Projects: projects, Purchases: finance}
 	(&api.Handler{
 		Catalog: cat, Promotions: promos, Orders: orders, Purchasing: buying,

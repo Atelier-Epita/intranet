@@ -27,7 +27,7 @@ type productRow struct {
 	Category string
 	// has* tell which optional cells were filled: empty ones default on creation and keep the
 	// current value on update.
-	hasCost, hasVAT, hasActive bool
+	hasCost, hasVAT, hasCostVAT, hasActive bool
 }
 
 func set(fn func(*productRow, string)) func(*productRow, string) error {
@@ -58,6 +58,12 @@ var productColumns = []csvx.Column[productRow]{
 		r.CostCents, r.hasCost = &cost, true
 		return err
 	}},
+	{Name: "cost_vat_rate", Get: func(r productRow) string { return formatHundredths(int64(r.CostVATRateBP), true) },
+		Set: func(r *productRow, v string) error {
+			bp, err := parseHundredths(v)
+			r.CostVATRateBP, r.hasCostVAT = int(bp), true
+			return err
+		}},
 	{Name: "category", Get: func(r productRow) string { return r.Category }, Set: set(func(r *productRow, v string) { r.Category = v })},
 	{Name: "active", Get: func(r productRow) string { return strconv.FormatBool(r.Active) },
 		Set: func(r *productRow, v string) (err error) {
@@ -68,6 +74,7 @@ var productColumns = []csvx.Column[productRow]{
 	{Name: "description", Get: func(r productRow) string { return r.Description }, Set: set(func(r *productRow, v string) { r.Description = v })},
 	{Name: "supplier_id", Get: func(r productRow) string { return r.SupplierID }, Set: set(func(r *productRow, v string) { r.SupplierID = v })},
 	{Name: "supplier_ref", Get: func(r productRow) string { return r.SupplierRef }, Set: set(func(r *productRow, v string) { r.SupplierRef = v })},
+	{Name: "supplier_url", Get: func(r productRow) string { return r.SupplierURL }, Set: set(func(r *productRow, v string) { r.SupplierURL = v })},
 	{Name: "inventory_item_id", Get: func(r productRow) string { return r.InventoryItemID },
 		Set: set(func(r *productRow, v string) { r.InventoryItemID = v })},
 	{Name: "attributes", Get: func(r productRow) string { return csvx.FormatPairs(r.Attributes) },
@@ -82,7 +89,7 @@ func (r productRow) withDefaults(cur *catalog.ProductInput) catalog.ProductInput
 		def = *cur
 		for _, f := range []struct{ dst, src *string }{
 			{&in.Unit, &def.Unit}, {&in.Description, &def.Description}, {&in.SupplierID, &def.SupplierID},
-			{&in.SupplierRef, &def.SupplierRef}, {&in.InventoryItemID, &def.InventoryItemID}, {&in.CategoryID, &def.CategoryID},
+			{&in.SupplierRef, &def.SupplierRef}, {&in.SupplierURL, &def.SupplierURL}, {&in.InventoryItemID, &def.InventoryItemID}, {&in.CategoryID, &def.CategoryID},
 		} {
 			*f.dst = cmp.Or(*f.dst, *f.src)
 		}
@@ -93,6 +100,9 @@ func (r productRow) withDefaults(cur *catalog.ProductInput) catalog.ProductInput
 	in.Kind = cmp.Or(in.Kind, def.Kind)
 	if !r.hasVAT {
 		in.VATRateBP = def.VATRateBP
+	}
+	if !r.hasCostVAT {
+		in.CostVATRateBP = def.CostVATRateBP
 	}
 	if !r.hasActive {
 		in.Active = def.Active
@@ -146,6 +156,7 @@ func (p *productPlan) resolve(ctx context.Context, r productRow) (cur catalog.Pr
 	in = r.withDefaults(&keep)
 	in.VariantAxes, in.Variants, in.Components, in.Tasks = keep.VariantAxes, keep.Variants, keep.Components, keep.Tasks
 	in.OptionGroups, in.Fields = keep.OptionGroups, keep.Fields
+	in.Pricing, in.AttributeOptions = keep.Pricing, keep.AttributeOptions
 	return cur, in, p.catalog.CheckInput(ctx, cur.ID, in)
 }
 
