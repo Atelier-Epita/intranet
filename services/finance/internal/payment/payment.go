@@ -14,6 +14,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/clock"
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
@@ -189,8 +190,19 @@ func (s *Service) Load(ctx context.Context, id string) (Payment, error) {
 	return store.Load[Payment](ctx, s.Store.Payments, id, errNotFound)
 }
 
+// Sorts are the sort orders of the payment list.
+var Sorts = pagination.Sortable{
+	"amount":    {Key: "amount_cents"},
+	"date":      {Key: "date"},
+	"direction": {Key: "incoming"},
+	"fees":      {Key: "fees_cents"},
+	"method":    {Key: "method"},
+	"reference": {Key: "reference", Text: true},
+}
+
 // Filter narrows a payment list.
 type Filter struct {
+	Order    *pagination.Order
 	Scope    authzclient.Scope
 	Site     string
 	Document string
@@ -199,7 +211,7 @@ type Filter struct {
 // List returns a page of payments within the read scope, optionally settling a document.
 func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]Payment, error) {
 	d := store.Where([2]string{"site_id", f.Site}, [2]string{"allocations.id", f.Document})
-	return store.Page[Payment](ctx, s.Store.Payments, store.And(d, access.ScopeFilter(f.Scope)), after, limit)
+	return store.PageBy[Payment](ctx, s.Store.Payments, store.And(d, access.ScopeFilter(f.Scope)), f.Order, after, limit)
 }
 
 // sharedProject returns the project common to every settlement, or "" when they differ or one

@@ -123,6 +123,7 @@ paths:
         - {name: status, in: query, schema: {$ref: '#/components/schemas/PersonStatus'}}
         - $ref: '#/components/parameters/site'
         - $ref: '#/components/parameters/limit'
+        - {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: ID)', schema: {type: string, enum: [created, '-created', document, '-document', status, '-status']}}
         - $ref: '#/components/parameters/cursor'
       responses:
         '200':
@@ -272,6 +273,7 @@ paths:
         - {name: overdue, in: query, schema: {type: boolean}}
         - {name: mine, in: query, schema: {type: boolean}, description: Only sheets borrowed or created by the caller}
         - $ref: '#/components/parameters/limit'
+        - {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: ID)', schema: {type: string, enum: [created, '-created', due, '-due', site, '-site', status, '-status']}}
         - $ref: '#/components/parameters/cursor'
       responses:
         '200':

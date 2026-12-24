@@ -10,6 +10,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
@@ -59,8 +60,16 @@ func (s *Service) AuditRead(ctx context.Context, p Person, field string) error {
 	return s.Store.Audit(ctx, s.Store.Record(ctx, PermIdentityRead, ARN(p.ID).String()).WithRef("field", field))
 }
 
+// Sorts are the sort orders of the person list. Names are encrypted, so the store cannot sort by them.
+var Sorts = pagination.Sortable{
+	"created":  {Key: "created_at"},
+	"document": {Key: "document_type"},
+	"status":   {Key: "status"},
+}
+
 // Filter narrows a person list. Scope restricts results to the persons of the granted sites or IDs.
 type Filter struct {
+	Order  *pagination.Order
 	Scope  authzclient.Scope
 	Query  string
 	Status string
@@ -90,7 +99,7 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 	if !f.Scope.All {
 		d = append(d, scopeFilter(f.Scope)...)
 	}
-	ps, err := mongox.Page[Person](ctx, s.Store.Persons, d, after, limit)
+	ps, err := mongox.PageBy[Person](ctx, s.Store.Persons, d, f.Order, after, limit)
 	if err != nil {
 		return nil, unavailable(err)
 	}

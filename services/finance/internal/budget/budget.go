@@ -15,6 +15,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
@@ -143,8 +144,15 @@ func (s *Service) save(ctx context.Context, b *Budget, typ, action string) error
 	return store.Problem(s.Store.Save(ctx, s.Store.Budgets, b.ID, b.Version, b, eff), "budget")
 }
 
+// Sorts are the sort orders of the budget list.
+var Sorts = pagination.Sortable{
+	"name": {Key: "name", Text: true},
+	"year": {Key: "fiscal_year"},
+}
+
 // Filter narrows a list.
 type Filter struct {
+	Order   *pagination.Order
 	Scope   authzclient.Scope
 	Site    string
 	Project string
@@ -157,7 +165,7 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 	if f.Year != 0 {
 		d = append(d, bson.E{Key: "fiscal_year", Value: f.Year})
 	}
-	out, err := store.Page[Budget](ctx, s.Store.Budgets, store.And(d, access.ScopeFilter(f.Scope)), after, limit)
+	out, err := store.PageBy[Budget](ctx, s.Store.Budgets, store.And(d, access.ScopeFilter(f.Scope)), f.Order, after, limit)
 	if err != nil || len(out) == 0 {
 		return out, err
 	}

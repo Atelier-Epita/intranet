@@ -10,6 +10,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
@@ -155,8 +156,18 @@ func (s *Service) Settle(ctx context.Context, cfg settings.Settings, id, site st
 		docstore.Effects{Events: []docstore.Event{{Type: EventReimbursed, Subject: e.ID, Site: e.SiteID, Data: dataOf(e)}}}, nil
 }
 
+// Sorts are the sort orders of the expense claim list.
+var Sorts = pagination.Sortable{
+	"amount":   {Key: "amount_cents"},
+	"category": {Key: "category"},
+	"date":     {Key: "date"},
+	"status":   {Key: "status"},
+	"title":    {Key: "title", Text: true},
+}
+
 // Filter narrows a list; requesters always see their own claims.
 type Filter struct {
+	Order   *pagination.Order
 	Scope   authzclient.Scope
 	UserID  string
 	Mine    bool
@@ -171,5 +182,5 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 	d := store.Where([2]string{"site_id", f.Site}, [2]string{"project_id", f.Project}, [2]string{"status", f.Status},
 		[2]string{"budget_id", f.Budget})
 	d = store.And(mongox.NotDeleted(d), access.OwnFilter(f.Scope, "requester_id", f.UserID, f.Mine))
-	return store.Page[Expense](ctx, s.Store.Expenses, d, after, limit)
+	return store.PageBy[Expense](ctx, s.Store.Expenses, d, f.Order, after, limit)
 }

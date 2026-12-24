@@ -107,6 +107,7 @@ paths:
         - {name: kind, in: query, schema: {$ref: '#/components/schemas/PartyKind'}}
         - {name: user_id, in: query, schema: {type: string}}
         - $ref: '#/components/parameters/limit'
+        - {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: ID)', schema: {type: string, enum: [account, '-account', created, '-created', kind, '-kind']}}
         - $ref: '#/components/parameters/cursor'
       responses:
         '200': {description: Page of customers, content: {application/json: {schema: {$ref: '#/components/schemas/PartyPage'}}}}
@@ -157,6 +158,7 @@ paths:
         - {name: q, in: query, schema: {type: string, maxLength: 200}}
         - {name: kind, in: query, schema: {$ref: '#/components/schemas/PartyKind'}}
         - $ref: '#/components/parameters/limit'
+        - {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: ID)', schema: {type: string, enum: [account, '-account', created, '-created', kind, '-kind']}}
         - $ref: '#/components/parameters/cursor'
       responses:
         '200': {description: Page of suppliers, content: {application/json: {schema: {$ref: '#/components/schemas/PartyPage'}}}}
@@ -205,7 +207,7 @@ paths:
       x-permission: finance.quote.read (scope)
       parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/customer'}, {$ref: '#/components/parameters/order'},
         {name: status, in: query, description: 'One or several statuses, comma separated (OR)', schema: {type: string, maxLength: 200}},
-        {$ref: '#/components/parameters/q'}, {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+        {$ref: '#/components/parameters/q'}, {$ref: '#/components/parameters/limit'}, {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: ID)', schema: {type: string, enum: [date, '-date', number, '-number', status, '-status', subject, '-subject', total, '-total', valid, '-valid']}}, {$ref: '#/components/parameters/cursor'}]
       responses:
         '200': {description: Page of quotes, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Quote'}}, next_cursor: {type: string}}}}}}
         default: {$ref: '#/components/responses/Problem'}
@@ -421,7 +423,7 @@ paths:
         {name: overdue, in: query, description: 'Only unpaid invoices (issued, partially_paid) whose due date is before today (Europe/Paris)', schema: {type: boolean}},
         {name: due_before, in: query, description: Due date on or before (inclusive), schema: {type: string, format: date}},
         {name: due_after, in: query, description: Due date on or after (inclusive), schema: {type: string, format: date}},
-        {$ref: '#/components/parameters/q'}, {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+        {$ref: '#/components/parameters/q'}, {$ref: '#/components/parameters/limit'}, {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: ID)', schema: {type: string, enum: [date, '-date', due_date, '-due_date', number, '-number', status, '-status', subject, '-subject', total, '-total']}}, {$ref: '#/components/parameters/cursor'}]
       responses:
         '200': {description: Page of invoices, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Invoice'}}, next_cursor: {type: string}}}}}}
         default: {$ref: '#/components/responses/Problem'}
@@ -574,7 +576,7 @@ paths:
       x-permission: finance.received_invoice.read
       parameters: [{name: status, in: query, description: 'One or several statuses, comma separated (OR)', schema: {type: string, maxLength: 200}},
         {name: q, in: query, description: 'Search: every token must match the number or the seller', schema: {type: string, maxLength: 100}},
-        {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+        {$ref: '#/components/parameters/limit'}, {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: ID)', schema: {type: string, enum: [date, '-date', number, '-number', seller, '-seller', status, '-status', total, '-total']}}, {$ref: '#/components/parameters/cursor'}]
       responses:
         '200': {description: Page of received invoices, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/ReceivedInvoice'}}, next_cursor: {type: string}}}}}}
         default: {$ref: '#/components/responses/Problem'}
@@ -619,7 +621,7 @@ paths:
       summary: Payments of a site
       x-permission: finance.payment.read (scope)
       parameters: [{$ref: '#/components/parameters/siteRequired'}, {name: document, in: query, schema: {type: string}, description: Settled document ID},
-        {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+        {$ref: '#/components/parameters/limit'}, {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: ID)', schema: {type: string, enum: [amount, '-amount', date, '-date', direction, '-direction', fees, '-fees', method, '-method', reference, '-reference']}}, {$ref: '#/components/parameters/cursor'}]
       responses:
         '200': {description: Page of payments, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Payment'}}, next_cursor: {type: string}}}}}}
         default: {$ref: '#/components/responses/Problem'}
@@ -662,7 +664,7 @@ paths:
       x-permission: finance.payment.confirm (site, sensitive)
       parameters: [{$ref: '#/components/parameters/siteRequired'}, {name: status, in: query, schema: {type: string, enum: [new, suggested, matched, ignored]}},
         {name: review, in: query, description: 'pending keeps the transactions still to review: not matched yet, or with a category nobody reviewed', schema: {type: string, enum: [pending]}},
-        {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+        {$ref: '#/components/parameters/limit'}, {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: ID)', schema: {type: string, enum: [amount, '-amount', date, '-date']}}, {$ref: '#/components/parameters/cursor'}]
       responses:
         '200': {description: Page of transactions, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/BankTransaction'}}, next_cursor: {type: string}}}}}}
         default: {$ref: '#/components/responses/Problem'}
@@ -752,7 +754,7 @@ paths:
         {name: status, in: query, description: 'One or several statuses, comma separated (OR)', schema: {type: string, maxLength: 200}},
         {name: budget, in: query, schema: {type: string}}, {name: mine, in: query, schema: {type: boolean}},
         {name: q, in: query, description: 'Search: every token must match the title or supplier invoice reference, or the supplier name matches', schema: {type: string, maxLength: 100}},
-        {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+        {$ref: '#/components/parameters/limit'}, {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: ID)', schema: {type: string, enum: [date, '-date', status, '-status', title, '-title', total, '-total']}}, {$ref: '#/components/parameters/cursor'}]
       responses:
         '200': {description: Page of purchases, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Purchase'}}, next_cursor: {type: string}}}}}}
         default: {$ref: '#/components/responses/Problem'}
@@ -854,7 +856,7 @@ paths:
       summary: Expense claims (own claims and those the caller may approve)
       x-permission: finance.expense.approve (scope)
       parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {name: status, in: query, schema: {$ref: '#/components/schemas/ExpenseStatus'}},
-        {name: budget, in: query, schema: {type: string}}, {name: mine, in: query, schema: {type: boolean}}, {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+        {name: budget, in: query, schema: {type: string}}, {name: mine, in: query, schema: {type: boolean}}, {$ref: '#/components/parameters/limit'}, {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: ID)', schema: {type: string, enum: [amount, '-amount', category, '-category', date, '-date', status, '-status', title, '-title']}}, {$ref: '#/components/parameters/cursor'}]
       responses:
         '200': {description: Page of claims, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Expense'}}, next_cursor: {type: string}}}}}}
         default: {$ref: '#/components/responses/Problem'}
@@ -933,7 +935,7 @@ paths:
       summary: Budgets with their consumption
       x-permission: finance.budget.manage (scope), finance.purchase.read for project budgets
       parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {name: year, in: query, schema: {type: integer}},
-        {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+        {$ref: '#/components/parameters/limit'}, {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: ID)', schema: {type: string, enum: [name, '-name', year, '-year']}}, {$ref: '#/components/parameters/cursor'}]
       responses:
         '200': {description: Page of budgets, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Budget'}}, next_cursor: {type: string}}}}}}
         default: {$ref: '#/components/responses/Problem'}

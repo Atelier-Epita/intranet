@@ -4,7 +4,10 @@ import (
 	"testing"
 	"time"
 
+	"go.mongodb.org/mongo-driver/v2/bson"
+
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
+	"github.com/Atelier-Epita/intranet/pkg/mongox"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
 )
@@ -64,5 +67,16 @@ func TestListFilters(t *testing.T) {
 	same("subject", ids(invoice.Filter{Query: "presta"}), first.ID, second.ID, draft.ID)
 	same("unknown", ids(invoice.Filter{Query: "zzz"}))
 	same("no token", ids(invoice.Filter{Query: "--"}))
+	// The oldest invoice has the most recent creation date, as an imported one does.
+	if _, err := e.Store.Invoices.UpdateOne(ctx, mongox.ByID(second.ID), bson.D{{Key: "$set", Value: bson.D{{Key: "issue_date", Value: "2024-01-01"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	for sort, want := range map[string][]string{"-date": {draft.ID, first.ID, second.ID}, "date": {second.ID, first.ID, draft.ID}} {
+		o, err := invoice.Sorts.Parse(sort, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		same(sort, ids(invoice.Filter{Sort: o}), want...)
+	}
 	same("search and status", ids(invoice.Filter{Query: "acme", Statuses: []string{invoice.StatusDraft}}), draft.ID)
 }

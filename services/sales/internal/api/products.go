@@ -89,15 +89,24 @@ func (h *Handler) listProducts(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
+	order, err := catalog.ProductSorts.Parse(c.Query("sort"), page.After)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
 	var q productQuery
 	if !httpx.BindQuery(c, &q) || !h.allowList(c, PermProductRead, PermProductDelete, catalog.TypeProduct, q.Deleted) {
 		return
 	}
-	f := catalog.ProductFilter{Query: q.Query, CategoryID: q.Category, Descendants: q.Descendants, Kind: q.Kind,
+	f := catalog.ProductFilter{Order: order, Query: q.Query, CategoryID: q.Category, Descendants: q.Descendants, Kind: q.Kind,
 		Active: flag(q.Active), Deleted: q.Deleted}
 	ps, err := h.Catalog.ListProducts(c.Request.Context(), f, page.After, page.Limit+1)
 	if err != nil {
 		httpx.Fail(c, err)
+		return
+	}
+	if order != nil {
+		httpx.WriteSorted(c, ps, nil, page.Limit, order, nil)
 		return
 	}
 	c.JSON(http.StatusOK, pagination.NewPage(ps, page.Limit, f.Cursor))

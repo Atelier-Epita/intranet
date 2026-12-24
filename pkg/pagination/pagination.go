@@ -21,6 +21,8 @@ const (
 type Cursor struct {
 	ID  string `json:"i"`
 	Key string `json:"k,omitempty"`
+	// Sort is the "sort" value of the list Key belongs to.
+	Sort string `json:"s,omitempty"`
 }
 
 // Encode returns the opaque string form of c.

@@ -8,6 +8,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/store"
 )
@@ -15,10 +16,21 @@ import (
 // Unpaid lists the statuses of issued invoices with an amount left to settle.
 var Unpaid = []string{StatusIssued, StatusPartiallyPaid}
 
+// Sorts are the sort orders of the invoice list; drafts have no date yet and count as the most recent.
+var Sorts = pagination.Sortable{
+	"date":     {Key: "issue_date", Missing: "9999-12-31"},
+	"due_date": {Key: "due_date"},
+	"number":   {Key: "number"},
+	"status":   {Key: "status"},
+	"subject":  {Key: "subject", Text: true},
+	"total":    {Key: "totals.gross_cents"},
+}
+
 // Filter narrows a list. Statuses are OR-ed; Overdue keeps unpaid invoices due before today
 // (service time zone); DueBefore / DueAfter bound the due date (inclusive, YYYY-MM-DD); Query
 // searches the number, subject, credited number and customer name.
 type Filter struct {
+	Sort      *pagination.Order
 	Scope     authzclient.Scope
 	Site      string
 	Project   string
@@ -60,5 +72,5 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 	d := store.Where([2]string{"site_id", f.Site}, [2]string{"project_id", f.Project}, [2]string{"customer_id", f.Customer},
 		[2]string{"order_id", f.Order}, [2]string{"kind", f.Kind})
 	d = store.And(mongox.NotDeleted(d), store.In("status", f.Statuses), store.In("transmission.state", f.Transmissions), overdue, due, access.ScopeFilter(f.Scope), q)
-	return store.Page[Invoice](ctx, s.Store.Invoices, d, after, limit)
+	return store.PageBy[Invoice](ctx, s.Store.Invoices, d, f.Sort, after, limit)
 }

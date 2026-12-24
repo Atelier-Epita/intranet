@@ -51,7 +51,7 @@ func (h *Handler) budgetScope(ctx context.Context) (authzclient.Scope, error) {
 }
 
 func (h *Handler) listBudgets(c *gin.Context) {
-	limit, after, ok := httpx.PageParams(c)
+	limit, after, order, ok := httpx.SortParams(c, budget.Sorts)
 	var q struct {
 		Site    string `form:"site" binding:"max=64"`
 		Project string `form:"project" binding:"max=32"`
@@ -66,6 +66,6 @@ func (h *Handler) listBudgets(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	items, err := h.Budgets.List(ctx, budget.Filter{Scope: scope, Site: q.Site, Project: q.Project, Year: q.Year}, after, limit+1)
-	h.budgets().sendPage(c, items, err, limit)
+	items, err := h.Budgets.List(ctx, budget.Filter{Order: order, Scope: scope, Site: q.Site, Project: q.Project, Year: q.Year}, after, limit+1)
+	h.budgets().sendPage(c, items, err, limit, order)
 }

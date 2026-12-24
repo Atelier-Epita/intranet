@@ -63,6 +63,7 @@ paths:
         - {name: kind, in: query, schema: {$ref: '#/components/schemas/DeviceKind'}}
         - {name: status, in: query, schema: {$ref: '#/components/schemas/DeviceStatus'}}
         - $ref: '#/components/parameters/limit'
+        - {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: ID)', schema: {type: string, enum: [kind, '-kind', name, '-name', seen, '-seen', site, '-site', status, '-status']}}
         - $ref: '#/components/parameters/cursor'
       responses:
         '200': {description: Page, content: {application/json: {schema: {$ref: '#/components/schemas/DevicePage'}}}}

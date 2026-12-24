@@ -67,9 +67,17 @@ func (s *Service) Accounts(ctx context.Context, f AccountFilter, after string, l
 	return out, unavailable(err)
 }
 
+// TxSorts are the sort orders of the transaction list, instead of the default one.
+var TxSorts = pagination.Sortable{
+	"amount":       {Key: "amount_cents"},
+	"counterparty": {Key: "counterparty", Text: true},
+	"date":         {Key: "booking_date"},
+}
+
 // TxFilter narrows a transaction list. From and To are inclusive ISO dates; Direction is
 // "credit" or "debit".
 type TxFilter struct {
+	Order     *pagination.Order
 	Scope     authzclient.Scope
 	Site      string
 	Account   string
@@ -120,6 +128,10 @@ func (s *Service) Transactions(ctx context.Context, f TxFilter, after *paginatio
 	d, err := f.bson()
 	if err != nil {
 		return nil, err
+	}
+	if f.Order != nil {
+		out, err := mongox.PageBy[Transaction](ctx, s.Store.Transactions, d, f.Order, "", limit)
+		return out, unavailable(err)
 	}
 	if after != nil {
 		d = append(d, bson.E{Key: "$and", Value: bson.A{bson.D{{Key: "$or", Value: bson.A{

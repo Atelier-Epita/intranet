@@ -9,6 +9,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/audit"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/category"
@@ -160,9 +161,16 @@ func (s *Service) TxRecord(ctx context.Context, action string, t Transaction) au
 	return s.Store.Record(ctx, action, access.ARN("account", t.SiteID, t.AccountID).String())
 }
 
+// TxSorts are the sort orders of the bank transaction list.
+var TxSorts = pagination.Sortable{
+	"amount": {Key: "amount_cents"},
+	"date":   {Key: "booking_date"},
+}
+
 // TxFilter narrows a transaction list. PendingReview keeps the transactions a treasurer still has
 // to look at: not matched yet, or with a category nobody reviewed.
 type TxFilter struct {
+	Order         *pagination.Order
 	Site          string
 	Status        string
 	PendingReview bool
@@ -177,5 +185,5 @@ func (s *Service) ListTransactions(ctx context.Context, f TxFilter, after string
 			bson.D{{Key: "status", Value: openTx}},
 		}})
 	}
-	return store.Page[Transaction](ctx, s.Store.Transactions, d, after, limit)
+	return store.PageBy[Transaction](ctx, s.Store.Transactions, d, f.Order, after, limit)
 }

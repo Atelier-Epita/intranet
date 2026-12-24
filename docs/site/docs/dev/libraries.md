@@ -57,7 +57,7 @@ goes there. For the API of a package, run `go doc -all ./<package>` in `pkg/`.
 | Package | Role |
 |---|---|
 | `problem` | RFC 9457 errors |
-| `pagination` | Opaque cursors |
+| `pagination` | Opaque cursors, sort orders a list accepts |
 | `ids` | ULIDs |
 | `clock` | Time that tests can set |
 | `csvx`, `csvimport` | CSV columns, reading and writing; all-or-nothing import. See [CSV formats](./csv-formats.md) |

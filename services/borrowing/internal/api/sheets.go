@@ -122,7 +122,7 @@ func (h *Handler) sheetFilter(c *gin.Context) (sheet.Filter, bool) {
 }
 
 func (h *Handler) listSheets(c *gin.Context) {
-	limit, after, ok := httpx.PageParams(c)
+	limit, after, order, ok := httpx.SortParams(c, sheet.Sorts)
 	if !ok {
 		return
 	}
@@ -130,8 +130,9 @@ func (h *Handler) listSheets(c *gin.Context) {
 	if !ok {
 		return
 	}
+	f.Order = order
 	items, err := h.Sheets.List(c.Request.Context(), f, after, limit+1)
-	httpx.WritePage(c, items, err, limit, func(v sheet.View) string { return v.ID })
+	httpx.WriteSorted(c, items, err, limit, order, func(v sheet.View) string { return v.ID })
 }
 
 func (h *Handler) createSheet(c *gin.Context) {

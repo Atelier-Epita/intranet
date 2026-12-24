@@ -14,6 +14,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/afnor"
@@ -91,8 +92,18 @@ func (s *Service) Load(ctx context.Context, id string) (Received, error) {
 	return store.Load[Received](ctx, s.Store.Received, id, errNotFound)
 }
 
+// Sorts are the sort orders of the received invoice list; an unreadable invoice has no date and counts as the most recent.
+var Sorts = pagination.Sortable{
+	"date":   {Key: "invoice.issue_date", Missing: "9999-12-31"},
+	"number": {Key: "invoice.number"},
+	"seller": {Key: "invoice.seller.name", Text: true},
+	"status": {Key: "status"},
+	"total":  {Key: "invoice.gross_cents"},
+}
+
 // Filter narrows a list; Query searches the number of the invoice and the name of the seller.
 type Filter struct {
+	Order    *pagination.Order
 	Statuses []string
 	Query    string
 }
@@ -104,7 +115,7 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 		return nil, err
 	}
 	d := store.And(bson.D{}, store.In("status", f.Statuses), q)
-	return store.Page[Received](ctx, s.Store.Received, d, after, limit)
+	return store.PageBy[Received](ctx, s.Store.Received, d, f.Order, after, limit)
 }
 
 func (s *Service) effects(ctx context.Context, r Received, typ, action string) docstore.Effects {

@@ -7,12 +7,22 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/text"
 )
+
+// Sorts are the sort orders of the project list.
+var Sorts = pagination.Sortable{
+	"name":    {Key: "name", Text: true},
+	"site":    {Key: "site_id"},
+	"status":  {Key: "status"},
+	"updated": {Key: "updated_at"},
+}
 
 // Filter narrows a project list. Scope restricts results to what the caller may read; projects
 // owned by or including UserID are always visible.
 type Filter struct {
+	Order    *pagination.Order
 	Scope    authzclient.Scope
 	UserID   string
 	Mine     bool
@@ -62,7 +72,7 @@ func (f Filter) bson() bson.D {
 
 // List returns up to limit projects after the given ID (ascending).
 func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]Project, error) {
-	out, err := mongox.Page[Project](ctx, s.Store.Projects, f.bson(), after, limit)
+	out, err := mongox.PageBy[Project](ctx, s.Store.Projects, f.bson(), f.Order, after, limit)
 	if err != nil {
 		return nil, unavailable(err)
 	}

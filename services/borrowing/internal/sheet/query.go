@@ -8,12 +8,22 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
+
+// Sorts are the sort orders of the sheet list. Borrower names are encrypted, so the store cannot sort by them.
+var Sorts = pagination.Sortable{
+	"created": {Key: "created_at"},
+	"due":     {Key: "due_at"},
+	"site":    {Key: "site_id"},
+	"status":  {Key: "status"},
+}
 
 // Filter narrows a sheet list. Scope restricts results to what the caller may read;
 // sheets borrowed or created by UserID are always included.
 type Filter struct {
+	Order        *pagination.Order
 	Scope        authzclient.Scope
 	UserID       string
 	Status       string
@@ -73,7 +83,7 @@ func (s *Service) bson(f Filter) bson.D {
 
 // List returns up to limit sheets after the given ID (ascending).
 func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]View, error) {
-	shs, err := mongox.Page[Sheet](ctx, s.Store.Sheets, s.bson(f), after, limit)
+	shs, err := mongox.PageBy[Sheet](ctx, s.Store.Sheets, s.bson(f), f.Order, after, limit)
 	if err != nil {
 		return nil, unavailable(err)
 	}

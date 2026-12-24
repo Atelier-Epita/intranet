@@ -100,7 +100,7 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 }
 
 func (h *Handler) listInvoices(c *gin.Context) {
-	limit, after, ok := httpx.PageParams(c)
+	limit, after, order, ok := httpx.SortParams(c, invoice.Sorts)
 	var q docQuery
 	if !ok || !httpx.BindQuery(c, &q) {
 		return
@@ -117,13 +117,13 @@ func (h *Handler) listInvoices(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	f := invoice.Filter{Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Order: q.Order, Statuses: statuses(q.Status), Kind: q.Kind,
+	f := invoice.Filter{Sort: order, Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Order: q.Order, Statuses: statuses(q.Status), Kind: q.Kind,
 		Overdue: q.Overdue, DueBefore: q.DueBefore, DueAfter: q.DueAfter, Transmissions: statuses(q.Transmission), Query: q.Q}
 	items, err := h.Invoices.List(ctx, f, after, limit+1)
 	if err == nil {
 		err = h.withProvisional(ctx, items)
 	}
-	h.invoices().sendPage(c, items, err, limit)
+	h.invoices().sendPage(c, items, err, limit, order)
 }
 
 // withProvisional sets the provisionally settled amount of the open invoices, capped at what is

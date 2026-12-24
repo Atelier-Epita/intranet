@@ -10,6 +10,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/pkg/text"
@@ -98,8 +99,17 @@ func (s *Service) ByCode(ctx context.Context, code string) (Promotion, error) {
 	return store.Load[Promotion](ctx, s.Store.Promotions, mongox.NotDeleted(store.By("code_key", key)), notFound())
 }
 
+// Sorts are the sort orders of the promotion list.
+var Sorts = pagination.Sortable{
+	"name":     {Key: "name", Text: true},
+	"scope":    {Key: "scope"},
+	"stacking": {Key: "stacking"},
+	"status":   {Key: "active"},
+}
+
 // Filter narrows a promotion list.
 type Filter struct {
+	Order   *pagination.Order
 	Query   string
 	Active  *bool
 	Deleted bool
@@ -114,5 +124,5 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 	if m := text.Match(f.Query); m != nil {
 		d = append(d, bson.E{Key: "search_terms", Value: m})
 	}
-	return store.Page[Promotion](ctx, s.Store.Promotions, d, after, limit)
+	return store.PageBy[Promotion](ctx, s.Store.Promotions, d, f.Order, after, limit)
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/layout"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
@@ -102,11 +103,11 @@ func (d docs[T]) send(c *gin.Context, status int, doc T, err error) {
 }
 
 // sendPage writes a page of documents fetched with limit+1, or fails with err.
-func (d docs[T]) sendPage(c *gin.Context, items []T, err error, limit int) {
+func (d docs[T]) sendPage(c *gin.Context, items []T, err error, limit int, order *pagination.Order) {
 	if err == nil {
 		withCaps(d.h, c.Request.Context(), items[:min(len(items), limit)], d.caps)
 	}
-	httpx.WritePage(c, items, err, limit, func(doc T) string { return doc.ARN().Leaf().ID })
+	httpx.WriteSorted(c, items, err, limit, order, func(doc T) string { return doc.ARN().Leaf().ID })
 }
 
 func (d docs[T]) get(c *gin.Context) {

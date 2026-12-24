@@ -92,7 +92,7 @@ func (h *Handler) registerQuotes(g *gin.RouterGroup) {
 }
 
 func (h *Handler) listQuotes(c *gin.Context) {
-	limit, after, ok := httpx.PageParams(c)
+	limit, after, order, ok := httpx.SortParams(c, quote.Sorts)
 	var q docQuery
 	if !ok || !httpx.BindQuery(c, &q) {
 		return
@@ -103,9 +103,9 @@ func (h *Handler) listQuotes(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	items, err := h.Quotes.List(ctx, quote.Filter{Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Order: q.Order,
+	items, err := h.Quotes.List(ctx, quote.Filter{Sort: order, Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Order: q.Order,
 		Statuses: statuses(q.Status), Query: q.Q}, after, limit+1)
-	h.quotes().sendPage(c, items, err, limit)
+	h.quotes().sendPage(c, items, err, limit, order)
 }
 
 func (h *Handler) convertQuote(c *gin.Context) {

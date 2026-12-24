@@ -211,6 +211,7 @@ paths:
         - {name: to, in: query, schema: {type: string, format: date}, description: Booking date upper bound (inclusive)}
         - {name: direction, in: query, schema: {type: string, enum: [credit, debit]}}
         - $ref: '#/components/parameters/limit'
+        - {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: latest booking date first)', schema: {type: string, enum: [amount, '-amount', counterparty, '-counterparty', date, '-date']}}
         - $ref: '#/components/parameters/cursor'
       responses:
         '200':

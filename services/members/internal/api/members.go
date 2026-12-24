@@ -37,7 +37,7 @@ func (h *Handler) filter(c *gin.Context, perm string) (member.Filter, bool) {
 }
 
 func (h *Handler) list(c *gin.Context) {
-	limit, after, ok := httpx.PageParams(c)
+	limit, after, order, ok := httpx.SortParams(c, member.Sorts)
 	if !ok {
 		return
 	}
@@ -45,8 +45,9 @@ func (h *Handler) list(c *gin.Context) {
 	if !ok {
 		return
 	}
+	f.Order = order
 	vs, err := h.Members.List(c.Request.Context(), f, after, limit+1)
-	httpx.WritePage(c, vs, err, limit, func(v member.View) string { return v.ID })
+	httpx.WriteSorted(c, vs, err, limit, order, func(v member.View) string { return v.ID })
 }
 
 func (h *Handler) create(c *gin.Context) {

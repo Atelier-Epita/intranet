@@ -9,6 +9,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
@@ -29,6 +30,12 @@ func Find[T any](ctx context.Context, c *mongo.Collection, filter bson.D, opts .
 // Page reads up to limit documents matching filter after the given _id, ascending.
 func Page[T any](ctx context.Context, c *mongo.Collection, filter bson.D, after string, limit int) ([]T, error) {
 	out, err := mongox.Page[T](ctx, c, filter, after, limit)
+	return out, Unavailable(err)
+}
+
+// PageBy is Page in the given order (nil: by _id).
+func PageBy[T any](ctx context.Context, c *mongo.Collection, filter bson.D, o *pagination.Order, after string, limit int) ([]T, error) {
+	out, err := mongox.PageBy[T](ctx, c, filter, o, after, limit)
 	return out, Unavailable(err)
 }
 

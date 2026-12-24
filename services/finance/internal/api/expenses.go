@@ -81,7 +81,7 @@ func (h *Handler) expenseApprover(ctx context.Context, e expense.Expense) error 
 }
 
 func (h *Handler) listExpenses(c *gin.Context) {
-	limit, after, ok := httpx.PageParams(c)
+	limit, after, order, ok := httpx.SortParams(c, expense.Sorts)
 	var q workflowQuery
 	if !ok || !httpx.BindQuery(c, &q) {
 		return
@@ -92,7 +92,7 @@ func (h *Handler) listExpenses(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	items, err := h.Expenses.List(ctx, expense.Filter{Scope: scope, UserID: user, Mine: q.Mine, Site: q.Site, Project: q.Project,
+	items, err := h.Expenses.List(ctx, expense.Filter{Order: order, Scope: scope, UserID: user, Mine: q.Mine, Site: q.Site, Project: q.Project,
 		Status: q.Status, Budget: q.Budget}, after, limit+1)
-	h.expenses().sendPage(c, items, err, limit)
+	h.expenses().sendPage(c, items, err, limit, order)
 }

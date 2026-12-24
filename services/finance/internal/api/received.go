@@ -49,7 +49,7 @@ func (h *Handler) attachReceived(ctx context.Context, r einvoice.Received, in at
 }
 
 func (h *Handler) listReceived(c *gin.Context) {
-	limit, after, ok := httpx.PageParams(c)
+	limit, after, order, ok := httpx.SortParams(c, einvoice.Sorts)
 	var q struct {
 		Status string `form:"status" binding:"max=200"`
 		Q      string `form:"q" binding:"max=100"`
@@ -66,8 +66,8 @@ func (h *Handler) listReceived(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	items, err := h.EInvoicing.List(ctx, einvoice.Filter{Statuses: statuses(q.Status), Query: q.Q}, after, limit+1)
-	h.received().sendPage(c, items, err, limit)
+	items, err := h.EInvoicing.List(ctx, einvoice.Filter{Order: order, Statuses: statuses(q.Status), Query: q.Q}, after, limit+1)
+	h.received().sendPage(c, items, err, limit, order)
 }
 
 // platformStatus answers the readers of the settings.

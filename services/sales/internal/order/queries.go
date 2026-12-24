@@ -10,6 +10,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/pkg/text"
 	"github.com/Atelier-Epita/intranet/services/sales/internal/store"
@@ -47,8 +48,19 @@ func (s *Service) Delete(ctx context.Context, o Order) error {
 	return s.put(ctx, &o, write{action: "delete", event: "deleted"})
 }
 
+// Sorts are the sort orders of the order list.
+var Sorts = pagination.Sortable{
+	"date":     {Key: "created_at"},
+	"delivery": {Key: "delivery_date"},
+	"number":   {Key: "number"},
+	"site":     {Key: "site_id"},
+	"status":   {Key: "status"},
+	"total":    {Key: "totals.gross_cents"},
+}
+
 // Filter narrows an order list.
 type Filter struct {
+	Order    *pagination.Order
 	Scope    authzclient.Scope
 	Site     string
 	Customer string
@@ -65,7 +77,7 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 	if m := text.Match(f.Query); m != nil {
 		d = append(d, bson.E{Key: "search_terms", Value: m})
 	}
-	return store.Page[Order](ctx, s.Store.Orders, store.InScope(d, f.Scope, false), after, limit)
+	return store.PageBy[Order](ctx, s.Store.Orders, store.InScope(d, f.Scope, false), f.Order, after, limit)
 }
 
 // Revisions returns the revisions of an order, latest first.

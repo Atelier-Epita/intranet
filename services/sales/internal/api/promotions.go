@@ -24,14 +24,14 @@ func (h *Handler) registerPromotions(g *gin.RouterGroup) {
 		return found(c, p, err)
 	}
 	g.GET("", func(c *gin.Context) {
-		limit, after, ok := httpx.PageParams(c)
+		limit, after, order, ok := httpx.SortParams(c, promotion.Sorts)
 		var q promotionQuery
 		if !ok || !httpx.BindQuery(c, &q) || !h.allowList(c, PermPromotionRead, PermPromotionDelete, promotion.Type, q.Deleted) {
 			return
 		}
-		ps, err := h.Promotions.List(c.Request.Context(), promotion.Filter{Query: q.Query, Active: flag(q.Active), Deleted: q.Deleted},
+		ps, err := h.Promotions.List(c.Request.Context(), promotion.Filter{Order: order, Query: q.Query, Active: flag(q.Active), Deleted: q.Deleted},
 			after, limit+1)
-		httpx.WritePage(c, ps, err, limit, func(p promotion.Promotion) string { return p.ID })
+		httpx.WriteSorted(c, ps, err, limit, order, func(p promotion.Promotion) string { return p.ID })
 	})
 	g.POST("", bind(func(c *gin.Context, in promotion.Input) {
 		if h.allow(c, PermPromotionCreate, promotion.Type) {

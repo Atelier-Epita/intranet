@@ -20,7 +20,7 @@ type credentials struct {
 }
 
 func (h *Handler) listDevices(c *gin.Context) {
-	limit, after, ok := httpx.PageParams(c)
+	limit, after, order, ok := httpx.SortParams(c, device.Sorts)
 	if !ok {
 		return
 	}
@@ -33,9 +33,9 @@ func (h *Handler) listDevices(c *gin.Context) {
 	if !ok {
 		return
 	}
-	f := device.Filter{All: s.All, Sites: s.Sites, IDs: s.IDs, Site: c.Query("site"), Kind: kind, Status: status}
+	f := device.Filter{Order: order, All: s.All, Sites: s.Sites, IDs: s.IDs, Site: c.Query("site"), Kind: kind, Status: status}
 	ds, err := h.Devices.List(c.Request.Context(), f, after, limit+1)
-	httpx.WritePage(c, ds, err, limit, func(d model.Device) string { return d.ID })
+	httpx.WriteSorted(c, ds, err, limit, order, func(d model.Device) string { return d.ID })
 }
 
 func (h *Handler) register(c *gin.Context) {

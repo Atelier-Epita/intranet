@@ -121,7 +121,7 @@ func (h *Handler) allowSite(c *gin.Context, perm, site string) bool {
 }
 
 func (h *Handler) listPayments(c *gin.Context) {
-	limit, after, ok := httpx.PageParams(c)
+	limit, after, order, ok := httpx.SortParams(c, payment.Sorts)
 	if !ok {
 		return
 	}
@@ -136,12 +136,12 @@ func (h *Handler) listPayments(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	items, err := h.Payments.List(ctx, payment.Filter{Scope: scope, Site: site, Document: doc}, after, limit+1)
+	items, err := h.Payments.List(ctx, payment.Filter{Order: order, Scope: scope, Site: site, Document: doc}, after, limit+1)
 	rec := h.Store.Record(ctx, "finance.payment.list", access.Collection(access.TypePayment, auditSite(site)).String())
 	if ids.Valid(doc) {
 		rec = rec.WithRef("document", doc)
 	}
-	httpx.WritePage(c, items, h.audited(ctx, err, rec), limit, func(p payment.Payment) string { return p.ID })
+	httpx.WriteSorted(c, items, h.audited(ctx, err, rec), limit, order, func(p payment.Payment) string { return p.ID })
 }
 
 // recordPayment records the payment of the body, past dates included, for a caller holding perm
@@ -158,7 +158,7 @@ func (h *Handler) recordPayment(perm string) gin.HandlerFunc {
 }
 
 func (h *Handler) listTransactions(c *gin.Context) {
-	limit, after, ok := httpx.PageParams(c)
+	limit, after, order, ok := httpx.SortParams(c, payment.TxSorts)
 	if !ok {
 		return
 	}
@@ -167,10 +167,10 @@ func (h *Handler) listTransactions(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	items, err := h.Payments.ListTransactions(ctx, payment.TxFilter{Site: site, Status: c.Query("status"),
+	items, err := h.Payments.ListTransactions(ctx, payment.TxFilter{Order: order, Site: site, Status: c.Query("status"),
 		PendingReview: c.Query("review") == "pending"}, after, limit+1)
 	rec := h.Store.Record(ctx, "finance.transaction.list", access.Collection("transaction", auditSite(site)).String())
-	httpx.WritePage(c, items, h.audited(ctx, err, rec), limit, func(t payment.Transaction) string { return t.ID })
+	httpx.WriteSorted(c, items, h.audited(ctx, err, rec), limit, order, func(t payment.Transaction) string { return t.ID })
 }
 
 // transaction loads the bank transaction of the path for a treasurer of its site.

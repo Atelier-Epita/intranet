@@ -35,6 +35,7 @@ paths:
         - {name: site, in: query, schema: {type: string}}
         - {name: include_deleted, in: query, description: Requires members.member.delete, schema: {type: boolean}}
         - $ref: '#/components/parameters/limit'
+        - {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: ID)', schema: {type: string, enum: [email, '-email', name, '-name', status, '-status']}}
         - $ref: '#/components/parameters/cursor'
       responses:
         '200': {$ref: '#/components/responses/MemberPage'}

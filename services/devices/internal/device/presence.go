@@ -7,6 +7,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/devices/internal/model"
 )
@@ -114,8 +115,18 @@ func (s *Service) Polled(ctx context.Context, d model.Device, st *model.PrinterS
 	return s.setStatus(ctx, &d, status, set)
 }
 
+// Sorts are the sort orders of the device list.
+var Sorts = pagination.Sortable{
+	"kind":   {Key: "kind"},
+	"name":   {Key: "name", Text: true},
+	"seen":   {Key: "last_seen_at"},
+	"site":   {Key: "site_id"},
+	"status": {Key: "status"},
+}
+
 // Filter selects devices in a list.
 type Filter struct {
+	Order *pagination.Order
 	// All, Sites and IDs come from the read scope of the caller.
 	All    bool
 	Sites  []string
@@ -139,7 +150,7 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 			q = append(q, bson.E{Key: k, Value: v})
 		}
 	}
-	ds, err := mongox.Page[model.Device](ctx, s.Store.Devices, q, after, limit)
+	ds, err := mongox.PageBy[model.Device](ctx, s.Store.Devices, q, f.Order, after, limit)
 	if err != nil {
 		return nil, unavailable(err)
 	}

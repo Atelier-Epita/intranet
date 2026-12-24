@@ -9,11 +9,20 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 )
 
+// Sorts are the sort orders of the member list.
+var Sorts = pagination.Sortable{
+	"email":  {Key: "workspace_email"},
+	"name":   {Key: "display_name", Text: true},
+	"status": {Key: "status"},
+}
+
 // Filter narrows a member list. Scope restricts results to what the caller may read.
 type Filter struct {
+	Order          *pagination.Order
 	Query          string
 	Status         string
 	Pole           string
@@ -61,7 +70,7 @@ func (f Filter) bson() bson.D {
 
 // List returns up to limit members after the given ID (ascending).
 func (s *Service) List(ctx context.Context, f Filter, after string, limit int) ([]View, error) {
-	ms, err := mongox.Page[Member](ctx, s.Store.Members, f.bson(), after, limit)
+	ms, err := mongox.PageBy[Member](ctx, s.Store.Members, f.bson(), f.Order, after, limit)
 	if err != nil {
 		return nil, unavailable(err)
 	}

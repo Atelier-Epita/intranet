@@ -97,7 +97,7 @@ func (h *Handler) canReadPurchase(ctx context.Context, p purchase.Purchase) erro
 }
 
 func (h *Handler) listPurchases(c *gin.Context) {
-	limit, after, ok := httpx.PageParams(c)
+	limit, after, order, ok := httpx.SortParams(c, purchase.Sorts)
 	var q workflowQuery
 	if !ok || !httpx.BindQuery(c, &q) {
 		return
@@ -108,7 +108,7 @@ func (h *Handler) listPurchases(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	items, err := h.Purchases.List(ctx, purchase.Filter{Scope: scope, UserID: user, Mine: q.Mine, Site: q.Site, Project: q.Project,
+	items, err := h.Purchases.List(ctx, purchase.Filter{Order: order, Scope: scope, UserID: user, Mine: q.Mine, Site: q.Site, Project: q.Project,
 		Statuses: statuses(q.Status), Budget: q.Budget, Query: q.Q}, after, limit+1)
-	h.purchases().sendPage(c, items, err, limit)
+	h.purchases().sendPage(c, items, err, limit, order)
 }

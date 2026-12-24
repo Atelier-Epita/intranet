@@ -38,7 +38,7 @@ func (h *Handler) scope(ctx context.Context) (authzclient.Scope, error) {
 }
 
 func (h *Handler) list(c *gin.Context) {
-	limit, after, ok := httpx.PageParams(c)
+	limit, after, order, ok := httpx.SortParams(c, project.Sorts)
 	if !ok {
 		return
 	}
@@ -51,7 +51,7 @@ func (h *Handler) list(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	f := project.Filter{UserID: uid(ctx), Mine: q.Mine, Site: q.Site, Status: q.Status, Tag: q.Tag, Customer: q.Customer, Query: q.Query}
+	f := project.Filter{Order: order, UserID: uid(ctx), Mine: q.Mine, Site: q.Site, Status: q.Status, Tag: q.Tag, Customer: q.Customer, Query: q.Query}
 	if f.Mine && f.UserID == "" {
 		httpx.Fail(c, problem.Forbidden("a user session is required"))
 		return
@@ -65,7 +65,7 @@ func (h *Handler) list(c *gin.Context) {
 		f.Scope = s
 	}
 	items, err := h.Projects.List(ctx, f, after, limit+1)
-	httpx.WritePage(c, items, err, limit, func(p project.Project) string { return p.ID })
+	httpx.WriteSorted(c, items, err, limit, order, func(p project.Project) string { return p.ID })
 }
 
 func (h *Handler) create(c *gin.Context) {

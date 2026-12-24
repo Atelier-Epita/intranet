@@ -90,6 +90,7 @@ paths:
         - {name: tag, in: query, schema: {type: string}}
         - {name: customer, in: query, schema: {type: string}, description: Customer ID}
         - $ref: '#/components/parameters/limit'
+        - {name: sort, in: query, description: 'Sort order, descending with a leading "-" (default: ID)', schema: {type: string, enum: [name, '-name', site, '-site', status, '-status', updated, '-updated']}}
         - $ref: '#/components/parameters/cursor'
       responses:
         '200':

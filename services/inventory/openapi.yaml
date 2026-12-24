@@ -112,8 +112,8 @@ paths:
       parameters:
         - name: sort
           in: query
-          schema: {type: string, enum: [recent_usage]}
-          description: Latest checkout, return or consumption first; items without recorded usage follow by descending ID. Omit for ascending ID order. Cursors cannot be reused across sort modes.
+          description: 'Sort order, descending with a leading "-"; recent_usage puts the last used items first (default: ID)'
+          schema: {type: string, enum: [code, '-code', kind, '-kind', name, '-name', quantity, '-quantity', site, '-site', status, '-status', updated, '-updated', recent_usage]}
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/cursor'
         - $ref: '#/components/parameters/q'

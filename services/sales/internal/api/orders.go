@@ -82,7 +82,7 @@ func (h *Handler) loadOrder(c *gin.Context, perm string) (order.Order, bool) {
 }
 
 func (h *Handler) listOrders(c *gin.Context) {
-	limit, after, ok := httpx.PageParams(c)
+	limit, after, sorted, ok := httpx.SortParams(c, order.Sorts)
 	var q orderQuery
 	if !ok || !httpx.BindQuery(c, &q) {
 		return
@@ -92,7 +92,7 @@ func (h *Handler) listOrders(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	f := order.Filter{Scope: scope, Site: q.Site, Customer: q.Customer, Query: q.Query}
+	f := order.Filter{Order: sorted, Scope: scope, Site: q.Site, Customer: q.Customer, Query: q.Query}
 	if q.Status != "" {
 		f.Statuses = strings.Split(q.Status, ",")
 	}
@@ -101,7 +101,7 @@ func (h *Handler) listOrders(c *gin.Context) {
 	if err == nil {
 		vs, err = h.views(c, list...)
 	}
-	httpx.WritePage(c, vs, err, limit, func(v orderView) string { return v.ID })
+	httpx.WriteSorted(c, vs, err, limit, sorted, func(v orderView) string { return v.ID })
 }
 
 func (h *Handler) registerOrders(g *gin.RouterGroup) {

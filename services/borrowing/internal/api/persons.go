@@ -56,7 +56,7 @@ func (h *Handler) loadPerson(c *gin.Context, perm string) (person.Person, bool) 
 }
 
 func (h *Handler) listPersons(c *gin.Context) {
-	limit, after, ok := httpx.PageParams(c)
+	limit, after, order, ok := httpx.SortParams(c, person.Sorts)
 	if !ok {
 		return
 	}
@@ -66,13 +66,13 @@ func (h *Handler) listPersons(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	f := person.Filter{Scope: scope, Query: c.Query("q"), Status: c.Query("status"), Site: c.Query("site")}
+	f := person.Filter{Order: order, Scope: scope, Query: c.Query("q"), Status: c.Query("status"), Site: c.Query("site")}
 	if f.Status != "" && !slices.Contains([]string{person.StatusActive, person.StatusArchived, person.StatusShredded}, f.Status) {
 		httpx.Fail(c, problem.Validation(map[string]string{"status": "oneof"}))
 		return
 	}
 	items, err := h.Persons.List(ctx, f, after, limit+1)
-	httpx.WritePage(c, items, err, limit, func(v person.View) string { return v.ID })
+	httpx.WriteSorted(c, items, err, limit, order, func(v person.View) string { return v.ID })
 }
 
 func (h *Handler) createPerson(c *gin.Context) {

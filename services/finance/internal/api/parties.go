@@ -40,13 +40,13 @@ func (h *Handler) registerParties(g *gin.RouterGroup, s *party.Service) {
 		return p, true
 	}
 	g.GET("", func(c *gin.Context) {
-		limit, after, ok := httpx.PageParams(c)
+		limit, after, order, ok := httpx.SortParams(c, party.Sorts)
 		var q partyQuery
 		if !ok || !httpx.BindQuery(c, &q) || !allow(c, "read") {
 			return
 		}
-		items, err := s.List(c.Request.Context(), party.Filter{Query: q.Query, Kind: q.Kind, UserID: q.User}, after, limit+1)
-		httpx.WritePage(c, items, err, limit, func(p party.Party) string { return p.ID })
+		items, err := s.List(c.Request.Context(), party.Filter{Order: order, Query: q.Query, Kind: q.Kind, UserID: q.User}, after, limit+1)
+		httpx.WriteSorted(c, items, err, limit, order, func(p party.Party) string { return p.ID })
 	})
 	g.POST("", func(c *gin.Context) {
 		var in party.Input

@@ -13,6 +13,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/ids"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
@@ -129,8 +130,16 @@ func (s *Service) convert(ctx context.Context, p Party, fn func(ctx context.Cont
 	return p, nil
 }
 
+// Sorts are the sort orders of the party lists. Names are encrypted for individuals, so the store cannot sort by them.
+var Sorts = pagination.Sortable{
+	"account": {Key: "account_code"},
+	"created": {Key: "created_at"},
+	"kind":    {Key: "kind"},
+}
+
 // Filter narrows a list.
 type Filter struct {
+	Order  *pagination.Order
 	Query  string
 	Kind   string
 	UserID string
@@ -142,7 +151,7 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 	if q := s.Store.Index.Query(f.Query); len(q) > 0 {
 		d = append(d, bson.E{Key: "search_terms", Value: bson.D{{Key: "$all", Value: q}}})
 	}
-	ps, err := store.Page[Party](ctx, s.coll(), d, after, limit)
+	ps, err := store.PageBy[Party](ctx, s.coll(), d, f.Order, after, limit)
 	if err != nil {
 		return nil, err
 	}

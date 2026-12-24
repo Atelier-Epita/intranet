@@ -18,8 +18,16 @@ import (
 // NoCategory is the category filter of the products without a category.
 const NoCategory = "none"
 
+// ProductSorts are the sort orders of the product list, instead of the default one.
+var ProductSorts = pagination.Sortable{
+	"kind":   {Key: "kind"},
+	"name":   {Key: "name", Text: true},
+	"status": {Key: "active"},
+}
+
 // ProductFilter narrows a product list.
 type ProductFilter struct {
+	Order *pagination.Order
 	Query string
 	// CategoryID is a category or NoCategory; Descendants adds the products of its subcategories.
 	CategoryID  string
@@ -33,7 +41,7 @@ type ProductFilter struct {
 // ByPosition reports whether the list is the content of one category, sorted by position then ID
 // instead of ID.
 func (f ProductFilter) ByPosition() bool {
-	return f.CategoryID != "" && (!f.Descendants || f.CategoryID == NoCategory)
+	return f.Order == nil && f.CategoryID != "" && (!f.Descendants || f.CategoryID == NoCategory)
 }
 
 // Cursor returns the cursor of p in the list.
@@ -69,7 +77,13 @@ func (s *Service) listProducts(ctx context.Context, f ProductFilter, after *pagi
 		}
 		return s.byPosition(ctx, append(d, bson.E{Key: "category_id", Value: category}), after, limit)
 	}
-	if f.CategoryID != "" {
+	switch {
+	case f.CategoryID == "":
+	case f.CategoryID == NoCategory:
+		d = append(d, bson.E{Key: "category_id", Value: nil}) // the field is missing
+	case !f.Descendants:
+		d = append(d, bson.E{Key: "category_id", Value: f.CategoryID})
+	default:
 		t, err := s.Tree(ctx)
 		if err != nil {
 			return nil, err
@@ -80,7 +94,7 @@ func (s *Service) listProducts(ctx context.Context, f ProductFilter, after *pagi
 	if after != nil {
 		id = after.ID
 	}
-	return store.Page[Product](ctx, s.Store.Products, d, id, limit)
+	return store.PageBy[Product](ctx, s.Store.Products, d, f.Order, id, limit)
 }
 
 // byPosition pages in (position, ID) order. The products stored before positions existed have none

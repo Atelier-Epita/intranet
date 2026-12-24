@@ -37,7 +37,7 @@ func (h *Handler) registerItems(g *gin.RouterGroup) {
 }
 
 type itemQuery struct {
-	Sort           string `form:"sort" binding:"omitempty,oneof=recent_usage"`
+	Sort           string `form:"sort" binding:"max=32"`
 	Query          string `form:"q" binding:"max=128"`
 	Site           string `form:"site" binding:"max=64"`
 	Location       string `form:"location" binding:"max=64"`
@@ -90,16 +90,17 @@ func (h *Handler) listItems(c *gin.Context) {
 		c.JSON(http.StatusOK, pagination.NewPage(items, p.Limit, item.RecentCursor))
 		return
 	}
-	if p.After != nil && p.After.Key != "" {
-		httpx.Fail(c, problem.BadRequest("invalid_cursor", "cursor does not match ID sorting"))
+	if p.After != nil && p.After.Key != "" && p.After.Sort == "" {
+		httpx.Fail(c, problem.BadRequest("invalid_cursor", "cursor does not match the sort order"))
 		return
 	}
-	after := ""
-	if p.After != nil {
-		after = p.After.ID
+	limit, after, order, ok := httpx.SortParams(c, item.Sorts)
+	if !ok {
+		return
 	}
-	items, err := h.Items.List(c.Request.Context(), f, after, p.Limit+1)
-	httpx.WritePage(c, items, err, p.Limit, func(it item.Item) string { return it.ID })
+	f.Order = order
+	items, err := h.Items.List(c.Request.Context(), f, after, limit+1)
+	httpx.WriteSorted(c, items, err, limit, order, func(it item.Item) string { return it.ID })
 }
 
 func (h *Handler) createItem(c *gin.Context) {

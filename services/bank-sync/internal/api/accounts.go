@@ -46,7 +46,12 @@ func (h *Handler) listTransactions(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	if p.After != nil {
+	order, err := bank.TxSorts.Parse(c.Query("sort"), p.After)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	if order == nil && p.After != nil {
 		if _, err := time.Parse(time.DateOnly, p.After.Key); err != nil {
 			httpx.Fail(c, problem.BadRequest("invalid_cursor", "cursor is malformed"))
 			return
@@ -58,12 +63,16 @@ func (h *Handler) listTransactions(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	f := bank.TxFilter{Scope: scope, Site: site, Account: c.Query("account"), From: c.Query("from"), To: c.Query("to"),
+	f := bank.TxFilter{Order: order, Scope: scope, Site: site, Account: c.Query("account"), From: c.Query("from"), To: c.Query("to"),
 		Direction: c.Query("direction")}
 	items, err := h.Bank.Transactions(ctx, f, p.After, p.Limit+1)
 	err = h.audited(ctx, err, h.listRecord(ctx, "bank.transaction.list", site, map[string]string{"account": f.Account}))
 	if err != nil {
 		httpx.Fail(c, err)
+		return
+	}
+	if order != nil {
+		httpx.WriteSorted(c, items, nil, p.Limit, order, nil)
 		return
 	}
 	c.JSON(http.StatusOK, pagination.NewPage(items, p.Limit, func(v bank.Transaction) pagination.Cursor {

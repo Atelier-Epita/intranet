@@ -9,13 +9,26 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/authzclient"
 	"github.com/Atelier-Epita/intranet/pkg/mongox"
+	"github.com/Atelier-Epita/intranet/pkg/pagination"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/pkg/text"
 	"github.com/Atelier-Epita/intranet/services/inventory/internal/store"
 )
 
+// Sorts are the sort orders of the item list, besides RecentUsage.
+var Sorts = pagination.Sortable{
+	"code":     {Key: "short_code"},
+	"kind":     {Key: "kind"},
+	"name":     {Key: "name", Text: true},
+	"quantity": {Key: "quantity"},
+	"site":     {Key: "site_id"},
+	"status":   {Key: "status"},
+	"updated":  {Key: "updated_at"},
+}
+
 // Filter narrows an item list. Scope restricts results to what the caller may read.
 type Filter struct {
+	Order          *pagination.Order
 	Sort           string
 	Query          string
 	Site           string
@@ -62,7 +75,7 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 	if err != nil {
 		return nil, err
 	}
-	out, err := mongox.Page[Item](ctx, s.Store.Items, d, after, limit)
+	out, err := mongox.PageBy[Item](ctx, s.Store.Items, d, f.Order, after, limit)
 	return out, unavailable(err)
 }
 
