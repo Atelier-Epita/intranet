@@ -21,6 +21,10 @@ info:
     (EN 16931 CII XML embedded, PDF/A-3B, validated offline) is rendered deterministically and archived through the
     files service (owner `atl:finance:<site>:invoice/<id>`); failures are retried by a background job.
 
+    E-invoicing: with an approved platform (AFNOR XP Z12-013 API), issued invoices, the payments on services
+    and the answers to supplier invoices are queued with the write and sent by a background job, which also
+    reads the lifecycle statuses and the supplier invoices (`received-invoices`). Invoices are never signed.
+
     Quotes: `draft → sent → signed` (or `rejected`, `expired`). The customer signs in Documenso; only signed
     quotes are converted into invoices.
 
@@ -41,11 +45,11 @@ info:
     `finance.payment.record` (site, sensitive); bank transactions are read and matched with
     `finance.payment.confirm` (site, sensitive).
 
-    ARNs: `atl:finance:<site>:<type>/<id>` (customer and supplier: site `*`).
+    ARNs: `atl:finance:<site>:<type>/<id>` (customer, supplier and received_invoice: site `*`).
 
     Events: `finance.invoice.v1`, `finance.quote.v1`, `finance.payment.v1`, `finance.purchase.v1`
     (incl. `finance.purchase.received` for inventory), `finance.expense.v1`, `finance.budget.v1`,
-    `finance.customer.v1`, `finance.supplier.v1` (identity of individuals encrypted). Consumes
+    `finance.received_invoice.v1`, `finance.customer.v1`, `finance.supplier.v1` (identity of individuals encrypted). Consumes
     `bank.transaction.v1` (`bank.transaction.imported`) and `signatures.envelope.v1`.
 servers:
   - url: https://api.atelier-maker.fr
@@ -59,6 +63,7 @@ tags:
   - name: quotes
   - name: quote-templates
   - name: invoices
+  - name: received-invoices
   - name: payments
   - name: purchases
   - name: expenses
@@ -412,6 +417,7 @@ paths:
       parameters: [{$ref: '#/components/parameters/site'}, {$ref: '#/components/parameters/project'}, {$ref: '#/components/parameters/customer'}, {$ref: '#/components/parameters/order'},
         {name: status, in: query, description: 'One or several statuses, comma separated (OR), e.g. `issued,partially_paid`', schema: {type: string, maxLength: 200}},
         {name: kind, in: query, schema: {type: string, enum: [invoice, credit_note]}},
+        {name: transmission, in: query, description: 'One or several states of the transmission to the approved platform, comma separated (OR)', schema: {type: string, maxLength: 200}},
         {name: overdue, in: query, description: 'Only unpaid invoices (issued, partially_paid) whose due date is before today (Europe/Paris)', schema: {type: boolean}},
         {name: due_before, in: query, description: Due date on or before (inclusive), schema: {type: string, format: date}},
         {name: due_after, in: query, description: Due date on or after (inclusive), schema: {type: string, format: date}},
@@ -482,7 +488,7 @@ paths:
       tags: [invoices]
       operationId: issueInvoice
       summary: Issue a draft (gap-free number, frozen identities, sales entry, PDF archiving)
-      description: '409 `seller_incomplete` when the organisation legal name, SIRET, address or the finance VAT number is missing; 409 `credit_exceeds_invoice` for a credit note above what is left to credit.'
+      description: '409 `seller_incomplete` when the organisation legal name, SIRET, address or, to charge VAT, the finance VAT number is missing; 409 `credit_exceeds_invoice` for a credit note above what is left to credit; 422 with the codes of the blocking checks of the buyer (see `checks`).'
       x-permission: finance.invoice.issue (sensitive)
       responses:
         '200': {$ref: '#/components/responses/Invoice'}
@@ -508,42 +514,24 @@ paths:
       responses:
         '201': {$ref: '#/components/responses/Invoice'}
         default: {$ref: '#/components/responses/Problem'}
-  /v1/finance/invoices/{id}/signature:
+  /v1/finance/invoices/{id}/checks:
     parameters: [{$ref: '#/components/parameters/id'}]
-    post:
-      tags: [invoices]
-      operationId: requestInvoiceSignature
-      summary: Send a copy of an issued invoice to the Atelier and the customer for electronic signature
-      description: 'The caller signs for the Atelier. The signed copy is kept beside the legal Factur-X document, which does not change; status and payments do not depend on it.'
-      x-permission: finance.invoice.issue (signed-in user)
-      requestBody: {content: {application/json: {schema: {$ref: '#/components/schemas/SignatureInput'}}}}
-      responses:
-        '200': {$ref: '#/components/responses/Invoice'}
-        default: {$ref: '#/components/responses/Problem'}
     get:
       tags: [invoices]
-      operationId: getInvoiceSignature
-      summary: Progress of the signature request, with the signing sessions the caller may hand over
-      x-internal: true
-      x-permission: finance.invoice.issue
+      operationId: checkInvoice
+      summary: What is missing or wrong before issuing a draft (409 invoice_issued once issued)
+      x-permission: finance.invoice.issue or finance.invoice.update
       responses:
-        '200': {description: Signers, content: {application/json: {schema: {$ref: '#/components/schemas/SignatureStatus'}}}}
+        '200': {description: Checks, content: {application/json: {schema: {$ref: '#/components/schemas/InvoiceChecks'}}}}
         default: {$ref: '#/components/responses/Problem'}
-    delete:
-      tags: [invoices]
-      operationId: withdrawInvoiceSignature
-      summary: Cancel the signature request
-      x-permission: finance.invoice.issue
-      responses:
-        '200': {$ref: '#/components/responses/Invoice'}
-        default: {$ref: '#/components/responses/Problem'}
-  /v1/finance/invoices/{id}/signature/refresh:
+  /v1/finance/invoices/{id}/transmit:
     parameters: [{$ref: '#/components/parameters/id'}]
     post:
       tags: [invoices]
-      operationId: refreshInvoiceSignature
-      summary: Apply the outcome of the signature now
-      x-permission: finance.invoice.read
+      operationId: transmitInvoice
+      summary: Send an issued invoice to the approved e-invoicing platform (not sent yet, or rejected)
+      description: 'Issued invoices are sent by themselves when a platform is configured. 409 `not_transmittable`, or `platform_not_configured`.'
+      x-permission: finance.invoice.issue (sensitive)
       responses:
         '200': {$ref: '#/components/responses/Invoice'}
         default: {$ref: '#/components/responses/Problem'}
@@ -568,6 +556,61 @@ paths:
       x-permission: finance.invoice.read
       responses:
         '200': {description: XML, content: {application/xml: {schema: {type: string}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/e-invoicing:
+    get:
+      tags: [received-invoices]
+      operationId: getPlatformStatus
+      summary: State of the connection to the approved e-invoicing platform
+      x-permission: finance.invoice.read (site or organisation) or settings.organization.update
+      responses:
+        '200': {description: Status, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformStatus'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/received-invoices:
+    get:
+      tags: [received-invoices]
+      operationId: listReceivedInvoices
+      summary: Supplier invoices received through the approved platform
+      x-permission: finance.received_invoice.read
+      parameters: [{name: status, in: query, description: 'One or several statuses, comma separated (OR)', schema: {type: string, maxLength: 200}},
+        {name: q, in: query, description: 'Search: every token must match the number or the seller', schema: {type: string, maxLength: 100}},
+        {$ref: '#/components/parameters/limit'}, {$ref: '#/components/parameters/cursor'}]
+      responses:
+        '200': {description: Page of received invoices, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/ReceivedInvoice'}}, next_cursor: {type: string}}}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/received-invoices/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      tags: [received-invoices]
+      operationId: getReceivedInvoice
+      summary: Received invoice
+      x-permission: finance.received_invoice.read
+      responses:
+        '200': {$ref: '#/components/responses/ReceivedInvoice'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/received-invoices/{id}/answer:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [received-invoices]
+      operationId: answerReceivedInvoice
+      summary: Approve, dispute or refuse a received invoice; its seller is told through the platform
+      description: '409 `invalid_transition` once approved or refused, or to refuse an invoice attached to a purchase. A refusal is final and also sent to the tax administration.'
+      x-permission: finance.received_invoice.process
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ReceivedInvoiceAnswer'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/ReceivedInvoice'}
+        default: {$ref: '#/components/responses/Problem'}
+  /v1/finance/received-invoices/{id}/purchase:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      tags: [received-invoices]
+      operationId: attachReceivedInvoice
+      summary: Make a received invoice the supplier invoice of a purchase (as POST /v1/finance/purchases/{id}/invoice)
+      description: '409 `not_attachable` for a credit note, an unreadable, refused or attached invoice, or another currency than the euro; 409 `purchase_not_ready` unless the purchase is received with a supplier; 409 `supplier_mismatch`.'
+      x-permission: finance.received_invoice.process and finance.purchase.approve
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [purchase_id], properties: {purchase_id: {type: string}}}}}}
+      responses:
+        '200': {$ref: '#/components/responses/ReceivedInvoice'}
         default: {$ref: '#/components/responses/Problem'}
   /v1/finance/payments:
     get:
@@ -1062,6 +1105,7 @@ components:
     Party: {description: Customer or supplier, content: {application/json: {schema: {$ref: '#/components/schemas/Party'}}}}
     Quote: {description: Quote, content: {application/json: {schema: {$ref: '#/components/schemas/Quote'}}}}
     Invoice: {description: Invoice, content: {application/json: {schema: {$ref: '#/components/schemas/Invoice'}}}}
+    ReceivedInvoice: {description: Received invoice, content: {application/json: {schema: {$ref: '#/components/schemas/ReceivedInvoice'}}}}
     Payment: {description: Payment, content: {application/json: {schema: {$ref: '#/components/schemas/Payment'}}}}
     Purchase: {description: Purchase, content: {application/json: {schema: {$ref: '#/components/schemas/Purchase'}}}}
     Expense: {description: Expense claim, content: {application/json: {schema: {$ref: '#/components/schemas/Expense'}}}}
@@ -1097,7 +1141,8 @@ components:
     Settings:
       type: object
       properties:
-        vat_number: {type: string}
+        vat_number: {type: string, description: 'Empty for a seller who charges no VAT (franchise en base)'}
+        electronic_address: {type: string, description: 'Address in the e-invoicing directory, when it is not the SIREN'}
         late_penalty: {type: string}
         payment_terms_days: {type: integer, minimum: 0, maximum: 60}
         iban: {type: string}
@@ -1135,6 +1180,7 @@ components:
         siren: {type: string}
         siret: {type: string}
         vat_number: {type: string}
+        electronic_address: {type: string, pattern: '^\d{9}(_[A-Za-z0-9_.-]{1,100})?$', description: 'Address in the e-invoicing directory, when it is not the SIREN'}
         address: {$ref: '#/components/schemas/Address'}
         emails: {type: array, maxItems: 5, items: {type: string, format: email}}
         phone: {type: string}
@@ -1217,15 +1263,14 @@ components:
         breakdown: {type: array, items: {type: object, properties: {rate_bp: {type: integer}, base_cents: {type: integer}, vat_cents: {type: integer}}}}
     SignatureInput:
       type: object
-      description: People who sign, printed on the document (default to the customer and the organisation)
+      description: Person who signs, printed on the document (defaults to the customer)
       properties:
         customer_name: {type: string, maxLength: 120}
-        atelier_name: {type: string, maxLength: 120, description: Invoices only}
     SigningRequest:
       type: object
       description: Signature request in progress
       properties:
-        roles: {type: array, items: {type: string, enum: [atelier, customer]}}
+        roles: {type: array, items: {type: string, enum: [customer]}}
         requested_by: {type: string}
         requested_at: {type: string, format: date-time}
     Signature:
@@ -1245,11 +1290,11 @@ components:
             type: object
             required: [role]
             properties:
-              role: {type: string, enum: [atelier, customer]}
+              role: {type: string, enum: [customer]}
               signed_at: {type: string, format: date-time}
               session:
                 type: object
-                description: Absent once signed. The one of the Atelier is only given to the user who made the request
+                description: Absent once signed
                 properties: {token: {type: string}, signing_url: {type: string}, qr: {type: string, description: PNG data URL}}
     QuotePreviewInput:
       allOf:
@@ -1329,15 +1374,16 @@ components:
             capabilities:
               type: object
               description: Actions the caller may perform now (authz decisions and document state, computed per request)
-              properties: {edit: {type: boolean}, delete: {type: boolean}, issue: {type: boolean}, archive: {type: boolean}, credit: {type: boolean}, record_payment: {type: boolean}, request_signature: {type: boolean}, sign: {type: boolean}}
+              properties: {edit: {type: boolean}, delete: {type: boolean}, issue: {type: boolean}, archive: {type: boolean}, credit: {type: boolean}, record_payment: {type: boolean}, transmit: {type: boolean}}
             id: {type: string}
             version: {type: integer}
             kind: {type: string, enum: [invoice, credit_note]}
             status: {$ref: '#/components/schemas/InvoiceStatus'}
             imported: {type: boolean, description: Issued elsewhere and migrated with its original number and dates}
             number: {type: string}
-            signing: {$ref: '#/components/schemas/SigningRequest'}
-            signature: {$ref: '#/components/schemas/Signature'}
+            signature: {allOf: [{$ref: '#/components/schemas/Signature'}], description: Copy signed before invoices stopped being signed}
+            regime: {$ref: '#/components/schemas/InvoiceRegime'}
+            transmission: {$ref: '#/components/schemas/Transmission'}
             quote_id: {type: string}
             credited_invoice_id: {type: string}
             credited_number: {type: string}
@@ -1359,8 +1405,102 @@ components:
                 facturx: {type: boolean}
                 attempts: {type: integer}
                 last_error: {type: string}
-                platform_state: {type: string, description: E-invoicing platform adapter state (not_configured)}
             issued_at: {type: string, format: date-time}
+    InvoiceRegime:
+      type: string
+      enum: [b2b, b2c, b2bint, b2g]
+      description: 'How the tax administration learns about the invoice, from the customer: `b2b` e-invoicing between French businesses, `b2c` and `b2bint` e-reporting of sales to individuals and foreign businesses, `b2g` Chorus Pro (public sector, deposited by hand)'
+    Transmission:
+      type: object
+      description: Follow-up on the approved platform; absent on drafts and imported invoices
+      required: [state]
+      properties:
+        state: {type: string, enum: [not_configured, manual, pending, sent, accepted, rejected]}
+        flow_id: {type: string, description: Reference on the platform}
+        sent_at: {type: string, format: date-time}
+        reasons: {type: array, items: {$ref: '#/components/schemas/PlatformReason'}}
+        events: {type: array, items: {$ref: '#/components/schemas/LifecycleEvent'}}
+    PlatformReason:
+      type: object
+      description: Why the platform rejected a message
+      properties: {code: {type: string}, message: {type: string}}
+    LifecycleEvent:
+      type: object
+      description: Lifecycle status of an invoice (AFNOR XP Z12-012), oldest first
+      required: [code, at]
+      properties:
+        code: {type: string, description: 'Status code, e.g. 204 taken in charge, 205 approved, 207 disputed, 210 refused, 212 collected, 213 rejected'}
+        at: {type: string, format: date-time}
+        reason: {type: string}
+        message: {type: string}
+        outgoing: {type: boolean, description: Sent by the Atelier}
+    InvoiceChecks:
+      type: object
+      required: [platform, checks]
+      properties:
+        regime: {$ref: '#/components/schemas/InvoiceRegime'}
+        platform: {type: boolean, description: The invoice will be sent to the approved platform}
+        checks:
+          type: array
+          items:
+            type: object
+            required: [code, severity]
+            properties:
+              code: {type: string, enum: [seller_name, seller_siret, seller_siret_format, seller_address, seller_address_format, seller_vat_number, seller_iban, customer, lines, vat_exemption_reason, buyer_name, buyer_address, buyer_siren, buyer_vat_number, buyer_email, buyer_not_listed, mixed_consumer, public_body]}
+              severity: {type: string, enum: [error, warning], description: Errors prevent the issuing}
+    PlatformStatus:
+      type: object
+      required: [configured, healthy, pending, rejected]
+      properties:
+        configured: {type: boolean}
+        healthy: {type: boolean, description: The last exchange succeeded}
+        last_run_at: {type: string, format: date-time}
+        pending: {type: integer, description: 'Messages (invoices, payments, answers) waiting to be sent'}
+        rejected: {type: integer, description: Messages refused by the platform}
+    ReceivedInvoiceStatus: {type: string, enum: [received, approved, disputed, refused, rejected]}
+    ReceivedInvoiceAnswer:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [approved, disputed, refused]}
+        reason: {type: string, description: 'Reason code of XP Z12-012, required to dispute or refuse', enum: [AUTRE, COORD_BANC_ERR, PU_ERR, REM_ERR, QTE_ERR, ART_ERR, MODPAI_ERR, QUALITE_ERR, LIVR_INCOMP, TX_TVA_ERR, MONTANTTOTAL_ERR, CALCUL_ERR, NON_CONFORME, DOUBLON, DEST_ERR, TRANSAC_INC, EMMET_INC, CONTRAT_TERM, DOUBLE_FACT, CMD_ERR, ADR_ERR, REF_CT_ABSENT]}
+        message: {type: string, maxLength: 500, description: Sent to the seller; required with AUTRE (disputes only)}
+    ReceivedInvoice:
+      type: object
+      required: [id, version, status, invoice, credit_note, events, received_at, updated_at]
+      properties:
+        id: {type: string}
+        version: {type: integer}
+        status: {$ref: '#/components/schemas/ReceivedInvoiceStatus'}
+        unreadable: {type: boolean, description: 'The data could not be read: see the file'}
+        credit_note: {type: boolean}
+        file_id: {type: string, description: Original file (Factur-X PDF or XML)}
+        readable_file_id: {type: string, description: PDF made by the platform from an XML invoice}
+        supplier_id: {type: string, description: Supplier with the SIREN of the seller}
+        purchase_id: {type: string}
+        events: {type: array, items: {$ref: '#/components/schemas/LifecycleEvent'}}
+        problems: {type: array, items: {$ref: '#/components/schemas/PlatformReason'}, description: Why the platform refused the last answer}
+        received_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        capabilities: {type: object, properties: {answer: {type: boolean}, attach: {type: boolean}}}
+        invoice:
+          type: object
+          required: [number, issue_date, currency, seller, lines, net_cents, vat_cents, gross_cents, due_cents]
+          properties:
+            number: {type: string}
+            type_code: {type: string, description: UNTDID 1001}
+            issue_date: {type: string}
+            due_date: {type: string}
+            currency: {type: string}
+            order_reference: {type: string}
+            preceding_number: {type: string, description: Invoice corrected by a credit note}
+            seller: {type: object, properties: {name: {type: string}, siren: {type: string}, vat_number: {type: string}, country: {type: string}, electronic_address: {type: string}}}
+            lines: {type: array, items: {type: object, properties: {description: {type: string}, quantity: {type: string}, unit_price: {type: string}, vat_rate: {type: string}, net_cents: {type: integer}}}}
+            net_cents: {type: integer}
+            vat_cents: {type: integer}
+            gross_cents: {type: integer}
+            due_cents: {type: integer}
+            iban: {type: string}
     Allocation:
       type: object
       required: [kind, id, amount_cents]

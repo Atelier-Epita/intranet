@@ -19,7 +19,7 @@ info:
 
     Uploads are sniffed (the client content type is ignored). Raster images (jpeg, png, gif, webp, heic) are
     converted to webp (metadata/EXIF removed, orientation applied, longest side capped) with a thumbnail;
-    SVG is sanitised with an allow-list; pdf, csv, txt, dst, exp, pes, jef and the 3D models stl, obj, 3mf and
+    SVG is sanitised with an allow-list; pdf, csv, txt, xml (served as text), dst, exp, pes, jef and the 3D models stl, obj, 3mf and
     step are stored as is.
 servers:
   - url: https://api.atelier-maker.fr
