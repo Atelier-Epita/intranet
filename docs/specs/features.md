@@ -167,10 +167,12 @@ Replaces the "Abby" app. Every listed feature is a minimum.
   PDF shows it: options as a tree or summed up, personalisation and pictures shown or not. A picture is printed once,
   files are never attached.
 - Preview of a quote or an invoice while filling the form. Quotes are signed by the customer in Documenso (`signed`
-  replaces "accepted"); a copy of an invoice can be signed by the Atelier and the customer.
+  replaces "accepted"); invoices are never signed.
 - The association is **subject to VAT** (not exempt): VAT rates per line, customers may or may not be VAT exempt.
 - French legal invoicing rules: gap-free sequential numbering, mandatory mentions, no edit after issuance (credit notes only),
-  10-year archiving, Factur-X PDF generation from day one, adapter for an approved e-invoicing platform (PA) later.
+  10-year archiving, Factur-X PDF. Missing information is shown before issuing.
+- E-invoicing and e-reporting through an approved platform (AFNOR XP Z12-013 API): invoices sent according to the customer
+  (B2B, B2C, foreign, public), supplier invoices received, answered and attached to purchases.
 - Suppliers, purchase requests, purchase orders, receipts (linked to inventory and projects), approval by authorised persons.
 - Expense claims (notes de frais): requester → treasurer, receipt photo optional.
 - Bank accounts per site (LCL, Wise), read-only sync, consent renewal without losing accounts, automatic payment matching (transfers, SumUp payouts, instalments and several payers per invoice).

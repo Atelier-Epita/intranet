@@ -52,7 +52,7 @@ A delegate answers 204 to allow; 401, 403 and 404 refuse; anything else gives a 
 |---|---|
 | jpeg, png, gif, webp, heic | webp without metadata, plus a thumbnail; a gif keeps its first frame |
 | svg | Cleaned with an allow-list: no script, link, animation or external reference |
-| pdf, csv, txt | Unchanged |
+| pdf, csv, txt, xml | Unchanged (xml is served as text) |
 | pes, dst, jef, exp (embroidery) | Unchanged |
 | stl, obj, 3mf, step (3D) | Unchanged |
 

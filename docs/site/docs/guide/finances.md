@@ -75,14 +75,39 @@ Les prix sont HT. Les totaux et la TVA sont calculés par l'intranet. Une ligne 
 | … (à confirmer) | réglée par un rapprochement bancaire encore provisoire |
 
 **Émettre la facture** (`finance.invoice.issue`) attribue le numéro (`F-PARIS-2026-0042`), calcule l'échéance, archive le PDF
-Factur-X et passe l'écriture comptable. L'émission est refusée si les informations légales de l'association sont
-incomplètes.
+Factur-X et passe l'écriture comptable. La fenêtre d'émission liste ce qui manque : les erreurs bloquent, les avertissements
+(IBAN, adresse du client…) laissent émettre. Une fois la plateforme connectée, un SIREN client manquant bloque aussi. Corrigez avant : la facture est figée ensuite.
 
 Une facture émise ne se modifie plus et ne se supprime plus. Pour la corriger : **Créer un avoir**, total ou partiel, puis
 émettez-le.
 
-**Faire signer** une facture émise : vous signez pour l'Atelier et le client signe la même copie. Cette copie signée
-s'ajoute à la facture légale Factur-X, qui ne change pas.
+Une facture ne se signe pas : seul le devis est signé par le client.
+
+### Facturation électronique
+
+Une facture émise part toute seule vers la plateforme agréée. Le type du client décide de la suite :
+
+| Client | Ce qui se passe |
+|---|---|
+| Entreprise ou association française, avec SIREN | la facture est remise au client par la plateforme (e-invoicing) |
+| Particulier | les données vont à l'administration (e-reporting) ; remettez vous-même le PDF au client |
+| Entreprise étrangère | idem : e-reporting, et vous envoyez le PDF |
+| Organisme public | à déposer vous-même sur Chorus Pro |
+
+La rubrique **Facturation électronique** de la facture montre son état et les réponses du client. **Rejetée** : lisez le motif,
+puis **Transmettre** à nouveau, ou faites un avoir et une nouvelle facture si le contenu est faux.
+
+### Factures reçues
+
+**Finances → Factures reçues** (`finance.received_invoice.read`) rassemble les factures des fournisseurs arrivées par la
+plateforme. Avec `finance.received_invoice.process` :
+
+| Action | Effet |
+|---|---|
+| **Approuver** | le fournisseur est prévenu que la facture est acceptée |
+| **Signaler un litige** | le fournisseur reçoit le motif ; la facture reste à traiter |
+| **Refuser** | définitif : le fournisseur doit faire un avoir ou une nouvelle facture |
+| **Rattacher à un achat** | devient la facture fournisseur d'un achat reçu du même fournisseur (demande aussi `finance.purchase.approve`) |
 
 ## Paiements
 
@@ -147,5 +172,5 @@ pas le Bureau.
 
 ## Paramètres
 
-TVA intracommunautaire, pénalités, délai de paiement, IBAN, exercice et comptes. Le nom, le SIRET et l'adresse viennent de
-[l'organisation](./administration.md#organisation-et-sites).
+TVA intracommunautaire, adresse de facturation électronique, pénalités, délai de paiement, IBAN, exercice et comptes. Le nom, le SIRET et l'adresse viennent de
+[l'organisation](./administration.md#organisation-et-sites). La carte **Plateforme agréée** indique si la connexion fonctionne.

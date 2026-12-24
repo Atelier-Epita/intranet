@@ -93,6 +93,7 @@ Une mise à jour de l'intranet ne change pas le contenu des rôles existants : u
 | `finance.payment.record`, `.confirm` | |
 | `finance.purchase.request`, `.read` | P |
 | `finance.purchase.approve` | |
+| `finance.received_invoice.read`, `.process` | |
 | `finance.expense.submit`, `.approve` | |
 | `finance.budget.manage`, `finance.account.read`, `finance.export.run`, `finance.template.manage` | |
 | `finance.account.manage` | S |

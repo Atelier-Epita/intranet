@@ -6,7 +6,7 @@ the documents members sign (charter, rules).
 | Question | Decision |
 |---|---|
 | Quote status | `signed` replaces `accepted`: `draft → sent → signed`. Only the signature of the customer in Documenso signs a quote, and only signed quotes are converted. Existing accepted quotes are migrated to `signed` at startup (finance, and the copy kept by sales). |
-| Invoices | The Atelier (the user who makes the request) and the customer sign the same copy. It is stored beside the legal Factur-X original, which never changes. |
+| Invoices | Not signed, see [e-invoicing](./2026-12-24-e-invoicing.md). |
 | Preview | `POST /v1/finance/quotes/preview` and `/invoices/preview` render the form as a watermarked PDF and store nothing. |
 | Member documents | Owned by `members`. Staff upload a PDF per version; the intranet adds a signature page with the name of the member, the version and the date. |
 | Changes | Versions never change. At publication, staff decide whether everyone signs again; a typo fix keeps the signatures. The first version always needs one. |

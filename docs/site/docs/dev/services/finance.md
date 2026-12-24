@@ -7,7 +7,8 @@ description: Customers, quotes, invoices (Factur-X), payments, purchases, expens
 
 Quotes, invoices and credit notes under French rules, payments, purchases, expense claims, budgets and the
 double-entry journal. The association is subject to VAT. Bank accounts belong to [bank-sync](./bank-sync.md); no
-payment is ever initiated, and a payment cannot be changed. There is no connection to an e-invoicing platform yet.
+payment is ever initiated, and a payment cannot be changed. Invoices are exchanged through an approved e-invoicing
+platform.
 
 OpenAPI: [finance](/dev/api/finance).
 
@@ -22,8 +23,9 @@ Checked on the document with its site and project; a document that cannot be rea
 | Send a quote for signature, get its links, withdraw | `finance.quote.update`; the request needs a signed-in user |
 | Convert a quote | `finance.quote.update` and `finance.invoice.create` |
 | Invoices | `finance.invoice.read`, `create` (also credit notes), `update`, `delete` |
-| Issue, retry the archive | `finance.invoice.issue` |
-| Send an invoice for signature, get its links, withdraw | `finance.invoice.issue`; the request needs a signed-in user |
+| Issue, retry the archive, send to the platform | `finance.invoice.issue` |
+| Read received invoices; answer them | `finance.received_invoice.read`; `finance.received_invoice.process` |
+| Attach a received invoice to a purchase | `finance.received_invoice.process` and `finance.purchase.approve` |
 | Import an invoice, a payment | `finance.invoice.import`, `finance.payment.import` (elevated) |
 | Read payments; record one | `finance.payment.read`; `finance.payment.record` |
 | Bank transactions and categories | `finance.payment.confirm` |
@@ -55,6 +57,7 @@ Checked on the document with its site and project; a document that cannot be rea
 | Customer, supplier | `company`, `individual` or `public_body`. The identity of an individual is sealed and found through a blind index |
 | Quote | `draft`, `sent`, `signed`, `rejected`, `expired`. Number `D-<SITE>-<YEAR>-<NNNN>`. Converted once |
 | Invoice, credit note | `draft`, `issued`, `partially_paid`, `paid`. After issuing, only payment and archive fields change |
+| Received invoice | `received`, `approved`, `disputed`, `refused`, or `rejected` by the platform. Read only, with the original file |
 | Payment | Settles invoices, credit notes, purchases and claims; `fees_cents` holds the fees of grouped payouts |
 | Purchase | `requested`, `approved`, `ordered`, `partially_received`, `received`, `invoiced`, `paid`, or `rejected`, `cancelled` |
 | Expense claim | `draft`, `submitted`, `approved`, `rejected`, `reimbursed` |
@@ -94,16 +97,13 @@ Nothing is stored and no number is taken. `id` names the draft being edited, so 
 
 ## Signature
 
-`POST /v1/finance/{quotes|invoices}/{id}/signature` sends a PDF to [signatures](./signatures.md);
-`signatures.envelope.v1` brings the result, and `…/signature/refresh` reads it at once.
+Only quotes are signed: an invoice needs no signature, and signing the PDF would break its Factur-X conformity.
+`POST /v1/finance/quotes/{id}/signature` sends the PDF of a sent quote to [signatures](./signatures.md);
+`signatures.envelope.v1` brings the result, and `…/signature/refresh` reads it at once. The quote becomes `signed`, or
+`rejected` when the customer refuses. No other way signs a quote.
 
-| Document | Signers | Result |
-|---|---|---|
-| Sent quote | Customer | `signed`, or `rejected` when refused. No other way signs a quote |
-| Issued invoice | Atelier (the user who asked), customer | A signed copy beside the Factur-X original; status and payments do not change |
-
-- `signature` on the document holds the signed PDF and its certificate, two files of the document.
-- The link of the Atelier is only given to the user who asked. No e-mail is sent: staff hand over the customer link.
+- `signature` on the quote holds the signed PDF and its certificate, two files of the quote.
+- No e-mail is sent: staff hand over the customer link.
 - Changing the status of a quote by hand withdraws its request. 503 `signature_unavailable`: Documenso is down.
 - `accepted` quotes of older versions become `signed` at startup.
 
@@ -115,6 +115,9 @@ legal mentions, posts the journal entry and writes the event.
 - Numbers are `F-<SITE>-<YEAR>-<NNNN>` (`A-…` for a credit note). A failed transaction takes no number: there is
   never a gap.
 - 409 `seller_incomplete`: the organization or finance settings miss a legal field.
+- `GET /v1/finance/invoices/{id}/checks` lists what a draft lacks. `error` prevents the issuing; `warning` (IBAN,
+  address of the customer…) does not. What the platform would reject, such as a missing SIREN, is an error only when a
+  platform is configured.
 - 409 `credit_exceeds_invoice`: the credit notes would exceed the invoice.
 - An imported invoice keeps its number and date, and does not use the counters.
 
@@ -187,7 +190,37 @@ Validate the output with `make validate-facturx`. It needs Docker and runs veraP
 | `FACTURX_STRICT=1` | Fail on unexpected warnings |
 | `VERAPDF_IMAGE`, `JAVA_IMAGE` | Other images |
 
-Known warning: `BR-FR-05_BT-22_PMT` for a consumer, who does not owe the recovery fee.
+## E-invoicing
+
+`finance` speaks the AFNOR XP Z12-013 API (Flow and Directory services, version 1.3.0) with an approved platform
+(plateforme agréée). [Super PDP](https://www.superpdp.tech/documentation/) is the default; another platform only
+changes the URLs. The job `finance-einvoicing` sends what waits and polls what arrived. Without credentials nothing is
+exchanged and issued invoices stay `not_configured`.
+
+The customer decides the regime of an invoice, frozen when it is issued:
+
+| `regime` | Customer | Exchange |
+|---|---|---|
+| `b2b` | French business (SIREN) | Factur-X sent to the customer through the platform, then its statuses |
+| `b2c` | Individual | Factur-X sent for e-reporting only |
+| `b2bint` | Foreign business | Factur-X sent for e-reporting only |
+| `b2g` | Public body | `manual`: deposited by hand on Chorus Pro |
+
+- `transmission.state`: `pending`, `sent`, `accepted`, `rejected`, `manual` or `not_configured`. `reasons` says why the
+  platform rejected it; `POST …/{id}/transmit` sends it again.
+- `transmission.events` holds the statuses of XP Z12-012, exchanged as CDAR messages. "Encaissée" (212) is sent for the
+  payments that make the VAT due: services, unless VAT is paid on debits.
+- Received invoices are read from Factur-X, CII or UBL. A file that cannot be read is kept, flagged `unreadable`.
+- `POST /v1/finance/received-invoices/{id}/answer` approves, disputes or refuses (`reason` from the AFNOR lists), and the
+  supplier is told. `…/purchase` makes the invoice the supplier invoice of a received purchase of the same supplier.
+- `GET /v1/finance/e-invoicing` gives the state of the connection.
+
+Not covered: Chorus Pro, sales without an invoice, purchases from foreign suppliers, corrections of e-reporting data.
+Mixed goods and services sold to a consumer may be rejected by the platform. The VAT regime, which sets the reporting
+periods, is configured on the platform.
+
+`TestLifecycleValidation` (build tag `validation`, package `internal/einvoice`) checks the CDAR messages with the
+[FNFE schematron](https://fnfe-mpe.org/): set `CDAR_XSLT` to its XSLT file and `MUSTANG_JAR` to a Mustang jar.
 
 ## Bank matching
 
@@ -241,7 +274,8 @@ ISO-8859-15.
 ## Data
 
 Database `finance`: `customers`, `suppliers`, `quotes`, `invoices`, `payments`, `purchases`, `expenses`, `budgets`,
-`bank_transactions`, `categories`, `journal_entries`, `counters`, `settings`, `data_keys`, `outbox`, `locks`.
+`bank_transactions`, `categories`, `journal_entries`, `counters`, `settings`, `data_keys`, `outbox`, `locks`, `received_invoices`, `platform_messages`,
+`platform_state`.
 
 ## Configuration
 
@@ -253,7 +287,11 @@ Database `finance`: `customers`, `suppliers`, `quotes`, `invoices`, `payments`, 
 | `FINANCE_SIGNED_REDIRECT_URL` | empty | Page shown after signing |
 | `FINANCE_SEARCH_KEY` | derived from `CRYPTO_KEK` | Blind index key, base64 of 32 bytes; required with Barbican |
 | `FINANCE_BANK_TOPIC` | `bank.transaction.v1` | Bank transactions |
-| `FINANCE_JOB_INTERVAL` | `5m` | Archive retries, quote expiry |
+| `FINANCE_JOB_INTERVAL` | `5m` | Archive retries, quote expiry, exchanges with the platform |
+| `EINVOICING_CLIENT_ID`, `EINVOICING_CLIENT_SECRET` | empty | OAuth client of the platform; both or none |
+| `EINVOICING_FLOW_URL` | `https://api.superpdp.tech/afnor-flow` | Flow service |
+| `EINVOICING_DIRECTORY_URL` | `https://api.superpdp.tech/afnor-directory` | Directory service |
+| `EINVOICING_TOKEN_URL` | `https://api.superpdp.tech/oauth2/token` | OAuth tokens |
 | `FINANCE_TIMEZONE` | `Europe/Paris` | Issue date and year of the numbers |
 
 It also needs the KEK variables.
