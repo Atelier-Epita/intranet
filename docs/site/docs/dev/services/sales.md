@@ -42,7 +42,7 @@ permission of that service.
 | Option group | A category whose products, and those of its descendants, can be sold as options; required or not, with a maximum per line. Up to 30 on a category or a product. A required group cannot cover a category it applies to (422 `self_required`) |
 | Personalisation field | `text` (500 characters by default, 2000 at most), `file` or `image` (1 file by default, 10 at most), required or not. Up to 20 on a category or a product |
 | Product | SKU, price in cents, VAT rate, `good`, `service` or `design`, default attributes, task templates |
-| Variant | Up to 3 axes and 200 variants, each with its SKU and price difference |
+| Variant | A combination of up to 3 axes, 400 per product, each with its SKU and, if needed, its cost, price rule and stock item. A combination without a variant does not exist |
 | Bundle | Up to 20 products, no nesting. Each becomes an order line at price 0 |
 | Asset | Link to a file, with a role and a default scope |
 | Promotion | Percentage or amount, on an order, a line, products or categories; period, minimum, code, exclusive or cumulative |
@@ -50,7 +50,16 @@ permission of that service.
 - **Inheritance**: a product gets the attributes, fields and option groups of all its categories. The closest definition
   of a key or group wins, its own last. `GET …/categories/{id}/effective` and `…/products/{id}/configuration` give the
   result.
-- **Defaults** of a category (type, unit, VAT, sourcing, tasks) prefill new products and change nothing afterwards.
+- **Defaults** of a category (type, unit, VAT, sourcing, tasks, VAT on purchases, price rule) prefill new products. Only
+  the price rule also applies to the existing products set to `inherit`.
+- **Axes**: `variant` attributes are the axes of new products. `attribute_options` replaces the choices of an enum on one
+  product.
+- **Price**: `pricing` is `fixed`, `amount` or `percent` on top of the cost, or `inherit`. It is resolved from the
+  variant, then the product, then its closest category with a rule, each time a product is read. Order lines keep the
+  price they were saved with.
+- **Cost**: supplier price excluding VAT, plus `cost_vat_rate_bp` when this VAT is not recovered. Computed fields are
+  `price_cents` and `full_cost_cents`.
+- **Files** can name the variants they show with `values`, all axes or only some.
 - **Arrange**: `POST /v1/sales/catalogue/arrange` moves up to 500 categories and products, all or none.
 - **Order of siblings**: `position` is kept when absent. New entries, and those changing parent, go last.
 - A category with subcategories, or used as an option group, cannot be deleted.

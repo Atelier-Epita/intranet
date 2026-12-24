@@ -6,7 +6,7 @@ description: Catalogue, options, personnalisation, promotions, commandes et marg
 
 # Ventes
 
-Le menu **Ventes** va du catalogue à la livraison : commandes, tableau de bord, catalogue, catégories et promotions, selon
+Le menu **Ventes** va du catalogue à la livraison : commandes, tableau de bord, catalogue et promotions, selon
 vos [permissions](#permissions). La production se suit dans les [projets](./projets.md#production-dune-vente).
 
 ## Commandes
@@ -14,7 +14,8 @@ vos [permissions](#permissions). La production se suit dans les [projets](./proj
 ### Saisir une commande
 
 1. **Nouvelle commande** : site (définitif), client, objet, livraison souhaitée.
-2. **Ajouter une ligne** : produit, variante, quantité, remise éventuelle. Sans produit, c'est une ligne
+2. **Ajouter une ligne** : produit, variante (taille, couleur…), quantité, remise éventuelle. Une valeur qui n'existe pas avec
+   les autres choix est signalée ; la prendre passe à la variante la plus proche. Sans produit, c'est une ligne
    libre, hors catalogue. Avec plusieurs lignes, choisissez dans l'arborescence celle à modifier ; glissez-la pour la déplacer.
 3. Choisissez la **Provenance** : **Revendu**, **Fourni par le client** (seul le travail est facturé) ou **Prestation seule**.
 4. Ajoutez les [options et la personnalisation](#options-et-personnalisation) du produit.
@@ -95,28 +96,54 @@ l'activité récente sont dans chaque projet.
 Le **Catalogue** s'affiche en **Arborescence**, avec les catégories, ou en **Tableau**, pour les actions en lot, la corbeille et
 le CSV.
 
-**Nouveau produit** : nom et prix de vente HT au minimum. Un produit est un article, une prestation ou une création.
+**Nouveau produit** : un nom, et un prix de vente HT ou un coût, au minimum. Un produit est un article, une prestation ou une création.
 
-- **Attributs et variantes** : la catégorie fixe les attributs ; jusqu'à trois peuvent devenir des axes de variantes (taille,
-  couleur…). Chaque variante a sa référence et son écart de prix.
+- **Prix et variantes** : voir [ci-dessous](#prix-et-variantes).
+- **Approvisionnement** : fournisseur, référence et lien vers sa page, à ouvrir en un clic.
 - **Options et personnalisation** : un produit reprend celles de ses catégories et peut avoir les siennes.
 - **Lots** : ajoutez des produits au **Contenu du lot**. Un lot n'a pas de variantes et ne contient pas d'autre lot.
 - **Tâches de production** : modèles recopiés dans les fiches, une fois par unité ou une fois par commande.
-- **Fichiers** : PDF, images, SVG, broderie et modèles 3D, avec leur usage et leur portée.
+- **Fichiers** : PDF, images, SVG, broderie et modèles 3D, avec leur usage et leur portée. Une **Référence visuelle** peut ne
+  concerner qu'une couleur ou qu'un couple ; elle s'affiche alors sur la ligne de commande.
 - **Retirer de la vente** garde le produit au catalogue ; **Supprimer** le met 30 jours dans la **Corbeille**.
 - **Importer** et **Exporter (CSV)** : voir le [format](./import-csv.md#produits-ventes).
 
+### Prix et variantes
+
+Saisissez le **Coût fournisseur HT**. La **TVA payée à l'achat** s'y ajoute quand elle n'est pas récupérable : c'est le cas
+d'une association en franchise en base (art. 293 B du CGI). Le **Prix de vente** est ensuite :
+
+| Choix | Prix obtenu pour un coût de 9,78 € HT et 20 % de TVA (11,74 €) |
+|---|---|
+| **Prix fixe** | le prix saisi |
+| **Coût + montant** | 16,74 € avec 5 € |
+| **Coût + pourcentage** | 17,61 € avec 50 % |
+| **Selon la catégorie** | la règle de la catégorie ; la modifier change aussitôt le prix |
+
+Un produit peut se décliner selon trois attributs au plus, comme la taille et la couleur. La catégorie propose les valeurs ;
+retirez ou ajoutez celles du produit.
+
+1. **Créer les couples** : chaque case de la grille est un couple vendu, avec son prix. Une case vide n'existe pas.
+2. Sélectionnez une case, une ligne, une colonne ou **Tout**.
+3. **Retirez** les couples que le fournisseur n'a pas, ou donnez aux couples choisis leur coût (10,07 € en XXXL, par
+   exemple), leur prix de vente, ou retirez-les de la vente.
+
+Changer un prix ne modifie pas les commandes déjà enregistrées.
+
 ## Catégories
 
+Les catégories se gèrent dans l'arborescence du **Catalogue**. **Catégories supprimées** permet de les restaurer.
+
 Les catégories forment une arborescence de six niveaux au plus. Une catégorie transmet ses réglages à ses sous-catégories et à leurs
-produits ; en cas de doublon, le réglage le plus proche du produit l'emporte.
+produits ; en cas de doublon, le réglage le plus proche du produit l'emporte. Pour en changer un, cliquez dessus dans la
+liste **Hérité** : il est copié dans la sous-catégorie, où vous pouvez le modifier.
 
 | Réglage | Rôle |
 |---|---|
-| Attributs | texte, nombre, liste de choix, oui / non ou date, obligatoires ou non. La clé d'un attribut est définitive |
+| Attributs | texte, nombre, liste de choix, oui / non ou date, obligatoires ou non. **Se choisit à la vente** crée des variantes. La clé d'un attribut est définitive |
 | Groupes d'options | catégories dont les produits peuvent être ajoutés en options, avec un maximum et, au besoin, obligatoires |
 | Personnalisation | textes, fichiers ou images à fournir lors d'une vente, obligatoires ou non |
-| Réglages par défaut | type, unité, TVA, provenance et tâches des **nouveaux** produits ; les produits existants ne changent pas |
+| Réglages par défaut | type, unité, TVA, provenance, tâches et prix des **nouveaux** produits. Les produits existants ne changent pas, sauf le prix de ceux réglés **Selon la catégorie** |
 
 Pour vendre des broderies sur des sweats : créez une catégorie « Broderies » avec ses produits, puis ajoutez-la aux groupes
 d'options de la catégorie « Sweats ».

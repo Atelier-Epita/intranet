@@ -119,17 +119,19 @@ creates a product, or updates the one with the same SKU; the SKU of a variant is
 |---|---|---|
 | `sku` | yes | Up to 40 letters, digits, `.`, `_`, `-`; stored in upper case; once per file |
 | `name` | yes | Up to 200 characters |
-| `price` | yes | Euros, two decimals, `.` or `,` |
+| `price` | yes | Euros, two decimals, `.` or `,`; ignored when a price rule computes it |
 | `kind` | no | `good` (default), `service`, `design` |
 | `unit` | no | Up to 16 characters |
 | `vat_rate` | no | `20` (default), `10`, `5.5`, `2.1`, `0` |
-| `cost_price` | no | Euros |
+| `cost_price` | no | Euros, excluding VAT |
+| `cost_vat_rate` | no | VAT paid on the cost and not recovered: `0` (default), `2.1`, `5.5`, `10`, `20` |
 | `category` | no | Name of an existing category, at any level of the tree |
 | `active` | no | `true` (default) or `false`; `oui`, `non`, `yes`, `no`, `1`, `0` accepted |
 | `description` | no | Up to 5000 characters |
 | `supplier_id`, `supplier_ref` | no | Supplier ID in finance, its reference |
+| `supplier_url` | no | Page at the retailer, `http` or `https` |
 | `inventory_item_id` | no | Inventory item ID |
 | `attributes` | no | `key=value\|key=value`, checked against the category and those above it |
 
 On an update, an empty cell keeps the current value; variants, bundles, task templates, option groups, personalisation
-fields and position do not change. The export adds `id`.
+fields, price rule and position do not change. The export adds `id`.

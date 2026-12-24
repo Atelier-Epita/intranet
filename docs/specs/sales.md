@@ -4,7 +4,7 @@ A generic catalogue and order layer (`services/sales`) through which the makersp
 embroidered clothing, 3D prints and more. It does not replace quotes, invoices or projects: it generates them and
 keeps them linked. Reference: [sales](../site/docs/dev/services/sales.md) and
 [projects](../site/docs/dev/services/projects.md). Decisions:
-[sales tree](./decisions/2026-12-23-sales-tree.md).
+[sales tree](./decisions/2026-12-23-sales-tree.md), [prices and variants](./decisions/2026-12-24-dynamic-pricing.md).
 
 ```
 catalogue → order → quote → invoices          (finance)
@@ -44,7 +44,12 @@ catalogue → order → quote → invoices          (finance)
 ## Rules
 
 - **Catalogue tree**: a category passes its attributes, personalisation fields and option groups to everything below
-  it. Its default settings only prefill new products.
+  it, and each level can replace what it inherits. Its default settings only prefill new products, except its price rule,
+  which the products can follow.
+- **Variants**: a category says which attributes are chosen when selling (size, colour…) and their usual values; each
+  product changes them freely. Only the combinations created on the product exist, and the sale only offers these.
+- **Prices**: typed, or the cost plus an amount or a percentage, for a category, a product or one variant. A supplier cost
+  can differ for each variant. VAT that the association cannot recover is part of the cost.
 - **Options**: a product accepts whole categories as option groups. An option is a product of these categories, with
   its own price, and can have options itself.
 - **Personalisation**: texts, files or images asked by a category or a product and filled on each line. What is

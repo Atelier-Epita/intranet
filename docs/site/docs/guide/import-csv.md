@@ -33,7 +33,8 @@ Une ligne crée un produit, ou met à jour celui qui a la même référence. Une
 |---|---|
 | `sku*` | lettres, chiffres, `.`, `_`, `-` ; 40 caractères au plus |
 | `name*` | 200 caractères au plus |
-| `price*`, `cost_price` | prix HT en euros, deux décimales au plus |
+| `price*`, `cost_price` | prix HT en euros, deux décimales au plus ; `price` est ignoré quand le prix se calcule à partir du coût |
+| `cost_vat_rate` | TVA payée à l'achat et non récupérable, comme `vat_rate` ; `0` par défaut |
 | `kind` | `good` (par défaut), `service` ou `design` |
 | `unit` | 16 caractères au plus |
 | `vat_rate` | `20` (par défaut), `10`, `5.5`, `2.1` ou `0` |
@@ -41,6 +42,7 @@ Une ligne crée un produit, ou met à jour celui qui a la même référence. Une
 | `active` | `oui` (par défaut) ou `non` |
 | `description` | 5000 caractères au plus |
 | `supplier_id`, `supplier_ref`, `inventory_item_id` | identifiants du fournisseur et de l'article de stock |
+| `supplier_url` | page chez le fournisseur, en `https` ou `http` |
 | `attributes` | `clé=valeur\|clé=valeur` |
 
 ## Inventaire
