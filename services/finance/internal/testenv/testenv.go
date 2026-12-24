@@ -17,6 +17,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/category"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/clients"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/einvoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
@@ -56,6 +57,9 @@ type Env struct {
 	Org        *Org
 	Files      *Files
 	Signatures *signingtest.Server
+	// EInvoicing is connected to Platform; set its Client to nil for a deployment without platform.
+	EInvoicing *einvoice.Service
+	Platform   *Platform
 	Clock      *testkit.Clock
 }
 
@@ -89,7 +93,7 @@ func New(t testing.TB) *Env {
 	sign := &esign.Service{Client: signing.New(e.Signatures.URL, "finance", signingtest.Signer(t)), Redirect: "https://intranet.example.org/signed"}
 	docFiles := &media.Service{Files: e.Files, Log: testkit.Logger()}
 	e.Invoices = &invoice.Service{Store: st, Customers: e.Customers, Keys: keys, Settings: e.Settings, Org: e.Org,
-		Files: e.Files, Media: docFiles, Esign: sign, TZ: tz, Log: testkit.Logger(), Clock: clock.Now}
+		Files: e.Files, Media: docFiles, TZ: tz, Log: testkit.Logger(), Clock: clock.Now}
 	renderer, err := template.NewRenderer("typst")
 	if err != nil {
 		t.Fatalf("typst is needed to print quotes, see docs/site/docs/dev/quick-start.md: %v", err)
@@ -100,6 +104,10 @@ func New(t testing.TB) *Env {
 	}
 	e.Quotes = &quote.Service{Store: st, Invoices: e.Invoices, Esign: sign, Templates: e.Templates, Media: docFiles, TZ: tz, Clock: clock.Now}
 	e.Purchases = &purchase.Service{Store: st, Suppliers: e.Suppliers, Settings: e.Settings, Clock: clock.Now}
+	e.Platform = &Platform{Clock: clock}
+	e.EInvoicing = &einvoice.Service{Store: st, Client: e.Platform, Invoices: e.Invoices, Suppliers: e.Suppliers, Purchases: e.Purchases,
+		Files: e.Files, TZ: tz, Log: testkit.Logger(), Clock: clock.Now}
+	e.Invoices.Platform = e.EInvoicing
 	e.Expenses = &expense.Service{Store: st, Settings: e.Settings, TZ: tz, Clock: clock.Now}
 	e.Budgets = &budget.Service{Store: st, Settings: e.Settings, Clock: clock.Now}
 	e.Payments = &payment.Service{Store: st, Settings: e.Settings, Categories: e.Categories, Clock: clock.Now, Settlers: map[string]payment.Settler{

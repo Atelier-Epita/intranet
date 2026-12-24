@@ -19,6 +19,7 @@ import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/category"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/einvoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
@@ -50,6 +51,7 @@ type Handler struct {
 	Purchases  *purchase.Service
 	Expenses   *expense.Service
 	Budgets    *budget.Service
+	EInvoicing *einvoice.Service
 	Authz      Authorizer
 }
 
@@ -63,6 +65,8 @@ func (h *Handler) Register(r gin.IRouter) {
 	h.registerQuotes(g.Group("/quotes"))
 	h.registerTemplates(g.Group("/quote-templates"))
 	h.registerInvoices(g.Group("/invoices"))
+	h.registerReceived(g.Group("/received-invoices"))
+	g.GET("/e-invoicing", h.platformStatus)
 	h.registerPayments(g)
 	h.registerPurchases(g.Group("/purchases"))
 	h.registerExpenses(g.Group("/expenses"))

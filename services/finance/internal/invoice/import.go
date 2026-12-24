@@ -49,11 +49,11 @@ func (s *Service) Import(ctx context.Context, inv Invoice, leg Legacy) (Invoice,
 		return inv, err
 	}
 	date, _ := time.ParseInLocation(time.DateOnly, leg.IssueDate, s.TZ)
-	is, err := s.prepareIssue(ctx, inv, s.Clock.Now(), date)
+	is, err := s.prepareIssue(ctx, inv, s.Clock.Now(), date, true)
 	if err != nil {
 		return inv, err
 	}
-	is.number, is.due, is.imported = leg.Number, leg.DueDate, true
+	is.number, is.due = leg.Number, leg.DueDate
 	inv.Version = 0
 	var out Invoice
 	err = s.Store.TxEffects(ctx, func(ctx context.Context) (eff docstore.Effects, err error) {

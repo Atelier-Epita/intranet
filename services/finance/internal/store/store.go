@@ -34,6 +34,11 @@ type Store struct {
 	Journal      *mongo.Collection
 	Counters     *mongo.Collection
 	Settings     *mongo.Collection
+	// Received are the supplier invoices of the approved platform, PlatformMessages what is sent to it and
+	// PlatformState the position in its flows.
+	Received         *mongo.Collection
+	PlatformMessages *mongo.Collection
+	PlatformState    *mongo.Collection
 	// Templates are the versions of the quote template, TemplateArchives their files.
 	Templates        *mongo.Collection
 	TemplateArchives *mongo.Collection
@@ -51,6 +56,7 @@ func New(client *mongo.Client, db *mongo.Database, index *blindindex.Index) *Sto
 		Payments: c("payments"), Transactions: c("bank_transactions"), Categories: c("categories"), Purchases: c("purchases"),
 		Expenses: c("expenses"), Budgets: c("budgets"), Journal: c("journal_entries"),
 		Counters: c("counters"), Settings: c("settings"),
+		Received: c("received_invoices"), PlatformMessages: c("platform_messages"), PlatformState: c("platform_state"),
 		Templates: c("quote_templates"), TemplateArchives: c("quote_template_archives"),
 	}
 }
@@ -82,10 +88,12 @@ func (s *Store) EnsureIndexes(ctx context.Context) error {
 		s.Transactions: {idx("site_id", "status", "_id"), idx("status", "_id"),
 			idx("site_id", "counterparty_key", "status"),
 			idx("status", "suggestions.0.id")},
-		s.Purchases: scoped(idx("requested_by", "_id"), idx("budget_id"), idx("supplier_id", "_id"), idx("search_terms", "_id")),
-		s.Expenses:  scoped(idx("requester_id", "_id"), idx("budget_id")),
-		s.Budgets:   {idx("deleted_at", "_id"), idx("site_id", "_id"), idx("project_id", "_id")},
-		s.Templates: {mongox.Unique("number"), idx("activated_at", "_id")},
-		s.Journal:   {idx("site_id", "fiscal_year", "_id"), idx("source.id")},
+		s.Purchases:        scoped(idx("requested_by", "_id"), idx("budget_id"), idx("supplier_id", "_id"), idx("search_terms", "_id")),
+		s.Expenses:         scoped(idx("requester_id", "_id"), idx("budget_id")),
+		s.Budgets:          {idx("deleted_at", "_id"), idx("site_id", "_id"), idx("project_id", "_id")},
+		s.Received:         {unique("flow_id"), idx("status", "_id"), idx("invoice.number", "invoice.seller.siren"), idx("search_terms", "_id")},
+		s.PlatformMessages: {idx("state", "next_attempt_at", "_id"), idx("invoice_id")},
+		s.Templates:        {mongox.Unique("number"), idx("activated_at", "_id")},
+		s.Journal:          {idx("site_id", "fiscal_year", "_id"), idx("source.id")},
 	}.Ensure(ctx)
 }

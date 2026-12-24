@@ -40,6 +40,7 @@ func TestLoadErrors(t *testing.T) {
 	cases := map[string]map[string]string{
 		"FINANCE_SEARCH_KEY":           {"FINANCE_SEARCH_KEY": "short"},
 		"FINANCE_JOB_INTERVAL":         {"FINANCE_JOB_INTERVAL": "0s"},
+		"go together":                  {"EINVOICING_CLIENT_ID": "id"},
 		"unknown time zone":            {"FINANCE_TIMEZONE": "Nowhere/Land"},
 		"required with a Barbican KEK": {"CRYPTO_KEK": ""},
 	}

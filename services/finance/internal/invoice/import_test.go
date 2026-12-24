@@ -39,7 +39,7 @@ func TestImportKeepsLegacyIdentity(t *testing.T) {
 	if err != nil || stored.Number != "F-2024-0003" || stored.Buyer == nil || stored.Buyer.Name != "ACME SAS" {
 		t.Fatalf("stored %+v %v", stored, err)
 	}
-	if out.PDF == nil || out.PDF.State != invoice.PDFReady || out.PDF.PlatformState != "" || len(e.Files.Uploads) != 1 {
+	if out.PDF == nil || out.PDF.State != invoice.PDFReady || out.Transmission != nil || len(e.Files.Uploads) != 1 {
 		t.Fatalf("pdf %+v", out.PDF)
 	}
 	entries, _ := mongox.Find[ledger.Entry](t.Context(), e.Store.Journal, bson.D{})

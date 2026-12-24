@@ -1,5 +1,5 @@
 // Command finance serves the treasury: customers and suppliers, quotes, invoices and credit
-// notes (Factur-X), payments and bank matching, purchases, expense claims, budgets and the
+// notes (Factur-X, sent and received through an approved e-invoicing platform), payments and bank matching, purchases, expense claims, budgets and the
 // accounting journal (FEC export).
 package main
 
@@ -13,11 +13,13 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/service"
 	"github.com/Atelier-Epita/intranet/pkg/signing"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/afnor"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/api"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/category"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/config"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/einvoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
@@ -74,7 +76,7 @@ func run(ctx context.Context) error {
 	files := clients.NewFiles(cfg.FilesURL, signer)
 	docFiles := &media.Service{Files: files, Log: app.Log}
 	invoices := &invoice.Service{Store: st, Customers: customers, Keys: keys, Settings: sets, TZ: tz, Log: app.Log,
-		Org: clients.NewAuthz(cfg.AuthzURL, signer), Files: files, Media: docFiles, Esign: sign}
+		Org: clients.NewAuthz(cfg.AuthzURL, signer), Files: files, Media: docFiles}
 	renderer, err := template.NewRenderer(cfg.Typst)
 	if err != nil {
 		return err
@@ -90,17 +92,28 @@ func run(ctx context.Context) error {
 		app.Log.InfoContext(ctx, "accepted quotes renamed to signed", "count", n)
 	}
 	purchases := &purchase.Service{Store: st, Suppliers: suppliers, Settings: sets}
+	platform := &einvoice.Service{Store: st, Invoices: invoices, Suppliers: suppliers, Purchases: purchases, Files: files, TZ: tz, Log: app.Log}
+	if cfg.Platform.Enabled() {
+		platform.Client = afnor.New(cfg.Platform)
+	}
+	invoices.Platform = platform
+	if n, err := invoices.DropSignatures(principal.ServiceContext(ctx, "finance"), sign.Client.Drop); err != nil {
+		return err
+	} else if n > 0 {
+		app.Log.InfoContext(ctx, "signature requests of invoices dropped", "count", n)
+	}
 	expenses := &expense.Service{Store: st, Settings: sets, TZ: tz}
 	payments := &payment.Service{Store: st, Settings: sets, Categories: categories, Settlers: map[string]payment.Settler{
 		payment.KindInvoice: payment.Invoices{Invoices: invoices}, payment.KindPurchase: purchases, payment.KindExpense: expenses}}
 	(&api.Handler{Store: st, Settings: sets, Customers: customers, Suppliers: suppliers, Quotes: quotes, Templates: templates, Invoices: invoices,
-		Payments: payments, Categories: categories, Purchases: purchases, Expenses: expenses,
+		Payments: payments, Categories: categories, Purchases: purchases, Expenses: expenses, EInvoicing: platform,
 		Budgets: &budget.Service{Store: st, Settings: sets}, Authz: authzclient.New(cfg.AuthzURL)}).Register(app.Server.Engine)
 
 	app.Consume(payment.Group, []string{cfg.BankTopic}, payment.Handler(payments, app.Log))
 	app.Consume("finance-signing", []string{signing.Topic}, signing.Handler(map[string]func(context.Context, signing.Envelope) error{
-		quote.EnvelopeKind: quotes.Apply, invoice.EnvelopeKind: invoices.Apply}, app.Log))
+		quote.EnvelopeKind: quotes.Apply}, app.Log))
 	app.Every("finance-archive", cfg.JobInterval, "invoices archived", invoices.ArchivePending)
+	app.Every("finance-einvoicing", cfg.JobInterval, "e-invoicing messages exchanged", platform.Run)
 	app.Every("finance-quotes", cfg.JobInterval, "quotes expired", quotes.ExpireDue)
 	return app.Run(ctx)
 }

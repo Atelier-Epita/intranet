@@ -20,8 +20,7 @@ type signable[T document] struct {
 	current  func(T) *esign.Request
 }
 
-// registerSignature mounts /:id/signature. Requests are made by a signed-in user: the Atelier
-// signs in their name.
+// registerSignature mounts /:id/signature. Requests are made by a signed-in user.
 func registerSignature[T document](g *gin.RouterGroup, d docs[T], svc *esign.Service, allow guard[T], s signable[T]) {
 	g.POST("/:id/signature", change(d, http.StatusOK, optional, allow, func(ctx context.Context, doc T, in esign.Input) (T, error) {
 		if session(ctx) == "" {

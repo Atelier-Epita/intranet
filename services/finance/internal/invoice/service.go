@@ -12,7 +12,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/clients"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/media"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/party"
@@ -29,8 +28,7 @@ const (
 	EventPaymentApplied = "finance.invoice.payment_applied"
 	EventCredited       = "finance.invoice.credited"
 	EventArchived       = "finance.invoice.archived"
-	EventSigned         = "finance.invoice.signed"
-	EventSigningChanged = "finance.invoice.signing_changed"
+	EventTransmission   = "finance.invoice.transmission_changed"
 )
 
 // Organization returns the seller identity (authz organisation settings).
@@ -53,10 +51,11 @@ type Service struct {
 	Org       Organization
 	Files     Files
 	Media     *media.Service
-	Esign     *esign.Service
-	TZ        *time.Location
-	Log       *slog.Logger
-	Clock     clock.Func
+	// Platform sends the invoices to the approved platform; nil sends nothing.
+	Platform Platform
+	TZ       *time.Location
+	Log      *slog.Logger
+	Clock    clock.Func
 }
 
 var (
@@ -168,6 +167,6 @@ func (s *Service) SellerOf(ctx context.Context) (Seller, settings.Settings) {
 	if err != nil {
 		return Seller{}, settings.Defaults()
 	}
-	sl, _ := s.seller(ctx, cfg)
+	sl, _ := s.seller(ctx, cfg, nil)
 	return sl, cfg
 }

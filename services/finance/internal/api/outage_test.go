@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Atelier-Epita/intranet/services/finance/internal/afnor"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/einvoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/payment"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/testenv"
 )
@@ -32,7 +34,15 @@ func (x *harness) sweep(user string, check func(method, path string, w *httptest
 	if err != nil {
 		x.t.Fatal(err)
 	}
-	docs := map[string]string{"quote-templates": versions[0].ID, "customers": cust, "suppliers": supplier["id"].(string), "invoices": inv, "payments": pay, "bank-transactions": "t1",
+	x.env.Platform.Receive(afnor.TypeSupplierInvoice, afnor.SyntaxCII, testenv.SupplierCII("S1"), nil)
+	if _, err := x.env.EInvoicing.Run(testenv.Service()); err != nil {
+		x.t.Fatal(err)
+	}
+	received, err := x.env.EInvoicing.List(testenv.Service(), einvoice.Filter{}, "", 1)
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	docs := map[string]string{"received-invoices": received[0].ID, "quote-templates": versions[0].ID, "customers": cust, "suppliers": supplier["id"].(string), "invoices": inv, "payments": pay, "bank-transactions": "t1",
 		"quotes":    id("quotes", treasurer, map[string]any{"valid_until": "2026-12-01", "lines": lines()}),
 		"purchases": id("purchases", member, map[string]any{"title": "T", "lines": lines()}),
 		"expenses":  id("expenses", member, map[string]any{"title": "T", "date": "2026-10-06", "category": "travel", "amount_cents": 1000}),
@@ -54,6 +64,10 @@ func (x *harness) sweep(user string, check func(method, path string, w *httptest
 			in = nil
 		case strings.HasSuffix(r.Path, "/receive"):
 			in = map[string]any{}
+		case strings.HasSuffix(r.Path, "/answer"):
+			in = map[string]any{"status": "approved"}
+		case strings.HasPrefix(r.Path, "/v1/finance/received-invoices/"):
+			in = map[string]any{"purchase_id": docs["purchases"]}
 		case strings.HasSuffix(r.Path, "/category"):
 			in = map[string]any{"category": "sous-traitance"}
 		case strings.HasSuffix(r.Path, "/settings"):

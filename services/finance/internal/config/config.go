@@ -10,6 +10,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/config"
 	"github.com/Atelier-Epita/intranet/pkg/cryptox"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/afnor"
 )
 
 // Config is the finance service configuration.
@@ -21,6 +22,8 @@ type Config struct {
 	SignaturesURL  string
 	SignedRedirect string
 	KEK            cryptox.KEKSettings
+	// Platform is the approved e-invoicing platform, off without client ID.
+	Platform afnor.Config
 	// SearchKey keys the blind index of customer and supplier names (32 bytes).
 	SearchKey []byte
 	// Typst is the typst executable that prints the quotes.
@@ -47,13 +50,23 @@ func Load() (Config, error) {
 		BankTopic:      l.String("FINANCE_BANK_TOPIC", "bank.transaction.v1"),
 		JobInterval:    l.Duration("FINANCE_JOB_INTERVAL", 5*time.Minute),
 	}
-	var tzErr, keyErr, jobErr error
+	c.Platform = afnor.Config{
+		FlowURL:      l.String("EINVOICING_FLOW_URL", "https://api.superpdp.tech/afnor-flow"),
+		DirectoryURL: l.String("EINVOICING_DIRECTORY_URL", "https://api.superpdp.tech/afnor-directory"),
+		TokenURL:     l.String("EINVOICING_TOKEN_URL", "https://api.superpdp.tech/oauth2/token"),
+		ClientID:     l.String("EINVOICING_CLIENT_ID", ""),
+		ClientSecret: l.String("EINVOICING_CLIENT_SECRET", ""),
+	}
+	var tzErr, keyErr, jobErr, platformErr error
+	if (c.Platform.ClientID == "") != (c.Platform.ClientSecret == "") {
+		platformErr = errors.New("EINVOICING_CLIENT_ID and EINVOICING_CLIENT_SECRET go together")
+	}
 	c.Timezone, tzErr = time.LoadLocation(l.String("FINANCE_TIMEZONE", "Europe/Paris"))
 	c.SearchKey, keyErr = searchKey(l.String("FINANCE_SEARCH_KEY", ""), c.KEK)
 	if c.JobInterval <= 0 {
 		jobErr = errors.New("FINANCE_JOB_INTERVAL must be positive")
 	}
-	return c, errors.Join(jobErr, l.Err(), tzErr, keyErr)
+	return c, errors.Join(jobErr, platformErr, l.Err(), tzErr, keyErr)
 }
 
 // searchKey decodes FINANCE_SEARCH_KEY or, with an env KEK, derives a dedicated key from it.

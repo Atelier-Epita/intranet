@@ -5,11 +5,10 @@ import (
 	_ "embed"
 )
 
-// srgb is the compact sRGB IEC 61966-2.1 ICC v2 profile "sRGB-v2-magic" (true sRGB primaries,
-// 182-point TRC) from github.com/saucecontrol/Compact-ICC-Profiles, released under CC0 1.0
-// (see icc/LICENSE).
+// srgb is the sRGB IEC 61966-2.1 ICC v2 profile of ArgyllCMS (1024-point curves), released into the
+// public domain by its author Graeme W. Gill (see its copyright tag).
 //
-//go:embed icc/sRGB-v2-magic.icc
+//go:embed icc/sRGB.icc
 var srgb []byte
 
 // SRGBProfile returns the ICC profile embedded as the PDF/A output intent.

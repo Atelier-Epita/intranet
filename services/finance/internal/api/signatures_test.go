@@ -49,38 +49,6 @@ func TestQuoteSignatureAPI(t *testing.T) {
 	}
 }
 
-func TestInvoiceSignatureAPI(t *testing.T) {
-	x := newHarness(t)
-	inv := x.do(http.MethodPost, "/v1/finance/invoices", treasurer, map[string]any{"site_id": "paris", "customer_id": x.customer(),
-		"lines": lines()}, http.StatusCreated)
-	base := "/v1/finance/invoices/" + inv["id"].(string)
-	x.do(http.MethodPost, base+"/issue", treasurer, nil, http.StatusOK)
-	x.do(http.MethodPost, base+"/signature", treasurer, nil, http.StatusOK)
-
-	// Another treasurer follows the request without the session of the Atelier signer.
-	const other = testenv.Stranger
-	for _, p := range []string{"finance.invoice.read", "finance.invoice.issue"} {
-		x.authz.Grant(other, p, authzclient.Scope{All: true})
-	}
-	for user, own := range map[string]bool{treasurer: true, other: false} {
-		var st esign.Status
-		x.Expect(x.Call(http.MethodGet, base+"/signature", user, nil), http.StatusOK, &st)
-		if len(st.Signers) != 2 || st.Signers[0].Role != esign.RoleAtelier || (st.Signers[0].Session != nil) != own || st.Signers[1].Session == nil {
-			t.Fatalf("%s: %+v", user, st)
-		}
-	}
-	env, _ := x.env.Signatures.Last()
-	x.env.Signatures.Sign(env.ID, 0)
-	var st esign.Status
-	x.Expect(x.Call(http.MethodGet, base+"/signature", treasurer, nil), http.StatusOK, &st)
-	if st.Signers[0].SignedAt == nil || st.Signers[0].Session != nil || st.Signers[1].Session == nil {
-		t.Fatalf("after the Atelier signed: %+v", st)
-	}
-	if inv = x.sign(base); inv["signature"] == nil || inv["status"] != "issued" {
-		t.Fatalf("signed %v", inv)
-	}
-}
-
 func TestPreview(t *testing.T) {
 	x := newHarness(t)
 	cust := x.customer()

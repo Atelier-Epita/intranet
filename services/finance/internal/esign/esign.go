@@ -1,5 +1,5 @@
-// Package esign holds what quotes and invoices share to be signed electronically (Documenso,
-// through the signatures service): the stored state, the signers and the signing sessions.
+// Package esign holds what quotes need to be signed electronically (Documenso, through the
+// signatures service): the stored state, the signers and the signing sessions.
 package esign
 
 import (
@@ -13,11 +13,8 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/signing"
 )
 
-// Roles of the signers.
-const (
-	RoleAtelier  = "atelier"
-	RoleCustomer = "customer"
-)
+// RoleCustomer is the role of the signer: only customers sign.
+const RoleCustomer = "customer"
 
 // maxName bounds a signer name.
 const maxName = 120
@@ -38,26 +35,22 @@ type Signature struct {
 	SignedAt          time.Time `bson:"signed_at" json:"signed_at"`
 }
 
-// Input names the people who sign. They are printed on the document and never stored in clear.
+// Input names the person who signs, printed on the document and never stored in clear.
 type Input struct {
 	CustomerName string `json:"customer_name"`
-	AtelierName  string `json:"atelier_name"`
 }
 
 // Validate trims the names; an empty one falls back to the party of the document.
 func (in *Input) Validate() error {
 	f := map[string]string{}
-	in.CustomerName, in.AtelierName = strings.TrimSpace(in.CustomerName), strings.TrimSpace(in.AtelierName)
+	in.CustomerName = strings.TrimSpace(in.CustomerName)
 	if len([]rune(in.CustomerName)) > maxName {
 		f["customer_name"] = "max"
-	}
-	if len([]rune(in.AtelierName)) > maxName {
-		f["atelier_name"] = "max"
 	}
 	return problem.Invalid(f)
 }
 
-// Signer is the state of a signer, with the signing session when the caller may hand it over.
+// Signer is the state of a signer, with the signing session until then.
 type Signer struct {
 	Role     string           `json:"role"`
 	SignedAt *time.Time       `json:"signed_at,omitempty"`
@@ -102,8 +95,7 @@ func (s *Service) Send(ctx context.Context, d Document, now time.Time) (*Request
 	return &Request{EnvelopeID: env.ID, Roles: d.Roles, RequestedBy: principal.FromContext(ctx).ID, RequestedAt: now}, nil
 }
 
-// Status reads the progress of r. The Atelier signs in the name of the person who made the
-// request: nobody else receives that session.
+// Status reads the progress of r.
 func (s *Service) Status(ctx context.Context, r *Request) (Status, error) {
 	if r == nil {
 		return Status{}, ErrNotRequested
@@ -118,7 +110,7 @@ func (s *Service) Status(ctx context.Context, r *Request) (Status, error) {
 	out := Status{Signers: make([]Signer, len(r.Roles))}
 	for i, role := range r.Roles {
 		out.Signers[i] = Signer{Role: role, SignedAt: env.Signers[i].SignedAt}
-		if env.Signers[i].SignedAt != nil || (role == RoleAtelier && principal.FromContext(ctx).SessionUserID() != r.RequestedBy) {
+		if env.Signers[i].SignedAt != nil {
 			continue
 		}
 		session, err := env.Session(i)

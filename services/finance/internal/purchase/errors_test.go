@@ -13,7 +13,7 @@ func TestPurchaseRejections(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.As(testenv.Treasurer)
 	cfg := settings.Defaults()
-	if _, _, err := e.Purchases.Settle(ctx, cfg, "missing", "paris", 1, false); problem.From(err).Status != 404 {
+	if _, _, err := e.Purchases.Settle(ctx, cfg, "missing", "paris", 1, "2026-10-08", false); problem.From(err).Status != 404 {
 		t.Fatalf("settle unknown: %v", err)
 	}
 	if _, err := e.Purchases.Load(ctx, "missing"); problem.From(err).Status != 404 {

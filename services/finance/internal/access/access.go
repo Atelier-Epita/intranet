@@ -36,6 +36,8 @@ const (
 	ExpenseApprove  = "finance.expense.approve"
 	BudgetManage    = "finance.budget.manage"
 	ExportRun       = "finance.export.run"
+	ReceivedRead    = "finance.received_invoice.read"
+	ReceivedProcess = "finance.received_invoice.process"
 	TemplateManage  = "finance.template.manage"
 	OrgUpdate       = "settings.organization.update"
 )
@@ -50,6 +52,7 @@ const (
 	TypeBudget   = "budget"
 	TypeJournal  = "journal"
 	TypeTemplate = "template"
+	TypeReceived = "received_invoice"
 )
 
 // Capabilities tells which actions the caller may perform on a document (computed per request

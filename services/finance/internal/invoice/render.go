@@ -17,7 +17,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/facturx"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/layout"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/pdf"
 )
 
@@ -26,16 +25,12 @@ var postalRe = regexp.MustCompile(`^(.*?)[,\s]+(\d{5})\s+(.+)$`)
 // SellerParty converts a seller to a printable party (the postal code and city are extracted
 // from the single-line organisation address when possible).
 func SellerParty(sl Seller) doc.Party {
-	p := doc.Party{Name: sl.Name, SIRET: sl.SIRET, VATNumber: sl.VATNumber, Line1: sl.Address, Country: "FR", Email: sl.Email}
+	p := doc.Party{Name: sl.Name, SIRET: sl.SIRET, VATNumber: sl.VATNumber, Line1: sl.Address, Country: "FR", Email: sl.Email, ElectronicAddress: sl.ElectronicAddress}
 	if m := postalRe.FindStringSubmatch(sl.Address); m != nil {
 		p.Line1, p.PostalCode, p.City = m[1], m[2], m[3]
 	}
 	return p
 }
-
-// platformNotConfigured is the platform state of every invoice until an approved e-invoicing
-// platform (plateforme agréée) is chosen: nothing is transmitted.
-const platformNotConfigured = "not_configured"
 
 func day(iso string) time.Time {
 	t, _ := time.Parse(time.DateOnly, iso)
@@ -46,7 +41,8 @@ func day(iso string) time.Time {
 func (s *Service) Document(ctx context.Context, inv Invoice) (doc.Document, error) {
 	d := doc.Document{TypeCode: doc.TypeInvoice, Title: "FACTURE", Number: inv.Number, IssueDate: day(inv.IssueDate), DueDate: day(inv.DueDate),
 		ServiceDate: frDate(inv.ServiceDate), Subject: inv.Subject, Lines: inv.Lines, Totals: inv.Totals, Print: inv.Print, Notes: inv.Notes,
-		VATExemptionReason: inv.VATExemptionReason, Draft: !inv.Issued()}
+		VATExemptionReason: inv.VATExemptionReason, Tax: taxOf(inv), Framework: framework(inv.OperationCategory),
+		Processing: processing[inv.Regime], Draft: !inv.Issued()}
 	if inv.Kind == KindCreditNote {
 		d.TypeCode, d.Title = doc.TypeCreditNote, "AVOIR"
 		d.PrecedingNumber, d.PrecedingDate = inv.CreditedNumber, day(inv.CreditedIssueDate)
@@ -74,18 +70,18 @@ func (s *Service) Preview(ctx context.Context, inv Invoice) ([]byte, error) {
 		if seller.Name != "" {
 			inv.Seller = &seller
 		}
-		inv.Mentions = mentions(inv, cfg, cfg.PaymentTermsDays)
 		if inv.CustomerID != "" {
 			c, err := s.Customers.Load(ctx, inv.CustomerID)
 			switch {
 			case err == nil:
 				b := BuyerOf(c)
 				b.Sealed = false
-				inv.Buyer = &b
+				inv.Buyer, inv.Regime = &b, RegimeOf(b)
 			case problem.From(err).Status != http.StatusNotFound: // a deleted customer leaves the block empty
 				return nil, err
 			}
 		}
+		inv.Mentions = mentions(inv, cfg, cfg.PaymentTermsDays)
 	}
 	d, err := s.Document(ctx, inv)
 	if err != nil {
@@ -95,22 +91,36 @@ func (s *Service) Preview(ctx context.Context, inv Invoice) ([]byte, error) {
 	return pdf.Render(d)
 }
 
-// PDF returns the Factur-X PDF of an issued invoice. Without pictures it is rendered again, with the
-// same bytes; with pictures the archived file is read, and rendered again when it cannot be.
+// Archived returns the archived PDF of inv, nil when there is none or it cannot be read.
+func (s *Service) Archived(ctx context.Context, inv Invoice) []byte {
+	if inv.PDF == nil || inv.PDF.State != PDFReady {
+		return nil
+	}
+	b, err := s.Files.Content(ctx, inv.PDF.FileID)
+	if err == nil && digest(b) == inv.PDF.SHA256 {
+		return b
+	}
+	s.Log.WarnContext(ctx, "archived invoice not readable, rendered again", "invoice", inv.ID, "err", err)
+	return nil
+}
+
+// PDF returns the Factur-X PDF of an issued invoice: the archived file, or a new rendering when it
+// cannot be read.
 func (s *Service) PDF(ctx context.Context, inv Invoice) ([]byte, error) {
-	if inv.PDF != nil && inv.PDF.State == PDFReady && len(layout.Of(inv.Lines, inv.Print).Figures) > 0 {
-		b, err := s.Files.Content(ctx, inv.PDF.FileID)
-		if err == nil && digest(b) == inv.PDF.SHA256 {
-			return b, nil
-		}
-		s.Log.WarnContext(ctx, "archived invoice not readable, rendered again", "invoice", inv.ID, "err", err)
+	if b := s.Archived(ctx, inv); b != nil {
+		return b, nil
 	}
 	b, _, err := s.FacturX(ctx, inv)
 	return b, err
 }
 
-// XML returns the CII XML of an issued invoice.
+// XML returns the CII XML of an issued invoice, read from the archived file like PDF.
 func (s *Service) XML(ctx context.Context, inv Invoice) ([]byte, error) {
+	if b := s.Archived(ctx, inv); b != nil {
+		if x, err := facturx.Extract(b); err == nil {
+			return x, nil
+		}
+	}
 	d, err := s.Document(ctx, inv)
 	if err != nil {
 		return nil, err
@@ -153,8 +163,7 @@ func (s *Service) facturX(ctx context.Context, inv Invoice, complete bool) ([]by
 const completeAttempts = 8
 
 // Archive renders the Factur-X PDF of an issued invoice, stores it through the files service
-// (owner: the invoice ARN) and records its e-invoicing platform state (not for imported invoices,
-// which were already transmitted by their original system).
+// (owner: the invoice ARN) and queues it for the approved platform.
 func (s *Service) Archive(ctx context.Context, inv Invoice) (Invoice, error) {
 	if !inv.Issued() || inv.PDF == nil || inv.PDF.State == PDFReady {
 		return inv, nil
@@ -181,14 +190,14 @@ func (s *Service) Archive(ctx context.Context, inv Invoice) (Invoice, error) {
 		return inv, err
 	}
 	p.State, p.FileID, p.SHA256, p.FacturX, p.LastError, p.NextAttemptAt = PDFReady, id, digest(data), true, "", nil
-	if !inv.Imported {
-		p.PlatformState = platformNotConfigured
-	}
 	inv.PDF = &p
 	inv.Version++
 	err = s.Store.TxEffects(ctx, func(ctx context.Context) (docstore.Effects, error) {
 		_, err := s.Store.Invoices.UpdateOne(ctx, mongox.ByID(inv.ID), bson.D{
 			{Key: "$set", Value: bson.D{{Key: "pdf", Value: p}}}, {Key: "$inc", Value: bson.D{{Key: "version", Value: 1}}}})
+		if err == nil && inv.Transmission != nil && inv.Transmission.State == TransmissionPending {
+			err = s.Platform.QueueInvoice(ctx, inv)
+		}
 		return s.Effects(ctx, inv, EventArchived, "archive"), err
 	})
 	return inv, err

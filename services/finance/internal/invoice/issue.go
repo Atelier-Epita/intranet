@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/docstore"
 	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/clients"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/ledger"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/settings"
@@ -44,17 +46,23 @@ func checkIssuable(inv Invoice) error {
 	return f.Err()
 }
 
-// seller builds the seller snapshot; the mandatory identity must be configured.
-func (s *Service) seller(ctx context.Context, cfg settings.Settings) (Seller, error) {
+var siretRe = regexp.MustCompile(`^\d{14}$`)
+
+func sellerOf(org clients.Organization, cfg settings.Settings) Seller {
+	return Seller{Name: cmp.Or(org.LegalName, org.AssociationName), SIRET: org.SIRET, VATNumber: cfg.VATNumber, Address: org.Address,
+		Email: org.ContactEmail, ElectronicAddress: cfg.ElectronicAddress, IBAN: cfg.IBAN, BIC: cfg.BIC}
+}
+
+// seller builds the seller snapshot of an invoice of lines; the mandatory identity must be configured.
+func (s *Service) seller(ctx context.Context, cfg settings.Settings, lines []money.Line) (Seller, error) {
 	org, err := s.Org.Organization(ctx)
 	if err != nil {
 		return Seller{}, err
 	}
-	sl := Seller{Name: cmp.Or(org.LegalName, org.AssociationName), SIRET: org.SIRET, VATNumber: cfg.VATNumber, Address: org.Address, Email: org.ContactEmail,
-		IBAN: cfg.IBAN, BIC: cfg.BIC}
-	if sl.Name == "" || sl.SIRET == "" || sl.Address == "" || sl.VATNumber == "" {
+	sl := sellerOf(org, cfg)
+	if sl.Name == "" || !siretRe.MatchString(sl.SIRET) || sl.Address == "" || (sl.VATNumber == "" && taxed(lines)) {
 		return sl, problem.Conflict("seller_incomplete",
-			"the organisation legal name, SIRET, address and the finance VAT number are required to issue invoices")
+			"the organisation legal name, SIRET, address and, to charge VAT, the finance VAT number are required to issue invoices")
 	}
 	return sl, nil
 }
@@ -76,8 +84,8 @@ type issuance struct {
 
 // prepareIssue checks the draft inv and gathers what its issuance on date needs: settings,
 // identities (sealed for individuals), payment terms and an open fiscal year.
-func (s *Service) prepareIssue(ctx context.Context, inv Invoice, now, date time.Time) (issuance, error) {
-	is := issuance{now: now, date: date}
+func (s *Service) prepareIssue(ctx context.Context, inv Invoice, now, date time.Time, imported bool) (issuance, error) {
+	is := issuance{now: now, date: date, imported: imported}
 	err := checkIssuable(inv)
 	if err != nil {
 		return is, err
@@ -85,7 +93,7 @@ func (s *Service) prepareIssue(ctx context.Context, inv Invoice, now, date time.
 	if is.cfg, err = s.Settings.Get(ctx); err != nil {
 		return is, err
 	}
-	if is.seller, err = s.seller(ctx, is.cfg); err != nil {
+	if is.seller, err = s.seller(ctx, is.cfg, inv.Lines); err != nil {
 		return is, err
 	}
 	c, err := s.Customers.Load(ctx, inv.CustomerID)
@@ -93,6 +101,11 @@ func (s *Service) prepareIssue(ctx context.Context, inv Invoice, now, date time.
 		return is, err
 	}
 	is.buyer = BuyerOf(c)
+	if !imported {
+		if err := blocking(s.buyerChecks(ctx, inv, is.buyer, s.transmits(RegimeOf(is.buyer)))); err != nil {
+			return is, err
+		}
+	}
 	if err := is.buyer.convert(ctx, s.Keys.SealString); err != nil {
 		return is, problem.Unavailable("encryption unavailable").Wrap(err)
 	}
@@ -109,7 +122,7 @@ func (s *Service) Issue(ctx context.Context, inv Invoice) (Invoice, error) {
 		return inv, errImmutable
 	}
 	now := s.Clock.Now()
-	is, err := s.prepareIssue(ctx, inv, now, now.In(s.TZ))
+	is, err := s.prepareIssue(ctx, inv, now, now.In(s.TZ), false)
 	if err != nil {
 		return inv, err
 	}
@@ -169,7 +182,11 @@ func (s *Service) freeze(ctx context.Context, cur Invoice, is issuance) (Invoice
 	if cur.Kind == KindInvoice {
 		cur.DueDate = cmp.Or(is.due, is.date.AddDate(0, 0, is.terms).Format(time.DateOnly))
 	}
+	cur.Regime, cur.VATOnDebits = RegimeOf(is.buyer), is.cfg.VATOnDebits
 	cur.Mentions = mentions(cur, is.cfg, is.terms)
+	if !cur.Imported {
+		cur.Transmission = s.newTransmission(cur.Regime)
+	}
 	cur.IssuedBy, cur.IssuedAt, cur.UpdatedAt = principal.FromContext(ctx).ID, &is.now, is.now
 	cur.PDF = &PDF{State: PDFPending, NextAttemptAt: &is.now}
 	cur.Version++
@@ -228,10 +245,11 @@ func mentions(inv Invoice, cfg settings.Settings, termDays int) []Mention {
 	}
 	out := []Mention{{"AAB", terms},
 		{"PMD", "Pénalités de retard exigibles en cas de paiement tardif : " + cfg.LatePenalty + "."}}
-	if inv.Buyer != nil && inv.Buyer.Professional {
-		out = append(out, Mention{"PMT", "Indemnité forfaitaire pour frais de recouvrement en cas de retard de paiement : " +
-			"40 € (articles L441-10 et D441-5 du Code de commerce)."})
+	recovery := "40 € (articles L441-10 et D441-5 du Code de commerce)"
+	if inv.Buyer != nil && !inv.Buyer.Professional { // the platforms require the mention on every invoice
+		recovery = "non applicable aux particuliers"
 	}
+	out = append(out, Mention{"PMT", "Indemnité forfaitaire pour frais de recouvrement en cas de retard de paiement : " + recovery + "."})
 	nature := map[string]string{"goods": "livraison de biens", "services": "prestation de services", "mixed": "opération mixte (biens et services)"}
 	out = append(out, Mention{"ABL", "Nature de l'opération : " + nature[inv.OperationCategory] + "."})
 	if cfg.VATOnDebits {

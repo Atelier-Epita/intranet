@@ -132,7 +132,7 @@ func (s *Service) save(ctx context.Context, e *Expense, typ, action string, extr
 }
 
 // Settle implements payment.Settler for approved claims (outgoing reimbursements).
-func (s *Service) Settle(ctx context.Context, cfg settings.Settings, id, site string, amountCents int64, incoming bool) (ledger.Settlement, docstore.Effects, error) {
+func (s *Service) Settle(ctx context.Context, cfg settings.Settings, id, site string, amountCents int64, _ string, incoming bool) (ledger.Settlement, docstore.Effects, error) {
 	e, err := store.Live[Expense](ctx, s.Store.Expenses, id, errNotFound)
 	if err != nil {
 		return ledger.Settlement{}, docstore.Effects{}, err

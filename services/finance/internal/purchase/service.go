@@ -108,6 +108,11 @@ type InvoiceInput struct {
 // AttachInvoice records the supplier invoice of a received purchase and posts the purchases
 // journal entry (charges, deductible VAT, supplier debt) in the same transaction.
 func (s *Service) AttachInvoice(ctx context.Context, p Purchase, in InvoiceInput) (Purchase, error) {
+	return s.AttachInvoiceWith(ctx, p, in)
+}
+
+// AttachInvoiceWith is AttachInvoice with extra writes in the same transaction.
+func (s *Service) AttachInvoiceWith(ctx context.Context, p Purchase, in InvoiceInput, extra ...func(context.Context) error) (Purchase, error) {
 	in.Reference = strings.TrimSpace(in.Reference)
 	f := valid.Fields{}
 	f.Check(p.SupplierID != "", "supplier_id", "required")
@@ -142,9 +147,8 @@ func (s *Service) AttachInvoice(ctx context.Context, p Purchase, in InvoiceInput
 	}
 	entry := ledger.Purchase(ledger.Piece{Site: p.SiteID, Date: in.Date, Year: fy, Ref: in.Reference, Label: "Achat " + p.Title,
 		Source: ledger.Source{Kind: "purchase", ID: p.ID}, Settings: cfg}, ledger.Aux{Code: sup.AccountCode, Label: label}, p.Totals, p.Account)
-	return p, s.save(ctx, &p, EventInvoiced, "invoice", func(ctx context.Context) error {
-		return ledger.Post(ctx, s.Store, entry)
-	})
+	post := func(ctx context.Context) error { return ledger.Post(ctx, s.Store, entry) }
+	return p, s.save(ctx, &p, EventInvoiced, "invoice", append(extra, post)...)
 }
 
 // save stores p with its event and audit record; extra writes run in the same transaction.
@@ -160,7 +164,7 @@ func (s *Service) save(ctx context.Context, p *Purchase, typ, action string, ext
 }
 
 // Settle implements payment.Settler for invoiced purchases (outgoing payments).
-func (s *Service) Settle(ctx context.Context, cfg settings.Settings, id, site string, amountCents int64, incoming bool) (ledger.Settlement, docstore.Effects, error) {
+func (s *Service) Settle(ctx context.Context, cfg settings.Settings, id, site string, amountCents int64, _ string, incoming bool) (ledger.Settlement, docstore.Effects, error) {
 	p, err := store.Live[Purchase](ctx, s.Store.Purchases, id, errNotFound)
 	if err != nil {
 		return ledger.Settlement{}, docstore.Effects{}, err

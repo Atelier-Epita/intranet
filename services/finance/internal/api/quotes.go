@@ -25,6 +25,8 @@ type docQuery struct {
 	Overdue   bool   `form:"overdue"`
 	DueBefore string `form:"due_before" binding:"omitempty,len=10"`
 	DueAfter  string `form:"due_after" binding:"omitempty,len=10"`
+	// Transmission is for invoices only.
+	Transmission string `form:"transmission" binding:"max=200"`
 }
 
 // quotePreview is a form not saved yet; ID is the draft being edited, if any.

@@ -84,7 +84,7 @@ func TestRenderEmoji(t *testing.T) {
 	d.Seller.Name, d.Buyer.Name, d.Subject, d.Notes, d.Mentions[0].Text = s, s, s, s, s
 	d.Lines[0].Description, d.Lines[0].Unit = s, "🎉"
 	d.Lines[1].Personalization[0].Text, d.Lines[1].Personalization[0].Files[0].Name = s, s
-	if _, _, err := pdf.RenderForSignature(d, pdf.Zone{Label: "Le client", Name: s}); err != nil {
+	if _, err := pdf.Render(d); err != nil {
 		t.Fatal(err)
 	}
 	if d.Mentions[0].Text != s || d.Lines[0].Description != s {

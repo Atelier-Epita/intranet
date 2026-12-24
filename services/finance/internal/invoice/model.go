@@ -50,30 +50,34 @@ type Seller struct {
 	VATNumber string `bson:"vat_number" json:"vat_number"`
 	Address   string `bson:"address" json:"address"`
 	Email     string `bson:"email,omitempty" json:"email,omitempty"`
-	IBAN      string `bson:"iban,omitempty" json:"iban,omitempty"`
-	BIC       string `bson:"bic,omitempty" json:"bic,omitempty"`
+	// ElectronicAddress is the address in the e-invoicing directory, the SIREN when empty.
+	ElectronicAddress string `bson:"electronic_address,omitempty" json:"electronic_address,omitempty"`
+	IBAN              string `bson:"iban,omitempty" json:"iban,omitempty"`
+	BIC               string `bson:"bic,omitempty" json:"bic,omitempty"`
 }
 
 // Buyer is the customer identity frozen at issuance; for individuals (Sealed) the name,
 // address and email are encrypted with the customer key.
 type Buyer struct {
-	CustomerID   string        `bson:"customer_id" json:"customer_id"`
-	Kind         string        `bson:"kind" json:"kind"`
-	Name         string        `bson:"name" json:"name"`
-	SIREN        string        `bson:"siren,omitempty" json:"siren,omitempty"`
-	SIRET        string        `bson:"siret,omitempty" json:"siret,omitempty"`
-	VATNumber    string        `bson:"vat_number,omitempty" json:"vat_number,omitempty"`
-	Address      party.Address `bson:"address" json:"address"`
-	Email        string        `bson:"email,omitempty" json:"email,omitempty"`
-	AccountCode  string        `bson:"account_code" json:"account_code"`
-	Professional bool          `bson:"professional" json:"professional"`
-	Sealed       bool          `bson:"sealed" json:"-"`
+	CustomerID string        `bson:"customer_id" json:"customer_id"`
+	Kind       string        `bson:"kind" json:"kind"`
+	Name       string        `bson:"name" json:"name"`
+	SIREN      string        `bson:"siren,omitempty" json:"siren,omitempty"`
+	SIRET      string        `bson:"siret,omitempty" json:"siret,omitempty"`
+	VATNumber  string        `bson:"vat_number,omitempty" json:"vat_number,omitempty"`
+	Address    party.Address `bson:"address" json:"address"`
+	Email      string        `bson:"email,omitempty" json:"email,omitempty"`
+	// ElectronicAddress is the address in the e-invoicing directory, the SIREN when empty.
+	ElectronicAddress string `bson:"electronic_address,omitempty" json:"electronic_address,omitempty"`
+	AccountCode       string `bson:"account_code" json:"account_code"`
+	Professional      bool   `bson:"professional" json:"professional"`
+	Sealed            bool   `bson:"sealed" json:"-"`
 }
 
 // BuyerOf returns the identity of a customer, in clear.
 func BuyerOf(c party.Party) Buyer {
 	b := Buyer{CustomerID: c.ID, Kind: c.Kind, Name: c.Name, SIREN: c.SIREN, SIRET: c.SIRET, VATNumber: c.VATNumber,
-		Address: c.Address, AccountCode: c.AccountCode, Professional: c.Professional(), Sealed: c.Sealed}
+		Address: c.Address, ElectronicAddress: c.ElectronicAddress, AccountCode: c.AccountCode, Professional: c.Professional(), Sealed: c.Sealed}
 	if len(c.Emails) > 0 {
 		b.Email = c.Emails[0]
 	}
@@ -100,7 +104,7 @@ func (b *Buyer) convert(ctx context.Context, fn func(ctx context.Context, subjec
 func (b Buyer) Party() doc.Party {
 	a := b.Address
 	return doc.Party{Name: b.Name, SIREN: b.SIREN, SIRET: b.SIRET, VATNumber: b.VATNumber, Line1: a.Line1, Line2: a.Line2,
-		PostalCode: a.PostalCode, City: a.City, Country: a.Country, Email: b.Email}
+		PostalCode: a.PostalCode, City: a.City, Country: a.Country, Email: b.Email, ElectronicAddress: b.ElectronicAddress}
 }
 
 // Mention is a legal mention with its UNTDID 4451 subject code.
@@ -118,8 +122,6 @@ type PDF struct {
 	Attempts      int        `bson:"attempts" json:"attempts"`
 	LastError     string     `bson:"last_error,omitempty" json:"last_error,omitempty"`
 	NextAttemptAt *time.Time `bson:"next_attempt_at,omitempty" json:"-"`
-	PlatformState string     `bson:"platform_state,omitempty" json:"platform_state,omitempty"`
-	PlatformRef   string     `bson:"platform_ref,omitempty" json:"platform_ref,omitempty"`
 }
 
 // Invoice is an invoice or credit note.
@@ -150,9 +152,15 @@ type Invoice struct {
 	OperationCategory  string       `bson:"operation_category" json:"operation_category"`
 	VATExemptionReason string       `bson:"vat_exemption_reason,omitempty" json:"vat_exemption_reason,omitempty"`
 	PaymentTermsDays   *int         `bson:"payment_terms_days,omitempty" json:"payment_terms_days,omitempty"`
-	// Signing is the signature request in progress, Signature its outcome: a signed copy kept beside
-	// the legal document, which never changes.
-	Signing       *esign.Request   `bson:"signing,omitempty" json:"signing,omitempty"`
+	// Regime is how the tax administration learns about the invoice, frozen at issuance (empty for the
+	// invoices issued before the e-invoicing reform was supported).
+	Regime string `bson:"regime,omitempty" json:"regime,omitempty"`
+	// VATOnDebits is the VAT option of the seller, frozen at issuance.
+	VATOnDebits  bool          `bson:"vat_on_debits,omitempty" json:"vat_on_debits,omitempty"`
+	Transmission *Transmission `bson:"transmission,omitempty" json:"transmission,omitempty"`
+	// Collected lists the payments received, for their e-reporting.
+	Collected []Collection `bson:"collected,omitempty" json:"-"`
+	// Signature is a signed copy, only on invoices signed before their signature was removed.
 	Signature     *esign.Signature `bson:"signature,omitempty" json:"signature,omitempty"`
 	IssueDate     string           `bson:"issue_date,omitempty" json:"issue_date,omitempty"`
 	DueDate       string           `bson:"due_date,omitempty" json:"due_date,omitempty"`

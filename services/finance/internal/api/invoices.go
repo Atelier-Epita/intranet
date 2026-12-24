@@ -11,7 +11,6 @@ import (
 	"github.com/Atelier-Epita/intranet/pkg/httpx"
 	"github.com/Atelier-Epita/intranet/pkg/problem"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
-	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/valid"
 )
@@ -39,8 +38,6 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 			}
 			return h.Invoices.PrepareFrom(ctx, in.Input, known.Lines)
 		}, h.Invoices.Preview))
-	registerSignature(g, d, h.Invoices.Esign, issue, signable[invoice.Invoice]{request: h.Invoices.RequestSignature, refresh: h.Invoices.RefreshSignature,
-		withdraw: h.Invoices.WithdrawSignature, current: func(inv invoice.Invoice) *esign.Request { return inv.Signing }})
 	g.POST("", create(d, can[invoice.Invoice](h, access.InvoiceCreate), h.Invoices.Prepare,
 		func(ctx context.Context, inv invoice.Invoice, _ invoice.Input) (invoice.Invoice, error) {
 			return h.Invoices.Create(ctx, inv)
@@ -74,7 +71,14 @@ func (h *Handler) registerInvoices(g *gin.RouterGroup) {
 	}))
 	g.DELETE("/:id", d.remove(can[invoice.Invoice](h, access.InvoiceDelete), h.Invoices.Delete))
 	g.POST("/:id/issue", d.act(issue, h.Invoices.Issue))
+	g.GET("/:id/checks", func(c *gin.Context) {
+		if inv, ok := d.find(c, either(issue, update)); ok {
+			report, err := h.Invoices.Check(c.Request.Context(), inv)
+			httpx.Write(c, http.StatusOK, report, err)
+		}
+	})
 	g.POST("/:id/archive", d.act(issue, h.Invoices.Archive))
+	g.POST("/:id/transmit", d.act(issue, h.Invoices.Transmit))
 	g.POST("/:id/credit-notes", change(d, http.StatusCreated, required, can[invoice.Invoice](h, access.InvoiceCreate), h.Invoices.CreditNote))
 	g.GET("/:id/pdf", h.invoicePDF)
 	g.GET("/:id/facturx.xml", func(c *gin.Context) {
@@ -114,7 +118,7 @@ func (h *Handler) listInvoices(c *gin.Context) {
 		return
 	}
 	f := invoice.Filter{Scope: scope, Site: q.Site, Project: q.Project, Customer: q.Customer, Order: q.Order, Statuses: statuses(q.Status), Kind: q.Kind,
-		Overdue: q.Overdue, DueBefore: q.DueBefore, DueAfter: q.DueAfter, Query: q.Q}
+		Overdue: q.Overdue, DueBefore: q.DueBefore, DueAfter: q.DueAfter, Transmissions: statuses(q.Transmission), Query: q.Q}
 	items, err := h.Invoices.List(ctx, f, after, limit+1)
 	if err == nil {
 		err = h.withProvisional(ctx, items)

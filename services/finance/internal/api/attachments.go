@@ -5,6 +5,7 @@ import (
 
 	"github.com/Atelier-Epita/intranet/pkg/arn"
 	"github.com/Atelier-Epita/intranet/pkg/attachment"
+	"github.com/Atelier-Epita/intranet/pkg/principal"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/purchase"
 )
@@ -12,7 +13,7 @@ import (
 // authorizeAttachment answers the files service when the permission derived from the owner is denied on
 // its site, or does not exist: expense claim receipts (requester while the claim is editable, approvers),
 // purchase documents such as supplier invoices (requester and readers, approvers to write), quotes and
-// invoices (holders of the permission on their project).
+// invoices (holders of the permission on their project), received invoices.
 func (h *Handler) authorizeAttachment(ctx context.Context, req attachment.Request) error {
 	switch id := req.Owner.Leaf().ID; req.Owner.Leaf().Type {
 	case access.TypeQuote:
@@ -25,6 +26,12 @@ func (h *Handler) authorizeAttachment(ctx context.Context, req attachment.Reques
 		return h.authorizeExpenseFiles(ctx, req.Owner, req.Write)
 	case access.TypePurchase:
 		return h.authorizePurchaseFiles(ctx, req.Owner, req.Write)
+	case access.TypeReceived:
+		// The files are stored before the invoice, by the service itself: nobody else adds any.
+		if req.Write && principal.FromContext(ctx).Kind != principal.KindService {
+			return attachment.ErrUnknownOwner
+		}
+		return h.authz(ctx).Check(ctx, access.ReceivedRead, req.Owner)
 	}
 	return attachment.ErrUnknownOwner
 }

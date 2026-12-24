@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Atelier-Epita/intranet/services/finance/internal/esign"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/layout"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/money"
@@ -107,9 +106,6 @@ func TestArchiveWaitsForPictures(t *testing.T) {
 	}
 	if b, err := e.Invoices.PDF(ctx, inv); err != nil || bytes.Contains(b, []byte("/Subtype /Image")) {
 		t.Errorf("the PDF must be printed without its pictures: %v", err)
-	}
-	if _, err := e.Invoices.RequestSignature(ctx, inv, esign.Input{}); code(err) != "unavailable" {
-		t.Errorf("signing an incomplete document: %v", err)
 	}
 	late := inv
 	late.PDF = &invoice.PDF{State: invoice.PDFPending, Attempts: 8}

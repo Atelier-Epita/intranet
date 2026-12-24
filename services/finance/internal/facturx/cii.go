@@ -9,6 +9,7 @@ package facturx
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/xml"
 	"strconv"
 	"strings"
@@ -20,6 +21,16 @@ import (
 
 // Profile is the guideline identifier of the EN 16931 (COMFORT) profile.
 const Profile = "urn:cen.eu:en16931:2017"
+
+// VAT categories (UNTDID 5305) of lines at 0 % other than exempt.
+const (
+	ReverseCharge  = "AE"
+	IntraCommunity = "K"
+	Export         = "G"
+)
+
+// dueOnDebits (BT-8) tells that the VAT is due at the invoice date (UNTDID 2475 in CII).
+const dueOnDebits = "5"
 
 // FileName is the mandatory name of the embedded XML.
 const FileName = "factur-x.xml"
@@ -65,10 +76,11 @@ func (w *writer) date(tag, udt string, d interface{ Format(string) string }) {
 	w.wrap(tag, func() { w.leaf(udt+":DateTimeString", d.Format("20060102"), "format", "102") })
 }
 
-// category returns the VAT category code of a rate: standard (S) or exempt (E).
-func category(rateBP int) string {
+// category returns the VAT category code of a rate: standard (S), or for 0 % the one of the document
+// (exempt by default).
+func category(d doc.Document, rateBP int) string {
 	if rateBP == 0 {
-		return "E"
+		return cmp.Or(d.Tax.ZeroCategory, "E")
 	}
 	return "S"
 }
@@ -91,28 +103,40 @@ func XML(d doc.Document) []byte {
 	w := &writer{}
 	w.b.WriteString(header)
 	w.wrap("rsm:ExchangedDocumentContext", func() {
+		if d.Framework != "" {
+			w.wrap("ram:BusinessProcessSpecifiedDocumentContextParameter", func() { w.leaf("ram:ID", d.Framework) })
+		}
 		w.wrap("ram:GuidelineSpecifiedDocumentContextParameter", func() { w.leaf("ram:ID", Profile) })
 	})
 	w.wrap("rsm:ExchangedDocument", func() {
 		w.leaf("ram:ID", d.Number)
 		w.leaf("ram:TypeCode", d.TypeCode)
 		w.date("ram:IssueDateTime", "udt", d.IssueDate)
-		if d.Notes != "" {
-			w.wrap("ram:IncludedNote", func() { w.leaf("ram:Content", d.Notes); w.leaf("ram:SubjectCode", doc.NoteGeneral) })
-		}
-		for _, m := range d.Mentions {
-			w.wrap("ram:IncludedNote", func() { w.leaf("ram:Content", m.Text); w.leaf("ram:SubjectCode", m.Code) })
+		notes := append([]doc.Note{{Code: doc.NoteGeneral, Text: d.Notes}}, d.Mentions...)
+		for _, n := range append(notes, doc.Note{Code: doc.NoteProcess, Text: d.Processing}) {
+			if n.Text != "" {
+				w.wrap("ram:IncludedNote", func() { w.leaf("ram:Content", n.Text); w.leaf("ram:SubjectCode", n.Code) })
+			}
 		}
 	})
 	w.wrap("rsm:SupplyChainTradeTransaction", func() {
 		for i, l := range d.Lines {
-			line(w, i+1, l)
+			line(w, d, i+1, l)
 		}
 		w.wrap("ram:ApplicableHeaderTradeAgreement", func() {
-			party(w, "ram:SellerTradeParty", d.Seller)
-			party(w, "ram:BuyerTradeParty", d.Buyer)
+			party(w, "ram:SellerTradeParty", d.Seller, func() {
+				if d.Seller.VATNumber == "" { // BR-FR-CO-16: the SIREN identifies a seller without VAT number
+					w.wrap("ram:SpecifiedTaxRegistration", func() { w.leaf("ram:ID", d.Seller.SIRENOrSIRET(), "schemeID", "FC") })
+				}
+			})
+			party(w, "ram:BuyerTradeParty", d.Buyer, nil)
 		})
 		w.wrap("ram:ApplicableHeaderTradeDelivery", func() {
+			if d.Tax.ZeroCategory == IntraCommunity { // BR-IC-12: the country the goods are delivered to
+				w.wrap("ram:ShipToTradeParty", func() {
+					w.wrap("ram:PostalTradeAddress", func() { w.leaf("ram:CountryID", d.Buyer.Country) })
+				})
+			}
 			// BT-72: the service date, or the issue date when the operation date is not distinct.
 			w.wrap("ram:ActualDeliverySupplyChainEvent", func() { w.date("ram:OccurrenceDateTime", "udt", deliveryDate(d)) })
 		})
@@ -122,7 +146,7 @@ func XML(d doc.Document) []byte {
 	return w.b.Bytes()
 }
 
-func line(w *writer, n int, l money.Line) {
+func line(w *writer, d doc.Document, n int, l money.Line) {
 	w.wrap("ram:IncludedSupplyChainTradeLineItem", func() {
 		w.wrap("ram:AssociatedDocumentLineDocument", func() { w.leaf("ram:LineID", strconv.Itoa(n)) })
 		w.wrap("ram:SpecifiedTradeProduct", func() { w.leaf("ram:Name", l.Description) })
@@ -135,7 +159,7 @@ func line(w *writer, n int, l money.Line) {
 		w.wrap("ram:SpecifiedLineTradeSettlement", func() {
 			w.wrap("ram:ApplicableTradeTax", func() {
 				w.leaf("ram:TypeCode", "VAT")
-				w.leaf("ram:CategoryCode", category(l.VATRateBP))
+				w.leaf("ram:CategoryCode", category(d, l.VATRateBP))
 				w.leaf("ram:RateApplicablePercent", money.RateDecimal(l.VATRateBP))
 			})
 			gross := money.LineNet(money.Line{Quantity: l.Quantity, UnitPriceCents: l.UnitPriceCents})
@@ -153,8 +177,11 @@ func line(w *writer, n int, l money.Line) {
 	})
 }
 
-func party(w *writer, tag string, p doc.Party) {
+func party(w *writer, tag string, p doc.Party, extra func()) {
 	w.wrap(tag, func() {
+		if len(p.SIRET) == 14 {
+			w.leaf("ram:GlobalID", p.SIRET, "schemeID", "0009")
+		}
 		w.leaf("ram:Name", p.Name)
 		if siren := p.SIRENOrSIRET(); siren != "" {
 			w.wrap("ram:SpecifiedLegalOrganization", func() { w.leaf("ram:ID", siren, "schemeID", "0002") })
@@ -176,14 +203,18 @@ func party(w *writer, tag string, p doc.Party) {
 		if p.VATNumber != "" {
 			w.wrap("ram:SpecifiedTaxRegistration", func() { w.leaf("ram:ID", p.VATNumber, "schemeID", "VA") })
 		}
+		if extra != nil {
+			extra()
+		}
 	})
 }
 
-// endpoint returns the electronic address of a party (BT-34/BT-49): the SIREN (EAS 0225, the
-// French e-invoicing directory) for French organisations, otherwise the e-mail address.
+// endpoint returns the electronic address of a party (BT-34/BT-49): its address in the French
+// e-invoicing directory (EAS 0225, the SIREN by default) for French organisations, otherwise the
+// e-mail address.
 func endpoint(p doc.Party) (string, string) {
-	if siren := p.SIRENOrSIRET(); siren != "" && (p.Country == "" || p.Country == "FR") {
-		return siren, "0225"
+	if a := p.DirectoryAddress(); a != "" {
+		return a, "0225"
 	}
 	if p.Email != "" {
 		return p.Email, "EM"
@@ -215,7 +246,12 @@ func settlement(w *writer, d doc.Document) {
 					w.leaf("ram:ExemptionReason", d.VATExemptionReason)
 				}
 				w.leaf("ram:BasisAmount", money.Decimal(b.BaseCents))
-				w.leaf("ram:CategoryCode", category(b.RateBP))
+				w.leaf("ram:CategoryCode", category(d, b.RateBP))
+				if b.RateBP == 0 {
+					w.leaf("ram:ExemptionReasonCode", d.Tax.ExemptionCode)
+				} else if d.Tax.OnDebits {
+					w.leaf("ram:DueDateTypeCode", dueOnDebits)
+				}
 				w.leaf("ram:RateApplicablePercent", money.RateDecimal(b.RateBP))
 			})
 		}

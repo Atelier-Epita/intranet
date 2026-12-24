@@ -3,6 +3,7 @@ package invoice_test
 import (
 	"bytes"
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -84,7 +85,7 @@ func TestPayments(t *testing.T) {
 		err := e.Store.TxEffects(testenv.As(testenv.Treasurer), func(ctx context.Context) (docstore.Effects, error) {
 			var eff docstore.Effects
 			var err error
-			out, eff, err = e.Invoices.ApplyPayment(ctx, id, amount)
+			out, eff, err = e.Invoices.ApplyPayment(ctx, id, amount, "2026-10-08")
 			return eff, err
 		})
 		return out, err
@@ -128,8 +129,8 @@ func TestIndividualBuyerSealed(t *testing.T) {
 		t.Fatalf("aux label %q", entries[0].Lines[0].AuxLabel)
 	}
 	for _, m := range inv.Mentions {
-		if m.Code == "PMT" {
-			t.Fatal("recovery fee mention for an individual")
+		if m.Code == "PMT" && !strings.Contains(m.Text, "non applicable") {
+			t.Fatal("recovery fee claimed from an individual")
 		}
 	}
 }

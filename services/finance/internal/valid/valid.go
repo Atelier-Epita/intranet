@@ -2,6 +2,8 @@
 package valid
 
 import (
+	"regexp"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -36,3 +38,11 @@ func Max(s string, n int) bool { return utf8.RuneCountInString(s) <= n }
 
 // Required reports whether s has between 1 and n characters.
 func Required(s string, n int) bool { return s != "" && Max(s, n) }
+
+var electronicRe = regexp.MustCompile(`^\d{9}(_[A-Za-z0-9_.-]{1,100})?$`)
+
+// ElectronicAddress reports whether s is an address of the French e-invoicing directory: the SIREN of
+// an organisation (siren, or any when empty), alone or followed by "_" and a suffix.
+func ElectronicAddress(s, siren string) bool {
+	return electronicRe.MatchString(s) && strings.HasPrefix(s, siren)
+}

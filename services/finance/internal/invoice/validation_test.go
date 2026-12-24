@@ -3,9 +3,10 @@
 package invoice_test
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
-	"strings"
+	"slices"
 	"testing"
 
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
@@ -19,7 +20,7 @@ import (
 // Factur-X PDF and validates each one in Docker with veraPDF (PDF/A-3B) and the Mustang CLI
 // (Factur-X EN 16931: XSD and Schematron). Run it with `make validate-facturx` (Docker
 // required); FACTURX_OUT keeps the generated files in a directory and FACTURX_STRICT=1 also
-// fails on unexpected Schematron warnings.
+// fails on Schematron warnings.
 func TestFacturXValidation(t *testing.T) {
 	e := testenv.New(t)
 	ctx := testenv.As(testenv.Treasurer)
@@ -74,6 +75,26 @@ func TestFacturXValidation(t *testing.T) {
 		"eu-b2b": issue(foreign.ID, invoice.Input{Subject: "Prestation atelier", ServiceDate: "2026-10-02", OperationCategory: "services",
 			Lines: []money.Line{testenv.Line("Fraisage CNC", 4, 6000, 2000)}}),
 	}
+	exempt := func(customer, category string) invoice.Invoice {
+		return issue(customer, invoice.Input{Subject: "Hors taxes", ServiceDate: "2026-10-02", OperationCategory: category,
+			VATExemptionReason: "Exonération de TVA", Lines: []money.Line{testenv.Line("Pièce", 2, 5000, 0)}})
+	}
+	samples["eu-services"], samples["eu-goods"] = exempt(foreign.ID, "services"), exempt(foreign.ID, "goods")
+	swiss, err := e.Customers.Create(ctx, party.Input{Kind: party.KindCompany, Name: "Maker AG", Emails: []string{"info@maker.example"},
+		Address: party.Address{Line1: "Bahnhofstrasse 1", PostalCode: "8001", City: "Zürich", Country: "CH"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	samples["export"] = exempt(swiss.ID, "goods")
+	cfg, err := e.Settings.Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.VATNumber = "" // franchise en base
+	if _, err := e.Settings.Put(testenv.Service(), cfg); err != nil {
+		t.Fatal(err)
+	}
+	samples["franchise"] = exempt(company.ID, "services")
 	dir := os.Getenv("FACTURX_OUT")
 	if dir == "" {
 		dir = t.TempDir()
@@ -94,24 +115,18 @@ func TestFacturXValidation(t *testing.T) {
 		}
 	}
 	strict := os.Getenv("FACTURX_STRICT") == "1"
-	// The French B2B rules (Flux 2) ask for the 40 € recovery fee mention, which does not apply
-	// to consumers.
-	expected := map[string]string{"b2c": "BR-FR-05_BT-22_PMT"}
-	for _, name := range []string{"standard", "credit-note", "multi-rate", "b2c", "eu-b2b", "tree", "summary"} {
+	for _, name := range slices.Sorted(maps.Keys(samples)) {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			vp, mu := veraPDF(t, dir, name+".pdf"), mustang(t, dir, name+".pdf")
 			t.Logf("veraPDF PDF/A-3B: %s; Mustang Factur-X: %s", vp, mu)
-			unexpected := 0
 			for _, w := range mu.Warnings {
 				t.Logf("warning: %s", w)
-				if x := expected[name]; x == "" || !strings.Contains(w, x) {
-					unexpected++
-				}
 			}
 			for _, e := range append(vp.Errors, mu.Errors...) {
 				t.Errorf("error: %s", e)
 			}
-			if !vp.OK || !mu.OK || strict && unexpected > 0 {
+			if !vp.OK || !mu.OK || strict && len(mu.Warnings) > 0 {
 				t.Fail()
 			}
 		})

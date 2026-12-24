@@ -37,26 +37,28 @@ type Address struct {
 // Party is a customer or supplier. For individuals (Sealed) the identity fields hold sealed
 // values in the store; the API serves them decrypted.
 type Party struct {
-	ID               string     `bson:"_id" json:"id"`
-	Version          int64      `bson:"version" json:"version"`
-	Kind             string     `bson:"kind" json:"kind"`
-	Name             string     `bson:"name" json:"name"`
-	SIREN            string     `bson:"siren,omitempty" json:"siren,omitempty"`
-	SIRET            string     `bson:"siret,omitempty" json:"siret,omitempty"`
-	VATNumber        string     `bson:"vat_number,omitempty" json:"vat_number,omitempty"`
-	Address          Address    `bson:"address" json:"address"`
-	Emails           []string   `bson:"emails" json:"emails"`
-	Phone            string     `bson:"phone,omitempty" json:"phone,omitempty"`
-	UserID           string     `bson:"user_id,omitempty" json:"user_id,omitempty"`
-	PaymentTermsDays *int       `bson:"payment_terms_days,omitempty" json:"payment_terms_days,omitempty"`
-	Notes            string     `bson:"notes,omitempty" json:"notes,omitempty"`
-	AccountCode      string     `bson:"account_code" json:"account_code"`
-	Sealed           bool       `bson:"sealed" json:"-"`
-	SearchTerms      []string   `bson:"search_terms" json:"-"`
-	CreatedBy        string     `bson:"created_by" json:"created_by"`
-	CreatedAt        time.Time  `bson:"created_at" json:"created_at"`
-	UpdatedAt        time.Time  `bson:"updated_at" json:"updated_at"`
-	DeletedAt        *time.Time `bson:"deleted_at" json:"-"`
+	ID        string `bson:"_id" json:"id"`
+	Version   int64  `bson:"version" json:"version"`
+	Kind      string `bson:"kind" json:"kind"`
+	Name      string `bson:"name" json:"name"`
+	SIREN     string `bson:"siren,omitempty" json:"siren,omitempty"`
+	SIRET     string `bson:"siret,omitempty" json:"siret,omitempty"`
+	VATNumber string `bson:"vat_number,omitempty" json:"vat_number,omitempty"`
+	// ElectronicAddress is the address in the e-invoicing directory when it is not the SIREN.
+	ElectronicAddress string     `bson:"electronic_address,omitempty" json:"electronic_address,omitempty"`
+	Address           Address    `bson:"address" json:"address"`
+	Emails            []string   `bson:"emails" json:"emails"`
+	Phone             string     `bson:"phone,omitempty" json:"phone,omitempty"`
+	UserID            string     `bson:"user_id,omitempty" json:"user_id,omitempty"`
+	PaymentTermsDays  *int       `bson:"payment_terms_days,omitempty" json:"payment_terms_days,omitempty"`
+	Notes             string     `bson:"notes,omitempty" json:"notes,omitempty"`
+	AccountCode       string     `bson:"account_code" json:"account_code"`
+	Sealed            bool       `bson:"sealed" json:"-"`
+	SearchTerms       []string   `bson:"search_terms" json:"-"`
+	CreatedBy         string     `bson:"created_by" json:"created_by"`
+	CreatedAt         time.Time  `bson:"created_at" json:"created_at"`
+	UpdatedAt         time.Time  `bson:"updated_at" json:"updated_at"`
+	DeletedAt         *time.Time `bson:"deleted_at" json:"-"`
 }
 
 // Professional reports whether the party is a company or a public body (B2B mentions).
@@ -64,17 +66,18 @@ func (p Party) Professional() bool { return p.Kind != KindIndividual }
 
 // Input holds the editable fields of a party.
 type Input struct {
-	Kind             string   `json:"kind"`
-	Name             string   `json:"name"`
-	SIREN            string   `json:"siren"`
-	SIRET            string   `json:"siret"`
-	VATNumber        string   `json:"vat_number"`
-	Address          Address  `json:"address"`
-	Emails           []string `json:"emails"`
-	Phone            string   `json:"phone"`
-	UserID           string   `json:"user_id"`
-	PaymentTermsDays *int     `json:"payment_terms_days"`
-	Notes            string   `json:"notes"`
+	Kind              string   `json:"kind"`
+	Name              string   `json:"name"`
+	SIREN             string   `json:"siren"`
+	SIRET             string   `json:"siret"`
+	VATNumber         string   `json:"vat_number"`
+	ElectronicAddress string   `json:"electronic_address"`
+	Address           Address  `json:"address"`
+	Emails            []string `json:"emails"`
+	Phone             string   `json:"phone"`
+	UserID            string   `json:"user_id"`
+	PaymentTermsDays  *int     `json:"payment_terms_days"`
+	Notes             string   `json:"notes"`
 }
 
 var (
@@ -108,6 +111,8 @@ func normalize(in *Input, role string) error {
 		in.SIREN = in.SIRET[:9]
 	}
 	f.Check(in.VATNumber == "" || vatRe.MatchString(in.VATNumber), "vat_number", "format")
+	in.ElectronicAddress = strings.TrimSpace(in.ElectronicAddress)
+	f.Check(in.ElectronicAddress == "" || (in.SIREN != "" && valid.ElectronicAddress(in.ElectronicAddress, in.SIREN)), "electronic_address", "format")
 	f.Check(len(a.Line1) <= 200 && len(a.Line2) <= 200 && len(a.PostalCode) <= 16 && len(a.City) <= 100, "address", "max")
 	f.Check(countryRe.MatchString(a.Country), "address.country", "format")
 	f.Check(len(in.Emails) <= 5, "emails", "max")
@@ -129,6 +134,7 @@ func normalize(in *Input, role string) error {
 // apply copies the input fields onto p.
 func (p *Party) apply(in Input) {
 	p.Kind, p.Name, p.SIREN, p.SIRET, p.VATNumber = in.Kind, in.Name, in.SIREN, in.SIRET, in.VATNumber
+	p.ElectronicAddress = in.ElectronicAddress
 	p.Address, p.Emails, p.Phone, p.UserID = in.Address, in.Emails, in.Phone, in.UserID
 	p.PaymentTermsDays, p.Notes = in.PaymentTermsDays, in.Notes
 	p.Sealed = in.Kind == KindIndividual

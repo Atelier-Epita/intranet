@@ -19,6 +19,16 @@ func (e *Env) Company(t testing.TB) party.Party {
 	return p
 }
 
+// Supplier creates a company supplier.
+func (e *Env) Supplier(t testing.TB, name, siret string) party.Party {
+	t.Helper()
+	p, err := e.Suppliers.Create(As(Treasurer), party.Input{Kind: party.KindCompany, Name: name, SIRET: siret})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
 // Individual creates an individual customer (encrypted identity).
 func (e *Env) Individual(t testing.TB) party.Party {
 	t.Helper()

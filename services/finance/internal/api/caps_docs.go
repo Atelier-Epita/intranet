@@ -3,6 +3,7 @@ package api
 import (
 	"github.com/Atelier-Epita/intranet/services/finance/internal/access"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/budget"
+	"github.com/Atelier-Epita/intranet/services/finance/internal/einvoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/expense"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/invoice"
 	"github.com/Atelier-Epita/intranet/services/finance/internal/purchase"
@@ -35,8 +36,8 @@ func quoteCaps(p *planner, q *quote.Quote) func([]bool) {
 }
 
 // invoiceCaps: edit, delete, issue (drafts), archive (pending PDF), credit (issued invoices not
-// fully credited), record_payment (issued documents with an amount due), request_signature
-// and sign (as for quotes, on issued invoices).
+// fully credited), record_payment (issued documents with an amount due), transmit (to the approved
+// platform: not sent yet, or rejected).
 func invoiceCaps(p *planner, inv *invoice.Invoice) func([]bool) {
 	upd := p.want(access.InvoiceUpdate, inv.ARN(), inv.Parents()...)
 	del := p.want(access.InvoiceDelete, inv.ARN(), inv.Parents()...)
@@ -52,7 +53,7 @@ func invoiceCaps(p *planner, inv *invoice.Invoice) func([]bool) {
 			"edit": draft && upd(r), "delete": draft && del(r), "issue": draft && issue(r),
 			"archive":        inv.Issued() && inv.PDF != nil && inv.PDF.State != invoice.PDFReady && issue(r),
 			"credit":         inv.Issued() && inv.Kind == invoice.KindInvoice && inv.CreditedCents < inv.Totals.GrossCents && create(r),
-			"record_payment": pay(r), "request_signature": inv.Signable() && p.session && issue(r), "sign": inv.Signing != nil && issue(r),
+			"record_payment": pay(r), "transmit": p.platform && inv.Transmittable() && issue(r),
 		}
 	}
 }
@@ -111,4 +112,12 @@ func expenseCaps(p *planner, e *expense.Expense) func([]bool) {
 func budgetCaps(p *planner, b *budget.Budget) func([]bool) {
 	manage := p.want(access.BudgetManage, b.ARN(), b.Parents()...)
 	return func(r []bool) { b.Capabilities = access.Capabilities{"edit": manage(r), "delete": manage(r)} }
+}
+
+// receivedCaps: answer (approve, dispute, refuse), attach (to a purchase).
+func receivedCaps(p *planner, r *einvoice.Received) func([]bool) {
+	process := p.want(access.ReceivedProcess, r.ARN())
+	return func(res []bool) {
+		r.Capabilities = access.Capabilities{"answer": r.Open() && process(res), "attach": r.Attachable() && process(res)}
+	}
 }

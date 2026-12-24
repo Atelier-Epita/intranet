@@ -30,6 +30,8 @@ type Filter struct {
 	DueBefore string
 	DueAfter  string
 	Query     string
+	// Transmissions are OR-ed states of the transmission to the approved platform.
+	Transmissions []string
 }
 
 // Today returns the current date in the service time zone (YYYY-MM-DD).
@@ -57,6 +59,6 @@ func (s *Service) List(ctx context.Context, f Filter, after string, limit int) (
 	}
 	d := store.Where([2]string{"site_id", f.Site}, [2]string{"project_id", f.Project}, [2]string{"customer_id", f.Customer},
 		[2]string{"order_id", f.Order}, [2]string{"kind", f.Kind})
-	d = store.And(mongox.NotDeleted(d), store.In("status", f.Statuses), overdue, due, access.ScopeFilter(f.Scope), q)
+	d = store.And(mongox.NotDeleted(d), store.In("status", f.Statuses), store.In("transmission.state", f.Transmissions), overdue, due, access.ScopeFilter(f.Scope), q)
 	return store.Page[Invoice](ctx, s.Store.Invoices, d, after, limit)
 }

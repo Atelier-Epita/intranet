@@ -47,7 +47,9 @@ type Journals struct {
 
 // Settings are the finance settings (single document).
 type Settings struct {
-	VATNumber            string    `bson:"vat_number" json:"vat_number"`
+	VATNumber string `bson:"vat_number" json:"vat_number"`
+	// ElectronicAddress is the address of the association in the e-invoicing directory, its SIREN when empty.
+	ElectronicAddress    string    `bson:"electronic_address,omitempty" json:"electronic_address,omitempty"`
 	LatePenalty          string    `bson:"late_penalty" json:"late_penalty"`
 	PaymentTermsDays     int       `bson:"payment_terms_days" json:"payment_terms_days"`
 	IBAN                 string    `bson:"iban" json:"iban"`
@@ -97,6 +99,8 @@ func normalize(s *Settings) error {
 	def := Defaults()
 	f := valid.Fields{}
 	s.VATNumber, s.IBAN = compact(s.VATNumber), compact(s.IBAN)
+	s.ElectronicAddress = strings.TrimSpace(s.ElectronicAddress)
+	f.Check(s.ElectronicAddress == "" || valid.ElectronicAddress(s.ElectronicAddress, ""), "electronic_address", "format")
 	s.BIC = strings.ToUpper(strings.TrimSpace(s.BIC))
 	s.LatePenalty = cmp.Or(strings.TrimSpace(s.LatePenalty), def.LatePenalty)
 	s.FiscalYearStartMonth = cmp.Or(s.FiscalYearStartMonth, 1)

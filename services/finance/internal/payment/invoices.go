@@ -16,8 +16,8 @@ type Invoices struct {
 }
 
 // Settle implements Settler.
-func (i Invoices) Settle(ctx context.Context, cfg settings.Settings, id, site string, amountCents int64, incoming bool) (ledger.Settlement, docstore.Effects, error) {
-	inv, eff, err := i.Invoices.ApplyPayment(ctx, id, amountCents)
+func (i Invoices) Settle(ctx context.Context, cfg settings.Settings, id, site string, amountCents int64, date string, incoming bool) (ledger.Settlement, docstore.Effects, error) {
+	inv, eff, err := i.Invoices.ApplyPayment(ctx, id, amountCents, date)
 	if err != nil {
 		return ledger.Settlement{}, eff, err
 	}

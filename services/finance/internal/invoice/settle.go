@@ -49,9 +49,9 @@ func (s *Service) CreditNote(ctx context.Context, orig Invoice, in CreditInput) 
 	return cn, s.save(ctx, &cn, "create", EventCreated)
 }
 
-// ApplyPayment adds a settled amount to an issued invoice or credit note (refund) within the
-// payment transaction and returns its events.
-func (s *Service) ApplyPayment(ctx context.Context, id string, amountCents int64) (Invoice, docstore.Effects, error) {
+// ApplyPayment adds an amount settled on date to an issued invoice or credit note (refund) within the
+// payment transaction and returns its events. The platform is told when the VAT is due on payments.
+func (s *Service) ApplyPayment(ctx context.Context, id string, amountCents int64, date string) (Invoice, docstore.Effects, error) {
 	inv, err := store.Live[Invoice](ctx, s.Store.Invoices, id, errNotFound)
 	switch {
 	case err != nil:
@@ -61,12 +61,21 @@ func (s *Service) ApplyPayment(ctx context.Context, id string, amountCents int64
 	case amountCents <= 0 || amountCents > inv.DueCents():
 		return inv, docstore.Effects{}, problem.Conflict("overpayment", "the amount exceeds what is left to pay on "+inv.Number)
 	}
+	paid := Collection{Date: date, AmountCents: amountCents, FromCents: inv.PaidCents}
 	inv.PaidCents += amountCents
 	inv.settle()
 	inv.Version++
 	inv.UpdatedAt = s.Clock.Now()
+	if inv.ReportsPayments() {
+		inv.Collected = append(inv.Collected, paid)
+	}
 	if err := store.Put(ctx, s.Store.Invoices, inv.ID, inv.Version, inv); err != nil {
 		return inv, docstore.Effects{}, err
+	}
+	if inv.ReportsPayments() && inv.Transmission.queued() {
+		if err := s.Platform.QueueCollected(ctx, inv, paid); err != nil {
+			return inv, docstore.Effects{}, err
+		}
 	}
 	d := dataOf(inv)
 	d.AmountCents = amountCents

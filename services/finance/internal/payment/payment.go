@@ -107,10 +107,10 @@ func (in Input) validate() error {
 	return f.Err()
 }
 
-// Settler settles one kind of document within the payment transaction and returns the ledger
-// counterpart of the bank movement.
+// Settler settles one kind of document, paid on date, within the payment transaction and returns the
+// ledger counterpart of the bank movement.
 type Settler interface {
-	Settle(ctx context.Context, cfg settings.Settings, id, site string, amountCents int64, incoming bool) (ledger.Settlement, docstore.Effects, error)
+	Settle(ctx context.Context, cfg settings.Settings, id, site string, amountCents int64, date string, incoming bool) (ledger.Settlement, docstore.Effects, error)
 }
 
 // Service records payments.
@@ -158,7 +158,7 @@ func (s *Service) Record(ctx context.Context, in Input) (Payment, error) {
 			if !ok {
 				return eff, problem.Validation(map[string]string{"allocations": "invalid"})
 			}
-			part, e, err := st.Settle(ctx, cfg, a.ID, p.SiteID, a.AmountCents, p.Incoming)
+			part, e, err := st.Settle(ctx, cfg, a.ID, p.SiteID, a.AmountCents, p.Date, p.Incoming)
 			if err != nil {
 				return eff, err
 			}
