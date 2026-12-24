@@ -41,6 +41,8 @@ func TestDetect(t *testing.T) {
 		{"a.svg", []byte(`<html><svg/></html>`), Format{}, ErrUnsupported},
 		{"a.csv", []byte("\xEF\xBB\xBFa;b\n1;2\n"), CSV, nil},
 		{"a.TXT", []byte("bonjour"), Text, nil},
+		{"a.xml", []byte("\xEF\xBB\xBF<?xml version=\"1.0\"?><a/>"), XML, nil},
+		{"a.xml", []byte("<html><script>alert(1)</script>"), Format{}, ErrUnsupported},
 		{"a.txt", []byte("<html><script>alert(1)</script>"), Format{}, ErrUnsupported},
 		{"a.csv", []byte("a\x00b"), Format{}, ErrUnsupported},
 		{"a.txt", []byte{0xff, 0xfe, 'a'}, Format{}, ErrUnsupported},

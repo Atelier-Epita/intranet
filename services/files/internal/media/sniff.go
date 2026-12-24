@@ -39,15 +39,17 @@ type Format struct {
 
 // Known formats.
 var (
-	JPEG    = Format{Name: "jpeg", ContentType: "image/jpeg", Ext: ".jpg", Raster: true}
-	PNG     = Format{Name: "png", ContentType: "image/png", Ext: ".png", Raster: true}
-	GIF     = Format{Name: "gif", ContentType: "image/gif", Ext: ".gif", Raster: true}
-	WebP    = Format{Name: "webp", ContentType: "image/webp", Ext: ".webp", Raster: true}
-	HEIC    = Format{Name: "heic", ContentType: "image/heic", Ext: ".heic", Raster: true}
-	SVG     = Format{Name: "svg", ContentType: "image/svg+xml", Ext: ".svg"}
-	PDF     = Format{Name: "pdf", ContentType: "application/pdf", Ext: ".pdf"}
-	CSV     = Format{Name: "csv", ContentType: "text/csv; charset=utf-8", Ext: ".csv"}
-	Text    = Format{Name: "txt", ContentType: "text/plain; charset=utf-8", Ext: ".txt"}
+	JPEG = Format{Name: "jpeg", ContentType: "image/jpeg", Ext: ".jpg", Raster: true}
+	PNG  = Format{Name: "png", ContentType: "image/png", Ext: ".png", Raster: true}
+	GIF  = Format{Name: "gif", ContentType: "image/gif", Ext: ".gif", Raster: true}
+	WebP = Format{Name: "webp", ContentType: "image/webp", Ext: ".webp", Raster: true}
+	HEIC = Format{Name: "heic", ContentType: "image/heic", Ext: ".heic", Raster: true}
+	SVG  = Format{Name: "svg", ContentType: "image/svg+xml", Ext: ".svg"}
+	PDF  = Format{Name: "pdf", ContentType: "application/pdf", Ext: ".pdf"}
+	CSV  = Format{Name: "csv", ContentType: "text/csv; charset=utf-8", Ext: ".csv"}
+	Text = Format{Name: "txt", ContentType: "text/plain; charset=utf-8", Ext: ".txt"}
+	// XML is served as text: a browser must not interpret it.
+	XML     = Format{Name: "xml", ContentType: "text/plain; charset=utf-8", Ext: ".xml"}
 	DST     = Format{Name: "dst", ContentType: "application/octet-stream", Ext: ".dst"}
 	EXP     = Format{Name: "exp", ContentType: "application/octet-stream", Ext: ".exp"}
 	PES     = Format{Name: "pes", ContentType: "application/octet-stream", Ext: ".pes"}
@@ -99,6 +101,11 @@ func detectByExtension(data []byte, ext string) (Format, error) {
 			return CSV, nil
 		}
 		return Text, nil
+	case ".xml":
+		body := bytes.TrimPrefix(data, bom)
+		if strings.HasPrefix(http.DetectContentType(body), "text/xml") && isText(data) {
+			return XML, nil
+		}
 	case ".pes":
 		if bytes.HasPrefix(data, []byte("#PES")) {
 			return PES, nil
@@ -147,7 +154,13 @@ func isBinarySTL(data []byte) bool {
 
 // isPlainText accepts UTF-8 text that browsers would not sniff as markup.
 func isPlainText(data []byte, sniffed string) bool {
-	body := bytes.TrimPrefix(data, []byte("\xEF\xBB\xBF"))
-	return len(body) > 0 && utf8.Valid(body) && !bytes.ContainsRune(body, 0) &&
-		strings.HasPrefix(sniffed, "text/plain")
+	return isText(data) && strings.HasPrefix(sniffed, "text/plain")
+}
+
+// bom is the byte order mark of UTF-8.
+var bom = []byte("\xEF\xBB\xBF")
+
+func isText(data []byte) bool {
+	body := bytes.TrimPrefix(data, bom)
+	return len(body) > 0 && utf8.Valid(body) && !bytes.ContainsRune(body, 0)
 }
