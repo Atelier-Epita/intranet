@@ -232,12 +232,14 @@ Entry point for selling what the makerspace produces (details in [sales](./sales
 ## Sharing
 
 - Discreet share button in the top bar: creates a short link `https://<web>/s/<id>` to the current page and
-  state, and copies it to the clipboard. Opening it follows the normal login flow and access checks.
+  state (search, filters, order, open window), and copies it to the clipboard. Opening it follows the normal login
+  flow and access checks.
+- The window of a single record (member, item, invoice, customer, event…) has the same button in its header.
 - Links expire after 180 days; sharing the same page again renews it ([decision](./decisions/2026-12-21-short-links.md)).
 
 ## Bulk operations
 
-- Pagination everywhere (cursor-based).
+- Pagination everywhere (cursor-based). Main lists take `sort=<field>` or `sort=-<field>`, among documented fields.
 - Bulk create/edit/delete for most data types.
 - CSV import and export; each import format documented (info bubble in UI + docs).
 - Soft delete by default, hard delete after a configurable delay (default 1 day, members 15 days);

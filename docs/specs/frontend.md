@@ -134,6 +134,17 @@ Expect low to medium traffic; preloading pages or images is acceptable, but neve
 - Search as you type: 300 ms debounce, minimum 2 characters, in-flight requests cancelled (AbortController),
   server-side rate limit per user.
 
+## Lists
+
+- The search, the filters, the tab and the order of a list page live in the URL (`lib/useUrlFilters.ts`), so that a
+  reload, Back or a shared link brings the same list back. Default values are left out of the URL.
+  Exception: the search of the external borrowers, whose names are encrypted at rest.
+- Clicking a column header sorts the whole list on the server, ascending then descending (`sort=name`, `sort=-date`).
+  A column is `sortable` when the API lists its `id` as a `sort` value.
+- Default order: by name for members, items, products, promotions, budgets and devices; most recent first elsewhere.
+  Draft invoices, which have no date yet, come before the issued ones.
+- Names encrypted at rest (customers, suppliers, external borrowers) cannot be sorted by the database.
+
 ## Frontend style
 
 - Visual identity of the association [HERE](./style/visual_identity.md)
