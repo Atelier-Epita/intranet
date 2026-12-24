@@ -5,7 +5,7 @@ import type { ReceivedInvoice } from '../../api/eInvoicing';
 import { mockApi, page } from '../../test/app';
 import { purchase, received, TREASURER } from '../../test/financeFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
-import { chooseOption } from '../../test/ui';
+import { chooseOption, pickAsync } from '../../test/ui';
 import { ReceivedInvoicesPage } from './ReceivedInvoicesPage';
 
 const PATH = '/v1/finance/received-invoices';
@@ -96,8 +96,7 @@ describe('ReceivedInvoicesPage', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Rattacher à un achat' }));
     const modal = await screen.findByRole('dialog', { name: 'Rattacher à un achat' });
-    await user.type(within(modal).getByRole('combobox'), 'Fil');
-    await user.click(await screen.findByRole('option', { name: /Filament PLA/ }));
+    await pickAsync(user, /Achat/, 'Fil', /Filament PLA/, modal);
     await user.click(within(modal).getByRole('button', { name: 'Rattacher à un achat' }));
     await waitFor(() =>
       expect(api.find(`POST ${PATH}/R1/purchase`)[0]?.body).toEqual({ purchase_id: 'PU1' }),
