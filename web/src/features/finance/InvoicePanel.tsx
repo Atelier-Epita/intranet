@@ -1,7 +1,7 @@
 import { Button } from '@ui/base/buttons/button';
 import { Edit01, Send01, Trash01 } from '@untitledui/icons';
 import { useTranslation } from 'react-i18next';
-import { deleteInvoice, getInvoice, invoicePdf, issueInvoice } from '../../api/finance';
+import { deleteInvoice, getInvoice, invoicePdf } from '../../api/finance';
 import type { Invoice } from '../../api/financeTypes';
 import { useSession } from '../../app/SessionContext';
 import { ActionBar, KeepOpen } from '../../components/ActionBar';
@@ -12,13 +12,13 @@ import { ResourceLink } from '../hovercard/HoverCard';
 import { capable } from './access';
 import { DocHeader } from './DocHeader';
 import { IssuedInvoice } from './IssuedInvoice';
+import { IssueInvoiceModal } from './IssueInvoiceModal';
 import { LinesTable } from './LinesTable';
 import { useDocModal, useFinancePanel } from './overlays';
 import { DraftPdfButton } from './PrintFields';
 import { financeKeys } from './queries';
 import { TotalsView } from './TotalsView';
-import { Callout, InvoiceStatus } from './ui';
-import { useStoreDoc } from './useStoreDoc';
+import { InvoiceStatus } from './ui';
 
 const LINK = 'font-medium text-brand-secondary text-sm hover:underline';
 
@@ -77,28 +77,17 @@ function InvoiceDetails({ invoice, onDeleted }: { invoice: Invoice; onDeleted: (
 function DraftInvoice({ invoice, onDeleted }: { invoice: Invoice; onDeleted: () => void }) {
   const { t } = useTranslation();
   const { can } = useSession();
-  const store = useStoreDoc('invoices');
+  const issue = useDocModal('invoice-issue');
   const editor = useDocModal('invoice-edit');
   const dialog = useActionDialog();
   const credit = invoice.kind === 'credit_note';
+  const canIssue = capable(invoice, 'issue', can(Permissions.invoiceIssue));
   const issueLabel = t(credit ? 'finance.invoices.issueCredit' : 'finance.invoices.issue');
   return (
     <>
       <ActionBar>
-        {capable(invoice, 'issue', can(Permissions.invoiceIssue)) && (
-          <Button
-            size="sm"
-            iconLeading={Send01}
-            onPress={() =>
-              dialog.ask({
-                title: issueLabel,
-                description: <Callout>{t('finance.invoices.issueWarning')}</Callout>,
-                confirmLabel: issueLabel,
-                success: t('finance.invoices.issued'),
-                run: async () => store(await issueInvoice(invoice.id)),
-              })
-            }
-          >
+        {canIssue && (
+          <Button size="sm" iconLeading={Send01} onPress={() => issue.open()}>
             {issueLabel}
           </Button>
         )}
@@ -140,6 +129,9 @@ function DraftInvoice({ invoice, onDeleted }: { invoice: Invoice; onDeleted: () 
       <DocHeader doc={invoice} />
       <LinesTable lines={invoice.lines} />
       <TotalsView totals={invoice.totals} title={t('finance.totals.saved')} />
+      {canIssue && issue.isOpen && (
+        <IssueInvoiceModal invoice={invoice} title={issueLabel} onClose={issue.close} />
+      )}
       {dialog.element}
     </>
   );

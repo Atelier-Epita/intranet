@@ -13,6 +13,7 @@
     "invoices": "Factures",
     "payments": "Paiements",
     "purchases": "Achats",
+    "received": "Factures reçues",
     "expenses": "Notes de frais",
     "budgets": "Budgets",
     "accounting": "Comptabilité",
@@ -81,6 +82,13 @@
       "active": "Active",
       "expired": "Consentement expiré",
       "error": "Erreur"
+    },
+    "received": {
+      "received": "À traiter",
+      "approved": "Approuvée",
+      "disputed": "En litige",
+      "refused": "Refusée",
+      "rejected": "Rejetée"
     }
   },
   "dashboard": {
@@ -161,7 +169,8 @@
       "postal_code": "Code postal",
       "city": "Ville",
       "country": "Pays (code ISO, ex. FR)",
-      "user_id": "Membre lié"
+      "user_id": "Membre lié",
+      "electronic_address": "Adresse de facturation électronique (si différente du SIREN)"
     },
     "emailsShort": "E-mails",
     "userLinkHint": "Tapez au moins 2 caractères pour rechercher un membre."
@@ -525,7 +534,8 @@
       "misc": "Opérations diverses"
     },
     "invoicing": "Facturation et banque",
-    "journal": "Journal"
+    "journal": "Journal",
+    "electronic_address": "Adresse de facturation électronique (si différente du SIREN)"
   },
   "bank": {
     "newConnection": "Connecter une banque",
@@ -609,33 +619,20 @@
   "signature": {
     "title": "Signature électronique",
     "request": "Faire signer",
-    "lead": {
-      "quotes": "Le client signe le devis en ligne : le devis passe à « Signé » tout seul et peut alors être converti en facture.",
-      "invoices": "L'Atelier et le client signent une copie de la facture. La facture légale Factur-X ne change pas."
-    },
+    "lead": "Le client signe le devis en ligne : le devis passe à « Signé » tout seul et peut alors être converti en facture.",
     "requested": "Document prêt à être signé.",
     "send": "Préparer la signature",
     "customerName": "Nom du signataire côté client",
     "customerHint": "Par défaut, le nom du client.",
-    "atelierName": "Nom du signataire côté Atelier",
-    "atelierHint": "Par défaut, le nom de l'association. Vous signerez vous-même.",
     "waiting": "En attente de signature… Le document se met à jour tout seul.",
-    "signers": "Signataires",
-    "roles": {
-      "atelier": "L'Atelier",
-      "customer": "Client"
-    },
-    "scan": {
-      "atelier": "Scannez ce QR code pour signer sur votre téléphone.",
-      "customer": "Le client scanne ce QR code, ou ouvre le lien que vous lui envoyez, pour lire et signer sans compte."
-    },
-    "roleSigned": "Cette partie a signé.",
-    "otherRequester": "Seule la personne qui a demandé la signature peut signer pour l'Atelier.",
+    "scan": "Le client scanne ce QR code, ou ouvre le lien que vous lui envoyez, pour lire et signer sans compte.",
     "withdraw": "Annuler la demande",
     "withdrawConfirm": "Le lien de signature ne fonctionnera plus.",
     "signedAt": "Signé le {{date}}.",
     "signedPdf": "Document signé (PDF)",
-    "certificate": "Certificat de signature"
+    "certificate": "Certificat de signature",
+    "customer": "Client",
+    "customerSigned": "Le client a signé."
   },
   "templates": {
     "title": "Modèle des devis",
@@ -670,5 +667,140 @@
     "imagesHint": "Chaque image une seule fois, à la fin du document.",
     "once": "Pour ce téléchargement seulement ; modifiez le brouillon pour garder ce choix.",
     "frozen": "Figée : le document est déjà envoyé ou émis."
+  },
+  "received": {
+    "empty": "Aucune facture reçue.",
+    "searchPlaceholder": "Numéro, fournisseur…",
+    "title": "Facture reçue {{number}}",
+    "creditTitle": "Avoir reçu {{number}}",
+    "unreadable": "Le contenu de cette facture n'a pas pu être lu : consultez le fichier d'origine.",
+    "answerRejected": "La plateforme a rejeté la dernière réponse :",
+    "order": "Référence de commande",
+    "preceding": "Facture corrigée",
+    "purchase": "Achat",
+    "openPurchase": "Voir l'achat",
+    "lines": "Lignes de la facture",
+    "description": "Désignation",
+    "quantity": "Quantité",
+    "vatRate": "TVA",
+    "net": "Total HT",
+    "vat": "TVA",
+    "gross": "Total TTC",
+    "due": "Net à payer",
+    "history": "Échanges avec le fournisseur",
+    "file": "Ouvrir la facture",
+    "original": "Fichier d'origine",
+    "approve": "Approuver",
+    "approveConfirm": "Le fournisseur sera informé que la facture est approuvée. Le paiement s'enregistre ensuite sur l'achat.",
+    "dispute": "Signaler un litige",
+    "disputeHelp": "Le fournisseur est informé du problème ; la facture reste à traiter et pourra être approuvée ou refusée ensuite.",
+    "refuse": "Refuser",
+    "refuseWarning": "Le refus est définitif et transmis au fournisseur et à l'administration fiscale. Le fournisseur devra émettre un avoir ou une nouvelle facture.",
+    "reason": "Motif",
+    "message": "Message au fournisseur",
+    "answered": "Réponse enregistrée : elle part vers la plateforme.",
+    "attach": "Rattacher à un achat",
+    "attachHelp": "La facture devient la facture fournisseur de l'achat, qui doit être reçu et venir du même fournisseur."
+  },
+  "eInvoicing": {
+    "title": "Facturation électronique",
+    "errors": "À corriger avant l'émission :",
+    "warnings": "Informations manquantes ou à vérifier (l'émission reste possible) :",
+    "complete": "Toutes les informations attendues sont présentes.",
+    "willSend": "Elle sera transmise automatiquement à la plateforme agréée.",
+    "send": "Transmettre",
+    "sendConfirm": "La facture sera envoyée à la plateforme agréée au prochain passage.",
+    "queued": "Facture en attente de transmission.",
+    "rejected": "La plateforme a rejeté la facture :",
+    "regimes": {
+      "b2b": "Client professionnel en France : facturation électronique (e-invoicing).",
+      "b2c": "Client particulier : transmission des données à l'administration (e-reporting).",
+      "b2bint": "Client professionnel étranger : transmission des données à l'administration (e-reporting).",
+      "b2g": "Client public : à déposer sur Chorus Pro."
+    },
+    "states": {
+      "not_configured": "Plateforme non configurée",
+      "manual": "À déposer sur Chorus Pro",
+      "pending": "En attente de transmission",
+      "sent": "Transmise",
+      "accepted": "Acceptée par la plateforme",
+      "rejected": "Rejetée"
+    },
+    "events": {
+      "200": "Déposée",
+      "201": "Émise par la plateforme",
+      "202": "Reçue par la plateforme du client",
+      "203": "Mise à disposition",
+      "204": "Prise en charge",
+      "205": "Approuvée",
+      "206": "Approuvée partiellement",
+      "207": "En litige",
+      "208": "Suspendue",
+      "209": "Complétée",
+      "210": "Refusée",
+      "211": "Paiement transmis",
+      "212": "Encaissée",
+      "213": "Rejetée"
+    },
+    "checks": {
+      "seller_name": "Raison sociale de l'organisation manquante.",
+      "seller_siret": "SIRET de l'organisation manquant.",
+      "seller_siret_format": "SIRET de l'organisation invalide.",
+      "seller_address": "Adresse de l'organisation manquante.",
+      "seller_address_format": "Adresse de l'organisation à préciser : le code postal et la ville sont illisibles.",
+      "seller_vat_number": "Numéro de TVA de l'organisation manquant (paramètres financiers).",
+      "seller_iban": "IBAN manquant (paramètres financiers) : le client ne saura pas où payer.",
+      "customer": "Aucun client choisi.",
+      "lines": "La facture n'a aucune ligne.",
+      "vat_exemption_reason": "Motif d'exonération de TVA manquant.",
+      "buyer_name": "Nom du client manquant.",
+      "buyer_address": "Adresse du client incomplète.",
+      "buyer_siren": "SIREN ou SIRET du client manquant : la facture ne peut pas lui être transmise.",
+      "buyer_vat_number": "Numéro de TVA du client manquant.",
+      "buyer_email": "Adresse e-mail du client manquante.",
+      "buyer_not_listed": "Le client est introuvable dans l'annuaire de la facturation électronique : vérifiez son SIREN ou son adresse électronique.",
+      "mixed_consumer": "Biens et services sur une même facture à un particulier : la plateforme peut la rejeter, faites plutôt deux factures.",
+      "public_body": "Client public : la facture est à déposer sur Chorus Pro."
+    },
+    "reasons": {
+      "TX_TVA_ERR": "Taux de TVA erroné",
+      "MONTANTTOTAL_ERR": "Montant total erroné",
+      "CALCUL_ERR": "Erreur de calcul",
+      "NON_CONFORME": "Mention légale manquante ou non conforme",
+      "DOUBLON": "Facture en doublon",
+      "DEST_ERR": "Erreur de destinataire",
+      "TRANSAC_INC": "Transaction inconnue",
+      "EMMET_INC": "Émetteur inconnu",
+      "CONTRAT_TERM": "Contrat terminé",
+      "DOUBLE_FACT": "Prestation déjà facturée",
+      "CMD_ERR": "Numéro de commande incorrect ou manquant",
+      "ADR_ERR": "Adresse de facturation erronée",
+      "REF_CT_ABSENT": "Référence contractuelle manquante",
+      "AUTRE": "Autre (à préciser)",
+      "COORD_BANC_ERR": "Coordonnées bancaires erronées",
+      "PU_ERR": "Prix unitaire incorrect",
+      "REM_ERR": "Remise incorrecte ou manquante",
+      "QTE_ERR": "Quantité facturée incorrecte",
+      "ART_ERR": "Article facturé incorrect",
+      "MODPAI_ERR": "Modalités de paiement incorrectes",
+      "QUALITE_ERR": "Qualité non conforme",
+      "LIVR_INCOMP": "Livraison incomplète ou absente"
+    },
+    "platform": {
+      "title": "Plateforme agréée",
+      "off": "Non configurée",
+      "waiting": "En attente de connexion",
+      "connected": "Connectée",
+      "failing": "Connexion en échec",
+      "help": {
+        "off": "Aucune facture n'est transmise ni reçue. Les identifiants de la plateforme se configurent sur le serveur.",
+        "waiting": "Le premier échange aura lieu dans quelques minutes.",
+        "connected": "Les factures sont transmises et reçues automatiquement.",
+        "failing": "Le dernier échange a échoué ; une nouvelle tentative a lieu à chaque passage. Vérifiez les identifiants si l'erreur persiste."
+      },
+      "lastRun": "Dernier échange",
+      "pending": "Factures en attente",
+      "rejected": "Factures rejetées"
+    }
   }
 }

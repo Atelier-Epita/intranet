@@ -1,3 +1,4 @@
+import type { ReceivedStatus } from '../../api/eInvoicing';
 import type { ExpenseStatus, PurchaseStatus } from '../../api/financeOpsTypes';
 import type { Invoice, InvoiceStatus, QuoteStatus } from '../../api/financeTypes';
 import type { StatusTone } from '../../components/StatusBadge';
@@ -9,6 +10,7 @@ export const financeKeys = {
   list: (kind: string) => ['finance', kind, 'list'] as const,
   detail: (kind: string, id: string) => ['finance', kind, 'detail', id] as const,
   settings: () => ['finance', 'settings'] as const,
+  platform: () => ['finance', 'platform'] as const,
   quoteTemplates: () => ['finance', 'quote-templates'] as const,
 };
 
@@ -43,6 +45,19 @@ const BRAND = new Set<string>([
   'suggested',
   'pending',
 ]);
+
+const RECEIVED: Record<ReceivedStatus, StatusTone> = {
+  received: 'brand',
+  approved: 'success',
+  disputed: 'warning',
+  refused: 'gray',
+  rejected: 'error',
+};
+
+/** Badge tone of an invoice received from a supplier. */
+export function receivedTone(status: string): StatusTone {
+  return RECEIVED[status as ReceivedStatus] ?? 'gray';
+}
 
 /** Badge tone of a document status. */
 export function statusTone(status: Status | string): StatusTone {

@@ -55,6 +55,7 @@ import { Route as AppFinanceIndexRouteImport } from './routes/app/finance/index'
 import { Route as AppFinanceAccountingRouteImport } from './routes/app/finance/accounting'
 import { Route as AppFinanceBudgetsRouteImport } from './routes/app/finance/budgets'
 import { Route as AppFinancePaymentsRouteImport } from './routes/app/finance/payments'
+import { Route as AppFinanceReceivedRouteImport } from './routes/app/finance/received'
 import { Route as AppFinanceSettingsRouteImport } from './routes/app/finance/settings'
 import { Route as AppInventoryIndexRouteImport } from './routes/app/inventory/index'
 import { Route as AppInventoryItemIdRouteImport } from './routes/app/inventory/$itemId'
@@ -330,6 +331,11 @@ const AppFinanceBudgetsRoute = AppFinanceBudgetsRouteImport.update({
 const AppFinancePaymentsRoute = AppFinancePaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
+  getParentRoute: () => AppFinanceRoute,
+} as any)
+const AppFinanceReceivedRoute = AppFinanceReceivedRouteImport.update({
+  id: '/received',
+  path: '/received',
   getParentRoute: () => AppFinanceRoute,
 } as any)
 const AppFinanceSettingsRoute = AppFinanceSettingsRouteImport.update({
@@ -620,6 +626,7 @@ export interface FileRoutesByFullPath {
   '/app/finance/accounting': typeof AppFinanceAccountingRoute
   '/app/finance/budgets': typeof AppFinanceBudgetsRoute
   '/app/finance/payments': typeof AppFinancePaymentsRoute
+  '/app/finance/received': typeof AppFinanceReceivedRoute
   '/app/finance/settings': typeof AppFinanceSettingsRoute
   '/app/inventory/$itemId': typeof AppInventoryItemIdRoute
   '/app/inventory/locations': typeof AppInventoryLocationsRoute
@@ -709,6 +716,7 @@ export interface FileRoutesByTo {
   '/app/finance/accounting': typeof AppFinanceAccountingRoute
   '/app/finance/budgets': typeof AppFinanceBudgetsRoute
   '/app/finance/payments': typeof AppFinancePaymentsRoute
+  '/app/finance/received': typeof AppFinanceReceivedRoute
   '/app/finance/settings': typeof AppFinanceSettingsRoute
   '/app/inventory/$itemId': typeof AppInventoryItemIdRoute
   '/app/inventory/locations': typeof AppInventoryLocationsRoute
@@ -805,6 +813,7 @@ export interface FileRoutesById {
   '/app/finance/accounting': typeof AppFinanceAccountingRoute
   '/app/finance/budgets': typeof AppFinanceBudgetsRoute
   '/app/finance/payments': typeof AppFinancePaymentsRoute
+  '/app/finance/received': typeof AppFinanceReceivedRoute
   '/app/finance/settings': typeof AppFinanceSettingsRoute
   '/app/inventory/$itemId': typeof AppInventoryItemIdRoute
   '/app/inventory/locations': typeof AppInventoryLocationsRoute
@@ -901,6 +910,7 @@ export interface FileRouteTypes {
     | '/app/finance/accounting'
     | '/app/finance/budgets'
     | '/app/finance/payments'
+    | '/app/finance/received'
     | '/app/finance/settings'
     | '/app/inventory/$itemId'
     | '/app/inventory/locations'
@@ -990,6 +1000,7 @@ export interface FileRouteTypes {
     | '/app/finance/accounting'
     | '/app/finance/budgets'
     | '/app/finance/payments'
+    | '/app/finance/received'
     | '/app/finance/settings'
     | '/app/inventory/$itemId'
     | '/app/inventory/locations'
@@ -1085,6 +1096,7 @@ export interface FileRouteTypes {
     | '/app/finance/accounting'
     | '/app/finance/budgets'
     | '/app/finance/payments'
+    | '/app/finance/received'
     | '/app/finance/settings'
     | '/app/inventory/$itemId'
     | '/app/inventory/locations'
@@ -1470,6 +1482,13 @@ declare module '@tanstack/react-router' {
       path: '/payments'
       fullPath: '/app/finance/payments'
       preLoaderRoute: typeof AppFinancePaymentsRouteImport
+      parentRoute: typeof AppFinanceRoute
+    }
+    '/app/finance/received': {
+      id: '/app/finance/received'
+      path: '/received'
+      fullPath: '/app/finance/received'
+      preLoaderRoute: typeof AppFinanceReceivedRouteImport
       parentRoute: typeof AppFinanceRoute
     }
     '/app/finance/settings': {
@@ -1885,6 +1904,7 @@ interface AppFinanceRouteChildren {
   AppFinanceAccountingRoute: typeof AppFinanceAccountingRoute
   AppFinanceBudgetsRoute: typeof AppFinanceBudgetsRoute
   AppFinancePaymentsRoute: typeof AppFinancePaymentsRoute
+  AppFinanceReceivedRoute: typeof AppFinanceReceivedRoute
   AppFinanceSettingsRoute: typeof AppFinanceSettingsRoute
   AppFinanceIndexRoute: typeof AppFinanceIndexRoute
   AppFinanceBankCallbackRoute: typeof AppFinanceBankCallbackRoute
@@ -1913,6 +1933,7 @@ const AppFinanceRouteChildren: AppFinanceRouteChildren = {
   AppFinanceAccountingRoute: AppFinanceAccountingRoute,
   AppFinanceBudgetsRoute: AppFinanceBudgetsRoute,
   AppFinancePaymentsRoute: AppFinancePaymentsRoute,
+  AppFinanceReceivedRoute: AppFinanceReceivedRoute,
   AppFinanceSettingsRoute: AppFinanceSettingsRoute,
   AppFinanceIndexRoute: AppFinanceIndexRoute,
   AppFinanceBankCallbackRoute: AppFinanceBankCallbackRoute,

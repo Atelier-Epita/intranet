@@ -25,6 +25,8 @@ export interface PartyInput {
   siren?: string;
   siret?: string;
   vat_number?: string;
+  /** Address in the e-invoicing directory, when it is not the SIREN. */
+  electronic_address?: string;
   address?: Address;
   emails?: string[];
   phone?: string;
@@ -82,31 +84,27 @@ export interface PrintOptions {
 /** Layout of the documents without a `print` setting. */
 export const DEFAULT_PRINT: PrintOptions = { options: 'tree', personalization: true, images: true };
 
-export type SignerRole = 'atelier' | 'customer';
-
-/** Signature request in progress on a quote or an issued invoice. */
+/** Signature request in progress on a quote. */
 export interface SigningRequest {
-  roles: SignerRole[];
   requested_by: string;
   requested_at: string;
 }
 
-/** Signed copy and its certificate (files of the document). */
+/** Signed quote and its certificate (files of the document). */
 export interface DocumentSignature {
   file_id: string;
   certificate_file_id?: string;
   signed_at: string;
 }
 
-/** Names printed on the document (default: the customer and the organisation). */
+/** Name printed on the document (default: the customer). */
 export interface SignatureInput {
   customer_name?: string;
-  atelier_name?: string;
 }
 
 /** Progress of a request; `session` is present when the user may hand it over. */
 export interface SignatureStatus {
-  signers: { role: SignerRole; signed_at?: string; session?: SigningSession }[];
+  signers: { role: 'customer'; signed_at?: string; session?: SigningSession }[];
 }
 
 export const QUOTE_STATUSES = ['draft', 'sent', 'signed', 'rejected', 'expired'] as const;
@@ -168,7 +166,41 @@ export interface InvoicePdf {
   facturx?: boolean;
   attempts?: number;
   last_error?: string;
-  platform_state?: string;
+}
+
+/** Reason given by the platform. */
+export interface PlatformReason {
+  code?: string;
+  message?: string;
+}
+
+/** Status of AFNOR XP Z12-012 exchanged about an invoice. */
+export interface LifecycleEvent {
+  code: string;
+  at: string;
+  reason?: string;
+  message?: string;
+  /** Sent by us. */
+  outgoing?: boolean;
+}
+
+export const TRANSMISSION_STATES = [
+  'pending',
+  'sent',
+  'accepted',
+  'rejected',
+  'manual',
+  'not_configured',
+] as const;
+export type TransmissionState = (typeof TRANSMISSION_STATES)[number];
+
+/** Follow-up of an issued invoice on the approved platform. */
+export interface Transmission {
+  state: TransmissionState;
+  flow_id?: string;
+  sent_at?: string;
+  reasons?: PlatformReason[];
+  events?: LifecycleEvent[];
 }
 
 export interface Invoice extends InvoiceInput {
@@ -179,7 +211,10 @@ export interface Invoice extends InvoiceInput {
   status: InvoiceStatus;
   number?: string;
   quote_id?: string;
-  signing?: SigningRequest;
+  /** How the tax administration learns about the invoice. */
+  regime?: 'b2b' | 'b2c' | 'b2bint' | 'b2g';
+  transmission?: Transmission;
+  /** Copy signed before invoices stopped being signed. */
   signature?: DocumentSignature;
   credited_invoice_id?: string;
   credited_number?: string;
@@ -210,6 +245,8 @@ export interface DocumentFilters {
   q?: string;
   /** Invoices only: unpaid and past due (Europe/Paris). */
   overdue?: boolean;
+  /** Invoices only: state on the approved platform. */
+  transmission?: TransmissionState;
   due_before?: string;
   due_after?: string;
 }

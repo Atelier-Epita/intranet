@@ -120,27 +120,23 @@ export const invoiceFacturX = (id: string) =>
 /** PDF of an invoice form not saved yet; `id` is the draft being edited, whose files are shown. */
 export const previewInvoice = (input: InvoiceInput & { id?: string }) => preview('invoices', input);
 
-const preview = (kind: SignableKind, body: unknown) =>
+const preview = (kind: 'quotes' | 'invoices', body: unknown) =>
   download(`${BASE}/${kind}/preview`, 'preview.pdf', { method: 'POST', body, cache: 'no-store' });
 
-// Electronic signature of quotes and issued invoices.
+// Electronic signature of quotes.
 
-export type SignableKind = 'quotes' | 'invoices';
+const signaturePath = (id: string) => `${BASE}/quotes/${enc(id)}/signature`;
 
-const signaturePath = (kind: SignableKind, id: string) => `${BASE}/${kind}/${enc(id)}/signature`;
+export const requestSignature = (id: string, input: SignatureInput) =>
+  http.post<Quote>(signaturePath(id), input);
 
-export const requestSignature = (kind: SignableKind, id: string, input: SignatureInput) =>
-  http.post<Quote | Invoice>(signaturePath(kind, id), input);
-
-export const getSignatureStatus = (kind: SignableKind, id: string, signal?: Signal) =>
-  http.get<SignatureStatus>(signaturePath(kind, id), signal);
+export const getSignatureStatus = (id: string, signal?: Signal) =>
+  http.get<SignatureStatus>(signaturePath(id), signal);
 
 /** Applies the outcome of the signature now. */
-export const refreshSignature = (kind: SignableKind, id: string) =>
-  http.post<Quote | Invoice>(`${signaturePath(kind, id)}/refresh`);
+export const refreshSignature = (id: string) => http.post<Quote>(`${signaturePath(id)}/refresh`);
 
-export const withdrawSignature = (kind: SignableKind, id: string) =>
-  http.delete<Quote | Invoice>(signaturePath(kind, id));
+export const withdrawSignature = (id: string) => http.delete<Quote>(signaturePath(id));
 
 /** ARN of a finance resource (files owner). */
 export function financeArn(site: string, type: string, id: string): string {

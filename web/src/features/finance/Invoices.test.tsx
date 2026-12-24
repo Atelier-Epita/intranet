@@ -126,6 +126,11 @@ describe('InvoicesPage', () => {
       'GET /v1/finance/invoices': page([]),
       'GET /v1/finance/customers/C1': problem(404, 'not_found'),
       'GET /v1/finance/invoices/I1': () => current,
+      'GET /v1/finance/invoices/I1/checks': {
+        regime: 'b2b',
+        platform: true,
+        checks: [{ code: 'buyer_siren', severity: 'warning' }],
+      },
       'POST /v1/finance/invoices/I1/issue': () => {
         if (stepUp) return problem(403, 'step_up_required');
         current = issued({ version: 3 });
@@ -141,6 +146,8 @@ describe('InvoicesPage', () => {
     expect(
       within(confirm).getByText(/attribue définitivement le prochain numéro/),
     ).toBeInTheDocument();
+    expect(await within(confirm).findByText(/SIREN ou SIRET du client manquant/)).toBeVisible();
+    expect(within(confirm).getByText(/transmise automatiquement/)).toBeVisible();
     await user.click(within(confirm).getByRole('button', { name: 'Émettre la facture' }));
     const stepUpDialog = await screen.findByRole('dialog', { name: 'Valider votre identité' });
     await user.click(within(stepUpDialog).getByRole('button', { name: 'Annuler' }));
@@ -154,6 +161,60 @@ describe('InvoicesPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/ne peut plus être modifié/)).toBeInTheDocument();
     expect(api.find('POST /v1/finance/invoices/I1/issue')).toHaveLength(2);
+  });
+
+  it('does not issue an invoice that lacks mandatory information', async () => {
+    mockApi({
+      ...financeBase,
+      'GET /v1/finance/invoices': page([]),
+      'GET /v1/finance/customers/C1': problem(404, 'not_found'),
+      'GET /v1/finance/invoices/I1': invoice(),
+      'GET /v1/finance/invoices/I1/checks': {
+        platform: false,
+        checks: [
+          { code: 'seller_siret', severity: 'error' },
+          { code: 'brand_new', severity: 'warning' },
+        ],
+      },
+    });
+    render('/app/finance/invoices?panel=invoice&id=I1&modal=invoice-issue');
+    const confirm = await screen.findByRole('dialog', { name: 'Émettre la facture' });
+    expect(await within(confirm).findByText("SIRET de l'organisation manquant.")).toBeVisible();
+    expect(within(confirm).getByText('brand_new')).toBeVisible();
+    expect(within(confirm).getByRole('button', { name: 'Émettre la facture' })).toBeDisabled();
+  });
+
+  it('follows the transmission and sends a rejected invoice again', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({
+      ...financeBase,
+      'GET /v1/finance/invoices': page([]),
+      'GET /v1/finance/payments': page([]),
+      'GET /v1/finance/customers/C1': problem(404, 'not_found'),
+      'GET /v1/finance/invoices/I1': issued({
+        regime: 'b2b',
+        transmission: {
+          state: 'rejected',
+          reasons: [{ code: 'DEST_ERR', message: 'Unknown SIREN' }],
+          events: [{ code: '213', at: '2026-10-07T10:00:00Z', reason: 'DEST_ERR' }],
+        },
+        capabilities: { transmit: true },
+      }),
+      'POST /v1/finance/invoices/I1/transmit': issued({
+        regime: 'b2b',
+        transmission: { state: 'pending' },
+        capabilities: {},
+      }),
+    });
+    render('/app/finance/invoices?panel=invoice&id=I1');
+    const section = await screen.findByRole('region', { name: 'Facturation électronique' });
+    expect(within(section).getByText('Erreur de destinataire · Unknown SIREN')).toBeVisible();
+    await user.click(within(section).getByRole('button', { name: 'Transmettre' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Transmettre' });
+    await user.click(within(dialog).getByRole('button', { name: 'Transmettre' }));
+    await waitFor(() => expect(api.find('POST /v1/finance/invoices/I1/transmit')).toHaveLength(1));
+    expect(await within(section).findByText('En attente de transmission')).toBeVisible();
+    expect(within(section).queryByRole('button', { name: 'Transmettre' })).toBeNull();
   });
 
   it('deletes a draft credit note', async () => {

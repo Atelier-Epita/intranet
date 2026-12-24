@@ -20,9 +20,9 @@ import { PaymentFormModal } from './PaymentFormModal';
 import { PaymentTable } from './PaymentTable';
 import { useFrozenPrint } from './PrintFields';
 import { amountDue, financeKeys } from './queries';
-import { SignatureSection } from './SignatureSection';
 import { TotalsView } from './TotalsView';
-import { Callout, DownloadButton, Money, PanelSection } from './ui';
+import { TransmissionSection } from './TransmissionSection';
+import { Callout, DownloadButton, FileButton, Money, PanelSection } from './ui';
 
 /** Issued invoice or credit note: read-only document, files, credit notes and payments. */
 export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
@@ -60,6 +60,11 @@ export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
             fetch={() => invoiceFacturX(invoice.id)}
           />
         </KeepOpen>
+        {invoice.signature && (
+          <KeepOpen>
+            <FileButton id={invoice.signature.file_id} label={t('finance.signature.signedPdf')} />
+          </KeepOpen>
+        )}
         {canCredit && (
           <Button
             color="secondary"
@@ -89,7 +94,7 @@ export function IssuedInvoice({ invoice }: { invoice: Invoice }) {
         </Callout>
       )}
       {archive.isError && <ProblemAlert error={archive.error} />}
-      <SignatureSection kind="invoices" doc={invoice} />
+      <TransmissionSection invoice={invoice} />
       <DocHeader
         doc={invoice}
         extra={[

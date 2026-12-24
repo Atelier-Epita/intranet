@@ -173,7 +173,7 @@ function QuoteDetails({ quote, onDeleted }: { quote: Quote; onDeleted: () => voi
       </ActionBar>
       {move.isError && <ProblemAlert error={move.error} />}
       {convert.isError && <ProblemAlert error={convert.error} />}
-      <SignatureSection kind="quotes" doc={quote} />
+      <SignatureSection doc={quote} />
       <DocHeader
         doc={quote}
         extra={[

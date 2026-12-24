@@ -1,4 +1,5 @@
 import type { BankAccount, BankTransaction, Connection } from '../api/bank';
+import type { ReceivedInvoice } from '../api/eInvoicing';
 import type {
   Budget,
   Expense,
@@ -141,6 +142,34 @@ export function purchase(o: Partial<Purchase> = {}): Purchase {
     totals,
     requested_by: 'kc-2',
     created_at: '2026-10-01T10:00:00Z',
+    ...o,
+  };
+}
+
+export function received(o: Partial<ReceivedInvoice> = {}): ReceivedInvoice {
+  return {
+    id: 'R1',
+    version: 1,
+    status: 'received',
+    credit_note: false,
+    file_id: 'F1',
+    events: [],
+    received_at: '2026-10-05T08:00:00Z',
+    updated_at: '2026-10-05T08:00:00Z',
+    invoice: {
+      number: 'FA-77',
+      issue_date: '2026-10-04',
+      due_date: '2026-11-04',
+      currency: 'EUR',
+      seller: { name: 'Plastiques SARL', siren: '552100554' },
+      lines: [
+        { description: 'Filament PLA', quantity: '2.000', vat_rate: '20.00', net_cents: 10000 },
+      ],
+      net_cents: 10000,
+      vat_cents: 2000,
+      gross_cents: 12000,
+      due_cents: 12000,
+    },
     ...o,
   };
 }

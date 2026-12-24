@@ -27,6 +27,8 @@ export const FINANCE_PERMISSIONS: readonly Permission[] = [
   P.purchaseRequest,
   P.purchaseRead,
   P.purchaseApprove,
+  P.receivedInvoiceRead,
+  P.receivedInvoiceProcess,
   P.expenseSubmit,
   P.expenseApprove,
   P.budgetManage,
@@ -66,6 +68,7 @@ const FINANCE_SECTIONS = [
     to: '/app/finance/purchases',
     visible: any(P.purchaseRead, P.purchaseRequest, P.purchaseApprove),
   },
+  { key: 'received', to: '/app/finance/received', visible: any(P.receivedInvoiceRead) },
   {
     key: 'expenses',
     to: '/app/finance/expenses',

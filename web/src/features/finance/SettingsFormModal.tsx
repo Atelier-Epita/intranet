@@ -7,6 +7,7 @@ import { CheckboxField, TextAreaField, TextInput } from '../../components/form/f
 import { useFormValues } from '../../components/form/formValues';
 import { useFormSave } from '../../components/form/useFormSave';
 import { SensitiveNotice } from '../../components/SensitiveNotice';
+import { ELECTRONIC_ADDRESS } from './partyForm';
 import { financeKeys } from './queries';
 
 /** Upper case without spaces, undefined when blank. */
@@ -17,6 +18,9 @@ export function settingsErrors(s: FinanceSettings): Record<string, string> {
   const errors: Record<string, string> = {};
   const iban = compactUpper(s.iban);
   if (iban && !validIban(iban)) errors.iban = 'iban';
+  if (s.electronic_address && !ELECTRONIC_ADDRESS.test(s.electronic_address)) {
+    errors.electronic_address = 'electronic_address';
+  }
   const terms = s.payment_terms_days;
   if (terms !== undefined && (!Number.isInteger(terms) || terms < 0 || terms > 60)) {
     errors.payment_terms_days = 'terms';
@@ -61,6 +65,7 @@ export function SettingsFormModal({
         ...s,
         iban: compactUpper(s.iban),
         vat_number: compactUpper(s.vat_number),
+        electronic_address: s.electronic_address?.trim() || undefined,
       };
       return { input, errors: settingsErrors(input) };
     },
@@ -77,7 +82,7 @@ export function SettingsFormModal({
     <FormModal {...modal} onClose={onClose} title={t('finance.sections.settings')} size="xl">
       <SensitiveNotice />
       <div className={grid}>
-        {(['vat_number', 'iban', 'bic'] as const).map((k) => (
+        {(['vat_number', 'electronic_address', 'iban', 'bic'] as const).map((k) => (
           <TextInput
             key={k}
             label={t(`finance.settings.${k}`)}

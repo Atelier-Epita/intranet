@@ -16,7 +16,7 @@ export interface EditorProps {
 }
 
 export interface DocumentListPageProps<T> {
-  kind: FinancePanel;
+  kind: Exclude<FinancePanel, 'received'>;
   canCreate: boolean;
   /** Scope switch, before the creation button. */
   scopes?: ReactNode;

@@ -13,6 +13,7 @@
     "invoices": "Invoices",
     "payments": "Payments",
     "purchases": "Purchases",
+    "received": "Received invoices",
     "expenses": "Expense claims",
     "budgets": "Budgets",
     "accounting": "Accounting",
@@ -81,6 +82,13 @@
       "active": "Active",
       "expired": "Consent expired",
       "error": "Error"
+    },
+    "received": {
+      "received": "To process",
+      "approved": "Approved",
+      "disputed": "Disputed",
+      "refused": "Refused",
+      "rejected": "Rejected"
     }
   },
   "dashboard": {
@@ -161,7 +169,8 @@
       "postal_code": "Postal code",
       "city": "City",
       "country": "Country (ISO code, e.g. FR)",
-      "user_id": "Linked member"
+      "user_id": "Linked member",
+      "electronic_address": "E-invoicing address (if not the SIREN)"
     },
     "emailsShort": "E-mails",
     "userLinkHint": "Type at least 2 characters to search a member."
@@ -525,7 +534,8 @@
       "misc": "Miscellaneous"
     },
     "invoicing": "Invoicing and bank",
-    "journal": "Journal"
+    "journal": "Journal",
+    "electronic_address": "E-invoicing address (if not the SIREN)"
   },
   "bank": {
     "newConnection": "Connect a bank",
@@ -609,33 +619,20 @@
   "signature": {
     "title": "Electronic signature",
     "request": "Send for signature",
-    "lead": {
-      "quotes": "The customer signs the quote online: it becomes \"Signed\" by itself and can then be converted into an invoice.",
-      "invoices": "L'Atelier and the customer sign a copy of the invoice. The legal Factur-X invoice does not change."
-    },
+    "lead": "The customer signs the quote online: it becomes \"Signed\" by itself and can then be converted into an invoice.",
     "requested": "Document ready to be signed.",
     "send": "Prepare the signature",
     "customerName": "Name of the customer's signer",
     "customerHint": "The customer name by default.",
-    "atelierName": "Name of L'Atelier's signer",
-    "atelierHint": "The association name by default. You will sign yourself.",
     "waiting": "Waiting for the signature… The document updates by itself.",
-    "signers": "Signers",
-    "roles": {
-      "atelier": "L'Atelier",
-      "customer": "Customer"
-    },
-    "scan": {
-      "atelier": "Scan this QR code to sign on your phone.",
-      "customer": "The customer scans this QR code, or opens the link you send them, to read and sign without an account."
-    },
-    "roleSigned": "This party has signed.",
-    "otherRequester": "Only the person who requested the signature can sign for L'Atelier.",
+    "scan": "The customer scans this QR code, or opens the link you send them, to read and sign without an account.",
     "withdraw": "Cancel the request",
     "withdrawConfirm": "The signing link will stop working.",
     "signedAt": "Signed on {{date}}.",
     "signedPdf": "Signed document (PDF)",
-    "certificate": "Signing certificate"
+    "certificate": "Signing certificate",
+    "customer": "Customer",
+    "customerSigned": "The customer has signed."
   },
   "templates": {
     "title": "Quote template",
@@ -670,5 +667,140 @@
     "imagesHint": "Each image once, at the end of the document.",
     "once": "For this download only; edit the draft to keep this choice.",
     "frozen": "Frozen: the document is already sent or issued."
+  },
+  "received": {
+    "empty": "No received invoice.",
+    "searchPlaceholder": "Number, supplier…",
+    "title": "Received invoice {{number}}",
+    "creditTitle": "Received credit note {{number}}",
+    "unreadable": "The content of this invoice could not be read: see the original file.",
+    "answerRejected": "The platform rejected the last answer:",
+    "order": "Order reference",
+    "preceding": "Corrected invoice",
+    "purchase": "Purchase",
+    "openPurchase": "Open the purchase",
+    "lines": "Invoice lines",
+    "description": "Description",
+    "quantity": "Quantity",
+    "vatRate": "VAT",
+    "net": "Net total",
+    "vat": "VAT",
+    "gross": "Gross total",
+    "due": "Amount due",
+    "history": "Exchanges with the supplier",
+    "file": "Open the invoice",
+    "original": "Original file",
+    "approve": "Approve",
+    "approveConfirm": "The supplier will be told that the invoice is approved. The payment is then recorded on the purchase.",
+    "dispute": "Report a dispute",
+    "disputeHelp": "The supplier is told about the problem; the invoice stays open and can still be approved or refused.",
+    "refuse": "Refuse",
+    "refuseWarning": "A refusal is final and sent to the supplier and the tax administration. The supplier will have to issue a credit note or a new invoice.",
+    "reason": "Reason",
+    "message": "Message to the supplier",
+    "answered": "Answer saved: it is on its way to the platform.",
+    "attach": "Attach to a purchase",
+    "attachHelp": "The invoice becomes the supplier invoice of the purchase, which must be received and come from the same supplier."
+  },
+  "eInvoicing": {
+    "title": "E-invoicing",
+    "errors": "To fix before issuing:",
+    "warnings": "Missing or doubtful information (you can still issue):",
+    "complete": "All the expected information is there.",
+    "willSend": "It will be sent to the approved platform by itself.",
+    "send": "Send",
+    "sendConfirm": "The invoice will be sent to the approved platform on the next run.",
+    "queued": "Invoice waiting to be sent.",
+    "rejected": "The platform rejected the invoice:",
+    "regimes": {
+      "b2b": "Business customer in France: e-invoicing.",
+      "b2c": "Private customer: data sent to the tax administration (e-reporting).",
+      "b2bint": "Foreign business customer: data sent to the tax administration (e-reporting).",
+      "b2g": "Public customer: to be deposited on Chorus Pro."
+    },
+    "states": {
+      "not_configured": "Platform not configured",
+      "manual": "To deposit on Chorus Pro",
+      "pending": "Waiting to be sent",
+      "sent": "Sent",
+      "accepted": "Accepted by the platform",
+      "rejected": "Rejected"
+    },
+    "events": {
+      "200": "Deposited",
+      "201": "Sent by the platform",
+      "202": "Received by the customer's platform",
+      "203": "Made available",
+      "204": "Taken in charge",
+      "205": "Approved",
+      "206": "Partly approved",
+      "207": "Disputed",
+      "208": "Suspended",
+      "209": "Completed",
+      "210": "Refused",
+      "211": "Payment sent",
+      "212": "Paid",
+      "213": "Rejected"
+    },
+    "checks": {
+      "seller_name": "The name of the organisation is missing.",
+      "seller_siret": "The SIRET of the organisation is missing.",
+      "seller_siret_format": "The SIRET of the organisation is invalid.",
+      "seller_address": "The address of the organisation is missing.",
+      "seller_address_format": "The postcode and city cannot be read from the address of the organisation.",
+      "seller_vat_number": "The VAT number of the organisation is missing (finance settings).",
+      "seller_iban": "The IBAN is missing (finance settings): the customer will not know where to pay.",
+      "customer": "No customer is selected.",
+      "lines": "The invoice has no line.",
+      "vat_exemption_reason": "The VAT exemption reason is missing.",
+      "buyer_name": "The name of the customer is missing.",
+      "buyer_address": "The address of the customer is incomplete.",
+      "buyer_siren": "The SIREN or SIRET of the customer is missing: the invoice cannot be sent to them.",
+      "buyer_vat_number": "The VAT number of the customer is missing.",
+      "buyer_email": "The e-mail address of the customer is missing.",
+      "buyer_not_listed": "The customer is not in the e-invoicing directory: check their SIREN or electronic address.",
+      "mixed_consumer": "Goods and services on one invoice to a private customer: the platform may reject it, two invoices are safer.",
+      "public_body": "Public customer: the invoice must be deposited on Chorus Pro."
+    },
+    "reasons": {
+      "TX_TVA_ERR": "Wrong VAT rate",
+      "MONTANTTOTAL_ERR": "Wrong total amount",
+      "CALCUL_ERR": "Calculation error",
+      "NON_CONFORME": "Missing or invalid legal notice",
+      "DOUBLON": "Duplicate invoice",
+      "DEST_ERR": "Wrong recipient",
+      "TRANSAC_INC": "Unknown transaction",
+      "EMMET_INC": "Unknown sender",
+      "CONTRAT_TERM": "Contract ended",
+      "DOUBLE_FACT": "Already invoiced",
+      "CMD_ERR": "Wrong or missing order number",
+      "ADR_ERR": "Wrong billing address",
+      "REF_CT_ABSENT": "Missing contract reference",
+      "AUTRE": "Other (please specify)",
+      "COORD_BANC_ERR": "Wrong bank details",
+      "PU_ERR": "Wrong unit price",
+      "REM_ERR": "Wrong or missing discount",
+      "QTE_ERR": "Wrong quantity",
+      "ART_ERR": "Wrong item",
+      "MODPAI_ERR": "Wrong payment terms",
+      "QUALITE_ERR": "Quality not as agreed",
+      "LIVR_INCOMP": "Incomplete or missing delivery"
+    },
+    "platform": {
+      "title": "Approved platform",
+      "off": "Not configured",
+      "waiting": "Waiting for the connection",
+      "connected": "Connected",
+      "failing": "Connection failing",
+      "help": {
+        "off": "No invoice is sent nor received. The credentials of the platform are configured on the server.",
+        "waiting": "The first exchange takes place in a few minutes.",
+        "connected": "Invoices are sent and received by themselves.",
+        "failing": "The last exchange failed; every run tries again. Check the credentials if the error persists."
+      },
+      "lastRun": "Last exchange",
+      "pending": "Waiting invoices",
+      "rejected": "Rejected invoices"
+    }
   }
 }

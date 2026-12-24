@@ -89,6 +89,8 @@ function PartyForm({
         {v.kind !== 'individual' && text('siren', { inputMode: 'numeric' })}
         {v.kind !== 'individual' && text('siret', { inputMode: 'numeric' })}
         {v.kind !== 'individual' && text('vat_number')}
+        {v.kind !== 'individual' &&
+          text('electronic_address', { autoComplete: 'off', placeholder: v.siren })}
         {text('emails', { autoComplete: 'off' })}
         {text('phone', { type: 'tel' })}
         {text('payment_terms_days', { inputMode: 'numeric' })}
@@ -140,6 +142,10 @@ function PartyDetails({ party: p }: { party: Party }) {
         { label: t('finance.parties.fields.siren'), value: p.siren ?? '—' },
         { label: t('finance.parties.fields.siret'), value: p.siret ?? '—' },
         { label: t('finance.parties.fields.vat_number'), value: p.vat_number ?? '—' },
+        p.electronic_address && {
+          label: t('finance.parties.fields.electronic_address'),
+          value: p.electronic_address,
+        },
         { label: t('finance.parties.emailsShort'), value: p.emails?.join(', ') || '—' },
         { label: t('finance.parties.fields.phone'), value: p.phone ?? '—' },
         { label: t('finance.parties.address'), value: address || '—' },

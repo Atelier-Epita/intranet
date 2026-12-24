@@ -10,7 +10,7 @@ import { ProblemAlert } from '../../app/ProblemAlert';
 import { StatusBadge } from '../../components/StatusBadge';
 import { saveDownload } from '../../lib/download';
 import { formatMoney } from '../../lib/money';
-import { provisionalCover, statusTone } from './queries';
+import { provisionalCover, receivedTone, statusTone } from './queries';
 
 /** Amount in euro cents, formatted for the current language. */
 export function Money({ cents }: { cents: number | undefined }) {
@@ -18,13 +18,20 @@ export function Money({ cents }: { cents: number | undefined }) {
   return <span className="tabular-nums">{formatMoney(cents ?? 0, i18n.language)}</span>;
 }
 
-export type StatusKind = 'quote' | 'invoice' | 'purchase' | 'expense' | 'match' | 'connection';
+export type StatusKind =
+  | 'quote'
+  | 'invoice'
+  | 'purchase'
+  | 'expense'
+  | 'received'
+  | 'match'
+  | 'connection';
 
 /** Translated, coloured status pill of a finance document. */
 export function FinanceStatus({ kind, status }: { kind: StatusKind; status: string }) {
   const { t } = useTranslation();
   return (
-    <StatusBadge tone={statusTone(status)}>
+    <StatusBadge tone={kind === 'received' ? receivedTone(status) : statusTone(status)}>
       {t(`finance.statuses.${kind}.${status}` as 'finance.statuses.quote.draft', {
         defaultValue: status,
       })}

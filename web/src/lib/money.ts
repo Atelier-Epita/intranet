@@ -10,11 +10,9 @@ function locale(lang: string): string {
   return lang.startsWith('en') ? 'en-GB' : 'fr-FR';
 }
 
-/** Formats an amount in euro cents (`fr-FR` by default, e.g. "1 234,50 €"). */
-export function formatMoney(cents: number, lang = 'fr'): string {
-  return new Intl.NumberFormat(locale(lang), { style: 'currency', currency: 'EUR' }).format(
-    cents / 100,
-  );
+/** Formats an amount in cents (`fr-FR` and euros by default, e.g. "1 234,50 €"). */
+export function formatMoney(cents: number, lang = 'fr', currency = 'EUR'): string {
+  return new Intl.NumberFormat(locale(lang), { style: 'currency', currency }).format(cents / 100);
 }
 
 /** Formats a rate in basis points as a percentage ("20 %", "5,5 %"). */

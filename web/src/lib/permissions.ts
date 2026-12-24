@@ -72,6 +72,8 @@ export const Permissions = {
   purchaseRequest: 'finance.purchase.request',
   purchaseRead: 'finance.purchase.read',
   purchaseApprove: 'finance.purchase.approve',
+  receivedInvoiceRead: 'finance.received_invoice.read',
+  receivedInvoiceProcess: 'finance.received_invoice.process',
   expenseSubmit: 'finance.expense.submit',
   expenseApprove: 'finance.expense.approve',
   budgetManage: 'finance.budget.manage',

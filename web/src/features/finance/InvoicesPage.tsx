@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listInvoices } from '../../api/finance';
-import { type DocumentFilters, INVOICE_STATUSES } from '../../api/financeTypes';
+import {
+  type DocumentFilters,
+  INVOICE_STATUSES,
+  TRANSMISSION_STATES,
+} from '../../api/financeTypes';
 import { useSession } from '../../app/SessionContext';
 import { ToggleField } from '../../components/form/fields';
 import { Permissions } from '../../lib/permissions';
@@ -49,6 +53,20 @@ export function InvoicesPage() {
               { id: 'invoice', label: t('finance.invoices.kinds.invoice') },
               { id: 'credit_note', label: t('finance.invoices.kinds.credit_note') },
             ]}
+          />
+          <FilterSelect
+            label={t('finance.eInvoicing.title')}
+            value={filters.transmission ?? ''}
+            onChange={(state) =>
+              setFilters({
+                ...filters,
+                transmission: (state || undefined) as DocumentFilters['transmission'],
+              })
+            }
+            options={TRANSMISSION_STATES.map((id) => ({
+              id,
+              label: t(`finance.eInvoicing.states.${id}`),
+            }))}
           />
           <div className="flex h-10 items-center sm:mb-0">
             <ToggleField

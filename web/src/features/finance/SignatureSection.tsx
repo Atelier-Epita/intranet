@@ -1,22 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { PenTool02, RefreshCw01 } from '@untitledui/icons';
-import { useCallback, useId, useState } from 'react';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   getSignatureStatus,
   refreshSignature,
   requestSignature,
-  type SignableKind,
   withdrawSignature,
 } from '../../api/finance';
-import type {
-  Invoice,
-  Quote,
-  SignatureInput,
-  SignatureStatus,
-  SignerRole,
-} from '../../api/financeTypes';
+import type { Quote, SignatureInput, SignatureStatus } from '../../api/financeTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { QueryState } from '../../app/QueryState';
 import { FormModal } from '../../components/form/FormModal';
@@ -24,7 +17,6 @@ import { TextInput } from '../../components/form/fields';
 import { bindFields, useFormValues } from '../../components/form/formValues';
 import { useFormSave } from '../../components/form/useFormSave';
 import { useActionDialog } from '../../components/overlay/useActionDialog';
-import { Tabs, tabPanelProps } from '../../components/Tabs';
 import { formatDateTime } from '../../lib/dates';
 import { SigningPad } from '../signing/SigningPad';
 import { useSigningPoll } from '../signing/useSigningPoll';
@@ -35,12 +27,11 @@ import { Callout, FileButton, PanelSection } from './ui';
 import { useStoreDoc } from './useStoreDoc';
 
 interface SignatureProps {
-  kind: SignableKind;
-  doc: Quote | Invoice;
+  doc: Quote;
 }
 
-/** Electronic signature of a quote or an issued invoice: request, progress and signed copy. */
-export function SignatureSection({ kind, doc }: SignatureProps) {
+/** Electronic signature of a quote: request, progress and signed copy. */
+export function SignatureSection({ doc }: SignatureProps) {
   const { t, i18n } = useTranslation();
   const modal = useDocModal('signature');
   const { signature, signing } = doc;
@@ -57,10 +48,10 @@ export function SignatureSection({ kind, doc }: SignatureProps) {
         )
       }
     >
-      {canRequest && <p className="text-sm text-tertiary">{t(`finance.signature.lead.${kind}`)}</p>}
+      {canRequest && <p className="text-sm text-tertiary">{t('finance.signature.lead')}</p>}
       {signing &&
         (capable(doc, 'sign', false) ? (
-          <PendingSignature kind={kind} doc={doc} />
+          <PendingSignature doc={doc} />
         ) : (
           <Callout>{t('finance.signature.waiting')}</Callout>
         ))}
@@ -82,23 +73,22 @@ export function SignatureSection({ kind, doc }: SignatureProps) {
           </div>
         </div>
       )}
-      {canRequest && modal.isOpen && <RequestModal kind={kind} doc={doc} onClose={modal.close} />}
+      {canRequest && modal.isOpen && <RequestModal doc={doc} onClose={modal.close} />}
     </PanelSection>
   );
 }
 
-function RequestModal({ kind, doc, onClose }: SignatureProps & { onClose: () => void }) {
+function RequestModal({ doc, onClose }: SignatureProps & { onClose: () => void }) {
   const { t } = useTranslation();
-  const store = useStoreDoc(kind);
-  const [v, set] = useFormValues({ customer_name: '', atelier_name: '' });
-  const { errors, modal } = useFormSave<SignatureInput, Quote | Invoice>({
+  const store = useStoreDoc('quotes');
+  const [v, set] = useFormValues({ customer_name: '' });
+  const { errors, modal } = useFormSave<SignatureInput, Quote>({
     validate: () => ({
       input: {
         customer_name: v.customer_name.trim() || undefined,
-        atelier_name: v.atelier_name.trim() || undefined,
       },
     }),
-    save: (input) => requestSignature(kind, doc.id, input),
+    save: (input) => requestSignature(doc.id, input),
     success: t('finance.signature.requested'),
     onSaved: (saved) => {
       void store(saved);
@@ -111,7 +101,7 @@ function RequestModal({ kind, doc, onClose }: SignatureProps & { onClose: () => 
       {...modal}
       onClose={onClose}
       title={t('finance.signature.request')}
-      description={t(`finance.signature.lead.${kind}`)}
+      description={t('finance.signature.lead')}
       submitLabel={t('finance.signature.send')}
     >
       <TextInput
@@ -120,38 +110,30 @@ function RequestModal({ kind, doc, onClose }: SignatureProps & { onClose: () => 
         maxLength={120}
         {...field('customer_name')}
       />
-      {kind === 'invoices' && (
-        <TextInput
-          label={t('finance.signature.atelierName')}
-          hint={t('finance.signature.atelierHint')}
-          maxLength={120}
-          {...field('atelier_name')}
-        />
-      )}
     </FormModal>
   );
 }
 
-function PendingSignature({ kind, doc }: SignatureProps) {
+function PendingSignature({ doc }: SignatureProps) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const store = useStoreDoc(kind);
+  const store = useStoreDoc('quotes');
   const dialog = useActionDialog();
-  const detail = financeKeys.detail(kind, doc.id);
+  const detail = financeKeys.detail('quotes', doc.id);
   const status = useQuery({
     queryKey: [...detail, 'signature'],
-    queryFn: ({ signal }) => getSignatureStatus(kind, doc.id, signal),
+    queryFn: ({ signal }) => getSignatureStatus(doc.id, signal),
     gcTime: 0,
     retry: false,
   });
   const refresh = useMutation({
-    mutationFn: () => refreshSignature(kind, doc.id),
+    mutationFn: () => refreshSignature(doc.id),
     onSuccess: (saved) => {
       void store(saved);
       void status.refetch();
     },
   });
-  // The signers may be on other devices: the document changes once everyone answered.
+  // The customer may be on another device: the quote changes once they answered.
   useSigningPoll(() => void client.invalidateQueries({ queryKey: detail }));
   const refreshNow = refresh.mutate;
   const onOutcome = useCallback(() => refreshNow(), [refreshNow]);
@@ -183,7 +165,7 @@ function PendingSignature({ kind, doc }: SignatureProps) {
               description: t('finance.signature.withdrawConfirm'),
               confirmLabel: t('finance.signature.withdraw'),
               destructive: true,
-              run: async () => store(await withdrawSignature(kind, doc.id)),
+              run: async () => store(await withdrawSignature(doc.id)),
             })
           }
         >
@@ -196,46 +178,19 @@ function PendingSignature({ kind, doc }: SignatureProps) {
   );
 }
 
-/** One tab per signer when there are several; the first one who has not signed is shown first. */
 function Signers({ status, onOutcome }: { status: SignatureStatus; onOutcome: () => void }) {
   const { t } = useTranslation();
-  const prefix = useId();
-  const [chosen, setChosen] = useState<SignerRole | null>(null);
-  const { signers } = status;
-  const signer =
-    signers.find((s) => s.role === chosen) ?? signers.find((s) => !s.signed_at) ?? signers[0];
-  if (!signer) return null;
-  const label = t(`finance.signature.roles.${signer.role}`);
-  const content = signer.signed_at ? (
-    <Callout tone="success">{t('finance.signature.roleSigned')}</Callout>
-  ) : signer.session ? (
+  const signer = status.signers[0];
+  if (signer?.signed_at) {
+    return <Callout tone="success">{t('finance.signature.customerSigned')}</Callout>;
+  }
+  if (!signer?.session) return null;
+  return (
     <SigningPad
-      key={signer.role}
       session={signer.session}
-      label={label}
-      scanHint={t(`finance.signature.scan.${signer.role}`)}
-      initialMode={signer.role === 'atelier' ? 'here' : undefined}
+      label={t('finance.signature.customer')}
+      scanHint={t('finance.signature.scan')}
       onOutcome={onOutcome}
     />
-  ) : (
-    <Callout>{t('finance.signature.otherRequester')}</Callout>
-  );
-  if (signers.length === 1) return content;
-  return (
-    <div className="flex flex-col gap-3">
-      <Tabs
-        label={t('finance.signature.signers')}
-        idPrefix={prefix}
-        value={signer.role}
-        onChange={setChosen}
-        tabs={signers.map((s) => ({
-          key: s.role,
-          label: t(`finance.signature.roles.${s.role}`),
-        }))}
-      />
-      <div {...tabPanelProps(prefix, signer.role)} className="outline-hidden">
-        {content}
-      </div>
-    </div>
   );
 }

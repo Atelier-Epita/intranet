@@ -271,6 +271,7 @@ export const JOURNAL_KEYS = ['sales', 'purchases', 'bank', 'misc'] as const;
 
 export interface FinanceSettings {
   vat_number?: string;
+  electronic_address?: string;
   late_penalty?: string;
   payment_terms_days?: number;
   iban?: string;

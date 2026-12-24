@@ -28,7 +28,7 @@ export function parseFinanceSearch(search: Record<string, unknown>): FinanceSear
 /** Sentinel `doc` / `id` value of the creation modals. */
 export const NEW = 'new';
 
-export type FinancePanel = 'quote' | 'invoice' | 'purchase' | 'expense';
+export type FinancePanel = 'quote' | 'invoice' | 'purchase' | 'expense' | 'received';
 
 /** Document details: `?panel=<kind>&id=<id>`. */
 export function useFinancePanel(kind: FinancePanel) {

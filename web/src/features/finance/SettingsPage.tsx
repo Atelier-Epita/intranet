@@ -11,6 +11,7 @@ import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { SensitiveNotice } from '../../components/SensitiveNotice';
 import { Permissions } from '../../lib/permissions';
+import { PlatformCard } from './PlatformCard';
 import { QuoteTemplates } from './QuoteTemplates';
 import { financeKeys } from './queries';
 import { SettingsFormModal } from './SettingsFormModal';
@@ -70,6 +71,10 @@ function SettingsSummary({ settings: s }: { settings: FinanceSettings }) {
         <DetailList
           items={[
             { label: t('finance.settings.vat_number'), value: s.vat_number || none },
+            {
+              label: t('finance.settings.electronic_address'),
+              value: s.electronic_address || none,
+            },
             { label: t('finance.settings.iban'), value: s.iban || none },
             { label: t('finance.settings.bic'), value: s.bic || none },
             {
@@ -102,6 +107,7 @@ function SettingsSummary({ settings: s }: { settings: FinanceSettings }) {
           ]}
         />
       </Card>
+      <PlatformCard />
     </div>
   );
 }
