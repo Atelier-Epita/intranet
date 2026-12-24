@@ -5,7 +5,7 @@
 #
 # Secret reference convention: { secret: <name>, <xxx>Key: <key> }. An empty secret name falls back to
 # <fullname>-<group> (mongodb, valkey, immudb, s3, keycloak, oidc, postgres, permify, principal, crypto, apikey,
-# alerts, documenso, discord).
+# alerts, documenso, discord, einvoicing).
 # An empty key disables the variable.
 
 nameOverride: ""
@@ -126,6 +126,15 @@ connections:
       - {matchName: gateway.discord.gg}
       - {matchPattern: "*.discord.gg"}
     egress: {auto: true, rules: []}
+  # Approved e-invoicing platform (AFNOR XP Z12-013 API) used by finance.
+  einvoicing:
+    flowUrl: https://api.superpdp.tech/afnor-flow
+    directoryUrl: https://api.superpdp.tech/afnor-directory
+    tokenUrl: https://api.superpdp.tech/oauth2/token
+    # Hosts of the URLs above.
+    fqdns:
+      - {matchName: api.superpdp.tech}
+    egress: {auto: true, rules: []}
 
 secrets:
   principal: {secret: "", signingKey: signing-key, publicKey: public-key}
@@ -155,6 +164,9 @@ secrets:
     applicationIdKey: application-id
     clientSecretKey: client-secret
     botTokenKey: bot-token
+  # OAuth client of the e-invoicing platform (default Secret <fullname>-einvoicing). Without the Secret,
+  # nothing is sent nor received.
+  einvoicing: {secret: "", clientIdKey: client-id, clientSecretKey: client-secret}
 
 # ---------------------------------------------------------------------------------------------------------
 # Public routing (Gateway API) and certificates (cert-manager)
@@ -420,7 +432,7 @@ defaults:
 
   # Connection groups injected as environment: mongodb kafka valkey immudb s3 opensearch keycloak oidc permify
   # principalSigningKey principalPublicKey kek apikeyPepper alertWebhook permifyServer documensoServer
-  # documensoClient discord.
+  # documensoClient discord einvoicing.
   uses: []
   mongo: {} # {database: <name>, credentials: {secret, usernameKey, passwordKey}} (per-service DB user)
   urls: [] # services whose <NAME>_URL is injected
@@ -615,7 +627,7 @@ services:
     env: {WEB_URL: '{{ include "intranet.url.web" . }}'}
   finance:
     port: 8091
-    uses: [mongodb, kafka, principalPublicKey, principalSigningKey, kek]
+    uses: [mongodb, kafka, principalPublicKey, principalSigningKey, kek, einvoicing]
     urls: [authz, files, signatures]
     env: {FINANCE_SIGNED_REDIRECT_URL: '{{ include "intranet.url.web" . }}/signed'}
     # Quotes are printed by up to two Typst processes of at most 256 MiB each, in /tmp.

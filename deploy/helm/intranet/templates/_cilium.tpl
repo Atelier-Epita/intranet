@@ -28,7 +28,7 @@
 {{/* Egress rules (JSON) towards the external connections used by a service. */}}
 {{- define "intranet.egress.connections" -}}
 {{- $root := .root -}}
-{{- $conns := dict "mongodb" "mongodb" "kafka" "kafka" "valkey" "valkey" "immudb" "immudb" "s3" "s3" "opensearch" "opensearch" "keycloak" "keycloak" "oidc" "oidc" "oidcIssuer" "oidc" "permifyServer" "postgres" "permify" "permify" "documensoServer" "postgres,s3,valkey,smtp,oidc" "discord" "discord" -}}
+{{- $conns := dict "mongodb" "mongodb" "kafka" "kafka" "valkey" "valkey" "immudb" "immudb" "s3" "s3" "opensearch" "opensearch" "keycloak" "keycloak" "oidc" "oidc" "oidcIssuer" "oidc" "permifyServer" "postgres" "permify" "permify" "documensoServer" "postgres,s3,valkey,smtp,oidc" "discord" "discord" "einvoicing" "einvoicing" -}}
 {{- $out := list -}}
 {{- range .cfg.uses -}}
 {{- range splitList "," (get $conns . | default "") -}}
@@ -37,7 +37,7 @@
 {{- $e := (index $root.Values.connections $conn).egress -}}
 {{- if $e.rules -}}
 {{- $out = concat $out $e.rules -}}
-{{- else if and $e.auto (eq $conn "discord") -}}
+{{- else if and $e.auto (has $conn (list "discord" "einvoicing")) -}}
 {{- $out = append $out (dict "toFQDNs" (index $root.Values.connections $conn).fqdns "toPorts" (list (dict "ports" (list (dict "port" "443" "protocol" "TCP"))))) -}}
 {{- else if $e.auto -}}
 {{- range include "intranet.endpoints" (dict "root" $root "conn" $conn) | fromJsonArray -}}

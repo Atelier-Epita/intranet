@@ -302,9 +302,12 @@ services:
       MONGO_DATABASE: finance
       AUTHZ_URL: http://authz:8081
       FILES_URL: http://files:8084
-      # Signed quotes and invoices need the "signing" profile (Documenso + signatures).
+      # Signed quotes need the "signing" profile (Documenso + signatures).
       SIGNATURES_URL: http://signatures:8097
       FINANCE_SIGNED_REDIRECT_URL: http://${PUBLIC_HOST:-localhost}:3000/signed
+      # Approved e-invoicing platform (Super PDP by default), off without credentials: use a sandbox client.
+      EINVOICING_CLIENT_ID: ${EINVOICING_CLIENT_ID:-}
+      EINVOICING_CLIENT_SECRET: ${EINVOICING_CLIENT_SECRET:-}
 
   bank-sync:
     profiles: [apps]

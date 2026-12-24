@@ -106,6 +106,17 @@ gateway websocket (`*.discord.gg`, port 443) comes from `connections.discord` (C
 5. Invite the bot from the intranet admin tab *Discord* ("Add to Discord"), then authorize the server there
    (step-up). Place the bot's role above the Discord roles it should manage.
 
+## E-invoicing
+
+`finance` sends and receives invoices through an approved platform (plateforme agréée) with the AFNOR XP Z12-013
+API. The URLs of [Super PDP](https://www.superpdp.tech/documentation/) are the default of `connections.einvoicing`;
+its egress is the hosts of `fqdns`.
+
+1. On the platform, register the company, set its VAT regime and create an OAuth client. With Super PDP the client
+   decides between sandbox and production: start with a sandbox one.
+2. Create the Secret `<fullname>-einvoicing` with `client-id` and `client-secret` (keys in `secrets.einvoicing`),
+   then restart `finance`. Without the Secret nothing is exchanged.
+
 ## Not covered
 
 Generated Secrets, `values.schema.json`, Google service-account files (use `volumes` / `volumeMounts`).

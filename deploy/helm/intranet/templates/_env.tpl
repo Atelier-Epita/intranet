@@ -238,6 +238,17 @@ postgres://{{ if $p.credentials.usernameKey }}$(DB_USERNAME):$(DB_PASSWORD)@{{ e
 {{- toJson $out -}}
 {{- end -}}
 
+{{/* Approved e-invoicing platform (finance): URLs of its API and OAuth client, from an optional Secret. */}}
+{{- define "intranet.env.einvoicing" -}}
+{{- $c := .root.Values.connections.einvoicing -}}
+{{- $s := .root.Values.secrets.einvoicing -}}
+{{- $out := list (dict "name" "EINVOICING_FLOW_URL" "value" $c.flowUrl) (dict "name" "EINVOICING_DIRECTORY_URL" "value" $c.directoryUrl) (dict "name" "EINVOICING_TOKEN_URL" "value" $c.tokenUrl) -}}
+{{- range list (list "EINVOICING_CLIENT_ID" $s.clientIdKey) (list "EINVOICING_CLIENT_SECRET" $s.clientSecretKey) -}}
+{{- $out = concat $out (include "intranet.secretEntry" (dict "root" $.root "env" (index . 0) "ref" (dict "secret" $s.secret "key" (index . 1) "optional" true) "suffix" "einvoicing") | fromJsonArray) -}}
+{{- end -}}
+{{- toJson $out -}}
+{{- end -}}
+
 {{/* Final env list (JSON) of a service: generated entries, then user "env" / "secretEnv" overriding by name. */}}
 {{- define "intranet.env" -}}
 {{- $cfg := .cfg -}}
