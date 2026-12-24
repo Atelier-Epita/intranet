@@ -78,7 +78,7 @@ func TestCreditNoteReference(t *testing.T) {
 			t.Errorf("missing %s", want)
 		}
 	}
-	if facturx.UnitCode("bidule") != "C62" || facturx.UnitCode("kg") != "KGM" {
+	if facturx.UnitCode("bidule") != "C62" || facturx.UnitCode("kg") != "KGM" || facturx.UnitCode("mL") != "MLT" || facturx.UnitCode("m²") != "MTK" {
 		t.Error("unit codes")
 	}
 }

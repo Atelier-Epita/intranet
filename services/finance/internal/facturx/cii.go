@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"encoding/xml"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Atelier-Epita/intranet/services/finance/internal/doc"
@@ -73,13 +74,13 @@ func category(rateBP int) string {
 }
 
 var unitCodes = map[string]string{
-	"h": "HUR", "heure": "HUR", "jour": "DAY", "j": "DAY", "m": "MTR", "m2": "MTK", "kg": "KGM", "g": "GRM",
-	"l": "LTR", "ml": "MLT", "forfait": "C62", "piece": "C62", "pièce": "C62",
+	"h": "HUR", "heure": "HUR", "jour": "DAY", "j": "DAY", "m": "MTR", "cm": "CMT", "mm": "MMT", "m2": "MTK", "m²": "MTK",
+	"kg": "KGM", "g": "GRM", "l": "LTR", "ml": "MLT", "paire": "PR", "forfait": "C62", "piece": "C62", "pièce": "C62",
 }
 
 // UnitCode maps a free unit to UN/ECE recommendation 20 (C62 "one" by default).
 func UnitCode(unit string) string {
-	if c, ok := unitCodes[unit]; ok {
+	if c, ok := unitCodes[strings.ToLower(unit)]; ok {
 		return c
 	}
 	return "C62"
