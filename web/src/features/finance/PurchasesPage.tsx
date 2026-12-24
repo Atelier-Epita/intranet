@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listPurchases } from '../../api/financeOps';
 import { PURCHASE_STATUSES } from '../../api/financeOpsTypes';
@@ -6,7 +5,7 @@ import { useSession } from '../../app/SessionContext';
 import { FilterBar } from '../../components/FilterBar';
 import { Permissions } from '../../lib/permissions';
 import { usePagedList } from '../../lib/usePagedList';
-import { useSearchText } from '../../lib/useSearchText';
+import { useUrlChoice, useUrlFilter, useUrlSearch, useUrlSort } from '../../lib/useUrlFilters';
 import { SiteField } from '../common/SiteField';
 import { purchaseColumns } from './columns';
 import { StatusFilter } from './DocFilters';
@@ -26,10 +25,11 @@ export function PurchasesPage() {
     ...(approver ? (['queue'] as const) : []),
     ...(can(Permissions.purchaseRead) || approver ? (['all'] as const) : []),
   ];
-  const [scope, setScope] = useState<Scope>(approver ? 'queue' : 'mine');
-  const [status, setStatus] = useState('');
-  const [site, setSite] = useState('');
-  const search = useSearchText();
+  const [scope, setScope] = useUrlChoice('scope', scopes, approver ? 'queue' : 'mine');
+  const [status, setStatus] = useUrlFilter('status');
+  const [site, setSite] = useUrlFilter('site');
+  const sort = useUrlSort('-date');
+  const search = useUrlSearch();
   const list = usePagedList(
     financeKeys.list('purchases'),
     {
@@ -37,6 +37,7 @@ export function PurchasesPage() {
       status: scope === 'queue' ? 'requested' : status,
       site,
       q: search.q,
+      sort: sort.order,
     },
     listPurchases,
   );
@@ -73,7 +74,7 @@ export function PurchasesPage() {
         </FilterBar>
       }
       columns={purchaseColumns(t, i18n.language)}
-      list={list}
+      list={{ ...list, ...sort.table }}
       panel={<PurchasePanel />}
       editor={(props) => <PurchaseFormModal {...props} />}
     />

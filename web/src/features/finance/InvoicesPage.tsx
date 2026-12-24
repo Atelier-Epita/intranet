@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listInvoices } from '../../api/finance';
 import {
@@ -10,10 +9,10 @@ import { useSession } from '../../app/SessionContext';
 import { ToggleField } from '../../components/form/fields';
 import { Permissions } from '../../lib/permissions';
 import { usePagedList } from '../../lib/usePagedList';
-import { useSearchText } from '../../lib/useSearchText';
+import { useUrlFilters, useUrlSearch, useUrlSort } from '../../lib/useUrlFilters';
 import { FilterSelect } from '../common/FilterSelect';
 import { invoiceColumns } from './columns';
-import { DocFilters } from './DocFilters';
+import { DOC_FILTER_KEYS, DocFilters } from './DocFilters';
 import { DocumentEditorModal } from './DocumentEditorModal';
 import { DocumentListPage } from './DocumentListPage';
 import { InvoicePanel } from './InvoicePanel';
@@ -23,11 +22,12 @@ import { financeKeys } from './queries';
 export function InvoicesPage() {
   const { t, i18n } = useTranslation();
   const { can } = useSession();
-  const search = useSearchText();
-  const [filters, setFilters] = useState<DocumentFilters>({});
+  const search = useUrlSearch();
+  const [filters, setFilters] = useUrlFilters<DocumentFilters>(DOC_FILTER_KEYS);
+  const sort = useUrlSort('-date');
   const list = usePagedList(
     financeKeys.list('invoices'),
-    { ...filters, q: search.q },
+    { ...filters, q: search.q, sort: sort.order },
     listInvoices,
   );
   return (
@@ -78,7 +78,7 @@ export function InvoicesPage() {
         </DocFilters>
       }
       columns={invoiceColumns(t, i18n.language)}
-      list={list}
+      list={{ ...list, ...sort.table }}
       panel={<InvoicePanel />}
       editor={(props) => <DocumentEditorModal kind="invoice" {...props} />}
     />

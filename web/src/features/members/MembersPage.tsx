@@ -18,7 +18,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { saveDownload } from '../../lib/download';
 import { Permissions } from '../../lib/permissions';
 import { usePagedList } from '../../lib/usePagedList';
-import { useSearchText } from '../../lib/useSearchText';
+import { useUrlFilters, useUrlSearch, useUrlSort } from '../../lib/useUrlFilters';
 import { FilterSelect } from '../common/FilterSelect';
 import { SiteField } from '../common/SiteField';
 import { BulkActions } from './BulkActions';
@@ -37,6 +37,8 @@ import {
   useStatusOptions,
 } from './queries';
 
+const FILTER_KEYS = ['status', 'pole', 'site', 'include_deleted'] as const;
+
 /** Members list: narrowed search, filters, bulk actions, CSV export and import. */
 export function MembersPage() {
   const { t } = useTranslation();
@@ -50,8 +52,9 @@ export function MembersPage() {
   const create = useRouteOverlay('member-new');
   const importer = useRouteOverlay('member-import');
   const edit = useMemberEditModal();
-  const { text: search, setText: setSearch, q } = useSearchText();
-  const [filters, setFilters] = useState<Omit<MemberFilters, 'q'>>({});
+  const { text: search, setText: setSearch, q } = useUrlSearch();
+  const [filters, setFilters] = useUrlFilters<Omit<MemberFilters, 'q'>>(FILTER_KEYS);
+  const sort = useUrlSort('name');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [failures, setFailures] = useState<BulkResult['results']>([]);
   const [problem, setProblem] = useState<unknown>(null);
@@ -63,7 +66,11 @@ export function MembersPage() {
     setSelectionKey(resetKey);
     setSelected(new Set());
   }
-  const list = usePagedList([...memberKeys.lists(), adminMode], all, listMembers);
+  const list = usePagedList(
+    [...memberKeys.lists(), adminMode],
+    { ...all, sort: sort.order },
+    listMembers,
+  );
   const set = (key: 'status' | 'pole' | 'site') => (value: string) =>
     setFilters({ ...filters, [key]: value });
   const filtered = Boolean(search || filters.status || filters.pole || filters.site);
@@ -79,6 +86,7 @@ export function MembersPage() {
   const columns: Column<Member>[] = [
     {
       id: 'name',
+      sortable: true,
       header: t('members.fields.name'),
       isRowHeader: true,
       cell: (m) => (
@@ -90,12 +98,14 @@ export function MembersPage() {
     },
     {
       id: 'email',
+      sortable: true,
       header: t('members.fields.workspaceEmail'),
       hideBelow: 'md',
       cell: (m) => m.workspace_email,
     },
     {
       id: 'status',
+      sortable: true,
       header: t('members.fields.status'),
       hideBelow: 'sm',
       cell: (m) => <StatusBadge tone="brand">{statusLabel(m.status)}</StatusBadge>,
@@ -196,6 +206,7 @@ export function MembersPage() {
         label={t('members.title')}
         columns={columns}
         {...list}
+        {...sort.table}
         getRowId={(m) => m.id}
         empty={<EmptyState compact title={t('members.empty')} />}
         onRowAction={(m) => panel.open({ id: m.id })}

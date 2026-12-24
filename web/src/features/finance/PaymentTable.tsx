@@ -6,7 +6,8 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { formatDate } from '../../lib/dates';
 import { Money } from './ui';
 
-export interface PaymentTableProps extends Pick<DataTableProps<Payment>, 'query' | 'pagination'> {
+export interface PaymentTableProps
+  extends Pick<DataTableProps<Payment>, 'query' | 'pagination' | 'sort' | 'onSortChange'> {
   empty?: string;
 }
 
@@ -16,12 +17,14 @@ export function PaymentTable({ empty, ...list }: PaymentTableProps) {
   const columns: Column<Payment>[] = [
     {
       id: 'date',
+      sortable: true,
       header: t('finance.fields.date'),
       isRowHeader: true,
       cell: (p) => formatDate(p.date, i18n.language),
     },
     {
       id: 'direction',
+      sortable: true,
       header: t('finance.payments.direction'),
       cell: (p) => (
         <StatusBadge tone={p.incoming ? 'success' : 'gray'}>
@@ -31,24 +34,28 @@ export function PaymentTable({ empty, ...list }: PaymentTableProps) {
     },
     {
       id: 'method',
+      sortable: true,
       header: t('finance.payments.method'),
       hideBelow: 'md',
       cell: (p) => t(`finance.payments.methods.${p.method}`),
     },
     {
       id: 'reference',
+      sortable: true,
       header: t('finance.payments.reference'),
       hideBelow: 'lg',
       cell: (p) => p.reference || '—',
     },
     {
       id: 'amount',
+      sortable: true,
       header: t('finance.payments.amountShort'),
       className: 'text-right whitespace-nowrap',
       cell: (p) => <Money cents={p.amount_cents} />,
     },
     {
       id: 'fees',
+      sortable: true,
       header: t('finance.payments.fees'),
       className: 'text-right whitespace-nowrap',
       hideBelow: 'lg',

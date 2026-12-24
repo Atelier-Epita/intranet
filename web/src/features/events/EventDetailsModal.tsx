@@ -53,6 +53,7 @@ export function EventDetailsModal({ eventId, at, onClose, onEdit }: EventDetails
       onClose={onClose}
       title={event ? (event.busy ? t('events.busy') : event.title) : t('ui.calendar.eventTitle')}
       description={description}
+      shareable
       size="lg"
       footer={
         event &&

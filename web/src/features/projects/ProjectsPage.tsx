@@ -1,7 +1,6 @@
 import { Button } from '@ui/base/buttons/button';
 import { cx } from '@ui/utils/cx';
 import { LayoutAlt01, Plus } from '@untitledui/icons';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listProjects } from '../../api/projects';
 import { PROJECT_STATUSES, type Project, type ProjectFilters } from '../../api/projectTypes';
@@ -16,10 +15,15 @@ import { PageHeader } from '../../components/PageHeader';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
-import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { usePagedList } from '../../lib/usePagedList';
-import { useSearchText } from '../../lib/useSearchText';
 import { useStacked } from '../../lib/useStacked';
+import {
+  useTextDraft,
+  useUrlChoice,
+  useUrlFilter,
+  useUrlSearch,
+  useUrlSort,
+} from '../../lib/useUrlFilters';
 import { FilterSelect } from '../common/FilterSelect';
 import { SiteField, useSiteName } from '../common/SiteField';
 import { useProjectEditModal, useProjectPanel } from './overlays';
@@ -27,6 +31,9 @@ import { ProjectFormModal } from './ProjectFormModal';
 import { ProjectPanel } from './ProjectPanel';
 import { PresetsModal, usePresetsModal } from './presets/PresetsModal';
 import { capable, projectKeys, projectStatusTone } from './queries';
+
+const SCOPES = ['mine', 'all'] as const;
+type Scope = (typeof SCOPES)[number];
 
 /** Projects visible to the caller: mine / all, status, site, tag and search filters. */
 export function ProjectsPage() {
@@ -39,19 +46,22 @@ export function ProjectsPage() {
   const edit = useProjectEditModal();
   const editing = useStacked(edit.isOpen);
   const presets = usePresetsModal();
-  const [mine, setMine] = useState(true);
-  const [status, setStatus] = useState('');
-  const [site, setSite] = useState('');
-  const [tag, setTag] = useState('');
-  const { text: search, setText: setSearch, q } = useSearchText();
-  const debouncedTag = useDebouncedValue(tag.trim(), 300);
+  const [scope, setScope] = useUrlChoice('scope', SCOPES, 'mine');
+  const mine = scope === 'mine';
+  const [status, setStatus] = useUrlFilter('status');
+  const [site, setSite] = useUrlFilter('site');
+  const [tag, setTag] = useUrlFilter('tag');
+  const [tagText, setTagText] = useTextDraft(tag, setTag);
+  const sort = useUrlSort('-updated');
+  const { text: search, setText: setSearch, q } = useUrlSearch();
 
   const filters = {
     mine,
     status,
     site,
-    tag: debouncedTag,
+    tag,
     q,
+    sort: sort.order,
   };
   const list = usePagedList(
     [...projectKeys.lists(), adminMode],
@@ -59,17 +69,19 @@ export function ProjectsPage() {
     listProjects,
   );
   const canCreate = can(Permissions.projectsCreate);
-  const filtered = Boolean(status || site || tag || search);
+  const filtered = Boolean(status || site || tagText || search);
 
   const columns: Column<Project>[] = [
     {
       id: 'name',
+      sortable: true,
       header: t('projects.fields.name'),
       isRowHeader: true,
       cell: (p) => <span className="block max-w-[max(9rem,30cqi)] truncate">{p.name}</span>,
     },
     {
       id: 'status',
+      sortable: true,
       header: t('projects.fields.status'),
       cell: (p) => (
         <StatusBadge tone={projectStatusTone(p.status)}>
@@ -79,6 +91,7 @@ export function ProjectsPage() {
     },
     {
       id: 'site',
+      sortable: true,
       header: t('projects.fields.site'),
       hideBelow: 'sm',
       cell: (p) => siteName(p.site_id),
@@ -99,6 +112,7 @@ export function ProjectsPage() {
     },
     {
       id: 'updated',
+      sortable: true,
       header: t('projects.fields.updatedAt'),
       hideBelow: 'lg',
       cell: (p) => formatDateTime(p.updated_at, i18n.language),
@@ -112,7 +126,7 @@ export function ProjectsPage() {
         title={t('projects.title')}
         actions={
           <>
-            <ScopeToggle mine={mine} onChange={setMine} />
+            <ScopeToggle value={scope} onChange={setScope} />
             {can(Permissions.projectPresetManage) && (
               <Button
                 iconLeading={LayoutAlt01}
@@ -144,7 +158,7 @@ export function ProjectsPage() {
             ? () => {
                 setStatus('');
                 setSite('');
-                setTag('');
+                setTagText('');
                 setSearch('');
               }
             : undefined
@@ -157,12 +171,13 @@ export function ProjectsPage() {
           options={PROJECT_STATUSES.map((s) => ({ id: s, label: t(`projects.statuses.${s}`) }))}
         />
         <SiteField allowAll value={site} onChange={setSite} />
-        <TextInput label={t('projects.fields.tag')} value={tag} onChange={setTag} />
+        <TextInput label={t('projects.fields.tag')} value={tagText} onChange={setTagText} />
       </FilterBar>
       <DataTable
         label={t('projects.title')}
         columns={columns}
         {...list}
+        {...sort.table}
         getRowId={(p) => p.id}
         empty={<EmptyState compact title={t('projects.empty')} />}
         onRowAction={(p) => panel.open({ id: p.id })}
@@ -200,20 +215,20 @@ export function ProjectsPage() {
 }
 
 /** "My projects" / "All" segmented switch. */
-function ScopeToggle({ mine, onChange }: { mine: boolean; onChange: (mine: boolean) => void }) {
+function ScopeToggle({ value, onChange }: { value: Scope; onChange: (scope: Scope) => void }) {
   const { t } = useTranslation();
   return (
     <fieldset className="flex rounded-lg p-0.5 ring-1 ring-primary ring-inset">
       <legend className="sr-only">{t('projects.scope.label')}</legend>
-      {(['mine', 'all'] as const).map((s) => (
+      {SCOPES.map((s) => (
         <button
           key={s}
           type="button"
-          aria-pressed={mine === (s === 'mine')}
-          onClick={() => onChange(s === 'mine')}
+          aria-pressed={value === s}
+          onClick={() => onChange(s)}
           className={cx(
             'touch-target relative min-h-9 cursor-pointer rounded-md px-3 font-semibold text-sm outline-focus-ring focus-visible:outline-2',
-            mine === (s === 'mine')
+            value === s
               ? 'bg-brand-solid text-black shadow-xs'
               : 'text-quaternary hover:text-secondary',
           )}

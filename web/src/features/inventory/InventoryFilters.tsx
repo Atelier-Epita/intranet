@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { ITEM_KINDS, ITEM_STATUSES, type ItemFilters } from '../../api/inventoryTypes';
 import { useSession } from '../../app/SessionContext';
 import { FilterBar } from '../../components/FilterBar';
-import { CheckboxField, TextInput } from '../../components/form/fields';
+import { CheckboxField } from '../../components/form/fields';
+import { TextFilter } from '../../components/form/TextFilter';
 import { Permissions } from '../../lib/permissions';
 import { FilterSelect } from '../common/FilterSelect';
 import { ProjectField } from '../common/ProjectField';
@@ -13,6 +14,19 @@ import { SiteField } from '../common/SiteField';
 import { LocationSelect } from './LocationSelect';
 
 export type Filters = Omit<ItemFilters, 'q'>;
+
+/** Filters kept in the URL. */
+export const FILTER_KEYS = [
+  'site',
+  'kind',
+  'status',
+  'category',
+  'tag',
+  'project',
+  'low_stock',
+  'include_deleted',
+  'location',
+] as const;
 
 const MORE: (keyof Filters)[] = [
   'category',
@@ -96,12 +110,12 @@ export function InventoryFilters(props: {
           data-ui
         >
           <div className="flex flex-wrap items-end gap-3 [&>*]:w-full sm:[&>*]:w-48">
-            <TextInput
+            <TextFilter
               label={t('inventory.filters.category')}
               value={filters.category ?? ''}
               onChange={(v) => set('category', v)}
             />
-            <TextInput
+            <TextFilter
               label={t('inventory.filters.tag')}
               value={filters.tag ?? ''}
               onChange={(v) => set('tag', v)}

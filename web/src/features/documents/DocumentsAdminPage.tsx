@@ -1,6 +1,5 @@
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createDocument, listDocuments, updateDocument } from '../../api/documents';
 import type { DocumentInput, MemberDocument } from '../../api/documentTypes';
@@ -13,6 +12,7 @@ import { useFormSave } from '../../components/form/useFormSave';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDate } from '../../lib/dates';
 import { usePagedList } from '../../lib/usePagedList';
+import { useUrlToggle } from '../../lib/useUrlFilters';
 import { AdminHeader } from '../admin/AdminLayout';
 import { useItemModal } from '../admin/overlays';
 import { DocumentPanel, useDocumentPanel } from './DocumentPanel';
@@ -21,7 +21,7 @@ import { documentKeys } from './queries';
 /** Documents the members sign (`/app/admin/documents`): list, creation and details. */
 export function DocumentsAdminPage() {
   const { t, i18n } = useTranslation();
-  const [archived, setArchived] = useState(false);
+  const [archived, setArchived] = useUrlToggle('archived');
   const list = usePagedList(documentKeys.list, { archived: archived || undefined }, listDocuments);
   const panel = useDocumentPanel();
   const form = useItemModal('document');

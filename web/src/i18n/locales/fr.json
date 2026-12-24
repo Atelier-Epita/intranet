@@ -446,6 +446,7 @@
   },
   "share": {
     "label": "Partager cette page",
+    "window": "Partager cette fiche",
     "copied": "Lien copié dans le presse-papiers",
     "copyFailed": "Lien créé, copiez-le manuellement",
     "failed": "Impossible de créer le lien de partage",

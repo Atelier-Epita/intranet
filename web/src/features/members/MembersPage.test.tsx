@@ -105,6 +105,7 @@ describe('MembersPage', () => {
         pole: 'bike',
         site: 'lyon',
         include_deleted: 'true',
+        sort: 'name',
         limit: '25',
       });
     });
@@ -112,6 +113,7 @@ describe('MembersPage', () => {
     await waitFor(() =>
       expect(Object.fromEntries(api.find('GET /v1/members').at(-1)?.query ?? [])).toEqual({
         include_deleted: 'true',
+        sort: 'name',
         limit: '25',
       }),
     );

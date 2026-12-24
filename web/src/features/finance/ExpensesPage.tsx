@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listExpenses } from '../../api/financeOps';
 import { EXPENSE_STATUSES } from '../../api/financeOpsTypes';
@@ -6,6 +5,7 @@ import { useSession } from '../../app/SessionContext';
 import { FilterBar } from '../../components/FilterBar';
 import { Permissions } from '../../lib/permissions';
 import { usePagedList } from '../../lib/usePagedList';
+import { useUrlChoice, useUrlFilter, useUrlSort } from '../../lib/useUrlFilters';
 import { SiteField } from '../common/SiteField';
 import { expenseColumns } from './columns';
 import { StatusFilter } from './DocFilters';
@@ -20,12 +20,18 @@ export function ExpensesPage() {
   const { t, i18n } = useTranslation();
   const { me, can } = useSession();
   const scopes: Scope[] = can(Permissions.expenseApprove) ? ['mine', 'queue', 'all'] : ['mine'];
-  const [scope, setScope] = useState<Scope>('mine');
-  const [status, setStatus] = useState('');
-  const [site, setSite] = useState('');
+  const [scope, setScope] = useUrlChoice('scope', scopes, 'mine');
+  const [status, setStatus] = useUrlFilter('status');
+  const [site, setSite] = useUrlFilter('site');
+  const sort = useUrlSort('-date');
   const list = usePagedList(
     financeKeys.list('expenses'),
-    { mine: scope === 'mine', status: scope === 'queue' ? 'submitted' : status, site },
+    {
+      mine: scope === 'mine',
+      status: scope === 'queue' ? 'submitted' : status,
+      site,
+      sort: sort.order,
+    },
     listExpenses,
   );
   const reset = () => {
@@ -51,7 +57,7 @@ export function ExpensesPage() {
         </FilterBar>
       }
       columns={expenseColumns(t, i18n.language, me.id)}
-      list={list}
+      list={{ ...list, ...sort.table }}
       panel={<ExpensePanel />}
       editor={(props) => <ExpenseFormModal {...props} />}
     />

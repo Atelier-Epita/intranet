@@ -1,6 +1,5 @@
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../app/SessionContext';
 import { FilterBar } from '../../components/FilterBar';
@@ -8,6 +7,7 @@ import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { SensitiveNotice } from '../../components/SensitiveNotice';
 import { Permissions } from '../../lib/permissions';
+import { useUrlFilter } from '../../lib/useUrlFilters';
 import { SiteField } from '../common/SiteField';
 import { BankConnectionModal } from './BankConnectionModal';
 import { BankConnections } from './BankConnections';
@@ -26,7 +26,7 @@ export function BankPage({ consent, reason }: BankPageProps = {}) {
   const { t } = useTranslation();
   const { can } = useSession();
   const connect = useRouteOverlay('bank-connect');
-  const [site, setSite] = useState('');
+  const [site, setSite] = useUrlFilter('site');
   const manage = can(Permissions.accountManage);
   const read = can(Permissions.accountRead);
   return (

@@ -57,7 +57,7 @@ describe('InventoryPage', () => {
   it('debounces the search and applies every filter including the location subtree', async () => {
     const user = userEvent.setup();
     const api = mockApi({ ...base, [`GET ${B}/items`]: page([item()]) });
-    renderWithRouter(<InventoryPage initial={{ site: 'paris' }} />, { permissions: all });
+    renderWithRouter(<InventoryPage />, { url: '/?site=paris', permissions: all });
     await screen.findByRole('rowheader', { name: /Perceuse/ });
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'perc' } });
     await waitFor(() => expect(api.find(`GET ${B}/items`).at(-1)?.query.get('q')).toBe('perc'));
@@ -83,6 +83,7 @@ describe('InventoryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Réinitialiser les filtres' }));
     await waitFor(() =>
       expect(Object.fromEntries(api.find(`GET ${B}/items`).at(-1)?.query ?? [])).toEqual({
+        sort: 'name',
         limit: '25',
       }),
     );
@@ -100,7 +101,7 @@ describe('InventoryPage', () => {
         fail ? problem(413, 'export_too_large') : new Response('a,b', { status: 200 }),
       [`GET ${B}/consumables/export.csv`]: () => new Response('a,b', { status: 200 }),
     });
-    renderWithRouter(<InventoryPage initial={{ site: 'paris' }} />, { permissions: all });
+    renderWithRouter(<InventoryPage />, { url: '/?site=paris', permissions: all });
     await screen.findByRole('rowheader', { name: /Perceuse/ });
     await user.click(screen.getByRole('button', { name: 'Exporter (CSV)' }));
     await waitFor(() => expect(api.find(`GET ${B}/items/export.csv`)).toHaveLength(1));

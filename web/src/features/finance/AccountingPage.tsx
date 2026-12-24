@@ -1,6 +1,5 @@
 import { Button } from '@ui/base/buttons/button';
 import { Download01 } from '@untitledui/icons';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listJournal } from '../../api/financeOps';
 import type { JournalEntry } from '../../api/financeOpsTypes';
@@ -12,6 +11,7 @@ import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { formatDate } from '../../lib/dates';
 import { usePagedList } from '../../lib/usePagedList';
+import { useTextDraft, useUrlFilter } from '../../lib/useUrlFilters';
 import { FilterSelect } from '../common/FilterSelect';
 import { SiteField } from '../common/SiteField';
 import { useSites } from '../members/queries';
@@ -26,10 +26,11 @@ export function AccountingPage() {
   const { t, i18n } = useTranslation();
   const sites = useSites();
   const fec = useRouteOverlay('fec');
-  const [chosen, setChosen] = useState('');
+  const [chosen, setChosen] = useUrlFilter('site');
   const site = chosen || sites.data?.[0]?.id || '';
-  const [year, setYear] = useState(String(currentYear()));
-  const [journal, setJournal] = useState('');
+  const [year, setYear] = useUrlFilter('year', String(currentYear()));
+  const [yearText, setYearText] = useTextDraft(year, setYear);
+  const [journal, setJournal] = useUrlFilter('journal');
   const validYear = /^\d{4}$/.test(year) ? Number(year) : undefined;
   const ready = Boolean(site && validYear);
   const { query, pagination } = usePagedList(
@@ -109,9 +110,9 @@ export function AccountingPage() {
           label={t('finance.accounting.fiscalYear')}
           inputMode="numeric"
           maxLength={4}
-          value={year}
-          onChange={setYear}
-          error={validYear ? undefined : 'invalid'}
+          value={yearText}
+          onChange={setYearText}
+          error={/^\d{4}$/.test(yearText) ? undefined : 'invalid'}
         />
         <FilterSelect
           label={t('finance.accounting.journal')}

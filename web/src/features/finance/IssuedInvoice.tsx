@@ -174,7 +174,7 @@ function InvoicePayments({ invoice }: { invoice: Invoice }) {
   const { t } = useTranslation();
   const list = usePagedList(
     [...financeKeys.list('payments'), 'document'],
-    { site: invoice.site_id, document: invoice.id },
+    { site: invoice.site_id, document: invoice.id, sort: '-date' },
     listPayments,
   );
   return <PaymentTable {...list} empty={t('finance.invoices.noPayments')} />;

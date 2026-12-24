@@ -15,9 +15,9 @@ import { toast } from '../../components/toast';
 import { saveDownload } from '../../lib/download';
 import { Permissions } from '../../lib/permissions';
 import { usePagedList } from '../../lib/usePagedList';
-import { useSearchText } from '../../lib/useSearchText';
+import { useUrlFilters, useUrlSearch, useUrlSort } from '../../lib/useUrlFilters';
 import { ImportModal } from './ImportModal';
-import { type Filters, InventoryFilters } from './InventoryFilters';
+import { FILTER_KEYS, type Filters, InventoryFilters } from './InventoryFilters';
 import { ItemBulkModal } from './ItemBulkModal';
 import { ItemDetails } from './ItemDetails';
 import { ItemCreateModal, ItemEditRouteModal } from './ItemFormModal';
@@ -27,11 +27,8 @@ import { LocationsDetails } from './LocationsDetails';
 import { InventoryOverlays, inventoryKeys } from './queries';
 import { useItemLifecycle } from './useItemLifecycle';
 
-/**
- * Items list: narrowed search, filters, bulk actions, CSV export / import and overlays.
- * `initial` filters come from the URL, e.g. a location breadcrumb link.
- */
-export function InventoryPage({ initial = {} }: { initial?: Filters }) {
+/** Items list: narrowed search, filters, bulk actions, CSV export / import and overlays. */
+export function InventoryPage() {
   const { t } = useTranslation();
   const { can } = useSession();
   const [adminMode] = useAdminMode();
@@ -43,18 +40,14 @@ export function InventoryPage({ initial = {} }: { initial?: Filters }) {
   const editModal = useRouteOverlay(InventoryOverlays.edit);
   const importModal = useRouteOverlay(InventoryOverlays.import);
   const locationsPanel = useRouteOverlay(InventoryOverlays.locations, { param: 'panel' });
-  const { text: search, setText: setSearch, q } = useSearchText();
-  const [filters, setFilters] = useState<Filters>(initial);
+  const { text: search, setText: setSearch, q } = useUrlSearch();
+  const [filters, setFilters] = useUrlFilters<Filters>(FILTER_KEYS);
+  const sort = useUrlSort('name');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulk, setBulk] = useState<BulkAction | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const all = {
-    ...filters,
-    category: filters.category?.trim(),
-    tag: filters.tag?.trim(),
-    q,
-  };
+  const all = { ...filters, q };
   const resetKey = JSON.stringify(all);
   const [selectionKey, setSelectionKey] = useState(resetKey);
   if (selectionKey !== resetKey) {
@@ -62,7 +55,11 @@ export function InventoryPage({ initial = {} }: { initial?: Filters }) {
     setSelected(new Set());
   }
 
-  const list = usePagedList([...inventoryKeys.lists(), adminMode], all, listItems);
+  const list = usePagedList(
+    [...inventoryKeys.lists(), adminMode],
+    { ...all, sort: sort.order },
+    listItems,
+  );
 
   async function onExport() {
     setExporting(true);
@@ -173,6 +170,7 @@ export function InventoryPage({ initial = {} }: { initial?: Filters }) {
       />
       <DataTable
         {...list}
+        {...sort.table}
         label={t('inventory.title')}
         columns={columns}
         getRowId={(item) => item.id}

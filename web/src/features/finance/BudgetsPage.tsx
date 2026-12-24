@@ -1,6 +1,5 @@
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deleteBudget, listBudgets } from '../../api/financeOps';
 import type { Budget } from '../../api/financeOpsTypes';
@@ -15,6 +14,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Permissions } from '../../lib/permissions';
 import { usePagedList } from '../../lib/usePagedList';
+import { useTextDraft, useUrlFilter, useUrlSort } from '../../lib/useUrlFilters';
 import { SiteField, useSiteName } from '../common/SiteField';
 import { ProjectPicker } from '../projects/ProjectPicker';
 import { capable } from './access';
@@ -30,14 +30,17 @@ export function BudgetsPage() {
   const siteName = useSiteName();
   const dialog = useActionDialog();
   const modal = useRouteOverlay('budget');
-  const [site, setSite] = useState('');
-  const [project, setProject] = useState('');
-  const [year, setYear] = useState(String(currentYear()));
+  const [site, setSite] = useUrlFilter('site');
+  const [project, setProject] = useUrlFilter('project');
+  const [year, setYear] = useUrlFilter('year', String(currentYear()));
+  const [yearText, setYearText] = useTextDraft(year, setYear);
+  const sort = useUrlSort('name');
   const manage = can(Permissions.budgetManage);
   const filters = {
     site,
     project,
     year: /^\d{4}$/.test(year) ? Number(year) : undefined,
+    sort: sort.order,
   };
   const { query, pagination } = usePagedList(financeKeys.list('budgets'), filters, listBudgets);
   const editing = query.data?.items.find((b) => b.id === modal.id);
@@ -45,6 +48,7 @@ export function BudgetsPage() {
   const columns: Column<Budget>[] = [
     {
       id: 'name',
+      sortable: true,
       header: t('finance.budgets.name'),
       isRowHeader: true,
       cell: (b) => (
@@ -114,8 +118,8 @@ export function BudgetsPage() {
           label={t('finance.fields.year')}
           inputMode="numeric"
           maxLength={4}
-          value={year}
-          onChange={setYear}
+          value={yearText}
+          onChange={setYearText}
         />
       </FilterBar>
       <DataTable
@@ -126,6 +130,7 @@ export function BudgetsPage() {
         empty={<EmptyState compact title={t('finance.budgets.empty')} />}
         rowActions={actions}
         pagination={pagination}
+        {...sort.table}
       />
       {dialog.element}
       {manage && modal.isOpen && modal.id === NEW && <BudgetFormModal onClose={modal.close} />}

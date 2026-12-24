@@ -16,6 +16,7 @@ export function usePromotionColumns(): Column<Promotion>[] {
   return [
     {
       id: 'name',
+      sortable: true,
       header: t('sales.promotions.fields.name'),
       isRowHeader: true,
       cell: (p) => (
@@ -32,6 +33,7 @@ export function usePromotionColumns(): Column<Promotion>[] {
     },
     {
       id: 'scope',
+      sortable: true,
       header: t('sales.promotions.fields.scope'),
       hideBelow: 'md',
       cell: (p) => t(`sales.promotions.scopes.${p.scope}`),
@@ -50,12 +52,14 @@ export function usePromotionColumns(): Column<Promotion>[] {
     },
     {
       id: 'stacking',
+      sortable: true,
       header: t('sales.promotions.fields.stacking'),
       hideBelow: 'lg',
       cell: (p) => t(`sales.promotions.stackings.${p.stacking}`),
     },
     {
       id: 'status',
+      sortable: true,
       header: t('sales.promotions.fields.active'),
       hideBelow: 'sm',
       cell: (p) => (

@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
 import { ShieldTick } from '@untitledui/icons';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listApiKeys, revokeApiKey } from '../../api/authz';
 import type { ApiKey } from '../../api/authzTypes';
@@ -14,8 +13,8 @@ import { FilterBar } from '../../components/FilterBar';
 import { useConfirmDelete } from '../../components/overlay/ConfirmDialog';
 import { toast } from '../../components/toast';
 import { Permissions } from '../../lib/permissions';
-import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { usePagedList } from '../../lib/usePagedList';
+import { useUrlFilter } from '../../lib/useUrlFilters';
 import { ApiKeysTable } from '../authz/ApiKeysTable';
 import { authzKeys } from '../authz/queries';
 import { FilterSelect } from '../common/FilterSelect';
@@ -55,12 +54,11 @@ function KeysList() {
   const { can } = useSession();
   const client = useQueryClient();
   const confirmDelete = useConfirmDelete();
-  const [ownerKind, setOwnerKind] = useState('');
-  const [ownerId, setOwnerId] = useState('');
-  const owner = useDebouncedValue(ownerId.trim(), 300);
+  const [ownerKind, setOwnerKind] = useUrlFilter('owner_kind');
+  const [ownerId, setOwnerId] = useUrlFilter('owner_id');
   const list = usePagedList(
     authzKeys.allKeys,
-    { owner_kind: ownerKind, owner_id: owner },
+    { owner_kind: ownerKind, owner_id: ownerId },
     listApiKeys,
     { limit: null },
   );

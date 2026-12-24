@@ -10,6 +10,7 @@ import {
   type Product,
   type ProductFilters,
 } from '../../api/salesTypes';
+import type { PageParams } from '../../api/types';
 import { useProblemMessage } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
@@ -17,7 +18,7 @@ import { toast } from '../../components/toast';
 import { saveDownload } from '../../lib/download';
 import { Permissions as P } from '../../lib/permissions';
 import { usePagedList } from '../../lib/usePagedList';
-import { useSearchText } from '../../lib/useSearchText';
+import { useUrlFilter, useUrlSearch, useUrlSort, useUrlToggle } from '../../lib/useUrlFilters';
 import { FilterSelect } from '../common/FilterSelect';
 import { salesKeys } from './access';
 import { CataloguePage } from './CataloguePage';
@@ -35,11 +36,12 @@ export function ProductsPage() {
   const { can } = useSession();
   const problem = useProblemMessage();
   const importModal = useRouteOverlay('import');
-  const { text, setText, q } = useSearchText();
-  const [kind, setKind] = useState('');
-  const [category, setCategory] = useState('');
-  const [active, setActive] = useState('');
-  const [trash, setTrash] = useState(false);
+  const { text, setText, q } = useUrlSearch();
+  const [kind, setKind] = useUrlFilter('kind');
+  const [category, setCategory] = useUrlFilter('category');
+  const [active, setActive] = useUrlFilter('active');
+  const [trash, setTrash] = useUrlToggle('deleted');
+  const sort = useUrlSort('name');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulk, setBulk] = useState<BulkAction | null>(null);
   const filters = {
@@ -49,7 +51,8 @@ export function ProductsPage() {
     descendants: category ? true : undefined,
     active,
     deleted: trash || undefined,
-  } as ProductFilters;
+    sort: sort.order,
+  } as ProductFilters & PageParams;
   const list = usePagedList(salesKeys.products(), filters, listProducts);
   const categories = useAllCategories();
   const columns = useProductColumns((id) => categories.find((c) => c.id === id)?.name ?? '—');
@@ -150,7 +153,7 @@ export function ProductsPage() {
           </>
         }
         columns={columns}
-        list={list}
+        list={{ ...list, ...sort.table }}
         selection={
           bulkChoices.length > 0
             ? {

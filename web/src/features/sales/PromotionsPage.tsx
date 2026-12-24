@@ -1,10 +1,10 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deletePromotion, listPromotions, restorePromotion } from '../../api/sales';
 import type { Promotion, PromotionFilters } from '../../api/salesTypes';
+import type { PageParams } from '../../api/types';
 import { Permissions as P } from '../../lib/permissions';
 import { usePagedList } from '../../lib/usePagedList';
-import { useSearchText } from '../../lib/useSearchText';
+import { useUrlFilter, useUrlSearch, useUrlSort, useUrlToggle } from '../../lib/useUrlFilters';
 import { FilterSelect } from '../common/FilterSelect';
 import { salesKeys } from './access';
 import { CataloguePage } from './CataloguePage';
@@ -14,13 +14,15 @@ import { usePromotionColumns } from './promotionColumns';
 /** Promotions: discount rules orders can apply (search, state filter, trash). */
 export function PromotionsPage() {
   const { t } = useTranslation();
-  const { text, setText, q } = useSearchText();
-  const [active, setActive] = useState('');
-  const [trash, setTrash] = useState(false);
-  const filters: PromotionFilters = {
+  const { text, setText, q } = useUrlSearch();
+  const [active, setActive] = useUrlFilter('active');
+  const [trash, setTrash] = useUrlToggle('deleted');
+  const sort = useUrlSort('name');
+  const filters: PromotionFilters & PageParams = {
     q,
     active: active as PromotionFilters['active'],
     deleted: trash || undefined,
+    sort: sort.order,
   };
   const list = usePagedList(salesKeys.promotions(), filters, listPromotions);
   const columns = usePromotionColumns();
@@ -67,7 +69,7 @@ export function PromotionsPage() {
         />
       }
       columns={columns}
-      list={list}
+      list={{ ...list, ...sort.table }}
       form={(form) => <PromotionFormModal key={form.id} {...form} />}
     />
   );

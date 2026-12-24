@@ -21,6 +21,8 @@ export interface Page<T> {
 export interface PageParams {
   limit?: number;
   cursor?: string;
+  /** Order, on the lists documenting it: a field, preceded by `-` for descending. */
+  sort?: string;
 }
 
 export interface Site {

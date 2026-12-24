@@ -1,7 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { Button } from '@ui/base/buttons/button';
 import { Bell01, CheckDone01 } from '@untitledui/icons';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listNotifications } from '../../api/notifications';
 import { ProblemAlert } from '../../app/ProblemAlert';
@@ -13,6 +12,7 @@ import { ToggleField } from '../../components/form/fields';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
 import { usePagedList } from '../../lib/usePagedList';
+import { useUrlToggle } from '../../lib/useUrlFilters';
 import { NotificationItem } from './NotificationItem';
 import { notificationKeys } from './queries';
 import { useReadActions, useUnreadCount } from './useNotifications';
@@ -20,7 +20,7 @@ import { useReadActions, useUnreadCount } from './useNotifications';
 /** Notification centre: every notification of the user, newest first, with read actions. */
 export function NotificationsPage() {
   const { t, i18n } = useTranslation();
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [unreadOnly, setUnreadOnly] = useUrlToggle('unread');
   const { query, pagination } = usePagedList(
     [...notificationKeys.all, 'list'],
     { unread: unreadOnly, locale: i18n.language },

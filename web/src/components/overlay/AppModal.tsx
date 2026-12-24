@@ -4,6 +4,7 @@ import { cx } from '@ui/utils/cx';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Heading as AriaHeading } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { ShareButton } from '../../app/ShareButton';
 import { useStoredWidth } from '../../lib/useStoredWidth';
 import { useSwipeDown } from '../../lib/useSwipeDown';
 import { ActionBarSlot } from '../ActionBar';
@@ -25,6 +26,10 @@ const RESIZABLE: Partial<Record<ModalSize, number>> = { md: 46, lg: 62, xl: 62 }
 const MIN_WIDTH = 28;
 const MAX_WIDTH = 120;
 
+/** Share button of a header, drawn as the close button next to it. */
+const SHARE =
+  'touch-target relative flex size-10 cursor-pointer items-center justify-center rounded-lg text-fg-quaternary outline-focus-ring hover:bg-primary_hover hover:text-fg-quaternary_hover focus-visible:outline-2 focus-visible:outline-offset-2';
+
 type Content = ReactNode | ((close: () => void) => ReactNode);
 
 export interface ModalShellProps {
@@ -44,6 +49,8 @@ export interface ModalFrameProps {
   /** Visible title, also the accessible name of the dialog. */
   title: ReactNode;
   description?: ReactNode;
+  /** Adds a share button to the header, for a window the URL opens again. */
+  shareable?: boolean;
   /** Action buttons, main one last; right-aligned, a single full-width line on phones. */
   footer?: ReactNode;
   /** Changing it scrolls the body back to the top (steps of a form). */
@@ -117,7 +124,8 @@ export function ModalShell({
 }
 
 /** Header, scrolling body and footer of a `ModalShell`; hosts the `ActionBar` of its content. */
-export function ModalFrame({ title, description, footer, bodyKey, children }: ModalFrameProps) {
+export function ModalFrame(props: ModalFrameProps) {
+  const { title, description, shareable, footer, bodyKey, children } = props;
   const { t } = useTranslation();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
@@ -131,7 +139,10 @@ export function ModalFrame({ title, description, footer, bodyKey, children }: Mo
             </AriaHeading>
             {description && <div className="mt-1 text-sm text-tertiary">{description}</div>}
           </div>
-          <CloseButton size="md" label={t('ui.modal.close')} className="-mt-2 -mr-2" />
+          <div className="-mt-2 -mr-2 flex shrink-0 items-center">
+            {shareable && <ShareButton label={t('share.window')} className={SHARE} />}
+            <CloseButton size="md" label={t('ui.modal.close')} />
+          </div>
         </header>
         <div
           key={bodyKey}

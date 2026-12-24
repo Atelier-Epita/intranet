@@ -98,7 +98,6 @@ export interface Item extends ItemFields {
 }
 
 export interface ItemFilters {
-  sort?: 'recent_usage';
   q?: string;
   site?: string;
   location?: string;

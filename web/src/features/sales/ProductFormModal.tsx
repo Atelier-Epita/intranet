@@ -107,7 +107,7 @@ function ProductForm({
   const title = product ? product.name : t('sales.products.new');
   if (product && !can(P.salesProductUpdate)) {
     return (
-      <AppModal onClose={onClose} title={title} size="lg">
+      <AppModal onClose={onClose} title={title} size="lg" shareable>
         <div className="flex flex-col gap-6">
           <ProductDetails product={product} categoryName={category?.name} />
           <ProductConfigurationDetails id={product.id} />
@@ -121,7 +121,13 @@ function ProductForm({
   const field = bindFields(v, set, all);
 
   return (
-    <FormModal onClose={onClose} title={title} size="xl" {...form.modal}>
+    <FormModal
+      onClose={onClose}
+      title={title}
+      size="xl"
+      shareable={Boolean(product)}
+      {...form.modal}
+    >
       <div className="grid @md:grid-cols-2 gap-4">
         <TextInput
           label={t('sales.products.fields.name')}

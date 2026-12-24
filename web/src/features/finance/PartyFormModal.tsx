@@ -64,7 +64,7 @@ function PartyForm({
 
   if (party && !can(PARTY_PERMS[role].update)) {
     return (
-      <AppModal onClose={onClose} title={title} size="lg">
+      <AppModal onClose={onClose} title={title} size="lg" shareable>
         <PartyDetails party={party} />
       </AppModal>
     );
@@ -77,7 +77,7 @@ function PartyForm({
   ) => <TextInput label={t(`finance.parties.fields.${key}`)} {...field(key)} {...extra} />;
 
   return (
-    <FormModal {...modal} onClose={onClose} title={title} size="lg">
+    <FormModal {...modal} onClose={onClose} title={title} size="lg" shareable={Boolean(party)}>
       <div className="grid @md:grid-cols-2 gap-4">
         <SelectField
           label={t('finance.parties.fields.kind')}

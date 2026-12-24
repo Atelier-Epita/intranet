@@ -3,6 +3,7 @@ import { parsePrefs, readDocumentCookie, writePrefCookie } from './cookies';
 import { addDays, dayRange, formatDay, formatTime, isIsoDay, isoDay, startOfDayIso } from './dates';
 import { loaderSignal } from './loaderSignal';
 import { safeRedirect } from './redirect';
+import { searchText } from './searchText';
 
 describe('dates', () => {
   it('computes days in Europe/Paris', () => {
@@ -71,5 +72,17 @@ describe('loaderSignal', () => {
     expect(signal.aborted).toBe(false);
     ctrl.abort();
     expect(signal.aborted).toBe(true);
+  });
+});
+
+describe('searchText', () => {
+  it('keeps texts and numbers, and drops the rest', () => {
+    expect(['a', 2024, '', undefined, true].map(searchText)).toEqual([
+      'a',
+      '2024',
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 });

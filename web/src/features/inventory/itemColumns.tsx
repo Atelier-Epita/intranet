@@ -11,6 +11,7 @@ export function useItemColumns(): Column<Item>[] {
   return [
     {
       id: 'name',
+      sortable: true,
       header: t('inventory.fields.name'),
       isRowHeader: true,
       className: 'min-w-44 whitespace-normal',
@@ -40,30 +41,35 @@ export function useItemColumns(): Column<Item>[] {
     },
     {
       id: 'code',
+      sortable: true,
       header: t('inventory.fields.code'),
       hideBelow: 'md',
       cell: (item) => <code className="whitespace-nowrap text-sm">{item.short_code}</code>,
     },
     {
       id: 'kind',
+      sortable: true,
       header: t('inventory.fields.kind'),
       hideBelow: 'lg',
       cell: (item) => t(`inventory.kinds.${item.kind}`),
     },
     {
       id: 'status',
+      sortable: true,
       header: t('inventory.fields.status'),
       hideBelow: 'sm',
       cell: (item) => <ItemStatusBadge status={item.status} />,
     },
     {
       id: 'site',
+      sortable: true,
       header: t('inventory.fields.site'),
       hideBelow: 'lg',
       cell: (item) => item.site_id,
     },
     {
       id: 'quantity',
+      sortable: true,
       header: t('inventory.fields.quantity'),
       hideBelow: 'sm',
       className: 'whitespace-nowrap',

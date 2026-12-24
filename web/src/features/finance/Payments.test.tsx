@@ -10,8 +10,9 @@ import {
   matchTx,
   payment,
   purchase,
+  TREASURER,
 } from '../../test/financeFixtures';
-import { renderWithRouter } from '../../test/router';
+import { currentSearch, renderWithRouter } from '../../test/router';
 import { chooseOption } from '../../test/ui';
 import { PaymentsPage } from './PaymentsPage';
 
@@ -54,6 +55,25 @@ describe('PaymentsPage', () => {
       screen.queryByRole('button', { name: 'Enregistrer un paiement' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Rapprochement bancaire' })).not.toBeInTheDocument();
+  });
+
+  it('drops the order and the status of a tab when changing tab', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({
+      ...financeBase,
+      'GET /v1/finance/payments': page([payment()]),
+      'GET /v1/finance/bank-transactions': page([]),
+      'GET /v1/finance/transaction-categories': page([]),
+    });
+    const { router } = renderWithRouter(<PaymentsPage />, {
+      url: '/?site=paris&sort=method',
+      permissions: TREASURER,
+    });
+    await user.click(await screen.findByRole('tab', { name: 'Rapprochement bancaire' }));
+    await waitFor(() => expect(currentSearch(router)).toBe('?site=paris&tab=match'));
+    await waitFor(() =>
+      expect(api.find('GET /v1/finance/bank-transactions').at(-1)?.query.get('sort')).toBe('-date'),
+    );
   });
 
   it('records a grouped SumUp payout that must balance with the fees', async () => {

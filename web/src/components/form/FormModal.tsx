@@ -14,6 +14,8 @@ export interface FormModalProps {
   /** Called on submit (Enter or the submit button); validate, then run the mutation. */
   onSubmit: () => void;
   isSubmitting?: boolean;
+  /** Share button in the header: the form of an existing record, named by the URL. */
+  shareable?: boolean;
   /**
    * Mutation error. Validation problems carrying `fields` are expected to be shown on the
    * fields (see `mergeFieldErrors`); any other problem is shown above the buttons.
@@ -43,6 +45,7 @@ export function FormModal({
   onClose,
   title,
   description,
+  shareable,
   onSubmit,
   isSubmitting,
   error,
@@ -85,6 +88,7 @@ export function FormModal({
       onClose={onClose}
       title={title}
       description={description}
+      shareable={shareable}
       size={size}
       footer={footer}
     >

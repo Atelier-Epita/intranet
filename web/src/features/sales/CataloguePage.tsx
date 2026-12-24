@@ -50,7 +50,7 @@ export interface CataloguePageProps<T> {
   /** Right side of the filters (view switch). */
   end?: ReactNode;
   columns: Column<T>[];
-  list: Pick<DataTableProps<T>, 'query' | 'pagination'>;
+  list: Pick<DataTableProps<T>, 'query' | 'pagination' | 'sort' | 'onSortChange'>;
   /** Selection and bulk actions. */
   selection?: Partial<DataTableProps<T>>;
   form: (props: { id?: string; onClose: () => void }) => ReactNode;

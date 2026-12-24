@@ -22,7 +22,7 @@ export interface DocumentListPageProps<T> {
   scopes?: ReactNode;
   filters: ReactNode;
   columns: Column<T>[];
-  list: Pick<DataTableProps<T>, 'query' | 'pagination'>;
+  list: Pick<DataTableProps<T>, 'query' | 'pagination' | 'sort' | 'onSortChange'>;
   /** Details modal of the kind. */
   panel: ReactNode;
   editor: (props: EditorProps) => ReactNode;

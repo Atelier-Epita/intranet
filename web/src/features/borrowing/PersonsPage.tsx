@@ -16,6 +16,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { usePagedList } from '../../lib/usePagedList';
+import { useUrlFilter, useUrlSort } from '../../lib/useUrlFilters';
 import { FilterSelect } from '../common/FilterSelect';
 import { ExternalPersonForm } from './ExternalPersonForm';
 import { PersonDetails } from './PersonDetails';
@@ -27,10 +28,16 @@ export function PersonsPage() {
   const client = useQueryClient();
   const panel = useRouteOverlay(BorrowingOverlays.person, { param: 'panel' });
   const createModal = useRouteOverlay(BorrowingOverlays.personCreate);
+  // Names are encrypted at rest: a searched one stays out of the URL, thus of shared links.
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<PersonStatus | ''>('active');
+  const [status, setStatus] = useUrlFilter('status', 'active');
+  const sort = useUrlSort('-created');
   const debounced = useDebouncedValue(search.trim(), 300);
-  const filters = { q: debounced.length >= 3 ? debounced : undefined, status: status || undefined };
+  const filters = {
+    q: debounced.length >= 3 ? debounced : undefined,
+    status: (status as PersonStatus) || undefined,
+    sort: sort.order,
+  };
   const list = usePagedList(borrowingKeys.persons(), filters, listPersons);
 
   return (
@@ -66,11 +73,12 @@ export function PersonsPage() {
             id: s,
             label: t(`borrowing.persons.statuses.${s}`),
           }))}
-          onChange={(v) => setStatus(v as PersonStatus | '')}
+          onChange={setStatus}
         />
       </FilterBar>
       <DataTable
         {...list}
+        {...sort.table}
         label={t('borrowing.persons.title')}
         getRowId={(p) => p.id}
         empty={<EmptyState compact title={t('borrowing.persons.empty')} />}
@@ -84,6 +92,7 @@ export function PersonsPage() {
           },
           {
             id: 'status',
+            sortable: true,
             header: t('borrowing.fields.status'),
             cell: (p) => (
               <StatusBadge tone={p.status === 'active' ? 'success' : 'gray'}>
@@ -93,6 +102,7 @@ export function PersonsPage() {
           },
           {
             id: 'document',
+            sortable: true,
             header: t('borrowing.person.documentType'),
             hideBelow: 'md',
             cell: (p) => t(`borrowing.person.documents.${p.document_type}`),

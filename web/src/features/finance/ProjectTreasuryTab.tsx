@@ -51,7 +51,10 @@ interface ProjectListProps<T> {
   kind: 'quote' | 'invoice' | 'purchase';
   projectId: string;
   columns: Column<T>[];
-  fetch: (filters: { project: string } & PageParams, signal: AbortSignal) => Promise<Page<T>>;
+  fetch: (
+    filters: { project: string; sort: string } & PageParams,
+    signal: AbortSignal,
+  ) => Promise<Page<T>>;
 }
 
 function ProjectList<T extends { id: string }>(props: ProjectListProps<T>) {
@@ -60,7 +63,7 @@ function ProjectList<T extends { id: string }>(props: ProjectListProps<T>) {
   const navigate = useNavigate();
   const list = usePagedList(
     [...financeKeys.list(`${kind}s`), 'project'],
-    { project: projectId },
+    { project: projectId, sort: '-date' },
     fetch,
     { limit: 10 },
   );

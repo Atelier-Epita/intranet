@@ -5,7 +5,7 @@ import { memberHead } from '../../../lib/head';
 import { Permissions } from '../../../lib/permissions';
 import { searchText } from '../../../lib/searchText';
 
-/** Inventory list state in the URL: initial filters and the open overlay. */
+/** Inventory list state in the URL: some filters (see `useUrlFilters`) and the open overlay. */
 export interface InventorySearch {
   site?: string;
   location?: string;
@@ -28,10 +28,5 @@ export const Route = createFileRoute('/app/inventory/')({
     id: searchText(search.id),
     tab: searchText(search.tab),
   }),
-  component: InventoryRoute,
+  component: InventoryPage,
 });
-
-function InventoryRoute() {
-  const { site, location } = Route.useSearch();
-  return <InventoryPage key={`${site}-${location}`} initial={{ site, location }} />;
-}

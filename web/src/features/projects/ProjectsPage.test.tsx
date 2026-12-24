@@ -84,12 +84,14 @@ describe('ProjectsPage', () => {
         site: 'lyon',
         tag: 'bois',
         q: 'fre',
+        sort: '-updated',
         limit: '25',
       });
     });
     await user.click(screen.getByRole('button', { name: 'Réinitialiser les filtres' }));
     await waitFor(() =>
       expect(Object.fromEntries(api.find('GET /v1/projects').at(-1)?.query ?? [])).toEqual({
+        sort: '-updated',
         limit: '25',
       }),
     );

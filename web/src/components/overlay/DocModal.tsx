@@ -45,6 +45,7 @@ export function DocModal<T>({
       isOpen={isOpen}
       onClose={panel.close}
       size={size}
+      shareable
       title={title(query.data)}
       description={query.data && status?.(query.data)}
     >

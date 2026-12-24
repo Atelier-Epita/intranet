@@ -66,6 +66,57 @@ describe('InvoicesPage', () => {
     await user.click(screen.getByRole('button', { name: /initialiser/ }));
   });
 
+  it('shows the latest invoices first and sorts by the clicked column', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({ ...financeBase, 'GET /v1/finance/invoices': page([issued()], 'c1') });
+    const { router } = render();
+    await screen.findByRole('rowheader', { name: 'F-PARIS-2026-0001' });
+    const last = () => api.find('GET /v1/finance/invoices').at(-1)?.query;
+    const header = (name: string) => screen.getByRole('columnheader', { name });
+    expect(last()?.get('sort')).toBe('-date');
+    expect(header('Date')).toHaveAttribute('aria-sort', 'descending');
+    await user.click(screen.getByRole('button', { name: /Page suivante/ }));
+    await waitFor(() => expect(last()?.get('cursor')).toBe('c1'));
+
+    await user.click(header('Date'));
+    await waitFor(() => expect(last()?.get('sort')).toBe('date'));
+    expect(last()?.has('cursor')).toBe(false);
+    expect(header('Date')).toHaveAttribute('aria-sort', 'ascending');
+    expect(currentSearch(router)).toBe('?sort=date');
+    await user.click(header('Date'));
+    await waitFor(() => expect(currentSearch(router)).toBe(''));
+    await user.click(header('Total TTC'));
+    await waitFor(() => expect(last()?.get('sort')).toBe('total'));
+    expect(header('Reste à payer')).not.toHaveAttribute('aria-sort');
+  });
+
+  it('opens a shared link with its filters, order and document, and shares it again', async () => {
+    const user = userEvent.setup();
+    const url =
+      '/app/finance/invoices?q=acme&status=issued&site=paris&overdue=true&sort=total&panel=invoice&id=I1';
+    window.history.replaceState(null, '', url);
+    const api = mockApi({
+      ...financeBase,
+      'GET /v1/finance/invoices': page([issued()]),
+      'GET /v1/finance/invoices/I1': issued(),
+      'GET /v1/finance/payments': page([]),
+      'POST /v1/shortlinks': { id: 'x', path: url, url: 'https://intra.test/s/x' },
+    });
+    render(url);
+    const dialog = await screen.findByRole('dialog');
+    expect(Object.fromEntries(api.find('GET /v1/finance/invoices')[0]?.query ?? [])).toEqual({
+      q: 'acme',
+      status: 'issued',
+      site: 'paris',
+      overdue: 'true',
+      sort: 'total',
+      limit: '25',
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Partager cette fiche' }));
+    await waitFor(() => expect(api.find('POST /v1/shortlinks')[0]?.body).toEqual({ path: url }));
+    window.history.replaceState(null, '', '/');
+  });
+
   it('flags invoices settled by unconfirmed bank matches and keeps them out of the overdue ones', async () => {
     const gross = issued().totals?.gross_cents ?? 0;
     mockApi({

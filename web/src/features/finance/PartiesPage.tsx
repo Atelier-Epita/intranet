@@ -1,6 +1,5 @@
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deleteParty, listParties } from '../../api/finance';
 import { PARTY_KINDS, type Party, type PartyKind, type PartyRole } from '../../api/financeTypes';
@@ -12,7 +11,7 @@ import { useActionDialog } from '../../components/overlay/useActionDialog';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { usePagedList } from '../../lib/usePagedList';
-import { useSearchText } from '../../lib/useSearchText';
+import { useUrlFilter, useUrlSearch, useUrlSort } from '../../lib/useUrlFilters';
 import { FilterSelect } from '../common/FilterSelect';
 import { PARTY_PERMS } from './access';
 import { NEW } from './overlays';
@@ -25,11 +24,12 @@ export function PartiesPage({ party: role }: { party: PartyRole }) {
   const { can } = useSession();
   const dialog = useActionDialog();
   const modal = useRouteOverlay('party');
-  const search = useSearchText();
-  const [kind, setKind] = useState('');
+  const search = useUrlSearch();
+  const [kind, setKind] = useUrlFilter('kind');
+  const sort = useUrlSort('-created');
   const { query, pagination } = usePagedList(
     financeKeys.list(role),
-    { q: search.q, kind: kind as PartyKind },
+    { q: search.q, kind: kind as PartyKind, sort: sort.order },
     (f, signal) => listParties(role, f, signal),
   );
   const perms = PARTY_PERMS[role];
@@ -43,6 +43,7 @@ export function PartiesPage({ party: role }: { party: PartyRole }) {
     },
     {
       id: 'kind',
+      sortable: true,
       header: t('finance.parties.fields.kind'),
       cell: (p) => t(`finance.parties.kinds.${p.kind}`),
     },
@@ -60,6 +61,7 @@ export function PartiesPage({ party: role }: { party: PartyRole }) {
     },
     {
       id: 'account',
+      sortable: true,
       header: t('finance.parties.account'),
       hideBelow: 'sm',
       cell: (p) => <code className="text-xs">{p.account_code ?? ''}</code>,
@@ -135,6 +137,7 @@ export function PartiesPage({ party: role }: { party: PartyRole }) {
         onRowAction={(p) => modal.open({ id: p.id })}
         rowActions={actions}
         pagination={pagination}
+        {...sort.table}
       />
       {dialog.element}
       {modal.isOpen && modal.id && (

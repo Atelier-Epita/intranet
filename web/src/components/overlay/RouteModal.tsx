@@ -30,6 +30,7 @@ export function RouteModal({
   idKey,
   children,
   footer,
+  shareable = param === 'panel',
   ...props
 }: RouteModalProps) {
   const overlay = useRouteOverlay(name, { param, keys, idKey });
@@ -39,7 +40,13 @@ export function RouteModal({
       : undefined,
   );
   return (
-    <AppModal {...props} isOpen={overlay.isOpen} onClose={overlay.close} footer={content?.footer}>
+    <AppModal
+      {...props}
+      shareable={shareable}
+      isOpen={overlay.isOpen}
+      onClose={overlay.close}
+      footer={content?.footer}
+    >
       {content?.body}
     </AppModal>
   );

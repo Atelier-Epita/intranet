@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { NotificationBell } from '../../app/NotificationBell';
 import { mockApi, noContent, page, problem, renderApp } from '../../test/app';
 import { notification } from '../../test/notificationFixtures';
-import { NotificationsPage } from './NotificationsPage';
 import { POLL_BASE_MS, POLL_MAX_MS, pollDelay } from './queries';
 
 configure({ asyncUtilTimeout: 3000 });
@@ -85,43 +84,5 @@ describe('NotificationBell', () => {
     expect(await screen.findByText('99+')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Notifications/ }));
     expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument();
-  });
-});
-
-describe('NotificationsPage', () => {
-  it('lists, filters unread, paginates and marks as read', async () => {
-    const user = userEvent.setup();
-    const api = mockApi({
-      'GET /v1/notifications/unread-count': { count: 1 },
-      'GET /v1/notifications': (call: { query: URLSearchParams }) =>
-        call.query.get('cursor')
-          ? page([notification({ id: 'n3', title: 'Plus ancienne', read_at: 'x' })])
-          : page([notification()], 'c1'),
-      'POST /v1/notifications/n1/read': noContent(),
-      'POST /v1/notifications/read-all': { updated: 1 },
-    });
-    renderApp(<NotificationsPage />, { lang: 'en' });
-    expect(await screen.findByRole('heading', { name: 'Notifications' })).toBeInTheDocument();
-    expect(await screen.findByText('Un problème a été signalé : Scie')).toBeInTheDocument();
-    expect(api.find('GET /v1/notifications')[0]?.query.get('locale')).toBe('en');
-    expect(await screen.findByText('1 unread notification')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Mark as read' }));
-    await waitFor(() => expect(api.find('POST /v1/notifications/n1/read')).toHaveLength(1));
-    await user.click(screen.getByRole('button', { name: 'Mark all as read' }));
-    await waitFor(() => expect(api.find('POST /v1/notifications/read-all')).toHaveLength(1));
-    await user.click(screen.getByRole('button', { name: /Next page/ }));
-    expect(await screen.findByText('Plus ancienne')).toBeInTheDocument();
-    await user.click(screen.getByLabelText('Unread only'));
-    await waitFor(() => expect(api.calls.some((c) => c.query.get('unread') === 'true')).toBe(true));
-  });
-
-  it('shows the empty state', async () => {
-    mockApi({
-      'GET /v1/notifications/unread-count': { count: 0 },
-      'GET /v1/notifications': page([]),
-    });
-    renderApp(<NotificationsPage />);
-    expect(await screen.findByText('Aucune notification')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Tout marquer comme lu' })).toBeDisabled();
   });
 });

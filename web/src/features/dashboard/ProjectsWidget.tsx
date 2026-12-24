@@ -18,7 +18,7 @@ const TONES: Partial<Record<ProjectStatus, StatusTone>> = {
 /** Projects the user takes part in. */
 export function ProjectsWidget() {
   const { t } = useTranslation();
-  const filters = { mine: true, limit: 5 };
+  const filters = { mine: true, sort: '-updated', limit: 5 };
   const query = useQuery({
     queryKey: [...projectKeys.lists(), 'dashboard', filters],
     queryFn: ({ signal }) => listProjects(filters, signal),

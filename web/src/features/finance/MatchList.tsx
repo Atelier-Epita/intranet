@@ -23,6 +23,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { toast } from '../../components/toast';
 import { formatDate } from '../../lib/dates';
 import { usePagedList } from '../../lib/usePagedList';
+import { useUrlFilter, useUrlSort } from '../../lib/useUrlFilters';
 import { FilterSelect } from '../common/FilterSelect';
 import { CategoryFormModal, CategoryPickerModal, useCategories } from './CategoryModals';
 import { financeKeys } from './queries';
@@ -51,7 +52,8 @@ const TONES = { high: 'success', medium: 'warning', low: 'gray' } as const;
 export function MatchList({ site }: { site: string }) {
   const { t, i18n } = useTranslation();
   const dialog = useActionDialog();
-  const [status, setStatus] = useState('suggested');
+  const [status, setStatus] = useUrlFilter('status', 'suggested');
+  const sort = useUrlSort('-date');
   const [picking, setPicking] = useState<MatchTransaction | null>(null);
   const [creating, setCreating] = useState(false);
   const categories = useCategories(site);
@@ -62,6 +64,7 @@ export function MatchList({ site }: { site: string }) {
       site,
       status: status === 'review' ? undefined : (status as MatchStatus),
       review: status === 'review' ? ('pending' as const) : undefined,
+      sort: sort.order,
     },
     listMatchTransactions,
   );
@@ -90,12 +93,14 @@ export function MatchList({ site }: { site: string }) {
   const columns: Column<MatchTransaction>[] = [
     {
       id: 'date',
+      sortable: true,
       header: t('finance.fields.date'),
       isRowHeader: true,
       cell: (tx) => formatDate(tx.booking_date, i18n.language),
     },
     {
       id: 'amount',
+      sortable: true,
       header: t('finance.fields.amount'),
       className: 'text-right whitespace-nowrap',
       cell: (tx) => <Money cents={tx.amount_cents} />,
@@ -265,6 +270,7 @@ export function MatchList({ site }: { site: string }) {
         label={t('finance.payments.tabs.match')}
         columns={columns}
         {...list}
+        {...sort.table}
         getRowId={(tx) => tx.id}
         empty={<EmptyState compact title={t('finance.payments.noTransactions')} />}
         rowActions={actions}

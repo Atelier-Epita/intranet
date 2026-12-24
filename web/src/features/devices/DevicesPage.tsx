@@ -1,6 +1,5 @@
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listDevices } from '../../api/devices';
 import {
@@ -20,6 +19,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { formatDateTime } from '../../lib/dates';
 import { Permissions } from '../../lib/permissions';
 import { usePagedList } from '../../lib/usePagedList';
+import { useUrlFilter, useUrlSearch, useUrlSort } from '../../lib/useUrlFilters';
 import { FilterSelect } from '../common/FilterSelect';
 import { SiteField, useSiteName } from '../common/SiteField';
 import { DeviceStatusBadge, KindLabel } from './common';
@@ -36,13 +36,19 @@ export function DevicesPage() {
   const siteName = useSiteName();
   const panel = useDevicePanel();
   const register = useRouteOverlay('device-new');
-  const [site, setSite] = useState('');
-  const [kind, setKind] = useState('');
-  const [status, setStatus] = useState('');
-  const [search, setSearch] = useState('');
+  const [site, setSite] = useUrlFilter('site');
+  const [kind, setKind] = useUrlFilter('kind');
+  const [status, setStatus] = useUrlFilter('status');
+  const { text: search, setText: setSearch } = useUrlSearch({ minLength: 1 });
+  const sort = useUrlSort('name');
   const list = usePagedList(
     deviceKeys.lists(),
-    { site, kind: kind as DeviceKind | '', status: status as DeviceStatus | '' },
+    {
+      site,
+      kind: kind as DeviceKind | '',
+      status: status as DeviceStatus | '',
+      sort: sort.order,
+    },
     listDevices,
   );
   // The API filters by site, kind and status; the search narrows the loaded page.
@@ -54,6 +60,7 @@ export function DevicesPage() {
   const columns: Column<Device>[] = [
     {
       id: 'name',
+      sortable: true,
       header: t('devices.fields.name'),
       isRowHeader: true,
       cell: (d) => (
@@ -65,23 +72,27 @@ export function DevicesPage() {
     },
     {
       id: 'status',
+      sortable: true,
       header: t('devices.fields.status'),
       cell: (d) => <DeviceStatusBadge kind="device" status={d.status} />,
     },
     {
       id: 'kind',
+      sortable: true,
       header: t('devices.fields.kind'),
       hideBelow: 'sm',
       cell: (d) => <KindLabel kind={d.kind} />,
     },
     {
       id: 'site',
+      sortable: true,
       header: t('devices.fields.site'),
       hideBelow: 'md',
       cell: (d) => siteName(d.site_id),
     },
     {
       id: 'seen',
+      sortable: true,
       header: t('devices.fields.lastSeen'),
       hideBelow: 'lg',
       cell: (d) =>
@@ -143,6 +154,7 @@ export function DevicesPage() {
         label={t('devices.sections.list')}
         columns={columns}
         {...list}
+        {...sort.table}
         rows={rows}
         getRowId={(d) => d.id}
         empty={<EmptyState compact title={t('devices.empty')} />}

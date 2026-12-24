@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listAuditRecords } from '../../api/audit';
 import type { AuditFilters, AuditRecord } from '../../api/authzTypes';
@@ -6,13 +5,13 @@ import { type Column, DataTable } from '../../components/data-table/DataTable';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterBar } from '../../components/FilterBar';
 import { type DateRange, DateRangeField } from '../../components/form/DateField';
-import { TextInput } from '../../components/form/fields';
+import { TextFilter } from '../../components/form/TextFilter';
 import { RouteModal } from '../../components/overlay/RouteModal';
 import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
 import { formatDateTime } from '../../lib/dates';
-import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { usePagedList } from '../../lib/usePagedList';
+import { useUrlFilters } from '../../lib/useUrlFilters';
 import { MemberPicker } from '../devices/pickers';
 import { AdminHeader } from './AdminLayout';
 import { AuditRecordDetail } from './AuditRecordDetail';
@@ -31,21 +30,29 @@ export function rangeToIso(range: DateRange | null): { from?: string; to?: strin
   return { from: new Date(`${range.start}T00:00:00`).toISOString(), to: to.toISOString() };
 }
 
+/** Filters kept in the URL; the period as local days. */
+interface AuditSearch {
+  actor_id?: string;
+  resource?: string;
+  action?: string;
+  from?: string;
+  to?: string;
+}
+const FILTER_KEYS = ['actor_id', 'resource', 'action', 'from', 'to'] as const;
+
 /** Audit log viewer; records open in a modal. */
 export function AuditPage() {
   const { t, i18n } = useTranslation();
   const details = useRouteOverlay('audit-record');
-  const [text, setText] = useState({ actor_id: '', resource: '', action: '' });
-  const [range, setRange] = useState<DateRange | null>(null);
-  const debounced = useDebouncedValue(text, 400);
+  const [search, setSearch] = useUrlFilters<AuditSearch>(FILTER_KEYS);
+  const { from, to, ...criteria } = search;
+  const range: DateRange | null = from && to ? { start: from, end: to } : null;
   const filters: AuditFilters = {
-    actor_id: debounced.actor_id.trim(),
-    resource: debounced.resource.trim(),
-    action: debounced.action.trim(),
+    ...criteria,
     ...rangeToIso(range),
   };
   const list = usePagedList(['audit', 'records'], filters, listAuditRecords, { limit: null });
-  const filtered = Boolean(text.actor_id || text.resource || text.action || range);
+  const filtered = Object.keys(search).length > 0;
 
   const columns: Column<AuditRecord>[] = [
     {
@@ -89,11 +96,11 @@ export function AuditPage() {
       cell: (r) => (r.resource ? <code className="break-all">{r.resource}</code> : '—'),
     },
   ];
-  const field = (name: keyof typeof text, max: number) => (
-    <TextInput
+  const field = (name: 'resource' | 'action', max: number) => (
+    <TextFilter
       label={t(`audit.fields.${name}`)}
-      value={text[name]}
-      onChange={(v) => setText({ ...text, [name]: v })}
+      value={search[name] ?? ''}
+      onChange={(v) => setSearch({ ...search, [name]: v })}
       maxLength={max}
     />
   );
@@ -101,20 +108,11 @@ export function AuditPage() {
   return (
     <section aria-labelledby="admin-audit-title" data-ui>
       <AdminHeader section="audit" />
-      <FilterBar
-        onReset={
-          filtered
-            ? () => {
-                setText({ actor_id: '', resource: '', action: '' });
-                setRange(null);
-              }
-            : undefined
-        }
-      >
+      <FilterBar onReset={filtered ? () => setSearch({}) : undefined}>
         <MemberPicker
           label={t('audit.fields.actor_id')}
-          value={text.actor_id}
-          onChange={(v) => setText({ ...text, actor_id: v })}
+          value={search.actor_id ?? ''}
+          onChange={(v) => setSearch({ ...search, actor_id: v })}
         />
         {field('resource', 256)}
         {field('action', 96)}
@@ -122,7 +120,7 @@ export function AuditPage() {
           className="sm:!w-72"
           label={t('audit.period')}
           value={range}
-          onChange={setRange}
+          onChange={(r) => setSearch({ ...search, from: r?.start, to: r?.end })}
         />
       </FilterBar>
       <DataTable
@@ -136,7 +134,7 @@ export function AuditPage() {
           { id: 'details', label: t('audit.details'), onAction: () => details.open({ id: r.id }) },
         ]}
       />
-      <RouteModal name="audit-record" title={t('audit.recordTitle')} size="lg">
+      <RouteModal name="audit-record" title={t('audit.recordTitle')} size="lg" shareable>
         {({ id }) => (id ? <AuditRecordDetail id={id} /> : null)}
       </RouteModal>
     </section>

@@ -62,6 +62,7 @@ function LoadedSheet({ sheet, continued }: { sheet: Sheet; continued?: boolean }
       bodyKey="details"
       title={t('borrowing.sheet.title', { name: sheet.borrower.display_name })}
       description={<SheetStatusBadge sheet={sheet} />}
+      shareable
     >
       <div className="flex flex-col gap-5">
         <SheetSummary sheet={sheet} />

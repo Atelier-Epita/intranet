@@ -61,7 +61,7 @@ describe('PersonsPage', () => {
 
     await user.click(within(table).getByRole('rowheader', { name: 'Jean Dupont' }));
     const panel = await screen.findByRole('dialog', { name: 'Jean Dupont' });
-    expect(currentSearch(router)).toBe('?panel=person&id=p1');
+    expect(currentSearch(router)).toBe('?status=&panel=person&id=p1');
     expect(within(panel).queryByRole('region', { name: 'Identité' })).not.toBeInTheDocument();
 
     await user.keyboard('{Escape}');

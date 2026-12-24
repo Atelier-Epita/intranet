@@ -10,6 +10,7 @@ export function useProductColumns(categoryName: (id?: string) => string): Column
   return [
     {
       id: 'name',
+      sortable: true,
       header: t('sales.products.fields.name'),
       isRowHeader: true,
       cell: (p) => (
@@ -21,6 +22,7 @@ export function useProductColumns(categoryName: (id?: string) => string): Column
     },
     {
       id: 'kind',
+      sortable: true,
       header: t('sales.products.fields.kind'),
       hideBelow: 'sm',
       cell: (p) => t(`sales.kinds.${p.kind}`),
@@ -47,6 +49,7 @@ export function useProductColumns(categoryName: (id?: string) => string): Column
     },
     {
       id: 'status',
+      sortable: true,
       header: t('sales.products.fields.active'),
       hideBelow: 'sm',
       cell: (p) => (

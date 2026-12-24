@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DocumentFilters } from '../../api/financeTypes';
 import { FilterBar } from '../../components/FilterBar';
-import type { useSearchText } from '../../lib/useSearchText';
+import type { useUrlSearch } from '../../lib/useUrlFilters';
 import { FilterSelect } from '../common/FilterSelect';
 import { SiteField } from '../common/SiteField';
 import { ProjectPicker } from '../projects/ProjectPicker';
@@ -31,10 +31,21 @@ export function StatusFilter({ kind, statuses, ...props }: StatusFilterProps) {
   );
 }
 
+/** Filters of the quote and invoice lists kept in the URL. */
+export const DOC_FILTER_KEYS = [
+  'status',
+  'site',
+  'customer',
+  'project',
+  'kind',
+  'transmission',
+  'overdue',
+] as const;
+
 export interface DocFiltersProps {
   kind: StatusKind;
   statuses: readonly string[];
-  search: ReturnType<typeof useSearchText>;
+  search: ReturnType<typeof useUrlSearch>;
   value: DocumentFilters;
   onChange: (filters: DocumentFilters) => void;
   /** Number of rows shown (announced by the search). */

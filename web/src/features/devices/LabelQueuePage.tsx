@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { JOB_STATUSES } from '../../api/deviceTypes';
 import { FilterBar } from '../../components/FilterBar';
 import { SelectField } from '../../components/form/fields';
 import { PageHeader } from '../../components/PageHeader';
+import { useUrlFilter } from '../../lib/useUrlFilters';
 import { SiteField } from '../common/SiteField';
 import { DevicesNav } from './DevicesNav';
 import { JobsTable } from './JobsTable';
@@ -16,8 +16,8 @@ const ALL = 'all';
 /** Label print queue: label jobs of the readable sites, filtered by site and status. */
 export function LabelQueuePage() {
   const { t } = useTranslation();
-  const [site, setSite] = useState('');
-  const [status, setStatus] = useState(PENDING);
+  const [site, setSite] = useUrlFilter('site');
+  const [status, setStatus] = useUrlFilter('status', PENDING);
   return (
     <section aria-labelledby="labels-title" data-ui>
       <PageHeader

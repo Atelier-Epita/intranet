@@ -445,6 +445,7 @@
   },
   "share": {
     "label": "Share this page",
+    "window": "Share this record",
     "copied": "Link copied to the clipboard",
     "copyFailed": "Link created, copy it by hand",
     "failed": "Could not create the share link",

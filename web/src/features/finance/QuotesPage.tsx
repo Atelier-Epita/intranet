@@ -1,13 +1,12 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listQuotes } from '../../api/finance';
 import { type DocumentFilters, QUOTE_STATUSES } from '../../api/financeTypes';
 import { useSession } from '../../app/SessionContext';
 import { Permissions } from '../../lib/permissions';
 import { usePagedList } from '../../lib/usePagedList';
-import { useSearchText } from '../../lib/useSearchText';
+import { useUrlFilters, useUrlSearch, useUrlSort } from '../../lib/useUrlFilters';
 import { quoteColumns } from './columns';
-import { DocFilters } from './DocFilters';
+import { DOC_FILTER_KEYS, DocFilters } from './DocFilters';
 import { DocumentEditorModal } from './DocumentEditorModal';
 import { DocumentListPage } from './DocumentListPage';
 import { QuotePanel } from './QuotePanel';
@@ -17,9 +16,14 @@ import { financeKeys } from './queries';
 export function QuotesPage() {
   const { t, i18n } = useTranslation();
   const { can } = useSession();
-  const search = useSearchText();
-  const [filters, setFilters] = useState<DocumentFilters>({});
-  const list = usePagedList(financeKeys.list('quotes'), { ...filters, q: search.q }, listQuotes);
+  const search = useUrlSearch();
+  const [filters, setFilters] = useUrlFilters<DocumentFilters>(DOC_FILTER_KEYS);
+  const sort = useUrlSort('-date');
+  const list = usePagedList(
+    financeKeys.list('quotes'),
+    { ...filters, q: search.q, sort: sort.order },
+    listQuotes,
+  );
   return (
     <DocumentListPage
       kind="quote"
@@ -35,7 +39,7 @@ export function QuotesPage() {
         />
       }
       columns={quoteColumns(t, i18n.language)}
-      list={list}
+      list={{ ...list, ...sort.table }}
       panel={<QuotePanel />}
       editor={(props) => <DocumentEditorModal kind="quote" {...props} />}
     />

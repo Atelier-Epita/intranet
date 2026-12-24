@@ -13,6 +13,7 @@ export function useOrderColumns(): Column<Order>[] {
   return [
     {
       id: 'number',
+      sortable: true,
       header: t('sales.orders.fields.number'),
       isRowHeader: true,
       cell: (o) => (
@@ -33,25 +34,36 @@ export function useOrderColumns(): Column<Order>[] {
       cell: (o) => <CustomerName id={o.customer_id} />,
     },
     {
+      id: 'date',
+      sortable: true,
+      header: t('sales.orders.fields.created_at'),
+      hideBelow: 'md',
+      cell: (o) => formatDate(o.created_at, i18n.language),
+    },
+    {
       id: 'site',
+      sortable: true,
       header: t('sales.orders.fields.site'),
       hideBelow: 'lg',
       cell: (o) => siteName(o.site_id),
     },
     {
       id: 'delivery',
+      sortable: true,
       header: t('sales.orders.fields.delivery_date'),
       hideBelow: 'lg',
       cell: (o) => (o.delivery_date ? formatDate(o.delivery_date, i18n.language) : '—'),
     },
     {
       id: 'total',
+      sortable: true,
       header: t('sales.orders.fields.total'),
       className: 'text-right tabular-nums whitespace-nowrap',
       cell: (o) => formatMoney(o.totals.gross_cents, i18n.language),
     },
     {
       id: 'status',
+      sortable: true,
       header: t('sales.orders.fields.status'),
       cell: (o) => <OrderStatusBadge status={o.status} />,
     },

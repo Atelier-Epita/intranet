@@ -277,6 +277,7 @@
       "number": "Order",
       "customer": "Customer",
       "site": "Site",
+      "created_at": "Date",
       "delivery_date": "Requested delivery",
       "total": "Total incl. VAT",
       "status": "Status",

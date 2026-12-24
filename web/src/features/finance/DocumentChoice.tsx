@@ -30,7 +30,14 @@ async function loadCandidates(
 ): Promise<Candidate[]> {
   if (kind === 'invoice') {
     const page = await listInvoices(
-      { site, status: 'issued,partially_paid', kind: 'invoice', q, limit: CANDIDATE_LIMIT },
+      {
+        site,
+        status: 'issued,partially_paid',
+        kind: 'invoice',
+        q,
+        sort: '-date',
+        limit: CANDIDATE_LIMIT,
+      },
       signal,
     );
     return page.items.map((i) => ({
@@ -41,7 +48,7 @@ async function loadCandidates(
   }
   if (kind === 'purchase') {
     const page = await listPurchases(
-      { site, status: 'invoiced', q, limit: CANDIDATE_LIMIT },
+      { site, status: 'invoiced', q, sort: '-date', limit: CANDIDATE_LIMIT },
       signal,
     );
     return page.items.map((p) => ({
@@ -50,7 +57,10 @@ async function loadCandidates(
       due_cents: (p.totals?.gross_cents ?? 0) - (p.paid_cents ?? 0),
     }));
   }
-  const page = await listExpenses({ site, status: 'approved', limit: CANDIDATE_LIMIT }, signal);
+  const page = await listExpenses(
+    { site, status: 'approved', sort: '-date', limit: CANDIDATE_LIMIT },
+    signal,
+  );
   return page.items.map((e) => ({
     id: e.id,
     label: e.title,

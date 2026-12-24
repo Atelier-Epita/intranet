@@ -7,7 +7,6 @@ import {
   Receipt,
   ShoppingCart01,
 } from '@untitledui/icons';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type FinanceSummary, getFinanceSummary } from '../../api/financeOps';
 import { QueryState } from '../../app/QueryState';
@@ -18,6 +17,7 @@ import { FilterBar } from '../../components/FilterBar';
 import { PageHeader } from '../../components/PageHeader';
 import { StatCard } from '../../components/StatCard';
 import { Permissions } from '../../lib/permissions';
+import { useUrlFilter } from '../../lib/useUrlFilters';
 import { SiteField } from '../common/SiteField';
 import { paymentAccess } from './access';
 import { BudgetBar } from './BudgetBar';
@@ -35,7 +35,7 @@ const isEmpty = (data: object | undefined) =>
 export function DashboardPage() {
   const { t } = useTranslation();
   const { can } = useSession();
-  const [site, setSite] = useState('');
+  const [site, setSite] = useUrlFilter('site');
   const figures =
     paymentAccess(can).read ||
     [

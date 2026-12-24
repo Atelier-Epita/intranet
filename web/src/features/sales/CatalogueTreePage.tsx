@@ -21,7 +21,7 @@ import { indexTree, pathOf } from '../../components/tree/model';
 import { TreeSaveBar } from '../../components/tree/TreeSaveBar';
 import { TreeView } from '../../components/tree/TreeView';
 import { Permissions as P } from '../../lib/permissions';
-import { useSearchText } from '../../lib/useSearchText';
+import { useUrlSearch } from '../../lib/useUrlFilters';
 import { NEW, salesKeys } from './access';
 import { CatalogueViewSwitch } from './CatalogueViewSwitch';
 import { CategoryFormModal } from './CategoryFormModal';
@@ -47,7 +47,7 @@ export function CatalogueTreePage() {
   const dialog = useActionDialog();
   const productModal = useRouteOverlay('product', OVERLAY);
   const categoryModal = useRouteOverlay('category', OVERLAY);
-  const { text, setText, q } = useSearchText();
+  const { text, setText, q } = useUrlSearch();
   const [trash, setTrash] = useState(false);
   const [expanded, setExpandedKeys] = useState<Set<string>>(new Set());
   // Closing a category keeps its products: moves among them may be pending.

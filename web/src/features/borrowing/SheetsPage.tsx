@@ -1,7 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { Button } from '@ui/base/buttons/button';
 import { Download01, Plus, Users01 } from '@untitledui/icons';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { exportSheetsCsv, listSheets } from '../../api/borrowing';
 import { SHEET_STATUSES, type SheetFilters, type SheetStatus } from '../../api/borrowingTypes';
@@ -20,7 +19,13 @@ import { formatDateTime } from '../../lib/dates';
 import { saveDownload } from '../../lib/download';
 import { Permissions } from '../../lib/permissions';
 import { usePagedList } from '../../lib/usePagedList';
-import { useSearchText } from '../../lib/useSearchText';
+import {
+  useUrlChoice,
+  useUrlFilter,
+  useUrlSearch,
+  useUrlSort,
+  useUrlToggle,
+} from '../../lib/useUrlFilters';
 import { FilterSelect } from '../common/FilterSelect';
 import { SiteField } from '../common/SiteField';
 import { BorrowingOverlays, borrowingKeys } from './queries';
@@ -37,25 +42,30 @@ export function SheetsPage() {
   const problem = useProblemMessage();
   const sheetPanel = useRouteOverlay(BorrowingOverlays.sheet, { param: 'panel' });
   const createModal = useRouteOverlay(BorrowingOverlays.create, { keys: ['add'] });
-  const [scope, setScope] = useState<Scope>('mine');
-  const [status, setStatus] = useState<SheetStatus | ''>('');
-  const [site, setSite] = useState('');
-  const [overdue, setOverdue] = useState(false);
-  const { text: search, setText: setSearch, q } = useSearchText();
+  const [status, setStatus] = useUrlFilter('status');
+  const [site, setSite] = useUrlFilter('site');
+  const [overdue, setOverdue] = useUrlToggle('overdue');
+  const sort = useUrlSort('-created');
+  const { text: search, setText: setSearch, q } = useUrlSearch();
   const scopes: Scope[] = [
     'mine',
     'all',
     ...(can(Permissions.borrowingApprove) ? (['approval'] as const) : []),
   ];
+  const [scope, setScope] = useUrlChoice('scope', scopes, 'mine');
 
   const filters: SheetFilters = {
     mine: scope === 'mine' || undefined,
-    status: scope === 'approval' ? 'pending_approval' : status || undefined,
+    status: scope === 'approval' ? 'pending_approval' : (status as SheetStatus) || undefined,
     site,
     overdue: overdue || undefined,
     q,
   };
-  const list = usePagedList([...borrowingKeys.lists(), adminMode], filters, listSheets);
+  const list = usePagedList(
+    [...borrowingKeys.lists(), adminMode],
+    { ...filters, sort: sort.order },
+    listSheets,
+  );
 
   async function onExport() {
     try {
@@ -127,7 +137,7 @@ export function SheetsPage() {
               label={t('borrowing.fields.status')}
               value={status}
               options={SHEET_STATUSES.map((s) => ({ id: s, label: t(`borrowing.statuses.${s}`) }))}
-              onChange={(v) => setStatus(v as SheetStatus | '')}
+              onChange={setStatus}
             />
           )}
           <SiteField allowAll value={site} onChange={setSite} />
@@ -141,6 +151,7 @@ export function SheetsPage() {
         </FilterBar>
         <DataTable
           {...list}
+          {...sort.table}
           label={t('borrowing.title')}
           getRowId={(s) => s.id}
           empty={<EmptyState compact title={t('borrowing.empty')} />}
@@ -172,6 +183,7 @@ export function SheetsPage() {
             },
             {
               id: 'due',
+              sortable: true,
               header: t('borrowing.fields.due'),
               hideBelow: 'sm',
               className: 'whitespace-nowrap',
@@ -179,12 +191,14 @@ export function SheetsPage() {
             },
             {
               id: 'status',
+              sortable: true,
               header: t('borrowing.fields.status'),
               hideBelow: 'sm',
               cell: (s) => <SheetStatusBadge sheet={s} />,
             },
             {
               id: 'site',
+              sortable: true,
               header: t('inventory.fields.site'),
               hideBelow: 'lg',
               cell: (s) => s.site_id,

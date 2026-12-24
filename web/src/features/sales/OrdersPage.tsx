@@ -1,6 +1,5 @@
 import { Button } from '@ui/base/buttons/button';
 import { Plus } from '@untitledui/icons';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listOrders } from '../../api/sales';
 import { ORDER_STATUSES, type Order } from '../../api/salesTypes';
@@ -12,7 +11,7 @@ import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { PageHeader } from '../../components/PageHeader';
 import { Permissions as P } from '../../lib/permissions';
 import { usePagedList } from '../../lib/usePagedList';
-import { useSearchText } from '../../lib/useSearchText';
+import { useUrlFilter, useUrlSearch, useUrlSort } from '../../lib/useUrlFilters';
 import { FilterSelect } from '../common/FilterSelect';
 import { SiteField } from '../common/SiteField';
 import { PartyPicker } from '../finance/pickers';
@@ -27,11 +26,16 @@ export function OrdersPage() {
   const { can } = useSession();
   const panel = useRouteOverlay('order', { param: 'panel', keys: ['tab'] });
   const editor = useRouteOverlay('order-edit', { idKey: 'doc', keys: ['line'] });
-  const { text, setText, q } = useSearchText();
-  const [site, setSite] = useState('');
-  const [status, setStatus] = useState('');
-  const [customer, setCustomer] = useState('');
-  const list = usePagedList(salesKeys.orders(), { q, site, status, customer }, listOrders);
+  const { text, setText, q } = useUrlSearch();
+  const [site, setSite] = useUrlFilter('site');
+  const [status, setStatus] = useUrlFilter('status');
+  const [customer, setCustomer] = useUrlFilter('customer');
+  const sort = useUrlSort('-date');
+  const list = usePagedList(
+    salesKeys.orders(),
+    { q, site, status, customer, sort: sort.order },
+    listOrders,
+  );
   const columns = useOrderColumns();
 
   function reset() {
@@ -87,6 +91,7 @@ export function OrdersPage() {
       </FilterBar>
       <DataTable<Order>
         {...list}
+        {...sort.table}
         label={t('sales.sections.orders')}
         columns={columns}
         getRowId={(o) => o.id}

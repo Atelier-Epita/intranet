@@ -2,7 +2,7 @@ import { useRouteOverlay } from '../../components/overlay/useRouteOverlay';
 import { searchText } from '../../lib/searchText';
 
 /**
- * Search parameters of the finance list pages (filters live in the page state):
+ * Search parameters of the finance list pages (the filters and the order are read by `useUrlFilters`):
  * `panel` + `id` open the details of a document, `modal` a form or action modal; `doc` names the
  * document of an editor modal (`new` to create one) so closing it keeps the details `id`.
  */

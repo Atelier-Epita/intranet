@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type BankAccount,
@@ -15,6 +14,7 @@ import { DateRangeField } from '../../components/form/DateField';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDate, formatDateTime } from '../../lib/dates';
 import { usePagedList } from '../../lib/usePagedList';
+import { useUrlFilters, useUrlSort } from '../../lib/useUrlFilters';
 import { FilterSelect } from '../common/FilterSelect';
 import { bankKeys } from './queries';
 import { Money } from './ui';
@@ -81,22 +81,31 @@ export function BankAccounts({ site }: { site: string }) {
   );
 }
 
-/** Booked transactions, newest first, filtered by account, dates and direction. */
+const FILTER_KEYS = ['account', 'from', 'to', 'direction'] as const;
+
+/** Booked transactions, newest first by default, filtered by account, dates and direction. */
 export function BankTransactions({ site }: { site: string }) {
   const { t, i18n } = useTranslation();
   const accounts = useAccounts(site);
-  const [filters, setFilters] = useState<TransactionFilters>({});
+  const [filters, setFilters] = useUrlFilters<TransactionFilters>(FILTER_KEYS);
+  const sort = useUrlSort('-date');
   const set = (patch: TransactionFilters) => setFilters({ ...filters, ...patch });
-  const list = usePagedList(bankKeys.list('transactions'), { ...filters, site }, listTransactions);
+  const list = usePagedList(
+    bankKeys.list('transactions'),
+    { ...filters, site, sort: sort.order },
+    listTransactions,
+  );
   const columns: Column<BankTransaction>[] = [
     {
       id: 'date',
+      sortable: true,
       header: t('finance.fields.date'),
       isRowHeader: true,
       cell: (tx) => formatDate(tx.booking_date, i18n.language),
     },
     {
       id: 'counterparty',
+      sortable: true,
       header: t('finance.bank.counterparty'),
       cell: (tx) => tx.counterparty || '—',
     },
@@ -110,6 +119,7 @@ export function BankTransactions({ site }: { site: string }) {
     },
     {
       id: 'amount',
+      sortable: true,
       header: t('finance.fields.amount'),
       className: 'text-right whitespace-nowrap',
       cell: (tx) => (
@@ -151,6 +161,7 @@ export function BankTransactions({ site }: { site: string }) {
         label={t('finance.bank.transactions')}
         columns={columns}
         {...list}
+        {...sort.table}
         getRowId={(tx) => tx.id}
         empty={<EmptyState compact title={t('finance.payments.noTransactions')} />}
       />

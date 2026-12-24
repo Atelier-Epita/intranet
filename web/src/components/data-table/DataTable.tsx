@@ -27,7 +27,10 @@ export interface Column<T> {
   id: string;
   header: string;
   cell: (row: T) => ReactNode;
-  /** Server-side sortable column (the API must support ordering by it). */
+  /**
+   * Sortable by the server under the name `id`, on the tables given `onSortChange` (see
+   * `useUrlSort`).
+   */
   sortable?: boolean;
   /** Names the row for assistive technologies (exactly one column should set it). */
   isRowHeader?: boolean;
@@ -59,6 +62,7 @@ export interface DataTableProps<T> {
   /** Shown when `rows` is empty (defaults to a generic empty state). */
   empty?: ReactNode;
   sort?: Sort;
+  /** Makes the `sortable` columns sort the list when their header is clicked. */
   onSortChange?: (sort: Sort) => void;
   /** Row click / Enter (e.g. open the detail modal). */
   onRowAction?: (row: T) => void;
@@ -150,7 +154,7 @@ export function DataTable<T>({
                 label={column.header}
                 aria-label={column.id === ACTIONS_ID ? t('ui.table.rowActions') : undefined}
                 isRowHeader={column.isRowHeader}
-                allowsSorting={column.sortable}
+                allowsSorting={column.sortable && onSortChange !== undefined}
                 className={cx(column.hideBelow && HIDE[column.hideBelow], column.className)}
               />
             )}

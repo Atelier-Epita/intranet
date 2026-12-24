@@ -28,9 +28,19 @@ function currentPath(): string {
   return pathname + search + hash;
 }
 
-/** Top-bar button: shortens the current page and copies the short link to the clipboard. */
-export function ShareButton() {
+export interface ShareButtonProps {
+  /** Default "Share this page". */
+  label?: string;
+  className?: string;
+}
+
+/**
+ * Shortens the current page, with its filters and its open window, and copies the short link to
+ * the clipboard. Shown in the top bar and in the header of the windows named by the URL.
+ */
+export function ShareButton({ label, className = iconButton }: ShareButtonProps) {
   const { t } = useTranslation();
+  const text = label ?? t('share.label');
   const [busy, setBusy] = useState(false);
 
   async function share() {
@@ -56,14 +66,14 @@ export function ShareButton() {
   return (
     <button
       type="button"
-      className={`${iconButton} disabled:cursor-wait disabled:opacity-60`}
-      title={t('share.label')}
+      className={`${className} disabled:cursor-wait disabled:opacity-60`}
+      title={text}
       disabled={busy}
       aria-busy={busy}
       onClick={() => void share()}
     >
       <Share07 className="size-5" aria-hidden="true" />
-      <span className="sr-only">{t('share.label')}</span>
+      <span className="sr-only">{text}</span>
     </button>
   );
 }

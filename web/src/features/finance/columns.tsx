@@ -17,29 +17,41 @@ export function quoteColumns(t: TFunction, lang: string): Column<Quote>[] {
   return [
     {
       id: 'number',
+      sortable: true,
       header: t('finance.fields.number'),
       isRowHeader: true,
       cell: (q) => name(q.number || t('finance.quotes.draftNumber')),
     },
     {
       id: 'subject',
+      sortable: true,
       header: t('finance.fields.subject'),
       hideBelow: 'md',
       cell: (q) => q.subject || '—',
     },
     {
+      id: 'date',
+      sortable: true,
+      header: t('finance.fields.date'),
+      hideBelow: 'md',
+      cell: (q) => formatDate(q.created_at, lang),
+    },
+    {
       id: 'valid',
+      sortable: true,
       header: t('finance.quotes.validUntil'),
       hideBelow: 'lg',
       cell: (q) => formatDate(q.valid_until, lang),
     },
     {
       id: 'status',
+      sortable: true,
       header: t('finance.fields.status'),
       cell: (q) => <FinanceStatus kind="quote" status={q.status} />,
     },
     {
       id: 'total',
+      sortable: true,
       header: t('finance.fields.total'),
       className: AMOUNT,
       hideBelow: 'sm',
@@ -53,6 +65,7 @@ export function invoiceColumns(t: TFunction, lang: string): Column<Invoice>[] {
   return [
     {
       id: 'number',
+      sortable: true,
       header: t('finance.fields.number'),
       isRowHeader: true,
       cell: (inv) => (
@@ -66,12 +79,21 @@ export function invoiceColumns(t: TFunction, lang: string): Column<Invoice>[] {
     },
     {
       id: 'subject',
+      sortable: true,
       header: t('finance.fields.subject'),
       hideBelow: 'lg',
       cell: (i) => i.subject || '—',
     },
     {
+      id: 'date',
+      sortable: true,
+      header: t('finance.fields.date'),
+      hideBelow: 'sm',
+      cell: (i) => (i.issue_date ? formatDate(i.issue_date, lang) : '—'),
+    },
+    {
       id: 'due_date',
+      sortable: true,
       header: t('finance.invoices.dueDate'),
       hideBelow: 'md',
       cell: (inv) => (
@@ -85,11 +107,13 @@ export function invoiceColumns(t: TFunction, lang: string): Column<Invoice>[] {
     },
     {
       id: 'status',
+      sortable: true,
       header: t('finance.fields.status'),
       cell: (inv) => <InvoiceStatus invoice={inv} />,
     },
     {
       id: 'total',
+      sortable: true,
       header: t('finance.fields.total'),
       className: AMOUNT,
       hideBelow: 'sm',
@@ -110,23 +134,27 @@ export function purchaseColumns(t: TFunction, lang: string): Column<Purchase>[] 
   return [
     {
       id: 'title',
+      sortable: true,
       header: t('finance.fields.title'),
       isRowHeader: true,
       cell: (p) => name(p.title),
     },
     {
       id: 'date',
+      sortable: true,
       header: t('finance.fields.date'),
       hideBelow: 'md',
       cell: (p) => formatDate(p.created_at, lang),
     },
     {
       id: 'status',
+      sortable: true,
       header: t('finance.fields.status'),
       cell: (p) => <FinanceStatus kind="purchase" status={p.status} />,
     },
     {
       id: 'total',
+      sortable: true,
       header: t('finance.fields.total'),
       className: AMOUNT,
       hideBelow: 'sm',
@@ -140,6 +168,7 @@ export function expenseColumns(t: TFunction, lang: string, me: string): Column<E
   return [
     {
       id: 'title',
+      sortable: true,
       header: t('finance.fields.title'),
       isRowHeader: true,
       cell: (e) => (
@@ -153,23 +182,27 @@ export function expenseColumns(t: TFunction, lang: string, me: string): Column<E
     },
     {
       id: 'date',
+      sortable: true,
       header: t('finance.fields.date'),
       hideBelow: 'md',
       cell: (e) => formatDate(e.date, lang),
     },
     {
       id: 'category',
+      sortable: true,
       header: t('finance.expenses.category'),
       hideBelow: 'lg',
       cell: (e) => t(`finance.expenses.categories.${e.category}`),
     },
     {
       id: 'status',
+      sortable: true,
       header: t('finance.fields.status'),
       cell: (e) => <FinanceStatus kind="expense" status={e.status} />,
     },
     {
       id: 'amount',
+      sortable: true,
       header: t('finance.fields.amount'),
       className: AMOUNT,
       hideBelow: 'sm',

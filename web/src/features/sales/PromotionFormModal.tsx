@@ -173,13 +173,19 @@ function PromotionForm({ promotion, onClose }: { promotion?: Promotion; onClose:
   );
   if (readOnly) {
     return (
-      <AppModal onClose={onClose} title={title} size="lg">
+      <AppModal onClose={onClose} title={title} size="lg" shareable>
         {fields}
       </AppModal>
     );
   }
   return (
-    <FormModal onClose={onClose} title={title} size="lg" {...form.modal}>
+    <FormModal
+      onClose={onClose}
+      title={title}
+      size="lg"
+      shareable={Boolean(promotion)}
+      {...form.modal}
+    >
       {fields}
     </FormModal>
   );
