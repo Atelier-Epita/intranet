@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Line } from '../../api/financeTypes';
 import { line } from '../../test/financeFixtures';
-import { product } from '../../test/salesFixtures';
+import { product, variant } from '../../test/salesFixtures';
 import {
   documentLines,
   followParents,
@@ -109,13 +109,8 @@ describe('followParents', () => {
 
 it('fills a line from an article', () => {
   const variants = [
-    {
-      sku: 'S',
-      values: { size: 'S', finish: 'Mat' } as Record<string, string>,
-      price_delta_cents: 0,
-      active: true,
-    },
-    { sku: 'M', values: { size: 'M' }, price_delta_cents: 150, active: true },
+    variant({ sku: 'S', values: { size: 'S', finish: 'Mat' } }),
+    variant({ sku: 'M', values: { size: 'M' }, price_cents: 1400 }),
   ];
   expect(rowFromProduct(product({ variants }), 'M')).toMatchObject({
     description: 'T-shirt brodé — M',

@@ -11,7 +11,6 @@ import {
   FileCheck02,
   FileShield02,
   Key01,
-  LayersThree01,
   MessageChatSquare,
   Package,
   Percent02,
@@ -62,7 +61,6 @@ const SALES: Record<(typeof SALES_SECTIONS)[number]['key'], Look> = {
   orders: [ClipboardCheck, 0],
   dashboard: [BarChartSquare02, 0],
   products: [Package, 1],
-  categories: [LayersThree01, 1],
   promotions: [Percent02, 1],
 };
 

@@ -8,21 +8,21 @@ import { FormModal } from '../../components/form/FormModal';
 import { SelectField, TextAreaField, TextInput, ToggleField } from '../../components/form/fields';
 import { bindFields, useFormValues } from '../../components/form/formValues';
 import { LoadedForm } from '../../components/form/LoadedForm';
+import { UnitField } from '../../components/form/UnitField';
 import { useFormSave } from '../../components/form/useFormSave';
 import { AppModal } from '../../components/overlay/AppModal';
 import { Skeleton } from '../../components/Skeleton';
-import { formatRate, VAT_RATES } from '../../lib/money';
 import { Permissions as P } from '../../lib/permissions';
-import { PartyPicker } from '../finance/pickers';
 import { salesKeys } from './access';
 import { categoryOptions } from './categoryTree';
 import { OptionGroupsSection, PersonalizationSection } from './OptionSections';
 import { ProductAssets } from './ProductAssets';
 import { ProductConfigurationDetails } from './ProductConfigurationDetails';
 import { ProductDetails } from './ProductDetails';
-import { ComponentsSection, VariantsSection } from './ProductRows';
+import { ProductPricing } from './ProductPricing';
+import { ComponentsSection } from './ProductRows';
 import { AttributesSection, TasksSection } from './ProductSections';
-import { InventoryItemPicker } from './pickers';
+import { ProductSupply } from './ProductSupply';
 import {
   defaultValues,
   productInput,
@@ -31,7 +31,7 @@ import {
   salesFieldErrors,
 } from './productForm';
 import { useAllCategories, useEffectiveCategory } from './queries';
-import { Section } from './rows';
+import { VariantsSection } from './VariantsSection';
 
 interface ProductFormModalProps {
   /** Product to edit; undefined to create one. */
@@ -84,7 +84,7 @@ function ProductForm({
 
   // A new product follows the defaults of its category until the user types something else.
   const [prefill, setPrefill] = useState(() => defaultValues());
-  const next = defaultValues(above?.defaults);
+  const next = defaultValues(above?.defaults, schema);
   if (!product && isReady && JSON.stringify(next) !== JSON.stringify(prefill)) {
     setPrefill(next);
     set(reprefill(v, prefill, next));
@@ -111,7 +111,7 @@ function ProductForm({
         <div className="flex flex-col gap-6">
           <ProductDetails product={product} categoryName={category?.name} />
           <ProductConfigurationDetails id={product.id} />
-          {can(P.salesAssetRead) && <ProductAssets productId={product.id} />}
+          {can(P.salesAssetRead) && <ProductAssets product={product} schema={schema} />}
         </div>
       </AppModal>
     );
@@ -150,37 +150,14 @@ function ProductForm({
           label={t('sales.products.fields.category_id')}
           value={v.category_id}
           error={all.category_id}
-          onChange={(id) => set({ category_id: id, variant_axes: [], variants: [] })}
+          onChange={(id) => set({ category_id: id })}
           hint={t('sales.products.categoryHint')}
           options={[
             { id: '', label: t('sales.products.noCategory') },
             ...categoryOptions(categories),
           ]}
         />
-        <TextInput
-          label={t('sales.products.fields.price')}
-          isRequired
-          inputMode="decimal"
-          hint={t('sales.products.priceHint')}
-          {...field('price', 'price_cents')}
-        />
-        <SelectField
-          label={t('sales.products.fields.vat')}
-          {...field('vat', 'vat_rate_bp')}
-          options={VAT_RATES.map((r) => ({ id: String(r), label: formatRate(r, i18n.language) }))}
-        />
-        <TextInput
-          label={t('sales.products.fields.cost')}
-          inputMode="decimal"
-          hint={t('sales.products.costHint')}
-          {...field('cost', 'cost_cents')}
-        />
-        <TextInput
-          label={t('sales.products.fields.unit')}
-          maxLength={16}
-          placeholder={t('sales.products.unitPlaceholder')}
-          {...field('unit')}
-        />
+        <UnitField label={t('sales.products.fields.unit')} {...field('unit')} />
       </div>
       <ToggleField
         label={t('sales.products.fields.active')}
@@ -195,33 +172,8 @@ function ProductForm({
         maxLength={5000}
         {...field('description')}
       />
-      {(can(P.supplierRead) || can(P.inventoryRead)) && (
-        <Section title={t('sales.products.sourcing')}>
-          <div className="grid @md:grid-cols-2 gap-4">
-            {can(P.supplierRead) && (
-              <PartyPicker
-                party="suppliers"
-                label={t('sales.products.fields.supplier_id')}
-                {...field('supplier_id')}
-              />
-            )}
-            {can(P.supplierRead) && (
-              <TextInput
-                label={t('sales.products.fields.supplier_ref')}
-                maxLength={100}
-                isDisabled={!v.supplier_id}
-                {...field('supplier_ref')}
-              />
-            )}
-            {can(P.inventoryRead) && v.kind === 'good' && v.variants.length === 0 && (
-              <InventoryItemPicker
-                label={t('sales.products.fields.inventory_item_id')}
-                {...field('inventory_item_id')}
-              />
-            )}
-          </div>
-        </Section>
-      )}
+      <ProductPricing v={v} set={set} errors={all} category={above?.defaults} />
+      <ProductSupply v={v} set={set} errors={all} />
       {effective.isError && (
         <ProblemAlert error={effective.error} onRetry={() => effective.refetch()} />
       )}
@@ -232,6 +184,7 @@ function ProductForm({
         set={set}
         errors={all}
         schema={schema}
+        category={above?.defaults}
         canLinkStock={can(P.inventoryRead)}
       />
       <ComponentsSection v={v} set={set} errors={all} productId={product?.id} />
@@ -249,7 +202,7 @@ function ProductForm({
         errors={all}
         inherited={above?.fields}
       />
-      {product && can(P.salesAssetRead) && <ProductAssets productId={product.id} />}
+      {product && can(P.salesAssetRead) && <ProductAssets product={product} schema={schema} />}
     </FormModal>
   );
 }

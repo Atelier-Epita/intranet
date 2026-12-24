@@ -36,6 +36,20 @@ export interface Attribute {
   type: AttributeType;
   required: boolean;
   options?: string[];
+  /** Axis of the new articles: chosen when selling, with its own prices. */
+  variant?: boolean;
+}
+
+export const PRICE_MODES = ['fixed', 'amount', 'percent', 'inherit'] as const;
+export type PriceMode = (typeof PRICE_MODES)[number];
+
+/**
+ * How a sale price is set: typed, cost plus an amount or a percentage, or as the level above does.
+ * `value` holds cents, or basis points for `percent`; '' in a category keeps the rule of its parent.
+ */
+export interface PriceRule {
+  mode: PriceMode | '';
+  value: number;
 }
 
 /** Category whose articles (and those of its descendants) can be sold as options. */
@@ -51,13 +65,16 @@ export interface EffectiveOptionGroup extends OptionGroup {
   name: string;
 }
 
-/** Prefill of the articles created in a category; existing articles never change. */
+/** Prefill of the articles created in a category; only `pricing` is followed by existing ones. */
 export interface CategoryDefaults {
   kind?: ProductKind | '';
   unit?: string;
   vat_rate_bp?: number | null;
   sourcing?: Sourcing | '';
   tasks?: TaskTemplate[];
+  pricing?: PriceRule;
+  /** VAT paid on the purchases and not recovered. */
+  cost_vat_rate_bp?: number | null;
 }
 
 export interface CategoryInput {
@@ -123,12 +140,20 @@ export interface ArrangeResult {
   products: Product[];
 }
 
-export interface Variant {
+export interface VariantInput {
   sku: string;
   values: Record<string, string>;
-  price_delta_cents: number;
+  /** Supplier price excluding VAT; the one of the article by default. */
+  cost_cents?: number;
+  pricing: PriceRule;
   inventory_item_id?: string;
   active: boolean;
+}
+
+export interface Variant extends VariantInput {
+  /** Computed by the server. */
+  price_cents: number;
+  full_cost_cents?: number;
 }
 
 export interface Component {
@@ -149,17 +174,26 @@ export interface ProductInput {
   description: string;
   kind: ProductKind;
   unit: string;
+  /** Typed when `pricing` is fixed, else computed by the server. */
   price_cents: number;
+  pricing: PriceRule;
   vat_rate_bp: number;
+  /** Supplier price excluding VAT. */
   cost_cents: number | null;
+  /** VAT paid on the cost and not recovered; 0 when it is. */
+  cost_vat_rate_bp: number;
   active: boolean;
   category_id: string;
   supplier_id: string;
   supplier_ref: string;
+  /** Page of the article at the retailer. */
+  supplier_url: string;
   inventory_item_id: string;
   attributes: Record<string, string>;
+  /** Choices of this article, instead of those of its categories. */
+  attribute_options: Record<string, string[]>;
   variant_axes: string[];
-  variants: Variant[];
+  variants: VariantInput[];
   components: Component[];
   tasks: TaskTemplate[];
   /** Added to the ones inherited from the category. */
@@ -167,12 +201,18 @@ export interface ProductInput {
   fields: PersonalizationField[];
 }
 
-export interface Product extends Omit<ProductInput, 'cost_cents'> {
+export interface Product
+  extends Omit<ProductInput, 'cost_cents' | 'variants' | 'supplier_url' | 'attribute_options'> {
   id: string;
   version: number;
   /** Rank among the products of the category (ties by ID). */
   position: number;
   cost_cents?: number;
+  /** Cost with the VAT not recovered. */
+  full_cost_cents?: number;
+  supplier_url?: string;
+  attribute_options?: Record<string, string[]>;
+  variants: Variant[];
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -200,6 +240,8 @@ export interface Asset {
   role: AssetRole;
   scope: AssetScope;
   notes: string;
+  /** Axis values of the variants it shows; none for the whole article. */
+  values?: Record<string, string>;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -211,6 +253,7 @@ export interface AssetInput {
   role: AssetRole;
   scope: AssetScope;
   notes: string;
+  values?: Record<string, string>;
 }
 
 export interface BulkInput {

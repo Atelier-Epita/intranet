@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { SOURCINGS, type Sourcing } from '../../api/salesTypes';
 import type { FieldErrors } from '../../components/form/errors';
 import { SelectField, TextInput } from '../../components/form/fields';
+import { UnitField } from '../../components/form/UnitField';
 import { formatRate, VAT_RATES } from '../../lib/money';
 import { Fold } from './Fold';
 import type { LineValues } from './orderLines';
@@ -36,9 +37,8 @@ export function OrderLineAmounts(props: OrderLineAmountsProps) {
   );
   const others = (
     <>
-      <TextInput
+      <UnitField
         label={t('sales.orders.fields.unit')}
-        maxLength={16}
         value={line.unit}
         error={errors[`${at}unit`]}
         onChange={(unit) => patch({ unit })}

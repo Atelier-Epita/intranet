@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { category } from '../../test/salesFixtures';
 import { categoryFieldErrors, categoryInput, categoryValues, MAX_ATTRIBUTES } from './categoryForm';
 import { keyFromLabel } from './optionForm';
 
@@ -41,17 +42,32 @@ describe('categoryInput', () => {
       ],
       option_groups: [],
       fields: [],
-      defaults: { kind: '', unit: '', vat_rate_bp: null, sourcing: '', tasks: [] },
+      defaults: {
+        kind: '',
+        unit: '',
+        vat_rate_bp: null,
+        sourcing: '',
+        tasks: [],
+        pricing: { mode: '', value: 0 },
+        cost_vat_rate_bp: null,
+      },
     });
   });
 
   it('reports invalid rows', () => {
     const v = categoryValues();
     v.attributes = [
-      { key: 'Bad', label: '', type: 'text', required: false, options: '' },
-      { key: 'color', label: 'Couleur', type: 'enum', required: false, options: ' ' },
-      { key: 'color', label: 'Teinte', type: 'text', required: false, options: '' },
-      { key: '', label: 'Vide', type: 'number', required: false, options: '' },
+      { key: 'Bad', label: '', type: 'text', required: false, options: '', variant: false },
+      {
+        key: 'color',
+        label: 'Couleur',
+        type: 'enum',
+        required: false,
+        options: ' ',
+        variant: false,
+      },
+      { key: 'color', label: 'Teinte', type: 'text', required: false, options: '', variant: false },
+      { key: '', label: 'Vide', type: 'number', required: false, options: '', variant: false },
     ];
     const { input, errors } = categoryInput(v);
     expect(input).toBeUndefined();
@@ -71,8 +87,37 @@ describe('categoryInput', () => {
       type: 'text' as const,
       required: false,
       options: '',
+      variant: false,
     }));
     expect(categoryInput(many).errors.attributes).toBe('max');
+  });
+
+  it('keeps the axes of the variants and the price rule', () => {
+    const v = categoryValues(
+      category({
+        attributes: [
+          {
+            key: 'size',
+            label: 'Taille',
+            type: 'enum',
+            required: false,
+            options: ['S'],
+            variant: true,
+          },
+        ],
+        defaults: { pricing: { mode: 'percent', value: 5000 }, cost_vat_rate_bp: 2000 },
+      }),
+    );
+    expect(v.defaults).toMatchObject({ rule: { mode: 'percent', value: '50' }, cost_vat: '2000' });
+    expect(categoryInput(v).input).toMatchObject({
+      attributes: [{ key: 'size', variant: true }],
+      defaults: { pricing: { mode: 'percent', value: 5000 }, cost_vat_rate_bp: 2000 },
+    });
+    v.attributes[0] = { ...(v.attributes[0] as (typeof v.attributes)[0]), type: 'bool' };
+    v.defaults.rule = { mode: 'percent', value: 'x' };
+    expect(categoryInput(v).errors).toEqual({ 'defaults.pricing.value': 'markup' });
+    v.defaults.rule = { mode: 'fixed', value: '' };
+    expect(categoryInput(v).input?.attributes[0]).not.toHaveProperty('variant');
   });
 
   it('maps the key format code', () => {

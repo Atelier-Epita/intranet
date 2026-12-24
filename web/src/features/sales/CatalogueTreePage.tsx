@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/base/buttons/button';
-import { Folder, Plus } from '@untitledui/icons';
+import { Folder, Plus, Trash01 } from '@untitledui/icons';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deleteCategory, deleteProduct, getCategory, listProducts } from '../../api/sales';
@@ -20,15 +20,16 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { indexTree, pathOf } from '../../components/tree/model';
 import { TreeSaveBar } from '../../components/tree/TreeSaveBar';
 import { TreeView } from '../../components/tree/TreeView';
-import { formatMoney } from '../../lib/money';
 import { Permissions as P } from '../../lib/permissions';
 import { useSearchText } from '../../lib/useSearchText';
 import { NEW, salesKeys } from './access';
 import { CatalogueViewSwitch } from './CatalogueViewSwitch';
 import { CategoryFormModal } from './CategoryFormModal';
+import { CategoryTrashModal } from './CategoryTrashModal';
 import { type CatalogueNode, catalogueNodes, productNode, UNCATEGORISED } from './catalogueNodes';
 import { MAX_CATEGORY_DEPTH } from './categoryTree';
 import { ProductFormModal } from './ProductFormModal';
+import { ProductPrice } from './ProductPrice';
 import { useCategoriesQuery } from './queries';
 import { useCatalogueMoves } from './useCatalogueMoves';
 import { useCatalogueProducts } from './useCatalogueProducts';
@@ -47,6 +48,7 @@ export function CatalogueTreePage() {
   const productModal = useRouteOverlay('product', OVERLAY);
   const categoryModal = useRouteOverlay('category', OVERLAY);
   const { text, setText, q } = useSearchText();
+  const [trash, setTrash] = useState(false);
   const [expanded, setExpandedKeys] = useState<Set<string>>(new Set());
   // Closing a category keeps its products: moves among them may be pending.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
@@ -194,7 +196,21 @@ export function CatalogueTreePage() {
           label: t('sales.catalogue.search'),
           placeholder: t('sales.catalogue.searchPlaceholder'),
         }}
-        end={<CatalogueViewSwitch />}
+        end={
+          <>
+            {canDelete && (
+              <Button
+                color="tertiary"
+                size="sm"
+                iconLeading={Trash01}
+                onPress={() => setTrash(true)}
+              >
+                {t('sales.categories.trash')}
+              </Button>
+            )}
+            <CatalogueViewSwitch />
+          </>
+        }
       />
       <QueryState query={query}>
         {() =>
@@ -244,6 +260,7 @@ export function CatalogueTreePage() {
       </QueryState>
       {canUpdate && <TreeSaveBar moves={moves} />}
       {dialog.element}
+      {trash && <CategoryTrashModal onClose={() => setTrash(false)} />}
       {productModal.isOpen && productModal.id && (
         <ProductFormModal
           key={productModal.id}
@@ -292,7 +309,7 @@ function CatalogueRow({ node }: { node: CatalogueNode }) {
 }
 
 function ProductRow({ product: p }: { product: Product }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   return (
     <>
       <span className="flex min-w-0 flex-1 flex-col">
@@ -300,7 +317,7 @@ function ProductRow({ product: p }: { product: Product }) {
         {p.sku && <code className="truncate text-tertiary text-xs">{p.sku}</code>}
       </span>
       <span className="shrink-0 text-secondary text-sm tabular-nums">
-        {formatMoney(p.price_cents, i18n.language)}
+        <ProductPrice product={p} />
       </span>
       <StatusBadge tone={p.active ? 'success' : 'gray'} className="shrink-0 max-sm:hidden">
         {t(p.active ? 'sales.products.active' : 'sales.products.inactive')}

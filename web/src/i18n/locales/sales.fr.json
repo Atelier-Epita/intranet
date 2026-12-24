@@ -2,7 +2,6 @@
   "navLabel": "Sections des ventes",
   "sections": {
     "products": "Catalogue",
-    "categories": "Catégories",
     "orders": "Commandes",
     "promotions": "Promotions",
     "dashboard": "Tableau de bord"
@@ -57,33 +56,25 @@
       "name": "Nom",
       "kind": "Type",
       "unit": "Unité",
-      "price": "Prix de vente HT (€)",
       "vat": "TVA",
-      "cost": "Coût de revient HT (€)",
+      "cost": "Coût fournisseur HT (€)",
       "active": "En vente",
       "category_id": "Catégorie",
       "description": "Description",
       "supplier_id": "Fournisseur",
       "supplier_ref": "Référence fournisseur",
-      "inventory_item_id": "Article de stock"
+      "inventory_item_id": "Article de stock",
+      "supplier_url": "Page chez le fournisseur"
     },
     "skuHint": "Facultatif. Majuscules, chiffres, . _ -",
-    "priceHint": "Prix unitaire avant variantes, ex. 12,50.",
-    "costHint": "Facultatif, sert au calcul de marge.",
-    "unitPlaceholder": "pièce, heure, m²…",
+    "costHint": "Prix d'achat hors taxes.",
     "activeHint": "Un produit inactif reste dans le catalogue mais ne peut plus être ajouté à une commande.",
     "descriptionHint": "Reprise sur les devis et factures.",
-    "categoryHint": "La catégorie définit les attributs du produit. En changer retire les variantes.",
+    "categoryHint": "La catégorie définit les attributs et les réglages du produit. En changer retire les variantes qu'elle ne prévoit pas.",
     "sourcing": "Approvisionnement",
     "attributes": "Attributs",
-    "attributesHint": "Valeurs par défaut du produit. Cochez un attribut comme axe pour qu'il varie d'une variante à l'autre.",
-    "axes": "Axes de variantes (3 au maximum)",
+    "attributesHint": "Valeurs du produit, reprises sur les lignes de commande.",
     "variants": "Variantes",
-    "variantsHint": "Une ligne par combinaison vendue, avec sa propre référence et un écart de prix éventuel.",
-    "variantSku": "Référence de la variante {{n}}",
-    "priceDelta": "Écart de prix HT (€)",
-    "addVariant": "Ajouter une variante",
-    "removeVariant": "Retirer la variante {{n}}",
     "components": "Contenu du lot",
     "componentsHint": "Un lot regroupe d'autres produits vendus ensemble. Un lot ne peut pas avoir de variantes.",
     "componentProduct": "Produit {{n}}",
@@ -101,12 +92,12 @@
     "taskMode": "Fréquence",
     "taskDescription": "Instructions",
     "addTask": "Ajouter une tâche",
-    "removeTask": "Retirer la tâche {{n}}"
+    "removeTask": "Retirer la tâche {{n}}",
+    "openRetailer": "Ouvrir {{site}}",
+    "priceFrom": "dès {{price}}"
   },
   "categories": {
     "new": "Nouvelle catégorie",
-    "intro": "Une catégorie regroupe des produits et définit les attributs à renseigner (dimensions, finition…).",
-    "empty": "Aucune catégorie pour le moment.",
     "trashEmpty": "La corbeille est vide.",
     "deleteConfirm": "Supprimer la catégorie « {{name}} » ?",
     "deleteHint": "Seule une catégorie sans produit peut être supprimée. Elle reste 30 jours dans la corbeille.",
@@ -121,7 +112,8 @@
       "type": "Type",
       "required": "Obligatoire",
       "options": "Choix possibles",
-      "parent_id": "Catégorie parente"
+      "parent_id": "Catégorie parente",
+      "variant": "Se choisit à la vente (variantes)"
     },
     "keyHint": "Nom technique, utilisé dans l'import CSV.",
     "keyLocked": "La clé d'un attribut existant ne peut pas changer.",
@@ -129,7 +121,10 @@
     "addAttribute": "Ajouter un attribut",
     "removeAttribute": "Retirer l'attribut {{n}}",
     "parentHint": "La catégorie reprend les attributs, options et réglages de ses parentes.",
-    "noParent": "Aucune (premier niveau)"
+    "noParent": "Aucune (premier niveau)",
+    "trash": "Catégories supprimées",
+    "keyInherited": "Remplace l'attribut hérité pour cette catégorie et celles du dessous.",
+    "variantHint": "Chaque valeur peut avoir son coût et son prix, comme une taille ou une couleur."
   },
   "bulk": {
     "actions": {
@@ -160,7 +155,8 @@
       "name": "Nom",
       "role": "Usage",
       "scope": "Portée",
-      "notes": "Notes"
+      "notes": "Notes",
+      "variant": "Variante"
     },
     "roles": {
       "design": "Fichier de fabrication",
@@ -172,7 +168,9 @@
       "order": "Toute la commande",
       "line": "Une ligne de commande",
       "unit": "Chaque unité"
-    }
+    },
+    "everyVariant": "Toutes",
+    "noVariant": "Ce couple n'existe pas sur l'article."
   },
   "import": {
     "open": "Importer",
@@ -472,7 +470,8 @@
     "addField": "Ajouter un champ",
     "removeField": "Retirer le champ {{n}}",
     "defaults": "Réglages par défaut",
-    "defaultsHint": "Préremplissent les nouveaux produits de la catégorie, sans modifier les produits existants."
+    "defaultsHint": "Préremplissent les nouveaux produits de la catégorie. Seule la règle de prix agit aussi sur les produits existants qui la suivent.",
+    "override": "Personnaliser « {{name}} »"
   },
   "catalogue": {
     "view": "Affichage",
@@ -560,5 +559,65 @@
     },
     "updated": "Suivi depuis le projet, mis à jour le {{date}}.",
     "nothing": "Aucun article à produire pour le moment."
+  },
+  "pricing": {
+    "title": "Prix",
+    "hint": "Le prix de vente est saisi, ou calculé à partir du coût.",
+    "costVat": "TVA payée à l'achat",
+    "costVatHint": "À ajouter au coût quand elle n'est pas récupérable (franchise en base, art. 293 B du CGI).",
+    "noCostVat": "Récupérée ou absente",
+    "mode": "Prix de vente",
+    "modes": {
+      "fixed": "Prix fixe",
+      "amount": "Coût + montant",
+      "percent": "Coût + pourcentage",
+      "category": "Selon la catégorie ({{rule}})",
+      "article": "Comme l'article",
+      "perArticle": "Saisi sur chaque article"
+    },
+    "values": {
+      "fixed": "Prix de vente HT (€)",
+      "amount": "Montant ajouté au coût (€)",
+      "percent": "Pourcentage ajouté au coût (%)"
+    },
+    "costPlus": "coût + {{value}}",
+    "fullCost": "Coût total : {{amount}}.",
+    "salePrice": "Prix de vente : {{amount}} HT.",
+    "needsCost": "Saisissez un coût pour calculer le prix de vente.",
+    "categoryHint": "Suivi par les articles réglés « Selon la catégorie » : un changement s'applique aussitôt à leurs prix.",
+    "saleVat": "TVA à la vente"
+  },
+  "variants": {
+    "hint": "Un couple par combinaison vendue (taille et couleur…). Un couple absent de la grille n'existe pas et ne peut pas être vendu.",
+    "axes": "Se décline par :",
+    "axesLocked": "Retirez les couples pour changer ces choix.",
+    "addValue": "Ajouter : {{axis}}",
+    "addValuePlaceholder": "Une ou plusieurs : A, B, C",
+    "add": "Ajouter",
+    "removeValue": "Retirer {{value}}",
+    "resetValues": "Revenir aux choix de la catégorie",
+    "gridHint": "Sélectionnez une case, une ligne ou une colonne pour modifier ces couples ensemble. Un prix en gras est propre au couple.",
+    "grid": "Prix de vente HT des couples",
+    "selectAll": "Tout",
+    "missing": "n'existe pas",
+    "own": "coût ou prix propre",
+    "createAll_one": "Créer le couple",
+    "createAll_other": "Créer les {{count}} couples",
+    "selection": "Couples sélectionnés",
+    "selected_one": "{{count}} couple sélectionné",
+    "selected_other": "{{count}} couples sélectionnés",
+    "create_one": "Créer {{count}} couple absent",
+    "create_other": "Créer {{count}} couples absents",
+    "remove_one": "Retirer {{count}} couple",
+    "remove_other": "Retirer {{count}} couples",
+    "unselect": "Désélectionner",
+    "several": "Plusieurs valeurs",
+    "cost": "Coût HT (€)",
+    "costHint": "Vide : le coût de l'article.",
+    "price": "Prix de vente",
+    "sku": "Référence du couple",
+    "toFix": "Des couples sont à corriger : sélectionnez les cases en rouge.",
+    "notWith": "N'existe pas en {{values}}",
+    "pictures": "Références visuelles"
   }
 }

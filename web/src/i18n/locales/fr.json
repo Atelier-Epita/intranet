@@ -219,7 +219,11 @@
     "unknown": "Ce champ n'existe plus sur l'article.",
     "same_place": "Cet élément est déjà à cette place.",
     "already_inside": "Cet élément s'y trouve déjà. Choisissez une autre destination, ou affichez son contenu pour le réordonner.",
-    "self_required": "Un groupe d'options obligatoire ne peut pas contenir l'article qui le demande : choisissez une autre catégorie, ou rendez ce groupe facultatif."
+    "self_required": "Un groupe d'options obligatoire ne peut pas contenir l'article qui le demande : choisissez une autre catégorie, ou rendez ce groupe facultatif.",
+    "cost_required": "Un coût est nécessaire pour calculer le prix.",
+    "no_category_pricing": "Aucune catégorie au-dessus de ce produit n'a de règle de prix.",
+    "markup": "Valeur invalide (0 à 10 000 %).",
+    "web_url": "Adresse invalide : elle commence par https:// ou http://."
   },
   "problem": {
     "label_too_small": "L'adresse du QR code est trop longue pour ce format. Choisissez une étiquette plus grande.",

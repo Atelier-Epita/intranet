@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { order, orderLine, product } from '../../test/salesFixtures';
+import { order, orderLine, product, variant } from '../../test/salesFixtures';
 import { orderFieldErrors, orderInput, orderValues } from './orderForm';
 import {
   catalogPrice,
@@ -13,10 +13,7 @@ import {
 } from './orderLines';
 
 const T = product({
-  variants: [
-    { sku: 'TS-01-S', values: { size: 'S' }, price_delta_cents: 0, active: true },
-    { sku: 'TS-01-XL', values: { size: 'XL' }, price_delta_cents: 200, active: true },
-  ],
+  variants: [variant(), variant({ sku: 'TS-01-XL', values: { size: 'XL' }, price_cents: 1450 })],
 });
 
 describe('catalogue lines', () => {

@@ -29,7 +29,9 @@
     "saving": "Saving…",
     "cancel": "Cancel",
     "fixErrors": "Fix the highlighted fields and try again.",
-    "choose": "Choose…"
+    "choose": "Choose…",
+    "otherUnit": "Other unit…",
+    "unitName": "Name of the unit"
   },
   "table": {
     "loading": "Loading…",

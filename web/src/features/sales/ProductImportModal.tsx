@@ -14,11 +14,13 @@ const COLUMNS = [
   'unit',
   'vat_rate',
   'cost_price',
+  'cost_vat_rate',
   'category',
   'active',
   'description',
   'supplier_id',
   'supplier_ref',
+  'supplier_url',
   'inventory_item_id',
   'attributes',
 ];

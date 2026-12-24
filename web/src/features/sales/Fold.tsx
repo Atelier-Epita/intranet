@@ -1,4 +1,5 @@
-import { ChevronDown } from '@untitledui/icons';
+import { Button } from '@ui/base/buttons/button';
+import { ChevronDown, Edit03 } from '@untitledui/icons';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErrorMessage } from '../../components/form/errors';
@@ -61,17 +62,31 @@ export function Fold({
   );
 }
 
-/** Read-only names of what comes from the parent categories. */
-export function Inherited({ names }: { names: readonly string[] }) {
+/** What comes from the parent categories; `onOverride` copies an element here to change it. */
+export function Inherited({
+  items,
+  onOverride,
+}: {
+  items: readonly { id: string; name: string }[];
+  onOverride: (id: string) => void;
+}) {
   const { t } = useTranslation();
-  if (names.length === 0) return null;
+  if (items.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span className="text-tertiary">{t('sales.options.inherited')}</span>
       <ul className="contents">
-        {names.map((name) => (
-          <li key={name}>
-            <StatusBadge dot={false}>{name}</StatusBadge>
+        {items.map(({ id, name }) => (
+          <li key={id}>
+            <Button
+              size="xs"
+              color="secondary"
+              iconTrailing={Edit03}
+              aria-label={t('sales.options.override', { name })}
+              onPress={() => onOverride(id)}
+            >
+              {name}
+            </Button>
           </li>
         ))}
       </ul>

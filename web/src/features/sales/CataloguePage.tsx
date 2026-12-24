@@ -27,7 +27,7 @@ interface Resource {
 
 export interface CataloguePageProps<T> {
   /** Key of the texts and of the section. */
-  resource: 'products' | 'categories' | 'promotions';
+  resource: 'products' | 'promotions';
   /** Name of the form in the URL (`?modal=`). */
   overlay: string;
   permissions: { create: Permission; update: Permission; delete: Permission };

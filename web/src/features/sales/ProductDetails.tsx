@@ -2,7 +2,9 @@ import { useTranslation } from 'react-i18next';
 import type { Product } from '../../api/salesTypes';
 import { DetailList } from '../../components/DetailList';
 import { formatMoney, formatRate } from '../../lib/money';
-import { deltaToInput } from './productForm';
+import { variantLabel } from './orderLines';
+import { ProductPrice } from './ProductPrice';
+import { RetailerLink } from './ProductSupply';
 
 /** Read-only view of a product (members without the update right). */
 export function ProductDetails({
@@ -23,7 +25,12 @@ export function ProductDetails({
           { label: t('sales.products.fields.category_id'), value: categoryName ?? '—' },
           {
             label: t('sales.products.priceHT'),
-            value: `${formatMoney(p.price_cents, lang)}${p.unit ? ` / ${p.unit}` : ''}`,
+            value: (
+              <>
+                <ProductPrice product={p} />
+                {p.unit && ` / ${p.unit}`}
+              </>
+            ),
           },
           { label: t('sales.products.fields.vat'), value: formatRate(p.vat_rate_bp, lang) },
           {
@@ -31,6 +38,14 @@ export function ProductDetails({
             value: t(p.active ? 'sales.products.active' : 'sales.products.inactive'),
           },
           ...Object.entries(p.attributes).map(([k, v]) => ({ label: k, value: v })),
+          ...(p.supplier_url
+            ? [
+                {
+                  label: t('sales.products.fields.supplier_url'),
+                  value: <RetailerLink url={p.supplier_url} />,
+                },
+              ]
+            : []),
           { label: t('sales.products.fields.description'), value: p.description || '—' },
         ]}
       />
@@ -42,8 +57,8 @@ export function ProductDetails({
           <ul className="flex flex-col gap-1 text-sm">
             {p.variants.map((v) => (
               <li key={v.sku} className={v.active ? 'text-primary' : 'text-quaternary'}>
-                <code className="text-xs">{v.sku}</code> — {Object.values(v.values).join(' · ')}
-                {v.price_delta_cents !== 0 && ` (${deltaToInput(v.price_delta_cents, lang)} €)`}
+                <code className="text-xs">{v.sku}</code> — {variantLabel(v)} :{' '}
+                {formatMoney(v.price_cents, lang)}
               </li>
             ))}
           </ul>

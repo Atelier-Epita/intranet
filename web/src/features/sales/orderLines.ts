@@ -5,6 +5,7 @@ import type {
   Product,
   ProductKind,
   Sourcing,
+  Variant,
 } from '../../api/salesTypes';
 import type { FieldErrors } from '../../components/form/errors';
 import { centsToInput, parseMoney, parsePercent, percentToInput, roundDiv } from '../../lib/money';
@@ -74,10 +75,10 @@ export function sourcingOf(
   return line.sourcing || categoryDefault || (line.kind === 'good' ? 'resold' : 'service_only');
 }
 
-/** Price of a catalogue product with the variant's delta. */
+/** Price of a catalogue product, or of its variant. */
 export function catalogPrice(p: Product, variantSku: string): number {
   const v = p.variants.find((x) => x.sku === variantSku);
-  return p.price_cents + (v?.price_delta_cents ?? 0);
+  return v?.price_cents ?? p.price_cents;
 }
 
 /** Something to sell: an article, or one of its variants (its SKU; '' without variants). */
@@ -98,10 +99,21 @@ export const articlesOf = (products: readonly Product[]): Article[] =>
     }));
   });
 
+/** Values of a variant ("S / Blue"). */
+export const variantLabel = (v: Variant) => Object.values(v.values).join(' / ') || v.sku;
+
+/** Lowest price on sale of an article, and whether its variants have several. */
+export function priceFrom(p: Product): { cents: number; several: boolean } {
+  const prices = p.variants.filter((v) => v.active).map((v) => v.price_cents);
+  if (prices.length === 0) return { cents: p.price_cents, several: false };
+  const cents = Math.min(...prices);
+  return { cents, several: prices.some((x) => x !== cents) };
+}
+
 /** Name of an article with its variant ("Name — S / Blue"). */
 export function articleName(p: Product, variantSku: string): string {
   const v = p.variants.find((x) => x.sku === variantSku);
-  return v ? `${p.name} — ${Object.values(v.values).join(' / ') || v.sku}` : p.name;
+  return v ? `${p.name} — ${variantLabel(v)}` : p.name;
 }
 
 /** Line started from a catalogue product (the first active variant is preselected). */

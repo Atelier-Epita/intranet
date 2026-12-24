@@ -9,7 +9,14 @@ import type { FieldErrors } from '../../components/form/errors';
 import { CheckboxField, SelectField, TextInput } from '../../components/form/fields';
 import { categoryOptions } from './categoryTree';
 import { Fold, Inherited } from './Fold';
-import { EMPTY_FIELD, type FieldValues, type GroupValues, MAX_FIELDS } from './optionForm';
+import {
+  EMPTY_FIELD,
+  type FieldValues,
+  fieldValues,
+  type GroupValues,
+  groupValues,
+  MAX_FIELDS,
+} from './optionForm';
 import { AddButton, RemoveButton, rowEditor } from './rows';
 
 const hasErrorsAt = (errors: FieldErrors, at: string) =>
@@ -43,7 +50,10 @@ export function OptionGroupsSection({
       hasErrors={hasErrorsAt(errors, 'option_groups[')}
       error={errors.option_groups}
     >
-      <Inherited names={above.map((g) => g.name)} />
+      <Inherited
+        items={above.map((g) => ({ id: g.category_id, name: g.name }))}
+        onOverride={(id) => rows.addAll(groupValues(above.filter((g) => g.category_id === id)))}
+      />
       {groups.map((group, i) => {
         const at = `option_groups[${i}].`;
         const n = i + 1;
@@ -116,7 +126,10 @@ export function PersonalizationSection({
       hasErrors={hasErrorsAt(errors, 'fields[')}
       error={errors.fields}
     >
-      <Inherited names={above.map((f) => f.label)} />
+      <Inherited
+        items={above.map((f) => ({ id: f.key, name: f.label }))}
+        onOverride={(key) => rows.addAll(fieldValues(above.filter((f) => f.key === key)))}
+      />
       {fields.map((field, i) => {
         const at = `fields[${i}].`;
         const n = i + 1;

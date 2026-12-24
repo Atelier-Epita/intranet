@@ -88,25 +88,43 @@ describe('ProductsPage', () => {
       permissions: SELLER,
     });
     const dialog = await screen.findByRole('dialog', { name: 'T-shirt brodé' });
-    expect(box(dialog, 'Référence de la variante 1')).toHaveValue('TS-01-S');
+    const cell = (name: RegExp) => within(dialog).findByRole('button', { name });
+    await cell(/^S : 12,50\s€$/);
     expect(await within(dialog).findByRole('rowheader', { name: 'logo.dst' })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
-    expect(await within(dialog).findByText(/Référence invalide : majuscules/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/ne peut pas contenir l'article/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/ne peut pas contenir l'article/)).toBeInTheDocument();
+    await user.click(await cell(/^S : 12,50\s€, À corriger$/));
+    expect(within(dialog).getByText(/Référence invalide : majuscules/)).toBeInTheDocument();
+    expect(box(dialog, 'Référence du couple')).toHaveValue('TS-01-S');
     fail = false;
-    await user.click(within(dialog).getByRole('button', { name: 'Ajouter une variante' }));
-    await user.type(box(dialog, 'Référence de la variante 2'), 'M');
-    const sizes = within(dialog).getAllByRole('button', { name: /Taille$/ });
-    await user.click(sizes[sizes.length - 1] as HTMLElement);
-    await user.click(await screen.findByRole('option', { name: 'M' }));
+    // A size that does not exist yet, with its own cost and price.
+    await user.click(await cell(/^S :/));
+    await user.type(box(dialog, 'Ajouter : Taille'), 'XXXL{Enter}');
+    await user.click(await cell(/^XXXL : n'existe pas$/));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer 1 couple absent' }));
+    await user.type(box(dialog, 'Coût HT (€)'), '10,07');
+    await user.click(
+      within(dialog)
+        .getAllByRole('button', { name: /Prix de vente$/ })
+        .at(-1) as HTMLElement,
+    );
+    await user.click(await screen.findByRole('option', { name: 'Coût + pourcentage' }));
+    await user.type(box(dialog, /Pourcentage ajouté/), '50');
+    await cell(/^XXXL : 15,11\s€, coût ou prix propre$/);
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(api.find(`PUT ${B}/products/P1`)).toHaveLength(2));
     expect(api.find(`PUT ${B}/products/P1`)[1]?.body).toMatchObject({
       variant_axes: ['size'],
+      attribute_options: { size: ['S', 'M', 'XXXL'] },
       attributes: { material: 'Coton' },
       variants: [
-        { sku: 'TS-01-S', values: { size: 'S' } },
-        { sku: 'TS-01-M', values: { size: 'M' } },
+        { sku: 'TS-01-S', values: { size: 'S' }, pricing: { mode: 'inherit' } },
+        {
+          sku: 'TS-01-XXXL',
+          values: { size: 'XXXL' },
+          cost_cents: 1007,
+          pricing: { mode: 'percent', value: 5000 },
+        },
       ],
     });
   });

@@ -3,6 +3,7 @@ import { type InputHTMLAttributes, type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErrorMessage } from '../../components/form/errors';
 import { formatMoney, formatRate, VAT_RATES } from '../../lib/money';
+import { UNITS } from '../../lib/units';
 import { type LineRow, rowNet } from './lineRows';
 
 const CONTROL =
@@ -60,6 +61,7 @@ export function LineFields({ row, n, at, errors, onChange }: LineFieldsProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const net = rowNet(row);
+  const units = useId();
   const input = (
     field: 'quantity' | 'unit' | 'unitPrice' | 'discount',
     errorKey: string,
@@ -79,7 +81,12 @@ export function LineFields({ row, n, at, errors, onChange }: LineFieldsProps) {
   return (
     <div className="grid @3xl:grid-cols-6 @lg:grid-cols-3 grid-cols-2 gap-3">
       {input('quantity', 'quantity', { inputMode: 'decimal' })}
-      {input('unit', 'unit', { maxLength: 16 })}
+      {input('unit', 'unit', { maxLength: 16, list: units })}
+      <datalist id={units}>
+        {UNITS.map((u) => (
+          <option key={u} value={u} />
+        ))}
+      </datalist>
       {input('unitPrice', 'unit_price_cents', { inputMode: 'decimal' })}
       <Cell field="vat" line={n} error={errors[`${at}vat_rate_bp`]}>
         {(control) => (

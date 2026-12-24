@@ -6,8 +6,8 @@ import type {
   ProductKind,
 } from '../../api/salesTypes';
 import type { FieldErrors } from '../../components/form/errors';
-import { isIsoDay } from '../../lib/dates';
 import { centsToInput, parseMoney } from '../../lib/money';
+import { checkAttribute, cleanAttributes, SKU_RE } from './attributeValues';
 import {
   type FieldValues,
   fieldsInput,
@@ -20,21 +20,21 @@ import {
   tasksInput,
   taskValues,
 } from './optionForm';
+import { isComputed, type RuleValues, ruleInput, ruleValues } from './pricing';
 import { recode } from './recode';
+import {
+  axesOf,
+  canBeAxis,
+  MAX_AXES,
+  optionsInput,
+  type VariantValues,
+  variantsInput,
+  variantValues,
+} from './variantForm';
 
-const SKU_RE = /^[A-Z0-9][A-Z0-9._-]{0,39}$/;
-const NUMBER_RE = /^-?\d+(\.\d+)?$/;
 const ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
 const MAX_COMPONENT_QTY = 1000;
-
-export interface VariantValues {
-  sku: string;
-  values: Record<string, string>;
-  delta: string;
-  inventory_item_id: string;
-  active: boolean;
-}
 
 export interface ComponentValues {
   product_id: string;
@@ -49,37 +49,28 @@ export interface ProductValues {
   description: string;
   kind: ProductKind;
   unit: string;
+  /** Typed price, used when the rule is fixed. */
   price: string;
+  rule: RuleValues;
   vat: string;
   cost: string;
+  /** VAT paid on the cost and not recovered ('0' when it is). */
+  cost_vat: string;
   active: boolean;
   category_id: string;
   supplier_id: string;
   supplier_ref: string;
+  supplier_url: string;
   inventory_item_id: string;
   attributes: Record<string, string>;
   variant_axes: string[];
+  /** Values offered on an axis, once they differ from those of the category. */
+  options: Record<string, string[]>;
   variants: VariantValues[];
   components: ComponentValues[];
   tasks: TaskValues[];
   option_groups: GroupValues[];
   fields: FieldValues[];
-}
-
-/** Signed euro string of cents ("-2,50"). */
-export function deltaToInput(cents: number, lang = 'fr'): string {
-  if (!cents) return '';
-  return (cents < 0 ? '-' : '') + centsToInput(Math.abs(cents), lang);
-}
-
-/** Parses a signed euro amount; '' is zero, undefined when invalid. */
-export function parseDelta(value: string): number | undefined {
-  const s = value.trim();
-  if (!s) return 0;
-  const negative = s.startsWith('-');
-  const cents = parseMoney(negative ? s.slice(1) : s.replace(/^\+/, ''));
-  if (cents === undefined) return undefined;
-  return negative ? -cents : cents;
 }
 
 /** Form state of a product (empty form without one). */
@@ -91,22 +82,23 @@ export function productValues(p?: Product, lang = 'fr'): ProductValues {
     kind: p?.kind ?? 'good',
     unit: p?.unit ?? '',
     price: p ? centsToInput(p.price_cents, lang) : '',
+    // A fixed price is the one of `price`.
+    rule: isComputed(p?.pricing?.mode)
+      ? ruleValues(p?.pricing, 'fixed', lang)
+      : { mode: p?.pricing?.mode || 'fixed', value: '' },
     vat: String(p?.vat_rate_bp ?? 2000),
-    cost: p?.cost_cents === undefined ? '' : centsToInput(p.cost_cents, lang),
+    cost: centsToInput(p?.cost_cents, lang),
+    cost_vat: String(p?.cost_vat_rate_bp ?? 0),
     active: p?.active ?? true,
     category_id: p?.category_id ?? '',
     supplier_id: p?.supplier_id ?? '',
     supplier_ref: p?.supplier_ref ?? '',
+    supplier_url: p?.supplier_url ?? '',
     inventory_item_id: p?.inventory_item_id ?? '',
     attributes: p?.attributes ?? {},
     variant_axes: p?.variant_axes ?? [],
-    variants: (p?.variants ?? []).map((v) => ({
-      sku: v.sku,
-      values: v.values,
-      delta: deltaToInput(v.price_delta_cents, lang),
-      inventory_item_id: v.inventory_item_id ?? '',
-      active: v.active,
-    })),
+    options: p?.attribute_options ?? {},
+    variants: variantValues(p?.variants ?? [], lang),
     components: (p?.components ?? []).map((c) => ({
       product_id: c.product_id,
       variant_sku: c.variant_sku ?? '',
@@ -119,66 +111,48 @@ export function productValues(p?: Product, lang = 'fr'): ProductValues {
 }
 
 /** Values a category gives to its new products. */
-type Prefilled = Pick<ProductValues, 'kind' | 'unit' | 'vat' | 'tasks'>;
+type Prefilled = Pick<
+  ProductValues,
+  'kind' | 'unit' | 'vat' | 'tasks' | 'rule' | 'cost_vat' | 'variant_axes'
+>;
 
-/** Starting values of a product created in a category with these defaults. */
-export function defaultValues(defaults: CategoryDefaults = {}): Prefilled {
-  const { kind, unit, vat, tasks } = productValues();
+const PREFILLED = ['kind', 'unit', 'vat', 'tasks', 'rule', 'cost_vat', 'variant_axes'] as const;
+
+/** Starting values of a product created in a category with these settings. */
+export function defaultValues(
+  defaults: CategoryDefaults = {},
+  schema: readonly Attribute[] = [],
+): Prefilled {
+  const { kind, unit, vat, tasks, rule, cost_vat } = productValues();
   return {
     kind: defaults.kind || kind,
     unit: defaults.unit || unit,
     vat: typeof defaults.vat_rate_bp === 'number' ? String(defaults.vat_rate_bp) : vat,
     tasks: defaults.tasks ? taskValues(defaults.tasks) : tasks,
+    rule: isComputed(defaults.pricing?.mode) ? { mode: 'inherit', value: '' } : rule,
+    cost_vat:
+      typeof defaults.cost_vat_rate_bp === 'number' ? String(defaults.cost_vat_rate_bp) : cost_vat,
+    variant_axes: schema
+      .filter((a) => a.variant && canBeAxis(a))
+      .slice(0, MAX_AXES)
+      .map((a) => a.key),
   };
 }
 
 /** Changes replacing the prefill `from` by `to`, except where the user typed something else. */
 export function reprefill(v: ProductValues, from: Prefilled, to: Prefilled): Partial<Prefilled> {
-  const same = (key: keyof Prefilled) => JSON.stringify(v[key]) === JSON.stringify(from[key]);
-  return {
-    ...(same('kind') && { kind: to.kind }),
-    ...(same('unit') && { unit: to.unit }),
-    ...(same('vat') && { vat: to.vat }),
-    ...(same('tasks') && { tasks: to.tasks }),
-  };
+  const kept = PREFILLED.filter(
+    (key) =>
+      JSON.stringify(v[key]) === JSON.stringify(from[key]) &&
+      !(key === 'variant_axes' && v.variants.length > 0),
+  );
+  return Object.fromEntries(kept.map((key) => [key, to[key]]));
 }
 
-/** Checks one attribute value as typed; returns a validation code or undefined. */
-export function checkAttribute(a: Attribute, value: string): string | undefined {
-  const v = value.trim();
-  if (!v) return undefined;
-  switch (a.type) {
-    case 'number':
-      return NUMBER_RE.test(v.replace(',', '.')) ? undefined : 'attr_number';
-    case 'date':
-      return isIsoDay(v) ? undefined : 'attr_date';
-    case 'bool':
-      return v === 'true' || v === 'false' ? undefined : 'attr_bool';
-    case 'enum':
-      return a.options?.includes(v) ? undefined : 'oneof';
-    default:
-      return v.length > 200 ? 'max' : undefined;
-  }
-}
-
-/** Normalised attribute value sent to the API (decimal point for numbers). */
-function attributeValue(a: Attribute | undefined, value: string): string {
-  const v = value.trim();
-  return a?.type === 'number' ? v.replace(',', '.') : v;
-}
-
-function cleanAttributes(
-  values: Record<string, string>,
-  schema: readonly Attribute[],
-  keep: (key: string) => boolean,
-): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, raw] of Object.entries(values)) {
-    const a = schema.find((s) => s.key === k);
-    const v = attributeValue(a, raw);
-    if (v && a && keep(k)) out[k] = v;
-  }
-  return out;
+/** Address safe to open in a tab, undefined for anything but http(s). */
+export function webUrl(value: string): string | undefined {
+  const url = URL.parse(value.trim());
+  return url && /^https?:$/.test(url.protocol) ? url.href : undefined;
 }
 
 /**
@@ -195,45 +169,28 @@ export function productInput(
   if (sku && !SKU_RE.test(sku)) errors.sku = 'sku_format';
   if (!v.name.trim()) errors.name = 'required';
   const price = parseMoney(v.price);
-  if (price === undefined) errors.price_cents = v.price.trim() ? 'amount' : 'required';
+  if (v.rule.mode === 'fixed' && price === undefined)
+    errors.price_cents = v.price.trim() ? 'amount' : 'required';
   const cost = v.cost.trim() ? parseMoney(v.cost) : null;
   if (cost === undefined) errors.cost_cents = 'amount';
+  const pricing = ruleInput(v.rule, 'pricing.', errors, { typed: false });
+  if (v.supplier_url.trim() && !webUrl(v.supplier_url)) errors.supplier_url = 'web_url';
   if (v.supplier_ref.trim() && !v.supplier_id) errors.supplier_ref = 'requires_supplier';
   for (const id of ['supplier_id', 'inventory_item_id'] as const) {
     if (v[id] && !ULID_RE.test(v[id])) errors[id] = 'format';
   }
 
-  const axes = v.variant_axes.filter((a) => schema.some((s) => s.key === a));
+  const axes = axesOf(v, schema).map((a) => a.key);
   for (const a of schema) {
     if (axes.includes(a.key)) continue;
     const code = checkAttribute(a, v.attributes[a.key] ?? '');
     if (code) errors[`attributes.${a.key}`] = code;
   }
 
-  const skus = new Set(sku ? [sku] : []);
-  const variants = v.variants.map((x, i) => {
-    const at = `variants[${i}].`;
-    const vsku = x.sku.trim().toUpperCase();
-    if (!SKU_RE.test(vsku)) errors[`${at}sku`] = vsku ? 'sku_format' : 'required';
-    else if (skus.has(vsku)) errors[`${at}sku`] = 'duplicate';
-    skus.add(vsku);
-    const delta = parseDelta(x.delta);
-    if (delta === undefined) errors[`${at}price_delta_cents`] = 'amount';
-    for (const key of axes) {
-      const a = schema.find((s) => s.key === key) as Attribute;
-      const value = (x.values[key] ?? '').trim();
-      const code = value ? checkAttribute(a, value) : 'required';
-      if (code) errors[`${at}values.${key}`] = code;
-    }
-    return {
-      sku: vsku,
-      values: cleanAttributes(x.values, schema, (k) => axes.includes(k)),
-      price_delta_cents: delta ?? 0,
-      ...(x.inventory_item_id ? { inventory_item_id: x.inventory_item_id } : {}),
-      active: x.active,
-    };
-  });
-  if (variants.length > 0 && axes.length === 0) errors.variants = 'requires_axes';
+  const variants = variantsInput(v, schema, errors);
+  if (pricing.mode !== 'fixed' && cost === null && variants.length === 0) {
+    errors.cost_cents = 'cost_required';
+  }
   if (variants.length > 0 && v.components.length > 0) errors.components = 'bundle_with_variants';
 
   const components = v.components.map((c, i) => {
@@ -262,15 +219,20 @@ export function productInput(
       description: v.description.trim(),
       kind: v.kind,
       unit: v.unit.trim(),
-      price_cents: price as number,
+      // Computed by the server unless the rule is fixed.
+      price_cents: price ?? 0,
+      pricing,
       vat_rate_bp: Number(v.vat),
       cost_cents: cost ?? null,
+      cost_vat_rate_bp: Number(v.cost_vat),
       active: v.active,
       category_id: v.category_id,
       supplier_id: v.supplier_id,
       supplier_ref: v.supplier_ref.trim(),
+      supplier_url: v.supplier_url.trim(),
       inventory_item_id: v.inventory_item_id,
       attributes: cleanAttributes(v.attributes, schema, (k) => !axes.includes(k)),
+      attribute_options: optionsInput(v, schema),
       variant_axes: axes,
       variants,
       components,
@@ -286,8 +248,9 @@ export const salesFieldErrors = (errors: FieldErrors) =>
   recode(errors, (key, code) => {
     if (code === 'format' && /^(variants\[\d+\]\.)?sku$/.test(key)) return 'sku_format';
     if (code === 'range' && /^components\[\d+\]\.quantity$/.test(key)) return 'quantity_range';
-    if (code === 'range' && /(price_cents|cost_cents|price_delta_cents)$/.test(key))
-      return 'amount';
+    if (code === 'range' && /(price_cents|cost_cents)$/.test(key)) return 'amount';
+    if (code === 'range' && /pricing\.value$/.test(key)) return 'markup';
+    if (code === 'url' && key === 'supplier_url') return 'web_url';
     if (['number', 'date', 'bool'].includes(code) && /(^attributes\.|\.values\.)/.test(key)) {
       return `attr_${code}`;
     }

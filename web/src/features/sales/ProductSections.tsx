@@ -1,8 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Attribute } from '../../api/salesTypes';
 import type { FieldErrors } from '../../components/form/errors';
-import { CheckboxField, SelectField, TextInput } from '../../components/form/fields';
-import { toggle } from '../../lib/toggle';
+import { SelectField, TextInput } from '../../components/form/fields';
 import type { ProductValues } from './productForm';
 import { Section } from './rows';
 import { TasksEditor } from './TasksEditor';
@@ -64,7 +63,7 @@ export function AttributeInput({
   );
 }
 
-/** Default attribute values and variant axes of a product with a category. */
+/** Values of the attributes that do not change from a variant to another. */
 export function AttributesSection({
   v,
   set,
@@ -72,43 +71,22 @@ export function AttributesSection({
   schema,
 }: ProductSectionProps & { schema: readonly Attribute[] }) {
   const { t } = useTranslation();
-  if (schema.length === 0) return null;
-  const axisCandidates = schema.filter(
-    (a) => a.type === 'enum' || a.type === 'text' || a.type === 'number',
-  );
+  const shown = schema.filter((a) => !v.variant_axes.includes(a.key));
+  if (shown.length === 0) return null;
   return (
     <Section title={t('sales.products.attributes')} hint={t('sales.products.attributesHint')}>
       <div className="grid @md:grid-cols-2 gap-4">
-        {schema
-          .filter((a) => !v.variant_axes.includes(a.key))
-          .map((a) => (
-            <AttributeInput
-              key={a.key}
-              a={a}
-              label={a.required ? `${a.label} *` : a.label}
-              value={v.attributes[a.key] ?? ''}
-              error={errors[`attributes.${a.key}`]}
-              onChange={(value) => set({ attributes: { ...v.attributes, [a.key]: value } })}
-            />
-          ))}
+        {shown.map((a) => (
+          <AttributeInput
+            key={a.key}
+            a={a}
+            label={a.required ? `${a.label} *` : a.label}
+            value={v.attributes[a.key] ?? ''}
+            error={errors[`attributes.${a.key}`]}
+            onChange={(value) => set({ attributes: { ...v.attributes, [a.key]: value } })}
+          />
+        ))}
       </div>
-      {v.components.length === 0 && axisCandidates.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <p className="font-medium text-secondary text-sm">{t('sales.products.axes')}</p>
-          <div className="flex flex-wrap gap-4">
-            {axisCandidates.map((a) => (
-              <CheckboxField
-                key={a.key}
-                label={a.label}
-                checked={v.variant_axes.includes(a.key)}
-                isDisabled={!v.variant_axes.includes(a.key) && v.variant_axes.length >= 3}
-                error={errors[`variant_axes[${v.variant_axes.indexOf(a.key)}]`]}
-                onChange={(on) => set({ variant_axes: toggle(v.variant_axes, a.key, on) })}
-              />
-            ))}
-          </div>
-        </div>
-      )}
     </Section>
   );
 }

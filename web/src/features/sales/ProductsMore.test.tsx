@@ -137,6 +137,6 @@ describe('SalesLayout', () => {
     renderWithRouter(<SalesLayout />, { permissions: [Permissions.salesProductRead] });
     const nav = await screen.findByRole('navigation', { name: 'Sections des ventes' });
     expect(within(nav).getByRole('link', { name: 'Catalogue' })).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'Catégories' })).toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Catégories' })).not.toBeInTheDocument();
   });
 });

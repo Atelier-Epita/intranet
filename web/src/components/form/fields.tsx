@@ -23,7 +23,14 @@ export interface TextInputProps
   extends FieldBase,
     Pick<
       InputProps,
-      'type' | 'placeholder' | 'autoComplete' | 'inputMode' | 'icon' | 'maxLength' | 'autoFocus'
+      | 'type'
+      | 'placeholder'
+      | 'autoComplete'
+      | 'inputMode'
+      | 'icon'
+      | 'maxLength'
+      | 'autoFocus'
+      | 'onKeyDown'
     > {
   value: string;
   onChange: (value: string) => void;

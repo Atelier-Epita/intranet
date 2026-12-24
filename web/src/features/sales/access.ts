@@ -28,7 +28,6 @@ export const SALES_SECTIONS = [
   { key: 'orders', to: '/app/sales/orders', permission: P.salesOrderRead },
   { key: 'dashboard', to: '/app/sales/dashboard', permission: P.salesDashboardRead },
   { key: 'products', to: '/app/sales', permission: P.salesProductRead },
-  { key: 'categories', to: '/app/sales/categories', permission: P.salesProductRead },
   { key: 'promotions', to: '/app/sales/promotions', permission: P.salesPromotionRead },
 ] as const;
 

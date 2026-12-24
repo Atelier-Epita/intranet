@@ -264,7 +264,7 @@ describe('catalogue tree', () => {
     await menu(u, 'Marquage', 'Ajouter un produit');
     const dialog = await screen.findByRole('dialog', { name: 'Nouveau produit' });
     await waitFor(() =>
-      expect(within(dialog).getByRole('textbox', { name: 'Unité' })).toHaveValue('pièce'),
+      expect(within(dialog).getByRole('button', { name: 'pièce Unité' })).toBeInTheDocument(),
     );
     await u.click(within(dialog).getByText('Personnalisation'));
     expect(await within(dialog).findByText('Texte à graver')).toBeInTheDocument();

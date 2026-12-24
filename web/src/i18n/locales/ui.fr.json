@@ -29,7 +29,9 @@
     "saving": "Enregistrement…",
     "cancel": "Annuler",
     "fixErrors": "Corrigez les champs signalés puis réessayez.",
-    "choose": "Choisir…"
+    "choose": "Choisir…",
+    "otherUnit": "Autre unité…",
+    "unitName": "Nom de l'unité"
   },
   "table": {
     "loading": "Chargement…",

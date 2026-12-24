@@ -1,4 +1,5 @@
 import type {
+  Attribute,
   AttributeType,
   Category,
   CategoryDefaults,
@@ -19,7 +20,9 @@ import {
   tasksInput,
   taskValues,
 } from './optionForm';
+import { type RuleValues, ruleInput, ruleValues } from './pricing';
 import { recode } from './recode';
+import { canBeAxis } from './variantForm';
 
 const KEY_RE = /^[a-z][a-z0-9_]{0,39}$/;
 export const MAX_ATTRIBUTES = 30;
@@ -31,6 +34,8 @@ export interface AttributeValues {
   required: boolean;
   /** Enum options, one per line or comma-separated. */
   options: string;
+  /** Axis of the variants of the new articles. */
+  variant: boolean;
 }
 
 /** Default settings; '' and an empty list keep the ones of the parent. */
@@ -40,6 +45,8 @@ export interface DefaultsValues {
   vat: string;
   sourcing: Sourcing | '';
   tasks: TaskValues[];
+  rule: RuleValues;
+  cost_vat: string;
 }
 
 export interface CategoryValues {
@@ -52,19 +59,23 @@ export interface CategoryValues {
   defaults: DefaultsValues;
 }
 
+export const attributeValues = (attributes: readonly Attribute[]): AttributeValues[] =>
+  attributes.map((a) => ({
+    key: a.key,
+    label: a.label,
+    type: a.type,
+    required: a.required,
+    options: (a.options ?? []).join('\n'),
+    variant: a.variant ?? false,
+  }));
+
 /** Form state of a category; `parent` is the one of a new category. */
-export function categoryValues(c?: Category, parent = ''): CategoryValues {
+export function categoryValues(c?: Category, parent = '', lang = 'fr'): CategoryValues {
   return {
     name: c?.name ?? '',
     description: c?.description ?? '',
     parent_id: c?.parent_id ?? parent,
-    attributes: (c?.attributes ?? []).map((a) => ({
-      key: a.key,
-      label: a.label,
-      type: a.type,
-      required: a.required,
-      options: (a.options ?? []).join('\n'),
-    })),
+    attributes: attributeValues(c?.attributes ?? []),
     option_groups: groupValues(c?.option_groups),
     fields: fieldValues(c?.fields),
     defaults: {
@@ -73,6 +84,11 @@ export function categoryValues(c?: Category, parent = ''): CategoryValues {
       vat: typeof c?.defaults?.vat_rate_bp === 'number' ? String(c.defaults.vat_rate_bp) : '',
       sourcing: c?.defaults?.sourcing ?? '',
       tasks: taskValues(c?.defaults?.tasks),
+      rule: ruleValues(c?.defaults?.pricing, '', lang),
+      cost_vat:
+        typeof c?.defaults?.cost_vat_rate_bp === 'number'
+          ? String(c.defaults.cost_vat_rate_bp)
+          : '',
     },
   };
 }
@@ -95,6 +111,8 @@ function defaultsInput(v: DefaultsValues, errors: FieldErrors): CategoryDefaults
     vat_rate_bp: v.vat ? Number(v.vat) : null,
     sourcing: v.sourcing,
     tasks: tasksInput(v.tasks, errors, 'defaults.tasks'),
+    pricing: ruleInput(v.rule, 'defaults.pricing.', errors, { typed: false }),
+    cost_vat_rate_bp: v.cost_vat ? Number(v.cost_vat) : null,
   };
 }
 
@@ -122,6 +140,7 @@ export function categoryInput(
       type: a.type,
       required: a.required,
       ...(a.type === 'enum' ? { options } : {}),
+      ...(a.variant && canBeAxis(a) && { variant: true }),
     };
   });
   const option_groups = groupsInput(v.option_groups, errors);
@@ -146,5 +165,6 @@ export function categoryInput(
 export const categoryFieldErrors = (errors: FieldErrors) =>
   recode(errors, (key, code) => {
     if (code === 'format' && /^attributes\[\d+\]\.key$/.test(key)) return 'attribute_key';
+    if (code === 'range' && key === 'defaults.pricing.value') return 'markup';
     return optionErrorCode(key, code) ?? code;
   });

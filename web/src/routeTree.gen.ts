@@ -69,7 +69,6 @@ import { Route as AppProjectsNewRouteImport } from './routes/app/projects/new'
 import { Route as AppQCodeRouteImport } from './routes/app/q.$code'
 import { Route as AppSIdRouteImport } from './routes/app/s.$id'
 import { Route as AppSalesIndexRouteImport } from './routes/app/sales/index'
-import { Route as AppSalesCategoriesRouteImport } from './routes/app/sales/categories'
 import { Route as AppSalesDashboardRouteImport } from './routes/app/sales/dashboard'
 import { Route as AppSalesOrdersRouteImport } from './routes/app/sales/orders'
 import { Route as AppSalesPromotionsRouteImport } from './routes/app/sales/promotions'
@@ -403,11 +402,6 @@ const AppSalesIndexRoute = AppSalesIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppSalesRoute,
 } as any)
-const AppSalesCategoriesRoute = AppSalesCategoriesRouteImport.update({
-  id: '/categories',
-  path: '/categories',
-  getParentRoute: () => AppSalesRoute,
-} as any)
 const AppSalesDashboardRoute = AppSalesDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -636,7 +630,6 @@ export interface FileRoutesByFullPath {
   '/app/projects/new': typeof AppProjectsNewRoute
   '/app/q/$code': typeof AppQCodeRoute
   '/app/s/$id': typeof AppSIdRoute
-  '/app/sales/categories': typeof AppSalesCategoriesRoute
   '/app/sales/dashboard': typeof AppSalesDashboardRoute
   '/app/sales/orders': typeof AppSalesOrdersRoute
   '/app/sales/promotions': typeof AppSalesPromotionsRoute
@@ -726,7 +719,6 @@ export interface FileRoutesByTo {
   '/app/projects/new': typeof AppProjectsNewRoute
   '/app/q/$code': typeof AppQCodeRoute
   '/app/s/$id': typeof AppSIdRoute
-  '/app/sales/categories': typeof AppSalesCategoriesRoute
   '/app/sales/dashboard': typeof AppSalesDashboardRoute
   '/app/sales/orders': typeof AppSalesOrdersRoute
   '/app/sales/promotions': typeof AppSalesPromotionsRoute
@@ -823,7 +815,6 @@ export interface FileRoutesById {
   '/app/projects/new': typeof AppProjectsNewRoute
   '/app/q/$code': typeof AppQCodeRoute
   '/app/s/$id': typeof AppSIdRoute
-  '/app/sales/categories': typeof AppSalesCategoriesRoute
   '/app/sales/dashboard': typeof AppSalesDashboardRoute
   '/app/sales/orders': typeof AppSalesOrdersRoute
   '/app/sales/promotions': typeof AppSalesPromotionsRoute
@@ -920,7 +911,6 @@ export interface FileRouteTypes {
     | '/app/projects/new'
     | '/app/q/$code'
     | '/app/s/$id'
-    | '/app/sales/categories'
     | '/app/sales/dashboard'
     | '/app/sales/orders'
     | '/app/sales/promotions'
@@ -1010,7 +1000,6 @@ export interface FileRouteTypes {
     | '/app/projects/new'
     | '/app/q/$code'
     | '/app/s/$id'
-    | '/app/sales/categories'
     | '/app/sales/dashboard'
     | '/app/sales/orders'
     | '/app/sales/promotions'
@@ -1106,7 +1095,6 @@ export interface FileRouteTypes {
     | '/app/projects/new'
     | '/app/q/$code'
     | '/app/s/$id'
-    | '/app/sales/categories'
     | '/app/sales/dashboard'
     | '/app/sales/orders'
     | '/app/sales/promotions'
@@ -1582,13 +1570,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSalesIndexRouteImport
       parentRoute: typeof AppSalesRoute
     }
-    '/app/sales/categories': {
-      id: '/app/sales/categories'
-      path: '/categories'
-      fullPath: '/app/sales/categories'
-      preLoaderRoute: typeof AppSalesCategoriesRouteImport
-      parentRoute: typeof AppSalesRoute
-    }
     '/app/sales/dashboard': {
       id: '/app/sales/dashboard'
       path: '/dashboard'
@@ -1961,7 +1942,6 @@ const AppFinanceRouteWithChildren = AppFinanceRoute._addFileChildren(
 )
 
 interface AppSalesRouteChildren {
-  AppSalesCategoriesRoute: typeof AppSalesCategoriesRoute
   AppSalesDashboardRoute: typeof AppSalesDashboardRoute
   AppSalesOrdersRoute: typeof AppSalesOrdersRoute
   AppSalesPromotionsRoute: typeof AppSalesPromotionsRoute
@@ -1969,7 +1949,6 @@ interface AppSalesRouteChildren {
 }
 
 const AppSalesRouteChildren: AppSalesRouteChildren = {
-  AppSalesCategoriesRoute: AppSalesCategoriesRoute,
   AppSalesDashboardRoute: AppSalesDashboardRoute,
   AppSalesOrdersRoute: AppSalesOrdersRoute,
   AppSalesPromotionsRoute: AppSalesPromotionsRoute,

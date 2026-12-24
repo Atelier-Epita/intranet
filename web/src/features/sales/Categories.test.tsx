@@ -1,31 +1,22 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { Permissions } from '../../lib/permissions';
-import { mockApi, noContent, page, problem } from '../../test/app';
+import { mockApi, page, problem } from '../../test/app';
 import { renderWithRouter } from '../../test/router';
 import { category, effective, SELLER } from '../../test/salesFixtures';
 import { chooseOption } from '../../test/ui';
-import { CategoriesPage } from './CategoriesPage';
+import { CatalogueHome } from './CatalogueHome';
 
 const B = '/v1/sales/categories';
 const box = (scope: HTMLElement, name: string | RegExp) =>
   within(scope).getByRole('textbox', { name });
 
-describe('CategoriesPage', () => {
-  it('lists categories read-only', async () => {
-    mockApi({ [`GET ${B}`]: page([category()]) });
-    renderWithRouter(<CategoriesPage />, { permissions: [Permissions.salesProductRead] });
-    expect(await screen.findByRole('rowheader', { name: 'Textile' })).toBeInTheDocument();
-    expect(screen.getByText('Taille, Matière')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Nouvelle catégorie' })).not.toBeInTheDocument();
-  });
-
+describe('category form', () => {
   it('creates a category with an enum attribute', async () => {
     const user = userEvent.setup();
     const api = mockApi({ [`GET ${B}`]: page([]), [`POST ${B}`]: category() });
-    renderWithRouter(<CategoriesPage />, {
-      url: '/app/sales/categories?modal=category&id=new',
+    renderWithRouter(<CatalogueHome />, {
+      url: '/app/sales?modal=category&id=new',
       permissions: SELLER,
     });
     const dialog = await screen.findByRole('dialog', { name: 'Nouvelle catégorie' });
@@ -45,7 +36,15 @@ describe('CategoriesPage', () => {
       parent_id: '',
       option_groups: [],
       fields: [],
-      defaults: { kind: '', unit: '', vat_rate_bp: null, sourcing: '', tasks: [] },
+      defaults: {
+        kind: '',
+        unit: '',
+        vat_rate_bp: null,
+        sourcing: '',
+        tasks: [],
+        pricing: { mode: '', value: 0 },
+        cost_vat_rate_bp: null,
+      },
       attributes: [
         {
           key: 'taille_du_col',
@@ -70,14 +69,16 @@ describe('CategoriesPage', () => {
       }),
       [`POST ${B}`]: category(),
     });
-    renderWithRouter(<CategoriesPage />, {
-      url: '/app/sales/categories?modal=category&id=new',
+    renderWithRouter(<CatalogueHome />, {
+      url: '/app/sales?modal=category&id=new',
       permissions: SELLER,
     });
     const dialog = await screen.findByRole('dialog', { name: 'Nouvelle catégorie' });
     await user.type(box(dialog, /^Nom/), 'Sweats');
     await chooseOption(user, 'Catégorie parente', 'Textile', dialog);
-    expect(await within(dialog).findByText('Taille')).toBeInTheDocument();
+    expect(
+      await within(dialog).findByRole('button', { name: 'Personnaliser « Taille »' }),
+    ).toBeInTheDocument();
     await user.click(within(dialog).getByText("Groupes d'options"));
     expect(await within(dialog).findByText('Emballage')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Ajouter un groupe' }));
@@ -91,11 +92,10 @@ describe('CategoriesPage', () => {
     await user.type(box(dialog, 'Maximum'), '3');
     await user.type(box(dialog, 'Champ 1'), 'Texte');
     await user.click(within(dialog).getByText('Réglages par défaut'));
-    expect(await within(dialog).findByRole('textbox', { name: 'Unité' })).toHaveAttribute(
-      'placeholder',
-      'lot',
-    );
-    await chooseOption(user, 'TVA', /5,5/, dialog);
+    expect(
+      await within(dialog).findByRole('button', { name: /Hérité : lot Unité$/ }),
+    ).toBeInTheDocument();
+    await chooseOption(user, 'TVA à la vente', /5,5/, dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(api.find(`POST ${B}`)).toHaveLength(1));
     expect(api.find(`POST ${B}`)[0]?.body).toMatchObject({
@@ -120,8 +120,8 @@ describe('CategoriesPage', () => {
         fields: { parent_id: 'self_required', 'option_groups[0].category_id': 'self_required' },
       }),
     });
-    renderWithRouter(<CategoriesPage />, {
-      url: '/app/sales/categories?modal=category&id=C1',
+    renderWithRouter(<CatalogueHome />, {
+      url: '/app/sales?modal=category&id=C1',
       permissions: SELLER,
     });
     const dialog = await screen.findByRole('dialog', { name: 'Textile' });
@@ -136,8 +136,8 @@ describe('CategoriesPage', () => {
       [`GET ${B}/C1`]: category(),
       [`PUT ${B}/C1`]: problem(409, 'schema_breaks_products'),
     });
-    renderWithRouter(<CategoriesPage />, {
-      url: '/app/sales/categories?modal=category&id=C1',
+    renderWithRouter(<CatalogueHome />, {
+      url: '/app/sales?modal=category&id=C1',
       permissions: SELLER,
     });
     const dialog = await screen.findByRole('dialog', { name: 'Textile' });
@@ -148,29 +148,56 @@ describe('CategoriesPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('deletes then restores from the trash', async () => {
+  it('customises an inherited attribute', async () => {
+    const user = userEvent.setup();
+    const child = category({ id: 'C2', name: 'Sweats', parent_id: 'C1', attributes: [] });
+    const api = mockApi({
+      [`GET ${B}`]: page([category(), child]),
+      [`GET ${B}/C2`]: child,
+      [`GET ${B}/C1/effective`]: effective(),
+      [`PUT ${B}/C2`]: child,
+    });
+    renderWithRouter(<CatalogueHome />, {
+      url: '/app/sales?modal=category&id=C2',
+      permissions: SELLER,
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Sweats' });
+    await user.click(
+      await within(dialog).findByRole('button', { name: 'Personnaliser « Taille »' }),
+    );
+    expect(box(dialog, /Clé/)).toBeDisabled();
+    await user.type(box(dialog, /Choix possibles/), '{Enter}XXXL');
+    await user.click(within(dialog).getByRole('checkbox', { name: /Se choisit à la vente/ }));
+    await user.click(within(dialog).getByText('Réglages par défaut'));
+    await chooseOption(user, 'Prix de vente', 'Coût + pourcentage', dialog);
+    await user.type(box(dialog, /Pourcentage ajouté/), '50');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(api.find(`PUT ${B}/C2`)).toHaveLength(1));
+    expect(api.find(`PUT ${B}/C2`)[0]?.body).toMatchObject({
+      attributes: [{ key: 'size', options: ['S', 'M', 'XXXL'], variant: true }],
+      defaults: { pricing: { mode: 'percent', value: 5000 } },
+    });
+  });
+
+  it('restores a deleted category', async () => {
     const user = userEvent.setup();
     const api = mockApi({
       [`GET ${B}`]: (c: { query: URLSearchParams }) =>
-        page([category(c.query.get('deleted') ? { deleted_at: '2026-01-02T00:00:00Z' } : {})]),
-      [`DELETE ${B}/C1`]: noContent(),
-      [`POST ${B}/C1/restore`]: category(),
+        page(
+          c.query.get('deleted')
+            ? [category({ id: 'C9', name: 'Ancienne', deleted_at: '2026-01-02T00:00:00Z' })]
+            : [category()],
+        ),
+      [`POST ${B}/C9/restore`]: category(),
     });
-    renderWithRouter(<CategoriesPage />, { permissions: SELLER });
-    await screen.findByRole('rowheader', { name: 'Textile' });
-    await user.click(screen.getByRole('button', { name: /Actions/ }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Supprimer' }));
-    const dialog = await screen.findByRole('dialog', { name: /Supprimer la catégorie/ });
-    await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
-    await waitFor(() => expect(api.find(`DELETE ${B}/C1`)).toHaveLength(1));
-    await user.click(screen.getByRole('switch', { name: 'Corbeille' }));
-    await waitFor(() =>
-      expect(api.calls.some((c) => c.query.get('deleted') === 'true')).toBe(true),
-    );
-    await user.click(await screen.findByRole('button', { name: /Actions/ }));
+    renderWithRouter(<CatalogueHome />, { url: '/app/sales', permissions: SELLER });
+    await user.click(await screen.findByRole('button', { name: 'Catégories supprimées' }));
+    const trash = await screen.findByRole('dialog', { name: 'Catégories supprimées' });
+    await within(trash).findByRole('rowheader', { name: 'Ancienne' });
+    await user.click(within(trash).getByRole('button', { name: /Actions/ }));
     await user.click(await screen.findByRole('menuitem', { name: 'Restaurer' }));
     const restore = await screen.findByRole('dialog', { name: /Restaurer la catégorie/ });
     await user.click(within(restore).getByRole('button', { name: 'Restaurer' }));
-    await waitFor(() => expect(api.find(`POST ${B}/C1/restore`)).toHaveLength(1));
+    await waitFor(() => expect(api.find(`POST ${B}/C9/restore`)).toHaveLength(1));
   });
 });

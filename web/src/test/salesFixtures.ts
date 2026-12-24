@@ -8,6 +8,7 @@ import type {
   Product,
   ProductConfiguration,
   Promotion,
+  Variant,
 } from '../api/salesTypes';
 import { Permissions } from '../lib/permissions';
 
@@ -41,6 +42,18 @@ export function effective(o: Partial<EffectiveCategory> = {}): EffectiveCategory
   return { attributes: category().attributes, option_groups: [], fields: [], defaults: {}, ...o };
 }
 
+/** Size S of `product()`, at the price of the article. */
+export function variant(o: Partial<Variant> = {}): Variant {
+  return {
+    sku: 'TS-01-S',
+    values: { size: 'S' },
+    pricing: { mode: 'inherit', value: 0 },
+    price_cents: 1250,
+    active: true,
+    ...o,
+  };
+}
+
 export function product(o: Partial<Product> = {}): Product {
   return {
     id: 'P1',
@@ -52,6 +65,8 @@ export function product(o: Partial<Product> = {}): Product {
     kind: 'good',
     unit: 'pièce',
     price_cents: 1250,
+    pricing: { mode: 'fixed', value: 0 },
+    cost_vat_rate_bp: 0,
     vat_rate_bp: 2000,
     active: true,
     category_id: 'C1',
@@ -60,7 +75,7 @@ export function product(o: Partial<Product> = {}): Product {
     inventory_item_id: '',
     attributes: { material: 'Coton' },
     variant_axes: ['size'],
-    variants: [{ sku: 'TS-01-S', values: { size: 'S' }, price_delta_cents: 0, active: true }],
+    variants: [variant()],
     components: [],
     tasks: [],
     option_groups: [],

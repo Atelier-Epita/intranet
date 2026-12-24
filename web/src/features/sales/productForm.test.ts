@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Attribute, Product } from '../../api/salesTypes';
+import { product as base, variant } from '../../test/salesFixtures';
+import { checkAttribute } from './attributeValues';
 import {
-  checkAttribute,
-  deltaToInput,
-  parseDelta,
+  defaultValues,
   productInput,
   productValues,
+  reprefill,
   salesFieldErrors,
+  webUrl,
 } from './productForm';
+import type { VariantValues } from './variantForm';
 
 const schema: Attribute[] = [
   { key: 'size', label: 'Taille', type: 'enum', required: true, options: ['S', 'M', 'L'] },
@@ -17,47 +20,21 @@ const schema: Attribute[] = [
   { key: 'note', label: 'Note', type: 'text', required: false },
 ];
 
-function product(o: Partial<Product> = {}): Product {
-  return {
-    id: 'P1',
-    version: 1,
-    position: 0,
-    sku: 'TS-01',
-    name: 'T-shirt',
-    description: '',
-    kind: 'good',
-    unit: 'pièce',
-    price_cents: 1250,
-    vat_rate_bp: 2000,
-    active: true,
-    category_id: 'C1',
-    supplier_id: '',
-    supplier_ref: '',
-    inventory_item_id: '',
+const product = (o: Partial<Product> = {}) =>
+  base({
     attributes: { weight: '0.2' },
-    variant_axes: ['size'],
-    variants: [{ sku: 'TS-01-S', values: { size: 'S' }, price_delta_cents: -150, active: true }],
-    components: [],
+    variants: [variant({ pricing: { mode: 'fixed', value: 1100 } })],
     tasks: [{ name: 'Presser', mode: 'per_unit' }],
-    option_groups: [],
-    fields: [],
-    created_by: 'kc-1',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
     ...o,
-  };
-}
-
-describe('price deltas', () => {
-  it('formats and parses signed amounts', () => {
-    expect(deltaToInput(-150)).toBe('-1,50');
-    expect(deltaToInput(200, 'en')).toBe('2.00');
-    expect(deltaToInput(0)).toBe('');
-    expect(parseDelta('')).toBe(0);
-    expect(parseDelta('-1,50')).toBe(-150);
-    expect(parseDelta('+2')).toBe(200);
-    expect(parseDelta('abc')).toBeUndefined();
   });
+const row = (o: Partial<VariantValues>): VariantValues => ({
+  sku: 'X',
+  values: {},
+  cost: '',
+  rule: { mode: 'inherit', value: '' },
+  inventory_item_id: '',
+  active: true,
+  ...o,
 });
 
 describe('checkAttribute', () => {
@@ -78,7 +55,7 @@ describe('productInput', () => {
   it('round-trips a product with variants and tasks', () => {
     const v = productValues(product());
     expect(v.price).toBe('12,50');
-    expect(v.variants[0]?.delta).toBe('-1,50');
+    expect(v.variants[0]?.rule).toEqual({ mode: 'fixed', value: '11,00' });
     const { input, errors } = productInput(v, schema);
     expect(errors).toEqual({});
     expect(input).toMatchObject({
@@ -88,7 +65,10 @@ describe('productInput', () => {
       cost_cents: null,
       attributes: { weight: '0.2' },
       variant_axes: ['size'],
-      variants: [{ sku: 'TS-01-S', values: { size: 'S' }, price_delta_cents: -150 }],
+      pricing: { mode: 'fixed', value: 0 },
+      variants: [
+        { sku: 'TS-01-S', values: { size: 'S' }, pricing: { mode: 'fixed', value: 1100 } },
+      ],
       tasks: [{ name: 'Presser', mode: 'per_unit' }],
     });
   });
@@ -127,30 +107,23 @@ describe('productInput', () => {
 
   it('checks variants against the axes', () => {
     const v = productValues(product());
-    v.variants.push({
-      sku: 'TS-01-S',
-      values: {},
-      delta: 'x',
-      inventory_item_id: '',
-      active: true,
-    });
-    v.variants.push({
-      sku: '',
-      values: { size: 'XL' },
-      delta: '',
-      inventory_item_id: '',
-      active: true,
-    });
+    v.variants.push(row({ sku: 'TS-01-S', cost: 'x', rule: { mode: 'fixed', value: '' } }));
+    // A value of its own is offered on the article.
+    v.variants.push(row({ sku: '', values: { size: 'XL' } }));
     const { errors } = productInput(v, schema);
     expect(errors).toMatchObject({
       'variants[1].sku': 'duplicate',
       'variants[1].values.size': 'required',
-      'variants[1].price_delta_cents': 'amount',
+      'variants[1].cost_cents': 'amount',
+      'variants[1].pricing.value': 'required',
       'variants[2].sku': 'required',
-      'variants[2].values.size': 'oneof',
     });
+    expect(errors).not.toHaveProperty('variants[2].values.size');
+    const own = productValues(product());
+    own.options = { size: ['S', 'XL'] };
+    expect(productInput(own, schema).input?.attribute_options).toEqual({ size: ['S', 'XL'] });
     const noAxes = productInput({ ...productValues(product()), variant_axes: [] }, schema);
-    expect(noAxes.errors.variants).toBe('requires_axes');
+    expect(noAxes.input?.variants).toEqual([]);
     const bundle = productValues(product());
     bundle.components = [{ product_id: 'P2', variant_sku: '', quantity: '1' }];
     expect(productInput(bundle, schema).errors.components).toBe('bundle_with_variants');
@@ -165,7 +138,54 @@ describe('productInput', () => {
     expect(input?.attributes).toEqual({ weight: '1.5' });
     expect(input?.components).toEqual([{ product_id: 'P2', variant_sku: 'MUG-B', quantity: 2 }]);
     expect(input?.cost_cents).toBe(300);
-    expect(productInput(productValues(product()), []).errors.variants).toBe('requires_axes');
+    // The new category does not have the axis any more.
+    expect(productInput(productValues(product()), []).input?.variant_axes).toEqual([]);
+  });
+});
+
+describe('prices of a product', () => {
+  const values = (o: Partial<ReturnType<typeof productValues>>) => ({
+    ...productValues(product({ variants: [], variant_axes: [] })),
+    ...o,
+  });
+
+  it('sends the rule with its value and needs a cost', () => {
+    const rule = { mode: 'percent', value: '150' } as const;
+    expect(productInput(values({ rule }), schema).errors).toEqual({ cost_cents: 'cost_required' });
+    expect(
+      productInput(values({ rule, cost: '9,78', cost_vat: '2000', price: '' }), schema).input,
+    ).toMatchObject({
+      pricing: { mode: 'percent', value: 15000 },
+      cost_cents: 978,
+      cost_vat_rate_bp: 2000,
+    });
+    const bad = productInput(values({ rule: { mode: 'amount', value: '-1' }, cost: '1' }), schema);
+    expect(bad.errors).toEqual({ 'pricing.value': 'amount' });
+  });
+
+  it('only accepts web addresses for the retailer', () => {
+    expect(webUrl(' https://shop.example/a ')).toBe('https://shop.example/a');
+    expect(webUrl('javascript:alert(1)')).toBeUndefined();
+    expect(webUrl('shop.example')).toBeUndefined();
+    expect(productInput(values({ supplier_url: 'shop' }), schema).errors).toEqual({
+      supplier_url: 'web_url',
+    });
+  });
+
+  it('starts from the settings of the category until they are changed', () => {
+    const axis = { ...(schema[0] as Attribute), variant: true };
+    const next = defaultValues(
+      { pricing: { mode: 'percent', value: 5000 }, cost_vat_rate_bp: 2000 },
+      [axis, ...schema.slice(1)],
+    );
+    expect(next).toMatchObject({
+      rule: { mode: 'inherit' },
+      cost_vat: '2000',
+      variant_axes: ['size'],
+    });
+    const v = { ...productValues(), cost_vat: '1000' };
+    expect(reprefill(v, defaultValues(), next)).toMatchObject({ variant_axes: ['size'] });
+    expect(reprefill(v, defaultValues(), next)).not.toHaveProperty('cost_vat');
   });
 });
 
@@ -180,6 +200,8 @@ describe('salesFieldErrors', () => {
         'components[0].quantity': 'range',
         price_cents: 'range',
         supplier_id: 'format',
+        supplier_url: 'url',
+        'variants[0].pricing.value': 'range',
       }),
     ).toEqual({
       sku: 'sku_format',
@@ -189,6 +211,8 @@ describe('salesFieldErrors', () => {
       'components[0].quantity': 'quantity_range',
       price_cents: 'amount',
       supplier_id: 'format',
+      supplier_url: 'web_url',
+      'variants[0].pricing.value': 'markup',
     });
   });
 });

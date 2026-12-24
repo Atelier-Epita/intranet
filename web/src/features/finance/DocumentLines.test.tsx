@@ -109,7 +109,7 @@ describe('designation of a line', () => {
     const user = userEvent.setup();
     const [small] = product().variants;
     if (!small) throw new Error('no variant');
-    const large = { ...small, sku: 'TS-01-L', values: { size: 'L' }, price_delta_cents: 200 };
+    const large = { ...small, sku: 'TS-01-L', values: { size: 'L' }, price_cents: 1450 };
     const old = { ...small, sku: 'TS-01-XS', values: { size: 'XS' }, active: false };
     mockApi({
       ...catalogue,

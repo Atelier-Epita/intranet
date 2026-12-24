@@ -2,11 +2,11 @@ import { useTranslation } from 'react-i18next';
 import type { Product } from '../../api/salesTypes';
 import type { Column } from '../../components/data-table/DataTable';
 import { StatusBadge } from '../../components/StatusBadge';
-import { formatMoney } from '../../lib/money';
+import { ProductPrice } from './ProductPrice';
 
 /** Columns of the product list; `categoryName` resolves a category id. */
 export function useProductColumns(categoryName: (id?: string) => string): Column<Product>[] {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   return [
     {
       id: 'name',
@@ -34,7 +34,7 @@ export function useProductColumns(categoryName: (id?: string) => string): Column
     {
       id: 'price',
       header: t('sales.products.priceHT'),
-      cell: (p) => formatMoney(p.price_cents, i18n.language),
+      cell: (p) => <ProductPrice product={p} />,
     },
     {
       id: 'variants',

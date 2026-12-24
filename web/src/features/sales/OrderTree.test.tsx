@@ -6,6 +6,7 @@ import { type ApiCall, mockApi, page, problem } from '../../test/app';
 import { financeBase } from '../../test/financeFixtures';
 import { currentSearch, renderWithRouter } from '../../test/router';
 import {
+  asset,
   CONFIGURATION,
   effective,
   OPTION_CATEGORIES,
@@ -15,6 +16,7 @@ import {
   product,
   promotion,
   SELLER,
+  variant,
 } from '../../test/salesFixtures';
 import { chooseOption, pickAsync } from '../../test/ui';
 import { OrdersPage } from './OrdersPage';
@@ -72,6 +74,54 @@ const save = (user: UserEvent, dialog: HTMLElement, name = 'Enregistrer') =>
 const line = (dialog: HTMLElement, n: string) =>
   within(dialog).getByRole('group', { name: `Ligne ${n}` });
 const bodyOf = (call: ApiCall | undefined) => call?.body as OrderInput;
+
+describe('variant of a line', () => {
+  it('offers the couples that exist, with their price and pictures', async () => {
+    const user = userEvent.setup();
+    const of = (colour: string, size: string, price_cents: number) =>
+      variant({ sku: `SW-${colour}-${size}`, values: { colour, size }, price_cents });
+    const sweat = product({
+      variant_axes: ['colour', 'size'],
+      variants: [of('Blanc', 'L', 1761), of('Blanc', 'XXXL', 1812), of('Marine', 'L', 1761)],
+    });
+    const colours = { key: 'colour', label: 'Couleur', type: 'enum', required: false } as const;
+    const api = mockApi({
+      ...base,
+      [`GET ${B}/products`]: page([sweat]),
+      [`GET ${B}/products/P1`]: sweat,
+      [`GET ${B}/products/P1/configuration`]: { fields: [], option_groups: [] },
+      [`GET ${B}/products/P1/assets`]: page([
+        asset({ id: 'A1', role: 'reference', name: 'Blanc', values: { colour: 'Blanc' } }),
+        asset({ id: 'A2', role: 'reference', name: 'Marine', values: { colour: 'Marine' } }),
+      ]),
+      [`GET ${B}/categories/C1/effective`]: effective({
+        attributes: [colours, { ...colours, key: 'size', label: 'Taille' }],
+      }),
+      [`POST ${B}/orders`]: order(),
+    });
+    const { dialog } = await open();
+    await chooseOption(user, 'Site', 'Paris');
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter une ligne' }));
+    await pickAsync(user, 'Produit du catalogue', 'tsh', /T-shirt/, dialog);
+    await chooseOption(user, /Taille/, /^XXXL/, dialog);
+    const price = within(dialog).getByRole('textbox', { name: /^Prix/ });
+    expect(price).toHaveValue('18,12');
+    const pictures = await within(dialog).findByRole('list', { name: 'Références visuelles' });
+    expect(within(pictures).getAllByRole('listitem')).toHaveLength(1);
+
+    // Navy does not exist in XXXL: the line moves to a size that does.
+    await user.click(within(dialog).getByRole('button', { name: /Couleur/ }));
+    const navy = await screen.findByRole('option', { name: /Marine/ });
+    expect(navy).toHaveTextContent("N'existe pas en XXXL");
+    await user.click(navy);
+    await waitFor(() => expect(price).toHaveValue('17,61'));
+    await save(user, dialog);
+    await waitFor(() => expect(api.find(`POST ${B}/orders`)).toHaveLength(1));
+    const [sold] = bodyOf(api.find(`POST ${B}/orders`)[0]).lines;
+    expect(sold).toMatchObject({ product_id: 'P1', variant_sku: 'SW-Marine-L' });
+    expect(sold).not.toHaveProperty('unit_price_cents');
+  });
+});
 
 describe('order lines with options', () => {
   it('adds an option of an accepted group, with its own quantity and text', async () => {

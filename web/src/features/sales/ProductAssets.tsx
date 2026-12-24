@@ -10,6 +10,8 @@ import {
   type AssetInput,
   type AssetRole,
   type AssetScope,
+  type Attribute,
+  type Product,
 } from '../../api/salesTypes';
 import { ProblemAlert } from '../../app/ProblemAlert';
 import { useSession } from '../../app/SessionContext';
@@ -47,12 +49,24 @@ const ACCEPT = [
 ];
 
 /** Files attached to a product (designs, quote texts, references): upload, open, edit, delete. */
-export function ProductAssets({ productId }: { productId: string }) {
+export function ProductAssets({
+  product,
+  schema = [],
+}: {
+  product: Product;
+  /** Names the axes of the variants. */
+  schema?: readonly Attribute[];
+}) {
+  const productId = product.id;
   const { t } = useTranslation();
   const { can } = useSession();
   const client = useQueryClient();
   const confirm = useConfirmDelete();
-  const [target, setTarget] = useFormValues<AssetTarget>({ role: 'design', scope: 'order' });
+  const [target, setTarget] = useFormValues<AssetTarget>({
+    role: 'design',
+    scope: 'order',
+    values: {},
+  });
   const [editing, setEditing] = useState<Asset | null>(null);
   const [error, setError] = useState<unknown>(null);
   const key = salesKeys.assets(productId);
@@ -124,7 +138,7 @@ export function ProductAssets({ productId }: { productId: string }) {
       {canUpload && (
         <div className="flex flex-col gap-3 rounded-lg bg-secondary p-3">
           <div className="grid @md:grid-cols-2 gap-3">
-            <TargetFields value={target} onChange={setTarget} />
+            <TargetFields value={target} onChange={setTarget} product={product} schema={schema} />
           </div>
           <FileUpload
             label={t('sales.assets.upload')}
@@ -162,6 +176,16 @@ export function ProductAssets({ productId }: { productId: string }) {
             header: t('sales.assets.fields.role'),
             cell: (a) => t(`sales.assets.roles.${a.role}`),
           },
+          ...(product.variants.length > 0
+            ? [
+                {
+                  id: 'variant',
+                  header: t('sales.assets.fields.variant'),
+                  cell: (a: Asset) =>
+                    Object.values(a.values ?? {}).join(' / ') || t('sales.assets.everyVariant'),
+                },
+              ]
+            : []),
           {
             id: 'scope',
             header: t('sales.assets.fields.scope'),
@@ -171,23 +195,33 @@ export function ProductAssets({ productId }: { productId: string }) {
         ]}
       />
       {editing && (
-        <AssetEditModal productId={productId} asset={editing} onClose={() => setEditing(null)} />
+        <AssetEditModal
+          product={product}
+          schema={schema}
+          asset={editing}
+          onClose={() => setEditing(null)}
+        />
       )}
     </section>
   );
 }
 
-type AssetTarget = Pick<AssetInput, 'role' | 'scope'>;
+type AssetTarget = Pick<AssetInput, 'role' | 'scope' | 'values'>;
 
 /** What a file is and what it applies to. */
 function TargetFields({
   value,
   onChange,
+  product,
+  schema,
 }: {
   value: AssetTarget;
   onChange: (patch: Partial<AssetTarget>) => void;
+  product: Product;
+  schema: readonly Attribute[];
 }) {
   const { t } = useTranslation();
+  const axes = product.variants.length > 0 ? product.variant_axes : [];
   return (
     <>
       <SelectField
@@ -202,16 +236,37 @@ function TargetFields({
         onChange={(scope) => onChange({ scope: scope as AssetScope })}
         options={ASSET_SCOPES.map((s) => ({ id: s, label: t(`sales.assets.scopes.${s}`) }))}
       />
+      {axes.map((axis) => {
+        const { [axis]: chosen = '', ...others } = value.values ?? {};
+        const all = t('sales.assets.everyVariant');
+        return (
+          <SelectField
+            key={axis}
+            label={schema.find((a) => a.key === axis)?.label ?? axis}
+            value={chosen}
+            placeholder={all}
+            onChange={(x) => onChange({ values: x ? { ...others, [axis]: x } : others })}
+            options={[
+              { id: '', label: all },
+              ...[...new Set(product.variants.map((v) => v.values[axis] ?? ''))]
+                .filter(Boolean)
+                .map((x) => ({ id: x, label: x })),
+            ]}
+          />
+        );
+      })}
     </>
   );
 }
 
 function AssetEditModal({
-  productId,
+  product,
+  schema,
   asset,
   onClose,
 }: {
-  productId: string;
+  product: Product;
+  schema: readonly Attribute[];
   asset: Asset;
   onClose: () => void;
 }) {
@@ -221,14 +276,15 @@ function AssetEditModal({
     role: asset.role,
     scope: asset.scope,
     notes: asset.notes,
+    values: asset.values ?? {},
   });
   const form = useFormSave({
     validate: () => ({
       input: { ...v, name: v.name.trim(), notes: v.notes.trim() },
       errors: { name: v.name.trim() ? undefined : 'required' },
     }),
-    save: (input) => updateAsset(productId, asset.id, input),
-    invalidate: [salesKeys.assets(productId)],
+    save: (input) => updateAsset(product.id, asset.id, input),
+    invalidate: [salesKeys.assets(product.id)],
     onSaved: onClose,
   });
   const field = bindFields(v, set, form.errors);
@@ -240,7 +296,12 @@ function AssetEditModal({
         maxLength={200}
         {...field('name')}
       />
-      <TargetFields value={v} onChange={set} />
+      {form.errors.values && (
+        <p role="alert" className="text-error-primary text-sm">
+          {t('sales.assets.noVariant')}
+        </p>
+      )}
+      <TargetFields value={v} onChange={set} product={product} schema={schema} />
       <TextAreaField
         label={t('sales.assets.fields.notes')}
         rows={3}

@@ -8,6 +8,7 @@ import { useErrorMessage } from '../../components/form/errors';
 export function rowEditor<T>(rows: readonly T[], onChange: (rows: T[]) => void) {
   return {
     add: (row: T) => onChange([...rows, row]),
+    addAll: (added: readonly T[]) => onChange([...rows, ...added]),
     update: (i: number, patch: Partial<T>) =>
       onChange(rows.map((row, j) => (j === i ? { ...row, ...patch } : row))),
     remove: (i: number) => onChange(rows.filter((_, j) => j !== i)),

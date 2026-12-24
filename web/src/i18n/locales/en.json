@@ -218,7 +218,11 @@
     "unknown": "This field no longer exists on the article.",
     "same_place": "This element is already at this place.",
     "already_inside": "This element is already there. Pick another destination, or show its content to reorder it.",
-    "self_required": "A required option group cannot contain the product asking for it: pick another category, or make the group optional."
+    "self_required": "A required option group cannot contain the product asking for it: pick another category, or make the group optional.",
+    "cost_required": "A cost is needed to compute the price.",
+    "no_category_pricing": "No category above this product has a price rule.",
+    "markup": "Invalid value (0 to 10,000%).",
+    "web_url": "Invalid address: it starts with https:// or http://."
   },
   "problem": {
     "label_too_small": "The QR address is too long for this format. Choose a larger label.",

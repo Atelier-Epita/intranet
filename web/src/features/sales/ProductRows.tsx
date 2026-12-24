@@ -1,103 +1,11 @@
 import { useTranslation } from 'react-i18next';
-import type { Attribute } from '../../api/salesTypes';
-import { CheckboxField, TextInput } from '../../components/form/fields';
+import { TextInput } from '../../components/form/fields';
 import { FilterSelect } from '../common/FilterSelect';
-import { AttributeInput, type ProductSectionProps } from './ProductSections';
-import { InventoryItemPicker, ProductPicker } from './pickers';
-import type { VariantValues } from './productForm';
+import { variantLabel } from './orderLines';
+import type { ProductSectionProps } from './ProductSections';
+import { ProductPicker } from './pickers';
 import { useProduct } from './queries';
 import { AddButton, RemoveButton, rowEditor, Section } from './rows';
-
-const EMPTY_VARIANT: VariantValues = {
-  sku: '',
-  values: {},
-  delta: '',
-  inventory_item_id: '',
-  active: true,
-};
-
-/** Variants: one row per combination of the axis values (own SKU, price delta, stock item). */
-export function VariantsSection({
-  v,
-  set,
-  errors,
-  schema,
-  canLinkStock,
-}: ProductSectionProps & { schema: readonly Attribute[]; canLinkStock: boolean }) {
-  const { t } = useTranslation();
-  const axes = schema.filter((a) => v.variant_axes.includes(a.key));
-  if (axes.length === 0 || v.components.length > 0) return null;
-  const rows = rowEditor(v.variants, (variants) => set({ variants }));
-  return (
-    <Section
-      title={t('sales.products.variants')}
-      hint={t('sales.products.variantsHint')}
-      error={errors.variants}
-    >
-      {v.variants.map((x, i) => {
-        const at = `variants[${i}].`;
-        const n = i + 1;
-        return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity before saving
-          <div key={i} className="flex flex-col gap-3 rounded-lg bg-secondary p-3">
-            <div className="grid @lg:grid-cols-3 gap-3">
-              <TextInput
-                label={t('sales.products.variantSku', { n })}
-                value={x.sku}
-                error={errors[`${at}sku`]}
-                maxLength={40}
-                onChange={(sku) => rows.update(i, { sku: sku.toUpperCase() })}
-              />
-              {axes.map((a) => (
-                <AttributeInput
-                  key={a.key}
-                  a={a}
-                  value={x.values[a.key] ?? ''}
-                  error={errors[`${at}values.${a.key}`]}
-                  onChange={(value) => rows.update(i, { values: { ...x.values, [a.key]: value } })}
-                />
-              ))}
-              <TextInput
-                label={t('sales.products.priceDelta')}
-                value={x.delta}
-                error={errors[`${at}price_delta_cents`]}
-                inputMode="decimal"
-                placeholder="0,00"
-                onChange={(delta) => rows.update(i, { delta })}
-              />
-            </div>
-            <div className="flex flex-wrap items-end gap-3">
-              {canLinkStock && (
-                <InventoryItemPicker
-                  className="min-w-56 flex-1"
-                  label={t('sales.products.fields.inventory_item_id')}
-                  value={x.inventory_item_id}
-                  error={errors[`${at}inventory_item_id`]}
-                  onChange={(id) => rows.update(i, { inventory_item_id: id })}
-                />
-              )}
-              <CheckboxField
-                className="mb-2"
-                label={t('sales.products.active')}
-                checked={x.active}
-                onChange={(active) => rows.update(i, { active })}
-              />
-              <RemoveButton
-                label={t('sales.products.removeVariant', { n })}
-                onPress={() => rows.remove(i)}
-              />
-            </div>
-          </div>
-        );
-      })}
-      <AddButton
-        label={t('sales.products.addVariant')}
-        isDisabled={v.variants.length >= 200}
-        onPress={() => rows.add({ ...EMPTY_VARIANT, sku: v.sku ? `${v.sku}-` : '' })}
-      />
-    </Section>
-  );
-}
 
 /** Bundle contents: products (and variants) sold together, with quantities. */
 export function ComponentsSection({
@@ -182,7 +90,7 @@ function VariantSelect({
       isDisabled={variants.length === 0}
       onChange={onChange}
       allLabel="—"
-      options={variants.map((v) => ({ id: v.sku, label: v.sku }))}
+      options={variants.map((v) => ({ id: v.sku, label: variantLabel(v) }))}
     />
   );
 }

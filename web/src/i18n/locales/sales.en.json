@@ -2,7 +2,6 @@
   "navLabel": "Sales sections",
   "sections": {
     "products": "Catalogue",
-    "categories": "Categories",
     "orders": "Orders",
     "promotions": "Promotions",
     "dashboard": "Dashboard"
@@ -57,33 +56,25 @@
       "name": "Name",
       "kind": "Type",
       "unit": "Unit",
-      "price": "Sale price excl. VAT (€)",
       "vat": "VAT",
-      "cost": "Cost price excl. VAT (€)",
+      "cost": "Supplier cost excl. VAT (€)",
       "active": "On sale",
       "category_id": "Category",
       "description": "Description",
       "supplier_id": "Supplier",
       "supplier_ref": "Supplier reference",
-      "inventory_item_id": "Stock item"
+      "inventory_item_id": "Stock item",
+      "supplier_url": "Page at the supplier"
     },
     "skuHint": "Optional. Capitals, digits, . _ -",
-    "priceHint": "Unit price before variants, e.g. 12.50.",
-    "costHint": "Optional, used for the margin.",
-    "unitPlaceholder": "piece, hour, m²…",
+    "costHint": "Purchase price excluding VAT.",
     "activeHint": "An inactive product stays in the catalogue but can no longer be added to an order.",
     "descriptionHint": "Shown on quotes and invoices.",
-    "categoryHint": "The category defines the product attributes. Changing it removes the variants.",
+    "categoryHint": "The category defines the attributes and settings of the product. Changing it removes the variants it does not allow.",
     "sourcing": "Sourcing",
     "attributes": "Attributes",
-    "attributesHint": "Default values of the product. Tick an attribute as an axis to make it vary between variants.",
-    "axes": "Variant axes (3 at most)",
+    "attributesHint": "Values of the product, copied to the order lines.",
     "variants": "Variants",
-    "variantsHint": "One row per combination sold, with its own SKU and an optional price difference.",
-    "variantSku": "SKU of variant {{n}}",
-    "priceDelta": "Price difference excl. VAT (€)",
-    "addVariant": "Add a variant",
-    "removeVariant": "Remove variant {{n}}",
     "components": "Bundle contents",
     "componentsHint": "A bundle groups other products sold together. A bundle cannot have variants.",
     "componentProduct": "Product {{n}}",
@@ -101,12 +92,12 @@
     "taskMode": "Frequency",
     "taskDescription": "Instructions",
     "addTask": "Add a task",
-    "removeTask": "Remove task {{n}}"
+    "removeTask": "Remove task {{n}}",
+    "openRetailer": "Open {{site}}",
+    "priceFrom": "from {{price}}"
   },
   "categories": {
     "new": "New category",
-    "intro": "A category groups products and defines the attributes to fill in (dimensions, finish…).",
-    "empty": "No categories yet.",
     "trashEmpty": "The trash is empty.",
     "deleteConfirm": "Delete the category “{{name}}”?",
     "deleteHint": "Only a category without products can be deleted. It stays 30 days in the trash.",
@@ -121,7 +112,8 @@
       "type": "Type",
       "required": "Required",
       "options": "Choices",
-      "parent_id": "Parent category"
+      "parent_id": "Parent category",
+      "variant": "Chosen when selling (variants)"
     },
     "keyHint": "Technical name, used in the CSV import.",
     "keyLocked": "The key of an existing attribute cannot change.",
@@ -129,7 +121,10 @@
     "addAttribute": "Add an attribute",
     "removeAttribute": "Remove attribute {{n}}",
     "parentHint": "The category takes the attributes, options and settings of its parents.",
-    "noParent": "None (top level)"
+    "noParent": "None (top level)",
+    "trash": "Deleted categories",
+    "keyInherited": "Replaces the inherited attribute in this category and those below.",
+    "variantHint": "Each value can have its own cost and price, like a size or a colour."
   },
   "bulk": {
     "actions": {
@@ -160,7 +155,8 @@
       "name": "Name",
       "role": "Use",
       "scope": "Scope",
-      "notes": "Notes"
+      "notes": "Notes",
+      "variant": "Variant"
     },
     "roles": {
       "design": "Production file",
@@ -172,7 +168,9 @@
       "order": "Whole order",
       "line": "One order line",
       "unit": "Each unit"
-    }
+    },
+    "everyVariant": "All",
+    "noVariant": "This combination does not exist on the product."
   },
   "import": {
     "open": "Import",
@@ -472,7 +470,8 @@
     "addField": "Add a field",
     "removeField": "Remove field {{n}}",
     "defaults": "Default settings",
-    "defaultsHint": "Prefill the new products of the category, without changing the existing ones."
+    "defaultsHint": "Prefill the new products of the category. Only the price rule also applies to the existing products following it.",
+    "override": "Customise “{{name}}”"
   },
   "catalogue": {
     "view": "View",
@@ -560,5 +559,65 @@
     },
     "updated": "Followed from the project, updated on {{date}}.",
     "nothing": "Nothing to produce yet."
+  },
+  "pricing": {
+    "title": "Price",
+    "hint": "The sale price is typed, or computed from the cost.",
+    "costVat": "VAT paid on the purchase",
+    "costVatHint": "Added to the cost when it cannot be recovered (French “franchise en base”, CGI art. 293 B).",
+    "noCostVat": "Recovered or none",
+    "mode": "Sale price",
+    "modes": {
+      "fixed": "Fixed price",
+      "amount": "Cost + amount",
+      "percent": "Cost + percentage",
+      "category": "As the category ({{rule}})",
+      "article": "As the product",
+      "perArticle": "Typed on each product"
+    },
+    "values": {
+      "fixed": "Sale price excl. VAT (€)",
+      "amount": "Amount added to the cost (€)",
+      "percent": "Percentage added to the cost (%)"
+    },
+    "costPlus": "cost + {{value}}",
+    "fullCost": "Total cost: {{amount}}.",
+    "salePrice": "Sale price: {{amount}} excl. VAT.",
+    "needsCost": "Enter a cost to compute the sale price.",
+    "categoryHint": "Followed by the products set to “As the category”: a change applies to their prices at once.",
+    "saleVat": "VAT on the sale"
+  },
+  "variants": {
+    "hint": "One combination for each one sold (size and colour…). A combination missing from the grid does not exist and cannot be sold.",
+    "axes": "Varies by:",
+    "axesLocked": "Remove the combinations to change these choices.",
+    "addValue": "Add: {{axis}}",
+    "addValuePlaceholder": "One or more: A, B, C",
+    "add": "Add",
+    "removeValue": "Remove {{value}}",
+    "resetValues": "Back to the choices of the category",
+    "gridHint": "Select a cell, a row or a column to edit these combinations together. A price in bold is specific to its combination.",
+    "grid": "Sale price excl. VAT of the combinations",
+    "selectAll": "All",
+    "missing": "does not exist",
+    "own": "own cost or price",
+    "createAll_one": "Create the combination",
+    "createAll_other": "Create the {{count}} combinations",
+    "selection": "Selected combinations",
+    "selected_one": "{{count}} combination selected",
+    "selected_other": "{{count}} combinations selected",
+    "create_one": "Create {{count}} missing combination",
+    "create_other": "Create {{count}} missing combinations",
+    "remove_one": "Remove {{count}} combination",
+    "remove_other": "Remove {{count}} combinations",
+    "unselect": "Clear selection",
+    "several": "Several values",
+    "cost": "Cost excl. VAT (€)",
+    "costHint": "Empty: the cost of the product.",
+    "price": "Sale price",
+    "sku": "SKU of the combination",
+    "toFix": "Some combinations need fixing: select the red cells.",
+    "notWith": "Does not exist in {{values}}",
+    "pictures": "Visual references"
   }
 }

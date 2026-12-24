@@ -18,6 +18,7 @@ import { useAttributeOptions } from './ProductSections';
 import { ProductPicker } from './pickers';
 import { useEffectiveCategory, useProduct } from './queries';
 import type { useArticleSwap } from './useArticleSwap';
+import { VariantPicker, VariantPictures } from './VariantPicker';
 
 /** What every line of the form shares. */
 export interface LineEditing {
@@ -51,9 +52,11 @@ export function OrderLineCard({ line, editing }: { line: LineValues; editing: Li
   const patch = (values: Partial<LineValues>) => editing.update(line.key, values);
   const product = useProduct(catalogue.allowed ? line.product_id : '');
   const effective = useEffectiveCategory(product?.category_id ?? '').data;
-  const schema = (effective?.attributes ?? []).filter(
-    (a) => !product?.variant_axes.includes(a.key) && !(a.key in (product?.attributes ?? {})),
-  );
+  const schema = (effective?.attributes ?? [])
+    .filter(
+      (a) => !product?.variant_axes.includes(a.key) && !(a.key in (product?.attributes ?? {})),
+    )
+    .map((a) => ({ ...a, options: product?.attribute_options?.[a.key] ?? a.options }));
   const sourcing = sourcingOf(line, effective?.defaults.sourcing);
   const amount = amounts.get(line.key);
   const hasOptions = optionsOf(lines, line.key).length > 0;
@@ -111,20 +114,15 @@ export function OrderLineCard({ line, editing }: { line: LineValues; editing: Li
         </p>
       )}
       {product && product.variants.length > 0 && (
-        <SelectField
-          label={t('sales.orders.fields.variant')}
-          isRequired
+        <VariantPicker
+          product={product}
+          schema={effective?.attributes ?? []}
           value={line.variant_sku}
           error={errors[`${at}variant_sku`]}
           onChange={(sku) => patch(withVariant(product, line, sku, lang))}
-          options={product.variants
-            .filter((v) => v.active || v.sku === line.variant_sku)
-            .map((v) => ({
-              id: v.sku,
-              label: `${v.sku} — ${Object.values(v.values).join(' / ')}`,
-            }))}
         />
       )}
+      {product && <VariantPictures product={product} sku={line.variant_sku} />}
       {schema.length > 0 && (
         <div className="grid @md:grid-cols-2 gap-3">
           {schema.map((a) => (
