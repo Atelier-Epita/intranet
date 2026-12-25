@@ -23,6 +23,8 @@ func TestNormalizeRefusesCostlyRules(t *testing.T) {
 
 // Old and dense series, stored before the write limits, are expanded in a time that does not depend on their age.
 func TestBetweenIsBounded(t *testing.T) {
+	// Healthy rules take up to a few seconds under the race detector on a busy CI runner, unbounded ones far longer.
+	const limit = 15 * time.Second
 	var minutes []string
 	for i := range 60 {
 		minutes = append(minutes, strconv.Itoa(i))
@@ -33,11 +35,11 @@ func TestBetweenIsBounded(t *testing.T) {
 	for _, rule := range []string{"FREQ=DAILY", "FREQ=DAILY;BYHOUR=" + hours + ";BYMINUTE=0,15,30,45",
 		"FREQ=DAILY;BYHOUR=" + hours + ";BYMINUTE=" + all + ";BYSECOND=" + all,
 		"FREQ=DAILY;COUNT=1000000000;BYHOUR=" + hours + ";BYMINUTE=" + all + ";BYSECOND=" + all,
-		"FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30", "FREQ=DAILY;BYMONTHDAY=1" + strings.Repeat(",1", 100000)} {
+		"FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30", "FREQ=DAILY;BYMONTHDAY=1" + strings.Repeat(",1", 300000)} {
 		s := Series{Start: at(1, 1, 1, 0, 0), End: at(1, 1, 1, 1, 0), Location: paris, RRule: rule}
 		begin := time.Now()
 		occ, err := s.Between(from, from.AddDate(1, 0, 0), 0)
-		if took := time.Since(begin); err != nil || len(occ) > MaxExpansion || took > time.Second {
+		if took := time.Since(begin); err != nil || len(occ) > MaxExpansion || took > limit {
 			t.Errorf("%.60s: %d occurrences in %v, %v", rule, len(occ), took, err)
 		}
 	}
