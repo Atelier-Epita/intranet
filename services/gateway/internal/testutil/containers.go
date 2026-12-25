@@ -63,7 +63,7 @@ func SecureValkey(t testing.TB) (addr, password string, tls config.TLS) {
 	}
 	ctx := context.Background()
 	password = "test-password"
-	files := tlstest.Issue(t, "localhost", "127.0.0.1")
+	files := tlstest.Issue(t, "localhost", "127.0.0.1", dockerHost(t))
 	c, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
 			Image: ValkeyImage, ExposedPorts: []string{"6379/tcp"},
@@ -87,4 +87,19 @@ func SecureValkey(t testing.TB) (addr, password string, tls config.TLS) {
 		t.Fatal(err)
 	}
 	return fmt.Sprintf("%s:%d", host, port.Num()), password, config.TLS{Enabled: true, CAFile: files.CA}
+}
+
+// dockerHost returns the address of the published ports: not localhost when the tests run in a container.
+func dockerHost(t testing.TB) string {
+	t.Helper()
+	p, err := testcontainers.NewDockerProvider()
+	if err != nil {
+		t.Fatalf("docker: %v", err)
+	}
+	defer func() { _ = p.Close() }()
+	host, err := p.DaemonHost(context.Background())
+	if err != nil {
+		t.Fatalf("docker host: %v", err)
+	}
+	return host
 }
