@@ -1,6 +1,15 @@
 # CI/CD
 
-Three Forgejo Actions workflows live in `.forgejo/workflows/` (runs on <https://git.lemaker.fr/>). Third-party actions are referenced by full `https://github.com/...` URL because the instance only mirrors the `actions/*` ones.
+Four Forgejo Actions workflows live in `.forgejo/workflows/` (runs on <https://git.lemaker.fr/>):
+
+| Workflow | Runs | Purpose |
+| --- | --- | --- |
+| `ci` | on every change and release | Lint, tests, images, publication |
+| `helm` | on chart changes and releases | Chart checks and publication |
+| `sec` | **by hand only** | Security scans |
+| `qa` | **by hand only** | SonarQube analysis |
+
+Third-party actions are referenced by full `https://github.com/...` URL because the instance only mirrors the `actions/*` ones.
 
 Everything external is pinned: actions by commit (version in a comment), images by digest next to the tag, downloaded binaries by SHA-256, tools run with `go run` by version (checked by the Go checksum database). A tag alone can be moved. To update one:
 
@@ -30,10 +39,8 @@ docker buildx imagetools inspect <image>:<tag> --format '{{.Manifest.Digest}}'
 | `docs` | Docusaurus typecheck (the build is checked by `img`) | same, with the build on `v*` tags |
 | `e2e` | - | Playwright (Chromium, Firefox) |
 | `img` | Every image built for amd64 (Go services, web, vision, docs) | same |
-| `sonar` | Only when `SONAR_HOST_URL` is set | same, waits for the quality gate |
 | `ok` | Single required check for branch protection | same |
-| `sec` | - | On `v*` tags only: the scans of the `sec` workflow |
-| `pub` | - | On `v*` tags only, after `ok` and `sec`: amd64 + arm64 images pushed to `git.lemaker.fr/<repo>-<name>` with SBOM and provenance |
+| `pub` | - | On `v*` tags only, after `ok`: amd64 + arm64 images pushed to `git.lemaker.fr/<repo>-<name>` with SBOM and provenance |
 | `chart` | - | On `v*` tags only, after `pub`: the `helm` workflow, which publishes the chart |
 
 Jobs only cover what changed: on pull requests the diff against the base branch, on pushes to `main` the diff against the previous head.
@@ -77,7 +84,9 @@ Runs on changes under `deploy/helm/`, and from `ci` on `v*` tags once the images
 
 ## `sec`
 
-Runs every Monday, on every `v*` tag (`ci` calls it: nothing is published when it fails) and by hand (Actions > sec > Run workflow). SARIF reports are kept as artifacts; Forgejo has no code scanning.
+Runs by hand only: Actions > sec > Run workflow, on the branch or tag of your choice. Nothing schedules it and a release does not wait for it: **run it on `main` before pushing a `v*` tag**, and regularly in between, since new vulnerabilities appear without any change in the code. `golint` still runs gosec on every change.
+
+SARIF reports are kept as artifacts; Forgejo has no code scanning.
 
 | Job | Tool | Fails on |
 | --- | --- | --- |
@@ -89,9 +98,13 @@ Runs every Monday, on every `v*` tag (`ci` calls it: nothing is published when i
 | `semgrep` | Semgrep registry rulesets | errors |
 | `leaks` | gitleaks on the full git history | any secret; public development values are listed in `.forgejo/gitleaks.toml` |
 
-## Self-hosted SonarQube
+## `qa`
 
-Create a project with key `intranet`, then set the repository variable `SONAR_HOST_URL` and the secret `SONAR_TOKEN`.
-The `sonar` job imports the coverage of the test jobs (`sonar-project.properties`).
+Runs by hand only: Actions > qa > Run workflow. It runs the Go, web and Python tests again to measure their coverage (artifacts are not shared with `ci`), then the `sonar` job imports it (`sonar-project.properties`) and waits for the quality gate. It has no coverage threshold of its own: `ci` gates it.
 
-Locally, `make lint`, `make test` and `make security` run the same checks.
+It needs a self-hosted SonarQube. Create a project with key `intranet`, then set the repository variable `SONAR_HOST_URL` and the secret `SONAR_TOKEN`.
+The run fails at once without the variable.
+
+## Locally
+
+`make lint`, `make test` and `make security` run the same checks as `ci` and `sec`.

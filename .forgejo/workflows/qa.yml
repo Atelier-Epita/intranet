@@ -1,0 +1,119 @@
+name: qa
+
+# Manual only: SonarQube analysis of the whole repository. Its jobs measure the coverage again, since artifacts
+# are not shared between runs; ci.yml gates the tests, the lint and the coverage of each change.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cfg:
+    runs-on: ubuntu-latest
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
+    outputs:
+      go: ${{ steps.m.outputs.go }}
+    steps:
+      - env:
+          HOST: ${{ vars.SONAR_HOST_URL }}
+        run: '[ -n "$HOST" ] || { echo "::error::set the variable SONAR_HOST_URL"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: m
+        uses: ./.forgejo/actions/mods
+
+  go:
+    needs: cfg
+    runs-on: ubuntu-latest
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
+    strategy:
+      fail-fast: false
+      matrix:
+        m: ${{ fromJSON(needs.cfg.outputs.go) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.forgejo/actions/go
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/gotest
+          key: gotest-${{ runner.os }}-fast-${{ matrix.m }}-${{ hashFiles(format('{0}/**', matrix.m), 'pkg/**', 'go.work', 'go.work.sum') }}
+          restore-keys: gotest-${{ runner.os }}-fast-${{ matrix.m }}-
+      - if: matrix.m == 'services/finance'
+        uses: ./.forgejo/actions/typst
+      - working-directory: ${{ matrix.m }}
+        run: |
+          export GOCACHE="$HOME/.cache/gotest"
+          go test -covermode=atomic -coverprofile=c.out ./...
+      - uses: https://code.forgejo.org/forgejo/upload-artifact@cb8afe72b42edc798abfb8fcb556cf660d894245 # v5
+        with:
+          name: cov-go-${{ strategy.job-index }}
+          path: ${{ matrix.m }}/c.out
+          if-no-files-found: error
+
+  web:
+    needs: cfg
+    runs-on: ubuntu-latest
+    container: harbor.prod.atelier-maker.fr/dockerhub/library/node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.forgejo/actions/node
+        with:
+          dir: web
+      - working-directory: web
+        run: pnpm test --coverage --maxWorkers=4 --coverage.reporter=lcov
+      - uses: https://code.forgejo.org/forgejo/upload-artifact@cb8afe72b42edc798abfb8fcb556cf660d894245 # v5
+        with:
+          name: cov-web
+          path: web/coverage/lcov.info
+          if-no-files-found: error
+
+  py:
+    needs: cfg
+    runs-on: ubuntu-latest
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
+    defaults:
+      run:
+        working-directory: services/vision
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: https://github.com/astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.24" # as in services/vision/Dockerfile
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: services/vision/uv.lock
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra
+      - run: uv sync --frozen --extra otel
+      - run: uv run pytest --cov --cov-report=xml
+      - uses: https://code.forgejo.org/forgejo/upload-artifact@cb8afe72b42edc798abfb8fcb556cf660d894245 # v5
+        with:
+          name: cov-py
+          path: services/vision/coverage.xml
+          if-no-files-found: error
+
+  sonar:
+    needs: [go, web, py]
+    runs-on: ubuntu-latest
+    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
+        with:
+          pattern: cov-*
+          path: cov
+      - id: c
+        run: echo "go=$(find cov -name c.out | paste -sd, -)" >> "$GITHUB_OUTPUT"
+      - uses: https://github.com/SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+        with:
+          args: >
+            -Dsonar.go.coverage.reportPaths=${{ steps.c.outputs.go }}
+            -Dsonar.qualitygate.wait=true

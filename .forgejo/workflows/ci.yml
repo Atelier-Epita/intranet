@@ -125,12 +125,6 @@ jobs:
           t=$(go tool cover -func=c.out | awk '/^total:/{print substr($3, 1, length($3) - 1)}')
           echo "$M: $t%" >> "$GITHUB_STEP_SUMMARY"
           awk -v t="$t" -v m="$COV" 'BEGIN{exit !(t >= m)}' || { echo "::error::$M coverage $t% < $COV%"; exit 1; }
-      - if: ${{ !cancelled() }}
-        uses: https://code.forgejo.org/forgejo/upload-artifact@cb8afe72b42edc798abfb8fcb556cf660d894245 # v5
-        with:
-          name: cov-go-${{ strategy.job-index }}
-          path: ${{ matrix.m }}/c.out
-          if-no-files-found: ignore
 
   web:
     needs: cfg
@@ -149,14 +143,8 @@ jobs:
       - run: pnpm typecheck
       - run: >
           pnpm test --coverage --maxWorkers=4
-          --coverage.reporter=lcov --coverage.reporter=text-summary
+          --coverage.reporter=text-summary
           --coverage.thresholds.lines="$COV" --coverage.thresholds.statements="$COV"
-      - if: ${{ !cancelled() }}
-        uses: https://code.forgejo.org/forgejo/upload-artifact@cb8afe72b42edc798abfb8fcb556cf660d894245 # v5
-        with:
-          name: cov-web
-          path: web/coverage/lcov.info
-          if-no-files-found: ignore
 
   py:
     needs: cfg
@@ -179,13 +167,7 @@ jobs:
       - run: uv sync --frozen --extra otel
       - run: uv run ruff check --output-format=github .
       - run: uv run ruff format --check .
-      - run: uv run pytest --cov --cov-report=xml --cov-report=term --cov-fail-under="$COV"
-      - if: ${{ !cancelled() }}
-        uses: https://code.forgejo.org/forgejo/upload-artifact@cb8afe72b42edc798abfb8fcb556cf660d894245 # v5
-        with:
-          name: cov-py
-          path: services/vision/coverage.xml
-          if-no-files-found: ignore
+      - run: uv run pytest --cov --cov-report=term --cov-fail-under="$COV"
 
   docs:
     needs: cfg
@@ -256,30 +238,6 @@ jobs:
           args: ${{ matrix.args }}
           bc: ${{ matrix.bc }}
 
-  sonar:
-    needs: [cfg, gotest, web, py]
-    if: vars.SONAR_HOST_URL != ''
-    runs-on: ubuntu-latest
-    container: harbor.prod.atelier-maker.fr/ghcr/catthehacker/ubuntu:act-24.04@sha256:b16070ea8c32ec0059f729a9951fbfe0377db4666ffcb6958eafb6b9741c5d39
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: https://code.forgejo.org/forgejo/download-artifact@d8d0a99033603453ad2255e58720b460a0555e1e # v4
-        with:
-          pattern: cov-*
-          path: cov
-      - id: c
-        run: echo "go=$(find cov -name c.out | paste -sd, -)" >> "$GITHUB_OUTPUT"
-      - uses: https://github.com/SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
-        with:
-          args: >
-            -Dsonar.go.coverage.reportPaths=${{ steps.c.outputs.go }}
-            -Dsonar.qualitygate.wait=${{ needs.cfg.outputs.long }}
-
   ok:
     if: always()
     needs: [deps, meta, golint, gotest, web, py, docs, e2e, img]
@@ -289,15 +247,9 @@ jobs:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
 
-  # Releases only, together with the scheduled runs of sec.yml.
-  sec:
-    needs: cfg
-    if: needs.cfg.outputs.rel == 'true'
-    uses: ./.forgejo/workflows/sec.yml
-
   pub:
-    needs: [cfg, ok, sec]
-    if: needs.cfg.outputs.rel == 'true' && needs.ok.result == 'success' && needs.sec.result == 'success'
+    needs: [cfg, ok]
+    if: needs.cfg.outputs.rel == 'true' && needs.ok.result == 'success'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

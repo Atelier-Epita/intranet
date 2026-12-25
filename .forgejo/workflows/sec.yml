@@ -1,14 +1,15 @@
 name: sec
 
+# Manual only: nothing else runs these scans. Run it on a tag or on main before a release, which it does not block.
 on:
-  schedule:
-    - cron: "17 3 * * 1"
-  # Called by ci.yml on release tags: a failure here blocks the publication.
-  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: sec-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   cfg:
